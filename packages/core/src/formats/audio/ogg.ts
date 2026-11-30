@@ -18,6 +18,12 @@ const OPUS_HEADERS = ["OpusTags"];
 const VORBIS_HEADERS = ["\u0003vorbis", "\u0005vorbis"];
 const OPUS_SILK_DURATIONS = [480, 960, 1920, 2880] as const;
 const OPUS_CELT_DURATIONS = [120, 240, 480, 960] as const;
+export type OggPlaybackInfo = {
+  readonly info: AudioInfo;
+  readonly encodedFrames: number;
+  readonly leadingDelayFrames: number;
+  readonly trailingPaddingFrames: number;
+};
 type OpusTagsState = "vendor-length" | "vendor" | "comment-count" | "comment-length" | "comment" | "done";
 
 export function detectOggCodec(header: Uint8Array, marker: string): boolean {
@@ -37,7 +43,14 @@ export function detectOggCodec(header: Uint8Array, marker: string): boolean {
 
 /** Reads Ogg page boundaries and compressed-audio headers without decoding samples. */
 export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: string): Result<AudioInfo> {
-  const fail = (offset: number, message: string): Result<AudioInfo> => err({ offset, section: AUDIO_COMPRESSED_SECTION, message });
+  const result = oggPlaybackInfo(bytes, codec, id);
+  if (!result.ok) return result;
+  return { ok: true, value: result.value.info, warnings: result.warnings };
+}
+
+/** The same validated header parse with codec-recorded leading trim for gapless host decoders. */
+export function oggPlaybackInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: string): Result<OggPlaybackInfo> {
+  const fail = (offset: number, message: string): Result<OggPlaybackInfo> => err({ offset, section: AUDIO_COMPRESSED_SECTION, message });
   let offset = 0;
   let serial: number | null = null;
   let expectedSequence = 0;
@@ -360,5 +373,20 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
   if (frames <= 0n || frames > BigInt(Number.MAX_SAFE_INTEGER)) return fail(bytes.length, "audio sample frame count is outside the supported positive integer range");
   const ticks = (120n * frames + BigInt(rate)) / (2n * BigInt(rate));
   if (ticks > BigInt(Number.MAX_SAFE_INTEGER)) return fail(bytes.length, "audio tick length exceeds the exact integer range");
-  return { ok: true, value: { format: id, lengthTicks: Number(ticks > 1n ? ticks : 1n), sampleRateHz: rate, channels: channelCount, bank: null }, warnings: [] };
+  const leadingDelay = codec === "opus" ? initialPcmPosition + BigInt(preSkip) : initialPcmPosition;
+  const streamOrigin = codec === "opus" ? initialPcmPosition : vorbisInitialOrigin;
+  if (streamOrigin === null) return fail(bytes.length, "audio initial PCM origin is unavailable");
+  const trailingPadding = streamOrigin + samplesThroughAudio - lastGranule;
+  const encodedFrames = leadingDelay + frames + trailingPadding;
+  if (leadingDelay < 0n || trailingPadding < 0n || encodedFrames > BigInt(Number.MAX_SAFE_INTEGER)) return fail(bytes.length, "audio trim metadata exceeds the exact integer range");
+  return {
+    ok: true,
+    value: {
+      info: { format: id, lengthTicks: Number(ticks > 1n ? ticks : 1n), sampleRateHz: rate, channels: channelCount, bank: null },
+      encodedFrames: Number(encodedFrames),
+      leadingDelayFrames: Number(leadingDelay),
+      trailingPaddingFrames: Number(trailingPadding),
+    },
+    warnings: [],
+  };
 }

@@ -9,7 +9,7 @@
  * `docs/spec/engine/runners.md#audio` and `docs/spec/engine/audio-media.md#runner-audio-protocol` own the contract.
  */
 
-import { soundBankHasCompressedSamples, soundFontDecoderReady, type AudioMessage } from "@tk-reawakened/synth";
+import { soundBankHasCompressedSamples, soundFontDecoderReady, type AudioMessage, type PreparedPcm } from "@tk-reawakened/synth";
 import { PcmSink, type WorkletSetBankMessage } from "./audio-sink.ts";
 
 // The AudioWorklet global scope is not part of TypeScript's DOM lib. Declare the three globals this processor uses.
@@ -26,12 +26,20 @@ interface WorkletControlMessage {
   readonly message: AudioMessage | WorkletSetBankMessage;
 }
 
+/** A host-decoded PCM voice; it bypasses the worklet's synchronous codec registry. */
+interface PreparedLoadMessage {
+  readonly kind: "prepared";
+  readonly message: Extract<AudioMessage, { kind: "load" }>;
+  readonly prepared: PreparedPcm;
+  readonly lengthTicks: number | null;
+}
+
 /** Message asking the processor to report its render quantum size and sample rate. */
 interface LatencyRequestMessage {
   readonly kind: "latency";
 }
 
-type ProcessorMessage = WorkletControlMessage | LatencyRequestMessage;
+type ProcessorMessage = WorkletControlMessage | LatencyRequestMessage | PreparedLoadMessage;
 
 class TkrPcmProcessor extends AudioWorkletProcessor {
   private readonly sink: PcmSink;
@@ -66,7 +74,8 @@ class TkrPcmProcessor extends AudioWorkletProcessor {
     });
     this.port.onmessage = (event: MessageEvent<ProcessorMessage>) => {
       const data = event.data;
-      if (data.kind === "message") {
+      if (data.kind === "prepared") this.sink.loadPrepared(data.message, data.prepared, data.lengthTicks);
+      else if (data.kind === "message") {
         if (this.decoderState === "ready") this.handle(data.message);
         else if (this.decoderState === "failed") this.handleWithoutDecoder(data.message);
         else this.handleWhilePending(data.message);

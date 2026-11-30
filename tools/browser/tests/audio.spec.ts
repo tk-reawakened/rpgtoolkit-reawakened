@@ -31,6 +31,16 @@ type AudioReport = {
   readonly bankSha: string | null;
   readonly midiEnergy: number;
   readonly midiLengthTicks: number | null;
+  readonly hostAudio: readonly {
+    readonly asset: string;
+    readonly format: string;
+    readonly headerLengthTicks: number | null;
+    readonly readyLengthTicks: number | null;
+    readonly onsetSeconds: number | null;
+    readonly loopPeriodSeconds: number | null;
+    readonly peak: number;
+    readonly error: string | null;
+  }[];
 };
 
 test("the cue player and the PCM sink agree with the spec's three runner rules", async ({ page }) => {
@@ -83,4 +93,18 @@ test("the cue player and the PCM sink agree with the spec's three runner rules",
   expect(report.bankSha).toBe("a79fa6d4ae3b8ab8b3f3e3ddd4ab3d59a0ac24222caffcdd914435d76872ede2");
   expect(report.midiLengthTicks).toBe(120);
   expect(report.midiEnergy).toBeGreaterThan(0);
+  // Self-authored compressed and high-depth WAV fixtures run through decodeAudioData, the shipped graph and worklet.
+  expect(report.hostAudio.map(({ asset }) => asset)).toEqual([
+    "host-opus.ogg", "host-vorbis.ogg", "host-mp3.mp3", "host-flac.flac",
+    "host-pcm24.wav", "host-pcm32.wav", "host-float32.wav",
+  ]);
+  for (const result of report.hostAudio) {
+    expect(result.error, `${result.asset} host decode`).toBeNull();
+    expect(result.readyLengthTicks, `${result.asset} ready duration`).toBe(result.headerLengthTicks);
+    expect(result.headerLengthTicks).toBe(30);
+    expect(result.onsetSeconds, `${result.asset} authored lead-in`).toBeGreaterThan(0.04);
+    expect(result.onsetSeconds).toBeLessThan(0.17);
+    expect(result.loopPeriodSeconds, `${result.asset} loop period`).toBeCloseTo(0.5, 1);
+    expect(result.peak).toBeGreaterThan(0.03);
+  }
 });

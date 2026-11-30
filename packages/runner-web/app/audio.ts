@@ -15,10 +15,10 @@
  * sink reports, and both the energy and the elapsed seconds are asserted.
  */
 
-import type { AudioCue } from "@tk-reawakened/core";
+import { decodeAudioPlaybackInfo, type AssetKey, type AudioCue } from "@tk-reawakened/core";
 import { BUNDLED_BANK, CuePlayer, type AudioMessage } from "@tk-reawakened/synth";
-import { connectSinkToGraph, defaultWorkletUrl, PcmSink, ticksToSeconds } from "../src/audio-sink.ts";
-
+import { connectSinkToGraph, defaultWorkletUrl, PcmSink, ticksToSeconds, type SinkEvent } from "../src/audio-sink.ts";
+import { decodeHostAudio, isHostDecodedAudio } from "../src/host-audio.ts";
 type AudioReport = {
   readonly musicLengthTicks: number | null;
   readonly effectLengthTicks: number | null;
@@ -38,12 +38,22 @@ type AudioReport = {
   readonly graphLatencySeconds: number | null;
   /** The ScriptProcessorNode buffer size, when the fallback path was used. */
   readonly graphBufferSize: number | null;
+  readonly hostAudio: readonly {
+    readonly asset: string;
+    readonly format: string;
+    readonly headerLengthTicks: number | null;
+    readonly readyLengthTicks: number | null;
+    readonly onsetSeconds: number | null;
+    readonly loopPeriodSeconds: number | null;
+    readonly peak: number;
+    readonly error: string | null;
+  }[];
   readonly errors: readonly string[];
-  /** The bundled SoundFont: its hash as the cache keyed it, and the MIDI the bank rendered in this browser. */
   readonly bankSha: string | null;
   readonly midiEnergy: number;
   readonly midiLengthTicks: number | null;
 };
+type HostAudioProof = AudioReport["hostAudio"][number];
 
 declare global {
   interface Window {
@@ -55,6 +65,16 @@ const MUSIC = "pcm8-mono-8000.wav"; // 30 ticks
 const EFFECT = "pcm16-mono-8000.wav"; // 15 ticks
 const MIDI = "midi0-480-default-tempo.mid"; // 120 ticks, rendered through the bundled bank
 const BANK = "media/soundfonts/TK-16.sf2";
+// Self-authored 440 Hz signals with a 100 ms lead silence; encoded for the real browser/Electron host-decode path.
+const HOST_MEDIA = [
+  { name: "host-opus.ogg", format: "audio.opus" },
+  { name: "host-vorbis.ogg", format: "audio.vorbis" },
+  { name: "host-mp3.mp3", format: "audio.mp3" },
+  { name: "host-flac.flac", format: "audio.flac" },
+  { name: "host-pcm24.wav", format: "audio.wav" },
+  { name: "host-pcm32.wav", format: "audio.wav" },
+  { name: "host-float32.wav", format: "audio.wav" },
+] as const;
 
 function cue(cueId: number, tick: number, kind: AudioCue["kind"], track: string, asset: string | null, extra: Partial<AudioCue> = {}): AudioCue {
   return {
@@ -73,6 +93,19 @@ function cue(cueId: number, tick: number, kind: AudioCue["kind"], track: string,
     ...extra,
   };
 }
+type AudioLoadEvent = Extract<SinkEvent, { readonly kind: "ready" | "error" }>;
+async function waitForAudioEvent(events: readonly SinkEvent[], start: number, voice: number): Promise<AudioLoadEvent | null> {
+  const deadline = performance.now() + 5_000;
+  while (performance.now() < deadline) {
+    for (let index = start; index < events.length; index += 1) {
+      const event = events[index];
+      if (event?.kind === "ready" && event.voice === voice) return event;
+      if (event?.kind === "error" && event.voice === voice) return event;
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 5));
+  }
+  return null;
+}
 
 void (async () => {
   const musicResponse = await fetch(`/packages/core/test/fixtures/audio/files/${MUSIC}`);
@@ -86,18 +119,25 @@ void (async () => {
     [`media/${EFFECT}`, new Uint8Array(await effectResponse.arrayBuffer())],
     [`media/${MIDI}`, new Uint8Array(await midiResponse.arrayBuffer())],
   ]);
+  for (const media of HOST_MEDIA) {
+    const response = await fetch(`/tools/browser/fixtures/host-audio/${media.name}`);
+    if (!response.ok) throw new Error(`audio: host fixture ${media.name} is not served`);
+    bytes.set(`media/${media.name}`, new Uint8Array(await response.arrayBuffer()));
+  }
   const bankBytes = bankResponse.ok ? new Uint8Array(await bankResponse.arrayBuffer()) : null;
 
   const sent: AudioMessage[] = [];
   const errors: string[] = [];
   const lengths = new Map<number, number | null>();
   const ready: { readonly voice: number; readonly lengthTicks: number | null }[] = [];
+  const sinkEvents: SinkEvent[] = [];
   let player: CuePlayer | null = null;
   const sink = new PcmSink({
     readAsset: (asset) => bytes.get(asset) ?? null,
     readBank: () => bankBytes,
     outputRateHz: 8_000,
     onEvent: (event) => {
+      sinkEvents.push(event);
       // A real source answers `ready` after fetching and decoding, which is the whole point of measuring lateness
       // there; the page therefore buffers the answer and delivers it at the tick the scenario chooses.
       if (event.kind === "ready") {
@@ -111,8 +151,9 @@ void (async () => {
   // to both the local mirror and the renderer.
   const context = new AudioContext({ sampleRate: 8_000 });
   const graph = await connectSinkToGraph(context, sink, {
-    workletUrl: defaultWorkletUrl(),
+    workletUrl: defaultWorkletUrl(location.protocol === "app:" ? "desktop" : "browser"),
     fallbackBufferSize: 1_024,
+    hostAudio: { isCandidate: isHostDecodedAudio, decode: decodeHostAudio },
   });
   player = new CuePlayer({
     send: (message) => {
@@ -186,6 +227,7 @@ void (async () => {
   let graphKind: "worklet" | "script" | null = null;
   let graphLatencySeconds: number | null = null;
   let graphBufferSize: number | null = null;
+  const hostAudio: HostAudioProof[] = [];
   try {
     await context.resume();
     graphStarted = context.state === "running";
@@ -203,6 +245,70 @@ void (async () => {
     const buffer = new Float32Array(analyser.fftSize);
     analyser.getFloatTimeDomainData(buffer);
     analyserEnergy = PcmSink.energy(buffer, buffer.length);
+    for (const voice of [41, 51, 61]) {
+      graph.send({ kind: "stop", voice });
+      sink.handle({ kind: "stop", voice });
+    }
+    analyser.fftSize = 256;
+    for (const [index, media] of HOST_MEDIA.entries()) {
+      const asset = `media/${media.name}` as AssetKey;
+      const data = bytes.get(asset);
+      if (data === undefined) throw new Error(`audio: missing host bytes for ${media.name}`);
+      const metadata = decodeAudioPlaybackInfo(data);
+      const headerLengthTicks = metadata?.ok ? metadata.value.info.lengthTicks : null;
+      const voice = 101 + index;
+      const eventStart = sinkEvents.length;
+      graph.send({ kind: "load", voice, track: "host", asset, data });
+      const event = await waitForAudioEvent(sinkEvents, eventStart, voice);
+      if (event === null || event.kind === "error" || metadata === null || !metadata.ok) {
+        hostAudio.push({
+          asset: media.name,
+          format: media.format,
+          headerLengthTicks,
+          readyLengthTicks: null,
+          onsetSeconds: null,
+          loopPeriodSeconds: null,
+          peak: 0,
+          error: event?.kind === "error" ? `${event.code}: ${event.detail}` : event === null ? "ready timed out" : "header metadata failed",
+        });
+        continue;
+      }
+
+      graph.send({ kind: "play", voice, cue: voice, loop: true, volume: 100, positionTicks: 0 });
+      const playbackStart = context.currentTime;
+      const measurements: { readonly time: number; readonly rms: number }[] = [];
+      const buffer = new Float32Array(analyser.fftSize);
+      const deadlineAt = performance.now() + 2_000;
+      while (context.currentTime - playbackStart < 1.15 && performance.now() < deadlineAt) {
+        analyser.getFloatTimeDomainData(buffer);
+        let squares = 0;
+        for (const sample of buffer) squares += sample * sample;
+        measurements.push({ time: context.currentTime - playbackStart, rms: Math.sqrt(squares / buffer.length) });
+        await new Promise<void>((resolve) => setTimeout(resolve, 5));
+      }
+      graph.send({ kind: "stop", voice });
+      sink.handle({ kind: "stop", voice });
+
+      const onsets: number[] = [];
+      let active = false;
+      let peak = 0;
+      for (const measurement of measurements) {
+        peak = Math.max(peak, measurement.rms);
+        const nextActive = measurement.rms > 0.03;
+        if (nextActive && !active) onsets.push(measurement.time);
+        active = nextActive;
+      }
+      hostAudio.push({
+        asset: media.name,
+        format: metadata.value.info.format,
+        headerLengthTicks,
+        readyLengthTicks: event.lengthTicks,
+        onsetSeconds: onsets[0] ?? null,
+        loopPeriodSeconds: onsets.length > 1 ? (onsets[1] ?? 0) - (onsets[0] ?? 0) : null,
+        peak,
+        error: null,
+      });
+    }
     graph.disconnect();
     // Measure the shipped graph's own latency at the default sample rate.
     const defaultContext = new AudioContext();
@@ -211,7 +317,9 @@ void (async () => {
       readBank: () => null,
       outputRateHz: defaultContext.sampleRate,
     });
-    const defaultGraph = await connectSinkToGraph(defaultContext, defaultSink, { workletUrl: defaultWorkletUrl() });
+    const defaultGraph = await connectSinkToGraph(defaultContext, defaultSink, {
+      workletUrl: defaultWorkletUrl(location.protocol === "app:" ? "desktop" : "browser"),
+    });
     graphKind = defaultGraph.node instanceof AudioWorkletNode ? "worklet" : "script";
     graphBufferSize = defaultGraph.node instanceof ScriptProcessorNode ? defaultGraph.node.bufferSize : null;
     graphLatencySeconds = await defaultGraph.latency();
@@ -251,6 +359,7 @@ void (async () => {
     graphKind,
     graphLatencySeconds,
     graphBufferSize,
+    hostAudio,
     errors,
     bankSha,
     midiEnergy: PcmSink.energy(midiLeft, midiFrames),

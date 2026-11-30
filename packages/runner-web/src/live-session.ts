@@ -46,6 +46,7 @@ import { catalogueEntry, parseClosingPlan, parsePackageManifest, type ClosingFil
 import { createWebgl2Renderer, type RenderStats } from "@tk-reawakened/render-webgl2";
 import { BUNDLED_BANK, CuePlayer, describePatchGap } from "@tk-reawakened/synth";
 import { connectSinkToGraph, defaultWorkletUrl, PcmSink, type AudioArtifactHost, type ScheduledPlay } from "./audio-sink.ts";
+import { decodeHostAudio, isHostDecodedAudio } from "./host-audio.ts";
 import { fontProvider, gameFontProvider, liveTextureProvider } from "./index.ts";
 import type { DecodeAhead } from "./decode-types.ts";
 import type { PackageSource } from "./package-source.ts";
@@ -444,7 +445,10 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
       } else if (event.kind === "bank.substitution") console.warn(describePatchGap(event)); // playback continues; not game state
     },
   });
-  const graph = await connectSinkToGraph(audioContext, sink, { workletUrl: options.audioWorkletUrl ?? defaultWorkletUrl(options.audioArtifactHost) });
+  const graph = await connectSinkToGraph(audioContext, sink, {
+    workletUrl: options.audioWorkletUrl ?? defaultWorkletUrl(options.audioArtifactHost),
+    hostAudio: { isCandidate: isHostDecodedAudio, decode: decodeHostAudio },
+  });
   player = new CuePlayer({
     send: (message) => graph.send(message),
     readAsset: (key) => assets.peek(key) ?? bundled.get(key) ?? null,

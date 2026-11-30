@@ -27,6 +27,7 @@ import {
   AUDIO_WAV_ID,
   createAssetIndex,
   decodeAudioInfo,
+  decodeAudioPlaybackInfo,
   decodeFlac,
   decodeMidi,
   decodeMp3,
@@ -451,6 +452,19 @@ test("compressed decoders report hand-counted samples and are selected by the re
     equal(unwrap(decoder.decode(bytes, RESOLVER)).lengthTicks, ticks);
     equal(decodeAudioInfo(AUDIO_PLUGIN.decoders ?? [], bytes, key as AssetKey, RESOLVER)?.format, id);
   }
+  const opusMetadata = decodeAudioPlaybackInfo(ogg("opus"));
+  if (opusMetadata === null || !opusMetadata.ok) throw new Error("expected Opus playback metadata");
+  equal(opusMetadata.value.leadingDelayFrames, 312);
+  equal(opusMetadata.value.trailingPaddingFrames, 0);
+  equal(opusMetadata.value.encodedFrames, 48_000);
+  deepEqual(Object.keys(opusMetadata.value.info).sort(), ["bank", "channels", "format", "lengthTicks", "sampleRateHz"]);
+
+  const gaplessMp3 = decodeAudioPlaybackInfo(mp3(2, [529, 30]));
+  if (gaplessMp3 === null || !gaplessMp3.ok) throw new Error("expected MP3 playback metadata");
+  equal(gaplessMp3.value.leadingDelayFrames, 529);
+  equal(gaplessMp3.value.trailingPaddingFrames, 30);
+  equal(gaplessMp3.value.encodedFrames, 2_304);
+  equal(gaplessMp3.value.info.lengthTicks, unwrap(decodeMp3(mp3(2, [529, 30]))).lengthTicks);
   const fixedBlockFlac = flac(48000, 2, 96000);
   equal((fixedBlockFlac[8]! << 8) | fixedBlockFlac[9]!, 65535);
   equal((fixedBlockFlac[10]! << 8) | fixedBlockFlac[11]!, 65535);

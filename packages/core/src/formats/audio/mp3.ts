@@ -35,7 +35,18 @@ function frame(bytes: Uint8Array, at: number, target?: Frame): boolean {
   return true;
 }
 export function detectMp3(header: Uint8Array): boolean { return ascii(header,0,"ID3") || frame(header,0); }
+export type Mp3PlaybackInfo = {
+  readonly info: AudioInfo;
+  readonly encodedFrames: number;
+  readonly leadingDelayFrames: number;
+  readonly trailingPaddingFrames: number;
+};
 export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
+  const result = decodeMp3PlaybackInfo(bytes);
+  if (!result.ok) return result;
+  return { ok: true, value: result.value.info, warnings: result.warnings };
+}
+export function decodeMp3PlaybackInfo(bytes: Uint8Array): Result<Mp3PlaybackInfo> {
   let start=0;
   if (ascii(bytes,0,"ID3")) {
     if(bytes.length<10) return audioError(0,"truncated ID3v2 header");
@@ -101,6 +112,15 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
   if(samples<=0n)return audioError(start,"MP3 has no playable sample frames");
   const ticks=(120n*samples+BigInt(first.rate))/(2n*BigInt(first.rate));
   if(ticks>BigInt(Number.MAX_SAFE_INTEGER))return audioError(start,"MP3 tick length exceeds the exact integer range");
-  return {ok:true,value:{format:AUDIO_MP3_ID,lengthTicks:Number(ticks>1n?ticks:1n),sampleRateHz:first.rate,channels:first.channels,bank:null},warnings:[]};
+  return {
+    ok: true,
+    value: {
+      info: { format: AUDIO_MP3_ID, lengthTicks: Number(ticks > 1n ? ticks : 1n), sampleRateHz: first.rate, channels: first.channels, bank: null },
+      encodedFrames: audioFrames * first.samples,
+      leadingDelayFrames: trimDelay,
+      trailingPaddingFrames: trimPadding,
+    },
+    warnings: [],
+  };
 }
 export const MP3_DECODER:AssetDecoder<AudioInfo>={id:AUDIO_MP3_ID,section:AUDIO_COMPRESSED_SECTION,extensions:["mp3"],detect:detectMp3,decode:(bytes)=>decodeMp3(bytes)};
