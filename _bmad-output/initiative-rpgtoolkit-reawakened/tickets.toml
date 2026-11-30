@@ -165,7 +165,7 @@ tracker_id = "#1360"
 slug = "epic-editor-p2"
 title = "P2 editor tools for beginners"
 covers = ["CAP-17"]
-after = [{ epic = 6, needs = "audio metadata and synth protocol for auditioning" }, { epic = 9, needs = "runner audio cue playback" }, { epic = 11, needs = "shared authoring, program/run services, fixture/action contracts and help" }, { epic = 12, needs = "board editor and game-package delivery" }, { epic = 32, needs = "compressed audio header lengths and host-decode playback (32.2, 32.3) for 14.12" }]
+after = [{ epic = 6, needs = "audio metadata and synth protocol for auditioning" }, { epic = 9, needs = "runner audio cue playback" }, { epic = 11, needs = "shared authoring, program/run services, fixture/action contracts and help" }, { epic = 12, needs = "board editor and game-package delivery" }, { epic = 32, needs = "compressed audio header lengths and host-decode playback (32.2, 32.3) for 14.12, and SF3 on every host (32.5) for 14.17" }]
 
 [[epic]]
 id = 15

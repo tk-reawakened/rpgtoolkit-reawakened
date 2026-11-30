@@ -49,3 +49,16 @@ hitl = true
 description = "Runs the 32.3 checks on the Capacitor Android and iOS players and in Safari on macOS, records the host matrix, and confirms that hosts older than iOS/iPadOS 18.4 or macOS 15.4 report Ogg files as format.unsupported. A person provides the Apple devices or simulators."
 verify = "A recorded matrix shows each format's length and loop result on Android, iOS 18.4+ and macOS 15.4+ Safari, and an explicit unsupported row for older WebKit; the ADR 0044 host list matches it."
 references = ["ADR 0044 — docs/adr/0044-media-import-contracts-and-tool-licensing.md, Question 1 (Hosts)", "Source — https://webkit.org/blog/16574/webkit-features-in-safari-18-4/"]
+
+[[entry]]
+id = 5
+tracker_id = "#3683"
+type = "story"
+title = "Play SF3 banks on every host with bundled WebAssembly"
+covers = ["CAP-12"]
+after = ["6.12", "9.18"]
+risk = "medium"
+hitl = false
+description = "Applies ADR 0047: adds 'wasm-unsafe-eval' to script-src on the browser and mobile players, the browser editor and the VS Code editor and player webviews, removes the stb-vorbis stub and its build aliases, and changes the browser lane and the editor's AudioWorklet build check from proving no WebAssembly to proving only the bundled decoder's WebAssembly runs."
+verify = "An SF3 bank, including one named .sf2, plays in the browser, mobile, desktop and VS Code players and the browser editor; every WebAssembly instantiation comes from the bundled decoder; 'unsafe-eval', script origins and connect-src are unchanged; a host that blocks WebAssembly reports that the SF3 bank cannot load while SF2 still plays; SF2 playback and goldens are unchanged."
+references = ["ADR 0047 — docs/adr/0047-players-and-editor-webviews-allow-bundled-webassembly.md (PR 3682)", "Spec — docs/spec/engine/runners.md#csp-and-banks", "Bug — https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1325"]
