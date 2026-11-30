@@ -507,6 +507,19 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
       }
     };
     const readBacking = async (path = game) => new Uint8Array(await persistentFs.observe(() => readFile(resolve(proofWorkspace, path))));
+    const checkpointGroups = async () => await persistentFs.observe(async () => {
+      const directory = resolve(proofWorkspace, ".tkr-history", "groups");
+      try {
+        const entries = await readdir(directory);
+        return await Promise.all(entries.filter((name) => name.endsWith(".json")).map(async (name) => {
+          const group = JSON.parse(await readFile(resolve(directory, name), "utf8"));
+          return { id: group.id, name: group.name, time: group.time, files: group.files.map((file) => ({ path: file.path })) };
+        }));
+      } catch (error) {
+        if (error?.code === "ENOENT") return [];
+        throw error;
+      }
+    });
     const writeBacking = async (path, bytes) => {
       const target = resolve(proofWorkspace, path);
       await mkdir(dirname(target), { recursive: true });
@@ -620,8 +633,12 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
     } else if (nativeClipProof) {
       await proveNativeClip();
     } else if (nativeArtworkSourceProof) {
-      await runVscodeNativeArtworkSourceProof(page, expect, workbenchUrl, { readBacking, writeBacking, withBackingWriteRefused, restart }, new TextEncoder().encode(NATIVE_ARTWORK_SOURCE_FIXTURE));
-      console.log("VS Code native artwork source edit, undo, saved-source restart/reopen, refused-write retry, real conflict resolution, payload preservation and save-created history restore proof passed");
+      await runVscodeNativeArtworkSourceProof(page, expect, workbenchUrl, {
+        readBacking, writeBacking, withBackingWriteRefused, failedWriteEvents: persistentFs.failedWriteEvents,
+        writeFailureDetails: persistentFs.writeFailureDetails, checkpointGroups, pauseNativeRestoreRead: persistentFs.pauseNativeRestoreRead,
+        resumeRead: persistentFs.resumeRead, nativeRestoreReadEvents: persistentFs.nativeRestoreReadEvents, restart,
+      }, new TextEncoder().encode(NATIVE_ARTWORK_SOURCE_FIXTURE));
+      console.log("VS Code artwork source TextDocument routing, source-and-payload checkpoint restore, save/reopen, and refused-write evidence proof passed");
     } else if (designProof) {
       await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
       await expect(page.locator(".monaco-workbench")).toBeVisible();

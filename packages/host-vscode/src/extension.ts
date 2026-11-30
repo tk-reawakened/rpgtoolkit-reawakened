@@ -5,7 +5,9 @@ import { vscodeCapabilities } from "./capabilities.ts";
 import { createNativeClipTextEditorProvider } from "./native-clip-text-editor.ts";
 import { createNativeTerrainTextEditorProvider } from "./native-terrain-text-editor.ts";
 import { createNativeGeometryTextEditorProvider } from "./native-geometry-text-editor.ts";
-import { createGameEditorProvider, DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, owningProjectLayout, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
+import { createNativeArtworkSourceTextEditorProvider } from "./native-artwork-source-text-editor.ts";
+import { createGameEditorProvider, DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE, owningProjectLayout, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
+import { createArtworkSourceRevisionCheckpoint } from "./native-artwork-source-checkpoint.ts";
 import { createVscodeDialogs } from "./dialogs.ts";
 import { createVscodeFileSystem } from "./filesystem.ts";
 import { createVscodeServices } from "./services.ts";
@@ -24,7 +26,7 @@ import { registerGameSetupCommand, registerPackageGameCommand } from "./package-
 import { runHistoryCommand } from "./history-command.ts";
 import { handleHistoryPreviewRequest } from "./document-bridge.ts";
 /** One custom editor per registered document kind (ADR 0026 decision 7): each view type is bound to its files by the manifest. */
-const VIEW_TYPES = ["tkr.gameSettings", "tkr.board", "tkr.tileset", "tkr.tileBitmap", "tkr.animation", "tkr.font", "tkr.battleData", "tkr.artworkSource"] as const;
+const VIEW_TYPES = ["tkr.gameSettings", "tkr.board", "tkr.tileset", "tkr.tileBitmap", "tkr.animation", "tkr.font", "tkr.battleData"] as const;
 
 /** A custom editor is active in the workbench without a TextEditor; its tab input still carries the project URI. */
 function activeCustomEditorUri(): vscode.Uri | undefined {
@@ -151,6 +153,7 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       try { target = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
       catch { return { ok: false, message: "The saved version is not valid UTF-8 and cannot be restored into a native text editor." }; }
       let editor = vscode.window.visibleTextEditors.find((candidate) => candidate.document === document);
+      const reopenArtworkSourceView = editor === undefined && kindForPath(uri.path)?.id === "artwork-source";
       if (editor === undefined) {
         try { editor = await vscode.window.showTextDocument(document, { preserveFocus: true, preview: false }); }
         catch { return { ok: false, message: "The native text editor could not be shown for a safe restore." }; }
@@ -171,7 +174,10 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       const key = uri.toString();
       nativeRestoreGroups.set(key, groupId);
       try {
-        return await document.save()
+        const saved = await document.save();
+        // A native text editor is temporary for this safe edit; return the artwork document to its authored visual view.
+        if (reopenArtworkSourceView) await vscode.commands.executeCommand("vscode.openWith", uri, NATIVE_ARTWORK_SOURCE_VIEW_TYPE);
+        return saved
           ? { ok: true }
           : { ok: false, message: "VS Code did not save the restored native text document." };
       } finally { nativeRestoreGroups.delete(key); }
@@ -299,6 +305,24 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     } catch (error) {
       await vscode.window.showWarningMessage(`${path} was saved, but its recovery history could not be recorded: ${error instanceof Error ? error.message : String(error)}`);
     }
+    if (kindForPath(path)?.id === "artwork-source" && groupId === null && (prepared || failedBeforeSave !== undefined)) {
+      try {
+        await createArtworkSourceRevisionCheckpoint(path, saved.value, `Saved artwork source revision: ${path} (${new Date().toISOString()})`, {
+          readProject: async (targetPath) => {
+            const target = await fs.readProject(folder.uri.toString(), targetPath);
+            if (target.ok) return target.value;
+            if (target.error.code === "not-found") return null;
+            throw new Error(target.error.message);
+          },
+          createNamedCheckpoint: async (name, targets) => {
+            const checkpoint = await workspace.checkpoints.createNamedCheckpoint(name, targets);
+            if (!checkpoint.ok) throw new Error(checkpoint.error.message);
+          },
+        });
+      } catch (error) {
+        await vscode.window.showWarningMessage(`${path} was saved, but its artwork source and referenced-file recovery checkpoint could not be recorded: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
   }));
   registerNewBoard(context, () => generation, (uri) => core.workspaceFor({ uri, key: uri.toString() }).workspace);
   registerScriptWorkflowCommands(context, () => generation, (uri) => core.workspaceFor({ uri, key: uri.toString() }).workspace);
@@ -419,6 +443,11 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
   context.subscriptions.push(vscode.window.registerCustomEditorProvider(
     "tkr.nativeClip",
     createNativeClipTextEditorProvider(context, html, vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop)),
+    { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true },
+  ));
+  context.subscriptions.push(vscode.window.registerCustomEditorProvider(
+    NATIVE_ARTWORK_SOURCE_VIEW_TYPE,
+    createNativeArtworkSourceTextEditorProvider(context, html, vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop)),
     { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true },
   ));
   context.subscriptions.push(vscode.window.registerCustomEditorProvider(

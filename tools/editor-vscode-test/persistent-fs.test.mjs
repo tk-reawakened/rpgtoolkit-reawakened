@@ -101,6 +101,9 @@ test("the proof filesystem can reject history writes while allowing native text 
     assert.deepEqual(await nativeWrite.json(), { result: { created: true } });
     assert.equal(await readFile(join(root, "start.prg"), "utf8"), "saved native text");
     assert.deepEqual(bridge.failedWriteEvents(), [{ kind: "write-failed", path: "/.tkr-history/entries/one.json" }]);
+    assert.deepEqual(bridge.writeFailureDetails(), [{
+      kind: "write-failed", path: "/.tkr-history/entries/one.json", code: "EACCES", message: "Injected recovery-history write failure",
+    }]);
     assert.deepEqual(bridge.writeOperationEvents(), [
       { kind: "write-request", path: "/.tkr-history/entries/one.json" },
       { kind: "write-failed", path: "/.tkr-history/entries/one.json" },
