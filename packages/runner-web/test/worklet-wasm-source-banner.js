@@ -13,7 +13,7 @@ const tkrBytesOf = (source) => {
 };
 const tkrCapture = (operation, source, sourceStack) => {
   const bytes = tkrBytesOf(source);
-  tkrWasmUses.push({ operation, source: sourceStack, bytes: bytes === null ? null : new Uint8Array(bytes), negativeControl: tkrNegativeControl });
+  tkrWasmUses.push({ operation, source: sourceStack, bytes: bytes === null ? null : new Uint8Array(bytes), negativeControl: tkrNegativeControl, unknownBytes: bytes === null });
   return bytes === null ? null : new Uint8Array(bytes);
 };
 const tkrInstantiate = WebAssembly.instantiate.bind(WebAssembly);
@@ -49,28 +49,44 @@ for (const operation of ["instantiateStreaming", "compileStreaming"]) {
   if (typeof WebAssembly[operation] !== "function") continue;
   const original = WebAssembly[operation].bind(WebAssembly);
   WebAssembly[operation] = ((response, ...args) => {
-    const copied = response.clone();
-    const captured = copied.arrayBuffer().then((bytes) => tkrCapture(operation, bytes, tkrStack(operation)));
-    return Promise.all([captured, original(response, ...args)]).then(([bytes, result]) => {
-      const module = operation === "instantiateStreaming" ? result.module : result;
+    const captured = Promise.resolve(response)
+      .then((resolved) => resolved.clone().arrayBuffer())
+      .then((bytes) => tkrCapture(operation, bytes, tkrStack(operation)), () => tkrCapture(operation, null, tkrStack(operation)));
+    const result = original(response, ...args);
+    return Promise.all([captured, result]).then(([bytes, value]) => {
+      const module = operation === "instantiateStreaming" ? value.module : value;
       if (bytes !== null && module instanceof tkrOriginalModule) tkrModuleBytes.set(module, bytes);
-      return result;
+      return value;
     });
   });
 }
 registerProcessor("tkr-wasm-source-probe", class extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.port.onmessage = ({ data }) => {
+    this.port.onmessage = async ({ data }) => {
       if (data === "foreign") {
         tkrNegativeControl = true;
         try {
-          const module = new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+          const bytes = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+          const module = new WebAssembly.Module(bytes);
           new WebAssembly.Instance(module, {});
+          new WebAssembly.Instance(new tkrOriginalModule(bytes), {});
+          await WebAssembly.instantiate(bytes, {});
+          await WebAssembly.instantiate(module, {});
+          await WebAssembly.compile(bytes);
+          if (typeof Response === "function") {
+            const response = () => new Response(bytes.slice(), { headers: { "Content-Type": "application/wasm" } });
+            const streaming = [];
+            if (typeof WebAssembly.compileStreaming === "function") streaming.push(WebAssembly.compileStreaming(Promise.resolve(response())));
+            if (typeof WebAssembly.instantiateStreaming === "function") streaming.push(WebAssembly.instantiateStreaming(Promise.resolve(response()), {}));
+            await Promise.all(streaming);
+          }
+          this.port.postMessage("foreign-complete");
+        } catch (error) {
+          this.port.postMessage({ kind: "foreign-error", detail: String(error) });
         } finally {
           tkrNegativeControl = false;
         }
-        this.port.postMessage("foreign-complete");
       } else if (data === "sources") {
         this.port.postMessage(tkrWasmUses.map((use) => ({ ...use, bytes: use.bytes?.slice() ?? null })));
       }

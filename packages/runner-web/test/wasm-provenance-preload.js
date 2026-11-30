@@ -4,6 +4,7 @@ export function installWasmProvenance() {
   const moduleBytes = new WeakMap();
   const OriginalModule = WebAssembly.Module;
   const OriginalInstance = WebAssembly.Instance;
+  let negativeControl = false;
   const stack = (operation) => new Error(`WebAssembly.${operation} source`).stack ?? "";
   const bytesOf = (source) => {
     if (source instanceof OriginalModule) return moduleBytes.get(source) ?? null;
@@ -13,7 +14,7 @@ export function installWasmProvenance() {
   };
   const capture = (operation, source, sourceStack) => {
     const bytes = bytesOf(source);
-    const use = { operation, source: sourceStack, byteLength: bytes?.byteLength ?? null, sha256: null, resourceUrl: null, executionUrl: null, realm: "page", negativeControl: false, unknownBytes: bytes === null };
+    const use = { operation, source: sourceStack, byteLength: bytes?.byteLength ?? null, sha256: null, resourceUrl: null, executionUrl: null, realm: "page", negativeControl, unknownBytes: bytes === null };
     uses.push(use);
     if (bytes !== null) {
       const task = crypto.subtle.digest("SHA-256", bytes).then((digest) => {
@@ -61,12 +62,14 @@ export function installWasmProvenance() {
     const original = WebAssembly[operation].bind(WebAssembly);
     WebAssembly[operation] = ((response, ...args) => {
       const sourceStack = stack(operation);
-      const copy = response.clone();
-      const captured = copy.arrayBuffer().then((buffer) => capture(operation, buffer, sourceStack));
-      return Promise.all([captured, original(response, ...args)]).then(([bytes, result]) => {
-        const module = operation === "instantiateStreaming" ? result.module : result;
+      const captured = Promise.resolve(response)
+        .then((resolved) => resolved.clone().arrayBuffer())
+        .then((buffer) => capture(operation, buffer, sourceStack), () => capture(operation, null, sourceStack));
+      const result = original(response, ...args);
+      return Promise.all([captured, result]).then(([bytes, value]) => {
+        const module = operation === "instantiateStreaming" ? value.module : value;
         if (bytes !== null && module instanceof OriginalModule) moduleBytes.set(module, bytes);
-        return result;
+        return value;
       });
     });
   };
@@ -97,7 +100,8 @@ export function installWasmProvenance() {
       super(scriptURL, options);
       const executionUrl = String(scriptURL);
       const resourceUrl = workerUrlSources.get(executionUrl) ?? executionUrl;
-      workerRecords.push({ worker: this, resourceUrl, executionUrl });
+      const record = { worker: this, resourceUrl, executionUrl };
+      workerRecords.push(record);
       this.addEventListener("message", (event) => {
         const message = event.data;
         if (typeof message !== "object" || message === null) return;
@@ -105,7 +109,7 @@ export function installWasmProvenance() {
           event.stopImmediatePropagation();
           const use = message.use;
           const bytes = use?.bytes instanceof Uint8Array ? use.bytes : null;
-          const record = {
+          const useRecord = {
             operation: String(use.operation ?? ""),
             source: String(use.source ?? ""),
             byteLength: bytes?.byteLength ?? null,
@@ -116,10 +120,10 @@ export function installWasmProvenance() {
             negativeControl: use.negativeControl === true,
             unknownBytes: bytes === null || use.unknownBytes === true,
           };
-          uses.push(record);
+          uses.push(useRecord);
           if (bytes !== null) {
             pending.push(crypto.subtle.digest("SHA-256", bytes).then((digest) => {
-              record.sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+              useRecord.sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
             }));
           }
         } else if (message.type === "__tkrWasmProvenanceNegativeControlComplete") {
@@ -148,8 +152,70 @@ export function installWasmProvenance() {
     });
     await Promise.all(pending);
   };
+  const probeUnknown = () => {
+    negativeControl = true;
+    try {
+      const module = new OriginalModule(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+      new WebAssembly.Instance(module, {});
+    } finally {
+      negativeControl = false;
+    }
+  };
+  const probeForeign = async () => {
+    negativeControl = true;
+    try {
+      const bytes = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+      const module = new WebAssembly.Module(bytes);
+      new WebAssembly.Instance(module, {});
+      await WebAssembly.instantiate(module, {});
+      await WebAssembly.instantiate(bytes, {});
+      await WebAssembly.compile(bytes);
+      if (typeof Response === "function") {
+        const response = () => new Response(bytes.slice(), { headers: { "Content-Type": "application/wasm" } });
+        const streaming = [];
+        if (typeof WebAssembly.compileStreaming === "function") streaming.push(WebAssembly.compileStreaming(Promise.resolve(response())));
+        if (typeof WebAssembly.instantiateStreaming === "function") streaming.push(WebAssembly.instantiateStreaming(Promise.resolve(response()), {}));
+        await Promise.all(streaming);
+      }
+    } finally {
+      negativeControl = false;
+    }
+    await Promise.all(pending);
+  };
+  const workletRecords = [];
+  const OriginalAudioWorklet = window.AudioWorklet;
+  if (OriginalAudioWorklet !== undefined) {
+    const addModule = OriginalAudioWorklet.prototype.addModule;
+    OriginalAudioWorklet.prototype.addModule = function(scriptURL, options) {
+      const record = { url: String(scriptURL), error: null };
+      workletRecords.push(record);
+      return addModule.call(this, scriptURL, options).catch((error) => {
+        record.error = String(error);
+        throw error;
+      });
+    };
+  }
+  const sharedWorkerRecords = [];
+  const OriginalSharedWorker = window.SharedWorker;
+  if (OriginalSharedWorker !== undefined) {
+    window.SharedWorker = class extends OriginalSharedWorker {
+      constructor(scriptURL, options) {
+        sharedWorkerRecords.push({ resourceUrl: String(scriptURL) });
+        super(scriptURL, options);
+      }
+    };
+  }
   Object.defineProperty(window, "__tkrWasmProvenance", {
     configurable: false,
-    value: { uses, flush: () => Promise.all(pending), probeWorker },
+    value: {
+      uses,
+      flush: () => Promise.all(pending),
+      probeWorker,
+      probeForeign,
+      probeUnknown,
+      get workers() { return workerRecords.map(({ resourceUrl, executionUrl }) => ({ resourceUrl, executionUrl })); },
+      get workletLoads() { return workletRecords.map(({ url, error }) => ({ url, error })); },
+      get sharedWorkers() { return sharedWorkerRecords.slice(); },
+    },
   });
 }

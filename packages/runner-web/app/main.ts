@@ -765,6 +765,10 @@ function startLiveLoop(
           const audioError = session.audioError();
           if (!diagnosticsMode.on()) {
             if (audioError !== null) showAudioFailure(report, audioError);
+            else if (report.dataset["error"] === undefined) {
+              report.textContent = "";
+              report.hidden = true;
+            }
             return;
           }
           live.stateHash;

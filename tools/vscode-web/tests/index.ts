@@ -384,7 +384,13 @@ async function prepareAudioGameFiles(extensionUri: vscode.Uri, fontPath: string)
   return [...files];
 }
 
-async function playerAudioMonitor(font: string, playerUrl: string, workletUrl: string, decodeWorkerUrl: string): Promise<void> {
+async function playerAudioMonitor(
+  font: string,
+  playerUrl: string,
+  workletUrl: string,
+  decodeWorkerUrl: string,
+  expectedBankSha256: string,
+): Promise<void> {
   const host = window as unknown as {
     __session?: {
       tick(): number;
@@ -393,12 +399,14 @@ async function playerAudioMonitor(font: string, playerUrl: string, workletUrl: s
       audioError(): string | null;
     };
     __tkrWasmProvenance?: {
-      uses: readonly { readonly operation: string; readonly source: string; readonly byteLength: number | null; readonly sha256: string | null; readonly resourceUrl: string | null; readonly executionUrl: string | null; readonly realm: string; readonly negativeControl: boolean }[];
+      uses: readonly { readonly operation: string; readonly source: string; readonly byteLength: number | null; readonly sha256: string | null; readonly resourceUrl: string | null; readonly executionUrl: string | null; readonly realm: string; readonly negativeControl: boolean; readonly unknownBytes: boolean }[];
       flush(): Promise<void>;
       probeWorker(resourceUrl: string): Promise<void>;
     };
     __tkrAudioAnalyser?: AnalyserNode;
     __tkrAudioContext?: AudioContext;
+    __tkrAudioBankLoads?: readonly { readonly bankId: string; readonly bankSource: string; readonly bankSha: string | null; readonly byteLength: number; readonly sha256: string }[];
+    __tkrAudioBankPending?: Promise<void>[];
     __tkrAudioDiagnostics?: {
       readonly violations: readonly unknown[];
       readonly workletLoads: readonly { readonly url: string; readonly error: string | null }[];
@@ -410,6 +418,10 @@ async function playerAudioMonitor(font: string, playerUrl: string, workletUrl: s
     __tkrAudioPost(message: unknown): void;
   };
   const delay = (milliseconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, milliseconds));
+  const hashBytes = async (bytes: Uint8Array): Promise<string> => {
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  };
   const deadline = Date.now() + 45_000;
   let session = host.__session;
   let confirmCount = 0;
@@ -431,11 +443,13 @@ async function playerAudioMonitor(font: string, playerUrl: string, workletUrl: s
     if (session !== undefined) {
       const audio = session.audioState();
       midiOpen = audio.open.some((entry) => String(entry.asset).toLowerCase().endsWith("test.mid"));
-      const analyser = host.__tkrAudioAnalyser;
-      if (analyser !== undefined) {
-        const samples = new Float32Array(analyser.fftSize);
-        analyser.getFloatTimeDomainData(samples);
-        for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+      if (midiOpen) {
+        const analyser = host.__tkrAudioAnalyser;
+        if (analyser !== undefined) {
+          const samples = new Float32Array(analyser.fftSize);
+          analyser.getFloatTimeDomainData(samples);
+          for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+        }
       }
       if (midiOpen && peak > 0.0001) break;
     }
@@ -452,8 +466,8 @@ async function playerAudioMonitor(font: string, playerUrl: string, workletUrl: s
   await provenance?.flush();
   const diagnostics = host.__tkrAudioDiagnostics;
   const workletLoad = diagnostics?.workletLoads.find((load) => load.url === workletUrl);
-  const workletWasmUses: { operation: string; source: string; byteLength: number | null; sha256: string | null }[] = [];
-  const workletWasmControlUses: { operation: string; source: string; byteLength: number | null; sha256: string | null }[] = [];
+  const workletWasmUses: { operation: string; source: string; byteLength: number | null; sha256: string | null; unknownBytes: boolean }[] = [];
+  const workletWasmControlUses: { operation: string; source: string; byteLength: number | null; sha256: string | null; unknownBytes: boolean }[] = [];
   let workletProbeError: string | null = null;
   if (workletLoad === undefined) workletProbeError = `the exact production worklet was not loaded: ${workletUrl}`;
   else if (workletLoad.error !== null) workletProbeError = `the exact production worklet failed to load: ${workletLoad.error}`;
@@ -473,34 +487,51 @@ async function playerAudioMonitor(font: string, playerUrl: string, workletUrl: s
         monitor.port.addEventListener("message", handler);
         monitor.port.start();
       });
-      const foreign = waitFor((data) => data === "foreign-complete", "the foreign-Wasm sensitivity control");
-      monitor.port.postMessage("foreign");
-      await foreign;
+      const foreign = await waitFor(
+        (data) => data === "foreign-complete" || (typeof data === "object" && data !== null && "kind" in data),
+        "the foreign-Wasm sensitivity control",
+      );
+      if (foreign !== "foreign-complete") throw new Error(`foreign worklet control failed: ${JSON.stringify(foreign)}`);
       const observed = waitFor(Array.isArray, "Wasm provenance");
       monitor.port.postMessage("sources");
       const rawUses = await observed as unknown[];
       monitor.disconnect();
       for (const raw of rawUses) {
-        const use = raw as { operation?: unknown; source?: unknown; bytes?: unknown; negativeControl?: unknown };
+        const use = raw as { operation?: unknown; source?: unknown; bytes?: unknown; negativeControl?: unknown; unknownBytes?: unknown };
         const bytes = use.bytes instanceof Uint8Array ? use.bytes : null;
         const target = use.negativeControl === true ? workletWasmControlUses : workletWasmUses;
         target.push({
           operation: String(use.operation ?? ""),
           source: String(use.source ?? ""),
           byteLength: bytes?.byteLength ?? null,
-          sha256: bytes === null ? null : await sha256Hex(bytes),
+          sha256: bytes === null ? null : await hashBytes(bytes),
+          unknownBytes: bytes === null || use.unknownBytes === true,
         });
       }
     } catch (error) {
       workletProbeError = String(error);
     }
   }
+  await Promise.all(host.__tkrAudioBankPending ?? []);
+  const bankLoads = host.__tkrAudioBankLoads ?? [];
+  const expectedBankId = font === "sf3" ? "media/test-minimal.sf3" : "media/tk-16.sf2";
+  const workletSucceeded = workletLoad?.error === null;
+  const bankProvenance = !workletSucceeded
+    ? "unverified: production ScriptProcessor fallback exposes no AudioWorklet bank message"
+    : bankLoads.some((load) => load.bankId.toLowerCase() === expectedBankId
+      && load.sha256 === expectedBankSha256 && load.bankSha === expectedBankSha256)
+      ? "captured"
+      : "missing: production AudioWorklet bank bytes did not match the selected game bank";
   const audioState = session?.audioState();
   const report = document.querySelector<HTMLPreElement>("#report");
   const wasmUses = provenance?.uses ?? [];
   const evidence = {
     playerUrl,
     font,
+    expectedBankId,
+    expectedBankSha256,
+    bankLoads,
+    bankProvenance,
     productionResource: diagnostics?.productionResource,
     decodeWorkerUrl,
     playerScriptUrls: [...document.scripts].map((script) => script.src).filter(Boolean),
@@ -552,6 +583,9 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
   const workerUri = vscode.Uri.joinPath(dist, "decode-worker.js");
 
   const runPlayer = async (font: "sf3" | "sf2"): Promise<Body> => {
+    const expectedBankFile = font === "sf3" ? "test-minimal.sf3" : "TK-16.sf2";
+    const expectedBankBytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(proofDir, expectedBankFile));
+    const expectedBankSha256 = await sha256Hex(expectedBankBytes);
     const panel = vscode.window.createWebviewPanel("tkr.sf3Proof", `${font.toUpperCase()} player session`, vscode.ViewColumn.Beside, {
       enableScripts: true,
       localResourceRoots: [dist],
@@ -565,6 +599,9 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
       window.acquireVsCodeApi = () => api;
       window.__tkrAudioPost = (message) => api.postMessage(message);
       const warnings = []; const violations = []; const workletLoads = []; const workletNodeTypes = [];
+      const bankLoads = []; const bankPending = [];
+      window.__tkrAudioBankLoads = bankLoads;
+      window.__tkrAudioBankPending = bankPending;
       const warn = console.warn.bind(console);
       console.warn = (...args) => { warnings.push(args.map(String).join(" ")); warn(...args); };
       window.addEventListener("securitypolicyviolation", (event) => violations.push({
@@ -588,7 +625,37 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
       };
       const originalWorkletNode = window.AudioWorkletNode;
       window.AudioWorkletNode = class extends originalWorkletNode {
-        constructor(context, name, options) { workletNodeTypes.push(name); super(context, name, options); }
+        constructor(context, name, options) {
+          workletNodeTypes.push(name);
+          super(context, name, options);
+          if (name !== "tkr-pcm-processor") return;
+          const originalPost = this.port.postMessage.bind(this.port);
+          this.port.postMessage = (message, transfer) => {
+            if (message !== null && typeof message === "object") {
+              const envelope = message;
+              const nested = envelope.message;
+              if (envelope.kind === "message" && nested?.kind === "setBank") {
+                const raw = nested.bankBytes;
+                const bytes = raw instanceof Uint8Array ? raw : raw instanceof ArrayBuffer ? new Uint8Array(raw) : null;
+                const bank = nested.bank;
+                const entry = {
+                  bankId: String(bank?.id ?? ""),
+                  bankSource: String(bank?.source ?? ""),
+                  bankSha: typeof nested.bankSha === "string" ? nested.bankSha : null,
+                  byteLength: bytes?.byteLength ?? 0,
+                };
+                if (bytes === null) bankLoads.push({ ...entry, sha256: null });
+                else bankPending.push(crypto.subtle.digest("SHA-256", bytes).then((digest) => {
+                  bankLoads.push({
+                    ...entry,
+                    sha256: Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(""),
+                  });
+                }));
+              }
+            }
+            return originalPost(message, transfer);
+          };
+        }
       };
       const originalConnect = AudioNode.prototype.connect;
       AudioNode.prototype.connect = function(destination, ...args) {
@@ -618,7 +685,7 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
     })();`;
     const bootstrap = `<script nonce="${nonce}">${bootstrapCode}</script>`;
     const playerScript = `<script nonce="${nonce}" src="${playerUrl}"></script>`;
-    const monitor = `<script nonce="${nonce}">(${playerAudioMonitor.toString()})(${JSON.stringify(font)}, ${JSON.stringify(playerUrl)}, ${JSON.stringify(workletUrl)}, ${JSON.stringify(decodeWorkerUrl)}).catch((error) => window.__tkrAudioPost({ type: "sf3-audio-proof", font: ${JSON.stringify(font)}, error: String(error) }));</script>`;
+    const monitor = `<script nonce="${nonce}">(${playerAudioMonitor.toString()})(${JSON.stringify(font)}, ${JSON.stringify(playerUrl)}, ${JSON.stringify(workletUrl)}, ${JSON.stringify(decodeWorkerUrl)}, ${JSON.stringify(expectedBankSha256)}).catch((error) => window.__tkrAudioPost({ type: "sf3-audio-proof", font: ${JSON.stringify(font)}, error: String(error) }));</script>`;
     const html = createVscodePlayerHtml(panel.webview.cspSource, playerUrl, nonce).replace(playerScript, `${bootstrap}${playerScript}${monitor}`);
     if (!html.includes(playerScript)) fail("the generated WebView contains the exact production player URI");
     const files = await prepareAudioGameFiles(extension.extensionUri, font === "sf3" ? "Media/test-minimal.sf3" : "Media/TK-16.sf2");
@@ -682,15 +749,15 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
     const boardIdentity = JSON.stringify(proof.boardKey) ?? "";
     if (!boardIdentity.toLowerCase().includes("start.brd")) fail(`${font.toUpperCase()} actual player did not enter the demo start board: ${boardIdentity}`);
     equal(proof.midiOpen, true, `${font.toUpperCase()} actual player session opens the test MIDI asset`);
-    if (typeof proof.peak !== "number" || proof.peak <= 0.0001) fail(`${font.toUpperCase()} actual player session renders non-silent game audio: ${evidence}`);
+    if (typeof proof.peak !== "number" || proof.peak <= 0.0001) fail(`${font.toUpperCase()} actual player session renders non-silent game audio after MIDI opens: ${evidence}`);
     equal(proof.audioError, null, `${font.toUpperCase()} game session reports no audio initialization failure`);
     equal(proof.reportVisible, false, `${font.toUpperCase()} game session leaves the audio failure report hidden`);
     const capturedWasmUses = Array.isArray(proof.wasmUses) ? proof.wasmUses.map(recordOf) : [];
     const workerControlUses = capturedWasmUses.filter((use) => use.negativeControl === true);
     const wasmUses = capturedWasmUses.filter((use) => use.negativeControl !== true);
     if (wasmUses.length === 0) fail(`${font.toUpperCase()} actual player session initializes the bundled decoder: ${evidence}`);
-    if (wasmUses.some((use) => use.sha256 !== expectedDecoderSha256)) {
-      fail(`${font.toUpperCase()} session instantiated Wasm bytes other than the bundled stb-vorbis decoder ${expectedDecoderSha256}: ${JSON.stringify(wasmUses)}`);
+    if (wasmUses.some((use) => use.unknownBytes === true || use.sha256 !== expectedDecoderSha256)) {
+      fail(`${font.toUpperCase()} session instantiated unknown or non-bundled stb-vorbis Wasm: ${JSON.stringify(wasmUses)}`);
     }
     if (wasmUses.some((use) => {
       if (use.realm === "page") return typeof use.source !== "string"
@@ -700,14 +767,19 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
     })) {
       fail(`${font.toUpperCase()} bundled decoder Wasm call sites are not the actual player or its exact worker: ${JSON.stringify(wasmUses)}`);
     }
-    if (workerControlUses.length === 0 || workerControlUses.some((use) =>
+    const knownWorkerControlUses = workerControlUses.filter((use) => use.unknownBytes !== true);
+    const unknownWorkerControlUses = workerControlUses.filter((use) => use.unknownBytes === true);
+    const workerControlOperations = new Set(knownWorkerControlUses.map((use) => use.operation));
+    if (knownWorkerControlUses.length === 0 || knownWorkerControlUses.some((use) =>
       use.resourceUrl !== decodeWorkerUrl || typeof use.executionUrl !== "string"
-      || !use.executionUrl.startsWith("blob:") || use.sha256 !== expectedForeignWasmSha256)) {
-      fail(`${font.toUpperCase()} exact decode worker failed to capture the exact foreign Wasm control: ${JSON.stringify(workerControlUses)}`);
+      || !use.executionUrl.startsWith("blob:") || use.sha256 !== expectedForeignWasmSha256)
+      || unknownWorkerControlUses.every((use) => use.operation !== "Instance" || use.sha256 !== null)
+      || ["Module", "Instance", "compileStreaming", "instantiateStreaming"].some((operation) => !workerControlOperations.has(operation))) {
+      fail(`${font.toUpperCase()} exact decode worker failed foreign, streaming, or unknown-byte controls: ${JSON.stringify(workerControlUses)}`);
     }
     equal(proof.workerProbeError, null, `${font.toUpperCase()} exact decode worker exposes the provenance probe`);
     const workletLoads = Array.isArray(proof.workletLoads) ? proof.workletLoads.map(recordOf) : [];
-    const workletUrl = String(recordOf(proof.productionResource).workletUrl ?? "");
+    const workletUrl = String(productionResource.workletUrl ?? "");
     const actualWorklet = workletLoads.find((load) => load.url === workletUrl);
     if (actualWorklet === undefined) fail(`${font.toUpperCase()} actual session did not request the exact production worklet URI ${workletUrl}: ${evidence}`);
     const workletControlUses = Array.isArray(proof.workletWasmControlUses) ? proof.workletWasmControlUses.map(recordOf) : [];
@@ -717,18 +789,30 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
         fail(`${font.toUpperCase()} exact production worklet load failure was not recorded: ${evidence}`);
       }
     } else {
-      if (workletControlUses.length === 0 || workletControlUses.some((use) => use.sha256 !== expectedForeignWasmSha256)) {
-        fail(`${font.toUpperCase()} exact production worklet failed to capture the exact foreign Wasm control: ${JSON.stringify(workletControlUses)}`);
+      const knownWorkletControls = workletControlUses.filter((use) => use.unknownBytes !== true);
+      const unknownWorkletControls = workletControlUses.filter((use) => use.unknownBytes === true);
+      const workletControlOperations = new Set(knownWorkletControls.map((use) => use.operation));
+      if (knownWorkletControls.length === 0 || knownWorkletControls.some((use) => use.sha256 !== expectedForeignWasmSha256)
+        || unknownWorkletControls.every((use) => use.operation !== "Instance" || use.sha256 !== null)
+        || ["Module", "Instance", "compileStreaming", "instantiateStreaming"].some((operation) => !workletControlOperations.has(operation))) {
+        fail(`${font.toUpperCase()} exact production worklet failed foreign, streaming, or unknown-byte controls: ${JSON.stringify(workletControlUses)}`);
       }
       equal(proof.workletProbeError, null, `${font.toUpperCase()} exact production worklet exposes the provenance probe`);
     }
     const workletUses = Array.isArray(proof.workletWasmUses) ? proof.workletWasmUses.map(recordOf) : [];
-    if (workletUses.some((use) => use.sha256 !== expectedDecoderSha256)) {
-      fail(`${font.toUpperCase()} production worklet instantiated unexpected Wasm bytes: ${JSON.stringify(workletUses)}`);
+    if (workletUses.some((use) => use.unknownBytes === true || use.sha256 !== expectedDecoderSha256
+      || typeof use.source !== "string" || !use.source.includes("audio-worklet.js"))) {
+      fail(`${font.toUpperCase()} production worklet instantiated unknown or non-bundled Wasm: ${JSON.stringify(workletUses)}`);
+    }
+    if (!workletLoadFailed && font === "sf3" && workletUses.length === 0) {
+      fail(`${font.toUpperCase()} production player did not instantiate its decoder in the actual AudioWorklet: ${evidence}`);
+    }
+    if (!workletLoadFailed && proof.bankProvenance !== "captured") {
+      fail(`${font.toUpperCase()} actual AudioWorklet bank bytes were not proven against the selected game bank: ${evidence}`);
     }
     const violations = Array.isArray(proof.violations) ? proof.violations : [];
     if (violations.length > 0) fail(`${font.toUpperCase()} WebView emitted a CSP violation: ${JSON.stringify(violations)}`);
-    if (typeof actualWorklet.error === "string") {
+    if (workletLoadFailed) {
       if (typeof proof.scriptProcessorCalls !== "number" || proof.scriptProcessorCalls < 1) {
         fail(`${font.toUpperCase()} player did not take the reported ScriptProcessor fallback after worklet failure: ${evidence}`);
       }
@@ -738,7 +822,7 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
     }
     log(`VS Code WebView actual player session ${JSON.stringify({
       font,
-      playerUrl: recordOf(proof.productionResource).playerUrl,
+      playerUrl,
       workletUrl,
       decodeWorkerUrl,
       tick: proof.tick,
@@ -746,6 +830,8 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
       audioOpen: proof.audioOpen,
       peak: proof.peak,
       worklet: actualWorklet,
+      bankLoads: proof.bankLoads,
+      bankProvenance: proof.bankProvenance,
       workletRuntimeProvenance: workletLoadFailed ? "not executed: production load rejected" : "instrumented",
       workletProbeError: proof.workletProbeError,
       wasmUses,

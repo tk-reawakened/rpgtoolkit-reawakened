@@ -53,24 +53,43 @@ for (const operation of ["instantiateStreaming", "compileStreaming"]) {
   if (typeof WebAssembly[operation] !== "function") continue;
   const original = WebAssembly[operation].bind(WebAssembly);
   WebAssembly[operation] = ((response, ...args) => {
-    const copy = response.clone();
-    const captured = copy.arrayBuffer().then((bytes) => tkrCapture(operation, bytes, tkrStack(operation)));
-    return Promise.all([captured, original(response, ...args)]).then(([bytes, result]) => {
-      const module = operation === "instantiateStreaming" ? result.module : result;
+    const captured = Promise.resolve(response)
+      .then((resolved) => resolved.clone().arrayBuffer())
+      .then((bytes) => tkrCapture(operation, bytes, tkrStack(operation)), () => tkrCapture(operation, null, tkrStack(operation)));
+    const result = original(response, ...args);
+    return Promise.all([captured, result]).then(([bytes, value]) => {
+      const module = operation === "instantiateStreaming" ? value.module : value;
       if (bytes !== null && module instanceof tkrOriginalModule) tkrWorkerUses.set(module, bytes);
-      return result;
+      return value;
     });
   });
 }
-globalThis.addEventListener("message", (event) => {
+globalThis.addEventListener("message", async (event) => {
   if (event.data?.type !== "__tkrWasmProvenanceNegativeControl") return;
   event.stopImmediatePropagation();
   tkrNegativeControl = true;
   try {
-    const module = new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+    const bytes = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+    const module = new WebAssembly.Module(bytes);
     new WebAssembly.Instance(module, {});
+    new WebAssembly.Instance(new tkrOriginalModule(bytes), {});
+    await WebAssembly.instantiate(bytes, {});
+    await WebAssembly.instantiate(module, {});
+    await WebAssembly.compile(bytes);
+    if (typeof Response === "function") {
+      const response = () => new Response(bytes.slice(), { headers: { "Content-Type": "application/wasm" } });
+      const streaming = [];
+      if (typeof WebAssembly.compileStreaming === "function") streaming.push(WebAssembly.compileStreaming(Promise.resolve(response())));
+      if (typeof WebAssembly.instantiateStreaming === "function") streaming.push(WebAssembly.instantiateStreaming(Promise.resolve(response()), {}));
+      await Promise.all(streaming);
+    }
+  } catch (error) {
+    tkrPostMessage({
+      type: "__tkrWasmProvenance",
+      use: { operation: "negative-control-error", source: String(error), bytes: null, unknownBytes: true, negativeControl: true },
+    });
   } finally {
     tkrNegativeControl = false;
+    tkrPostMessage({ type: "__tkrWasmProvenanceNegativeControlComplete" });
   }
-  tkrPostMessage({ type: "__tkrWasmProvenanceNegativeControlComplete" });
 });

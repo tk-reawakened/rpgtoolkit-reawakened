@@ -63,19 +63,22 @@ for (const file of ["player.js", "audio-worklet.js", "decode-worker.js"]) {
   }
 }
 
-// Instrument only the generated test artifact; the production player still requests this exact extension-owned URI.
-const workletPath = join(editorDist, "audio-worklet.js");
-writeFileSync(workletPath, Buffer.concat([
-  readFileSync(join(root, "packages", "runner-web", "test", "worklet-wasm-source-banner.js")),
-  Buffer.from("\n"),
-  readFileSync(workletPath),
-]));
-const workerPath = join(editorDist, "decode-worker.js");
-writeFileSync(workerPath, Buffer.concat([
-  readFileSync(join(root, "packages", "runner-web", "test", "worker-wasm-source-banner.js")),
-  Buffer.from("\n"),
-  readFileSync(workerPath),
-]));
+// Instrument only generated test artifacts; repeated builds replace, rather than duplicate, the test prelude.
+function prependTestBanner(bundlePath, bannerPath) {
+  const banner = readFileSync(bannerPath);
+  const prefix = Buffer.concat([banner, Buffer.from("\n")]);
+  let bundle = readFileSync(bundlePath);
+  while (bundle.subarray(0, prefix.length).equals(prefix)) bundle = bundle.subarray(prefix.length);
+  writeFileSync(bundlePath, Buffer.concat([prefix, bundle]));
+}
+prependTestBanner(
+  join(editorDist, "audio-worklet.js"),
+  join(root, "packages", "runner-web", "test", "worklet-wasm-source-banner.js"),
+);
+prependTestBanner(
+  join(editorDist, "decode-worker.js"),
+  join(root, "packages", "runner-web", "test", "worker-wasm-source-banner.js"),
+);
 
 
 // 3. The probe's control test, which lives inside the probe's own served folder.
