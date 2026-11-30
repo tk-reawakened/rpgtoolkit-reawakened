@@ -1066,7 +1066,7 @@ so waits and loops land on the same tick on every device. Technically:
      declared string/comment list that exceeds the packet; skip vendor/comment
      bytes without retaining or decoding their text. Allow trailing binary
      padding as specified by [RFC 7845 §5.2](https://www.rfc-editor.org/rfc/rfc7845#section-5.2).
-   * Vorbis ([Vorbis I §§3.2.1, 4.2.2–4.3.8, 6.2.1 and Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-630004.2.2)):
+  * Vorbis ([Vorbis I §§1.1.3, 2.1.8, 3.2.1, 4.2.2–4.3.8, 6.2.1 and Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-630004.2.2)):
      the 30-byte identification packet has version 0 at bytes 7–10,
      channels at byte 11, rate at bytes 12–15, the short-block exponent in the
      low nibble and the long-block exponent in the high nibble of byte 28
@@ -1079,6 +1079,7 @@ so waits and loops land on the same tick on every device. Technically:
      content, codebook contents, or semantic references among codebooks, floors,
      residues and mappings. Structure that cannot be traversed safely is a
      `FormatError`; deeper codec validation is a separate follow-up (#3718).
+     The framing bit ends setup parsing; ignore any remaining packet tail.
      Each audio packet's mode selects its block size. The first packet
      contributes zero;
      every later packet contributes
