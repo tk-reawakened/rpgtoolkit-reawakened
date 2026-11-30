@@ -1111,9 +1111,11 @@ so waits and loops land on the same tick on every device. Technically:
      STREAMINFO bytes 0–3 hold the minimum and maximum block sizes as unsigned
      16-bit big-endian sample counts. Each MUST be 16–65535 and the minimum
      MUST NOT exceed the maximum. A final audio frame may be shorter than the
-     minimum. This header-only reader validates those metadata bounds and the
-     first frame against the maximum; it does not scan all frame headers to
-     enforce the minimum on every non-final frame.
+     minimum. When a known total sample count exceeds the first frame's block
+     size, that frame is non-final and MUST meet the minimum. This header-only
+     reader checks the first frame against the maximum and, when its total
+     proves it non-final, the minimum. It does not scan later frame headers to
+     check every non-final frame.
    * Layer III: the frame header supplies MPEG version, rate and bitrate
      indices, padding, CRC presence and channel mode. An ID3v2 tag starts with
      `ID3` and has a 10-byte header. Support major versions 2–4, reject

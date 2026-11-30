@@ -82,7 +82,6 @@ export function decodeFlac(bytes: Uint8Array): Result<AudioInfo> {
   }
   if (streamInfo === null) return audioError(4, "FLAC stream has no STREAMINFO block");
   if (offset === bytes.length) return audioError(offset, "FLAC stream has no audio frame after metadata");
-  const at = streamInfo + 10;
   const maxBlockSize = ((bytes[streamInfo + 2] ?? 0) << 8) | (bytes[streamInfo + 3] ?? 0);
   const rate = ((bytes[at] ?? 0) << 12) | ((bytes[at + 1] ?? 0) << 4) | ((bytes[at + 2] ?? 0) >> 4);
   const channels = ((bytes[at + 2] ?? 0) >> 1 & 7) + 1;
