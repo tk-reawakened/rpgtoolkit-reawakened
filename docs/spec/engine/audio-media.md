@@ -1014,7 +1014,8 @@ so waits and loops land on the same tick on every device. Technically:
      according to an untrusted packet length.
    * Ogg sample spans: The final granule may trim decoded samples but MUST NOT
      exceed the initial sample-position offset plus the cumulative spans of
-     completed audio packets. An EOS granule cannot invent samples.
+     completed audio packets. An EOS granule cannot invent samples. Require
+     the EOS page to complete an audio packet; a nil EOS page is unsupported.
    * Opus: derive packet spans from TOCs. The initial granule offset is the
      first completed audio page's granule minus its completed-packet spans,
      without subtracting pre-skip. A non-EOS first audio page whose granule is
@@ -1027,8 +1028,8 @@ so waits and loops land on the same tick on every device. Technically:
      `(previous block size + current block size) / 4`. At the first audio page
      completing packet 2, derive the initial PCM position by subtracting all
      completed-packet spans on that page from its granule. Clamp a negative
-     position to zero only when that page contains exactly two audio packets,
-     as required for Vorbis initial trimming; otherwise reject it. Reject
+     position to zero only when the first audio data page contains exactly two
+     audio packets, as required by RFC 7845 §4.3; otherwise reject it. Reject
      streams with no unambiguous anchor.
    * Ogg granules: The final complete page supplies the signed 64-bit
      little-endian granule at byte 6; `-1` on an intermediate page denotes no
