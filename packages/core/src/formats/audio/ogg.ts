@@ -16,6 +16,7 @@ export function detectOgg(bytes: Uint8Array): boolean { return ascii(bytes, 0, "
 
 const OPUS_HEADERS = ["OpusTags"];
 const VORBIS_HEADERS = ["\u0003vorbis", "\u0005vorbis"];
+type OpusTagsState = "vendor-length" | "vendor" | "comment-count" | "comment-length" | "comment" | "done";
 
 export function detectOggCodec(header: Uint8Array, marker: string): boolean {
   if (!detectOgg(header) || header.length < 32 || marker.length < 4 || ((header[5] ?? 0) & 2) === 0) return false;
@@ -47,6 +48,12 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
   let packet: number[] = [];
   let packetLength = 0;
   let packetOpen = false;
+  let opusTagsPacketOpen = false;
+  let opusTagsState: OpusTagsState = "vendor-length";
+  let opusTagsFieldBytes = 0;
+  let opusTagsFieldValue = 0;
+  let opusTagsRemaining = 0;
+  let opusTagsCommentsRemaining = 0;
   let setupStartPage = -1;
   let setupStartSegment = -1;
   let vorbisModes: boolean[] | null = null;
@@ -67,6 +74,48 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
   let previousOpusAudioGranule: bigint | null = null;
   let opusAudioStarted = false;
   let previousVorbisAudioGranule: bigint | null = null;
+  let vorbisInitialOrigin: bigint | null = null;
+  const resetOpusTags = (): void => {
+    opusTagsState = "vendor-length";
+    opusTagsFieldBytes = 0;
+    opusTagsFieldValue = 0;
+    opusTagsRemaining = 0;
+    opusTagsCommentsRemaining = 0;
+  };
+  const consumeOpusTagsByte = (byte: number): void => {
+    if (opusTagsState === "done") return;
+    if (opusTagsState === "vendor" || opusTagsState === "comment") {
+      opusTagsRemaining -= 1;
+      if (opusTagsRemaining === 0) {
+        if (opusTagsState === "vendor") opusTagsState = "comment-count";
+        else {
+          opusTagsCommentsRemaining -= 1;
+          opusTagsState = opusTagsCommentsRemaining === 0 ? "done" : "comment-length";
+        }
+      }
+      return;
+    }
+    opusTagsFieldValue += byte * (2 ** (opusTagsFieldBytes * 8));
+    opusTagsFieldBytes += 1;
+    if (opusTagsFieldBytes < 4) return;
+    const value = opusTagsFieldValue;
+    opusTagsFieldBytes = 0;
+    opusTagsFieldValue = 0;
+    if (opusTagsState === "vendor-length") {
+      opusTagsRemaining = value;
+      opusTagsState = value === 0 ? "comment-count" : "vendor";
+    } else if (opusTagsState === "comment-count") {
+      opusTagsCommentsRemaining = value;
+      opusTagsState = value === 0 ? "done" : "comment-length";
+    } else {
+      opusTagsRemaining = value;
+      if (value === 0) {
+        opusTagsCommentsRemaining -= 1;
+        opusTagsState = opusTagsCommentsRemaining === 0 ? "done" : "comment-length";
+      } else opusTagsState = "comment";
+    }
+  };
+  const opusTagsComplete = (): boolean => opusTagsState === "done";
 
   while (offset < bytes.length) {
     const wasFirstPage = firstPage;
@@ -97,6 +146,8 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
     for (let i = 0; i < segmentCount; i += 1) {
       const lace = bytes[table + i] ?? 0;
       if (!packetOpen) {
+        opusTagsPacketOpen = codec === "opus" && identification !== null && mandatoryHeaderIndex === 0;
+        if (opusTagsPacketOpen) resetOpusTags();
         if (codec === "opus" && identification !== null && mandatoryHeaderIndex === mandatoryHeaders.length) opusAudioStarted = true;
         packetOpen = true;
         if (codec === "vorbis" && identification !== null && mandatoryHeaderIndex === mandatoryHeaders.length) {
@@ -108,7 +159,11 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
           setupStartSegment = i;
         }
       }
+      const packetOffset = packetLength;
       packetLength += lace;
+      if (opusTagsPacketOpen) {
+        for (let j = 0; j < lace; j += 1) if (packetOffset + j >= 8) consumeOpusTagsByte(bytes[cursor + j] ?? 0);
+      }
       if (!identification) {
         identificationLength += lace;
         if (identificationLength > maxIdentificationLength) return fail(cursor, "Ogg identification packet exceeds its format header length");
@@ -151,6 +206,7 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
         } else if (mandatoryHeaderIndex < mandatoryHeaders.length) {
           const marker = mandatoryHeaders[mandatoryHeaderIndex] ?? "";
           if (!ascii(packet, 0, marker)) return fail(cursor, "missing or invalid Ogg codec header packet");
+          if (opusTagsPacketOpen && !opusTagsComplete()) return fail(cursor, "invalid or truncated OpusTags packet fields");
           mandatoryHeaderIndex += 1;
           if (codec === "opus" && mandatoryHeaderIndex === 1 && i !== segmentCount - 1) return fail(cursor, "OpusTags must finish its page");
           if (codec === "vorbis" && mandatoryHeaderIndex === 2) {
@@ -201,6 +257,7 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
           pageAudioCompletions += 1;
         }
         packet = [];
+        opusTagsPacketOpen = false;
         packetLength = 0;
         packetOpen = false;
       }
@@ -249,13 +306,15 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
       if (position > 0n && pageStartsThirdVorbisPacket) return fail(offset + 6, "Vorbis nonzero initial position requires packet 3 to start on a fresh page");
       if (position < 0n && !eos && (-position > firstTwoPacketOverlap || pageStartsThirdVorbisPacket)) return fail(offset + 6, "Vorbis leading trim exceeds the overlap of the first two packets or packet 3 starts on the anchor page");
       initialPcmPosition = position > 0n ? position : 0n;
+      vorbisInitialOrigin = position;
     }
     if (eos && pageAudioCompletions === 0) return fail(offset + 6, "Ogg EOS page has no complete audio packet");
     firstPage = false;
     offset = data + payloadSize;
   }
   if (offset !== bytes.length || !eos || continued || packetOpen || mandatoryHeaderIndex !== mandatoryHeaders.length || lastGranule === null || channelCount === null || rate === null || completedAudioPackets === 0 || initialPcmPosition === null) return fail(offset, "incomplete Ogg stream or missing final granule position");
-  if (lastGranule > initialPcmPosition + samplesThroughAudio) return fail(bytes.length, "final Ogg granule exceeds the decoded audio sample span");
+  const finalOrigin = codec === "vorbis" ? vorbisInitialOrigin : initialPcmPosition;
+  if (finalOrigin === null || lastGranule > finalOrigin + samplesThroughAudio) return fail(bytes.length, "final Ogg granule exceeds the decoded audio sample span");
   if (channelCount < 1 || channelCount > 2) return fail(0, `${channelCount} channels are not supported; compressed audio needs 1 or 2`);
   if (rate < 1 || rate > 192000) return fail(0, `sample rate ${rate} Hz is outside 1 to 192000`);
   const frames = lastGranule - initialPcmPosition - (codec === "opus" ? BigInt(preSkip) : 0n);
