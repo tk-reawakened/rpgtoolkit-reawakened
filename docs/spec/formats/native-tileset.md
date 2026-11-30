@@ -70,9 +70,9 @@ A standalone tile's optional `kitbash` uses the operation below; the tileset doe
 
 `isoBlocks`, when present, is an ordered list of unique ids. Each entry has a non-empty name, positive integer `heightPixels`, `faces` with exactly `top`, `left`, and `right`, and `collision` (`walkable` or `solid`). Each face names a source id and cell pair and may carry an integer RGB `tint` offset with channels in `[-255, 255]`; omitted tint is `[0, 0, 0]`. The three faces are composed as one isometric block recipe.
 
-`wallCapUnder` is optional and defaults to `false`. When `true`, the generated block acts as a wall cap that can be walked under: lowering emits the corresponding under/walk-behind region for the block footprint as well as any collision selected by `collision`. It is independent of `collision`; setting it does not turn solid collision off. A block with no valid under-region geometry is rejected rather than silently downgraded.
+`wallCapUnder` is optional and defaults to `false`. When `true`, it preserves the authored `isoBlocks` value; it does not define or emit an under polygon. Reusable tile documents use explicit anchor-relative `under` polygons under the owner-approved walk-behind direction, but that does not define a projected polygon for a raised `isoBlocks` recipe. Preserve the flag without generating geometry; raised-build refusal follows the [raised-isometric lowering rule](#not-decided-here).
 
-A flat `.tst` binding emits only the `outputBinding.slots` allocations. An unreferenced block recipe stays in the authored YAML and is reported as not emitted; its presence does not block a flat build. A target requiring raised blocks is refused until the projected faces, draw order, solid collision and walk-behind are specified and verified in both isometric layouts. Detail 150 describes a flat diamond, not a way to flatten a raised block.
+A flat `.tst` binding emits only the `outputBinding.slots` allocations. An unreferenced block recipe stays in the authored YAML and is reported as not emitted; its presence does not block a flat build. A target requiring raised blocks follows the [raised-isometric lowering rule](#not-decided-here). Detail 150 describes a flat diamond, not a way to flatten a raised block.
 
 ### Built-in terrain matcher
 
@@ -110,7 +110,7 @@ A reference to a standalone tile is `{tile: <.tkrtle path>}`. It resolves to exa
 
 ## Lowering and preservation
 
-A tileset is source authoring data; the runtime continues to consume generated `.tst`, `.iso` and related legacy outputs, not `.tkrtst`. Building follows the source order and the deterministic recipe ordering above. Tile collision and `wallCapUnder` are carried into the generated scene/board collision and under-vector output where representable. If a legacy target cannot encode a selected field, the build must report it as unavailable rather than silently discarding or changing it. A writer changing one field preserves comments, unknown plugin payload, quoting, order, and all other unowned bytes under the shared in-place editing rules.
+A tileset is source authoring data; the runtime continues to consume generated `.tst`, `.iso` and related legacy outputs, not `.tkrtst`. Building follows the source order and the deterministic recipe ordering above. Standalone tile collision and explicit `under` polygons are carried into generated scene/board output where representable. An `isoBlocks` recipe's `wallCapUnder` value is preserved but does not define emitted geometry; see the [isometric block rule](#isometric-blocks). If a legacy target cannot encode a selected field, the build must report it as unavailable rather than silently discarding or changing it. A writer changing one field preserves comments, unknown plugin payload, quoting, order, and all other unowned bytes under the shared in-place editing rules.
 
 ## Key disposition
 
@@ -128,7 +128,7 @@ A tileset is source authoring data; the runtime continues to consume generated `
 
 ## Not decided here
 
-- **Raised-isometric lowering.** `isoBlocks` remains authored, but a target that would emit a raised block refuses until its faces, draw order, collision and walk-behind are proved in both isometric layouts.
+- **Raised-isometric lowering.** `isoBlocks` remains authored. A target requiring raised output is refused with a located diagnostic until projected faces, draw order, solid collision and walk-behind are specified and verified in both isometric layouts.
 - **Collision and wall-cap vector geometry.** A tile's explicit `solid` and `under` outlines are carried when representable; this page does not invent geometry for a legacy target that cannot encode them.
 - **Artwork codec.** A standalone tile names an ordinary raster rectangle or a managed frame and region ([native-tile.md](native-tile.md)); no tool or managed-art codec is defined here.
 - **Tileset-local tile identity.** There is none. A tile is its document path, and the previous `{tileset, tile: local-id}` spelling is rejected.
