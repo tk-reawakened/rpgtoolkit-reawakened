@@ -134,6 +134,19 @@ risk = "low"
 references = ["Feature — docs/editor-features.md, T-80", "Spec — docs/spec/engine/audio-media.md#soundfont-layers", "Spec — docs/spec/engine/runners.md#csp-and-banks (SF3 in the browser and VS Code)", "ADR 0038 — docs/adr/0038-every-editor-action-is-a-registered-command.md"]
 
 [[entry]]
+id = 21
+tracker_id = "#3679"
+type = "story"
+title = "Test a SoundFont against the project's MIDI songs"
+description = "Opens an SF2 or SF3 asset in the 14.17 player read-only to test the bank itself (T-80): it shows the bank's name and instrument list, plays a short test note for a chosen instrument, and lists the project's MIDI songs to play, stop and loop through this bank, switching songs without losing the bank. Testing a bank never changes game settings."
+verify = "Opening a project bank lists its instruments; a test note sounds for a chosen instrument; two project MIDI songs each play through the opened bank and audibly differ from the game's default bank; an SF3 the host cannot load and an invalid bank file get explicit messages; game settings and all assets are byte-identical afterwards; every action is a registered command."
+covers = ["CAP-17"]
+after = [17]
+hitl = false
+risk = "low"
+references = ["Feature — docs/editor-features.md, T-80", "Spec — docs/spec/engine/audio-media.md#soundfont-layers", "ADR 0038 — docs/adr/0038-every-editor-action-is-a-registered-command.md"]
+
+[[entry]]
 id = 19
 tracker_id = "#3676"
 type = "story"
@@ -217,7 +230,7 @@ title = "Refactor sweep for beginner tools"
 description = "Removes duplication and deferred cleanup identified in the completed P2 story plans and reviews without adding deferred feature scope."
 verify = "The sweep records its reviewed findings, removes applicable dead weight and keeps every existing P2 behavior and host boundary intact."
 covers = ["CAP-17"]
-after = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18, 19, 20]
+after = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21]
 hitl = false
 risk = "low"
 
