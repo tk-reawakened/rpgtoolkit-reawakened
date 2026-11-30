@@ -903,7 +903,8 @@ and not its name, decide how it is played. Technically:
 |---|---|---|---|
 | Standard MIDI file, type 0 and 1 | `audio.midi` (entry 6.5) | MIDI source with a bank (entry 6.12) | Supported |
 | WAV: PCM 8-bit, PCM 16-bit, MS-ADPCM, IMA-ADPCM; 1 or 2 channels | `audio.wav` (entry 6.5) | PCM source (entry 6.12) | Supported |
-| Any other WAV codec or layout (A-law, µ-law, float, 24/32-bit, more than 2 channels, MP3 inside WAV); SMPTE-division MIDI | none accepts it | none | Unsupported |
+| WAV: PCM 24-bit and 32-bit, IEEE float 32-bit; 1 or 2 channels | `audio.wav` (F4 length rule) | Host-decode source ([audio-import-policy](#audio-import-policy)) | Supported where the host can decode it (owner decision, 2026-11-29) |
+| Any other WAV codec or layout (A-law, µ-law, 64-bit float, more than 2 channels, MP3 inside WAV); SMPTE-division MIDI | none accepts it | none | Unsupported |
 | Ogg Opus, Ogg Vorbis, MP3 (Layer III), FLAC (native stream); 1 or 2 channels | `audio.opus`, `audio.vorbis`, `audio.mp3`, `audio.flac` (header-only lengths, [audio-import-policy](#audio-import-policy)) | Host-decode source ([audio-import-policy](#audio-import-policy)) | Supported where the host can decode it; otherwise the runner reports `format.unsupported` |
 | Tracker modules (XM, MOD, S3M, IT) | none | none | Unsupported ([audio-tracker-policy](#audio-tracker-policy)) |
 | SPC, NSF, GBS, SID, VGM | none | none | Not planned; extension packs only |
@@ -1056,11 +1057,16 @@ arithmetic, so two runners and a hand calculation agree to the tick. Technically
 
 1. The PCM source decodes 8-bit unsigned PCM, 16-bit signed little-endian PCM,
    MS-ADPCM and IMA-ADPCM itself and resamples to the output rate. The browser's
-   `decodeAudioData` is not used for WAV (its ADPCM support is **unverified**).
+   `decodeAudioData` is not used for those (its ADPCM support is **unverified**).
+   24-bit and 32-bit PCM and 32-bit IEEE float WAV (format 3, or
+   `WAVE_FORMAT_EXTENSIBLE` with the PCM or float subformat) go to the
+   host-decode source of [audio-import-policy](#audio-import-policy) instead;
+   their length uses the rule in item 2, and the source fits the decoded
+   samples to it.
 2. WAV: with `frames` sample frames at `rate` Hz,
    `lengthTicks = max(1, floor((120 * frames + rate) / (2 * rate)))`. This is
    the 6.1 rule `max(1, floor(seconds * 60 + 0.5))` evaluated exactly. `frames`
-   is data bytes divided by block align for PCM; for ADPCM it is the `fact`
+   is data bytes divided by block align for PCM and float; for ADPCM it is the `fact`
    chunk's sample count when present and otherwise whole blocks times samples
    per block. Zero frames, zero rate, or a rate above 192000 is a `FormatError`.
 3. MIDI (PPQN division `d`): merge all tracks by absolute tick, and let
