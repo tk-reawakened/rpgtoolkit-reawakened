@@ -514,23 +514,25 @@ which is what "the same core build" in the capability's success check means.
 <a id="csp-and-banks"></a>
 ## CSP and the audio path
 
-The desktop player can receive an SF3 bank, including one named `.sf2`. Its MIDI dependency eagerly initializes the
-WebAssembly Vorbis decoder even when the bundled uncompressed SF2 is used. The desktop player and measurement page
-therefore allow `wasm-unsafe-eval` in `script-src`; this permits WebAssembly compilation but not JavaScript
-`unsafe-eval`. The policy still permits scripts only from the application's own origin. The decoder supports
-compressed SoundFont samples; the interactive player waits for its initialization before starting audio, and reports
-initialization failure rather than silently playing a compressed sample before the decoder is ready.
+Every page and webview this project writes allows `'wasm-unsafe-eval'` in
+`script-src` and nothing wider ([ADR 0047](../../adr/0047-players-and-editor-webviews-allow-bundled-webassembly.md)):
+the browser, mobile and desktop players, the measurement page, the browser editor,
+and the VS Code editor and player webviews. `'unsafe-eval'` is never allowed, and
+script origins, nonces and `connect-src` are unchanged. A page instantiates only
+WebAssembly that ships in its own bundle from a G6-cleared dependency; nothing
+downloads a module at run time.
 
-The browser player's strict policy is unchanged, and its browser lane **MUST** assert that the default path instantiates
-no WebAssembly. Because the dependency initialises its decoder at import time, bundling it would break that promise even
-when only the bundled uncompressed SF2 is played, so the browser and mobile builds exclude it: the decoder is aliased to a
-stub whose readiness resolves and whose `decode` refuses, and SF3 cannot be played in the browser
-([issue #1325](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1325)). The lane proves it by instrumenting
-`WebAssembly` before any page script runs. SF3 playback on other runners is not established by the desktop result.
+The MIDI dependency's Vorbis decoder (`stb-vorbis`, WebAssembly) initialises at
+import time and decodes SF3 banks, including one named `.sf2`. Every build bundles
+the real decoder, so SF3 plays on every runner and in the editor. The interactive
+player waits for the decoder before starting audio and reports initialisation
+failure rather than silently playing a compressed sample before it is ready. A
+host that blocks WebAssembly anyway reports that an SF3 bank cannot be loaded and
+keeps playing SF2 banks.
 
-The VS Code editor's visual player uses the same strict browser boundary in both the desktop and web extension hosts:
-its nonced webview policy does not allow WebAssembly, its browser bundles exclude the eager Vorbis decoder, and it
-supports uncompressed SF2 rather than SF3. This does not change the standalone desktop player's SF3 capability.
+The browser lane **MUST** assert that every WebAssembly instantiation on the
+default path comes from the bundled decoder, and that an SF3 bank plays. The lane
+proves it by instrumenting `WebAssembly` before any page script runs.
 
 The AudioWorklet module is loaded by `audioWorklet.addModule` from a **same-origin** URL — `/apps/browser/audio-worklet.js` in
 the browser, `/apps/mobile/audio-worklet.js` on mobile (including Capacitor's HTTPS origin), and
