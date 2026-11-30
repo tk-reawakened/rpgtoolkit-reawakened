@@ -147,6 +147,19 @@ risk = "low"
 references = ["Feature — docs/editor-features.md, T-80", "Spec — docs/spec/engine/audio-media.md#soundfont-layers", "ADR 0038 — docs/adr/0038-every-editor-action-is-a-registered-command.md"]
 
 [[entry]]
+id = 22
+tracker_id = "#3680"
+type = "story"
+title = "Use a selected SoundFont for the game"
+description = "Adds the registered command Use this SoundFont for the game, available when an SF2 or SF3 is selected in the asset picker or project tree and in the 14.21 bank view. It sets the game's defaultSoundFont through the game-settings document with ordinary undo and save, marks which bank is the current default, and warns that an SF3 cannot play in browser or VS Code players, which fall back to another bank."
+verify = "Running the command on a project SF2 makes it the default shown in game settings and used by the 14.17 player and a test run after saving; undo restores the previous default; choosing an SF3 shows the fallback warning; the bank file itself is unchanged; the command is in the palette and the context menus call it."
+covers = ["CAP-17"]
+after = [21, "11.6"]
+hitl = false
+risk = "low"
+references = ["Feature — docs/editor-features.md, T-80", "Spec — docs/spec/engine/audio-media.md#soundfont-layers (author layer)", "Spec — docs/spec/engine/runners.md#csp-and-banks", "ADR 0038 — docs/adr/0038-every-editor-action-is-a-registered-command.md"]
+
+[[entry]]
 id = 19
 tracker_id = "#3676"
 type = "story"
@@ -230,7 +243,7 @@ title = "Refactor sweep for beginner tools"
 description = "Removes duplication and deferred cleanup identified in the completed P2 story plans and reviews without adding deferred feature scope."
 verify = "The sweep records its reviewed findings, removes applicable dead weight and keeps every existing P2 behavior and host boundary intact."
 covers = ["CAP-17"]
-after = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21]
+after = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22]
 hitl = false
 risk = "low"
 
