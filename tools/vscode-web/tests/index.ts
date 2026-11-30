@@ -487,11 +487,12 @@ async function playerAudioMonitor(
         monitor.port.addEventListener("message", handler);
         monitor.port.start();
       });
-      const foreign = await waitFor(
+      const foreignResult = waitFor(
         (data) => data === "foreign-complete" || (typeof data === "object" && data !== null && "kind" in data),
         "the foreign-Wasm sensitivity control",
       );
-      if (foreign !== "foreign-complete") throw new Error(`foreign worklet control failed: ${JSON.stringify(foreign)}`);
+      monitor.port.postMessage("foreign");
+      const foreign = await foreignResult;
       const observed = waitFor(Array.isArray, "Wasm provenance");
       monitor.port.postMessage("sources");
       const rawUses = await observed as unknown[];
@@ -568,7 +569,10 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
   const dist = vscode.Uri.joinPath(extension.extensionUri, "dist");
   const proofDir = vscode.Uri.joinPath(dist, "sf3-webview-probe");
   const decoderBytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(proofDir, "decoder.wasm"));
-  const expectedDecoderSha256 = await sha256Hex(decoderBytes);
+  const expectedDecoderSha256 = new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(proofDir, "decoder.sha256"))).trim();
+  if (!/^[0-9a-f]{64}$/.test(expectedDecoderSha256) || await sha256Hex(decoderBytes) !== expectedDecoderSha256) {
+    fail("the staged decoder bytes match the reviewed WebAssembly digest pin");
+  }
   const expectedForeignWasmSha256 = await sha256Hex(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
   const manifestBytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(dist, "player-assets.json"));
   const bundledPaths: unknown = JSON.parse(new TextDecoder().decode(manifestBytes));
@@ -594,7 +598,7 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
     const playerUrl = panel.webview.asWebviewUri(playerUri).toString();
     const workletUrl = panel.webview.asWebviewUri(workletUri).toString();
     const decodeWorkerUrl = panel.webview.asWebviewUri(workerUri).toString();
-    const bootstrapCode = `(${installWasmProvenance.toString()})();(() => {
+    const bootstrapCode = `(${installWasmProvenance.toString()})("page");(() => {
       const api = acquireVsCodeApi();
       window.acquireVsCodeApi = () => api;
       window.__tkrAudioPost = (message) => api.postMessage(message);
@@ -735,6 +739,18 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
     const proof = await runPlayer(font);
     const evidence = JSON.stringify(proof);
     equal(proof.font, font, `${font.toUpperCase()} proof identifies its game session`);
+    const expectedBankId = font === "sf3" ? "media/test-minimal.sf3" : "media/tk-16.sf2";
+    equal(proof.expectedBankId, expectedBankId, `${font.toUpperCase()} proof selects the exact game bank`);
+    const expectedBankSha256 = String(proof.expectedBankSha256 ?? "");
+    if (!/^[0-9a-f]{64}$/.test(expectedBankSha256)) {
+      fail(`${font.toUpperCase()} proof records the exact game bank digest: ${evidence}`);
+    }
+    const warnings = Array.isArray(proof.warnings) ? proof.warnings.map(String) : [];
+    if (!warnings.some((warning) => warning.includes(
+      `SoundFont ${expectedBankId} (sha256 ${expectedBankSha256.slice(0, 12)})`,
+    ))) {
+      fail(`${font.toUpperCase()} production session did not load the selected soundfont: ${evidence}`);
+    }
     const productionResource = recordOf(proof.productionResource);
     const playerUrl = String(proof.playerUrl ?? "");
     if (playerUrl === "") fail(`${font.toUpperCase()} proof records the exact WebView player URI: ${evidence}`);

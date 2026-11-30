@@ -21,11 +21,13 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
 const probe = process.argv.includes("--probe");
+const extensionRoot = probe ? undefined : mkdtempSync(join(tmpdir(), "tkr-vscode-web-extension-"));
 const extensionPath = probe
   ? join(here, "fixtures", "minimal-extension")
-  : join(root, "extensions", "editor");
+  : join(extensionRoot, "editor");
 const testsPath = join(extensionPath, "dist", "web-tests.js");
 const rpgcodeExtension = join(root, "extensions", "rpgcode");
+const editorExtension = join(root, "extensions", "editor");
 const fixturePath = join(root, "packages", "dap", "test", "fixtures", "probe");
 
 function run(command, args, options = {}) {
@@ -34,25 +36,29 @@ function run(command, args, options = {}) {
   if (result.status !== 0) throw new Error(`${command} ${args.join(" ")} failed with exit code ${result.status}`);
 }
 
-if (!existsSync(join(extensionPath, "package.json"))) throw new Error(`${extensionPath} has no package.json`);
-if (!probe && !existsSync(join(rpgcodeExtension, "package.json"))) throw new Error(`${rpgcodeExtension} has no package.json`);
-if (!existsSync(join(fixturePath, "Prg", "probe.prg"))) throw new Error(`${fixturePath} is not the 10.10 fixture`);
-
-// The test module runs in the editor host that owns the player and its webview resources; RPGCode is loaded alongside it.
-if (!probe) run(process.execPath, [join(rpgcodeExtension, "build.mjs")]);
-// The program-editing scenario also drives the editor extension's commands (story 11.7), so it is built and loaded too.
-const editorExtension = join(root, "extensions", "editor");
-if (!probe) {
-  run(process.execPath, [join(root, "packages", "host-vscode", "build.mjs")]);
-  run(process.execPath, [join(editorExtension, "build.mjs")]);
-}
-run(process.execPath, [join(here, "build.mjs")]);
-
-const { runTests } = await import("@vscode/test-web");
-// Scenarios write files and settings; keep their workspace separate from committed fixtures.
 const fixtureRoot = mkdtempSync(join(tmpdir(), "tkr-vscode-web-"));
 const fixtureCopy = join(fixtureRoot, "probe");
 try {
+  if (!probe && !existsSync(join(rpgcodeExtension, "package.json"))) throw new Error(`${rpgcodeExtension} has no package.json`);
+  if (!existsSync(join(fixturePath, "Prg", "probe.prg"))) throw new Error(`${fixturePath} is not the 10.10 fixture`);
+  if (!probe) {
+    run(process.execPath, [join(rpgcodeExtension, "build.mjs")]);
+    run(process.execPath, [join(root, "packages", "host-vscode", "build.mjs")]);
+    run(process.execPath, [join(editorExtension, "build.mjs")]);
+    cpSync(editorExtension, extensionPath, { recursive: true });
+  } else if (!existsSync(join(extensionPath, "package.json"))) {
+    throw new Error(`${extensionPath} has no package.json`);
+  }
+  run(process.execPath, [join(here, "build.mjs")], {
+    env: {
+      ...process.env,
+      VSCODE_WEB_TEST_EXTENSION_PATH: extensionPath,
+      VSCODE_WEB_AUDIO_PROOF: probe ? "false" : "true",
+    },
+  });
+
+  const { runTests } = await import("@vscode/test-web");
+  // Scenarios write files and settings; keep their workspace separate from committed fixtures.
   cpSync(fixturePath, fixtureCopy, { recursive: true });
   await runTests({
     browserType: "chromium",
@@ -62,9 +68,7 @@ try {
     ...(probe ? {} : { extensionPaths: [rpgcodeExtension] }),
     extensionTestsPath: testsPath,
     folderPath: fixtureCopy,
-    // A lane that runs beside another local server needs its own port.
     port: Number(process.env.VSCODE_WEB_PORT ?? "3111"),
-    // The download is kept between runs (CI caches this folder).
     testRunnerDataDir: join(root, ".vscode-test-web"),
     verbose: process.env.VSCODE_WEB_VERBOSE === "true",
   });
@@ -78,4 +82,8 @@ try {
 } finally {
   try { rmSync(fixtureRoot, { recursive: true, force: true }); }
   catch (error) { console.error("vscode-web: temporary fixture cleanup failed", error); process.exitCode = 1; }
+  if (extensionRoot !== undefined) {
+    try { rmSync(extensionRoot, { recursive: true, force: true }); }
+    catch (error) { console.error("vscode-web: temporary extension cleanup failed", error); process.exitCode = 1; }
+  }
 }

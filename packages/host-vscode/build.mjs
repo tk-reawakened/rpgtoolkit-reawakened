@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { build } from "esbuild";
 import { cp, mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -24,10 +25,15 @@ await Promise.all([
   build({ entryPoints: [resolve(root, "../runner-web/src/decode-worker.ts")], outfile: resolve(out, "decode-worker.js"), bundle: true, platform: "browser", format: "iife", target: "es2022", alias: browserOptions }),
 ]);
 // The player, AudioWorklet and decode worker import the synth and its G6-cleared decoder; unrelated editor bundles stay
-// WebAssembly-free. Reject both missing decoder payloads and accidental inclusion in non-synth bundles.
+// WebAssembly-free. Require the exact reviewed decoder digest and reject both missing and foreign modules.
+const approvedDecoderWasmSha256 = (await readFile(resolve(root, "../runner-web/test/approved-decoder-wasm.sha256"), "utf8")).trim();
 for (const file of ["player.js", "audio-worklet.js", "decode-worker.js"]) {
-  if (!(await readFile(resolve(out, file), "utf8")).includes("AGFzbQ")) {
-    throw new Error(`${file} is missing the bundled SoundFont Vorbis decoder`);
+  const contents = await readFile(resolve(out, file), "utf8");
+  const modules = [...contents.matchAll(/AGFzbQ[A-Za-z0-9+/=]*/g)]
+    .map((match) => Buffer.from(match[0], "base64"))
+    .filter((bytes) => bytes.subarray(0, 4).equals(Buffer.from([0, 97, 115, 109])));
+  if (modules.length === 0 || modules.some((bytes) => createHash("sha256").update(bytes).digest("hex") !== approvedDecoderWasmSha256)) {
+    throw new Error(`${file} must embed only the approved bundled SoundFont Vorbis decoder`);
   }
 }
 for (const file of ["extension.browser.js", "webview.js", "terrain-scene.js", "creator-tests-webview.js", "visual-events-webview.js", "visual-fixtures-webview.js", "first-board-tutorial.js"]) {

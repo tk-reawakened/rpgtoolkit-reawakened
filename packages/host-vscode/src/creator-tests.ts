@@ -154,5 +154,5 @@ function serializeState(state: CreatorTestsState): CreatorTestsState | { readonl
 }
 
 function creatorTestsHtml(webview: vscode.Webview, bundle: string, style: string, nonce: string): string {
-  return `<!doctype html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data:; style-src ${webview.cspSource}; script-src 'nonce-${nonce}' 'wasm-unsafe-eval';"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${style}"><title>${TITLE}</title></head><body><div id="root" data-bridge-nonce="${nonce}"></div><script nonce="${nonce}" src="${bundle}"></script></body></html>`;
+  return `<!doctype html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data:; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${style}"><title>${TITLE}</title></head><body><div id="root" data-bridge-nonce="${nonce}"></div><script nonce="${nonce}" src="${bundle}"></script></body></html>`;
 }

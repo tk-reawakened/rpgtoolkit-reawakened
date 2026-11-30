@@ -14,8 +14,8 @@
       "default": "./dist/diagnostics-mode.js"
     },
     "./testing": {
-      "types": "./test/wasm-provenance-preload.d.ts",
-      "default": "./test/wasm-provenance-preload.js"
+      "types": "./test/wasm-provenance-runtime.d.ts",
+      "default": "./test/wasm-provenance-runtime.js"
     },
     "./live-session": {
       "types": "./dist/live-session.d.ts",

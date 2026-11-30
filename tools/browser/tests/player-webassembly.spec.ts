@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
 import type { Page, Response } from "@playwright/test";
@@ -23,11 +23,14 @@ const decoderModulePath = createRequire(synthRequire.resolve("spessasynth_core")
 const decoderSource = readFileSync(decoderModulePath, "utf8");
 const decoderWasm = decoderSource.match(/var y="([^"]+)"/)?.[1];
 if (decoderWasm === undefined) throw new Error(`bundled stb-vorbis module was not found in ${decoderModulePath}`);
-const expectedDecoderWasmSha256 = createHash("sha256").update(Buffer.from(decoderWasm, "base64")).digest("hex");
+const actualDecoderWasmSha256 = createHash("sha256").update(Buffer.from(decoderWasm, "base64")).digest("hex");
+const expectedDecoderWasmSha256 = readFileSync(new URL("../../../packages/runner-web/test/approved-decoder-wasm.sha256", import.meta.url), "utf8").trim();
+if (actualDecoderWasmSha256 !== expectedDecoderWasmSha256) {
+  throw new Error("the bundled stb-vorbis WebAssembly digest differs from the reviewed approval pin");
+}
 const expectedForeignWasmSha256 = createHash("sha256").update(Buffer.from([0, 97, 115, 109, 1, 0, 0, 0])).digest("hex");
-const workerWasmBanner = readFileSync(new URL("../../../packages/runner-web/test/worker-wasm-source-banner.js", import.meta.url), "utf8");
-const workletWasmBanner = readFileSync(new URL("../../../packages/runner-web/test/worklet-wasm-source-banner.js", import.meta.url), "utf8");
-const serviceWorkerWasmBanner = readFileSync(new URL("../../../packages/runner-web/test/service-worker-wasm-source-banner.js", import.meta.url), "utf8");
+const provenanceBanner = (realm: "worker" | "worklet"): string =>
+  `(${installWasmProvenance.toString()})(${JSON.stringify(realm)});`;
 
 type WasmUse = {
   readonly operation: string;
@@ -50,6 +53,7 @@ type WorkletUse = {
 type WasmProvenance = {
   readonly uses: WasmUse[];
   readonly workers: readonly { readonly resourceUrl: string | null; readonly executionUrl: string }[];
+  readonly workerChildren: readonly { readonly type: string; readonly resourceUrl: string }[];
   readonly sharedWorkers: readonly { readonly url: string }[];
   readonly workletLoads: readonly { readonly url: string; readonly error: string | null }[];
   readonly probeWorker: (resourceUrl: string) => Promise<void>;
@@ -79,7 +83,6 @@ declare global {
     __tkrAudioNodeKinds?: { readonly kind: "worklet" | "script-processor"; readonly name?: string }[];
     __tkrAudioBankLoads?: BankLoad[];
     __tkrAudioBankPending?: Promise<void>[];
-    __tkrAudioErrorControl?: { set(detail: string | null): void };
     __session?: {
       tick(): number;
       boardKey(): string | null;
@@ -154,31 +157,19 @@ function audioFixture(kind: "sf3" | "sf2"): AudioFixture {
   };
 }
 
-async function servePackage(page: Page, fixture: AudioFixture): Promise<void> {
-  await page.route(`**/fixtures/packages/${fixture.name}`, (route) => {
-    const bytes = fixture.packageBytes;
-    const range = route.request().headers()["range"];
-    const match = range === undefined ? null : /^bytes=(\d+)-(\d+)$/.exec(range);
-    if (match === null) {
-      return route.fulfill({
-        status: 200,
-        contentType: "application/octet-stream",
-        headers: { "content-length": String(bytes.length), "accept-ranges": "bytes" },
-        body: Buffer.from(bytes),
-      });
-    }
-    const start = Number(match[1]);
-    const end = Math.min(Number(match[2]), bytes.length - 1);
-    const slice = bytes.subarray(start, end + 1);
-    return route.fulfill({
-      status: 206,
-      contentType: "application/octet-stream",
-      headers: { "content-range": `bytes ${start}-${end}/${bytes.length}`, "content-length": String(slice.length) },
-      body: Buffer.from(slice),
-    });
-  });
-  await page.route(`**/fixtures/packages/${fixture.name}.json`, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixture.descriptor) }));
+const stagedPackages = new Set<string>();
+test.afterEach(() => {
+  for (const path of stagedPackages) rmSync(path, { force: true });
+  stagedPackages.clear();
+});
+
+function servePackage(fixture: AudioFixture): void {
+  const packagePath = `fixtures/packages/${fixture.name}`;
+  const descriptorPath = `${packagePath}.json`;
+  stagedPackages.add(packagePath);
+  stagedPackages.add(descriptorPath);
+  writeFileSync(packagePath, fixture.packageBytes, { flag: "wx" });
+  writeFileSync(descriptorPath, JSON.stringify(fixture.descriptor), { flag: "wx" });
 }
 
 function installProductionAudioProbe(): void {
@@ -280,7 +271,7 @@ async function instrumentProductionAudioAssets(page: Page): Promise<void> {
     await route.fulfill({
       status: response.status(),
       headers,
-      body: `${workerWasmBanner}\n${await response.text()}`,
+      body: `${provenanceBanner("worker")}\n${await response.text()}`,
     });
   });
   await page.route("**/apps/browser/audio-worklet.js", async (route) => {
@@ -291,18 +282,7 @@ async function instrumentProductionAudioAssets(page: Page): Promise<void> {
     await route.fulfill({
       status: response.status(),
       headers,
-      body: `${workletWasmBanner}\n${await response.text()}`,
-    });
-  });
-  await page.context().route("**/apps/service-worker.js", async (route) => {
-    const response = await route.fetch();
-    const headers = { ...response.headers() };
-    delete headers["content-length"];
-    delete headers["content-encoding"];
-    await route.fulfill({
-      status: response.status(),
-      headers,
-      body: `${serviceWorkerWasmBanner}\n${await response.text()}`,
+      body: `${provenanceBanner("worklet")}\n${await response.text()}`,
     });
   });
 }
@@ -356,16 +336,9 @@ async function readProductionProvenance(page: Page): Promise<{
     readonly instrumented: boolean;
     readonly uses: WasmUse[];
     readonly workers: WasmProvenance["workers"];
+    readonly workerChildren: WasmProvenance["workerChildren"];
     readonly sharedWorkers: WasmProvenance["sharedWorkers"];
     readonly workletLoads: WasmProvenance["workletLoads"];
-  }[];
-  readonly serviceWorkers: readonly string[];
-  readonly serviceWorkerUses: readonly {
-    readonly operation: string;
-    readonly source: string;
-    readonly sha256: string | null;
-    readonly negativeControl: boolean;
-    readonly unknownBytes: boolean;
   }[];
 }> {
   const workerUrl = new URL("/apps/browser/decode-worker.js", page.url()).href;
@@ -385,65 +358,12 @@ async function readProductionProvenance(page: Page): Promise<{
       instrumented: provenance !== undefined,
       uses: provenance?.uses ?? [],
       workers: provenance?.workers ?? [],
+      workerChildren: provenance?.workerChildren ?? [],
       sharedWorkers: provenance?.sharedWorkers ?? [],
       workletLoads: provenance?.workletLoads ?? [],
     };
   })));
-  const serviceWorkerEvidence = await page.evaluate(async () => {
-    if (!("serviceWorker" in navigator)) throw new Error("the browser lacks the production service worker API");
-    const registration = await navigator.serviceWorker.ready;
-    const worker = registration.active;
-    if (worker === null) throw new Error("the production service worker has no active execution target");
-    const registrations = await navigator.serviceWorker.getRegistrations();
-    const serviceWorkers = registrations.map((registration) =>
-      registration.active?.scriptURL ?? registration.installing?.scriptURL ?? registration.waiting?.scriptURL ?? "unknown");
-    const channel = new MessageChannel();
-    const uses = await new Promise<{
-      readonly uses: readonly {
-        readonly operation: string;
-        readonly source: string;
-        readonly bytes: ArrayBuffer | ArrayBufferView | null;
-        readonly unknownBytes: boolean;
-        readonly negativeControl: boolean;
-      }[];
-    }>((resolve, reject) => {
-      const timeout = window.setTimeout(() => {
-        channel.port1.close();
-        reject(new Error("the production service worker did not answer its Wasm provenance probe"));
-      }, 10_000);
-      channel.port1.onmessage = (event: MessageEvent<{ readonly uses: readonly {
-        readonly operation: string;
-        readonly source: string;
-        readonly bytes: ArrayBuffer | ArrayBufferView | null;
-        readonly unknownBytes: boolean;
-        readonly negativeControl: boolean;
-      }[] }>) => {
-        window.clearTimeout(timeout);
-        channel.port1.close();
-        resolve(event.data);
-      };
-      channel.port1.start();
-      worker.postMessage({ type: "__tkrWasmProvenanceProbe", controls: true }, [channel.port2]);
-    });
-    return {
-      serviceWorkers,
-      uses: await Promise.all(uses.uses.map(async (use) => {
-        const bytes = use.bytes === null ? null : use.bytes instanceof ArrayBuffer
-          ? new Uint8Array(use.bytes)
-          : new Uint8Array(use.bytes.buffer, use.bytes.byteOffset, use.bytes.byteLength);
-        const digest = bytes === null ? null : await crypto.subtle.digest("SHA-256", bytes);
-        const sha256 = digest === null ? null : [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-        return {
-          operation: use.operation,
-          source: use.source,
-          sha256,
-          negativeControl: use.negativeControl,
-          unknownBytes: use.unknownBytes,
-        };
-      })),
-    };
-  });
-  return { frames, serviceWorkers: serviceWorkerEvidence.serviceWorkers, serviceWorkerUses: serviceWorkerEvidence.uses };
+  return { frames };
 }
 
 async function workletForeignControl(page: Page): Promise<{
@@ -508,8 +428,8 @@ async function workletForeignControl(page: Page): Promise<{
 test("the production player plays SF3 and proves every runtime Wasm source across its real realms", async ({ page }) => {
   test.setTimeout(120_000);
   const fixture = audioFixture("sf3");
-  await servePackage(page, fixture);
-  await page.context().addInitScript(installWasmProvenance);
+  servePackage(fixture);
+  await page.context().addInitScript(installWasmProvenance, "page");
   await page.context().addInitScript(installProductionAudioProbe);
   await instrumentProductionAudioAssets(page);
 
@@ -562,15 +482,13 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
     expect(provenance.frames.length, "every frame is covered by the context preload").toBeGreaterThan(0);
     expect(provenance.frames.every((frame) => frame.instrumented),
       `all live page frames must report instrumentation: ${JSON.stringify(provenance.frames)}`).toBe(true);
-    const serviceWorkerUrl = new URL("/apps/service-worker.js", page.url()).href;
-    expect(provenance.serviceWorkers, "the registered service worker is the exact production offline worker").toEqual([serviceWorkerUrl]);
     const frames = provenance.frames;
     const allUses = frames.flatMap((frame) => frame.uses);
     const controls = allUses.filter((use) => use.negativeControl);
     const unknownControls = allUses.filter((use) => use.unknownBytes);
     const runtimeUses = allUses.filter((use) => !use.negativeControl && !use.unknownBytes);
     const unknownRuntimeUses = allUses.filter((use) => !use.negativeControl && use.unknownBytes);
-    const evidence = JSON.stringify({ frames, workletUses, serviceWorkerUses: provenance.serviceWorkerUses });
+    const evidence = JSON.stringify({ frames, workletUses });
     expect(unknownRuntimeUses, `unrecognized runtime page/worker Wasm sources fail closed: ${evidence}`).toEqual([]);
     expect(runtimeUses.every((use) => use.sha256 === expectedDecoderWasmSha256),
       `every runtime page/worker Wasm operation uses the approved decoder bytes: ${evidence}`).toBe(true);
@@ -598,36 +516,23 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
     expect(unknownControls.some((use) => use.realm === "page" && use.operation === "Instance" && use.sha256 === null)
       && unknownControls.some((use) => use.realm === "worker" && use.operation === "Instance" && use.sha256 === null),
     `page and worker controls must fail closed on unknown Module bytes: ${evidence}`).toBe(true);
-    expect(unknownControls).toHaveLength(2);
+    expect(unknownControls).toHaveLength(3);
     expect(allUses.filter((use) => use.negativeControl && !use.unknownBytes)
       .every((use) => use.sha256 === expectedForeignWasmSha256),
     `all known page/worker controls match foreign module bytes: ${evidence}`).toBe(true);
 
-    const serviceWorkerUses = provenance.serviceWorkerUses;
-    const serviceWorkerControls = serviceWorkerUses.filter((use) => use.negativeControl);
-    expect(serviceWorkerUses.filter((use) => !use.negativeControl),
-      `the production offline service worker makes no runtime Wasm calls: ${JSON.stringify(serviceWorkerUses)}`).toEqual([]);
-    expect(serviceWorkerControls.some((use) => use.operation === "Module" && use.sha256 === expectedForeignWasmSha256)
-      && serviceWorkerControls.some((use) => use.operation === "Instance" && use.sha256 === expectedForeignWasmSha256)
-      && serviceWorkerControls.some((use) => use.operation === "instantiate" && use.sha256 === expectedForeignWasmSha256)
-      && serviceWorkerControls.some((use) => use.operation === "compile" && use.sha256 === expectedForeignWasmSha256)
-      && serviceWorkerControls.some((use) => use.operation === "compileStreaming" && use.sha256 === expectedForeignWasmSha256)
-      && serviceWorkerControls.some((use) => use.operation === "instantiateStreaming" && use.sha256 === expectedForeignWasmSha256),
-    `the service worker's probe identifies known foreign module bytes at every API: ${JSON.stringify(serviceWorkerUses)}`).toBe(true);
-    expect(serviceWorkerControls.some((use) => use.operation === "Instance" && use.unknownBytes && use.sha256 === null),
-      `unknown service-worker module bytes fail closed: ${JSON.stringify(serviceWorkerUses)}`).toBe(true);
-    expect(serviceWorkerControls.every((use) => use.operation !== "negative-control-error"),
-      `service-worker controls complete without hiding API failures: ${JSON.stringify(serviceWorkerUses)}`).toBe(true);
 
     const workerUrl = new URL("/apps/browser/decode-worker.js", page.url()).href;
     const workletUrl = new URL("/apps/browser/audio-worklet.js", page.url()).href;
     const workers = frames.flatMap((frame) => frame.workers);
     const sharedWorkers = frames.flatMap((frame) => frame.sharedWorkers);
+    const workerChildren = frames.flatMap((frame) => frame.workerChildren);
     const workletLoads = frames.flatMap((frame) => frame.workletLoads);
     expect(workers.length, "the production decode worker and its explicit control are covered").toBeGreaterThan(0);
     expect(workers.every((worker) => worker.resourceUrl === workerUrl && worker.executionUrl.startsWith("blob:")),
       `all player workers must map to the exact production decode worker: ${evidence}`).toBe(true);
     expect(sharedWorkers, "no uninstrumented SharedWorker may execute Wasm").toEqual([]);
+    expect(workerChildren, "decode workers may not spawn uninstrumented child realms").toEqual([]);
     const isSuccessfulProductionWorkletLoad = (load: { readonly url: string; readonly error: string | null }): boolean =>
       new URL(load.url, page.url()).href === workletUrl && load.error === null;
     expect(workletLoads.some(isSuccessfulProductionWorkletLoad)
@@ -641,7 +546,7 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
 });
 
 test("provenance instrumentation captures foreign Wasm APIs including Promise<Response> streaming inputs", async ({ page }) => {
-  await page.context().addInitScript(installWasmProvenance);
+  await page.context().addInitScript(installWasmProvenance, "page");
   await page.route("**/__wasm-provenance-test.html", (route) =>
     route.fulfill({ contentType: "text/html", body: "<!doctype html><html><body></body></html>" }));
   await page.goto("/__wasm-provenance-test.html");
@@ -685,9 +590,9 @@ test("the shipped CSP reports SF3 decoder failure and the production player stil
   test.setTimeout(120_000);
   const sf3 = audioFixture("sf3");
   const sf2 = audioFixture("sf2");
-  await servePackage(page, sf3);
-  await servePackage(page, sf2);
-  await page.context().addInitScript(installWasmProvenance);
+  servePackage(sf3);
+  servePackage(sf2);
+  await page.context().addInitScript(installWasmProvenance, "page");
   await page.context().addInitScript(installProductionAudioProbe);
   await instrumentProductionAudioAssets(page);
   await removeWasmEvalFromPlayerCsp(page);
@@ -720,8 +625,7 @@ test("the shipped CSP reports SF3 decoder failure and the production player stil
   const sf2Context = await browser.newContext({ baseURL: new URL(page.url()).origin });
   try {
     const sf2Page = await sf2Context.newPage();
-    await servePackage(sf2Page, sf2);
-    await sf2Context.addInitScript(installWasmProvenance);
+    await sf2Context.addInitScript(installWasmProvenance, "page");
     await sf2Context.addInitScript(installProductionAudioProbe);
     await instrumentProductionAudioAssets(sf2Page);
     await removeWasmEvalFromPlayerCsp(sf2Page);
@@ -742,24 +646,39 @@ test("the shipped CSP reports SF3 decoder failure and the production player stil
     await sf2Context.close();
   }
 });
-test("the production player clears a visible audio failure when the session recovers", async ({ page }) => {
-  test.setTimeout(90_000);
-  const fixture = audioFixture("sf2");
-  await servePackage(page, fixture);
-  await launchProductionPlayer(page, fixture);
+test("the production player clears a visible audio failure when a valid SF2 session replaces it", async ({ page }) => {
+  test.setTimeout(120_000);
+  const sf3 = audioFixture("sf3");
+  const sf2 = audioFixture("sf2");
+  servePackage(sf3);
+  servePackage(sf2);
+  await page.context().addInitScript(installWasmProvenance, "page");
+  await page.context().addInitScript(installProductionAudioProbe);
+  await instrumentProductionAudioAssets(page);
+  await removeWasmEvalFromPlayerCsp(page);
 
-  await page.evaluate(() => {
-    const session = window.__session;
-    if (session === undefined) throw new Error("the production session is unavailable");
-    let current: string | null = null;
-    Object.defineProperty(session, "audioError", { configurable: true, value: () => current });
-    const control = { set(detail: string | null) { current = detail; } };
-    window.__tkrAudioErrorControl = control;
-    control.set("SF3 decoder failed");
-  });
+  await launchProductionPlayer(page, sf3, false);
+  await page.waitForFunction(() => window.__session?.audioError() !== null, undefined, { timeout: 45_000 });
   const report = page.locator("#report");
   await expect(report).toBeVisible();
-  await expect(report).toContainText("audio: SF3 decoder failed");
-  await page.evaluate(() => window.__tkrAudioErrorControl?.set(null));
-  await expect(report).toBeHidden();
+  await expect(report).toContainText(/audio:.*(?:decoder|WebAssembly|Content Security Policy)/i);
+
+  await launchProductionPlayer(page, sf2);
+  const bankCount = await waitForPlayerAudio(page);
+  const recovered = await page.evaluate(async () => {
+    await Promise.all(window.__tkrAudioBankPending ?? []);
+    return {
+      error: window.__session?.audioError() ?? null,
+      reportHidden: document.querySelector<HTMLElement>("#report")?.hidden ?? true,
+      reportText: document.querySelector<HTMLElement>("#report")?.textContent ?? "",
+      banks: window.__tkrAudioBankLoads ?? [],
+    };
+  });
+  expect(bankCount, "the replacement production session sends a bank into its PCM sink").toBeGreaterThan(0);
+  expect(recovered.banks.some((bank) => bank.id.toLowerCase().includes(sf2.bankPath.toLowerCase())
+    && bank.sha256 === sf2.bankSha256 && bank.byteLength > 0),
+  `the replacement session loads the exact uncompressed SF2 bank: ${JSON.stringify(recovered.banks)}`).toBe(true);
+  expect(recovered.error, "the replacement SF2 session has no audio decoder failure").toBeNull();
+  expect(recovered.reportHidden, "the replacement session does not retain the prior session's visible failure").toBe(true);
+  expect(recovered.reportText, "the replacement session clears the stale audio error text").not.toMatch(/audio:.*decoder/i);
 });

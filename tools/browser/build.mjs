@@ -24,6 +24,10 @@ const decoderPath = createRequire(synthRequire.resolve("spessasynth_core")).reso
 const decoderBase64 = readFileSync(decoderPath, "utf8").match(/var y="([^"]+)"/)?.[1];
 if (decoderBase64 === undefined) throw new Error(`bundled stb-vorbis module was not found in ${decoderPath}`);
 const decoderWasm = Buffer.from(decoderBase64, "base64");
+const approvedDecoderWasmSha256 = readFileSync(join(root, "packages/runner-web/test/approved-decoder-wasm.sha256"), "utf8").trim();
+if (createHash("sha256").update(decoderWasm).digest("hex") !== approvedDecoderWasmSha256) {
+  throw new Error("the bundled stb-vorbis WebAssembly digest differs from the reviewed approval pin");
+}
 const wasmMagic = Buffer.from([0, 97, 115, 109]);
 function assertOnlyBundledDecoderWasm(file) {
   const contents = readFileSync(file, "utf8");

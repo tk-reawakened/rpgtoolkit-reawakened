@@ -151,7 +151,7 @@ function html(webview: vscode.Webview, context: vscode.ExtensionContext): string
   const script = webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, "dist", "visual-events-webview.js"));
   const styles = webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, "dist", "visual-events.css"));
   const nonce = crypto.randomUUID().replaceAll("-", "");
-  return `<!doctype html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}' 'wasm-unsafe-eval'; style-src ${webview.cspSource};"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${styles}"><title>Visual events</title></head><body><main id="root" aria-label="Visual events"></main><script nonce="${nonce}" src="${script}"></script></body></html>`;
+  return `<!doctype html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src ${webview.cspSource};"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${styles}"><title>Visual events</title></head><body><main id="root" aria-label="Visual events"></main><script nonce="${nonce}" src="${script}"></script></body></html>`;
 }
 
 /** Register the source-backed native Visual events pane and its navigation/edit commands. */

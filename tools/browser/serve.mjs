@@ -9,6 +9,7 @@
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
+import { installWasmProvenance } from "../../packages/runner-web/test/wasm-provenance-runtime.js";
 
 // `docs`, `packages/core/test/fixtures`, and `packages/synth/test/fixtures` carry examples, audio oracles and the SF3
 // decoder probe bank; nothing else outside these roots is reachable.
@@ -27,7 +28,7 @@ const root = resolve(process.cwd());
 const port = Number(process.argv[process.argv.indexOf("--port") + 1]) || (process.argv.includes("--port") ? 4173 : 4173);
 // Playwright opts in because AudioWorklet module fetches bypass page.route; ordinary browser:serve stays uninstrumented.
 const workletProvenanceBanner = process.argv.includes("--test-audio-worklet-provenance")
-  ? readFileSync(join(root, "packages/runner-web/test/worklet-wasm-source-banner.js"))
+  ? Buffer.from(`(${installWasmProvenance.toString()})("worklet");\n`)
   : null;
 
 function inside(relative) {
