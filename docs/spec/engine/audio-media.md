@@ -1019,9 +1019,8 @@ existing golden changes).
 proposal): about ten times larger files, and re-encoding a lossy file loses
 quality. (b) Shipping in-house decoders so decoded samples are identical on
 every host: identical samples are not a requirement (AGENTS.md, "What must be
-identical"), and the decoders need WebAssembly, which the browser runner's CSP
-does not allow ([runners.md](runners.md#csp-and-banks)), or large pure-JS
-ports. (c) Taking the length from the decoded buffer: it would vary by device
+identical"), and the host's decoders already play these formats, so extra
+decoders would only add size and G6 reviews. (c) Taking the length from the decoded buffer: it would vary by device
 (against P2), so lengths come from headers. (d) Rewriting names in game data:
 boards and scripts build names at run time. (e) Extension probing in the
 resolver: a new resolver rule against Q18 ("no extension is added").
