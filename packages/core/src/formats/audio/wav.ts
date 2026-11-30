@@ -162,6 +162,7 @@ export function decodeWav(bytes: Uint8Array): Result<AudioInfo> {
   }
 
   if (supportedTag === TAG_PCM) {
+    if (tag === TAG_EXTENSIBLE && bits !== 24 && bits !== 32) return audioError(at + 14, `extensible ${bits}-bit PCM is not supported; WAV extensible PCM needs 24 or 32 bits`);
     if (bits !== 8 && bits !== 16 && bits !== 24 && bits !== 32) {
       return audioError(at + 14, `${bits}-bit PCM is not supported`);
     }

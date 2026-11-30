@@ -64,6 +64,8 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
   let previousBlockSize = 0;
   let samplesThroughAudio = 0n;
   let initialPcmPosition: bigint | null = null;
+  let previousOpusAudioGranule: bigint | null = null;
+  let opusAudioStarted = false;
 
   while (offset < bytes.length) {
     if (eos || offset + 27 > bytes.length || !ascii(bytes, offset, "OggS")) return fail(offset, "truncated, trailing, or invalid Ogg page");
@@ -92,6 +94,7 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
     for (let i = 0; i < segmentCount; i += 1) {
       const lace = bytes[table + i] ?? 0;
       if (!packetOpen) {
+        if (codec === "opus" && identification !== null && mandatoryHeaderIndex === mandatoryHeaders.length) opusAudioStarted = true;
         packetOpen = true;
         if (codec === "vorbis" && identification !== null && mandatoryHeaderIndex === mandatoryHeaders.length) {
           vorbisPacketsStarted += 1;
@@ -207,19 +210,32 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
     eos = (flags & 4) !== 0;
     if (eos && noGranule) return fail(offset + 6, "final Ogg page is missing its granule position");
     if (!noGranule) lastGranule = granule;
-    if (codec === "opus" && initialPcmPosition === null && pageAudioCompletions > 0) {
-      if (noGranule) return fail(offset + 6, "Opus audio page has no granule position");
-      const position = granule - BigInt(pageAudioSamples);
-      if (position < 0n) {
-        if (!eos || granule < BigInt(preSkip)) return fail(offset + 6, "Opus first audio page has an invalid initial PCM position");
-        initialPcmPosition = 0n;
-      } else initialPcmPosition = position;
+    if (codec === "opus" && opusAudioStarted) {
+      if (pageAudioCompletions === 0) {
+        if (eos) return fail(offset + 6, "Ogg EOS page has no complete audio packet");
+        if (mandatoryHeaderIndex === mandatoryHeaders.length && !noGranule) return fail(offset + 6, "Opus page without a completed audio packet must have no granule");
+      } else {
+        if (noGranule) return fail(offset + 6, "Opus audio page has no granule position");
+        if (initialPcmPosition === null) {
+          const position = granule - BigInt(pageAudioSamples);
+          if (position < 0n) {
+            if (!eos || granule < BigInt(preSkip)) return fail(offset + 6, "Opus first audio page has an invalid initial PCM position");
+            initialPcmPosition = 0n;
+          } else initialPcmPosition = position;
+        } else if (eos) {
+          const previous = previousOpusAudioGranule ?? 0n;
+          if (granule < previous || granule > previous + BigInt(pageAudioSamples)) return fail(offset + 6, "Opus EOS granule is outside the final page sample span");
+        } else if (previousOpusAudioGranule === null || granule !== previousOpusAudioGranule + BigInt(pageAudioSamples)) {
+          return fail(offset + 6, "Opus non-EOS granule does not continue the preceding audio page");
+        }
+        previousOpusAudioGranule = granule;
+      }
     }
     if (codec === "vorbis" && completesSecondVorbisPacket && initialPcmPosition === null) {
       if (noGranule) return fail(offset + 6, "Vorbis first sample-position anchor has no granule");
       const position = granule - samplesThroughAudio;
-      if (position !== 0n && pageStartsThirdVorbisPacket) return fail(offset + 6, "Vorbis nonzero initial position requires packet 3 to start on a fresh page");
-      if (position < 0n && -position > firstTwoPacketOverlap) return fail(offset + 6, "Vorbis leading trim exceeds the overlap of the first two packets");
+      if (position > 0n && pageStartsThirdVorbisPacket) return fail(offset + 6, "Vorbis nonzero initial position requires packet 3 to start on a fresh page");
+      if (position < 0n && !eos && (-position > firstTwoPacketOverlap || pageStartsThirdVorbisPacket)) return fail(offset + 6, "Vorbis leading trim exceeds the overlap of the first two packets or packet 3 starts on the anchor page");
       initialPcmPosition = position > 0n ? position : 0n;
     }
     if (eos && pageAudioCompletions === 0) return fail(offset + 6, "Ogg EOS page has no complete audio packet");

@@ -280,7 +280,16 @@ export function readVorbisModes(
       if (!skip(2)) return null;
       const rangeBits = read(4);
       if (rangeBits === null) return null;
-      for (const value of classes) if (!skip(rangeBits * (classDimensions[value] ?? 0))) return null;
+      const coordinates = [0, 1 << rangeBits];
+      for (const value of classes) {
+        const dimension = classDimensions[value] ?? 0;
+        if (coordinates.length + dimension > 65) return null;
+        for (let point = 0; point < dimension; point += 1) {
+          const coordinate = read(rangeBits);
+          if (coordinate === null || coordinates.includes(coordinate)) return null;
+          coordinates.push(coordinate);
+        }
+      }
     } else return null;
   }
 
@@ -332,7 +341,7 @@ export function readVorbisModes(
     if (read(2) !== 0) return null;
     if (submaps > 1) for (let channel = 0; channel < channels; channel += 1) if ((read(4) ?? submaps) >= submaps) return null;
     for (let submap = 0; submap < submaps; submap += 1) {
-      if (read(8) !== 0) return null;
+      if (read(8) === null) return null;
       const floor = read(8);
       const residue = read(8);
       if (floor === null || floor > floorCount || residue === null || residue > residueCount) return null;

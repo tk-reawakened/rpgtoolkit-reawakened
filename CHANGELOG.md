@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Read compressed audio lengths from bounded format headers without decoding samples: Opus/Vorbis Ogg granules and setup, Xing gapless metadata for LAME/FFmpeg encoders, FLAC frame headers and supported WAV extensible PCM layouts are validated before producing `AudioInfo` (#3671; [audio format contract](docs/spec/engine/audio-media.md#audio-format-policy)).
 - Board lighting **Convert to shading…** now reviews before it bakes (#3578; [Convert](docs/spec/formats/board.md#lights)). It shows how many shade cells the light would change and where, a small picture of the added shade and a count of cells whose stored shade would pass ±255, and changes nothing until **Apply conversion**; **Cancel** or Escape keeps the editable light, the shading and the board's saved state exactly as they were. Apply is one undo step, a conversion no stored shade can hold is refused naming the cells, and the review closes without converting if the light changes underneath it.
 - Native VS Code Save All waits for accepted sprite and character edits before saving (#3606).
 - Follow **First board tutorial** in the browser editor or VS Code to create a project with original starter tiles, paint and save a board, and compare the preview, a board test and normal startup. Resume or restart the guide at any time, and use **Tip of the day** to control whether tips appear when the editor opens (#1751; [onboarding and help](docs/editor-features.md#t-09-onboarding--help)).

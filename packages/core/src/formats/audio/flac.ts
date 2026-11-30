@@ -32,10 +32,17 @@ function validFirstFrameHeader(bytes: Uint8Array, offset: number, streamChannels
   }
   cursor += numberLength;
   if (blockSizeCode === 6) cursor += 1;
-  else if (blockSizeCode === 7) cursor += 2;
-  if (sampleRateCode === 12) cursor += 1;
-  else if (sampleRateCode === 13 || sampleRateCode === 14) cursor += 2;
-  if (cursor >= bytes.length) return false;
+  else if (blockSizeCode === 7) {
+    if (cursor + 2 > bytes.length || bytes[cursor] === 0xff && bytes[cursor + 1] === 0xff) return false;
+    cursor += 2;
+  }
+  if (sampleRateCode === 12) {
+    if (cursor >= bytes.length || bytes[cursor] === 0) return false;
+    cursor += 1;
+  } else if (sampleRateCode === 13 || sampleRateCode === 14) {
+    if (cursor + 2 > bytes.length || bytes[cursor] === 0 && bytes[cursor + 1] === 0) return false;
+    cursor += 2;
+  }
   let crc = 0;
   for (let i = offset; i < cursor; i += 1) {
     crc ^= bytes[i] ?? 0;

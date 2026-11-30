@@ -44,7 +44,11 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
         if(flags&1){if(p+4>offset+h.bytes)return audioError(p,"truncated Xing frame count");xingCount=((bytes[p]??0)*0x1000000)+((bytes[p+1]??0)<<16)+((bytes[p+2]??0)<<8)+(bytes[p+3]??0);p+=4;}
         if(flags&2)p+=4;if(flags&4)p+=100;if(flags&8)p+=4;
         if(p>offset+h.bytes)return audioError(p,"truncated Xing optional fields");
-        if(ascii(bytes,p,"LAME")){if(p+24>offset+h.bytes)return audioError(p,"truncated LAME encoder delay and padding");trimDelay=((bytes[p+21]??0)<<4)|((bytes[p+22]??0)>>4);trimPadding=(((bytes[p+22]??0)&15)<<8)|(bytes[p+23]??0);}
+        if (ascii(bytes,p,"LAME") || ascii(bytes,p,"Lavf") || ascii(bytes,p,"Lavc")) {
+          if (p+36>offset+h.bytes)return audioError(p,"truncated Xing encoder information record");
+          trimDelay=((bytes[p+21]??0)<<4)|((bytes[p+22]??0)>>4);
+          trimPadding=(((bytes[p+22]??0)&15)<<8)|(bytes[p+23]??0);
+        }
       }
     }
     count+=1;offset+=h.bytes;
