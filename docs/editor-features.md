@@ -367,7 +367,7 @@ In Reawakened a `.fnt` opens in its own editor in every host. It shows the chara
 
 ## 9. Bundled utilities (T-80 … T-83)
 
-**T-80 The Bard.** A stand-alone music and sound player for auditioning game audio. In Reawakened, open any audio asset read-only to play, stop and loop it, and see its length in seconds and ticks. A MIDI file can play against any bank: the game's default SoundFont, another SF2 or SF3 in the project, or the bundled bank. Choosing a bank here only affects the preview, never the game's settings.
+**T-80 The Bard.** A stand-alone music and sound player for auditioning game audio. In Reawakened, open any audio asset read-only to play, stop and loop it, and see its length in seconds and ticks. A MIDI file can play against any bank: the game's default SoundFont, another SF2 or SF3 in the project, or the bundled bank. Choosing a bank here only affects the preview, never the game's settings. A SoundFont can also be opened on its own to test it: it lists the bank's instruments, plays a short test note for any of them, and plays any of the project's MIDI songs through that bank.
 
 **T-81 Built-in web browser.** Opened the Toolkit homepage and forums. This is obsolete; a rebuild should drop it.
 
