@@ -648,7 +648,10 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
     ...oggPageSegments(0, 0n, 9, 3, [1, 255], [0, ...new Array<number>(255).fill(0)]),
     ...oggPageSegments(5, 16n, 9, 4, [1, 1], [0, 0]),
   ]);
-  equal(unwrap(decodeVorbis(packetThreeOnTrimmedPage)).lengthTicks, 1);
+  assertTyped(failure(decodeVorbis(packetThreeOnTrimmedPage)));
+  const packetThreeAtTrimBoundary = packetThreeOnTrimmedPage.slice();
+  setOggPageGranule(packetThreeAtTrimBoundary, 4, 32n);
+  equal(unwrap(decodeVorbis(packetThreeAtTrimBoundary)).lengthTicks, 1);
   const packetThreeOnLeadingTrimPage = Uint8Array.from([
     ...oggPage(2, 0n, 9, 0, vorbisHead),
     ...oggPage(0, 0n, 9, 1, [3, ...text("vorbis"), ...le32(0), ...le32(0), 1]),

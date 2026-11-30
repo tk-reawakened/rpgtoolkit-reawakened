@@ -335,6 +335,9 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
           else if (position > 0n) return fail(offset + 6, "Vorbis EOS anchor disagrees with the earlier packet-1 granule");
           else position = 0n;
         } else if (position < 0n) position = 0n;
+        const origin = position > 0n ? position : 0n;
+        const minimumGranule = origin + samplesThroughAudio - lastVorbisPacketContribution;
+        if (granule < minimumGranule) return fail(offset + 6, "Vorbis EOS granule trims beyond the final packet span");
       } else if (previousVorbisGranuleAtPageStart !== null) {
         const expectedPreviousGranule = position > 0n ? position : 0n;
         if (previousVorbisGranuleAtPageStart !== expectedPreviousGranule) return fail(offset + 6, "Vorbis packet-1 page granule disagrees with the derived initial PCM origin");
