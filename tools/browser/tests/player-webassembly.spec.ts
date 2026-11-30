@@ -18,7 +18,7 @@ const expectedDecoderWasmSha256 = createHash("sha256").update(Buffer.from(decode
 const expectedForeignWasmSha256 = createHash("sha256").update(Buffer.from([0, 97, 115, 109, 1, 0, 0, 0])).digest("hex");
 const workerWasmBanner = readFileSync(new URL("../../../packages/runner-web/test/worker-wasm-source-banner.js", import.meta.url), "utf8");
 
-type WasmUse = { readonly operation: string; readonly source: string; readonly byteLength: number | null; readonly sha256: string | null; readonly resourceUrl: string | null; readonly executionUrl: string | null; readonly realm: string; readonly negativeControl: boolean };
+type WasmUse = { readonly operation: string; readonly source: string; readonly byteLength: number | null; readonly sha256: string | null; readonly resourceUrl: string | null; readonly executionUrl: string | null; readonly realm: string; readonly negativeControl: boolean; readonly unknownBytes: boolean };
 type WasmProvenance = { readonly uses: WasmUse[]; readonly flush: () => Promise<void>; readonly probeWorker: (resourceUrl: string) => Promise<void> };
 
 declare global {
@@ -114,6 +114,23 @@ test("the shipped browser AudioWorklet plays SF3 and uncompressed SF2 without cr
     try {
       await context.resume();
       await context.audioWorklet.addModule("/apps/browser/audio-worklet.js");
+      const workletProbe = new AudioWorkletNode(context, "tkr-wasm-source-probe");
+      workletProbe.connect(context.destination);
+      const waitForWorkletProbe = (message: "foreign-complete" | "sources") => new Promise<unknown>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`worklet provenance probe did not report ${message}`)), 10_000);
+        const handler = (event: MessageEvent<unknown>) => {
+          const matches = message === "sources" ? Array.isArray(event.data) : event.data === message;
+          if (!matches) return;
+          clearTimeout(timer);
+          workletProbe.port.removeEventListener("message", handler);
+          resolve(event.data);
+        };
+        workletProbe.port.addEventListener("message", handler);
+        workletProbe.port.start();
+      });
+      const foreignControl = waitForWorkletProbe("foreign-complete");
+      workletProbe.port.postMessage("foreign");
+      await foreignControl;
       const processor = new AudioWorkletNode(context, "tkr-pcm-processor", { outputChannelCount: [2] });
       const analyser = context.createAnalyser();
       processor.connect(analyser);
@@ -195,7 +212,15 @@ test("the shipped browser AudioWorklet plays SF3 and uncompressed SF2 without cr
       const sf3Silence = await stopAndMeasureSilence(1);
       await setBank("tk16", await fetchBytes("/media/soundfonts/TK-16.sf2"));
       const sf2Peak = await play(3);
-      return { sf3Peak, maskedSilentMeasurementPeak, sf3Silence, sf2Peak };
+      const workletSources = waitForWorkletProbe("sources") as Promise<Array<{ operation: string; source: string; bytes: Uint8Array | null; negativeControl: boolean }>>;
+      workletProbe.port.postMessage("sources");
+      const capturedWorkletUses = await workletSources;
+      const workletUses = await Promise.all(capturedWorkletUses.map(async (use) => {
+        const bytes = use.bytes === null ? null : new Uint8Array(use.bytes);
+        const sha256 = bytes === null ? null : [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+        return { operation: use.operation, source: use.source, byteLength: bytes?.byteLength ?? null, sha256, negativeControl: use.negativeControl };
+      }));
+      return { sf3Peak, maskedSilentMeasurementPeak, sf3Silence, sf2Peak, workletUses };
     } finally {
       await context.close();
     }
@@ -205,6 +230,16 @@ test("the shipped browser AudioWorklet plays SF3 and uncompressed SF2 without cr
   expect(playback.sf3Silence.quietWindows, "SF3 voice must be stopped and three output windows silent before SF2 is measured").toBe(3);
   expect(playback.sf3Silence.finalPeak, "SF2 measurement starts only after the final audio window is silent").toBeLessThanOrEqual(0.00001);
   expect(playback.sf2Peak, "uncompressed SF2 bank must render MIDI through the shipped worklet").toBeGreaterThan(0.0001);
+  const realWorkletUses = playback.workletUses.filter((use) => !use.negativeControl);
+  const workletControls = playback.workletUses.filter((use) => use.negativeControl);
+  const workletEvidence = JSON.stringify(playback.workletUses);
+  expect(realWorkletUses.length, "the real browser AudioWorklet must instantiate or compile Wasm for SF3").toBeGreaterThan(0);
+  expect(realWorkletUses.every((use) => use.sha256 === expectedDecoderWasmSha256 && use.source.includes("audio-worklet.js")),
+    `every real shipped AudioWorklet Wasm use must be the bundled decoder from audio-worklet.js: ${workletEvidence}`).toBe(true);
+  expect(workletControls.some((use) => use.operation === "Module") && workletControls.some((use) => use.operation === "Instance"),
+    `the real AudioWorklet realm must capture the foreign-module negative control: ${workletEvidence}`).toBe(true);
+  expect(workletControls.every((use) => use.sha256 === expectedForeignWasmSha256),
+    `the AudioWorklet must report exact foreign module bytes: ${workletEvidence}`).toBe(true);
 });
 
 test("a browser CSP that blocks WebAssembly reports SF3 failure but keeps SF2 audible", async ({ page }) => {

@@ -13,7 +13,7 @@ export function installWasmProvenance() {
   };
   const capture = (operation, source, sourceStack) => {
     const bytes = bytesOf(source);
-    const use = { operation, source: sourceStack, byteLength: bytes?.byteLength ?? null, sha256: null, resourceUrl: null, executionUrl: null, realm: "page", negativeControl: false };
+    const use = { operation, source: sourceStack, byteLength: bytes?.byteLength ?? null, sha256: null, resourceUrl: null, executionUrl: null, realm: "page", negativeControl: false, unknownBytes: bytes === null };
     uses.push(use);
     if (bytes !== null) {
       const task = crypto.subtle.digest("SHA-256", bytes).then((digest) => {
@@ -105,21 +105,23 @@ export function installWasmProvenance() {
           event.stopImmediatePropagation();
           const use = message.use;
           const bytes = use?.bytes instanceof Uint8Array ? use.bytes : null;
-          if (bytes === null) return;
           const record = {
             operation: String(use.operation ?? ""),
             source: String(use.source ?? ""),
-            byteLength: bytes.byteLength,
+            byteLength: bytes?.byteLength ?? null,
             sha256: null,
             resourceUrl,
             executionUrl,
             realm: "worker",
             negativeControl: use.negativeControl === true,
+            unknownBytes: bytes === null || use.unknownBytes === true,
           };
           uses.push(record);
-          pending.push(crypto.subtle.digest("SHA-256", bytes).then((digest) => {
-            record.sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-          }));
+          if (bytes !== null) {
+            pending.push(crypto.subtle.digest("SHA-256", bytes).then((digest) => {
+              record.sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+            }));
+          }
         } else if (message.type === "__tkrWasmProvenanceNegativeControlComplete") {
           event.stopImmediatePropagation();
           const resolve = controlWaiters.get(this);

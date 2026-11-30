@@ -13,11 +13,10 @@ const tkrBytesOf = (source) => {
 };
 const tkrCapture = (operation, source, sourceStack) => {
   const bytes = tkrBytesOf(source);
-  if (bytes === null) return null;
-  const copy = new Uint8Array(bytes);
+  const copy = bytes === null ? null : new Uint8Array(bytes);
   tkrPostMessage({
     type: "__tkrWasmProvenance",
-    use: { operation, source: sourceStack, bytes: copy, negativeControl: tkrNegativeControl },
+    use: { operation, source: sourceStack, bytes: copy, unknownBytes: copy === null, negativeControl: tkrNegativeControl },
   });
   return copy;
 };

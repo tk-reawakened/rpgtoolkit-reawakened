@@ -25,6 +25,10 @@ const TYPES = {
 
 const root = resolve(process.cwd());
 const port = Number(process.argv[process.argv.indexOf("--port") + 1]) || (process.argv.includes("--port") ? 4173 : 4173);
+// Playwright opts in because AudioWorklet module fetches bypass page.route; ordinary browser:serve stays uninstrumented.
+const workletProvenanceBanner = process.argv.includes("--test-audio-worklet-provenance")
+  ? readFileSync(join(root, "packages/runner-web/test/worklet-wasm-source-banner.js"))
+  : null;
 
 function inside(relative) {
   const resolved = resolve(root, relative);
@@ -96,7 +100,11 @@ createServer((request, response) => {
     return;
   }
   const type = TYPES[extname(full)] ?? "application/octet-stream";
-  const size = statSync(full).size;
+  const instrumentedWorklet = relative === "apps/browser/audio-worklet.js" && workletProvenanceBanner !== null;
+  const servedBytes = instrumentedWorklet
+    ? Buffer.concat([workletProvenanceBanner, Buffer.from("\n"), readFileSync(full)])
+    : null;
+  const size = servedBytes?.byteLength ?? statSync(full).size;
   const header = request.headers.range;
   const extraHeaders = {};
   if (relative.toLowerCase() === "tools/browser/editor-web/index.html") {
@@ -111,7 +119,8 @@ createServer((request, response) => {
   if (header === undefined || request.headers["if-range"] !== undefined) {
     // No validators (ETag / Last-Modified) are issued, so a conditional If-Range can never match: serve the whole file.
     response.writeHead(200, { "content-type": type, "content-length": size, "accept-ranges": "bytes", ...extraHeaders });
-    createReadStream(full).pipe(response);
+    if (servedBytes === null) createReadStream(full).pipe(response);
+    else response.end(servedBytes);
     return;
   }
   const range = parseRange(header, size);
@@ -127,7 +136,8 @@ createServer((request, response) => {
     "accept-ranges": "bytes",
     ...extraHeaders,
   });
-  createReadStream(full, { start: range.start, end: range.end }).pipe(response);
+  if (servedBytes === null) createReadStream(full, { start: range.start, end: range.end }).pipe(response);
+  else response.end(servedBytes.subarray(range.start, range.end + 1));
 }).listen(port, "127.0.0.1", () => {
   console.log(`browser host on http://127.0.0.1:${port}/packages/runner-web/app/index.html`);
 });

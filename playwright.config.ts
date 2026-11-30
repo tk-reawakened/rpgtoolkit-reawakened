@@ -29,6 +29,7 @@ export default defineConfig({
       ],
     },
   },
+  // The player proof opts into test-only instrumentation at the unchanged worklet URL; browser:serve is not changed.
   webServer: {
     command: suite === "editor-web"
       ? `node tools/browser/build.mjs && node tools/browser/serve.mjs --port ${port}`
@@ -38,7 +39,7 @@ export default defineConfig({
       // needs an artefact must build it rather than trusting the developer to have run another script.
       "node tools/desktop/build.mjs && node tools/browser/build.mjs && (test -d fixtures/legacy/demo && node tools/make-package/run.mjs fixtures/legacy/demo" +
       " --closing-plan golden/closing/plan.json --game demo --out fixtures/packages/demo.tpk --title Demo || true)" +
-      " && node tools/mobile/build.mjs && node tools/browser/serve.mjs --port " + port,
+      " && node tools/mobile/build.mjs && node tools/browser/serve.mjs --port " + port + " --test-audio-worklet-provenance",
     url: `http://127.0.0.1:${port}/health`,
     reuseExistingServer: false,
     timeout: 120_000,
