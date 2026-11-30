@@ -3,7 +3,7 @@ title: 'Native tileset contract'
 type: 'feature'
 ticket: 11
 created: '2026-11-18'
-status: 'done'
+status: done
 baseline_revision: 'ea5933275515e884003424e1623d74e17d45795b'
 route: 'full'
 risk: 'high'
