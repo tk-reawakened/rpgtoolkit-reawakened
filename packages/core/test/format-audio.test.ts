@@ -298,6 +298,15 @@ test("compressed decoders report hand-counted samples and are selected by the re
     equal(unwrap(decoder.decode(bytes, RESOLVER)).lengthTicks, ticks);
     equal(decodeAudioInfo(AUDIO_PLUGIN.decoders ?? [], bytes, key as AssetKey, RESOLVER)?.format, id);
   }
+  const opusHead = Array.from(ogg("opus").subarray(28, 47));
+  const opusTags = [...text("OpusTags"), ...le32(0), ...le32(0)];
+  const endTrimmedOpus = Uint8Array.from([
+    ...oggPage(2, 0n, 9, 0, opusHead),
+    ...oggPage(0, 0n, 9, 1, opusTags),
+    ...oggPagePackets(0, 47832n, 9, 2, Array.from({ length: 99 }, () => [0])),
+    ...oggPagePackets(4, 47911n, 9, 3, [[0]]),
+  ]);
+  equal(unwrap(decodeOpus(endTrimmedOpus)).lengthTicks, 59);
 });
 
 test("compressed metadata rejects unsupported channels, truncation, invalid rates and empty samples", () => {
@@ -309,17 +318,20 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   assertTyped(failure(decodeOpus(ogg("opus", 1, 48000n, 44100, 2))));
   const opusHead = Array.from(ogg("opus").subarray(28, 47));
   assertTyped(failure(decodeOpus(Uint8Array.from([...oggPage(2, 0n, 9, 0, opusHead), ...oggPage(4, 48000n, 9, 1, [0])]))));
-  const invalidBlockSize = Array.from(ogg("vorbis", 1, 48000n, 48000).subarray(28, 58));
-  invalidBlockSize[28] = 0xe6;
-  assertTyped(failure(decodeVorbis(Uint8Array.from([...oggPage(2, 0n, 9, 0, invalidBlockSize), ...oggPage(4, 48000n, 9, 1, [0])]))));
-  assertTyped(failure(decodeOpus(Uint8Array.from([...oggPagePackets(2, 0n, 9, 0, [opusHead, [0]]), ...oggPage(4, 48000n, 9, 1, [0])]))));
+  const validVorbis = ogg("vorbis", 1, 48000n, 48000);
+  const invalidBlockSizes = validVorbis.slice();
+  invalidBlockSizes[56] = 0x56;
+  assertTyped(failure(decodeVorbis(invalidBlockSizes)));
+  const reversedBlockSizes = validVorbis.slice();
+  reversedBlockSizes[56] = 0x76;
+  assertTyped(failure(decodeVorbis(reversedBlockSizes)));
   const opusTags = [...text("OpusTags"), ...le32(0), ...le32(0)];
   assertTyped(failure(decodeOpus(Uint8Array.from([...oggPage(2, 0n, 9, 0, opusHead), ...oggPagePackets(0, 0n, 9, 1, [opusTags, [0]])]))));
   assertTyped(failure(decodeOpus(Uint8Array.from([...oggPage(2, 0n, 9, 0, opusHead), ...oggPage(0, 0n, 9, 1, opusTags), ...oggPage(4, 48000n, 9, 2, [])]))));
   assertTyped(failure(decodeMp3(mp3(1).map((byte, index) => index === 2 ? 0x80 : byte))));
   assertTyped(failure(decodeFlac(flac(192001, 1, 10))));
   assertTyped(failure(decodeOpus(Uint8Array.from([...oggPage(2, 0n, 9, 0, opusHead), ...oggPage(0, 0n, 9, 2, opusTags), ...oggPage(4, 48000n, 9, 3, [0])]))));
-  const vorbisHead = Array.from(ogg("vorbis", 1, 48000n, 48000).subarray(28, 58));
+  const vorbisHead = Array.from(validVorbis.subarray(28, 58));
   const vorbisComment = [3, ...text("vorbis"), ...le32(0), ...le32(0)];
   const vorbisSetupPacket = [5, ...text("vorbis"), ...vorbisSetup()];
   assertTyped(failure(decodeVorbis(Uint8Array.from([
