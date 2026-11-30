@@ -456,7 +456,8 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
     const initial = await initialReady;
     if (initial.kind !== "ready") throw new Error(`SF2 voice failed before decoder rejection: ${JSON.stringify(initial)}`);
     graph.send({ kind: "play", voice: 1, cue: 1, loop: true, volume: 100, positionTicks: 0 });
-    const beforeFailureEnergy = await measure(meter, 24_000);
+    // The MIDI fixture loops every two seconds; include a full loop so slow host AudioWorklets have time to render it.
+    const beforeFailureEnergy = await measure(meter, Math.ceil(context.sampleRate * 3));
     graph.send({ kind: "stop", voice: 1 });
 
     const decoderFailure = new Promise((resolve, reject) => {
