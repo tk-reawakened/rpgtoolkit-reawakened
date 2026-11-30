@@ -19,7 +19,7 @@ function frame(bytes: Uint8Array, at: number, target?: Frame): boolean {
   if (a !== 0xff || (b & 0xe0) !== 0xe0 || ((b >> 1) & 3) !== 1) return false;
   const versionBits=(b>>3)&3, version=versionBits===3?1:versionBits===2?2:versionBits===0?25:0;
   const rateIndex=(c>>2)&3, bitrateIndex=(c>>4)&15;
-  if (!version || rateIndex===3 || bitrateIndex===0 || bitrateIndex===15) return false;
+  if (!version || rateIndex===3 || bitrateIndex===0 || bitrateIndex===15 || (d & 3) === 2) return false;
   const rate=RATES[version]?.[rateIndex]??0, bitrate=(BITRATES[version]?.[bitrateIndex]??0)*1000;
   if (!rate || !bitrate) return false;
   if (target !== undefined) {

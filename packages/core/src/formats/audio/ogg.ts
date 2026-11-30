@@ -130,6 +130,7 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
 
   while (offset < bytes.length) {
     const vorbisOriginAtPageStart = vorbisInitialOrigin;
+    const previousVorbisGranuleAtPageStart = previousVorbisAudioGranule;
     const wasFirstPage = firstPage;
     const headerIndexAtPageStart = mandatoryHeaderIndex;
     if (eos || offset + 27 > bytes.length || !ascii(bytes, offset, "OggS")) return fail(offset, "truncated, trailing, or invalid Ogg page");
@@ -185,7 +186,7 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
         const marker = mandatoryHeaders[mandatoryHeaderIndex] ?? "";
         for (let j = 0; j < lace && packetPrefixLength < marker.length; j += 1) packetPrefix[packetPrefixLength++] = bytes[cursor + j] ?? 0;
       } else {
-        for (let j = 0; j < lace && packetPrefixLength < 2; j += 1) packetPrefix[packetPrefixLength++] = bytes[cursor + j] ?? 0;
+        for (let j = 0; j < lace && packetPrefixLength < 3; j += 1) packetPrefix[packetPrefixLength++] = bytes[cursor + j] ?? 0;
       }
       if (lace < 255) {
         if (!identificationSeen) {
@@ -240,6 +241,17 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
                 ? ((configuration & 1) === 0 ? 480 : 960)
                 : OPUS_CELT_DURATIONS[configuration & 3] ?? 0;
             const code = toc & 3;
+            let frameLengthHeaderBytes = 0;
+            let firstFrameLength = 0;
+            if (code === 2) {
+              if (packetLength < 2) return fail(cursor, "truncated Opus code-2 frame length");
+              const firstLengthByte = packetPrefix[1] ?? 0;
+              frameLengthHeaderBytes = firstLengthByte < 252 ? 1 : 2;
+              if (packetLength < 1 + frameLengthHeaderBytes) return fail(cursor, "truncated Opus code-2 frame length");
+              firstFrameLength = firstLengthByte < 252 ? firstLengthByte : firstLengthByte + 4 * (packetPrefix[2] ?? 0);
+              const secondFrameLength = packetLength - 1 - frameLengthHeaderBytes - firstFrameLength;
+              if (firstFrameLength > 1275 || secondFrameLength < 0 || secondFrameLength > 1275) return fail(cursor, "invalid Opus code-2 frame length");
+            }
             const frameCount = code < 2 ? (code === 0 ? 1 : 2) : code === 2 ? 2 : (packetPrefix[1] ?? 0) & 0x3f;
             if (duration === 0 || frameCount < 1 || (code === 3 && packetLength < 2) || duration * frameCount > 5760) return fail(cursor, "invalid Opus audio packet framing");
             pageAudioSamples += duration * frameCount;
@@ -316,8 +328,11 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
       }
     }
     if (codec === "vorbis" && completesSecondVorbisPacket && initialPcmPosition === null) {
-      if (noGranule) return fail(offset + 6, "Vorbis first sample-position anchor has no granule");
       const position: bigint = granule - samplesThroughAudio;
+      if (previousVorbisGranuleAtPageStart !== null) {
+        const expectedPreviousGranule = position > 0n ? position : 0n;
+        if (previousVorbisGranuleAtPageStart !== expectedPreviousGranule) return fail(offset + 6, "Vorbis packet-1 page granule disagrees with the derived initial PCM origin");
+      }
       if (position > 0n && pageStartsThirdVorbisPacket) return fail(offset + 6, "Vorbis nonzero initial position requires packet 3 to start on a fresh page");
       if (position < 0n && !eos && (-position > firstTwoPacketOverlap || pageStartsThirdVorbisPacket)) return fail(offset + 6, "Vorbis leading trim exceeds the overlap of the first two packets or packet 3 starts on the anchor page");
       initialPcmPosition = position > 0n ? position : 0n;

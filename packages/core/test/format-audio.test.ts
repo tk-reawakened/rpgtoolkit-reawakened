@@ -688,7 +688,7 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   assertTyped(failure(decodeOpus(Uint8Array.from([...oggPage(2, 0n, 9, 0, opusHead), ...oggPagePackets(0, 0n, 9, 1, [opusTags, [0]])]))));
   assertTyped(failure(decodeOpus(Uint8Array.from([...oggPage(2, 0n, 9, 0, opusHead), ...oggPage(0, 0n, 9, 1, opusTags), ...oggPage(4, 48000n, 9, 2, [])]))));
   assertTyped(failure(decodeMp3(mp3(1).map((byte, index) => index === 2 ? 0x80 : byte))));
-  assertTyped(failure(decodeFlac(flac(192001, 1, 10))));
+  equal(failure(decodeFlac(flac(192001, 1, 100))).message, "sample rate 192001 Hz is outside 1 to 192000");
   assertTyped(failure(decodeOpus(Uint8Array.from([...oggPage(2, 0n, 9, 0, opusHead), ...oggPage(0, 0n, 9, 2, opusTags), ...oggPage(4, 48000n, 9, 3, [0])]))));
   const vorbisComment = [3, ...text("vorbis"), ...le32(0), ...le32(0), 1];
   const vorbisSetupPacket = [5, ...text("vorbis"), ...vorbisSetup()];
@@ -698,7 +698,7 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
     ...oggPagePackets(0, 32n, 9, 2, [vorbisSetupPacket, [0]]),
     ...oggPage(4, 48000n, 9, 3, [0]),
   ]))));
-  assertTyped(failure(decodeFlac(flac(44100, 3, 10))));
+  equal(failure(decodeFlac(flac(44100, 3, 100))).message, "3 channels are not supported; compressed audio needs 1 or 2");
   assertTyped(failure(decodeFlac(flac(44100, 1, 100, true, 16, 3))));
   equal(unwrap(decodeFlac(flac(44100, 1, 100, true, 32, 7))).lengthTicks, 1);
   const forbiddenFlacMetadata = flac(44100, 1, 100);
@@ -775,6 +775,52 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
     [decodeVorbis, ogg("vorbis").subarray(0, 38)],
     [decodeFlac, flac(44100, 1, 100).subarray(0, 32)],
   ] as const) assertTyped(failure(decode(bytes)));
+});
+
+test("Opus code-2 packet lengths and MPEG emphasis reject reserved or truncated headers", () => {
+  const opusHead = Array.from(ogg("opus").subarray(28, 47));
+  const opusTags = [...text("OpusTags"), ...le32(0), ...le32(0)];
+  const stream = (packet: number[]): Uint8Array => Uint8Array.from([
+    ...oggPage(2, 0n, 9, 0, opusHead),
+    ...oggPage(0, 0n, 9, 1, opusTags),
+    ...oggPage(4, 960n, 9, 2, packet),
+  ]);
+  assertTyped(failure(decodeOpus(stream([2]))));
+  assertTyped(failure(decodeOpus(stream([2, 252]))));
+  assertTyped(failure(decodeOpus(stream([2, 1]))));
+  assertTyped(failure(decodeOpus(stream([2, 2, 0xaa]))));
+  equal(unwrap(decodeOpus(stream([2, 0]))).lengthTicks, 1);
+  equal(unwrap(decodeOpus(stream([2, 1, 0xaa, 0xbb]))).lengthTicks, 1);
+  equal(unwrap(decodeOpus(stream([2, 252, 0, ...new Array<number>(252).fill(0xaa), 0xbb]))).lengthTicks, 1);
+
+  for (const emphasis of [0, 1, 3]) {
+    const bytes = mp3(1);
+    bytes[3] = emphasis;
+    ok(decodeMp3(bytes).ok);
+  }
+  const reservedEmphasis = mp3(1);
+  reservedEmphasis[3] = 2;
+  assertTyped(failure(decodeMp3(reservedEmphasis)));
+});
+
+test("Vorbis packet-1 page granule agrees with the packet-2 derived origin", () => {
+  const head = Array.from(ogg("vorbis").subarray(28, 58));
+  const headers = [
+    oggPage(2, 0n, 9, 0, head),
+    oggPage(0, 0n, 9, 1, [3, ...text("vorbis"), ...le32(0), ...le32(0), 1]),
+    oggPage(0, 0n, 9, 2, [5, ...text("vorbis"), ...vorbisSetup()]),
+  ];
+  const stream = (firstGranule: bigint, anchorGranule: bigint, finalGranule = 32n): Uint8Array => Uint8Array.from([
+    ...headers.flat(),
+    ...oggPage(0, firstGranule, 9, 3, [0]),
+    ...oggPage(0, anchorGranule, 9, 4, [0]),
+    ...oggPage(4, finalGranule, 9, 5, [0]),
+  ]);
+  equal(unwrap(decodeVorbis(stream(0n, 32n, 64n))).lengthTicks, 1);
+  equal(unwrap(decodeVorbis(stream(0n, 16n, 48n))).lengthTicks, 1);
+  equal(unwrap(decodeVorbis(stream(4n, 36n, 68n))).lengthTicks, 1);
+  assertTyped(failure(decodeVorbis(stream(1n, 16n, 48n))));
+  assertTyped(failure(decodeVorbis(stream(0n, 36n, 68n))));
 });
 
 test("MP3 frame counts and optional LAME/FFmpeg encoder delay and padding use exact sample arithmetic", () => {
