@@ -235,7 +235,8 @@ export async function installMobileWasmProvenance(page, {
     };
   }, midiAssetKey);
   const onWorkletRequest = (request) => {
-    if (request.url().includes("/apps/mobile/audio-worklet.js")) workletRequestUrls.push(request.url());
+    const requestPath = new URL(request.url()).pathname;
+    if (requestPath.toLowerCase().includes("worklet")) workletRequestUrls.push(requestPath);
   };
   const routeWorklet = async (route) => {
     workletResponses += 1;
