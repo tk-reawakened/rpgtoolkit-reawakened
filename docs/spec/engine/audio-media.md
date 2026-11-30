@@ -1010,13 +1010,14 @@ so waits and loops land on the same tick on every device. Technically:
      framing bytes needed to determine packet sample spans. Do not allocate
      according to an untrusted packet length. For Opus, derive spans from
      packet TOCs; the initial PCM position is the first completed audio page's
-     granule minus its completed-packet sample spans. For Vorbis, derive spans
-     from setup mode flags and identification block sizes: the first audio
-     packet contributes zero; each later packet contributes `(previous block
-     size + current block size) / 4`. At the non-EOS page completing packet 2,
-     subtract cumulative nominal samples through that page from its granule
-     for the initial position; clamp a negative start to zero. Reject streams
-     with no unambiguous anchor. The final complete page supplies the signed
+     granule minus its completed-packet sample spans and `OpusHead` pre-skip.
+     For Vorbis, derive spans from setup mode flags and identification block
+     sizes: the first audio packet contributes zero; each later packet
+     contributes `(previous block size + current block size) / 4`. On the
+     non-EOS page completing packet 2, subtract cumulative nominal samples
+     through that page from its granule for the initial position; clamp a
+     negative start to zero. Reject streams with no unambiguous anchor.
+     The final complete page supplies the signed
      64-bit little-endian granule at byte 6; `-1` on an intermediate page
      denotes no completed packet. Do not substitute an earlier granule for a
      missing or incomplete final one.
