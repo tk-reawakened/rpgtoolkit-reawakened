@@ -17,10 +17,6 @@
       "types": "./test/wasm-provenance-runtime.d.ts",
       "default": "./test/wasm-provenance-runtime.js"
     },
-    "./build-tools/decoder-wasm-guard": {
-      "types": "./test/decoder-wasm-guard.d.mts",
-      "default": "./test/decoder-wasm-guard.mjs"
-    },
     "./live-session": {
       "types": "./dist/live-session.d.ts",
       "default": "./dist/live-session.js"

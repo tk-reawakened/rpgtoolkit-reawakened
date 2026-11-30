@@ -5,13 +5,13 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = resolve(here, "../../..");
+const root = resolve(here, "..");
 const synthRequire = createRequire(join(root, "packages/synth/package.json"));
 const decoderPath = createRequire(synthRequire.resolve("spessasynth_core")).resolve("stb-vorbis");
 const decoderBase64 = readFileSync(decoderPath, "utf8").match(/var y="([^"]+)"/)?.[1];
 if (decoderBase64 === undefined) throw new Error(`bundled stb-vorbis module was not found in ${decoderPath}`);
 const decoderWasm = Buffer.from(decoderBase64, "base64");
-const approvedDecoderWasmSha256 = readFileSync(join(here, "approved-decoder-wasm.sha256"), "utf8").trim();
+const approvedDecoderWasmSha256 = readFileSync(join(root, "packages/runner-web/test/approved-decoder-wasm.sha256"), "utf8").trim();
 const actualDecoderWasmSha256 = createHash("sha256").update(decoderWasm).digest("hex");
 if (actualDecoderWasmSha256 !== approvedDecoderWasmSha256) {
   throw new Error("the bundled stb-vorbis WebAssembly digest differs from the reviewed approval pin");
@@ -32,4 +32,7 @@ export function assertOnlyBundledDecoderWasm(files) {
       throw new Error(`${file} embeds WebAssembly other than the bundled stb-vorbis decoder`);
     }
   }
+}
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  assertOnlyBundledDecoderWasm(process.argv.slice(2));
 }

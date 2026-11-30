@@ -338,9 +338,6 @@ importers:
         specifier: workspace:*
         version: link:../platform-services
     devDependencies:
-      '@tk-reawakened/runner-web':
-        specifier: workspace:*
-        version: link:../runner-web
       '@types/vscode':
         specifier: 1.90.0
         version: 1.90.0

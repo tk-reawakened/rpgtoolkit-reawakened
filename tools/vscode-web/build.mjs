@@ -10,7 +10,7 @@
 // `vscode` is the host's own module in both cases, so it stays external.
 
 import { installWasmProvenance } from "@tk-reawakened/runner-web/testing";
-import { assertOnlyBundledDecoderWasm } from "@tk-reawakened/runner-web/build-tools/decoder-wasm-guard";
+import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";

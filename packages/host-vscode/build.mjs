@@ -2,7 +2,7 @@ import { build } from "esbuild";
 import { cp, mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { assertOnlyBundledDecoderWasm } from "@tk-reawakened/runner-web/build-tools/decoder-wasm-guard";
+import { execFileSync } from "node:child_process";
 
 const root = dirname(fileURLToPath(import.meta.url));
 
@@ -25,7 +25,14 @@ await Promise.all([
 ]);
 // The player, AudioWorklet and decode worker import the synth and its G6-cleared decoder; unrelated editor bundles stay
 // WebAssembly-free. Require the exact reviewed decoder digest and reject both missing and foreign modules.
-assertOnlyBundledDecoderWasm(["player.js", "audio-worklet.js", "decode-worker.js"].map((file) => resolve(out, file)));
+execFileSync(
+  process.execPath,
+  [
+    resolve(root, "../../tools/decoder-wasm-guard.mjs"),
+    ...["player.js", "audio-worklet.js", "decode-worker.js"].map((file) => resolve(out, file)),
+  ],
+  { stdio: "inherit" },
+);
 for (const file of ["extension.browser.js", "webview.js", "terrain-scene.js", "creator-tests-webview.js", "visual-events-webview.js", "visual-fixtures-webview.js", "first-board-tutorial.js"]) {
   if ((await readFile(resolve(out, file), "utf8")).includes("AGFzbQ")) {
     throw new Error(`${file} unexpectedly contains a WebAssembly module`);

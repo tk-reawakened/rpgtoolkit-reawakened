@@ -51,14 +51,10 @@ export async function runVscodeCreatorTestsProof(
     const [name, ...values] = directive.trim().split(/\s+/);
     return [name ?? "", values.join(" ")] as const;
   }));
-  const scriptSources = (directives.get("script-src") ?? "").split(/\s+/).filter(Boolean);
-  const forbiddenSources = new Set(["'unsafe-eval'", "'unsafe-inline'"]);
   if (directives.get("default-src") !== "'none'"
-    || scriptSources.length !== 2
-    || !scriptSources.some((source) => /^'nonce-[a-f0-9]{36}'$/.test(source))
-    || !scriptSources.includes("'wasm-unsafe-eval'")
-    || [...directives.values()].some((directive) => directive.split(/\s+/).some((source) => forbiddenSources.has(source)))) {
-    throw new Error(`The saved-tests webview CSP must allow only its nonce and wasm-unsafe-eval, never script origins or JavaScript eval: ${policy}`);
+    || !/^'nonce-[a-f0-9]{36}'$/.test(directives.get("script-src") ?? "")
+    || /\b(?:unsafe-eval|wasm-unsafe-eval|unsafe-inline)\b/i.test(policy ?? "")) {
+    throw new Error(`The saved-tests webview CSP must allow only its nonce, not WebAssembly, script origins, or JavaScript eval: ${policy}`);
   }
   await tests.getByRole("spinbutton", { name: "Seed" }).fill(String(seed));
   await tests.getByRole("textbox", { name: "Case name contains" }).fill(CREATOR_TEST_CASE_NAME);

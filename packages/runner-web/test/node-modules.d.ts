@@ -5,6 +5,13 @@ interface ImportMeta {
   readonly url: string;
 }
 
+declare module "node:child_process" {
+  export function spawnSync(command: string, args: readonly string[], options: { encoding: "utf8" }): {
+    status: number | null;
+    stdout: string;
+    stderr: string;
+  };
+}
 declare module "node:fs" {
   /** Minimal `Dirent` shape: only the fields the CSP page walker needs (runner app directories). */
   export interface Dirent {
