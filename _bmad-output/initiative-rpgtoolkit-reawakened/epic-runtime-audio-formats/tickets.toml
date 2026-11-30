@@ -62,3 +62,16 @@ hitl = false
 description = "Applies ADR 0047: adds 'wasm-unsafe-eval' to script-src on the browser and mobile players, the browser editor and the VS Code editor and player webviews, removes the stb-vorbis stub and its build aliases, and changes the browser lane and the editor's AudioWorklet build check from proving no WebAssembly to proving only the bundled decoder's WebAssembly runs."
 verify = "An SF3 bank, including one named .sf2, plays in the browser, mobile, desktop and VS Code players and the browser editor; every WebAssembly instantiation comes from the bundled decoder; 'unsafe-eval', script origins and connect-src are unchanged; a host that blocks WebAssembly reports that the SF3 bank cannot load while SF2 still plays; SF2 playback and goldens are unchanged."
 references = ["ADR 0047 — docs/adr/0047-players-and-editor-webviews-allow-bundled-webassembly.md (PR 3682)", "Spec — docs/spec/engine/runners.md#csp-and-banks", "Bug — https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1325"]
+
+[[entry]]
+id = 6
+tracker_id = "#3718"
+type = "story"
+title = "Validate deeper Vorbis metadata separately from duration parsing"
+covers = ["CAP-7"]
+after = [2]
+risk = "medium"
+hitl = false
+description = "Track deeper Vorbis comment and setup-semantic validation separately from the header-only duration reader, which only traverses the setup fields needed to derive packet sample spans."
+verify = "The duration reader remains bounded to framing, identification, mode flags and sample-position rules; any deeper comment/codebook/floor/residue/mapping validation has a separate spec-first contract and focused tests, without decoding audio samples."
+references = ["Parent Epic 32 (#3471)", "Duration-header ticket #3671", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3718"]
