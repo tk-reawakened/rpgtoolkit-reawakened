@@ -306,7 +306,8 @@ export function readVorbisModes(
   const mappingCount = read(6);
   if (mappingCount === null) return null;
   for (let mapping = 0; mapping <= mappingCount; mapping += 1) {
-    if (read(16) === null) return null;
+    const mappingType = read(16);
+    if (mappingType !== 0) return null;
     const submapsFlag = read(1);
     if (submapsFlag === null) return null;
     const submaps = submapsFlag !== 0 ? (read(4) ?? -1) + 1 : 1;

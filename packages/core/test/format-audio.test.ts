@@ -172,7 +172,7 @@ function oggPageSegments(flags: number, granule: bigint, serial: number, sequenc
 }
 
 
-function vorbisSetup(options: { orderedLengthGap?: boolean; floor0BookIndex?: number; floor1SubclassBook?: number; residueClassbook?: number; mappingTime?: number } = {}): number[] {
+function vorbisSetup(options: { orderedLengthGap?: boolean; floor0BookIndex?: number; floor1SubclassBook?: number; residueClassbook?: number; mappingType?: number; mappingTime?: number; longMode?: boolean } = {}): number[] {
   const bits: number[] = [];
   const put = (value: number, width: number): void => {
     for (let bit = 0; bit < width; bit += 1) bits.push((value >> bit) & 1);
@@ -191,8 +191,14 @@ function vorbisSetup(options: { orderedLengthGap?: boolean; floor0BookIndex?: nu
     put(0, 16); put(1, 8); put(44100, 16); put(1, 16); put(1, 6); put(0, 8); put(0, 4); put(options.floor0BookIndex, 8);
   }
   put(0, 6); put(0, 16); put(0, 24); put(0, 24); put(0, 24); put(0, 6); put(options.residueClassbook ?? 0, 8); put(0, 3); put(0, 1);
-  put(0, 6); put(0, 16); put(1, 1); put(0, 4); put(0, 1); put(0, 2); put(options.mappingTime ?? 0, 8); put(0, 8); put(0, 8);
-  put(0, 6); put(0, 1); put(0, 16); put(0, 16); put(0, 8); put(1, 1);
+  put(0, 6); put(options.mappingType ?? 0, 16); put(1, 1); put(0, 4); put(0, 1); put(0, 2); put(options.mappingTime ?? 0, 8); put(0, 8); put(0, 8);
+  const modeCount = options.longMode ? 2 : 1;
+  put(modeCount - 1, 6);
+  for (let mode = 0; mode < modeCount; mode += 1) {
+    put(mode === 1 ? 1 : 0, 1);
+    put(0, 16); put(0, 16); put(0, 8);
+  }
+  put(1, 1);
   const bytes: number[] = [];
   for (let at = 0; at < bits.length; at += 8) {
     let byte = 0;
@@ -510,6 +516,8 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   equal(unwrap(decodeVorbis(floor1Vorbis)).lengthTicks, 60);
   const mappingPlaceholderVorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ mappingTime: 1 }));
   equal(unwrap(decodeVorbis(mappingPlaceholderVorbis)).lengthTicks, 60);
+  const unsupportedMappingVorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ mappingType: 1 }));
+  assertTyped(failure(decodeVorbis(unsupportedMappingVorbis)));
   const floor0Vorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor0BookIndex: 0 }));
   equal(unwrap(decodeVorbis(floor0Vorbis)).lengthTicks, 60);
   const residueBookVorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ residueClassbook: 0 }));
@@ -540,28 +548,29 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
     setOggPageGranule(badHeaderGranule, pageIndex, 1n);
     assertTyped(failure(codec === "opus" ? decodeOpus(badHeaderGranule) : decodeVorbis(badHeaderGranule)));
   }
+  // Short=512, long=4096; packet spans are 0, 1152, then 2048 samples.
   const vorbisHead = Array.from(validVorbis.subarray(28, 58));
   const longBlockHead = vorbisHead.slice();
-  longBlockHead[28] = 0xcc;
+  longBlockHead[28] = 0xc9;
   const longBlockPrefix = [
     ...oggPage(2, 0n, 9, 0, longBlockHead),
     ...oggPage(0, 0n, 9, 1, [3, ...text("vorbis"), ...le32(0), ...le32(0), 1]),
-    ...oggPage(0, 0n, 9, 2, [5, ...text("vorbis"), ...vorbisSetup()]),
-    ...oggPagePackets(0, 1024n, 9, 3, [[0], [0]]),
+    ...oggPage(0, 0n, 9, 2, [5, ...text("vorbis"), ...vorbisSetup({ longMode: true })]),
+    ...oggPagePackets(0, 1152n, 9, 3, [[0], [2]]),
   ];
   const longBlockVorbis = (finalGranule: bigint): Uint8Array => Uint8Array.from([
     ...longBlockPrefix,
-    ...oggPagePackets(4, finalGranule, 9, 4, [[0]]),
+    ...oggPagePackets(4, finalGranule, 9, 4, [[2]]),
   ]);
-  equal(unwrap(decodeVorbis(longBlockVorbis(3072n))).lengthTicks, 4);
+  equal(unwrap(decodeVorbis(longBlockVorbis(3200n))).lengthTicks, 4);
   assertTyped(failure(decodeVorbis(longBlockVorbis(4096n))));
   const longBlockVorbisWithIntermediatePage = (intermediateGranule: bigint, finalGranule: bigint): Uint8Array => Uint8Array.from([
     ...longBlockPrefix,
-    ...oggPage(0, intermediateGranule, 9, 4, [0]),
-    ...oggPage(4, finalGranule, 9, 5, [0]),
+    ...oggPage(0, intermediateGranule, 9, 4, [2]),
+    ...oggPage(4, finalGranule, 9, 5, [2]),
   ]);
-  assertTyped(failure(decodeVorbis(longBlockVorbisWithIntermediatePage(1025n, 2000n))));
-  equal(unwrap(decodeVorbis(longBlockVorbisWithIntermediatePage(3072n, 4000n))).lengthTicks, 5);
+  assertTyped(failure(decodeVorbis(longBlockVorbisWithIntermediatePage(3199n, 5248n))));
+  equal(unwrap(decodeVorbis(longBlockVorbisWithIntermediatePage(3200n, 5248n))).lengthTicks, 7);
   const shortBlockPrefix = [
     ...oggPage(2, 0n, 9, 0, vorbisHead),
     ...oggPage(0, 0n, 9, 1, [3, ...text("vorbis"), ...le32(0), ...le32(0), 1]),
@@ -678,6 +687,12 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   assertTyped(failure(decodeFlac(invalidFlacRate)));
   const streamInfoTooSmallForFirstBlock = flac(44100, 1, 100, true, 16, 0, { blockSize: 256 });
   assertTyped(failure(decodeFlac(streamInfoTooSmallForFirstBlock)));
+  const firstFrameExceedsStreamInfoMaximum = flac(44100, 1, 256, true, 16, 0, { blockSize: 256 });
+  firstFrameExceedsStreamInfoMaximum[8] = 0;
+  firstFrameExceedsStreamInfoMaximum[9] = 128;
+  firstFrameExceedsStreamInfoMaximum[10] = 0;
+  firstFrameExceedsStreamInfoMaximum[11] = 128;
+  assertTyped(failure(decodeFlac(firstFrameExceedsStreamInfoMaximum)));
   const explicitFlacRateMismatch = flac(44100, 1, 100, true, 16, 0, { sampleRateCode: 12, explicitRate: 48 });
   assertTyped(failure(decodeFlac(explicitFlacRateMismatch)));
   const explicitMatchingFlacRate = flac(44100, 1, 100, true, 16, 0, { sampleRateCode: 13, explicitRate: 44100 });
@@ -755,6 +770,15 @@ test("MP3 frame counts and optional LAME/FFmpeg encoder delay and padding use ex
   trailingTag.set(mp3(1));
   trailingTag.set(text("TAG"), 417);
   equal(unwrap(decodeMp3(trailingTag)).lengthTicks, 2);
+  const id3v24Header = [...text("ID3"), 4, 0, 0x10, 0, 0, 0, 0];
+  const id3v24Footer = [...text("3DI"), 4, 0, 0x10, 0, 0, 0, 0];
+  const validId3v24TaggedMp3 = Uint8Array.from([...id3v24Header, ...id3v24Footer, ...mp3(1)]);
+  equal(unwrap(decodeMp3(validId3v24TaggedMp3)).lengthTicks, 2);
+  const missingId3v24Footer = Uint8Array.from([...id3v24Header, ...new Array<number>(10).fill(0), ...mp3(1)]);
+  assertTyped(failure(decodeMp3(missingId3v24Footer)));
+  const mismatchedId3v24Footer = validId3v24TaggedMp3.slice();
+  mismatchedId3v24Footer[15] = 0;
+  assertTyped(failure(decodeMp3(mismatchedId3v24Footer)));
   assertTyped(failure(decodeMp3(new Uint8Array([...text("ID3"), 4, 0, 0, 0, 0, 0, 0, 0, 4]))));
 });
 

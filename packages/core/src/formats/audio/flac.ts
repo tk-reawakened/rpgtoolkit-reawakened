@@ -79,6 +79,7 @@ export function decodeFlac(bytes: Uint8Array): Result<AudioInfo> {
   if (streamInfo === null) return audioError(4, "FLAC stream has no STREAMINFO block");
   if (offset === bytes.length) return audioError(offset, "FLAC stream has no audio frame after metadata");
   const at = streamInfo + 10;
+  const maxBlockSize = ((bytes[streamInfo + 2] ?? 0) << 8) | (bytes[streamInfo + 3] ?? 0);
   const rate = ((bytes[at] ?? 0) << 12) | ((bytes[at + 1] ?? 0) << 4) | ((bytes[at + 2] ?? 0) >> 4);
   const channels = ((bytes[at + 2] ?? 0) >> 1 & 7) + 1;
   const frames = (BigInt((bytes[at + 3] ?? 0) & 0x0f) << 32n) | (BigInt(bytes[at + 4] ?? 0) << 24n) | (BigInt(bytes[at + 5] ?? 0) << 16n) | (BigInt(bytes[at + 6] ?? 0) << 8n) | BigInt(bytes[at + 7] ?? 0);
@@ -86,6 +87,7 @@ export function decodeFlac(bytes: Uint8Array): Result<AudioInfo> {
   if (rate < 1 || rate > 192000) return audioError(at, `sample rate ${rate} Hz is outside 1 to 192000`);
   const firstFrame = firstFrameHeader(bytes, offset, channels, rate);
   if (firstFrame === null) return audioError(offset, "invalid FLAC first audio-frame header");
+  if (firstFrame.blockSize > maxBlockSize) return audioError(offset, "FLAC first frame exceeds STREAMINFO maximum block size");
   if (firstFrame.payloadStart >= bytes.length) return audioError(bytes.length, "FLAC first audio frame has no payload");
   if (frames > 0n && BigInt(firstFrame.blockSize) > frames) return audioError(offset, "FLAC first frame exceeds STREAMINFO total sample count");
   if (frames === 0n) return { ok: true, value: { format: AUDIO_FLAC_ID, lengthTicks: null, sampleRateHz: rate, channels, bank: null }, warnings: [] };

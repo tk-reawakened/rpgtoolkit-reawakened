@@ -29,8 +29,21 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
     const version=bytes[3]??0, flags=bytes[5]??0, sizeBytes=bytes.subarray(6,10);
     if(version<2||version>4||sizeBytes.some((b)=>b&0x80)||(version<4&&(flags&0x10)!==0)) return audioError(3,"invalid ID3v2 header");
     const size=((sizeBytes[0]??0)<<21)|((sizeBytes[1]??0)<<14)|((sizeBytes[2]??0)<<7)|(sizeBytes[3]??0);
-    start=10+size+((version===4&&(flags&0x10)!==0)?10:0);
-    if(start>bytes.length) return audioError(6,"truncated ID3v2 tag");
+    const hasFooter = version === 4 && (flags & 0x10) !== 0;
+    const footerOffset = 10 + size;
+    if (hasFooter && footerOffset + 10 > bytes.length) return audioError(footerOffset, "truncated ID3v2.4 footer");
+    start = footerOffset + (hasFooter ? 10 : 0);
+    if (start > bytes.length) return audioError(6, "truncated ID3v2 tag");
+    if (hasFooter && (
+      !ascii(bytes, footerOffset, "3DI")
+      || bytes[footerOffset + 3] !== version
+      || bytes[footerOffset + 4] !== (bytes[4] ?? 0)
+      || bytes[footerOffset + 5] !== flags
+      || bytes[footerOffset + 6] !== sizeBytes[0]
+      || bytes[footerOffset + 7] !== sizeBytes[1]
+      || bytes[footerOffset + 8] !== sizeBytes[2]
+      || bytes[footerOffset + 9] !== sizeBytes[3]
+    )) return audioError(footerOffset, "invalid ID3v2.4 footer");
   }
   let end=bytes.length, offset=start, first:Frame|null=null, count=0, xingFrame=false, vbriFrame=false, xingCount:number|null=null, trimDelay=0,trimPadding=0;
   while(offset+4<=end){
