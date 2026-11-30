@@ -1,6 +1,6 @@
 import { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
-import { DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind } from "../src/custom-editor.ts";
+import { DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE } from "../src/custom-editor.ts";
 import { scopeEditorHostRequest } from "../src/document-bridge.ts";
 
 test("custom editor change notifications reach each registered view type without cross-provider leaks", () => {
@@ -15,6 +15,8 @@ test("custom editor change notifications reach each registered view type without
     ["main", "character", "item", "skin"],
     "the game-settings manifest provider owns .gam, .tem, .itm, and .tkrskin edits",
   );
+  equal(NATIVE_ARTWORK_SOURCE_VIEW_TYPE, "tkr.artworkSource");
+  equal(Object.prototype.hasOwnProperty.call(DOCUMENT_KINDS_BY_VIEW_TYPE, NATIVE_ARTWORK_SOURCE_VIEW_TYPE), false, "artwork source does not use binary custom-document edit events");
   const registrations = Object.entries(DOCUMENT_KINDS_BY_VIEW_TYPE);
   const received = new Map<string, Event[]>();
   const subscriptions = registrations.map(([viewType, kinds]) => eventsForDocumentKind(source, kinds)((event) => {
@@ -26,8 +28,7 @@ test("custom editor change notifications reach each registered view type without
     .map((kind) => ({ document: { model: { kind } }, label: `${kind} edit` }));
 
   for (const edit of edits) for (const listener of sourceListeners) listener(edit);
-  // Native clips use VS Code's TextDocument, not this binary custom-document event stream.
-  for (const listener of sourceListeners) listener({ document: { model: { kind: "native-clip" } }, label: "native clip edit" });
+  // Native documents use VS Code's TextDocument, not this binary custom-document event stream.
 
   equal(sourceListeners.length, registrations.length, "each registered view type subscribes to the shared provider event");
   for (const [viewType, kinds] of registrations) {

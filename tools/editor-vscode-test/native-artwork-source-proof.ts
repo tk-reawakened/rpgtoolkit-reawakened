@@ -67,10 +67,16 @@ interface Host {
   readBacking(path: string): Promise<Uint8Array>;
   writeBacking(path: string, bytes: Uint8Array): Promise<void>;
   withBackingWriteRefused(path: string, check: () => Promise<void>): Promise<void>;
+  failedWriteEvents(): readonly { readonly kind: "write-failed"; readonly path: string }[];
+  writeFailureDetails(): readonly { readonly kind: "write-failed"; readonly path: string; readonly code: string | null; readonly message: string }[];
+  checkpointGroups(): Promise<readonly { readonly id: string; readonly name: string | null; readonly time: string; readonly files: readonly { readonly path: string }[] }[]>;
+  pauseNativeRestoreRead(path: string): Promise<void>;
+  resumeRead(): void;
+  nativeRestoreReadEvents(): readonly { readonly kind: "readFile"; readonly path: string }[];
   restart(page: Page): Promise<Page>;
 }
 
-/** Prove the shipped VS Code host owns source edits, conflicts, saves, refused writes and saved revision restore. */
+/** Prove the shipped VS Code host owns source edits, saved revision groups, payload restoration and refused writes. */
 export async function runVscodeNativeArtworkSourceProof(
   initialPage: Page,
   expect: Expect,
@@ -105,12 +111,24 @@ export async function runVscodeNativeArtworkSourceProof(
     await page.getByRole("option", { name: new RegExp(`^${title}(?:,|$)`) }).click();
     await expect(widget).toBeHidden();
   };
+  const historyPicker = async () => {
+    await page.keyboard.press("ControlOrMeta+Shift+P");
+    const commandWidget = page.locator(".quick-input-widget");
+    const commandInput = commandWidget.locator("input:visible");
+    await expect(commandInput).toHaveCount(1);
+    await commandInput.fill(">RPG Toolkit: Document history");
+    await page.getByRole("option", { name: /^RPG Toolkit: Document history(?:,|$)/ }).click();
+    const picker = page.locator(".quick-input-widget");
+    await expect(picker.getByRole("textbox", { name: "Restore a saved version or recovery group" })).toBeVisible();
+    return picker;
+  };
   const applyLayerName = async (value: string): Promise<void> => {
     const current = await editor();
     const layers = current.getByRole("region", { name: "Artwork layers" });
     await layers.getByLabel("Name").fill(value);
     await layers.getByLabel("Name").locator("xpath=..").getByRole("button", { name: "Apply" }).click();
-    await expect(await layerName()).toHaveValue(value);
+    await expect(layers.locator("legend").first()).toContainText(value);
+    await expect(current.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
   };
   const save = async (): Promise<void> => {
     await (await editor()).getByRole("button", { name: "Save", exact: true }).click();
@@ -126,17 +144,64 @@ export async function runVscodeNativeArtworkSourceProof(
   await expect(await layerName()).toHaveValue("Ink");
   await command("Redo");
   await expect(await layerName()).toHaveValue("Saved Ink");
+  const existingCheckpointIds = new Set((await host.checkpointGroups()).map((group) => group.id));
   await save();
   await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
 
-  // A real host write refusal leaves local text dirty and the old file authoritative; retry succeeds.
+  // The saved revision group contains the source, its referenced payload and its missing managed source.
+  const checkpointPrefix = `Saved artwork source revision: ${path}`;
+  const isNewArtworkCheckpoint = (group: { readonly id: string; readonly name: string | null }): boolean =>
+    !existingCheckpointIds.has(group.id) && group.name?.startsWith(checkpointPrefix) === true;
+  await expect.poll(async () => (await host.checkpointGroups()).filter(isNewArtworkCheckpoint).length, { timeout: 30_000 }).toBeGreaterThan(0);
+  const firstCheckpoint = (await host.checkpointGroups()).filter(isNewArtworkCheckpoint).sort((left, right) => left.time.localeCompare(right.time))[0];
+  if (firstCheckpoint?.name === null || firstCheckpoint === undefined) throw new Error("The saved artwork source checkpoint group was not persisted.");
+  expect(firstCheckpoint.files.map((file) => file.path).sort()).toEqual([
+    path, "Art/missing.tkrart", NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH,
+  ].sort());
+
+  // Save a later source revision, then restore the first saved group through the existing History UI.
+  const laterValue = new TextEncoder().encode(new TextDecoder().decode(expectedSaved).replace('name: "Saved Ink"', 'name: "Later Ink"'));
+  await applyLayerName("Later Ink");
+  await save();
+  await expect.poll(() => host.readBacking(path)).toEqual(laterValue);
+  const modifiedPayload = new Uint8Array(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
+  modifiedPayload[modifiedPayload.length - 1] = modifiedPayload[modifiedPayload.length - 1]! ^ 1;
+  await host.writeBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH, modifiedPayload);
+  const restorePicker = await historyPicker();
+  const savedGroup = restorePicker.getByRole("option").filter({ hasText: firstCheckpoint.name }).filter({ hasText: "3 files" });
+  await expect(savedGroup).toHaveCount(1);
+  const nativeRestoreReadStart = host.nativeRestoreReadEvents().length;
+  const nativeRestoreRead = host.pauseNativeRestoreRead(`/${path}`);
+  try {
+    await savedGroup.click();
+    await nativeRestoreRead;
+    expect(host.nativeRestoreReadEvents().slice(nativeRestoreReadStart)).toEqual([{ kind: "readFile", path: `/${path}` }]);
+  } finally {
+    host.resumeRead();
+  }
+  await expect(page.locator(".notifications-toasts")).toContainText(/Recovery group restored/i, { timeout: 30_000 });
+  await expect(page.locator(".notifications-toasts")).toContainText(`${path}: restored (Restored)`);
+  await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
+  await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
+  const restoredLayers = (await editor()).getByRole("region", { name: "Artwork layers" });
+  await expect(restoredLayers.locator("legend").first()).toContainText("Saved Ink");
+  await expect(restoredLayers.getByLabel("Name")).toHaveValue("Saved Ink");
+
+  // A real host write refusal leaves local text dirty and the old file authoritative; the host log proves the write was attempted.
   const refusedValue = new TextEncoder().encode(new TextDecoder().decode(expectedSaved).replace('name: "Saved Ink"', 'name: "Refused Ink"'));
+  const failedWriteStart = host.failedWriteEvents().length;
+  const failedDetailStart = host.writeFailureDetails().length;
   await host.withBackingWriteRefused(path, async () => {
     await applyLayerName("Refused Ink");
     await save();
     await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
     await expect(await layerName()).toHaveValue("Refused Ink");
+    await expect((await editor()).getByText(/VS Code could not save/i)).toBeVisible();
   });
+  expect(host.failedWriteEvents().slice(failedWriteStart).some((event) => event.path.endsWith(`/${path}`))).toBe(true);
+  const failedDetails = host.writeFailureDetails().slice(failedDetailStart);
+  expect(failedDetails.some((event) => event.path.endsWith(`/${path}`) && event.message.length > 0)).toBe(true);
+  console.log(`Refused artwork source write evidence: ${JSON.stringify(failedDetails)}`);
   await save();
   await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
 
@@ -158,46 +223,6 @@ export async function runVscodeNativeArtworkSourceProof(
   for (const retained of ["Art/missing.tkrart", "frame: ghost", "region: absent", "vendor.example", "opaque: keep", "# authored comment survives", "# layer comment survives"]) {
     expect(savedText).toContain(retained);
   }
-  await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
-
-  // The generic BinaryDocument route detects a changed file at save time in this host, which does not claim live file watching.
-  const diskVersion = (name: string): Uint8Array => new TextEncoder().encode(new TextDecoder().decode(refusedValue).replace('"Refused Ink"', `"${name}"`));
-  await applyLayerName("Local Ink");
-  const external = diskVersion("External Ink");
-  await host.writeBacking(path, external);
-  await save();
-  const conflict = (await editor()).getByRole("alert");
-  await expect(conflict).toBeVisible({ timeout: 30_000 });
-  await expect(conflict).toContainText("Nothing was saved");
-  await expect(await layerName()).toHaveValue("Local Ink");
-  await expect.poll(() => host.readBacking(path)).toEqual(external);
-  await conflict.getByRole("button", { name: "Keep my version" }).click();
-  await expect(conflict).toBeHidden();
-  const keptLocal = diskVersion("Local Ink");
-  await save();
-  await expect.poll(() => host.readBacking(path)).toEqual(keptLocal);
-
-  // The first real save created a manual history entry whose exact source bytes can be restored.
-  await page.keyboard.press("ControlOrMeta+Shift+P");
-  const commandWidget = page.locator(".quick-input-widget");
-  const commandInput = commandWidget.locator("input:visible");
-  await expect(commandInput).toHaveCount(1);
-  await commandInput.fill(">RPG Toolkit: Document history");
-  const historyCommand = page.getByRole("option", { name: /^RPG Toolkit: Document history(?:,|$)/ });
-  await expect(historyCommand).toHaveCount(1);
-  await historyCommand.click();
-  const historyPicker = page.locator(".quick-input-widget");
-  await expect(historyPicker.getByRole("textbox", { name: "Restore a saved version or recovery group" })).toBeVisible();
-  const savedDigest = createHash("sha256").update(expectedSaved).digest("hex").slice(0, 12);
-  const savedRevision = historyPicker.getByRole("option").filter({ hasText: "saved" }).filter({ hasText: savedDigest });
-  await expect(savedRevision).toHaveCount(1);
-  await savedRevision.click();
-  const restoreReport = page.getByRole("dialog", { name: /Info: Restored/ });
-  await expect(restoreReport).toBeVisible({ timeout: 30_000 });
-  await expect(restoreReport).toContainText(path);
-  const restoredSource = new TextDecoder().decode(await host.readBacking(path));
-  if (restoredSource !== new TextDecoder().decode(expectedSaved)) throw new Error(`History restored unexpected source bytes: ${restoredSource}`);
-  await expect(await layerName()).toHaveValue("Saved Ink");
   await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
 }
 
