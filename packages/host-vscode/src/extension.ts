@@ -7,7 +7,7 @@ import { createNativeTerrainTextEditorProvider } from "./native-terrain-text-edi
 import { createNativeGeometryTextEditorProvider } from "./native-geometry-text-editor.ts";
 import { createNativeArtworkSourceTextEditorProvider } from "./native-artwork-source-text-editor.ts";
 import { createGameEditorProvider, DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE, owningProjectLayout, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
-import { createArtworkSourceRevisionCheckpoint } from "./native-artwork-source-checkpoint.ts";
+import { assertArtworkPathHasNoLinks, createArtworkSourceRevisionCheckpoint } from "./native-artwork-source-checkpoint.ts";
 import { createVscodeDialogs } from "./dialogs.ts";
 import { createVscodeFileSystem } from "./filesystem.ts";
 import { createVscodeServices } from "./services.ts";
@@ -260,13 +260,21 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     const groupId = nativeRestoreGroups.get(key) ?? null;
     const reason = event.reason === vscode.TextDocumentSaveReason.Manual ? "manual" : "auto";
     const prepare = (async () => {
+      const { fs, workspace } = core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() });
+      const statProject = async (targetPath: string): Promise<"file" | "directory" | "link" | null> => {
+        const result = await fs.statProject(folder.uri.toString(), targetPath);
+        if (result.ok) return result.value.kind;
+        if (result.error.code === "not-found") return null;
+        throw new Error(result.error.message);
+      };
+      if (kindForPath(path)?.id === "artwork-source") await assertArtworkPathHasNoLinks(path, statProject);
       if (groupId === null) {
-        const { fs, workspace } = core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() });
         const previous = await fs.readProject(folder.uri.toString(), path);
         if (previous.ok) {
           await workspace.history.keep(path, previous.value, "checkpoint");
           if (kindForPath(path)?.id === "artwork-source") {
             await createArtworkSourceRevisionCheckpoint(path, previous.value, `Previous saved artwork source revision: ${path} (${new Date().toISOString()})`, {
+              statProject,
               readProject: async (targetPath) => {
                 const target = await fs.readProject(folder.uri.toString(), targetPath);
                 if (target.ok) return target.value;
@@ -285,9 +293,10 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       nativeSaveFailures.delete(key);
       nativeSaveReasons.set(key, reason);
     })().catch((error: unknown) => {
-      const message = `Could not keep the previous version of ${path} in recovery history before saving: ${error instanceof Error ? error.message : String(error)}. VS Code may still save this document.`;
+      const message = `Could not keep the previous version of ${path} in recovery history before saving: ${error instanceof Error ? error.message : String(error)}. The save was cancelled; resolve the recovery problem and try again.`;
       nativeSaveFailures.set(key, message);
       void vscode.window.showErrorMessage(message);
+      throw error;
     });
     event.waitUntil(prepare);
   }));

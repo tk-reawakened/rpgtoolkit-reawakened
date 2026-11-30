@@ -2,8 +2,23 @@ import { artworkSourceCodec, type ArtworkSourceSnapshot, type CheckpointTarget }
 
 interface ArtworkReference { readonly path: string; readonly followsSource: boolean }
 interface ArtworkSourceCheckpointPort {
+  statProject(path: string): Promise<ArtworkFileKind | null>;
   readProject(path: string): Promise<Uint8Array | null>;
   createNamedCheckpoint(name: string, targets: readonly CheckpointTarget[]): Promise<void>;
+}
+
+type ArtworkFileKind = "file" | "directory" | "link";
+type ArtworkPathStat = (path: string) => Promise<ArtworkFileKind | null>;
+
+export async function assertArtworkPathHasNoLinks(path: string, statProject: ArtworkPathStat): Promise<void> {
+  const canonical = canonicalProjectPath(path);
+  let prefix = "";
+  for (const segment of canonical.split("/")) {
+    prefix = prefix === "" ? segment : `${prefix}/${segment}`;
+    const kind = await statProject(prefix);
+    if (kind === "link") throw new Error(`Artwork dependency path traverses a symbolic link: ${prefix}.`);
+    if (kind === null) return;
+  }
 }
 
 function referencesOf(artwork: ArtworkSourceSnapshot["artwork"]): ArtworkReference[] {
@@ -58,6 +73,7 @@ export async function createArtworkSourceRevisionCheckpoint(
       const identity = path.replace(/[A-Z]/g, (character) => character.toLowerCase());
       if (scheduled.has(identity)) continue;
       scheduled.add(identity);
+      await assertArtworkPathHasNoLinks(path, port.statProject);
       pending.push({ path, identity, bytes: await port.readProject(path), followsSource: reference.followsSource });
     }
   }

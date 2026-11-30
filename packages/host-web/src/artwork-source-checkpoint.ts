@@ -1,5 +1,8 @@
 import { artworkSourceCodec, type ArtworkSourceSnapshot, type CheckpointTarget } from "@tk-reawakened/editor-model";
-import { foldPath } from "@tk-reawakened/core";
+
+function foldProjectPath(path: string): string {
+  return path.replace(/[A-Z]/g, (character) => String.fromCharCode(character.charCodeAt(0) + 32));
+}
 
 interface ArtworkCheckpointPort {
   readProject(path: string): Promise<Uint8Array | null>;
@@ -46,7 +49,7 @@ export async function checkpointArtworkSourceRevision(
   try {
     const source = projectPath(sourcePath);
     const pending: { path: string; bytes: Uint8Array | null; followsSource: boolean }[] = [{ path: source, bytes: previousManifest, followsSource: true }];
-    const scheduled = new Set([foldPath(source)]);
+    const scheduled = new Set([foldProjectPath(source)]);
     const targets: CheckpointTarget[] = [];
     for (let index = 0; index < pending.length; index += 1) {
       const current = pending[index]!;
@@ -56,7 +59,7 @@ export async function checkpointArtworkSourceRevision(
       if (!parsed.ok) throw new Error(`Cannot checkpoint the complete artwork source revision: ${current.path} is not a valid source (${parsed.error.message}).`);
       for (const reference of referencesOf(parsed.value.artwork)) {
         const path = projectPath(reference.path);
-        const identity = foldPath(path);
+        const identity = foldProjectPath(path);
         if (scheduled.has(identity)) continue;
         scheduled.add(identity);
         const read = await port.readProject(path);

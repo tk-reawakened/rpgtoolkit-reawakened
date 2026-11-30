@@ -95,6 +95,8 @@ test("artwork source revision checkpoints contain the source, referenced PNGs an
   let captured: { readonly name: string; readonly targets: readonly { readonly path: string; readonly bytes: Uint8Array | null; readonly expectedBefore?: Uint8Array | null }[] } | undefined;
 
   await createArtworkSourceRevisionCheckpoint(rootPath, rootBytes, "Saved artwork source revision: Art/roof.tkrart", {
+    statProject: async (path) => path === "Art" ? "directory"
+      : path === rootPath || files.has(path) ? "file" : null,
     readProject: async (path) => { reads.push(path); return files.get(path) ?? null; },
     createNamedCheckpoint: async (name, targets) => { captured = { name, targets }; },
   });
@@ -116,6 +118,7 @@ test("artwork source checkpoints refuse dependency paths outside the project roo
   let rejected = false;
   try {
     await createArtworkSourceRevisionCheckpoint(rootPath, unsafe, "unsafe source", {
+      statProject: async () => "file",
       readProject: async () => null,
       createNamedCheckpoint: async () => { checkpointCreated = true; },
     });
@@ -123,5 +126,22 @@ test("artwork source checkpoints refuse dependency paths outside the project roo
     rejected = true;
   }
   equal(rejected, true);
+  equal(checkpointCreated, false);
+});
+test("artwork source checkpoints refuse a symbolic-link dependency before reading it", async () => {
+  const reads: string[] = [];
+  let checkpointCreated = false;
+  let rejected = false;
+  try {
+    await createArtworkSourceRevisionCheckpoint(rootPath, rootBytes, "linked source", {
+      statProject: async (path) => path === "Art" ? "directory" : path === "Art/texture.png" ? "link" : "file",
+      readProject: async (path) => { reads.push(path); return bytes("outside target"); },
+      createNamedCheckpoint: async () => { checkpointCreated = true; },
+    });
+  } catch {
+    rejected = true;
+  }
+  equal(rejected, true);
+  equal(reads.includes("Art/texture.png"), false);
   equal(checkpointCreated, false);
 });

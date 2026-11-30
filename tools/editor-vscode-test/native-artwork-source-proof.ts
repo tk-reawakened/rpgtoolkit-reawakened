@@ -49,6 +49,7 @@ const CHILD_PAYLOAD_PATH =
 const BASE_PAYLOAD_BYTES = canonicalRgbaPng(255, 255, 0);
 const BASE_PAYLOAD_PATH =
   `.tkr-artwork-pixels/${createHash("sha256").update(BASE_PAYLOAD_BYTES).digest("hex")}.png`;
+const NATIVE_ARTWORK_SOURCE_LINK_PATH = "art/outside.tkrart";
 const NATIVE_ARTWORK_SOURCE_DEPENDENCIES = [
   {
     path: "art/trim.tkrart",
@@ -84,6 +85,8 @@ frames:
     recipe:
       inputs:
         - sample: {source: art/trim.tkrart, frame: base, region: full}
+          offset: [0, 0]
+        - sample: {source: ${NATIVE_ARTWORK_SOURCE_LINK_PATH}, frame: outside, region: full}
           offset: [0, 0]
     overrides: []
 retired: {layers: [], frames: [], regions: []}
@@ -139,11 +142,15 @@ pluginData:
 
 interface Host {
   readBacking(path: string): Promise<Uint8Array>;
+  readBackingIfPresent(path: string): Promise<Uint8Array | null>;
   writeBacking(path: string, bytes: Uint8Array): Promise<void>;
   withBackingWriteRefused(path: string, check: () => Promise<void>): Promise<void>;
+  withCheckpointWriteRefused(check: () => Promise<void>): Promise<void>;
+  withOutsideSymlink(path: string, check: () => Promise<void>): Promise<void>;
+  readEvents(): readonly { readonly kind: "readFile" | "readDirectory"; readonly path: string }[];
   failedWriteEvents(): readonly { readonly kind: "write-failed"; readonly path: string }[];
   writeFailureDetails(): readonly { readonly kind: "write-failed"; readonly path: string; readonly code: string | null; readonly message: string }[];
-  checkpointGroups(): Promise<readonly { readonly id: string; readonly name: string | null; readonly time: string; readonly files: readonly { readonly path: string }[] }[]>;
+  checkpointGroups(): Promise<readonly { readonly id: string; readonly name: string | null; readonly time: string; readonly files: readonly { readonly path: string; readonly before: string | null; readonly after: string | null }[] }[]>;
   pauseNativeRestoreRead(path: string): Promise<void>;
   resumeRead(): void;
   nativeRestoreReadEvents(): readonly { readonly kind: "readFile"; readonly path: string }[];
@@ -210,7 +217,10 @@ export async function runVscodeNativeArtworkSourceProof(
   };
   const path = NATIVE_ARTWORK_SOURCE_PROOF_PATH;
   const expectedSaved = new TextEncoder().encode(new TextDecoder().decode(original).replace("name: Ink", 'name: "Saved Ink"'));
+  const missingCreatedAfterCheckpoint = NATIVE_ARTWORK_SOURCE_DEPENDENCIES[0]!.bytes;
   await Promise.all(NATIVE_ARTWORK_SOURCE_CLOSURE_FILES.map(({ path: filePath, bytes }) => host.writeBacking(filePath, bytes)));
+  await expect.poll(() => host.readBackingIfPresent(NATIVE_ARTWORK_SOURCE_LINK_PATH)).toBeNull();
+  expect(new TextDecoder().decode(await host.readBacking("art/roof-base.tkrart"))).toContain(NATIVE_ARTWORK_SOURCE_LINK_PATH);
   await openNativeQuickOpenFile(page, expect, path);
   await expect(await layerName()).toHaveValue("Ink");
   const initialView = await editor();
@@ -224,16 +234,18 @@ export async function runVscodeNativeArtworkSourceProof(
   await save();
   await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
 
-  // The saved revision group contains the root, every managed source in its transitive recipe closure and each unique payload.
+  // The saved revision group includes transitive sources, unique payloads, and the absent referenced source.
   const checkpointPrefix = `Previous saved artwork source revision: ${path}`;
   const isNewArtworkCheckpoint = (group: { readonly id: string; readonly name: string | null }): boolean =>
     !existingCheckpointIds.has(group.id) && group.name?.startsWith(checkpointPrefix) === true;
   await expect.poll(async () => (await host.checkpointGroups()).filter(isNewArtworkCheckpoint).length, { timeout: 30_000 }).toBeGreaterThan(0);
   const firstCheckpoint = (await host.checkpointGroups()).filter(isNewArtworkCheckpoint).sort((left, right) => left.time.localeCompare(right.time))[0];
   if (firstCheckpoint?.name === null || firstCheckpoint === undefined) throw new Error("The saved artwork source checkpoint group was not persisted.");
-  const expectedCheckpointPaths = [path, ...NATIVE_ARTWORK_SOURCE_CLOSURE_FILES.map((file) => file.path)];
+  const expectedCheckpointPaths = [path, ...NATIVE_ARTWORK_SOURCE_CLOSURE_FILES.map((file) => file.path), NATIVE_ARTWORK_SOURCE_LINK_PATH];
   expect(firstCheckpoint.files.map((file) => file.path).sort()).toEqual(expectedCheckpointPaths.sort());
-
+  const missingSourceFile = firstCheckpoint.files.find((file) => file.path === NATIVE_ARTWORK_SOURCE_LINK_PATH);
+  expect(missingSourceFile?.before).toBeNull();
+  expect(missingSourceFile?.after).toBeNull();
   // Save a later source revision, then restore the first saved group through the existing History UI.
   const laterValue = new TextEncoder().encode(new TextDecoder().decode(expectedSaved).replace('name: "Saved Ink"', 'name: "Later Ink"'));
   await applyLayerName("Later Ink");
@@ -243,8 +255,9 @@ export async function runVscodeNativeArtworkSourceProof(
     const modified = new Uint8Array([...bytes, 0x23, 0x20, 0x6c, 0x61, 0x74, 0x65, 0x72]);
     await host.writeBacking(filePath, modified);
   }
+  await host.writeBacking(NATIVE_ARTWORK_SOURCE_LINK_PATH, missingCreatedAfterCheckpoint);
   const restorePicker = await historyPicker();
-  const savedGroup = restorePicker.getByRole("option").filter({ hasText: firstCheckpoint.name }).filter({ hasText: "7 files" });
+  const savedGroup = restorePicker.getByRole("option").filter({ hasText: firstCheckpoint.name }).filter({ hasText: "8 files" });
   await expect(savedGroup).toHaveCount(1);
   const nativeRestoreReadStart = host.nativeRestoreReadEvents().length;
   const nativeRestoreRead = host.pauseNativeRestoreRead(`/${path}`);
@@ -261,6 +274,8 @@ export async function runVscodeNativeArtworkSourceProof(
   for (const { path: filePath, bytes } of NATIVE_ARTWORK_SOURCE_CLOSURE_FILES) {
     await expect.poll(() => host.readBacking(filePath)).toEqual(bytes);
   }
+  // A later-created file is kept as uncertain; the named group has no evidence authorizing its deletion.
+  await expect.poll(() => host.readBackingIfPresent(NATIVE_ARTWORK_SOURCE_LINK_PATH)).toEqual(missingCreatedAfterCheckpoint);
   const restoredLayers = (await editor()).getByRole("region", { name: "Artwork layers" });
   const restoredInk = restoredLayers.getByRole("group", { name: /\(ink\)$/ });
   await expect(restoredInk.locator("legend")).toContainText("Ink");
@@ -305,5 +320,59 @@ export async function runVscodeNativeArtworkSourceProof(
   const baseText = new TextDecoder().decode(await host.readBacking("art/roof-base.tkrart"));
   expect(baseText).toContain("art/trim.tkrart");
   await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
+  expect(baseText).toContain(NATIVE_ARTWORK_SOURCE_LINK_PATH);
+  // A linked dependency is refused before its target is read; the prior saved source stays authoritative.
+  const symlinkReadStart = host.readEvents().length;
+  await host.withOutsideSymlink(NATIVE_ARTWORK_SOURCE_LINK_PATH, async () => {
+    await applyLayerName("Link Refused Ink");
+    await save();
+    await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
+    await expect(await layerName()).toHaveValue("Link Refused Ink");
+    await expect(page.locator(".notifications-toasts")).toContainText(/save was cancelled/i);
+    expect(host.readEvents().slice(symlinkReadStart).some((event) =>
+      event.kind === "readFile" && event.path.endsWith(`/${NATIVE_ARTWORK_SOURCE_LINK_PATH}`),
+    )).toBe(false);
+  });
+}
+
+/** Prove an unavailable revision checkpoint refuses an artwork save on a fresh host. */
+export async function runVscodeNativeArtworkCheckpointRefusalProof(
+  initialPage: Page,
+  expect: Expect,
+  workbenchUrl: string,
+  host: Host,
+): Promise<void> {
+  const page = initialPage;
+  await Promise.all(NATIVE_ARTWORK_SOURCE_CLOSURE_FILES.map(({ path, bytes }) => host.writeBacking(path, bytes)));
+  await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
+  await openNativeQuickOpenFile(page, expect, NATIVE_ARTWORK_SOURCE_PROOF_PATH);
+  let found: Frame | undefined;
+  await expect.poll(async () => {
+    for (const frame of page.frames()) {
+      if (await frame.getByRole("main", { name: "Native artwork source" }).isVisible().catch(() => false)) {
+        found = frame;
+        return true;
+      }
+    }
+    return false;
+  }, { timeout: 30_000 }).toBe(true);
+  if (found === undefined) throw new Error("The native artwork source view did not open");
+  const editorFrame = found;
+  const layer = editorFrame.getByRole("region", { name: "Artwork layers" }).getByRole("group", { name: /\(ink\)$/ });
+  const layerName = layer.getByLabel("Name");
+  await expect(layerName).toHaveValue("Ink");
+  await layerName.fill("Checkpoint Refused Ink");
+  await layerName.locator("xpath=..").getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(layer.locator("legend")).toContainText("Checkpoint Refused Ink");
+  const savedBefore = await host.readBacking(NATIVE_ARTWORK_SOURCE_PROOF_PATH);
+  const failureStart = host.writeFailureDetails().length;
+  await host.withCheckpointWriteRefused(async () => {
+    await editorFrame.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PROOF_PATH)).toEqual(savedBefore);
+    await expect(layer.getByLabel("Name")).toHaveValue("Checkpoint Refused Ink");
+    await expect(page.locator(".notifications-toasts")).toContainText(/save was cancelled/i);
+  });
+  expect(host.writeFailureDetails().slice(failureStart).some((event) => event.path.includes("/.tkr-history/groups/"))).toBe(true);
 }
 
