@@ -439,22 +439,31 @@ function captureReport(runAdb) {
   }
 }
 
-function tapSystemStart(xml) {
+export function selectMediaProjectionControl(xml) {
   const nodes = xml.match(/<node\b[^>]*\/>/g) ?? [];
+  const controls = [];
   for (const node of nodes) {
     const text = node.match(/\btext="([^"]*)"/)?.[1] ?? "";
     const description = node.match(/\bcontent-desc="([^"]*)"/)?.[1] ?? "";
-    if (!/^(Start now|Start recording|Start)$/i.test(text) && !/^(Start now|Start recording|Start)$/i.test(description)) continue;
+    const label = text || description;
+    if (!/^(Next|Start now|Start recording|Start)$/i.test(label)) continue;
     const bounds = node.match(/\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-    if (bounds === null) throw new Error(`MediaProjection consent start control has no bounds: ${node}`);
-    return { x: Math.floor((Number(bounds[1]) + Number(bounds[3])) / 2), y: Math.floor((Number(bounds[2]) + Number(bounds[4])) / 2), label: text || description };
+    if (bounds === null) throw new Error(`MediaProjection consent control has no bounds: ${node}`);
+    controls.push({
+      x: Math.floor((Number(bounds[1]) + Number(bounds[3])) / 2),
+      y: Math.floor((Number(bounds[2]) + Number(bounds[4])) / 2),
+      label,
+    });
   }
-  return null;
+  return controls.find((control) => /^Next$/i.test(control.label))
+    ?? controls.find((control) => /^(Start now|Start recording|Start)$/i.test(control.label))
+    ?? null;
 }
 
 async function approveMediaProjection({ adb, runAdb, evidenceFile, timeoutMs = 30_000 }) {
   const deadline = Date.now() + timeoutMs;
   let lastXml = "";
+  let lastTappedNext = "";
   while (Date.now() < deadline) {
     runAdb("shell", "rm", "-f", "/sdcard/tkr-audio-consent.xml");
     const dump = runAdb("shell", "uiautomator", "dump", "/sdcard/tkr-audio-consent.xml");
@@ -462,17 +471,23 @@ async function approveMediaProjection({ adb, runAdb, evidenceFile, timeoutMs = 3
       const result = runAdb("shell", "cat", "/sdcard/tkr-audio-consent.xml");
       if (result.status === 0) {
         lastXml = result.stdout;
-        const start = tapSystemStart(lastXml);
-        if (start !== null) {
-          adb("shell", "input", "tap", String(start.x), String(start.y));
-          return start.label;
+        const control = selectMediaProjectionControl(lastXml);
+        if (control !== null && /^Next$/i.test(control.label)) {
+          const fingerprint = `${control.label}:${control.x}:${control.y}:${lastXml}`;
+          if (fingerprint !== lastTappedNext) {
+            adb("shell", "input", "tap", String(control.x), String(control.y));
+            lastTappedNext = fingerprint;
+          }
+        } else if (control !== null) {
+          adb("shell", "input", "tap", String(control.x), String(control.y));
+          return control.label;
         }
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   if (evidenceFile !== undefined) writeFileSync(evidenceFile, lastXml);
-  throw new Error(`Android MediaProjection consent was not approved; system UI did not expose a Start control: ${lastXml.slice(0, 1500)}`);
+  throw new Error(`Android MediaProjection consent was not approved; system UI exposed no progressing Next/Start control: ${lastXml}`);
 }
 
 async function waitForCaptureReport(runAdb, predicate, description, timeoutMs = 30_000) {

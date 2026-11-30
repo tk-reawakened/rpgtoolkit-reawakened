@@ -423,6 +423,10 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
     },
   });
   try {
+    if (typeof context.setSinkId !== "function") {
+      throw new Error("SF2 decoder-isolation probe requires AudioContext.setSinkId for its silent output sink");
+    }
+    await context.setSinkId({ type: "none" });
     await context.resume();
     const graph = await connectSinkToGraph(context, sink, { workletUrl });
     const analyser = context.createAnalyser();
@@ -451,7 +455,7 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
     }
     graph.send({ kind: "stop", voice: 1 });
     graph.disconnect();
-    return { ready: ready.kind, peak, bankBytes: bankBytes.byteLength, midiBytes: midi.byteLength };
+    return { ready: ready.kind, peak, bankBytes: bankBytes.byteLength, midiBytes: midi.byteLength, outputSink: "none" };
   } finally {
     await context.close();
   }
