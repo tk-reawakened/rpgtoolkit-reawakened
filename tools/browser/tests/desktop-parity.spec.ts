@@ -6,6 +6,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { deriveGameId, derivePackageIdentity, writeDistributionPackage } from "@tk-reawakened/core";
+import { prepareGameSetup } from "@tk-reawakened/editor-model";
 import { decodeExpectedHostPcm, HOST_AUDIO_FORMATS, makeHostAudioPackage } from "./host-audio-package.ts";
 import { advanceHostAudioSession, findOutputCaptureGaps, installHostAudioProbe, readHostAudioProbe, type HostAudioProbe, type LiveHostAudioResult } from "./host-audio-probe.ts";
 import { runMatchingHeadlessPackage } from "./host-audio-headless.ts";
