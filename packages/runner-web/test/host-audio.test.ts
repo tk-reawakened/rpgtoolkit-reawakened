@@ -68,6 +68,22 @@ test("host decoded frames apply recorded leading trim, then fit header ticks", (
   equal(result.prepared.sourceFrames, 2_000);
   equal(result.prepared.sourceRate, 8_000);
 });
+test("negative Vorbis origin is dropped before the header tick is padded", () => {
+  const source = Float32Array.from({ length: 64 }, (_, frame) => frame / 64);
+  const result = prepareHostDecodedAudio(decoded([source], 8_000), playback({
+    format: "audio.vorbis",
+    lengthTicks: 1,
+    sampleRateHz: 8_000,
+    channels: 1,
+    bank: null,
+  }, 64, 16), 8_000);
+
+  equal(result.prepared.samples.length, 133);
+  equal(result.prepared.samples[0], source[16]);
+  equal(result.prepared.samples[47], source[63]);
+  equal(result.prepared.samples[48], 0);
+  equal(result.prepared.sourceFrames, 133);
+});
 test("prepared host audio keeps the PCM sink's ready, loop, and end timing", () => {
   const events: SinkEvent[] = [];
   const sink = new PcmSink({ readAsset: () => null, outputRateHz: 8_000, onEvent: (event) => events.push(event) });

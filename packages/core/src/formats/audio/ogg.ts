@@ -373,7 +373,7 @@ export function oggPlaybackInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id:
   if (frames <= 0n || frames > BigInt(Number.MAX_SAFE_INTEGER)) return fail(bytes.length, "audio sample frame count is outside the supported positive integer range");
   const ticks = (120n * frames + BigInt(rate)) / (2n * BigInt(rate));
   if (ticks > BigInt(Number.MAX_SAFE_INTEGER)) return fail(bytes.length, "audio tick length exceeds the exact integer range");
-  const leadingDelay = codec === "opus" ? initialPcmPosition + BigInt(preSkip) : initialPcmPosition;
+  const leadingDelay = codec === "opus" ? BigInt(preSkip) : vorbisInitialOrigin !== null && vorbisInitialOrigin < 0n ? -vorbisInitialOrigin : 0n;
   const streamOrigin = codec === "opus" ? initialPcmPosition : vorbisInitialOrigin;
   if (streamOrigin === null) return fail(bytes.length, "audio initial PCM origin is unavailable");
   const trailingPadding = streamOrigin + samplesThroughAudio - lastGranule;

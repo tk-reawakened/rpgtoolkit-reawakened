@@ -843,6 +843,13 @@ test("Vorbis packet-1 page granule agrees with the packet-2 derived origin", () 
   ]);
   equal(unwrap(decodeVorbis(stream(0n, 32n, 64n))).lengthTicks, 1);
   equal(unwrap(decodeVorbis(stream(0n, 16n, 48n))).lengthTicks, 1);
+  const negativeOrigin = decodeAudioPlaybackInfo(stream(0n, 16n, 48n));
+  ok(negativeOrigin?.ok);
+  deepEqual([negativeOrigin.value.encodedFrames, negativeOrigin.value.leadingDelayFrames, negativeOrigin.value.trailingPaddingFrames], [64, 16, 0]);
+  const positiveOrigin = decodeAudioPlaybackInfo(stream(4n, 36n, 68n));
+  ok(positiveOrigin?.ok);
+  equal(positiveOrigin.value.leadingDelayFrames, 0);
+  equal(positiveOrigin.value.encodedFrames, 64);
   equal(unwrap(decodeVorbis(stream(4n, 36n, 68n))).lengthTicks, 1);
   assertTyped(failure(decodeVorbis(stream(1n, 16n, 48n))));
   assertTyped(failure(decodeVorbis(stream(0n, 36n, 68n))));

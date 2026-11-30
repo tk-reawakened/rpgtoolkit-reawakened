@@ -324,7 +324,8 @@ test("host-prepared PCM stays pending until the worklet reports ready", async ()
   const original = (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode;
   const originalPrepared = FakeWorkletNode.onPrepared;
   (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode = FakeWorkletNode;
-  const preparedSent = Promise.withResolvers<void>();
+  let resolvePrepared!: () => void;
+  const preparedSent = new Promise<void>((resolve) => { resolvePrepared = resolve; });
   try {
     const events: SinkEvent[] = [];
     const mirror = sink({ onEvent: (event) => events.push(event) });
@@ -347,9 +348,9 @@ test("host-prepared PCM stays pending until the worklet reports ready", async ()
     const node = FakeWorkletNode.last;
     ok(node !== null && node.port.onmessage !== null);
     const onmessage = node.port.onmessage;
-    FakeWorkletNode.onPrepared = () => preparedSent.resolve();
+    FakeWorkletNode.onPrepared = resolvePrepared;
     graph.send({ kind: "load", voice: 4, track: "music", asset: "media/host.opus" as AssetKey, data: new Uint8Array([1]) });
-    await preparedSent.promise;
+    await preparedSent;
     const prepared = node.port.messages.at(-1);
     ok(typeof prepared === "object" && prepared !== null && "kind" in prepared);
     equal(prepared.kind, "prepared");

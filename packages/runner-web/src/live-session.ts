@@ -436,9 +436,10 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
       if (event.kind === "ready") queueMicrotask(() => player.ready(event.voice, event.lengthTicks));
       else if (event.kind === "ended") player.ended(event.voice);
       else if (event.kind === "error") {
-        if (event.code === "audio.decoder-unavailable") {
-          audioError = event.detail;
-          reportDiagnostic({ code: event.code, file: "", line: 0, message: event.detail });
+        if (event.code === "audio.decoder-unavailable" || event.code === "format.malformed" || event.code === "format.unsupported") {
+          const asset = event.voice === null ? "" : player.realised.find((voice) => voice.id === event.voice)?.asset ?? "";
+          audioError = `${event.code}: ${event.detail}`;
+          reportDiagnostic({ code: event.code, file: asset, line: 0, message: event.detail });
         }
         if (event.voice !== null) queueMicrotask(() => player.failed(event.voice!));
         else console.warn(`audio: ${event.code}: ${event.detail}`); // a bank failure belongs to no voice
