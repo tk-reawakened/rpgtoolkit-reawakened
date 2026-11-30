@@ -62,7 +62,6 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
   let vorbisPacketsStarted = 0;
   let previousBlockSize = 0;
   let samplesThroughAudio = 0n;
-  let secondPacketSpan = 0;
   let initialPcmPosition: bigint | null = null;
 
   while (offset < bytes.length) {
@@ -132,8 +131,8 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
           } else {
             if (header.length !== 30 || header[0] !== 1 || !ascii(header, 1, "vorbis") || u32le(header, 7) !== 0 || header[29] !== 1) return fail(data, "invalid Vorbis identification header");
             const blockSizes = header[28] ?? 0;
-            const shortExponent = blockSizes >> 4;
-            const longExponent = blockSizes & 15;
+            const shortExponent = blockSizes & 15;
+            const longExponent = blockSizes >> 4;
             if (shortExponent < 6 || shortExponent > 13 || longExponent < 6 || longExponent > 13 || shortExponent > longExponent) return fail(data, "invalid Vorbis block-size exponents");
             shortBlockSize = 1 << shortExponent;
             longBlockSize = 1 << longExponent;
@@ -169,6 +168,7 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
             const frameCount = code < 2 ? (code === 0 ? 1 : 2) : code === 2 ? 2 : (packet[1] ?? 0) & 0x3f;
             if (duration === 0 || frameCount < 1 || (code === 3 && packetLength < 2) || duration * frameCount > 5760) return fail(cursor, "invalid Opus audio packet framing");
             pageAudioSamples += duration * frameCount;
+            samplesThroughAudio += BigInt(duration * frameCount);
             completedAudioPackets += 1;
           } else {
             if (vorbisModes === null || packet.length === 0 || ((packet[0] ?? 0) & 1) !== 0) return fail(cursor, "invalid Vorbis audio packet prefix");
@@ -185,7 +185,6 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
             if (completedAudioPackets > 0) {
               const contribution = (previousBlockSize + blockSize) / 4;
               samplesThroughAudio += BigInt(contribution);
-              if (completedAudioPackets === 1) secondPacketSpan = contribution;
             }
             previousBlockSize = blockSize;
             completedAudioPackets += 1;
@@ -208,24 +207,24 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
     if (!noGranule) lastGranule = granule;
     if (codec === "opus" && initialPcmPosition === null && pageAudioCompletions > 0) {
       if (noGranule) return fail(offset + 6, "Opus audio page has no granule position");
-      const position = granule - BigInt(preSkip) - BigInt(pageAudioSamples);
-      if (position < 0n) return fail(offset + 6, "Opus first audio page has an invalid initial PCM position");
-      initialPcmPosition = position;
+      const position = granule - BigInt(pageAudioSamples);
+      if (position < 0n) {
+        if (!eos || granule < BigInt(preSkip)) return fail(offset + 6, "Opus first audio page has an invalid initial PCM position");
+        initialPcmPosition = 0n;
+      } else initialPcmPosition = position;
     }
     if (codec === "vorbis" && completesSecondVorbisPacket && initialPcmPosition === null) {
-      if (pageStartsThirdVorbisPacket) initialPcmPosition = 0n;
-      else if (eos || noGranule) return fail(offset + 6, "Vorbis stream has no unambiguous non-EOS sample-position anchor");
-      else {
-        const position = granule - samplesThroughAudio;
-        if (position < -BigInt(secondPacketSpan)) return fail(offset + 6, "Vorbis leading crop exceeds the first overlap");
-        initialPcmPosition = position > 0n ? position : 0n;
-      }
+      if (noGranule) return fail(offset + 6, "Vorbis first sample-position anchor has no granule");
+      const position = granule - samplesThroughAudio;
+      if (position < 0n && pageStartsThirdVorbisPacket) return fail(offset + 6, "Vorbis leading crop requires exactly two packets on the first audio page");
+      initialPcmPosition = position > 0n ? position : 0n;
     }
     if (eos && pageAudioCompletions === 0 && completedAudioPackets === 0) return fail(offset + 6, "Ogg end-of-stream has no complete audio packet");
     firstPage = false;
     offset = data + payloadSize;
   }
   if (offset !== bytes.length || !eos || continued || packetOpen || mandatoryHeaderIndex !== mandatoryHeaders.length || lastGranule === null || channelCount === null || rate === null || completedAudioPackets === 0 || initialPcmPosition === null) return fail(offset, "incomplete Ogg stream or missing final granule position");
+  if (lastGranule > initialPcmPosition + samplesThroughAudio) return fail(bytes.length, "final Ogg granule exceeds the decoded audio sample span");
   if (channelCount < 1 || channelCount > 2) return fail(0, `${channelCount} channels are not supported; compressed audio needs 1 or 2`);
   if (rate < 1 || rate > 192000) return fail(0, `sample rate ${rate} Hz is outside 1 to 192000`);
   const frames = lastGranule - initialPcmPosition - (codec === "opus" ? BigInt(preSkip) : 0n);

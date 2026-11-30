@@ -201,10 +201,12 @@ export function readVorbisModes(
       codeLength += 1;
       while (current < entries) {
         const count = read(ilog(entries - current));
-        if (count === null || count === 0 || count > entries - current) return null;
+        if (count === null || count > entries - current) return null;
         current += count;
-        codeLength += 1;
-        if (codeLength > 32) return null;
+        if (current < entries) {
+          codeLength += 1;
+          if (codeLength > 32) return null;
+        }
       }
     } else {
       const sparse = read(1);
@@ -244,7 +246,11 @@ export function readVorbisModes(
     if (type === 0) {
       if (!skip(8 + 16 + 16 + 6 + 8)) return null;
       const bookCount = read(4);
-      if (bookCount === null || !skip((bookCount + 1) * 8)) return null;
+      if (bookCount === null) return null;
+      for (let i = 0; i <= bookCount; i += 1) {
+        const book = read(8);
+        if (book === null || book >= codebooks) return null;
+      }
     } else if (type === 1) {
       const partitions = read(5);
       if (partitions === null) return null;
@@ -262,8 +268,14 @@ export function readVorbisModes(
         const subclasses = read(2);
         if (dimension === null || subclasses === null) return null;
         classDimensions.push(dimension + 1);
-        if (subclasses > 0 && read(8) === null) return null;
-        if (!skip((1 << subclasses) * 8)) return null;
+        if (subclasses > 0) {
+          const masterbook = read(8);
+          if (masterbook === null || masterbook >= codebooks) return null;
+        }
+        for (let book = 0; book < (1 << subclasses); book += 1) {
+          const value = read(8);
+          if (value === null || (value !== 255 && value >= codebooks)) return null;
+        }
       }
       if (!skip(2)) return null;
       const rangeBits = read(4);
@@ -288,7 +300,12 @@ export function readVorbisModes(
       if (high === null) return null;
       cascades.push(low | (high << 3));
     }
-    for (const cascade of cascades) for (let stage = 0; stage < 8; stage += 1) if (((cascade >> stage) & 1) !== 0 && read(8) === null) return null;
+    for (const cascade of cascades) for (let stage = 0; stage < 8; stage += 1) {
+      if (((cascade >> stage) & 1) !== 0) {
+        const book = read(8);
+        if (book === null || book >= codebooks) return null;
+      }
+    }
   }
 
   const mappingCount = read(6);

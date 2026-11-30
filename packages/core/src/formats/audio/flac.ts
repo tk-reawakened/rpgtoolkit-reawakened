@@ -10,7 +10,7 @@ function validFirstFrameHeader(bytes: Uint8Array, offset: number, streamChannels
   const sampleRateCode = (bytes[offset + 2] ?? 0) & 15;
   const channelAssignment = (bytes[offset + 3] ?? 0) >> 4;
   const sampleSizeCode = ((bytes[offset + 3] ?? 0) >> 1) & 7;
-  if (blockSizeCode === 0 || sampleRateCode === 15 || channelAssignment > 10 || ((bytes[offset + 3] ?? 0) & 1) !== 0 || sampleSizeCode === 3 || sampleSizeCode === 7) return false;
+  if (blockSizeCode === 0 || sampleRateCode === 15 || channelAssignment > 10 || ((bytes[offset + 3] ?? 0) & 1) !== 0 || sampleSizeCode === 3) return false;
   const frameChannels = channelAssignment <= 7 ? channelAssignment + 1 : 2;
   if (frameChannels !== streamChannels) return false;
   let cursor = offset + 4;
