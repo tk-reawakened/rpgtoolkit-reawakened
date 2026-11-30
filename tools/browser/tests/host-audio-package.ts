@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { BinaryReader, decodeAudioPlaybackInfo, loadPackage, readBoard, writeBoard } from "@tk-reawakened/core";
+import { BinaryReader, loadPackage, readBoard, writeBoard } from "@tk-reawakened/core";
 import type { Page } from "@playwright/test";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -15,51 +15,101 @@ const formats = [
 export type HostAudioFormat = typeof formats[number];
 export const HOST_AUDIO_FORMATS: readonly HostAudioFormat[] = formats;
 
-/** Decode a fixture independently in the host, then fit it to the file header's tick-derived playback length. */
-export async function decodeExpectedHostPcm(page: Page, assetBytes: Uint8Array) {
-  const decoded = decodeAudioPlaybackInfo(assetBytes);
-  if (decoded === null || !decoded.ok || decoded.value.info.lengthTicks === null) throw new Error("fixture has no fixed playback metadata");
-  const playback = decoded.value;
-  return page.evaluate(async ({ bytes, meta }) => {
-    const context = new AudioContext();
-    const encoded = Uint8Array.from(bytes);
-    const decodedAudio = await context.decodeAudioData(encoded.buffer as ArrayBuffer);
-    const sourceRate = meta.sampleRateHz ?? context.sampleRate;
-    const outputFrames = (frames: number): number => Math.floor(frames * context.sampleRate / sourceRate);
-    const withDelay = Math.min(
-      Math.abs(decodedAudio.length - outputFrames(meta.encodedFrames)),
-      Math.abs(decodedAudio.length - outputFrames(meta.encodedFrames - meta.trailingPaddingFrames)),
-    );
-    const withoutDelay = Math.min(
-      Math.abs(decodedAudio.length - outputFrames(meta.encodedFrames - meta.leadingDelayFrames)),
-      Math.abs(decodedAudio.length - outputFrames(meta.encodedFrames - meta.leadingDelayFrames - meta.trailingPaddingFrames)),
-    );
-    const delayFrames = meta.leadingDelayFrames > 0 && withDelay < withoutDelay
-      ? Math.min(outputFrames(meta.leadingDelayFrames), decodedAudio.length)
-      : 0;
-    const expectedFrames = Math.max(1, Math.floor((meta.lengthTicks * context.sampleRate + 30) / 60));
-    const samples = new Array<number>(expectedFrames * meta.channels).fill(0);
-    const copiedFrames = Math.min(expectedFrames, Math.max(0, decodedAudio.length - delayFrames));
-    const left = decodedAudio.getChannelData(0);
-    const right = meta.channels === 2 ? decodedAudio.getChannelData(1) : left;
-    for (let frame = 0; frame < copiedFrames; frame += 1) {
-      samples[frame * meta.channels] = left[frame + delayFrames] ?? 0;
-      if (meta.channels === 2) samples[frame * 2 + 1] = right[frame + delayFrames] ?? 0;
+export const HOST_AUDIO_REFERENCE_TICKS = 30;
+export const HOST_AUDIO_LOSSY_MAX_ERROR = 0.018;
+export const HOST_AUDIO_RESAMPLING_MAX_ERROR = 0.001;
+
+export type HostAudioPcmReference = {
+  readonly rate: number;
+  readonly channels: number;
+  readonly frames: number;
+  readonly samples: readonly number[];
+};
+
+/** Read PCM24 source samples directly, then interpolate an exact-tick reference at the live output rate. */
+export async function decodeAuthoredHostAudioReference(page: Page): Promise<HostAudioPcmReference> {
+  const targetRate = await page.evaluate(() => window.__hostAudioProbe?.sampleRateHz ?? 0);
+  if (!Number.isSafeInteger(targetRate) || targetRate <= 0) throw new Error(`invalid live audio sample rate ${targetRate}`);
+  const bytes = readFileSync(join(root, "tools/browser/fixtures/host-audio/host-pcm24.wav"));
+  if (bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WAVE") {
+    throw new Error("authored PCM reference is not a RIFF/WAVE file");
+  }
+  let channels = 0;
+  let sourceRate = 0;
+  let blockAlign = 0;
+  let format = 0;
+  let bitsPerSample = 0;
+  let dataOffset = -1;
+  let dataLength = 0;
+  for (let offset = 12; offset + 8 <= bytes.length;) {
+    const chunkId = bytes.toString("ascii", offset, offset + 4);
+    const chunkLength = bytes.readUInt32LE(offset + 4);
+    const chunkStart = offset + 8;
+    if (chunkStart + chunkLength > bytes.length) throw new Error(`authored PCM reference has truncated ${chunkId} chunk`);
+    if (chunkId === "fmt ") {
+      format = bytes.readUInt16LE(chunkStart);
+      channels = bytes.readUInt16LE(chunkStart + 2);
+      sourceRate = bytes.readUInt32LE(chunkStart + 4);
+      blockAlign = bytes.readUInt16LE(chunkStart + 12);
+      bitsPerSample = bytes.readUInt16LE(chunkStart + 14);
+      if (format === 0xfffe) {
+        const pcmSubformat = Buffer.from([1, 0, 0, 0, 0, 0, 16, 0, 128, 0, 0, 170, 0, 56, 155, 113]);
+        format = chunkLength >= 40 && bytes.readUInt16LE(chunkStart + 16) === 22
+          && bytes.subarray(chunkStart + 24, chunkStart + 40).equals(pcmSubformat) ? 1 : 0;
+      }
+    } else if (chunkId === "data") {
+      dataOffset = chunkStart;
+      dataLength = chunkLength;
     }
-    const rate = context.sampleRate;
-    await context.close();
-    return { rate, channels: meta.channels, samples };
-  }, {
-    bytes: Array.from(assetBytes),
-    meta: {
-      channels: playback.info.channels,
-      sampleRateHz: playback.info.sampleRateHz,
-      lengthTicks: playback.info.lengthTicks,
-      encodedFrames: playback.encodedFrames,
-      leadingDelayFrames: playback.leadingDelayFrames,
-      trailingPaddingFrames: playback.trailingPaddingFrames,
-    },
-  });
+    offset = chunkStart + chunkLength + (chunkLength & 1);
+  }
+  if (format !== 1 || bitsPerSample !== 24 || channels < 1 || sourceRate < 1 || blockAlign !== channels * 3
+    || dataOffset < 0 || dataLength % blockAlign !== 0) {
+    throw new Error("authored PCM reference must contain complete interleaved 24-bit PCM frames");
+  }
+  const sourceFrames = dataLength / blockAlign;
+  if (sourceFrames !== Math.floor(sourceRate * HOST_AUDIO_REFERENCE_TICKS / 60)) {
+    throw new Error(`authored PCM source has ${sourceFrames} frames, not ${HOST_AUDIO_REFERENCE_TICKS} ticks at ${sourceRate} Hz`);
+  }
+  const sourceSamples = new Array<number>(sourceFrames * channels);
+  for (let index = 0; index < sourceSamples.length; index += 1) {
+    const offset = dataOffset + index * 3;
+    let sample = bytes[offset]! | (bytes[offset + 1]! << 8) | (bytes[offset + 2]! << 16);
+    if ((sample & 0x800000) !== 0) sample -= 0x1000000;
+    sourceSamples[index] = sample / 0x800000;
+  }
+  const frames = Math.floor(targetRate * HOST_AUDIO_REFERENCE_TICKS / 60);
+  const samples = new Array<number>(frames * channels);
+  for (let frame = 0; frame < frames; frame += 1) {
+    const position = frame * sourceRate / targetRate;
+    const first = Math.min(Math.floor(position), sourceFrames - 1);
+    const second = Math.min(first + 1, sourceFrames - 1);
+    const fraction = position - first;
+    for (let channel = 0; channel < channels; channel += 1) {
+      const a = sourceSamples[first * channels + channel] ?? 0;
+      const b = sourceSamples[second * channels + channel] ?? 0;
+      samples[frame * channels + channel] = a + (b - a) * fraction;
+    }
+  }
+  return { rate: targetRate, channels, frames, samples };
+}
+
+export function maximumPcmError(actual: readonly number[], expected: readonly number[]): number {
+  if (actual.length !== expected.length) return Number.POSITIVE_INFINITY;
+  let maximum = 0;
+  for (let index = 0; index < actual.length; index += 1) {
+    maximum = Math.max(maximum, Math.abs((actual[index] ?? 0) - (expected[index] ?? 0)));
+  }
+  return maximum;
+}
+
+/** Return a wrong-leading-trim mutation of actual interleaved PCM. */
+export function shiftPcmFrames(samples: readonly number[], channels: number, frames: number): number[] {
+  if (!Number.isSafeInteger(channels) || channels < 1 || !Number.isSafeInteger(frames) || frames < 1) {
+    throw new Error("PCM trim mutation requires positive integral channels and frames");
+  }
+  const offset = channels * frames;
+  return samples.slice(offset).concat(new Array<number>(Math.min(offset, samples.length)).fill(0));
 }
 
 /** Build an actual distribution package through make-package, with one host-decode track as board music. */

@@ -17,6 +17,7 @@ import {
   createEmptyMainFile,
   createEngine,
   derivePackageIdentity,
+  utf8Decode,
   fnv1a64,
   hashDrawList,
   PACKAGE_ROOT,
@@ -27,6 +28,7 @@ import type {
   AssetIndex,
   AssetKey,
   AudioCue,
+  PackageCatalogueEntry,
   DecodedTexture,
   DrawList,
   DrawListInclude,
@@ -39,6 +41,7 @@ import type {
   SurfaceId,
 } from "@tk-reawakened/core";
 import { createNullAudio } from "./audio.ts";
+import { catalogueEntry, parsePackageManifest } from "./package-catalogue.ts";
 import { compareRgbaWithPng } from "./png.ts";
 import { createExecutionCensus, type ExecutionCensus } from "./execution-census.ts";
 import { compareClosingBatchTickHashes, compareClosingTickHashes, type ClosingBatchTrace, type ClosingTickHash } from "./closing-ticks.ts";
@@ -226,6 +229,22 @@ function createBootDoubles(options: ClosingRunOptions = {}) {
   };
 }
 
+/** Resolve bundled stock packages the same way an interactive host does before boot. */
+function packageCatalogueFromBundled(bundled: ReadonlyMap<AssetKey, Uint8Array>): PackageCatalogueEntry[] {
+  const entries: PackageCatalogueEntry[] = [];
+  for (const [path, manifestBytes] of bundled) {
+    if (!/^stock\/[^/]+\/manifest\.json$/.test(path)) continue;
+    const parsed = parsePackageManifest(utf8Decode(manifestBytes), path);
+    if (!parsed.ok) throw new Error(parsed.message);
+    const folder = path.slice(0, path.lastIndexOf("/") + 1);
+    const programPath = assetKey(folder + parsed.manifest.program.replaceAll("\\", "/"));
+    const program = bundled.get(programPath);
+    if (program === undefined) throw new Error(`${path}: missing startup program ${parsed.manifest.program}`);
+    entries.push(catalogueEntry(parsed.manifest, utf8Decode(program)));
+  }
+  return entries;
+}
+
 type Capture = {
   readonly frame: ClosingFrameRecord;
   readonly image: DecodedTexture;
@@ -296,6 +315,7 @@ function runOnce(plan: ClosingPlan, files: ClosingFiles, bundled: ClosingFiles, 
     maxTicks: plan.maxTicks,
     include: INCLUDE,
     bundled: bundledFiles,
+    packageCatalogue: packageCatalogueFromBundled(bundledFiles),
     ...doubles.options,
     ...(observeTicks ? {
       tickObserver: (observation: { readonly tick: number; readonly stateHash: string; readonly drawHash: string }) => {
