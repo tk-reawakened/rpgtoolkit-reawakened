@@ -18,6 +18,7 @@
     "onCustomEditor:tkr.battleData",
     "onCustomEditor:tkr.font",
     "onCustomEditor:tkr.nativeClip",
+    "onCustomEditor:tkr.nativeArtworkSource",
     "onCustomEditor:tkr.nativeScene",
     "onCustomEditor:tkr.nativeGeometry",
     "onView:tkr.game",
@@ -349,6 +350,16 @@
         "selector": [
           {
             "filenamePattern": "*.tkranm"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "tkr.nativeArtworkSource",
+        "displayName": "RPG Toolkit Native Artwork Source",
+        "selector": [
+          {
+            "filenamePattern": "*.tkrart"
           }
         ],
         "priority": "default"

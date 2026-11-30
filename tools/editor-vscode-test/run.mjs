@@ -30,6 +30,7 @@ import { copyProofAssets, createProofDirectories } from "./proof-directories.mjs
 import { createCreatorTestFiles } from "./creator-tests-fixture.mjs";
 import { CREATOR_PROJECT, runVscodeCreatorAcceptanceProof } from "./creator-acceptance-proof.ts";
 import { runVscodeFirstBoardTutorialProof } from "./first-board-tutorial-proof.ts";
+import { NATIVE_ARTWORK_SOURCE_FIXTURE, NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES, NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH, NATIVE_ARTWORK_SOURCE_PROOF_PATH, runVscodeNativeArtworkSourceProof } from "./native-artwork-source-proof.ts";
 
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const harness = resolve(root, "tools/editor-vscode-test");
@@ -99,6 +100,7 @@ await access(resolve(harness, "node_modules/.bin/vscode-test-web"));
 const spriteProof = process.env.TKR_VSCODE_SPRITE_PROOF === "1";
 const animationProof = process.env.TKR_VSCODE_ANIMATION_PROOF === "1";
 const nativeClipProof = process.env.TKR_VSCODE_NATIVE_CLIP_PROOF === "1";
+const nativeArtworkSourceProof = process.env.TKR_VSCODE_NATIVE_ARTWORK_SOURCE_PROOF === "1";
 const nativeSceneProof = process.env.TKR_VSCODE_NATIVE_SCENE_PROOF === "1";
 const boardPropertiesProof = process.env.TKR_VSCODE_BOARD_PROPERTIES_PROOF === "1";
 const boardObjectsProof = process.env.TKR_VSCODE_BOARD_OBJECTS_PROOF === "1";
@@ -121,7 +123,7 @@ const fontProof = process.env.TKR_VSCODE_FONT_PROOF === "1";
 const firstBoardTutorialProof = process.env.TKR_VSCODE_FIRST_BOARD_TUTORIAL_PROOF === "1";
 const battleDataProof = process.env.TKR_VSCODE_BATTLE_DATA_PROOF === "1";
 const skinProof = process.env.TKR_VSCODE_SKIN_PROOF === "1";
-if (designProof && (firstBoardTutorialProof || nativeClipProof || nativeSceneProof || connectedAuthoringProof || spriteProof || animationProof || boardPropertiesProof || boardObjectsProof || boardUpgradeProof || launchProof || boardProof || programProof || guardProof || newProjectProof || autosaveCommandProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof)) {
+if (designProof && (firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeSceneProof || connectedAuthoringProof || spriteProof || animationProof || boardPropertiesProof || boardObjectsProof || boardUpgradeProof || launchProof || boardProof || programProof || guardProof || newProjectProof || autosaveCommandProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof)) {
   throw new Error("TKR_VSCODE_DESIGN_PROOF cannot be combined with another VS Code proof mode");
 }
 if (creatorTestsProof) await access(resolve(extension, "dist/creator-tests-webview.js"));
@@ -130,11 +132,35 @@ if (visualEventsProof) {
   await access(resolve(extension, "dist/visual-events.js"));
   await access(resolve(extension, "dist/visual-events-webview.js"));
 }
-if ((firstBoardTutorialProof || nativeClipProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || launchProof || boardProof || programProof || guardProof || newProjectProof || autosaveCommandProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof) && game !== "Main/example.gam") throw new Error("The focused VS Code web proof requires docs/spec/examples/game and --game Main/example.gam");
+if ((firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || launchProof || boardProof || programProof || guardProof || newProjectProof || autosaveCommandProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof) && game !== "Main/example.gam") throw new Error("The focused VS Code web proof requires docs/spec/examples/game and --game Main/example.gam");
 const fullProofChoices = game === "Main/example.gam" && workspace === resolve(root, "docs/spec/examples/game") ? ["cancel", "keep", "connected"] : ["cancel", "keep"];
-for (const choice of firstBoardTutorialProof || nativeClipProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || historyProof || skipSpriteProof || autosaveCommandProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof ? ["cancel"] : launchProof || boardProof || programProof || guardProof || newProjectProof ? ["cancel"] : fullProofChoices) {
+for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || historyProof || skipSpriteProof || autosaveCommandProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof ? ["cancel"] : launchProof || boardProof || programProof || guardProof || newProjectProof ? ["cancel"] : fullProofChoices) {
   const connectedPass = connectedAuthoringProof || choice === "connected";
   const { workspace: proofWorkspace, profile: browserProfile } = await createProofDirectories(gameFiles[0], game, undefined, undefined, assetWorkspace);
+  if (nativeArtworkSourceProof) {
+    const target = resolve(proofWorkspace, NATIVE_ARTWORK_SOURCE_PROOF_PATH);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, NATIVE_ARTWORK_SOURCE_FIXTURE, "utf8");
+    const payload = resolve(proofWorkspace, NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH);
+    await mkdir(dirname(payload), { recursive: true });
+    await writeFile(payload, NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
+    const savedRevision = Buffer.from(NATIVE_ARTWORK_SOURCE_FIXTURE.replace("name: Ink", 'name: "Saved Ink"'), "utf8");
+    const savedDigest = createHash("sha256").update(savedRevision).digest("hex");
+    const historyRoot = resolve(proofWorkspace, ".tkr-history");
+    await mkdir(resolve(historyRoot, "contents"), { recursive: true });
+    await mkdir(resolve(historyRoot, "groups"), { recursive: true });
+    await writeFile(resolve(historyRoot, "contents", savedDigest), savedRevision);
+    await writeFile(resolve(historyRoot, "groups", "artwork-source-proof.json"), JSON.stringify({
+      schema: 1,
+      id: "artwork-source-proof",
+      reason: "named",
+      time: "2026-11-30T00:00:00.000Z",
+      name: "Saved artwork source",
+      restores: null,
+      files: [{ path: NATIVE_ARTWORK_SOURCE_PROOF_PATH, before: savedDigest, after: savedDigest, status: "written", message: "Written" }],
+      uncovered: [],
+    }), "utf8");
+  }
   let boardUpgradeAssets = [];
   if (visualEventsProof) {
     const fixture = resolve(root, "docs/spec/examples/game/Game/Example");
@@ -609,6 +635,9 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeScenePr
       console.log("VS Code native TOOL-12 fixture cards saved opaque CRLF source, ran wall and door cases through the existing TOOL-5 runner, and located the broken-door and broken-wall failures at their own authored lines");
     } else if (nativeClipProof) {
       await proveNativeClip();
+    } else if (nativeArtworkSourceProof) {
+      await runVscodeNativeArtworkSourceProof(page, expect, workbenchUrl, { readBacking, withBackingWriteRefused, restart, pauseNativeRestoreRead: persistentFs.pauseNativeRestoreRead, resumeRead: persistentFs.resumeRead }, new TextEncoder().encode(NATIVE_ARTWORK_SOURCE_FIXTURE));
+      console.log("VS Code native artwork source edit, undo, saved-source restart/reopen, refused-write retry, payload preservation and saved checkpoint-group restore proof passed");
     } else if (designProof) {
       await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
       await expect(page.locator(".monaco-workbench")).toBeVisible();

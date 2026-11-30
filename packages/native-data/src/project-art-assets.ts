@@ -1,7 +1,6 @@
 /**
- * Project-level checks of the art a tileset or asset pack names: each source image must exist,
+ * Project-level checks of the art a tileset, asset pack, or artwork source names: each source image must exist,
  * and every source cell or crop the document uses must lie inside the image's real size.
- *
  * The module is pure: the host decodes images and supplies their dimensions through `lookup`
  * (`null` for a missing or unreadable image). Documents that cannot be read are skipped here;
  * `checkDocuments` already reports them.
@@ -10,12 +9,13 @@
 import { readAssetPack } from "./asset-pack.ts";
 import type { NativeArtReport } from "./check.ts";
 import type { DocumentInput } from "./document.ts";
-import { compareText } from "./fold.ts";
+import { compareText, foldId } from "./fold.ts";
+import { artworkSourceReferences, readArtworkSource, type ArtworkSource } from "./artwork-source.ts";
 import { extensionOf, lookupExtension } from "./registry.ts";
 import { readTile, type NativeTileSample } from "./tile.ts";
 import { readTileset, tilesetCellBounds, tilesetCellReferences } from "./tileset.ts";
 
-export type ImageSize = { readonly width: number; readonly height: number };
+export type ImageSize = { readonly width: number; readonly height: number; readonly encodedBytes?: number; readonly issue?: string };
 
 type Lookup = (path: string) => ImageSize | null;
 
@@ -32,6 +32,7 @@ export function checkProjectArtAssets(inputs: readonly DocumentInput[], lookup: 
   };
 
   const reports: NativeArtReport[] = [];
+  const artworkSources = new Map<string, { readonly path: string; readonly artwork: ArtworkSource }>();
   const ordered = [...inputs].sort((left, right) => compareText(left.path, right.path));
   for (const input of ordered) {
     if (!("text" in input)) continue;
@@ -39,7 +40,12 @@ export function checkProjectArtAssets(inputs: readonly DocumentInput[], lookup: 
     if (contract === "tileset") checkTilesetArt(input.path, input.text, sizeOf, reports);
     else if (contract === "tile") checkTileArt(input.path, input.text, sizeOf, reports);
     else if (contract === "asset-pack") checkAssetPackArt(input.path, input.text, sizeOf, reports);
+    else if (contract === "artwork-source") {
+      const artwork = checkArtworkSourceArt(input.path, input.text, sizeOf, reports);
+      if (artwork !== null) artworkSources.set(pathKey(input.path), { path: input.path, artwork });
+    }
   }
+  checkArtworkDependencyBounds(artworkSources, sizeOf, reports);
   return reports;
 }
 
@@ -132,4 +138,107 @@ function checkAssetPackArt(path: string, text: string, sizeOf: Lookup, reports: 
       }
     });
   });
+}
+
+function checkArtworkSourceArt(path: string, text: string, sizeOf: Lookup, reports: NativeArtReport[]): ArtworkSource | null {
+  const result = readArtworkSource(text);
+  if (!result.ok) return null;
+  const { artwork } = result;
+  for (const reference of artworkSourceReferences(artwork)) {
+    if (reference.kind === "source") continue;
+    const size = sizeOf(reference.path);
+    if (size === null) {
+      reports.push(missing(path, reference.field, reference.path));
+      continue;
+    }
+    if (size.issue !== undefined) {
+      reports.push({ class: "native-art", path, field: reference.field, message: size.issue, line: null });
+      continue;
+    }
+    if (reference.kind === "payload") {
+      if (size.encodedBytes === undefined) {
+        reports.push({ class: "native-art", path, field: reference.field, message: `cannot verify the encoded size of managed PNG payload ${reference.path}`, line: null });
+        continue;
+      }
+      if (size.encodedBytes > 128 * 1024 * 1024) {
+        reports.push({ class: "native-art", path, field: reference.field, message: `managed PNG payload ${reference.path} exceeds 128 MiB`, line: null });
+        continue;
+      }
+    }
+    if (reference.kind !== "raster") continue;
+    if (size.width > 8192 || size.height > 8192) {
+      reports.push({ class: "native-art", path, field: reference.field, message: `raster input ${reference.path} exceeds 8,192 pixels on one dimension`, line: null });
+      continue;
+    }
+    if (size.width * size.height > 16_777_216) {
+      reports.push({ class: "native-art", path, field: reference.field, message: `raster input ${reference.path} exceeds 16,777,216 pixels`, line: null });
+    }
+    const rect = reference.rect;
+    if (rect !== undefined && (rect[0] < 0 || rect[1] < 0 || rect[0] + rect[2] > size.width || rect[1] + rect[3] > size.height)) {
+      reports.push({
+        class: "native-art", path, field: reference.field,
+        message: `raster rectangle [${rect.join(", ")}] exceeds source image ${reference.path} (${size.width}x${size.height} pixels)`,
+        line: null,
+      });
+    }
+  }
+  return artwork;
+}
+
+function pathKey(path: string): string {
+  return foldId(path.split("/").filter((part) => part !== "" && part !== ".").join("/"));
+}
+
+function checkArtworkDependencyBounds(
+  sources: ReadonlyMap<string, { readonly path: string; readonly artwork: ArtworkSource }>,
+  sizeOf: Lookup,
+  reports: NativeArtReport[],
+): void {
+  for (const root of sources.values()) for (const rootFrame of root.artwork.frames) {
+    const seen = new Set<string>();
+    const payloads = new Map<string, string>();
+    const rasters = new Map<string, string>();
+    const pending: { readonly source: { readonly path: string; readonly artwork: ArtworkSource }; readonly frame: string }[] = [
+      { source: root, frame: rootFrame.id },
+    ];
+    let canvasPixels = 0;
+    while (pending.length > 0) {
+      const current = pending.pop()!;
+      const nodeKey = JSON.stringify([pathKey(current.source.path), current.frame]);
+      if (seen.has(nodeKey)) continue;
+      seen.add(nodeKey);
+      canvasPixels += current.source.artwork.canvas[0] * current.source.artwork.canvas[1];
+      const frame = current.source.artwork.frames.find((candidate) => candidate.id === current.frame);
+      if (frame === undefined) continue;
+      for (const reference of artworkSourceReferences(current.source.artwork).filter((item) => item.ownerFrame === frame.id)) {
+        if (reference.kind === "payload") payloads.set(pathKey(reference.path), reference.path);
+        else if (reference.kind === "raster") rasters.set(pathKey(reference.path), reference.path);
+        else {
+          const target = sources.get(pathKey(reference.path));
+          if (target?.artwork.frames.some((candidate) => candidate.id === reference.frame)) {
+            pending.push({ source: target, frame: reference.frame! });
+          }
+        }
+      }
+    }
+    if (canvasPixels > 16_777_216) {
+      reports.push({ class: "native-art", path: root.path, field: `frames[${rootFrame.id}]`, message: "sum of frame canvases in the managed dependency closure exceeds 16,777,216 pixels", line: null });
+    }
+    let rasterPixels = 0;
+    for (const file of rasters.values()) {
+      const size = sizeOf(file);
+      if (size !== null && size.issue === undefined) rasterPixels += size.width * size.height;
+    }
+    if (rasterPixels > 16_777_216) {
+      reports.push({ class: "native-art", path: root.path, field: `frames[${rootFrame.id}].recipe`, message: "sum of unique decoded raster inputs in the managed dependency closure exceeds 16,777,216 pixels", line: null });
+    }
+    let payloadBytes = 0;
+    for (const file of payloads.values()) {
+      const size = sizeOf(file);
+      if (size !== null && size.issue === undefined && size.encodedBytes !== undefined) payloadBytes += size.encodedBytes;
+    }
+    if (payloadBytes > 512 * 1024 * 1024) {
+      reports.push({ class: "native-art", path: root.path, field: `frames[${rootFrame.id}]`, message: "sum of unique managed PNG payloads in the dependency closure exceeds 512 MiB", line: null });
+    }
+  }
 }

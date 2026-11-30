@@ -1,0 +1,85 @@
+import { deepEqual, equal, ok } from "node:assert/strict";
+import { test } from "node:test";
+import { utf8Encode } from "@tk-reawakened/core";
+import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import { createDocumentIdentity, DOCUMENT_KINDS, kindForPath, openArtworkSourceDocument } from "../src/index.ts";
+
+const PATH = "Art/roof.tkrart";
+const IDENTITY = createDocumentIdentity("memory-project", PATH);
+const SOURCE = [
+  "contract: artwork-source",
+  "version: 1.0.0-pre.1",
+  "metadata: {source: original} # preserve metadata",
+  "canvas: [64, 32]",
+  "layers:",
+  "  - {id: shingles, name: Shingles, visible: true, opacity: 255} # keep layer form",
+  "regions:",
+  "  - {id: roof-west, name: West roof}",
+  "frames:",
+  "  - id: rest",
+  "    name: Rest # keep comment",
+  "    durationMs: 200",
+  "    cels:",
+  "      - {layer: shingles, png: .tkr-artwork-pixels/1111111111111111111111111111111111111111111111111111111111111111.png, offset: [0, 0]}",
+  "    regions:",
+  "      - {region: roof-west, rect: [0, 0, 32, 32]}",
+  "    recipe: null",
+  "    overrides: []",
+  "retired: {layers: [], frames: [], regions: []}",
+  "pluginData: {com.example.tool: {version: 1.0, data: [future, values]}} # preserve plugin bytes",
+  "",
+].join("\n");
+
+test("artwork source preserves records through edit, undo, redo, save and reopen", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  equal(document.kind, "native-artwork-source");
+  equal(document.getSnapshot().artwork.frames[0]?.id, "rest");
+  equal(document.getSnapshot().artwork.layers[0]?.id, "shingles");
+  const applied = document.apply({ type: "set-artwork-source-property", path: ["frames", 0, "name"], value: "Idle" });
+  ok(applied.ok);
+  const edited = SOURCE.replace("name: Rest # keep comment", "name: \"Idle\" # keep comment");
+  deepEqual(document.serialize(), utf8Encode(edited));
+  equal(document.undo(applied.editId).ok, true);
+  deepEqual(document.serialize(), utf8Encode(SOURCE));
+  equal(document.redo(applied.editId).ok, true);
+  deepEqual(document.serialize(), utf8Encode(edited));
+  ok((await document.save()).ok);
+  deepEqual(host.bytesOf(PATH), utf8Encode(edited));
+  const reopened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(reopened.ok);
+  deepEqual(reopened.document.serialize(), utf8Encode(edited));
+  equal(reopened.document.getSnapshot().artwork.frames[0]?.id, "rest");
+  equal(reopened.document.getSnapshot().artwork.frames[0]?.cels[0]?.png, ".tkr-artwork-pixels/1111111111111111111111111111111111111111111111111111111111111111.png");
+});
+
+test("refused artwork source save leaves dirty source available for retry", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  const applied = document.apply({ type: "set-artwork-source-property", path: ["layers", 0, "name"], value: "Roof shingles" });
+  ok(applied.ok);
+  const edited = SOURCE.replace("name: Shingles", "name: \"Roof shingles\"");
+  host.failWrites({ code: "io-error", message: "disk is read-only" });
+  equal(document.getSnapshot().dirty, true);
+  deepEqual(document.serialize(), utf8Encode(edited));
+  deepEqual(host.bytesOf(PATH), utf8Encode(SOURCE));
+  host.failWrites(null);
+  ok((await document.save()).ok);
+  deepEqual(host.bytesOf(PATH), utf8Encode(edited));
+});
+
+test("artwork source is an independently registered kind and refuses invalid properties", async () => {
+  equal(kindForPath("Art/roof.tkrart")?.id, "artwork-source");
+  equal(DOCUMENT_KINDS.filter((kind) => kind.id === "artwork-source" && kind.extensions.includes(".tkrart")).length, 1);
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const before = opened.document.getSnapshot();
+  equal(opened.document.apply({ type: "set-artwork-source-property", path: ["frames", 0, "durationMs"], value: -1 }).ok, false);
+  equal(opened.document.apply({ type: "set-artwork-source-property", path: ["pluginData", "com.example.tool", "version"], value: "edited" }).ok, false);
+  equal(opened.document.getSnapshot(), before);
+});

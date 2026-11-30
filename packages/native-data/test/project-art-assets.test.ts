@@ -1,5 +1,6 @@
-import { deepEqual, equal } from "node:assert/strict";
+import { deepEqual, equal, ok } from "node:assert/strict";
 import test from "node:test";
+import { checkDocuments } from "../src/check.ts";
 import { checkProjectArtAssets } from "../src/project-art-assets.ts";
 
 const tileset = `contract: tileset
@@ -105,4 +106,83 @@ test("unreadable and non-art documents are left to the document checker", () => 
     () => null,
   );
   deepEqual(reports, []);
+});
+
+void test("artwork source payloads must exist and raster rectangles must fit their decoded image", () => {
+  const payload = `.tkr-artwork-pixels/${"1".repeat(64)}.png`;
+  const artwork = `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [4, 4]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: bank, name: Bank}]
+frames:
+  - id: still
+    name: Still
+    durationMs: 200
+    cels: [{layer: ink, png: ${payload}, offset: [0, 0]}]
+    regions: [{region: bank, rect: [0, 0, 4, 4]}]
+    recipe:
+      inputs:
+        - sample: {raster: {file: Bitmap/ref.png, rect: [0, 0, 4, 4]}}
+          offset: [0, 0]
+        - sample: {raster: {file: Bitmap/ref.png, rect: [0, 0, 1, 1]}}
+          offset: [0, 0]
+        - sample: {managed: {source: Art/source.tkrart, frame: still, region: bank}}
+          offset: [0, 0]
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`;
+  const target = `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [4, 4]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: bank, name: Bank}]
+frames:
+  - id: still
+    name: Still
+    durationMs: 200
+    cels: []
+    regions: [{region: bank, rect: [0, 0, 4, 4]}]
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`;
+  const inputs = [{ path: "Art/icon.tkrart", text: artwork }, { path: "Art/source.tkrart", text: target }];
+  const lookedUp: string[] = [];
+  const reports = checkProjectArtAssets(inputs, (file) => {
+    lookedUp.push(file);
+    if (file === payload) return null;
+    return { width: 2, height: 2 };
+  });
+  ok(!lookedUp.includes("Art/source.tkrart"));
+  ok(!checkDocuments(inputs).some((report) => report.class === "native-art" && report.path === "Art/icon.tkrart"));
+  deepEqual(reports.map((report) => [report.field, report.message]), [
+    ["frames[0].cels[0].png", `source image ${payload} is missing or unreadable`],
+    ["frames[0].recipe.inputs[0].sample.raster", "raster rectangle [0, 0, 4, 4] exceeds source image Bitmap/ref.png (2x2 pixels)"],
+  ]);
+});
+
+void test("artwork raster inputs enforce each dimension independently of aggregate pixels", () => {
+  const source = `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [1, 1]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: pixel, name: Pixel}]
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: []
+    regions: [{region: pixel, rect: [0, 0, 1, 1]}]
+    recipe:
+      inputs:
+        - sample: {raster: {file: Bitmap/large.png, rect: [0, 0, 1, 1]}}
+          offset: [0, 0]
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`;
+  const reports = checkProjectArtAssets([{ path: "Art/large.tkrart", text: source }], () => ({ width: 8193, height: 1 }));
+  deepEqual(reports.map((report) => [report.field, report.message]), [
+    ["frames[0].recipe.inputs[0].sample.raster", "raster input Bitmap/large.png exceeds 8,192 pixels on one dimension"],
+  ]);
 });

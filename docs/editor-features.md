@@ -302,6 +302,7 @@ Open a `.bkg` in the browser or VS Code to edit its picture, battle music and fo
 **T-60 Animation editor.** Frame strip navigation (previous, next, append, insert, delete) and playback. Per-frame image (picture, tile or tile bitmap), **per-frame transparent colour** picked from the frame, per-frame sound. Global frame delay (text field and slider). Size from presets, manual entry, or the image's own size.
 
 <a id="native-clip-editor"></a>
+
 ### Native animation clips
 
 Open a native `.tkranm` clip to inspect and edit its own canvas, timing and frame properties. A native clip is a separate document from a legacy `.anm`, with only the frames it actually lists and no legacy slot limit.
@@ -311,6 +312,12 @@ Open a native `.tkranm` clip to inspect and edit its own canvas, timing and fram
 * **Keep plugin data.** Clips with valid plugin blocks open normally. Property edits preserve those blocks, including comments and formatting, without interpreting their contents. The editing path does not add, remove or reorder frames or tags; native clip runtime loading and asset preview are separate work.
 
 References: [native animation clip](spec/formats/native-animation-clip.md#reference-reader-writer-and-importer), [shared editor document rules](adr/0022-shared-editor-authoring-contracts.md).
+<a id="native-editable-artwork-source"></a>
+### Native editable artwork source
+
+Open a registered `.tkrart` source document to inspect its canvas, layers, named regions and ordered frames. Edit layer, region and frame properties through the shared source document: comments and unrelated text, IDs, recipes, cel and patch payload paths, missing authored references and opaque plugin data stay with their original manifest. Undo, redo, save, conflict handling and host working-copy recovery remain under the ordinary document and host services. The project checker reports unresolved managed source/frame/region references and missing raster or content-addressed payload files; raster crops are checked against decoded image bounds.
+
+This persistence slice is not a pixel-drawing or recipe editor. It does not infer generated-output freshness, write generated art, alter terrain behavior or enable Hash PNG+JSON interchange ([native artwork source](spec/formats/native-artwork-source.md); [ADR 0046](adr/0046-native-artwork-source-and-interchange.md)).
 
 **T-61 Animation wizard.** (a) From image files: multi-select, alphabetical order, insert at a position. (b) From tiles: set the frame count, then compose each frame on a 4×4 tile grid from the tileset browser. Multi-tile frames generate `.tbm` files from a name template. After the wizard, the animation size is set from frame 1 and the transparency from frame 1's top-left pixel.
 

@@ -6,7 +6,8 @@
  * folder could not be read.
  */
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, fstatSync, openSync, readSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { checkDocuments, checkProjectArtAssets, foldId, formatReport, REGISTRY, validateConfig, type CheckConfig, type CheckReport } from "@tk-reawakened/native-data";
 import { decodeTexture } from "@tk-reawakened/core";
@@ -84,8 +85,83 @@ function describe(reports: readonly CheckReport[], documents: number): string {
   return `${documents} document${documents === 1 ? "" : "s"} checked, ${reports.length} problem${reports.length === 1 ? "" : "s"} found`;
 }
 
-type ImageSize = { readonly width: number; readonly height: number };
+type ImageSize = { readonly width: number; readonly height: number; readonly encodedBytes?: number; readonly issue?: string };
 type FolderEntry = { readonly name: string; readonly directory: boolean };
+
+const MAX_MANAGED_PNG_BYTES = 128 * 1024 * 1024;
+
+type BoundedFile = { readonly bytes: Buffer } | { readonly issue: "too-large" | "changed" | "unreadable" };
+
+function readBoundedFile(file: string, maxBytes: number): BoundedFile {
+  let descriptor: number | null = null;
+  try {
+    descriptor = openSync(file, "r");
+    const before = fstatSync(descriptor);
+    if (!before.isFile()) return { issue: "unreadable" };
+    if (before.size > maxBytes) return { issue: "too-large" };
+    const bytes = Buffer.allocUnsafe(before.size);
+    let offset = 0;
+    while (offset < bytes.length) {
+      const count = readSync(descriptor, bytes, offset, bytes.length - offset, offset);
+      if (count === 0) break;
+      offset += count;
+    }
+    const extra = Buffer.allocUnsafe(1);
+    const extraBytes = readSync(descriptor, extra, 0, 1, offset);
+    const after = fstatSync(descriptor);
+    if (offset !== before.size || extraBytes !== 0 || after.size !== before.size
+      || after.mtimeMs !== before.mtimeMs || after.ctimeMs !== before.ctimeMs) return { issue: "changed" };
+    return { bytes };
+  } catch {
+    return { issue: "unreadable" };
+  } finally {
+    if (descriptor !== null) {
+      try { closeSync(descriptor); } catch { /* A closed descriptor cannot change the bytes already read. */ }
+    }
+  }
+}
+
+function inspectCanonicalArtworkPng(bytes: Uint8Array): { readonly width: number; readonly height: number } | { readonly issue: string } {
+  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bytes.length < signature.length || !signature.every((byte, index) => bytes[index] === byte)) return { issue: "PNG signature is missing" };
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let offset = signature.length;
+  let chunks = 0;
+  let width = 0;
+  let height = 0;
+  let sawIdat = false;
+  while (offset < bytes.length) {
+    if (bytes.length - offset < 12) return { issue: "truncated PNG chunk" };
+    const length = view.getUint32(offset, false);
+    const dataStart = offset + 8;
+    const chunkEnd = dataStart + length + 4;
+    if (chunkEnd > bytes.length) return { issue: "PNG chunk extends past the file" };
+    const type = String.fromCharCode(bytes[offset + 4]!, bytes[offset + 5]!, bytes[offset + 6]!, bytes[offset + 7]!);
+    if (chunks === 0) {
+      if (type !== "IHDR" || length !== 13) return { issue: "IHDR must be the first 13-byte chunk" };
+      width = view.getUint32(dataStart, false);
+      height = view.getUint32(dataStart + 4, false);
+      if (width < 1 || height < 1 || width > 8192 || height > 8192 || width * height > 16_777_216) {
+        return { issue: "PNG dimensions exceed the artwork-source raster bounds" };
+      }
+      if (bytes[dataStart + 8] !== 8 || bytes[dataStart + 9] !== 6
+        || bytes[dataStart + 10] !== 0 || bytes[dataStart + 11] !== 0 || bytes[dataStart + 12] !== 0) {
+        return { issue: "PNG must be static, non-interlaced 8-bit RGBA" };
+      }
+    } else if (type === "IDAT") {
+      sawIdat = true;
+    } else if (type === "IEND") {
+      if (length !== 0 || !sawIdat) return { issue: "IEND must follow one or more IDAT chunks" };
+      if (chunkEnd !== bytes.length) return { issue: "PNG has bytes after IEND" };
+      return { width, height };
+    } else {
+      return { issue: `non-canonical PNG chunk ${type}` };
+    }
+    offset = chunkEnd;
+    chunks += 1;
+  }
+  return { issue: "PNG has no IEND chunk" };
+}
 
 /**
  * The size lookup for source images. A project-relative `/` path is resolved one component at a
@@ -139,8 +215,33 @@ function projectImageLookup(root: string): (path: string) => ImageSize | null {
     const file = resolveFile(segments);
     if (file !== null) {
       try {
-        const decoded = decodeTexture(readFileSync(file), path);
-        if (decoded.ok) size = { width: decoded.value.w, height: decoded.value.h };
+        const payload = /^\.tkr-artwork-pixels\/([a-f0-9]{64})\.png$/.exec(segments.join("/"));
+        if (payload !== null) {
+          const read = readBoundedFile(file, MAX_MANAGED_PNG_BYTES);
+          if ("issue" in read) {
+            const detail = read.issue === "too-large" ? "exceeds 128 MiB" : read.issue === "changed" ? "changed while being checked" : "could not be read";
+            size = { width: 0, height: 0, issue: `managed PNG payload ${path} ${detail}` };
+          } else {
+            const { bytes } = read;
+            const encodedBytes = bytes.length;
+            if (createHash("sha256").update(bytes).digest("hex") !== payload[1]) {
+              size = { width: 0, height: 0, encodedBytes, issue: `managed PNG payload ${path} does not match its SHA-256 filename` };
+            } else {
+              const canonical = inspectCanonicalArtworkPng(bytes);
+              if ("issue" in canonical) {
+                size = { width: 0, height: 0, encodedBytes, issue: `managed PNG payload ${path} is invalid: ${canonical.issue}` };
+              } else {
+                const decoded = decodeTexture(bytes, path);
+                size = decoded.ok
+                  ? { width: decoded.value.w, height: decoded.value.h, encodedBytes }
+                  : { width: 0, height: 0, encodedBytes, issue: `managed PNG payload ${path} is invalid: ${decoded.error.message}` };
+              }
+            }
+          }
+        } else {
+          const decoded = decodeTexture(readFileSync(file), path);
+          if (decoded.ok) size = { width: decoded.value.w, height: decoded.value.h };
+        }
       } catch {
         size = null;
       }

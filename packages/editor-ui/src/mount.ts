@@ -32,6 +32,7 @@ import { NativeClipView, type NativeClipViewDocument } from "./native-clip-view.
 import { BattleBackgroundView, type BattleBackgroundViewDocument } from "./battle-background-view.tsx";
 import { NativeSkinView, type NativeSkinViewDocument } from "./skin-view.tsx";
 import { NativeGeometryView, type NativeGeometryViewDocument } from "./native-geometry-view.tsx";
+import { ArtworkSourceView, type ArtworkSourceViewDocument } from "./artwork-source-view.tsx";
 import type { PlatformResult, PlatformServices } from "@tk-reawakened/platform-services";
 import { createElement, Fragment, render } from "preact";
 import { AssetPickerView, type AssetPickerViewProps } from "./asset-picker-view.tsx";
@@ -128,7 +129,7 @@ export interface TileBitmapViewDocument extends ViewDocument<TileBitmapDocumentS
 /** What a host gives a view when it mounts it (ADR 0025 decision 4). */
 export interface ViewContext {
   /** The document the view shows and edits. The view never owns it. */
-  readonly document: ViewDocument | BoardViewDocument | TileBitmapViewDocument | FontViewDocument | SpriteViewDocument | TilesetArtViewDocument | AnimationViewDocument | ProgramViewDocument | NativeClipViewDocument | NativeSkinViewDocument | BattleBackgroundViewDocument | NativeGeometryViewDocument | SpecialMoveViewDocument | StatusEffectViewDocument;
+  readonly document: ViewDocument | BoardViewDocument | TileBitmapViewDocument | FontViewDocument | SpriteViewDocument | TilesetArtViewDocument | AnimationViewDocument | ProgramViewDocument | NativeClipViewDocument | ArtworkSourceViewDocument | NativeSkinViewDocument | BattleBackgroundViewDocument | NativeGeometryViewDocument | SpecialMoveViewDocument | StatusEffectViewDocument;
   /**
    * The host door: the view reports edits through `document.edited` (AD-19, AD-20) and reads `capabilities` to say
    * what the host cannot do instead of implying it can (ADR 0022 D3.5, D3.6).
@@ -195,6 +196,9 @@ function isAnimationView(document: ViewContext["document"]): document is Animati
 }
 function isNativeClipView(document: ViewContext["document"]): document is NativeClipViewDocument {
   return document.kind === "native-clip";
+}
+function isArtworkSourceView(document: ViewContext["document"]): document is ArtworkSourceViewDocument {
+  return document.kind === "artwork-source";
 }
 function isNativeSkinView(document: ViewContext["document"]): document is NativeSkinViewDocument {
   return document.kind === "skin";
@@ -314,6 +318,8 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
     });
   } else if (isNativeClipView(document)) {
     view = createElement(NativeClipView, { doc: document, pendingEdits, capabilities, onEdited });
+  } else if (isArtworkSourceView(document)) {
+    view = createElement(ArtworkSourceView, { doc: document, pendingEdits, capabilities, onEdited });
   } else if (isNativeSkinView(document)) {
     view = createElement(NativeSkinView, {
       doc: document,
@@ -353,7 +359,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
   } else {
     throw new Error(`No editor view is registered for document kind "${document.kind}".`);
   }
-  const titles: Readonly<Record<string, string>> = { board: "Board", tileset: "Tileset", "tile-bitmap": "Tile bitmap", font: "Bitmap font", character: "Character", item: "Item", program: "Program", animation: "Animation", main: "Game settings", "native-tile": "Native tile", "native-asset-pack": "Native asset pack", "native-clip": "Native animation clip", skin: "Native skin", "battle-background": "Fight background", "special-move": "Special move", "status-effect": "Status effect" };
+  const titles: Readonly<Record<string, string>> = { board: "Board", tileset: "Tileset", "tile-bitmap": "Tile bitmap", font: "Bitmap font", character: "Character", item: "Item", program: "Program", animation: "Animation", main: "Game settings", "native-tile": "Native tile", "native-asset-pack": "Native asset pack", "native-clip": "Native animation clip", "artwork-source": "Native artwork source", skin: "Native skin", "battle-background": "Fight background", "special-move": "Special move", "status-effect": "Status effect" };
   let assetRevision = 0;
   const display = (): void => render(createElement(AssetRefreshContext.Provider, { value: assetRevision },
     createElement("div", { class: "tkr-editor-surface", "data-tkr-editor": titles[document.kind] ?? document.kind }, view)), el);

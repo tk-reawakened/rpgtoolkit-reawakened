@@ -1,6 +1,6 @@
 # Native artwork source
 
-> Normative pre-release contract. See [ADR 0046](../../adr/0046-native-artwork-source-and-interchange.md). This page specifies the wire, not shipped reader, editor, checker or host support.
+> Normative pre-release contract. See [ADR 0046](../../adr/0046-native-artwork-source-and-interchange.md). This page specifies the wire; registry, reader, editor and checker implementations are separate and must remain conformant to it.
 
 ### Approved references and semantics
 
@@ -11,7 +11,7 @@ managed: {source: art/village-pond.tkrart, frame: ripple-01, region: bank-ne}
 raster: {file: art/imported/odd-grid.png, rect: [39, 5, 32, 32]}
 ```
 
-`managed` and `raster` are labels for alternatives, not wrapper fields; `.tkrart` is the specified pre-release extension; shipped registration is pending. Frame IDs are unique within a source, region IDs name one logical region within that source, and geometry is recorded in each frame. Renames, reorder and geometry changes do not change IDs. A duplicate frame gets a new ID. Missing per-frame region geometry is an error, not inherited. Moving a named region changes consuming crops on rebuild. A missing source, frame or region preserves the authored reference and never selects a neighbour.
+`managed` and `raster` are labels for alternatives, not wrapper fields; `.tkrart` is registered for `artwork-source`; the native contract version is `1.0.0-pre.1`. Frame IDs are unique within a source, region IDs name one logical region within that source, and geometry is recorded in each frame. Renames, reorder and geometry changes do not change IDs. A duplicate frame gets a new ID. Missing per-frame region geometry is an error, not inherited. Moving a named region changes consuming crops on rebuild. A missing source, frame or region preserves the authored reference and never selects a neighbour.
 
 ### Stamp, path, identity and records
 
