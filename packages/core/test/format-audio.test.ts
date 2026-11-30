@@ -817,6 +817,14 @@ test("Opus code-2 packet lengths and MPEG emphasis reject reserved or truncated 
   equal(unwrap(decodeOpus(stream([2, 0]))).lengthTicks, 1);
   equal(unwrap(decodeOpus(stream([2, 1, 0xaa, 0xbb]))).lengthTicks, 1);
   equal(unwrap(decodeOpus(stream([2, 252, 0, ...new Array<number>(252).fill(0xaa), 0xbb]))).lengthTicks, 1);
+  const positiveOrigin = decodeAudioPlaybackInfo(Uint8Array.from([
+    ...oggPage(2, 0n, 9, 0, opusHead),
+    ...oggPage(0, 0n, 9, 1, opusTags),
+    ...oggPage(0, 484n, 9, 2, [0]),
+    ...oggPage(4, 964n, 9, 3, [0]),
+  ]));
+  ok(positiveOrigin?.ok);
+  deepEqual([positiveOrigin.value.encodedFrames, positiveOrigin.value.leadingDelayFrames, positiveOrigin.value.trailingPaddingFrames], [960, 312, 0]);
 
   for (const emphasis of [0, 1, 3]) {
     const bytes = mp3(1);

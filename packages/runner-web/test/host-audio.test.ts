@@ -84,6 +84,22 @@ test("negative Vorbis origin is dropped before the header tick is padded", () =>
   equal(result.prepared.samples[48], 0);
   equal(result.prepared.sourceFrames, 133);
 });
+test("positive Opus stream origin is not counted as decoded head trim", () => {
+  const source = Float32Array.from({ length: 960 }, (_, frame) => frame / 960);
+  const result = prepareHostDecodedAudio(decoded([source], 48_000), playback({
+    format: "audio.opus",
+    lengthTicks: 1,
+    sampleRateHz: 48_000,
+    channels: 1,
+    bank: null,
+  }, 960, 312), 48_000);
+
+  equal(result.prepared.samples.length, 800);
+  equal(result.prepared.samples[0], source[312]);
+  equal(result.prepared.samples[647], source[959]);
+  equal(result.prepared.samples[648], 0);
+  equal(result.prepared.sourceFrames, 800);
+});
 test("prepared host audio keeps the PCM sink's ready, loop, and end timing", () => {
   const events: SinkEvent[] = [];
   const sink = new PcmSink({ readAsset: () => null, outputRateHz: 8_000, onEvent: (event) => events.push(event) });

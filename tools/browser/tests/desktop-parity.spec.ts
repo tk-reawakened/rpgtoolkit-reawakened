@@ -6,7 +6,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { electronBinary } from "../../desktop/electron-binary.mjs";
-import { deriveGameId, derivePackageIdentity, writeDistributionPackage } from "@tk-reawakened/core";
+import { HOST_AUDIO_FORMATS, makeHostAudioPackage } from "./host-audio-package.ts";
 import { prepareGameSetup } from "@tk-reawakened/editor-model";
 
 /**
@@ -29,7 +29,7 @@ type Frame = {
 
 type ParityFrame = Frame & { readonly tick: number; readonly stateHash: string; readonly drawHash: string; readonly error?: string };
 
-type LiveState = { readonly tick: number; readonly stateHash: string; readonly board: string | null; readonly error?: string };
+type LiveState = { readonly tick: number; readonly stateHash: string; readonly board: string | null; readonly error?: string; readonly diagnostics?: readonly { code: string; file: string; line: number; message: string }[] };
 
 declare global {
   interface Window {
@@ -187,6 +187,35 @@ test("a cold start with nothing configured lists the installed games and opens t
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
+test("make-package Electron player accepts all host-decoded board music formats", async () => {
+  test.setTimeout(360_000);
+  for (const format of HOST_AUDIO_FORMATS) {
+    const fixture = makeHostAudioPackage(format);
+    const dataDir = mkdtempSync(join(tmpdir(), "tkr-host-audio-electron-"));
+    try {
+      const player = await launchPlayer("packages/runner-desktop/app/player.html", dataDir, fixture.packagePath);
+      try {
+        const window = await player.firstWindow();
+        await window.waitForFunction(() => (window.__live?.tick ?? 0) > 30, undefined, { timeout: 60_000 });
+        for (const tick of [30, 60]) {
+          await window.waitForFunction((point) => (window.__live?.tick ?? 0) >= point, tick, { timeout: 60_000 });
+          await window.keyboard.press("Enter");
+        }
+        await window.waitForFunction(() => window.__live?.board !== null || window.__live?.error !== undefined, undefined, { timeout: 60_000 });
+        const live = await window.evaluate(() => window.__live);
+        expect(live?.error ?? null, format).toBeNull();
+        expect(live?.board, format).not.toBeNull();
+        expect(live?.diagnostics ?? [], format).toEqual([]);
+      } finally {
+        await player.close();
+      }
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+      fixture.cleanup();
+    }
+  }
+});
+
 test("a clean setup recipient installs, plays, and removes through the player UI without deleting saves", async () => {
   test.setTimeout(240_000);
   const sourceRoot = join(root, "docs/spec/examples/game");

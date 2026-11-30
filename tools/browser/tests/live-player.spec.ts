@@ -18,6 +18,7 @@ import {
   writeMainFile,
   type MainFile,
 } from "@tk-reawakened/core";
+import { HOST_AUDIO_FORMATS, makeHostAudioPackage } from "./host-audio-package.ts";
 
 declare global {
   interface Window {
@@ -1305,6 +1306,81 @@ test("the live player sends title music to the Web Audio graph", async ({ page }
     analyser.getFloatTimeDomainData(samples);
     return samples.some((sample) => Math.abs(sample) > 0.001);
   }, undefined, { timeout: 45_000 });
+});
+
+test.describe("make-package audio playback", () => {
+  test.use({ serviceWorkers: "block" });
+
+test("make-package live player decodes compressed and high-depth audio on the entered board", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => {
+    const original = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (destination, output, input) {
+      if ((this instanceof AudioWorkletNode || this instanceof ScriptProcessorNode) && window.liveAnalyser === undefined) {
+        const analyser = this.context.createAnalyser();
+        analyser.fftSize = 2048;
+        original.call(this, analyser);
+        window.liveAnalyser = analyser;
+      }
+      return original.call(this, destination, output, input);
+    };
+  });
+  for (const format of HOST_AUDIO_FORMATS) {
+    const fixture = makeHostAudioPackage(format);
+    try {
+      await servePackage(page, fixture);
+      await page.goto(`/packages/runner-web/app/index.html?package=fixtures/packages/${fixture.name}`);
+      await page.waitForFunction(() => (window.__live?.tick ?? 0) > 30, undefined, { timeout: 45_000 });
+      for (const tick of [30, 60]) {
+        await page.waitForFunction((point) => (window.__live?.tick ?? 0) >= point, tick, { timeout: 45_000 });
+        await page.keyboard.press("Enter");
+      }
+      await page.waitForFunction(() => window.__live?.board !== null && window.__live?.player !== null, undefined, { timeout: 45_000 });
+      await page.waitForFunction(() => {
+        const analyser = window.liveAnalyser;
+        if (analyser === undefined) return false;
+        const samples = new Float32Array(analyser.fftSize);
+        analyser.getFloatTimeDomainData(samples);
+        return samples.some((sample) => Math.abs(sample) > 0.001);
+      }, undefined, { timeout: 45_000 });
+      const report = await page.evaluate(() => window.__live as LiveReport);
+      expect(report.error ?? null, format).toBeNull();
+      expect(report.diagnostics ?? [], format).toEqual([]);
+    } finally {
+      fixture.cleanup();
+    }
+  }
+});
+test("make-package live host format failures retain a located audio diagnostic", async ({ page }) => {
+  const fixture = makeHostAudioPackage("host-opus.ogg");
+  try {
+    await page.addInitScript(() => {
+      AudioContext.prototype.decodeAudioData = function () {
+        return Promise.reject(new DOMException("host decoder probe failure", "NotSupportedError"));
+      };
+    });
+    await servePackage(page, fixture);
+    await page.goto(`/packages/runner-web/app/index.html?package=fixtures/packages/${fixture.name}&diagnostics`);
+    await page.waitForFunction(() => (window.__live?.tick ?? 0) > 30, undefined, { timeout: 45_000 });
+    for (const tick of [30, 60]) {
+      await page.waitForFunction((point) => (window.__live?.tick ?? 0) >= point, tick, { timeout: 45_000 });
+      await page.keyboard.press("Enter");
+    }
+    await page.waitForFunction(() => window.__live?.board !== null && window.__live?.player !== null, undefined, { timeout: 45_000 });
+    await page.waitForFunction(
+      () => window.__live?.diagnostics?.some((diagnostic) => diagnostic.code === "format.unsupported" && diagnostic.file === "media/host-opus.ogg") === true,
+      undefined,
+      { timeout: 45_000 },
+    );
+    const failedAt = await page.evaluate(() => window.__live?.tick ?? 0);
+    await page.waitForFunction((tick) => (window.__live?.tick ?? 0) > tick, failedAt, { timeout: 10_000 });
+    const report = await page.evaluate(() => window.__live as LiveReport);
+    expect(report.error ?? null).toBeNull();
+    expect(report.diagnostics?.some((diagnostic) => diagnostic.code === "format.unsupported" && diagnostic.file === "media/host-opus.ogg")).toBe(true);
+  } finally {
+    fixture.cleanup();
+  }
+});
 });
 
 const HELD_KEY_BOARDS = [
