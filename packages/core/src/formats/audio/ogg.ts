@@ -328,8 +328,14 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
       }
     }
     if (codec === "vorbis" && completesSecondVorbisPacket && initialPcmPosition === null) {
-      const position: bigint = granule - samplesThroughAudio;
-      if (previousVorbisGranuleAtPageStart !== null) {
+      let position: bigint = granule - samplesThroughAudio;
+      if (eos) {
+        if (previousVorbisGranuleAtPageStart !== null) {
+          if (previousVorbisGranuleAtPageStart > 0n) position = previousVorbisGranuleAtPageStart;
+          else if (position > 0n) return fail(offset + 6, "Vorbis EOS anchor disagrees with the earlier packet-1 granule");
+          else position = 0n;
+        } else if (position < 0n) position = 0n;
+      } else if (previousVorbisGranuleAtPageStart !== null) {
         const expectedPreviousGranule = position > 0n ? position : 0n;
         if (previousVorbisGranuleAtPageStart !== expectedPreviousGranule) return fail(offset + 6, "Vorbis packet-1 page granule disagrees with the derived initial PCM origin");
       }

@@ -583,6 +583,14 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   ]);
   equal(unwrap(decodeVorbis(longBlockVorbis(3200n))).lengthTicks, 4);
   assertTyped(failure(decodeVorbis(longBlockVorbis(4096n))));
+  const splitLongBlockEos = Uint8Array.from([
+    ...oggPage(2, 0n, 9, 0, longBlockHead),
+    ...oggPage(0, 0n, 9, 1, [3, ...text("vorbis"), ...le32(0), ...le32(0), 1]),
+    ...oggPage(0, 0n, 9, 2, [5, ...text("vorbis"), ...vorbisSetup({ longMode: true })]),
+    ...oggPage(0, 512n, 9, 3, [2]),
+    ...oggPage(4, 2048n, 9, 4, [2]),
+  ]);
+  equal(unwrap(decodeVorbis(splitLongBlockEos)).lengthTicks, 2);
   const longBlockVorbisWithIntermediatePage = (intermediateGranule: bigint, finalGranule: bigint): Uint8Array => Uint8Array.from([
     ...longBlockPrefix,
     ...oggPage(0, intermediateGranule, 9, 4, [0]),
