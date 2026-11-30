@@ -550,6 +550,7 @@ async function main() {
           playerAppId: appId,
           captureApk: captureApkPath,
           enterBoard,
+          evidenceFile: join(output, "media-projection-consent-hierarchy.xml"),
         });
         proof.wasmProvenance = await wasmProof.collect();
         if (proof.wasmProvenance.session.timeOrigin !== proof.nativeAudio.sameSession.after.timeOrigin
@@ -568,6 +569,37 @@ async function main() {
             captureStart,
             captureEnd,
           })}`);
+        }
+        const muted = proof.nativeAudio.mutedControlCapture;
+        if (muted === undefined || muted.nonzeroSamples !== 0 || muted.peakNormalized !== 0 || muted.rmsNormalized !== 0) {
+          throw new Error(`native muted-cue negative control did not prove silent output: ${JSON.stringify(muted)}`);
+        }
+        if (!proof.wasmProvenance.cuePlayback.loop) throw new Error("isolated SF3 cue must remain looped through the muted negative-control window");
+        const mutedEnd = muted.startedAtEpochMs + muted.durationMs;
+        const cue = proof.wasmProvenance.cuePlayback;
+        const relevant = proof.wasmProvenance.audioEvents;
+        if (relevant.plays.some((play) => play.playedAtEpochMs >= captureStart && play.playedAtEpochMs <= mutedEnd
+          && (play.processorId !== cue.processorId || play.voice !== cue.voice))) {
+          throw new Error(`another MIDI voice overlapped the isolated SF3 cue and muted-control windows: ${JSON.stringify(relevant.plays)}`);
+        }
+        const active = new Set();
+        const beforeWindow = [
+          ...relevant.plays.map((play) => ({ ...play, kind: "play", atEpochMs: play.playedAtEpochMs })),
+          ...relevant.controls,
+        ].filter((event) => event.atEpochMs <= captureStart).sort((left, right) => left.atEpochMs - right.atEpochMs);
+        for (const event of beforeWindow) {
+          const key = `${event.processorId}:${event.voice}`;
+          if (event.kind === "play" || event.kind === "resume") active.add(key);
+          else if (["stop", "pause", "ended"].includes(event.kind)) active.delete(key);
+        }
+        const targetVoice = `${cue.processorId}:${cue.voice}`;
+        if ([...active].some((voice) => voice !== targetVoice)) {
+          throw new Error(`another MIDI voice was active at the start of the isolated SF3 cue window: ${JSON.stringify([...active])}`);
+        }
+        if (relevant.controls.some((control) => control.processorId === cue.processorId && control.voice === cue.voice
+          && ["stop", "pause", "ended"].includes(control.kind)
+          && control.atEpochMs >= captureStart && control.atEpochMs <= mutedEnd)) {
+          throw new Error("the exact SF3 fixture cue stopped before the muted-cue negative control completed");
         }
       } finally {
         wasmProof.dispose();

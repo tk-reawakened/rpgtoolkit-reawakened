@@ -7,7 +7,9 @@ import android.content.Intent;
 public final class StopCaptureReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent == null || !CaptureService.ACTION_STOP.equals(intent.getAction())) return;
-        context.startService(new Intent(context, CaptureService.class).setAction(CaptureService.ACTION_STOP));
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (!CaptureService.ACTION_STOP.equals(action) && !CaptureService.ACTION_MARK.equals(action)) return;
+        context.startService(new Intent(context, CaptureService.class).setAction(action));
     }
 }

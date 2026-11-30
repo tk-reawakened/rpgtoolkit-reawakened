@@ -173,7 +173,17 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
     }` });
     await page.send("Page.reload");
     await waitFor("typeof window.__resolveWasmProbe === 'function'");
-    if (await evaluate("window.__desktopPassedDecoderGate === true")) throw new Error("desktop game passed its startup gate before decoder readiness");
+    // Decoder initialization is deliberately unresolved here: a host without the decoder must keep running.
+    await waitFor("window.__desktopPassedDecoderGate === true && (window.__live?.tick > 0 || !!window.__live?.error)");
+    const pending = await evaluate("({ passedGate: window.__desktopPassedDecoderGate === true, tick: window.__live?.tick ?? -1, error: window.__live?.error })");
+    if (!pending.passedGate || pending.tick <= 0 || pending.error !== undefined) {
+      throw new Error(`desktop game did not remain playable while decoder initialization was pending: ${JSON.stringify(pending)}`);
+    }
+    const sf2WhilePending = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`);
+    const decoderStillPending = await evaluate("typeof window.__resolveWasmProbe === 'function' && window.__desktopPassedDecoderGate === true");
+    if (!decoderStillPending || sf2WhilePending.ready !== "ready" || sf2WhilePending.peak <= 0.0001) {
+      throw new Error(`SF2 production PCM did not play while the desktop decoder remained pending: ${JSON.stringify({ decoderStillPending, sf2WhilePending })}`);
+    }
     await evaluate("window.__resolveWasmProbe(); true");
     await waitFor("window.__desktopPassedDecoderGate === true");
     await waitFor("window.__live?.tick > 0 || !!window.__live?.error");
@@ -184,11 +194,23 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
 
     await page.send("Page.reload");
     await waitFor("typeof window.__rejectWasmProbe === 'function'");
+    await waitFor("window.__desktopPassedDecoderGate === true && (window.__live?.tick > 0 || !!window.__live?.error)");
+    const beforeReject = await evaluate("window.__live?.tick ?? 0");
     await evaluate("window.__rejectWasmProbe(); true");
-    await waitFor("!!window.__live?.error");
-    const failure = await evaluate("window.__live.error");
-    if (!String(failure).includes("decoder-probe-failure")) throw new Error(`decoder failure was not reported: ${failure}`);
-    return { inline, energy: sound.energy, evalBlocked: sound.evalBlocked, readinessWaited: true, failureReported: true, workletRace: race, workletFailureVisible: true, audioErrorPresentation };
+    await waitFor(`window.__live?.tick > ${beforeReject} || !!window.__live?.error`);
+    const rejected = await evaluate("({ tick: window.__live?.tick ?? -1, error: window.__live?.error, audioError: window.__session?.audioError?.() ?? null })");
+    if (rejected.error !== undefined || rejected.audioError !== null || rejected.tick <= beforeReject) {
+      throw new Error(`ordinary desktop game did not remain playable after decoder rejection: ${JSON.stringify(rejected)}`);
+    }
+    const sf2AfterRejection = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`);
+    if (sf2AfterRejection.ready !== "ready" || sf2AfterRejection.peak <= 0.0001) {
+      throw new Error(`SF2 production PCM failed after decoder rejection: ${JSON.stringify(sf2AfterRejection)}`);
+    }
+    return {
+      inline, energy: sound.energy, evalBlocked: sound.evalBlocked, readinessWaited: true,
+      pageDecoderRejectionNonfatal: true, workletRace: race, workletFailureVisible: true,
+      audioErrorPresentation, sf2WhilePending, sf2AfterRejection,
+    };
   } finally {
     rmSync(output, { force: true });
     rmSync(workletOutput, { force: true });

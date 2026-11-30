@@ -34,6 +34,7 @@ public final class CaptureService extends Service {
     static final String EXTRA_RESULT_DATA = "resultData";
     static final String EXTRA_TARGET_PACKAGE = "targetPackage";
     static final String ACTION_STOP = "com.tkreawakened.audiocapture.STOP";
+    static final String ACTION_MARK = "com.tkreawakened.audiocapture.MARK";
     private static final String TAG = "TkrAudioCapture";
     private static final String CHANNEL_ID = "tkr-audio-proof";
     private static final int NOTIFICATION_ID = 7041;
@@ -42,9 +43,11 @@ public final class CaptureService extends Service {
     private static final int CHANNEL_COUNT = 2;
     private static final long MAX_CAPTURE_MS = 120_000;
     private final AtomicBoolean stopRequested = new AtomicBoolean(false);
+    private final AtomicBoolean markRequested = new AtomicBoolean(false);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private MediaProjection projection;
     private int targetSdkVersion = -1;
+    private int windowGeneration = 0;
     private Thread captureThread;
 
     @Override
@@ -55,6 +58,10 @@ public final class CaptureService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_MARK.equals(intent.getAction())) {
+            markRequested.set(true);
+            return START_NOT_STICKY;
+        }
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             stopRequested.set(true);
             return START_NOT_STICKY;
@@ -140,6 +147,20 @@ public final class CaptureService extends Service {
             long deadline = startedElapsed + MAX_CAPTURE_MS;
             long lastReport = startedElapsed;
             while (!stopRequested.get() && SystemClock.elapsedRealtime() < deadline) {
+                if (markRequested.getAndSet(false)) {
+                    recorder.stop();
+                    recorder.startRecording();
+                    sampleCount = 0;
+                    nonzeroSamples = 0;
+                    sumSquares = 0;
+                    peak = 0;
+                    startedAt = System.currentTimeMillis();
+                    startedElapsed = SystemClock.elapsedRealtime();
+                    lastReport = startedElapsed;
+                    windowGeneration += 1;
+                    writeReport("recording", targetPackage, targetUid, sampleCount, nonzeroSamples,
+                            sumSquares, peak, 0, startedAt, null);
+                }
                 int read = recorder.read(buffer, 0, buffer.length, AudioRecord.READ_NON_BLOCKING);
                 if (read < 0) throw new IllegalStateException("AudioRecord.read failed with code " + read);
                 for (int index = 0; index < read; index++) {
@@ -185,6 +206,7 @@ public final class CaptureService extends Service {
             double rms = samples == 0 ? 0 : Math.sqrt((double) sumSquares / samples) / 32768.0;
             JSONObject report = new JSONObject()
                     .put("schema", 1)
+                    .put("windowGeneration", windowGeneration)
                     .put("status", status)
                     .put("targetPackage", targetPackage)
                     .put("targetUid", targetUid)

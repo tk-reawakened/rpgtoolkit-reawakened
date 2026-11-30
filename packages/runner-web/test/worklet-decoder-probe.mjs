@@ -404,3 +404,55 @@ export async function probeProductionAudioSink({ workletUrl, sf3Url, sf2Url, mid
     await context.close();
   }
 }
+/** Prove the production PCM sink can render an ordinary SF2 MIDI voice while the page's decoder remains pending. */
+export async function probeSf2WhileDecoderPending(workletUrl) {
+  const bankBytes = new Uint8Array(await (await fetch("/packages/synth/test/fixtures/test-minimal.sf2")).arrayBuffer());
+  const midi = new Uint8Array(await (await fetch("/packages/core/test/fixtures/audio/files/midi0-480-default-tempo.mid")).arrayBuffer());
+  const context = new AudioContext();
+  const pendingVoices = new Map();
+  const sink = new PcmSink({
+    outputRateHz: context.sampleRate,
+    readAsset: () => midi,
+    readBank: (bank) => bank.id === "sf2" ? bankBytes : null,
+    onEvent: (event) => {
+      const resolve = event.voice === null ? undefined : pendingVoices.get(event.voice);
+      if (resolve !== undefined && (event.kind === "ready" || event.kind === "error")) {
+        pendingVoices.delete(event.voice);
+        resolve(event);
+      }
+    },
+  });
+  try {
+    await context.resume();
+    const graph = await connectSinkToGraph(context, sink, { workletUrl });
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 2048;
+    graph.node.connect(analyser);
+    analyser.connect(context.destination);
+    const result = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("SF2 voice did not become ready while decoder remained pending")), 10_000);
+      pendingVoices.set(1, (event) => {
+        clearTimeout(timer);
+        resolve(event);
+      });
+    });
+    graph.send({ kind: "setBank", bankKind: "soundfont", bank: { source: "bundled", id: "sf2", sha256: null } });
+    graph.send({ kind: "load", voice: 1, track: "music", asset: "media/test.mid", data: midi });
+    const ready = await result;
+    if (ready.kind !== "ready") throw new Error(`SF2 voice failed to load: ${JSON.stringify(ready)}`);
+    graph.send({ kind: "play", voice: 1, cue: 1, loop: true, volume: 100, positionTicks: 0 });
+    const samples = new Float32Array(analyser.fftSize);
+    let peak = 0;
+    for (let attempt = 0; attempt < 20 && peak <= 0.0001; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      analyser.getFloatTimeDomainData(samples);
+      peak = 0;
+      for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+    }
+    graph.send({ kind: "stop", voice: 1 });
+    graph.disconnect();
+    return { ready: ready.kind, peak, bankBytes: bankBytes.byteLength, midiBytes: midi.byteLength };
+  } finally {
+    await context.close();
+  }
+}

@@ -28,6 +28,7 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="com.tkreawakened.audiocapture.STOP" />
+                <action android:name="com.tkreawakened.audiocapture.MARK" />
             </intent-filter>
         </receiver>
     </application>

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { installWasmProvenance } from "@tk-reawakened/runner-web/testing";
 import { assetKey } from "@tk-reawakened/core";
 
@@ -181,6 +181,58 @@ export async function installMobileWasmProvenance(page, {
       }
     };
   });
+  await context.addInitScript((fixtureMidiKey) => {
+    const normalize = (value) => String(value).replaceAll("\\", "/").replace(/^\/+/, "").toLowerCase();
+    const NativeNode = window.AudioWorkletNode;
+    if (typeof NativeNode !== "function") throw new Error("AudioWorkletNode is unavailable for mobile cue capture");
+    window.__tkrMobileOutputGates = [];
+    window.__tkrMobilePendingCuePlay = false;
+    window.__tkrMobileReleaseFixtureCue = null;
+    window.AudioWorkletNode = class extends NativeNode {
+      constructor(context, name, options) {
+        super(context, name, options);
+        if (name !== "tkr-pcm-processor") return;
+        const gate = context.createGain();
+        gate.gain.value = 1;
+        window.__tkrMobileOutputGates.push(gate);
+        const nativeConnect = this.connect.bind(this);
+        let connectedToDestination = false;
+        this.connect = (destination, ...args) => {
+          if (destination === context.destination) {
+            if (!connectedToDestination) {
+              nativeConnect(gate, ...args);
+              gate.connect(destination);
+              connectedToDestination = true;
+            }
+            return destination;
+          }
+          return nativeConnect(destination, ...args);
+        };
+        const nativePost = this.port.postMessage.bind(this.port);
+        let fixtureVoice = null;
+        let heldPlay = null;
+        this.port.postMessage = (message, ...transfer) => {
+          const payload = message?.kind === "message" ? message.message : message;
+          if (payload?.kind === "load" && normalize(payload.asset) === fixtureMidiKey) fixtureVoice = payload.voice;
+          if (payload?.kind === "play" && fixtureVoice !== null && payload.voice === fixtureVoice) {
+            if (heldPlay !== null) throw new Error("fixture MIDI cue play was posted more than once before capture");
+            heldPlay = { message, transfer };
+            window.__tkrMobilePendingCuePlay = true;
+            window.__tkrMobileReleaseFixtureCue = () => {
+              if (heldPlay === null) throw new Error("fixture MIDI cue play is not pending");
+              const pending = heldPlay;
+              heldPlay = null;
+              window.__tkrMobilePendingCuePlay = false;
+              window.__tkrMobileReleaseFixtureCue = null;
+              nativePost(pending.message, ...pending.transfer);
+            };
+            return;
+          }
+          nativePost(message, ...transfer);
+        };
+      }
+    };
+  }, midiAssetKey);
   await page.route("**/apps/mobile/audio-worklet.js", async (route) => {
     workletResponses += 1;
     const instrumented = `(${installWasmProvenance.toString()})("worklet");\n(${installMobileAudioMessageProof.toString()})();\n${workletAsset.source}`;
@@ -330,6 +382,14 @@ export async function installMobileWasmProvenance(page, {
           },
           pageRuntimeUses,
           workletRuntimeUses: workletUses,
+          audioEvents: {
+            plays: audioMessages.plays.map(({ processorId, order, voice, track, cue, loop, playedAtEpochMs }) => ({
+              processorId, order, voice, track, cue, loop, playedAtEpochMs,
+            })),
+            controls: audioMessages.controls.map(({ processorId, order, voice, kind, atEpochMs }) => ({
+              processorId, order, voice, kind, atEpochMs,
+            })),
+          },
           cuePlayback: {
             processorId: playableCue.load.processorId,
             midiAsset: playableCue.load.asset,
@@ -392,7 +452,7 @@ function tapSystemStart(xml) {
   return null;
 }
 
-async function approveMediaProjection({ adb, runAdb, timeoutMs = 30_000 }) {
+async function approveMediaProjection({ adb, runAdb, evidenceFile, timeoutMs = 30_000 }) {
   const deadline = Date.now() + timeoutMs;
   let lastXml = "";
   while (Date.now() < deadline) {
@@ -411,6 +471,7 @@ async function approveMediaProjection({ adb, runAdb, timeoutMs = 30_000 }) {
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
+  if (evidenceFile !== undefined) writeFileSync(evidenceFile, lastXml);
   throw new Error(`Android MediaProjection consent was not approved; system UI did not expose a Start control: ${lastXml.slice(0, 1500)}`);
 }
 
@@ -425,18 +486,57 @@ async function waitForCaptureReport(runAdb, predicate, description, timeoutMs = 
   }
   throw new Error(`${description} timed out; last capture report: ${JSON.stringify(last)}`);
 }
+async function markAudioCaptureWindow(runAdb, description) {
+  const previous = captureReport(runAdb);
+  if (previous?.status !== "recording" || !Number.isInteger(previous.windowGeneration)) {
+    throw new Error(`cannot mark ${description}; native audio capture is not recording: ${JSON.stringify(previous)}`);
+  }
+  const marked = runAdb("shell", "am", "broadcast", "-a", "com.tkreawakened.audiocapture.MARK", "-p", captureAppId);
+  if (marked.status !== 0) throw new Error(`could not mark native audio capture window: ${marked.stderr || marked.stdout}`);
+  return waitForCaptureReport(runAdb, (report) => report.status === "recording"
+    && report.windowGeneration > previous.windowGeneration && report.samples === 0, `starting ${description}`);
+}
 
-export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, captureApk, enterBoard }) {
+export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, captureApk, enterBoard, evidenceFile }) {
   adb("install", "-r", captureApk);
   adb("shell", "pm", "clear", captureAppId);
   adb("shell", "pm", "grant", captureAppId, "android.permission.RECORD_AUDIO");
   adb("shell", "am", "start", "-n", `${captureAppId}/.CaptureActivity`);
-  const consentAction = await approveMediaProjection({ adb, runAdb });
+  const consentAction = await approveMediaProjection({ adb, runAdb, evidenceFile });
   await waitForCaptureReport(runAdb, (report) => report.status === "recording", "starting UID-scoped Android audio capture");
   await page.waitForFunction(() => document.visibilityState === "visible", null, { timeout: 10_000 });
   const before = await page.evaluate(() => ({ timeOrigin: performance.timeOrigin, tick: window.__mobile?.tick ?? -1, board: window.__mobile?.board ?? null }));
   const board = await enterBoard(page);
-  await page.waitForTimeout(3_000);
+  await page.waitForFunction(() => window.__tkrMobilePendingCuePlay === true, null, { timeout: 30_000 });
+  const positiveWindow = await markAudioCaptureWindow(runAdb, "isolated SF3 cue capture");
+  await page.evaluate(() => {
+    if (typeof window.__tkrMobileReleaseFixtureCue !== "function") throw new Error("fixture MIDI cue release hook is missing");
+    window.__tkrMobileReleaseFixtureCue();
+  });
+  const positiveCapture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
+    && report.windowGeneration === positiveWindow.windowGeneration && report.durationMs >= 1_000,
+  "measuring isolated SF3 cue PCM", 20_000);
+  const gateCount = await page.evaluate(() => {
+    const gates = window.__tkrMobileOutputGates;
+    if (!Array.isArray(gates) || gates.length === 0) throw new Error("mobile output gain gate was not connected to the production PCM worklet");
+    for (const gate of gates) gate.gain.setValueAtTime(0, gate.context.currentTime);
+    return gates.length;
+  });
+  const mutedWindow = await markAudioCaptureWindow(runAdb, "muted SF3 cue negative control");
+  const mutedControlCapture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
+    && report.windowGeneration === mutedWindow.windowGeneration && report.durationMs >= 1_000,
+  "measuring muted SF3 cue output", 20_000);
+  await page.evaluate(() => {
+    for (const gate of window.__tkrMobileOutputGates ?? []) gate.gain.setValueAtTime(1, gate.context.currentTime);
+  });
+  if (positiveCapture.frames < 24_000 || positiveCapture.nonzeroSamples < 4_800
+    || positiveCapture.peakNormalized <= 0 || positiveCapture.rmsNormalized <= 0) {
+    throw new Error(`isolated SF3 cue was silent or too short: ${JSON.stringify(positiveCapture)}`);
+  }
+  if (mutedControlCapture.frames < 24_000 || mutedControlCapture.nonzeroSamples !== 0
+    || mutedControlCapture.peakNormalized !== 0 || mutedControlCapture.rmsNormalized !== 0) {
+    throw new Error(`muted SF3 cue negative control was not silent: ${JSON.stringify(mutedControlCapture)}`);
+  }
   const after = await page.evaluate(() => {
     window.__tkrDiagnostics?.(true);
     return {
@@ -453,8 +553,8 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, c
   if (after.fatalError !== null || after.statusText.toLowerCase().includes("audio")) {
     throw new Error(`mobile player reported an audio failure during SF3 playback: ${JSON.stringify(after)}`);
   }
-  const capture = runAdb("shell", "am", "broadcast", "-a", "com.tkreawakened.audiocapture.STOP", "-p", captureAppId);
-  if (capture.status !== 0) throw new Error(`could not stop the Android audio capture service: ${capture.stderr || capture.stdout}`);
+  const stop = runAdb("shell", "am", "broadcast", "-a", "com.tkreawakened.audiocapture.STOP", "-p", captureAppId);
+  if (stop.status !== 0) throw new Error(`could not stop the Android audio capture service: ${stop.stderr || stop.stdout}`);
   const finalCapture = await waitForCaptureReport(runAdb, (report) => report.status === "complete", "finishing Android playback capture", 10_000);
   if (finalCapture.targetPackage !== playerAppId || finalCapture.targetUid < 0) {
     throw new Error(`playback capture was not scoped to the shipped player UID: ${JSON.stringify(finalCapture)}`);
@@ -462,16 +562,11 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, c
   if (finalCapture.targetSdkVersion < 29) {
     throw new Error(`native playback capture did not verify the player's target SDK policy: ${JSON.stringify(finalCapture)}`);
   }
-  const captureEndEpochMs = finalCapture.startedAtEpochMs + finalCapture.durationMs;
-  if (after.observedAtEpochMs < finalCapture.startedAtEpochMs || after.observedAtEpochMs > captureEndEpochMs) {
-    throw new Error(`native output capture did not overlap the measured SF3 playback: ${JSON.stringify({ after, finalCapture })}`);
-  }
-  if (finalCapture.frames < 24_000 || finalCapture.nonzeroSamples < 4_800 || finalCapture.peakNormalized <= 0 || finalCapture.rmsNormalized <= 0) {
-    throw new Error(`native player output was silent or too short: ${JSON.stringify(finalCapture)}`);
-  }
   return {
     consentAction,
-    capture: finalCapture,
+    capture: positiveCapture,
+    mutedControlCapture,
+    outputGateCount: gateCount,
     sameSession: { before, after, boardEntry: board },
     rawPcmPersisted: false,
   };
