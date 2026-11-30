@@ -71,9 +71,9 @@ const bundled = folders.flatMap((folder) => {
 writeFileSync(hostBuildOutput(root, "mobile", "bundled.json"), `${JSON.stringify({ folders, files: bundled }, null, 2)}\n`);
 cpSync(hostBuildOutput(root, "mobile", "bundled.json"), join(mobile, "dist", "apps", "mobile", "bundled.json"));
 
-// The package the mobile player boots. `pnpm make-package` builds it from the fixture if it is not already present.
-const demoPackage = join(root, "fixtures", "packages", "demo.tpk");
-const demoDescriptor = join(root, "fixtures", "packages", "demo.tpk.json");
+// The proof lane may provide a generated SF3 package; ordinary builds use the fixture-built demo unchanged.
+const demoPackage = resolve(root, process.env.MOBILE_PROOF_PACKAGE ?? join("fixtures", "packages", "demo.tpk"));
+const demoDescriptor = `${demoPackage}.json`;
 if (!existsSync(demoPackage) || !existsSync(demoDescriptor)) {
   throw new Error("demo.tpk and its descriptor must be built first; run `pnpm make-package fixtures/packages/demo` or `pnpm fixtures:fetch`");
 }
