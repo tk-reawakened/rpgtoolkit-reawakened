@@ -170,7 +170,7 @@ export async function installMobileWasmProvenance(page, {
   const scans = [];
   const context = page.context();
   const instrumentedWorklet = `(${installWasmProvenance.toString()})("worklet");\n(${installMobileAudioMessageProof.toString()})();\n${workletAsset.source}`;
-  await context.addInitScript((targetPath, workletSource) => {
+  await context.addInitScript(({ targetPath, workletSource }) => {
     const audioWorklet = window.AudioWorklet;
     if (typeof audioWorklet?.prototype?.addModule !== "function") {
       throw new Error("AudioWorklet.addModule is unavailable for mobile provenance instrumentation");
@@ -190,7 +190,7 @@ export async function installMobileWasmProvenance(page, {
       const blobUrl = URL.createObjectURL(new Blob([workletSource], { type: "text/javascript" }));
       return nativeAddModule.call(this, blobUrl, options).finally(() => URL.revokeObjectURL(blobUrl));
     };
-  }, "/apps/mobile/audio-worklet.js", instrumentedWorklet);
+  }, { targetPath: "/apps/mobile/audio-worklet.js", workletSource: instrumentedWorklet });
   await context.addInitScript(installWasmProvenance, "page");
   await context.addInitScript(() => {
     const OriginalAudioContext = window.AudioContext;
