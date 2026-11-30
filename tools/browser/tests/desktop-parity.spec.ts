@@ -375,7 +375,6 @@ test("make-package Electron player renders named host music through its real wor
             prepared: outputProbe.prepared.map(({ asset: key, voice, lengthTicks, channels, samples }) => ({ asset: key, voice, lengthTicks, channels, sampleCount: samples.length })),
           }));
         }
-        expect(matches, `${format} prepared PCM reaches the worklet and loops at the exact named-voice period`).toBe(true);
         if (format === HOST_AUDIO_FORMATS[0]) {
           const silence = { ...outputProbe, outputSamples: new Array<number>(outputProbe.outputSamples.length).fill(0) };
           expect(electronOutputMatchesNamedVoice(silence, asset), "silence cannot satisfy the named-voice output proof").toBe(false);
@@ -388,6 +387,7 @@ test("make-package Electron player renders named host music through its real wor
           };
           expect(electronOutputMatchesNamedVoice(wronglyTrimmed, asset), "six ticks of incorrect leading trim cannot satisfy the output proof").toBe(false);
         }
+        expect(matches, `${format} prepared PCM reaches the worklet and loops at the exact named-voice period`).toBe(true);
       } finally {
         await player.close();
       }

@@ -1459,12 +1459,10 @@ test("make-package live player renders named host music with exact trim, tick le
         loop: true,
         positionTicks: expectedPositionTicks,
       });
-      const rendered = outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputBlocks, outputProbe.hostPlayTimeSeconds, expected.samples, expected.channels, expected.rate, workletPlay?.positionTicks ?? 0);
-      expect(rendered.periodFrames, format).toBe(Math.floor(expected.rate * 30 / 60));
-      expect(rendered.maximumSampleError, `${format} worklet output matches the prepared PCM through the full loop period`).toBeLessThan(0.001);
-      const graphPeak = outputProbe.outputSamples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
-      expect(rendered.maximumError, `${format} worklet output peak=${graphPeak} repeats the prepared voice at its exact loop boundary`).toBeLessThan(0.00001);
       if (format === HOST_AUDIO_FORMATS[0]) {
+        const silence = new Array<number>(outputProbe.outputSamples.length).fill(0);
+        expect(() => outputMatchesPreparedLoop(silence, outputProbe.outputBlocks, outputProbe.hostPlayTimeSeconds, expected.samples, expected.channels, expected.rate, workletPlay?.positionTicks ?? 0), "silence cannot satisfy the prepared-PCM output proof")
+          .toThrow(/no scheduled named-voice PCM fingerprint/);
         const shiftSamples = Math.floor(expected.rate * 6 / 60) * expected.channels;
         const wronglyTrimmed = new Array<number>(expected.samples.length).fill(0);
         for (let index = 0; index < wronglyTrimmed.length - shiftSamples; index += 1) {
@@ -1473,6 +1471,11 @@ test("make-package live player renders named host music with exact trim, tick le
         expect(() => outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputBlocks, outputProbe.hostPlayTimeSeconds, wronglyTrimmed, expected.channels, expected.rate, workletPlay?.positionTicks ?? 0), "a six-tick wrongly trimmed reference cannot pass worklet sample selection")
           .toThrow(/no scheduled named-voice PCM fingerprint|does not match its scheduled full PCM period/);
       }
+      const rendered = outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputBlocks, outputProbe.hostPlayTimeSeconds, expected.samples, expected.channels, expected.rate, workletPlay?.positionTicks ?? 0);
+      expect(rendered.periodFrames, format).toBe(Math.floor(expected.rate * 30 / 60));
+      expect(rendered.maximumSampleError, `${format} worklet output matches the prepared PCM through the full loop period`).toBeLessThan(0.001);
+      const graphPeak = outputProbe.outputSamples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+      expect(rendered.maximumError, `${format} worklet output peak=${graphPeak} repeats the prepared voice at its exact loop boundary`).toBeLessThan(0.00001);
     } finally {
       fixture.cleanup();
     }
