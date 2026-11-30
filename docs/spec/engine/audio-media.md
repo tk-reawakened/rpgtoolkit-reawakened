@@ -1027,29 +1027,28 @@ so waits and loops land on the same tick on every device. Technically:
      only the final page's spans and cannot be less than the preceding
      completed audio-page granule (or zero when no earlier audio page completed
      a packet). The playable frame count is final granule minus that offset and
-     Code 2 packets contain two frames: after the TOC, require the first-frame
-     length field (one byte for values 0–251, or two bytes for values 252–1275
-     encoded as the first byte plus four times the second). Its decoded length
-     must fit within the packet bytes remaining for both frames; zero-length
-     frames are permitted. Do not inspect compressed frame contents; this
-     framing rule follows [RFC 6716 §§3.2.1, 3.2.4](https://www.rfc-editor.org/rfc/rfc6716#section-3.2.4).
-     On a Vorbis stream whose first audio packet completed on an earlier page
-     than packet 2, reconcile that earlier page's granule with the signed
-     origin derived at packet 2: it must equal the origin when nonnegative,
-     or zero when the origin is negative. The latter permits initial overlap
-     trimming but does not permit an unrelated earlier granule.
+     pre-skip.
    * Vorbis: derive spans from setup mode flags and identification block sizes.
      The first audio packet contributes zero; each later packet contributes
      `(previous block size + current block size) / 4`. At the page completing
-     packet 2, derive the initial PCM position by subtracting cumulative spans
-     of completed audio packets from that page's granule. A nonzero initial
-     position requires packet 3 to start on a later page. A negative position
-     on a non-EOS anchor page may be clamped to zero only if its magnitude does
-     not exceed the overlap-add span of packets 1 and 2 and packet 3 starts on a
-     later page. If that anchor page is EOS, its nonpositive position is end
-     trim, not leading trim; clamp it to zero without the packet-3-page rule.
-     These rules follow [Vorbis I Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-132000A.2).
-     Otherwise reject it. Reject streams with no unambiguous anchor.
+     packet 2, derive the initial PCM position from that page's granule and the
+     cumulative packet spans. If packet 1 completed on an earlier page, its
+     granule must equal the derived origin when positive, or zero when the
+     origin is nonpositive; this permits leading trim without accepting an
+     unrelated earlier position. For a non-EOS anchor, a negative origin is
+     leading trim: its magnitude must not exceed the overlap-add span of
+     packets 1 and 2, and packet 3 must start on a later page. A positive
+     origin also requires packet 3 to start on a later page.
+     For an EOS anchor, the granule may trim the final packet. When packet 1
+     completed earlier and its granule is positive, use that granule as the
+     initial origin rather than deriving an origin from the trimmed EOS
+     granule. If the earlier granule is zero, a nonpositive derived position
+     is end trim, not leading trim, and the origin is zero; a positive derived
+     position must agree with the earlier granule. If packets 1 and 2 anchor
+     on the EOS page, a nonpositive derived position is likewise end trim.
+     Preserve the signed origin for the final EOS span bound and clamp only
+     the start used to compute playable length. These rules follow
+     [Vorbis I Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-132000A.2).
    * Ogg granules: The final page supplies the signed 64-bit little-endian
      granule at byte 6. A page that completes no packet must use `-1`. A page
      that completes a header packet must use `0`: Opus identification and
@@ -1090,15 +1089,8 @@ so waits and loops land on the same tick on every device. Technically:
      residues and mappings. Structure that cannot be traversed safely is a
      `FormatError`; deeper codec validation is a separate follow-up (#3718).
      The framing bit ends setup parsing; ignore any remaining packet tail.
-     Each audio packet's mode selects its block size. The first packet
-     contributes zero;
-     every later packet contributes
-     `(previous block size + current block size) / 4`. Derive the initial
-     position on the first audio page completing packet 2; reject streams
-     without an unambiguous anchor. If a non-EOS anchor has a negative
-     position from leading trim, preserve that signed origin when checking
-     the final EOS granule against the total packet span; clamp only the
-     start used to compute playable length.
+     Apply the Vorbis packet-span and initial-origin rules in [Ogg sample
+     spans](#audio-import-policy) above.
    * Native FLAC ([RFC 9639 §§8, 9.1.4–9.1.5](https://www.rfc-editor.org/rfc/rfc9639#section-9.1.4)):
      `fLaC` is followed by a type-0, 34-byte STREAMINFO metadata block. Its
      bytes 10–17 pack rate (20 bits), channels minus one (3), bit depth minus
