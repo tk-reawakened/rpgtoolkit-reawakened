@@ -19,6 +19,7 @@ import {
   createAudioSourceRegistry,
   createPcmSource,
   createSpessaMidiSource,
+  soundBankHasCompressedSamples,
   soundFontDecoderReady,
   SilentVoice,
   openPrepared,
@@ -534,11 +535,44 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
   }
 
   console.warn("audio: using ScriptProcessorNode fallback because AudioWorklet is unavailable");
-  try {
-    await (options.decoderReady ?? soundFontDecoderReady);
-  } catch (error) {
-    sink.notifyDecoderFailure(error instanceof Error ? error.message : String(error));
-  }
+  let decoderState: "pending" | "ready" | "failed" = "pending";
+  let decoderDetail = "";
+  const decoderReady = (options.decoderReady ?? soundFontDecoderReady).then(
+    () => { decoderState = "ready"; },
+    (error: unknown) => {
+      decoderState = "failed";
+      decoderDetail = error instanceof Error ? error.message : String(error);
+    },
+  );
+  let waitingForDecoder = false;
+  const pendingMessages: AudioMessage[] = [];
+  const sendFallbackMessage = (message: AudioMessage): void => {
+    if (waitingForDecoder) {
+      pendingMessages.push(message);
+      return;
+    }
+    if (message.kind === "setBank" && message.bank !== null) {
+      const resolved = sink.prepareWorkletBank(message.bank);
+      if (resolved === null) return;
+      if (soundBankHasCompressedSamples(resolved.bytes)) {
+        if (decoderState === "failed") {
+          sink.notifyDecoderFailure(decoderDetail);
+          return;
+        }
+        if (decoderState === "pending") {
+          waitingForDecoder = true;
+          void decoderReady.then(() => {
+            if (decoderState === "ready") sink.handle(message);
+            else sink.notifyDecoderFailure(decoderDetail);
+            waitingForDecoder = false;
+            for (const queued of pendingMessages.splice(0)) sendFallbackMessage(queued);
+          });
+          return;
+        }
+      }
+    }
+    sink.handle(message);
+  };
   const node = context.createScriptProcessor(fallbackBufferSize, 2, 2);
   node.onaudioprocess = (event: AudioProcessingEvent): void => {
     const left = event.outputBuffer.getChannelData(0);
@@ -552,7 +586,7 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
       node.onaudioprocess = null;
       node.disconnect();
     },
-    send: (message) => sink.handle(message),
+    send: sendFallbackMessage,
     latency: async () => node.bufferSize / context.sampleRate + context.baseLatency,
   };
 }

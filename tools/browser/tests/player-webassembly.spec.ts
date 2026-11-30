@@ -91,10 +91,13 @@ declare global {
       audioState(): { readonly open: readonly { readonly asset: unknown }[] };
       audioError(): string | null;
     };
+    __live?: { readonly tick: number; readonly stateHash: string; readonly drawHash: string; readonly error?: string };
+    __restartEpoch?: number;
+    __readyRestartEpoch?: number;
   }
 }
 
-function audioFixture(kind: "sf3" | "sf2"): AudioFixture {
+function audioFixture(kind: "sf3" | "sf2", quitAfterInput = false): AudioFixture {
   const loaded = loadPackage({
     kind: "tpk",
     name: "demo.tpk",
@@ -117,7 +120,11 @@ function audioFixture(kind: "sf3" | "sf2"): AudioFixture {
     voiceCap: 16,
     defaultSoundFont: kind === "sf3" ? "Media/test-minimal.sf3" : "Media/TK-16.sf2",
   };
-  const writtenMain = writeMainFile({ ...main.value, audioSettings });
+  const writtenMain = writeMainFile({
+    ...main.value,
+    audioSettings,
+    ...(quitAfterInput ? { startupPrg: "quit-after-input.prg" } : {}),
+  });
   if (!writtenMain.ok) throw new Error(`demo audio settings serialize: ${writtenMain.error.message}`);
   const writtenBoard = writeBoard({
     ...board.value,
@@ -134,6 +141,7 @@ function audioFixture(kind: "sf3" | "sf2"): AudioFixture {
   files.set("Boards/start.brd", writtenBoard.value);
   files.set(bankPath, bankBytes);
   files.set("Media/test.mid", midiBytes);
+  if (quitAfterInput) files.set("Prg/quit-after-input.prg", new TextEncoder().encode("waitInput()\nquitGame()\nend()\n"));
   const tree = [...files].map(([path, bytes]) => ({ path, bytes }));
   const packed = writeDistributionPackage({
     files: tree,
@@ -639,6 +647,12 @@ test("the blocked Wasm policy reports the decoder failure while ScriptProcessor 
   expect(sf3Failure.reportHidden, "the actual player exposes the audio failure in its report").toBe(false);
   expect(sf3Failure.reportText, "visible report names the audio failure").toMatch(/audio:/i);
   expect(sf3Failure.reportText, "audio failure preserves the independent save warning").toContain("saves unavailable");
+  const report = page.locator("#report");
+  await page.keyboard.press("F3");
+  await expect(report).toContainText(/live .*tick \d+/i);
+  await page.keyboard.press("F3");
+  await expect(report).toContainText("saves unavailable");
+  await expect(report).toContainText(/audio:/i);
   expect(sf3Failure.nodes.some((node) => node.kind === "script-processor"),
     `the SF3 error was observed through the ScriptProcessor fallback: ${JSON.stringify(sf3Failure.nodes)}`).toBe(true);
   expect(sf3Failure.violations.some((violation) => violation.effectiveDirective === "script-src"
@@ -654,6 +668,15 @@ test("the blocked Wasm policy reports the decoder failure while ScriptProcessor 
   const sf2Context = await browser.newContext({ baseURL: new URL(page.url()).origin });
   try {
     const sf2Page = await sf2Context.newPage();
+    const wasmResponses: { readonly url: string; readonly byteLength: number }[] = [];
+    const responseScans: Promise<void>[] = [];
+    sf2Page.on("response", (response) => {
+      responseScans.push(response.body().then((bytes) => {
+        if (bytes.length >= 4 && bytes[0] === 0 && bytes[1] === 97 && bytes[2] === 115 && bytes[3] === 109) {
+          wasmResponses.push({ url: response.url(), byteLength: bytes.length });
+        }
+      }).catch(() => undefined));
+    });
     await sf2Context.addInitScript(installWasmProvenance, "page");
     await sf2Context.addInitScript(installProductionAudioProbe, true);
     await instrumentProductionDecodeWorker(sf2Page);
@@ -663,13 +686,13 @@ test("the blocked Wasm policy reports the decoder failure while ScriptProcessor 
     const sf2Evidence = await sf2Page.evaluate(() => ({
       error: window.__session?.audioError() ?? null,
       nodes: window.__tkrAudioNodeKinds ?? [],
-      remoteWasmLoaded: (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).some((entry) => entry.name.endsWith(".wasm")),
     }));
-    expect(sf2Evidence.error, "the fallback reports the unavailable compressed decoder even though uncompressed SF2 can play").toMatch(/decoder|WebAssembly|Content Security Policy/i);
+    await Promise.all(responseScans);
+    expect(sf2Evidence.error, "uncompressed SF2 playback does not report an unavailable compressed decoder").toBeNull();
     expect(energy, "the ScriptProcessor fallback still plays uncompressed SF2").toBeGreaterThan(0);
     expect(sf2Evidence.nodes.some((node) => node.kind === "script-processor"),
       `the live session actually uses the ScriptProcessor fallback: ${JSON.stringify(sf2Evidence.nodes)}`).toBe(true);
-    expect(sf2Evidence.remoteWasmLoaded, "the bundled decoder is inline, with no remote Wasm module").toBe(false);
+    expect(wasmResponses, "the live SF2 playback session downloads no WebAssembly binary response").toEqual([]);
   } finally {
     await sf2Context.close();
   }
@@ -732,9 +755,9 @@ test("the production player clears a visible audio failure when a valid SF2 sess
   expect(recovered.reportHidden, "the replacement session does not retain the prior session's visible failure").toBe(true);
   expect(recovered.reportText, "the replacement session clears the stale audio error text").not.toMatch(/audio:.*decoder/i);
 });
-test("mobile diagnostics-off shows a real blocked decoder failure", async ({ page }) => {
+test("mobile decoder warnings follow their session through diagnostics toggles and restart", async ({ page }) => {
   test.setTimeout(120_000);
-  const sf3 = audioFixture("sf3");
+  const sf3 = audioFixture("sf3", true);
   const descriptor = { ...sf3.descriptor, file: "demo.tpk" };
   await page.route("**/packages/runner-mobile/app/player.html**", async (route) => {
     const response = await route.fetch();
@@ -749,7 +772,6 @@ test("mobile diagnostics-off shows a real blocked decoder failure", async ({ pag
   await page.route("**/public/demo.tpk", (route) => route.fulfill({ body: Buffer.from(sf3.packageBytes) }));
   await page.route("**/public/demo.tpk.json", (route) => route.fulfill({ json: descriptor }));
   await page.addInitScript(() => {
-    // The mobile wrapper provides this global at runtime; the browser test installs its filesystem bridge here.
     const host = window as Window & { Capacitor: unknown };
     host.Capacitor = {
       Plugins: {
@@ -761,20 +783,53 @@ test("mobile diagnostics-off shows a real blocked decoder failure", async ({ pag
       },
     };
   });
+  await page.addInitScript(() => {
+    type Report = { readonly tick: number; readonly stateHash: string; readonly drawHash: string; readonly error?: string };
+    let current: Report | undefined;
+    let epoch = 0;
+    Object.defineProperty(window, "__live", {
+      configurable: true,
+      get: () => current,
+      set: (report: Report | undefined) => {
+        current = report;
+        if (report === undefined) return;
+        const player = window as Window & { __restartEpoch?: number; __readyRestartEpoch?: number };
+        if (report.tick === 0 && report.stateHash === "" && report.drawHash === "" && report.error === undefined) {
+          player.__restartEpoch = ++epoch;
+        } else if (report.tick > 0 && epoch > 0) {
+          player.__readyRestartEpoch = epoch;
+        }
+      },
+    });
+  });
   await page.goto("/packages/runner-mobile/app/player.html");
   await page.waitForFunction(() => window.__live !== undefined);
   expect(await page.evaluate(() => window.__tkrDiagnostics?.())).toBe(false);
-  for (let press = 0; press < 10; press += 1) {
-    if (await page.evaluate(() => window.__live?.board !== null)) break;
-    await page.keyboard.press("Enter");
-    await page.waitForTimeout(300);
-  }
-  await page.waitForFunction(() => {
-    const status = document.querySelector<HTMLElement>("#live-status");
-    return status?.dataset["error"] !== undefined && /audio:/i.test(status.textContent ?? "");
-  }, undefined, { timeout: 45_000 });
   const status = page.locator("#live-status");
+  await page.waitForFunction(() => {
+    const report = document.querySelector<HTMLElement>("#live-status");
+    return report?.dataset["error"] !== undefined && /audio:/i.test(report.textContent ?? "");
+  }, undefined, { timeout: 45_000 });
   await expect(status).toBeVisible();
+  await expect(status).toContainText(/audio:.*(?:decoder|WebAssembly|Content Security Policy)/i);
+  await expect(status).not.toContainText(/tick \d+/i);
+
+  await page.evaluate(() => window.__tkrDiagnostics?.(true));
+  await expect(status).toContainText(/tick \d+/i);
+  await page.evaluate(() => window.__tkrDiagnostics?.(false));
+  await expect(status).toContainText(/audio:.*(?:decoder|WebAssembly|Content Security Policy)/i);
+  await expect(status).not.toContainText(/tick \d+/i);
+
+  const beforeRestart = await page.evaluate(() => (window as Window & { __restartEpoch?: number }).__restartEpoch ?? 0);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction((epoch) => {
+    const player = window as Window & { __readyRestartEpoch?: number };
+    return (player.__readyRestartEpoch ?? 0) > epoch;
+  }, beforeRestart, { timeout: 45_000 });
+  await page.waitForFunction(() => {
+    const report = document.querySelector<HTMLElement>("#live-status");
+    return report?.dataset["error"] !== undefined && /audio:/i.test(report.textContent ?? "");
+  }, undefined, { timeout: 45_000 });
   await expect(status).toContainText(/audio:.*(?:decoder|WebAssembly|Content Security Policy)/i);
   await expect(status).not.toContainText(/tick \d+/i);
 });

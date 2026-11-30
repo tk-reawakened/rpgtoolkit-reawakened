@@ -86,9 +86,13 @@ const pageParams = new URLSearchParams(location.search);
 const diagnosticsMode = createDiagnosticsMode(diagnosticsRequested(location.search) || pageParams.has("parity") || pageParams.has("tracer"));
 exposeDiagnosticsMode(diagnosticsMode, window);
 const syncReportVisibility = (): void => {
-  if (output.dataset["error"] === undefined && output.dataset["audioErrorText"] === undefined) {
-    output.hidden = !diagnosticsMode.on();
+  if (diagnosticsMode.on()) {
+    output.hidden = false;
+    return;
   }
+  const persistentErrors = reportErrorText(output);
+  output.hidden = persistentErrors === "";
+  if (!output.hidden) output.textContent = persistentErrors;
 };
 diagnosticsMode.onChange(syncReportVisibility);
 syncReportVisibility();
@@ -775,24 +779,20 @@ function startLiveLoop(
           if (!diagnosticsMode.on()) {
             if (audioError !== null) showAudioFailure(report, audioError);
             else {
-              const audioErrorText = report.dataset["audioErrorText"];
-              const previousText = report.textContent ?? "";
-              const diagnosticText = lastDiagnosticText;
-              if (audioErrorText !== undefined) {
-                delete report.dataset["audioErrorText"];
-                const persistentErrors = reportErrorText(report);
-                if (previousText === [persistentErrors, audioErrorText].filter(Boolean).join("\n")) {
-                  report.textContent = persistentErrors;
-                  if (persistentErrors === "" && report.dataset["error"] === undefined) report.hidden = true;
-                }
+              const previousAudioErrorText = report.dataset["audioErrorText"];
+              delete report.dataset["audioErrorText"];
+              const persistentErrors = reportErrorText(report);
+              if (persistentErrors !== "") {
+                report.textContent = persistentErrors;
+                report.hidden = false;
+              } else if (
+                (previousAudioErrorText !== undefined && report.textContent === previousAudioErrorText)
+                || (lastDiagnosticText !== null && report.textContent === lastDiagnosticText)
+              ) {
+                report.textContent = "";
+                report.hidden = true;
               }
-              if (report.dataset["error"] === undefined) {
-                if (diagnosticText !== null && report.textContent === diagnosticText) {
-                  report.textContent = "";
-                  report.hidden = true;
-                }
-                lastDiagnosticText = null;
-              }
+              lastDiagnosticText = null;
             }
             return;
           }
