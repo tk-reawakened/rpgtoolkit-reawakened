@@ -18,6 +18,7 @@ export type HostAudioProbe = {
   readonly hostPlayTimeSeconds: number | null;
   readonly outputBlocks: readonly { readonly firstSample: number; readonly inputTimeSeconds: number }[];
   readonly outputSamples: readonly number[];
+  readonly outputSamplesRight: readonly number[];
 };
 
 declare global {
@@ -110,6 +111,7 @@ export async function installHostAudioProbe(page: Page): Promise<void> {
       plays: [] as HostAudioProbe["plays"][number][],
       audioCues: [] as AudioCue[],
       outputSamples: new Float32Array(144_000),
+      outputSamplesRight: new Float32Array(144_000),
       outputCursor: 0,
       hostPlayTimeSeconds: null as number | null,
       outputBlocks: [] as { firstSample: number; inputTimeSeconds: number }[],
@@ -185,6 +187,7 @@ export async function installHostAudioProbe(page: Page): Promise<void> {
           event.outputBuffer.getChannelData(1).set(right);
           const copiedFrames = Math.min(left.length, capture.outputSamples.length - capture.outputCursor);
           capture.outputSamples.set(left.subarray(0, copiedFrames), capture.outputCursor);
+          capture.outputSamplesRight.set(right.subarray(0, copiedFrames), capture.outputCursor);
           capture.outputCursor += copiedFrames;
         };
         const returned = originalConnect.call(this, recorder);
@@ -203,7 +206,7 @@ export async function readHostAudioProbe(page: Page): Promise<HostAudioProbe> {
   return page.evaluate(() => {
     const capture = window.__hostAudioProbe;
     if (capture === undefined) throw new Error("the player audio graph was not instrumented");
-    const recorded = capture as unknown as HostAudioProbe & { outputSamples: Float32Array; outputCursor: number };
+    const recorded = capture as unknown as HostAudioProbe & { outputSamples: Float32Array; outputSamplesRight: Float32Array; outputCursor: number };
     return {
       sampleRateHz: recorded.sampleRateHz,
       contextState: recorded.contextState,
@@ -213,6 +216,7 @@ export async function readHostAudioProbe(page: Page): Promise<HostAudioProbe> {
       hostPlayTimeSeconds: recorded.hostPlayTimeSeconds,
       outputBlocks: [...recorded.outputBlocks],
       outputSamples: Array.from(recorded.outputSamples.subarray(0, recorded.outputCursor)),
+      outputSamplesRight: Array.from(recorded.outputSamplesRight.subarray(0, recorded.outputCursor)),
     };
   });
 }

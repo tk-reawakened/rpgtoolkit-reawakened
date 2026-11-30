@@ -201,7 +201,7 @@ function electronOutputMatchesNamedVoice(probe: HostAudioProbe, asset: string): 
   const previousByPhase = new Float32Array(period);
   const seenPhase = new Uint8Array(period);
   const initialFrame = Math.floor(play.positionTicks * probe.sampleRateHz / 60) % period;
-  const startTime = firstBlock.inputTimeSeconds;
+  const startTime = probe.hostPlayTimeSeconds;
   let priorBlock: HostAudioProbe["outputBlocks"][number] | null = null;
   let priorElapsed = 0;
   let capturedFrames = 0;
@@ -269,7 +269,17 @@ function electronOutputMatchesNamedVoice(probe: HostAudioProbe, asset: string): 
     }
   }
   if (bestOffset < 0 || bestRms > 0.001 || bestGain <= 0) {
-    console.error("Electron timestamp PCM match failed", { bestOffset, bestRms, bestGain, capturedFrames, lastElapsed, period });
+    console.error("Electron timestamp PCM mismatch", {
+      bestOffset,
+      bestRms,
+      bestGain,
+      capturedFrames,
+      lastElapsed,
+      period,
+      hostPlayTimeSeconds: probe.hostPlayTimeSeconds,
+      firstOutputBlock: probe.outputBlocks[0],
+      outputPeaks: [probe.outputSamples, probe.outputSamplesRight].map((samples) => samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0)),
+    });
     return false;
   }
 
