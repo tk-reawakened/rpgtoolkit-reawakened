@@ -1194,7 +1194,8 @@ subframes, codebook vectors or sample data. Requirements follow
 The comment packet MUST contain the Vorbis comment signature, an unsigned
 32-bit little-endian vendor length and UTF-8 vendor bytes, an unsigned
 32-bit comment count, then that many unsigned 32-bit lengths and UTF-8 comment
-strings, followed by a set framing bit. Each comment MUST contain `=`; the
+strings, followed by a set framing bit. Bytes remaining in the packet after
+that bit are padding and MUST be ignored. Each comment MUST contain `=`; the
 non-empty field name before its first `=` consists only of ASCII bytes
 `0x20..0x7d` other than `=`, and the remaining value is UTF-8. Duplicate field
 names and empty values are valid. Reject truncated lengths, spans outside the
@@ -1204,22 +1205,28 @@ framing bit. Do not retain vendor or comment bytes.
 The setup packet MUST have valid bounded fields and references throughout:
 
 * Codebooks MUST have the Vorbis sync pattern, nonzero dimensions and entries,
-  codeword lengths from 1 through 32, and no oversubscribed Huffman tree.
-  Incomplete trees and sparse entries are valid. Lookup type MUST be 0, 1 or
-  2; lookup data MUST fit within the packet. A component that requires vectors
-  MUST NOT reference a lookup-type-0 codebook.
+  codeword lengths from 1 through 32, and no oversubscribed Huffman tree. The
+  tree MUST be complete except for the permitted single active codeword of
+  length 1; sparse entries are valid only when the resulting tree satisfies
+  that rule. Lookup type MUST be 0, 1 or 2; lookup data MUST fit within the
+  packet. A component that requires vectors MUST NOT reference a
+  lookup-type-0 codebook.
 * Time transforms MUST use type 0. Floor types MUST be 0 or 1. Floor-0 order,
   rate and Bark-map size MUST be nonzero; all book references MUST identify
-  vector codebooks. Floor-1 class dimensions, subclass counts and book
-  references MUST be valid, its multiplier MUST be 1 through 4, and X
-  coordinates (including implicit endpoints) MUST be unique.
+  vector codebooks. Floor-1 class dimensions and subclass counts MUST be valid.
+  Each subclass book byte is decremented by one; encoded zero means unused.
+  Every other subclass book index MUST be in range. Its multiplier MUST be 1
+  through 4, X coordinates (including implicit endpoints) MUST be unique, and
+  the total point count including those endpoints MUST NOT exceed 65.
 * Residues MUST use type 0, 1 or 2, have begin no greater than end and a
   nonzero partition size. The classbook MUST reference an existing codebook
-  and is decoded in scalar context; every enabled cascade book MUST reference a
+  and is decoded in scalar context; its entry count MUST cover
+  `classifications^dimensions`. Every enabled cascade book MUST reference a
   valid vector codebook.
 * Mappings MUST use type 0, have zero-valued reserved fields, distinct
   in-range channel coupling pairs, and valid channel-to-submap assignments.
-  Every submap floor and residue reference MUST be in range.
+  The time placeholder byte MUST be consumed and ignored. Every submap floor
+  and residue reference MUST be in range.
 * Modes MUST use window and transform type 0 and reference an existing
   mapping. At least one mode and the set setup framing bit are required.
 
