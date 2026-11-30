@@ -29,7 +29,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
 const appId = "com.tkreawakened.player";
 const activity = `${appId}/.MainActivity`;
-const apk = join(root, "packages", "runner-mobile", "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
+const apk = process.env.MOBILE_PROOF_APK === undefined
+  ? join(root, "packages", "runner-mobile", "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk")
+  : resolve(root, process.env.MOBILE_PROOF_APK);
 const captureApk = join(root, "tools", "mobile", "audio-capture-android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
 const output = resolve(process.env.MOBILE_PROOF_DIR ?? join(root, "artifacts", "mobile-proof"));
 const proof = {

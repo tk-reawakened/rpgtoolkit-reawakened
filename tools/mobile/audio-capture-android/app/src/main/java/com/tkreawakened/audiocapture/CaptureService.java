@@ -7,6 +7,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
@@ -208,8 +209,8 @@ public final class CaptureService extends Service {
                 file.failWrite(stream);
                 throw writeError;
             }
-        } catch (Exception error) {
-            Log.e(TAG, "could not write capture report", error);
+        } catch (Exception reportError) {
+            Log.e(TAG, "could not write capture report", reportError);
         }
     }
 
