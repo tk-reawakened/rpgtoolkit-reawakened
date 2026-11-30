@@ -121,6 +121,19 @@ risk = "medium"
 references = ["ADR 0044 — docs/adr/0044-media-import-contracts-and-tool-licensing.md, Question 1", "Spec — docs/spec/engine/audio-media.md#audio-import-policy"]
 
 [[entry]]
+id = 16
+tracker_id = "#3674"
+type = "story"
+title = "Audition compressed audio"
+description = "Extends the 14.5 audition so Ogg Opus, Ogg Vorbis, MP3, FLAC and 24/32-bit or float WAV play, stop and loop through the 32.3 host-decode source instead of being explained as unsupported; files a host cannot decode still get the 14.5 capability message."
+verify = "In supported hosts each admitted format plays, stops and loops in audition at its header length; an Ogg file on WebKit older than iOS 18.4 or macOS 15.4, and a genuinely unsupported file such as AAC, get the capability message; WAV/MIDI audition is unchanged and audition never alters the asset."
+covers = ["CAP-17"]
+after = [5, "32.3"]
+hitl = false
+risk = "low"
+references = ["ADR 0044 — docs/adr/0044-media-import-contracts-and-tool-licensing.md, Question 1", "Spec — docs/spec/engine/audio-media.md#audio-format-policy"]
+
+[[entry]]
 id = 13
 tracker_id = "#1754"
 type = "story"
