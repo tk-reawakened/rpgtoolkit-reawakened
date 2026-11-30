@@ -366,3 +366,16 @@ hitl = false
 risk = "high"
 references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/docs/1359-artwork-story-refinement/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-epic-13-end-to-end-acceptance-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md"]
 
+
+[[entry]]
+id = 31
+tracker_id = "#3719"
+type = "bug"
+title = "Linked status-effect save intermittently leaves stale bytes in VS Code browser test"
+description = "The linked status-effect editor browser test intermittently reads the original HP bytes after the form Save action instead of the edited signed value; base main passed while PR #3691 failed in unit (8), and the test path is unchanged by that PR."
+verify = "Repeated targeted runs establish whether the failure is a real linked-editor save defect or a test-host race; preserve byte-exact save/reopen assertions and record either the fix or evidence that no change is needed."
+covers = ["CAP-16"]
+after = [10]
+hitl = false
+risk = "medium"
+references = ["Bug details and base/PR CI evidence: https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3719", "Related but distinct native Save All/Close issues: #3385 and #3477"]
