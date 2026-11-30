@@ -1027,7 +1027,17 @@ so waits and loops land on the same tick on every device. Technically:
      only the final page's spans and cannot be less than the preceding
      completed audio-page granule (or zero when no earlier audio page completed
      a packet). The playable frame count is final granule minus that offset and
-     pre-skip.
+     Code 2 packets contain two frames: after the TOC, require the first-frame
+     length field (one byte for values 0–251, or two bytes for values 252–1275
+     encoded as the first byte plus four times the second). Its decoded length
+     must fit within the packet bytes remaining for both frames; zero-length
+     frames are permitted. Do not inspect compressed frame contents; this
+     framing rule follows [RFC 6716 §§3.2.1, 3.2.4](https://www.rfc-editor.org/rfc/rfc6716#section-3.2.4).
+     On a Vorbis stream whose first audio packet completed on an earlier page
+     than packet 2, reconcile that earlier page's granule with the signed
+     origin derived at packet 2: it must equal the origin when nonnegative,
+     or zero when the origin is negative. The latter permits initial overlap
+     trimming but does not permit an unrelated earlier granule.
    * Vorbis: derive spans from setup mode flags and identification block sizes.
      The first audio packet contributes zero; each later packet contributes
      `(previous block size + current block size) / 4`. At the page completing
@@ -1139,6 +1149,8 @@ so waits and loops land on the same tick on every device. Technically:
      `floor(72 * bitsPerSecond / rate) + padding` for MPEG-2/2.5. Bitrate
      and padding may change across ordinary frames; version, rate and channel
      count may not.
+     Reserved emphasis value `2` is invalid; values `0`, `1` and `3` are
+     accepted without interpreting their audio effect.
      The Xing/Info marker is at frame offset 4 plus side-information length
      (17 mono / 32 stereo bytes in MPEG-1; 9 mono / 17 stereo in MPEG-2/2.5);
      do not add the CRC length when locating it. Its big-endian flags announce
