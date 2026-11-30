@@ -1021,17 +1021,24 @@ so waits and loops land on the same tick on every device. Technically:
      without subtracting pre-skip. A non-EOS first audio page whose granule is
      smaller than those spans is invalid. If the first audio page is also EOS
      and its granule is smaller than those spans, use offset zero only when
-     the granule is at least pre-skip; otherwise reject it. The playable frame
-     count is final granule minus that offset and pre-skip.
+     the granule is at least pre-skip; otherwise reject it. On each later
+     non-EOS audio page, the granule equals the preceding completed audio-page
+     granule plus the spans completed on this page. An EOS granule may trim
+     only the final page's spans and cannot be less than the preceding
+     completed audio-page granule (or zero when no earlier audio page completed
+     a packet). The playable frame count is final granule minus that offset and
+     pre-skip.
    * Vorbis: derive spans from setup mode flags and identification block sizes.
      The first audio packet contributes zero; each later packet contributes
      `(previous block size + current block size) / 4`. At the page completing
      packet 2, derive the initial PCM position by subtracting cumulative spans
      of completed audio packets from that page's granule. A nonzero initial
      position requires packet 3 to start on a later page. A negative position
-     may be clamped to zero only if its magnitude does not exceed the overlap-
-     add span of packets 1 and 2 and packet 3 starts on a later page, as
-     required by [Vorbis I Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-132000A.2).
+     on a non-EOS anchor page may be clamped to zero only if its magnitude does
+     not exceed the overlap-add span of packets 1 and 2 and packet 3 starts on a
+     later page. If that anchor page is EOS, its nonpositive position is end
+     trim, not leading trim; clamp it to zero without the packet-3-page rule.
+     These rules follow [Vorbis I Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-132000A.2).
      Otherwise reject it. Reject streams with no unambiguous anchor.
    * Ogg granules: The final complete page supplies the signed 64-bit
      little-endian granule at byte 6; `-1` on an intermediate page denotes no
@@ -1053,20 +1060,25 @@ so waits and loops land on the same tick on every device. Technically:
      (each 6–13, short no larger than long), and framing bit at byte 29.
      Parse the setup grammar to retain mode block-size flags; ordered codebook
      length groups may contain zero entries, and codebook references must be
-     within the declared codebook table. Each audio packet's mode selects its
-     block size. The first packet contributes zero samples; every later
-     packet contributes `(previous block size + current block size) / 4`.
-     Derive the initial position on the first audio page completing packet 2;
-     reject streams without an unambiguous anchor.
+     within the declared codebook table. Floor-1's explicit X coordinates,
+     together with implicit endpoints 0 and `2^rangebits`, are unique and
+     limited to 65 total. In mapping type 0, consume and ignore the 8-bit time
+     configuration placeholder. Each audio packet's mode selects its block
+     size. The first packet contributes zero; every later packet contributes
+     `(previous block size + current block size) / 4`. Derive the initial
+     position on the first audio page completing packet 2; reject streams
+     without an unambiguous anchor.
    * Native FLAC ([RFC 9639 §§8, 9.1.4](https://www.rfc-editor.org/rfc/rfc9639#section-9.1.4)):
      `fLaC` is followed by a type-0, 34-byte STREAMINFO metadata block. Its
      bytes 10–17 pack rate (20 bits), channels minus one (3), bit depth minus
      one (5), and total samples (36), in big-endian bit order. A first
      audio-frame header uses sample-size code 3 only as a reserved value;
-     code 7 means 32 bits per sample. Use metadata block sizes, not audio
-     data, to bound the metadata chain. A file must contain a valid first
-     audio-frame header after the metadata chain; arbitrary trailing bytes do
-     not prove that audio is present.
+     code 7 means 32 bits per sample. Block-size codes 6 and 7 store the
+     uncommon size minus one; reject code 7 with stored value 65535. Reject an
+     explicit uncommon sample rate of zero for an audio frame. Use metadata
+     block sizes, not audio data, to bound the metadata chain. A file must
+     contain a valid first audio-frame header after the metadata chain;
+     arbitrary trailing bytes do not prove that audio is present.
    * Layer III: the frame header supplies MPEG version, rate and bitrate
      indices, padding, CRC presence and channel mode. An ID3v2 tag starts with
      `ID3` and has a 10-byte header, a 4-byte syncsafe body size (high bit of
@@ -1084,12 +1096,14 @@ so waits and loops land on the same tick on every device. Technically:
      do not add the CRC length when locating it. Its big-endian flags announce
      fields in order: 4-byte frame count, 4-byte byte count, 100-byte seek
      table and 4-byte quality. Each advertised field must fit within the
-     metadata frame. A following LAME record must also fit in that frame;
-     bytes 21–23 from its marker pack two 12-bit sample counts, first encoder
-     delay and then end padding. When present, subtract both from the playable
-     frame count. When a Xing frame count is present it must equal the number
-     of physical MPEG frames minus the leading Xing/Info metadata frame; that
-     metadata frame contributes no playable samples.
+     metadata frame. The following 36-byte encoder information record is
+     recognized only when its first four bytes are `LAME`, `Lavf` or `Lavc`;
+     the full record must fit in the metadata frame before its delay/padding
+     fields are used. Bytes 21–23 from its marker pack two 12-bit sample
+     counts, first encoder delay and then end padding. When present, subtract
+     both from the playable frame count. When a Xing frame count is present it
+     must equal the number of physical MPEG frames minus the leading Xing/Info
+     metadata frame; that metadata frame contributes no playable samples.
    A tick length outside the exact integer range of `AudioInfo` is a
    `FormatError`.
 3. **Playback in the runner.** A host-decode `AudioSource` decodes the original
