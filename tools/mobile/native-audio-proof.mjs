@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { installWasmProvenance } from "@tk-reawakened/runner-web/testing";
 
@@ -5,7 +7,128 @@ const captureAppId = "com.tkreawakened.audiocapture";
 const approvedDecoderHash = readFileSync(new URL("../../packages/runner-web/test/approved-decoder-wasm.sha256", import.meta.url), "utf8").trim();
 const wasmMagic = [0x00, 0x61, 0x73, 0x6d];
 
-export async function installMobileWasmProvenance(page) {
+function installMobileAudioMessageProof() {
+  const proof = { sequence: 0, banks: [], midiLoads: [], plays: [] };
+  globalThis.__tkrMobileAudioProof = proof;
+  const nativeRegisterProcessor = globalThis.registerProcessor;
+  if (typeof nativeRegisterProcessor !== "function") throw new Error("AudioWorklet registerProcessor is unavailable");
+  globalThis.registerProcessor = (name, Processor) => {
+    if (name === "tkr-wasm-source-probe") {
+      class MobileAudioProofProbe extends Processor {
+        constructor() {
+          super();
+          const handler = this.port.onmessage;
+          this.port.onmessage = (event) => {
+            if (event.data === "__tkrMobileAudioProof") {
+              this.port.postMessage({
+                kind: "mobile-audio-proof",
+                banks: proof.banks,
+                midiLoads: proof.midiLoads,
+                plays: proof.plays,
+              });
+              return;
+            }
+            return handler?.call(this.port, event);
+          };
+        }
+      }
+      return nativeRegisterProcessor.call(globalThis, name, MobileAudioProofProbe);
+    }
+    if (name !== "tkr-pcm-processor") return nativeRegisterProcessor.call(globalThis, name, Processor);
+    class MobileAudioProofProcessor extends Processor {
+      constructor() {
+        super();
+        const handler = this.port.onmessage;
+        this.port.onmessage = (event) => {
+          const envelope = event.data;
+          const message = envelope?.kind === "message" ? envelope.message : null;
+          if (message?.kind === "setBank" && message.bankBytes !== null) {
+            const source = message.bankBytes;
+            const bytes = source instanceof ArrayBuffer
+              ? new Uint8Array(source)
+              : ArrayBuffer.isView(source)
+                ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength)
+                : null;
+            proof.banks.push({
+              order: ++proof.sequence,
+              bankId: message.bank?.id ?? null,
+              bankSha: message.bankSha ?? null,
+              bytes: bytes?.slice() ?? null,
+              requestedAtEpochMs: Date.now(),
+              acceptedOrder: null,
+              acceptedAtEpochMs: null,
+            });
+          } else if (message?.kind === "load" && message.data instanceof Uint8Array
+            && message.data.length >= 4 && message.data[0] === 0x4d && message.data[1] === 0x54
+            && message.data[2] === 0x68 && message.data[3] === 0x64) {
+            proof.midiLoads.push({
+              order: ++proof.sequence,
+              asset: message.asset,
+              voice: message.voice,
+              track: message.track,
+              bytes: message.data.slice(),
+              loadedAtEpochMs: Date.now(),
+              readyOrder: null,
+              readyAtEpochMs: null,
+            });
+          } else if (message?.kind === "play") {
+            proof.plays.push({
+              order: ++proof.sequence,
+              voice: message.voice,
+              cue: message.cue,
+              playedAtEpochMs: Date.now(),
+            });
+          }
+          return handler?.call(this.port, event);
+        };
+        const postMessage = this.port.postMessage.bind(this.port);
+        this.port.postMessage = (message, ...transfer) => {
+          if (message?.kind === "bank.accepted") {
+            const bankId = message.bank?.id ?? null;
+            const pending = [...proof.banks].reverse().find((bank) => bank.bankId === bankId && bank.acceptedOrder === null);
+            if (pending !== undefined) {
+              pending.acceptedOrder = ++proof.sequence;
+              pending.acceptedAtEpochMs = Date.now();
+            }
+          } else if (message?.kind === "ready") {
+            const load = [...proof.midiLoads].reverse().find((midi) => midi.voice === message.voice && midi.readyOrder === null);
+            if (load !== undefined) {
+              load.readyOrder = ++proof.sequence;
+              load.readyAtEpochMs = Date.now();
+            }
+          }
+          return postMessage(message, ...transfer);
+        };
+      }
+    }
+    return nativeRegisterProcessor.call(globalThis, name, MobileAudioProofProcessor);
+  };
+}
+
+function mobileWorkletFromApk(apkPath) {
+  const member = "assets/public/apps/mobile/audio-worklet.js";
+  const members = execFileSync("unzip", ["-Z1", apkPath], { encoding: "utf8" })
+    .split(/\r?\n/)
+    .filter((path) => path === member);
+  if (members.length !== 1) throw new Error(`expected exactly one ${member} in installed player APK, found ${members.length}`);
+  const bytes = execFileSync("unzip", ["-p", apkPath, member], { maxBuffer: 16 * 1024 * 1024 });
+  if (bytes.length === 0) throw new Error(`installed player APK contains an empty ${member}`);
+  const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  return {
+    member,
+    source,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  };
+}
+
+export async function installMobileWasmProvenance(page, {
+  apkPath,
+  apkSha256,
+  expectedBankSha256,
+  expectedMidiSha256,
+  expectedMidiAsset,
+}) {
+  const workletAsset = mobileWorkletFromApk(apkPath);
   let workletResponses = 0;
   const rawWasmResponses = [];
   const responseReadFailures = [];
@@ -23,11 +146,9 @@ export async function installMobileWasmProvenance(page) {
     };
   });
   await page.route("**/apps/mobile/audio-worklet.js", async (route) => {
-    const response = await route.fetch();
-    if (!response.ok()) throw new Error(`mobile AudioWorklet response failed: ${response.status()} ${response.url()}`);
     workletResponses += 1;
-    const instrumented = `(${installWasmProvenance.toString()})("worklet");\n${await response.text()}`;
-    await route.fulfill({ response, body: instrumented });
+    const instrumented = `(${installWasmProvenance.toString()})("worklet");\n(${installMobileAudioMessageProof.toString()})();\n${workletAsset.source}`;
+    await route.fulfill({ status: 200, contentType: "text/javascript; charset=utf-8", body: instrumented });
   });
   const onResponse = (response) => {
     scans.push((async () => {
@@ -50,7 +171,7 @@ export async function installMobileWasmProvenance(page) {
       if (workletResponses !== 1) throw new Error(`expected one instrumented mobile AudioWorklet response, observed ${workletResponses}`);
       if (responseReadFailures.length > 0) throw new Error(`runtime response scan failed closed: ${JSON.stringify(responseReadFailures)}`);
       if (rawWasmResponses.length > 0) throw new Error(`runtime Wasm download response detected: ${JSON.stringify(rawWasmResponses)}`);
-      const evidence = await page.evaluate(async ({ expectedHash }) => {
+      const evidence = await page.evaluate(async ({ expectedHash, expectedBankSha256, expectedMidiSha256, expectedMidiAsset, apkSha256, workletMember, workletSha256 }) => {
         const provenance = window.__tkrWasmProvenance;
         if (provenance === undefined) throw new Error("page Wasm provenance hook did not install");
         await provenance.flush();
@@ -92,8 +213,55 @@ export async function installMobileWasmProvenance(page) {
           };
           probe.port.postMessage("sources");
         }).finally(() => clearTimeout(timer));
+        const audioMessages = await new Promise((resolve, reject) => {
+          timer = setTimeout(() => reject(new Error("mobile worklet audio-message proof timed out")), 10_000);
+          probe.port.onmessage = ({ data }) => {
+            if (data?.kind === "mobile-audio-proof") resolve(data);
+          };
+          probe.port.postMessage("__tkrMobileAudioProof");
+        }).finally(() => clearTimeout(timer));
         probe.disconnect();
         mute.disconnect();
+        const hashBytes = async (value) => {
+          const bytes = value instanceof Uint8Array ? value : null;
+          if (bytes === null) return null;
+          const digest = await crypto.subtle.digest("SHA-256", bytes);
+          return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+        };
+        const banks = await Promise.all(audioMessages.banks.map(async (bank) => ({
+          bankId: bank.bankId,
+          bankSha: bank.bankSha,
+          bytesSha256: await hashBytes(bank.bytes),
+          acceptedOrder: bank.acceptedOrder,
+          requestedAtEpochMs: bank.requestedAtEpochMs,
+          acceptedAtEpochMs: bank.acceptedAtEpochMs,
+        })));
+        const midiLoads = await Promise.all(audioMessages.midiLoads.map(async (load) => ({
+          asset: load.asset,
+          voice: load.voice,
+          track: load.track,
+          sha256: await hashBytes(load.bytes),
+          order: load.order,
+          readyOrder: load.readyOrder,
+          readyAtEpochMs: load.readyAtEpochMs,
+        })));
+        const acceptedBanks = banks.filter((bank) => bank.bankSha === expectedBankSha256
+          && bank.bytesSha256 === expectedBankSha256 && Number.isSafeInteger(bank.acceptedOrder));
+        if (acceptedBanks.length !== 1) {
+          throw new Error(`worklet did not accept exactly one bank matching the SF3 fixture digest: ${JSON.stringify(banks)}`);
+        }
+        const matchingMidi = midiLoads.filter((load) => load.asset === expectedMidiAsset
+          && load.sha256 === expectedMidiSha256 && Number.isSafeInteger(load.readyOrder));
+        const playableCue = matchingMidi.flatMap((load) => audioMessages.plays
+          .filter((play) => play.voice === load.voice && play.order > load.readyOrder)
+          .map((play) => ({ load, play })))[0];
+        if (playableCue === undefined) {
+          throw new Error(`worklet did not load, ready and play the expected MIDI cue ${expectedMidiAsset}: ${JSON.stringify({ midiLoads, plays: audioMessages.plays })}`);
+        }
+        const acceptedBank = acceptedBanks[0];
+        if (acceptedBank.acceptedOrder >= playableCue.load.order) {
+          throw new Error(`SF3 bank was not accepted before the fixture MIDI cue loaded: ${JSON.stringify({ acceptedBank, cue: playableCue })}`);
+        }
         const runtimePageUses = provenance.uses.filter((use) => !use.negativeControl);
         const unknownPageUses = runtimePageUses.filter((use) => use.unknownBytes || use.sha256 === null);
         if (unknownPageUses.length > 0) throw new Error(`unknown page Wasm source failed closed: ${JSON.stringify(unknownPageUses)}`);
@@ -113,11 +281,42 @@ export async function installMobileWasmProvenance(page) {
           expectedDecoderSha256: expectedHash,
           workletUrl: expectedWorkletUrl,
           workletLoads,
+          workletAsset: {
+            apkSha256,
+            member: workletMember,
+            sha256: workletSha256,
+          },
           pageRuntimeUses,
           workletRuntimeUses: workletUses,
+          cuePlayback: {
+            midiAsset: playableCue.load.asset,
+            midiSha256: playableCue.load.sha256,
+            voice: playableCue.load.voice,
+            track: playableCue.load.track,
+            bankId: acceptedBank.bankId,
+            bankSha256: acceptedBank.bankSha,
+            bankBytesSha256: acceptedBank.bytesSha256,
+            bankAcceptedOrder: acceptedBank.acceptedOrder,
+            midiLoadOrder: playableCue.load.order,
+            workletReadyOrder: playableCue.load.readyOrder,
+            playOrder: playableCue.play.order,
+            playedAtEpochMs: playableCue.play.playedAtEpochMs,
+          },
         };
-      }, { expectedHash: approvedDecoderHash });
-      return { ...evidence, rawWasmResponses, responseReadFailures };
+      }, {
+        expectedHash: approvedDecoderHash,
+        expectedBankSha256,
+        expectedMidiSha256,
+        expectedMidiAsset,
+        apkSha256,
+        workletMember: workletAsset.member,
+        workletSha256: workletAsset.sha256,
+      });
+      return {
+        ...evidence,
+        rawWasmResponses,
+        responseReadFailures,
+      };
     },
     dispose() {
       context.off("response", onResponse);

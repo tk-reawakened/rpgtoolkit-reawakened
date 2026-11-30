@@ -534,8 +534,14 @@ async function main() {
       if (process.env.CI === "true") throw new Error("CI mobile proof requires MOBILE_AUDIO_CAPTURE_APK for native output capture");
       proof.nativeAudio = { status: "not-run", reason: "MOBILE_AUDIO_CAPTURE_APK was not provided" };
     } else {
-      if (!existsSync(captureApkPath)) throw new Error(`native audio capture APK is missing: ${captureApkPath}`);
-      const wasmProof = await installMobileWasmProvenance(page);
+      if (proof.sf3Fixture === null) throw new Error("native SF3 playback proof requires generated fixture metadata");
+      const wasmProof = await installMobileWasmProvenance(page, {
+        apkPath: apk,
+        apkSha256: proof.apkSha256,
+        expectedBankSha256: proof.sf3Fixture.soundFont.sha256,
+        expectedMidiSha256: proof.sf3Fixture.midi.sha256,
+        expectedMidiAsset: proof.sf3Fixture.midi.file,
+      });
       try {
         proof.nativeAudio = await runAndroidAudioCapture({
           adb,
@@ -551,6 +557,16 @@ async function main() {
           throw new Error(`decoder provenance and native output capture came from different WebView sessions: ${JSON.stringify({
             provenance: proof.wasmProvenance.session,
             capture: proof.nativeAudio.sameSession.after,
+          })}`);
+        }
+        const cueAt = proof.wasmProvenance.cuePlayback.playedAtEpochMs;
+        const captureStart = proof.nativeAudio.capture.startedAtEpochMs;
+        const captureEnd = captureStart + proof.nativeAudio.capture.durationMs;
+        if (!Number.isFinite(cueAt) || cueAt < captureStart || cueAt > captureEnd) {
+          throw new Error(`native output capture did not overlap the exact SF3 fixture MIDI cue: ${JSON.stringify({
+            cueAt,
+            captureStart,
+            captureEnd,
           })}`);
         }
       } finally {
