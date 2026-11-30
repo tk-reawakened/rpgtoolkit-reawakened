@@ -1047,8 +1047,11 @@ so waits and loops land on the same tick on every device. Technically:
      and Vorbis header pages ([Vorbis I Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-132000A.2)).
      Reject other header-page positions. Every page completing audio packets
      must have a nonnegative granule no smaller than the preceding completed
-     audio-page granule (or zero when there is none). Codec-specific rules may
-     constrain it further. Do not substitute an earlier granule for a missing
+     audio-page granule (or zero when there is none). For Vorbis, after its
+     first sample-position anchor, a non-EOS audio page's granule must equal
+     the anchored cumulative PCM end; only the final EOS page may trim within
+     its final packet span. Do not substitute an earlier granule for a missing
+     or incomplete final one.
    * Opus ([RFC 7845 §§3–5](https://www.rfc-editor.org/rfc/rfc7845#section-3)):
      after the eight-byte magic, byte 8 is the version, byte 9 the channel
      count and bytes 10–11 the little-endian pre-skip. Mapping family 0 uses
@@ -1091,9 +1094,10 @@ so waits and loops land on the same tick on every device. Technically:
      Block-size codes 6 and 7 store the uncommon size minus one; reject code 7
      with stored value 65535. Reject an explicit uncommon sample rate of zero
      for an audio frame. Use metadata block sizes, not audio data, to bound the
-     metadata chain. A file must contain a valid first audio-frame header after
-     the metadata chain; arbitrary trailing bytes do not prove that audio is
-     present.
+     metadata chain. A file must contain a valid first audio-frame header with
+     at least one byte after its header CRC-8; this header-only reader does not
+     decode subframes or validate frame CRC-16. Arbitrary trailing bytes do not
+     prove that audio is present.
    * Layer III: the frame header supplies MPEG version, rate and bitrate
      indices, padding, CRC presence and channel mode. An ID3v2 tag starts with
      `ID3` and has a 10-byte header, a 4-byte syncsafe body size (high bit of
@@ -1122,10 +1126,13 @@ so waits and loops land on the same tick on every device. Technically:
      A Fraunhofer VBRI header, when present, begins at frame offset 36 (four
      bytes after the MPEG header plus 32 bytes). Recognize it only with the
      `VBRI` marker, version 1, a complete fixed 26-byte header, and at least
-     one nonzero declared byte or frame count. Exclude that information frame,
-     but derive duration from the physical frame walk rather than trusting
-     either count or the seek table. The bounded VBRI layout follows
-     [FFmpeg's MP3 demuxer](https://ffmpeg.org/doxygen/5.1/mp3dec_8c_source.html#l299).
+     one nonzero declared byte or frame count. Its entry width cannot exceed
+     four bytes; a nonempty table requires a width of 1–4 bytes and must fit
+     wholly within the first MPEG frame. Exclude that information frame, but
+     derive duration from the physical frame walk rather than trusting either
+     count or the seek table. The bounded table layout follows [this VBRI
+     header description](https://teslabs.com/openplayer/docs/docs/specs/mp3_structure2.pdf)
+     and [FFmpeg's MP3 demuxer](https://ffmpeg.org/doxygen/5.1/mp3dec_8c_source.html#l299).
    A tick length outside the exact integer range of `AudioInfo` is a
    `FormatError`.
 3. **Playback in the runner.** A host-decode `AudioSource` decodes the original
