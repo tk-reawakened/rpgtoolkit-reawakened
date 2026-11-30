@@ -65,13 +65,12 @@ pluginData:
 
 interface Host {
   readBacking(path: string): Promise<Uint8Array>;
+  writeBacking(path: string, bytes: Uint8Array): Promise<void>;
   withBackingWriteRefused(path: string, check: () => Promise<void>): Promise<void>;
   restart(page: Page): Promise<Page>;
-  pauseNativeRestoreRead(path: string): Promise<void>;
-  resumeRead(): void;
 }
 
-/** Prove the shipped VS Code host owns source edits, saves, refused writes and saved checkpoint-group restore. */
+/** Prove the shipped VS Code host owns source edits, conflicts, saves, refused writes and saved revision restore. */
 export async function runVscodeNativeArtworkSourceProof(
   initialPage: Page,
   expect: Expect,
@@ -96,10 +95,7 @@ export async function runVscodeNativeArtworkSourceProof(
     if (found === undefined) throw new Error("The native artwork source view did not open");
     return found;
   };
-  const layerName = async (): Promise<ReturnType<Frame["getByLabel"]>> => {
-    const current = await editor();
-    return current.getByRole("group", { name: "Ink (ink)" }).getByLabel("Name");
-  };
+  const layerName = async () => (await editor()).getByRole("region", { name: "Artwork layers" }).getByLabel("Name");
   const command = async (title: string): Promise<void> => {
     await page.keyboard.press("ControlOrMeta+Shift+P");
     const widget = page.locator(".quick-input-widget");
@@ -111,8 +107,9 @@ export async function runVscodeNativeArtworkSourceProof(
   };
   const applyLayerName = async (value: string): Promise<void> => {
     const current = await editor();
-    await current.getByRole("group", { name: "Ink (ink)" }).getByLabel("Name").fill(value);
-    await current.getByRole("group", { name: "Ink (ink)" }).getByLabel("Name").locator("xpath=..").getByRole("button", { name: "Apply" }).click();
+    const layers = current.getByRole("region", { name: "Artwork layers" });
+    await layers.getByLabel("Name").fill(value);
+    await layers.getByLabel("Name").locator("xpath=..").getByRole("button", { name: "Apply" }).click();
     await expect(await layerName()).toHaveValue(value);
   };
   const save = async (): Promise<void> => {
@@ -162,7 +159,25 @@ export async function runVscodeNativeArtworkSourceProof(
     expect(savedText).toContain(retained);
   }
   await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
-  // Restore a previously saved source revision through the host's existing checkpoint-group path.
+
+  // The generic BinaryDocument route detects a changed file at save time in this host, which does not claim live file watching.
+  const diskVersion = (name: string): Uint8Array => new TextEncoder().encode(new TextDecoder().decode(refusedValue).replace('"Refused Ink"', `"${name}"`));
+  await applyLayerName("Local Ink");
+  const external = diskVersion("External Ink");
+  await host.writeBacking(path, external);
+  await save();
+  const conflict = (await editor()).getByRole("alert");
+  await expect(conflict).toBeVisible({ timeout: 30_000 });
+  await expect(conflict).toContainText("Nothing was saved");
+  await expect(await layerName()).toHaveValue("Local Ink");
+  await expect.poll(() => host.readBacking(path)).toEqual(external);
+  await conflict.getByRole("button", { name: "Keep my version" }).click();
+  await expect(conflict).toBeHidden();
+  const keptLocal = diskVersion("Local Ink");
+  await save();
+  await expect.poll(() => host.readBacking(path)).toEqual(keptLocal);
+
+  // The first real save created a manual history entry whose exact source bytes can be restored.
   await page.keyboard.press("ControlOrMeta+Shift+P");
   const commandWidget = page.locator(".quick-input-widget");
   const commandInput = commandWidget.locator("input:visible");
@@ -173,21 +188,16 @@ export async function runVscodeNativeArtworkSourceProof(
   await historyCommand.click();
   const historyPicker = page.locator(".quick-input-widget");
   await expect(historyPicker.getByRole("textbox", { name: "Restore a saved version or recovery group" })).toBeVisible();
-  const savedRevision = historyPicker.getByRole("option").filter({ hasText: "Saved artwork source" });
+  const savedDigest = createHash("sha256").update(expectedSaved).digest("hex").slice(0, 12);
+  const savedRevision = historyPicker.getByRole("option").filter({ hasText: "saved" }).filter({ hasText: savedDigest });
   await expect(savedRevision).toHaveCount(1);
-  const nativeRestoreRead = host.pauseNativeRestoreRead(`/${path}`);
-  try {
-    await savedRevision.click();
-    await nativeRestoreRead;
-  } finally {
-    host.resumeRead();
-  }
-  const restoreReport = page.getByRole("dialog", { name: /Info: (?:Recovery group restored|Nothing was restored)/ });
+  await savedRevision.click();
+  const restoreReport = page.getByRole("dialog", { name: /Info: Restored/ });
   await expect(restoreReport).toBeVisible({ timeout: 30_000 });
-  const restoreReportText = await restoreReport.innerText();
-  expect(restoreReportText).toContain("Recovery group restored");
+  await expect(restoreReport).toContainText(path);
   const restoredSource = new TextDecoder().decode(await host.readBacking(path));
-  if (restoredSource !== new TextDecoder().decode(expectedSaved)) throw new Error(`${restoreReportText} Current source: ${restoredSource}`);
+  if (restoredSource !== new TextDecoder().decode(expectedSaved)) throw new Error(`History restored unexpected source bytes: ${restoredSource}`);
   await expect(await layerName()).toHaveValue("Saved Ink");
   await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
 }
+

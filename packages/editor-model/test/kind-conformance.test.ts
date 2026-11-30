@@ -172,6 +172,13 @@ const CASES: readonly KindCase[] = [
     accepted: { type: "set-battle-background-text", field: "image", value: "arena.tbm" },
     rejected: { type: "set-battle-background-text", field: "music", value: "bad\u0000name.mid" },
   },
+  {
+    kind: "artwork-source",
+    path: "Art/roof.tkrart",
+    bytes: utf8Encode("contract: artwork-source\nversion: 1.0.0-pre.1\ncanvas: [1, 1]\nlayers: [{id: ink, name: Ink, visible: true, opacity: 255}]\nregions: [{id: pixel, name: Pixel}]\nframes: [{id: still, name: Still, durationMs: 100, cels: [], regions: [{region: pixel, rect: [0, 0, 1, 1]}], recipe: null, overrides: []}]\nretired: {layers: [], frames: [], regions: []}\n"),
+    accepted: { type: "set-artwork-source-property", path: ["layers", 0, "name"], value: "Renamed" },
+    rejected: { type: "set-artwork-source-property", path: ["layers", 0, "id"], value: "renamed" },
+  },
 ];
 
 async function open(entry: KindCase): Promise<{ readonly host: ReturnType<typeof createMemoryPlatformServices>; readonly doc: AnyDocument }> {

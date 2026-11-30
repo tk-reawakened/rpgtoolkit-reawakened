@@ -18,7 +18,7 @@
     "onCustomEditor:tkr.battleData",
     "onCustomEditor:tkr.font",
     "onCustomEditor:tkr.nativeClip",
-    "onCustomEditor:tkr.nativeArtworkSource",
+    "onCustomEditor:tkr.artworkSource",
     "onCustomEditor:tkr.nativeScene",
     "onCustomEditor:tkr.nativeGeometry",
     "onView:tkr.game",
@@ -355,7 +355,7 @@
         "priority": "default"
       },
       {
-        "viewType": "tkr.nativeArtworkSource",
+        "viewType": "tkr.artworkSource",
         "displayName": "RPG Toolkit Native Artwork Source",
         "selector": [
           {

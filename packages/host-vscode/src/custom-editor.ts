@@ -143,6 +143,7 @@ export const DOCUMENT_KINDS_BY_VIEW_TYPE = {
   "tkr.font": ["font"],
   "tkr.animation": ["animation"],
   "tkr.battleData": ["special-move", "status-effect", "battle-background"],
+  "tkr.artworkSource": ["artwork-source"],
 } as const;
 
 /** What a webview panel gives the provider. */

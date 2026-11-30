@@ -31,7 +31,7 @@ function edit(model: ArtworkSourceModel, command: ArtworkSourceCommand): Artwork
   return parsed.ok ? { text: result.text, artwork: parsed.artwork } : null;
 }
 const codec: DocumentCodec<ArtworkSourceModel, ArtworkSourceCommand, { readonly artwork: ArtworkSource }> = {
-  kind: "native-artwork-source",
+  kind: "artwork-source",
   read,
   write,
   readOnlyReason: () => null,

@@ -144,22 +144,6 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
     const payload = resolve(proofWorkspace, NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH);
     await mkdir(dirname(payload), { recursive: true });
     await writeFile(payload, NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
-    const savedRevision = Buffer.from(NATIVE_ARTWORK_SOURCE_FIXTURE.replace("name: Ink", 'name: "Saved Ink"'), "utf8");
-    const savedDigest = createHash("sha256").update(savedRevision).digest("hex");
-    const historyRoot = resolve(proofWorkspace, ".tkr-history");
-    await mkdir(resolve(historyRoot, "contents"), { recursive: true });
-    await mkdir(resolve(historyRoot, "groups"), { recursive: true });
-    await writeFile(resolve(historyRoot, "contents", savedDigest), savedRevision);
-    await writeFile(resolve(historyRoot, "groups", "artwork-source-proof.json"), JSON.stringify({
-      schema: 1,
-      id: "artwork-source-proof",
-      reason: "named",
-      time: "2026-11-30T00:00:00.000Z",
-      name: "Saved artwork source",
-      restores: null,
-      files: [{ path: NATIVE_ARTWORK_SOURCE_PROOF_PATH, before: savedDigest, after: savedDigest, status: "written", message: "Written" }],
-      uncovered: [],
-    }), "utf8");
   }
   let boardUpgradeAssets = [];
   if (visualEventsProof) {
@@ -636,8 +620,8 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
     } else if (nativeClipProof) {
       await proveNativeClip();
     } else if (nativeArtworkSourceProof) {
-      await runVscodeNativeArtworkSourceProof(page, expect, workbenchUrl, { readBacking, withBackingWriteRefused, restart, pauseNativeRestoreRead: persistentFs.pauseNativeRestoreRead, resumeRead: persistentFs.resumeRead }, new TextEncoder().encode(NATIVE_ARTWORK_SOURCE_FIXTURE));
-      console.log("VS Code native artwork source edit, undo, saved-source restart/reopen, refused-write retry, payload preservation and saved checkpoint-group restore proof passed");
+      await runVscodeNativeArtworkSourceProof(page, expect, workbenchUrl, { readBacking, writeBacking, withBackingWriteRefused, restart }, new TextEncoder().encode(NATIVE_ARTWORK_SOURCE_FIXTURE));
+      console.log("VS Code native artwork source edit, undo, saved-source restart/reopen, refused-write retry, real conflict resolution, payload preservation and save-created history restore proof passed");
     } else if (designProof) {
       await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
       await expect(page.locator(".monaco-workbench")).toBeVisible();

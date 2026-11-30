@@ -35,7 +35,7 @@ test("artwork source preserves records through edit, undo, redo, save and reopen
   const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
   ok(opened.ok);
   const document = opened.document;
-  equal(document.kind, "native-artwork-source");
+  equal(document.kind, "artwork-source");
   equal(document.getSnapshot().artwork.frames[0]?.id, "rest");
   equal(document.getSnapshot().artwork.layers[0]?.id, "shingles");
   const applied = document.apply({ type: "set-artwork-source-property", path: ["frames", 0, "name"], value: "Idle" });
