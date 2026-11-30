@@ -243,11 +243,15 @@ test("worklet URL uses the explicit host-owned path", () => {
 /** A fake node the worklet path can construct and inspect. */
 class FakeWorkletNode {
   static last: FakeWorkletNode | null = null;
+  static onPrepared: (() => void) | null = null;
   readonly port = {
     messages: [] as unknown[],
     onmessage: null as ((event: MessageEvent) => void) | null,
-    postMessage(message: unknown): void {
-      this.messages.push(message);
+    postMessage: (message: unknown): void => {
+      this.port.messages.push(message);
+      if (typeof message === "object" && message !== null && "kind" in message && message.kind === "prepared") {
+        FakeWorkletNode.onPrepared?.();
+      }
     },
     addEventListener(): void {},
     removeEventListener(): void {},
@@ -316,6 +320,51 @@ test("connectSinkToGraph loads the worklet and forwards setBank with the resolve
   }
 });
 
+test("host-prepared PCM stays pending until the worklet reports ready", async () => {
+  const original = (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode;
+  const originalPrepared = FakeWorkletNode.onPrepared;
+  (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode = FakeWorkletNode;
+  const preparedSent = Promise.withResolvers<void>();
+  try {
+    const events: SinkEvent[] = [];
+    const mirror = sink({ onEvent: (event) => events.push(event) });
+    const graph = await connectSinkToGraph(fakeContext(), mirror, {
+      hostAudio: {
+        isCandidate: () => true,
+        decode: async () => ({
+          prepared: {
+            kind: "pcm" as const,
+            channels: 1,
+            outputRateHz: 8_000,
+            samples: Float32Array.of(0.5, -0.5),
+            sourceRate: 8_000,
+            sourceFrames: 2,
+          },
+          lengthTicks: 15,
+        }),
+      },
+    });
+    const node = FakeWorkletNode.last;
+    ok(node !== null && node.port.onmessage !== null);
+    const onmessage = node.port.onmessage;
+    FakeWorkletNode.onPrepared = () => preparedSent.resolve();
+    graph.send({ kind: "load", voice: 4, track: "music", asset: "media/host.opus" as AssetKey, data: new Uint8Array([1]) });
+    await preparedSent.promise;
+    const prepared = node.port.messages.at(-1);
+    ok(typeof prepared === "object" && prepared !== null && "kind" in prepared);
+    equal(prepared.kind, "prepared");
+    ok("message" in prepared && typeof prepared.message === "object" && prepared.message !== null && "kind" in prepared.message);
+    equal(prepared.message.kind, "load");
+    deepEqual(events, []);
+    onmessage({ data: { kind: "ready", voice: 4, lengthTicks: 15 } } as MessageEvent);
+    deepEqual(events, [{ kind: "ready", voice: 4, lengthTicks: 15 }]);
+    graph.disconnect();
+  } finally {
+    FakeWorkletNode.onPrepared = originalPrepared;
+    if (original === undefined) delete (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode;
+    else (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode = original;
+  }
+});
 test("worklet decoder failures reach the host diagnostic callback", async () => {
   const original = (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode;
   (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode = FakeWorkletNode;

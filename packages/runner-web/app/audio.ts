@@ -293,6 +293,7 @@ void (async () => {
       let active = false;
       let peak = 0;
       for (const measurement of measurements) {
+        if (measurement.time < 0.04) continue; // Ignore the analyser's pre-play window from the preceding voice.
         peak = Math.max(peak, measurement.rms);
         const nextActive = measurement.rms > 0.03;
         if (nextActive && !active) onsets.push(measurement.time);

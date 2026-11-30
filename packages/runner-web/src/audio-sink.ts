@@ -582,8 +582,12 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
       const adapter = options.hostAudio;
       if (message.kind === "load" && adapter?.isCandidate(message.data, message.asset)) {
         sendHostLoad(context, sink, adapter, message, pendingLoads, (load, result) => {
+          pendingLoads.delete(load.voice);
           sink.loadPrepared(load, result.prepared, result.lengthTicks);
-        }, (load) => sink.handle(load));
+        }, (load) => {
+          pendingLoads.delete(load.voice);
+          sink.handle(load);
+        });
         return;
       }
       if (message.kind === "stop") pendingLoads.delete(message.voice);
@@ -613,9 +617,12 @@ function sendHostLoad(
   try {
     void adapter.decode(context, message.data, message.asset).then((result) => {
       if (pendingLoads.get(message.voice) !== message) return;
-      pendingLoads.delete(message.voice);
-      if (result === null) onFallback(message);
-      else onPrepared(message, result);
+      if (result === null) {
+        pendingLoads.delete(message.voice);
+        onFallback(message);
+      } else {
+        onPrepared(message, result);
+      }
     }, failed);
   } catch (error) {
     failed(error);
