@@ -1070,6 +1070,12 @@ so waits and loops land on the same tick on every device. Technically:
      stream, and map entries `0` or `0, 1`). Other families are unsupported.
      Bytes 12–15 are the encoder's input rate, not the granule clock. Derive
      packet sample spans from TOC configuration and frame-count fields.
+     For code 2, which carries two frames of different sizes, require the
+     first-frame length field after the TOC (one byte for values 0–251; values
+     252–255 require a second byte and encode `first + 4 * second`). Reject a
+     truncated field or a first-frame length larger than the packet bytes
+     remaining for both frames; zero-length frames are valid. Do not inspect
+     frame payloads. This follows [RFC 6716 §§3.2.1, 3.2.4](https://www.rfc-editor.org/rfc/rfc6716#section-3.2.4).
      The `OpusTags` vendor and comment count fields, and each comment length,
      are unsigned 32-bit little-endian values. Reject missing fields or any
      declared string/comment list that exceeds the packet; skip vendor/comment
