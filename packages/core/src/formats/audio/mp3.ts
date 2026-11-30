@@ -14,18 +14,27 @@ function u32be(bytes: Uint8Array, at: number): number {
   return (bytes[at] ?? 0) * 0x1000000 + ((bytes[at + 1] ?? 0) << 16) + ((bytes[at + 2] ?? 0) << 8) + (bytes[at + 3] ?? 0);
 }
 function u16be(bytes: Uint8Array, at: number): number { return ((bytes[at] ?? 0) << 8) | (bytes[at + 1] ?? 0); }
-function frame(bytes: Uint8Array, at: number): Frame | null {
+function frame(bytes: Uint8Array, at: number, target?: Frame): boolean {
   const a=bytes[at]??0, b=bytes[at+1]??0, c=bytes[at+2]??0, d=bytes[at+3]??0;
-  if (a !== 0xff || (b & 0xe0) !== 0xe0 || ((b >> 1) & 3) !== 1) return null;
+  if (a !== 0xff || (b & 0xe0) !== 0xe0 || ((b >> 1) & 3) !== 1) return false;
   const versionBits=(b>>3)&3, version=versionBits===3?1:versionBits===2?2:versionBits===0?25:0;
   const rateIndex=(c>>2)&3, bitrateIndex=(c>>4)&15;
-  if (!version || rateIndex===3 || bitrateIndex===0 || bitrateIndex===15) return null;
+  if (!version || rateIndex===3 || bitrateIndex===0 || bitrateIndex===15) return false;
   const rate=RATES[version]?.[rateIndex]??0, bitrate=(BITRATES[version]?.[bitrateIndex]??0)*1000;
-  if (!rate || !bitrate) return null;
-  const padding=(c>>1)&1, channels=((d>>6)&3)===3?1:2;
-  return {version:version as 1|2|25,rate,channels,bytes:Math.floor((version===1?144:72)*bitrate/rate)+padding,samples:version===1?1152:576,side:version===1?(channels===1?17:32):(channels===1?9:17),crc:(b&1)===0?2:0};
+  if (!rate || !bitrate) return false;
+  if (target !== undefined) {
+    const padding=(c>>1)&1, channels=((d>>6)&3)===3?1:2;
+    target.version=version as 1|2|25;
+    target.rate=rate;
+    target.channels=channels;
+    target.bytes=Math.floor((version===1?144:72)*bitrate/rate)+padding;
+    target.samples=version===1?1152:576;
+    target.side=version===1?(channels===1?17:32):(channels===1?9:17);
+    target.crc=(b&1)===0?2:0;
+  }
+  return true;
 }
-export function detectMp3(header: Uint8Array): boolean { return ascii(header,0,"ID3") || frame(header,0)!==null; }
+export function detectMp3(header: Uint8Array): boolean { return ascii(header,0,"ID3") || frame(header,0); }
 export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
   let start=0;
   if (ascii(bytes,0,"ID3")) {
@@ -51,39 +60,39 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
     )) return audioError(footerOffset, "invalid ID3v2.4 footer");
   }
   let end=bytes.length, offset=start, first:Frame|null=null, count=0, xingFrame=false, vbriFrame=false, xingCount:number|null=null, trimDelay=0,trimPadding=0;
+  const scratch: Frame = {version:1,rate:0,channels:0,bytes:0,samples:0,side:0,crc:0};
   while(offset+4<=end){
-    const h=frame(bytes,offset);
-    if(!h){if(offset+128===end&&ascii(bytes,offset,"TAG")){end=offset;break;}if(offset===start)return audioError(offset,"expected an MPEG Layer III frame");return audioError(offset,"invalid MPEG Layer III frame sequence");}
-    if(first&&(h.version!==first.version||h.rate!==first.rate||h.channels!==first.channels)) return audioError(offset,"MPEG version, sample rate and channels must stay constant");
+    if(!frame(bytes,offset,scratch)){if(offset+128===end&&ascii(bytes,offset,"TAG")){end=offset;break;}if(offset===start)return audioError(offset,"expected an MPEG Layer III frame");return audioError(offset,"invalid MPEG Layer III frame sequence");}
+    if(first&&(scratch.version!==first.version||scratch.rate!==first.rate||scratch.channels!==first.channels)) return audioError(offset,"MPEG version, sample rate and channels must stay constant");
     if(!first){
-      first=h;
-      const xing=offset+4+h.side;
+      first={...scratch};
+      const xing=offset+4+scratch.side;
       if(ascii(bytes,xing,"Xing")||ascii(bytes,xing,"Info")){
         xingFrame=true;
-        if(xing+8>offset+h.bytes)return audioError(xing,"truncated Xing/Info header");
+        if(xing+8>offset+scratch.bytes)return audioError(xing,"truncated Xing/Info header");
         const flags=((bytes[xing+4]??0)*0x1000000)+((bytes[xing+5]??0)<<16)+((bytes[xing+6]??0)<<8)+(bytes[xing+7]??0);
         let p=xing+8;
-        if(flags&1){if(p+4>offset+h.bytes)return audioError(p,"truncated Xing frame count");xingCount=((bytes[p]??0)*0x1000000)+((bytes[p+1]??0)<<16)+((bytes[p+2]??0)<<8)+(bytes[p+3]??0);p+=4;}
+        if(flags&1){if(p+4>offset+scratch.bytes)return audioError(p,"truncated Xing frame count");xingCount=((bytes[p]??0)*0x1000000)+((bytes[p+1]??0)<<16)+((bytes[p+2]??0)<<8)+(bytes[p+3]??0);p+=4;}
         if(flags&2)p+=4;if(flags&4)p+=100;if(flags&8)p+=4;
-        if(p>offset+h.bytes)return audioError(p,"truncated Xing optional fields");
+        if(p>offset+scratch.bytes)return audioError(p,"truncated Xing optional fields");
         if (ascii(bytes,p,"LAME") || ascii(bytes,p,"Lavf") || ascii(bytes,p,"Lavc")) {
-          if (p+36>offset+h.bytes)return audioError(p,"truncated Xing encoder information record");
+          if (p+36>offset+scratch.bytes)return audioError(p,"truncated Xing encoder information record");
           trimDelay=((bytes[p+21]??0)<<4)|((bytes[p+22]??0)>>4);
           trimPadding=(((bytes[p+22]??0)&15)<<8)|(bytes[p+23]??0);
         }
       } else {
         const vbri = offset + 36;
-        if (vbri + 26 <= offset + h.bytes && ascii(bytes, vbri, "VBRI") && bytes[vbri + 4] === 0 && bytes[vbri + 5] === 1 && (u32be(bytes, vbri + 10) !== 0 || u32be(bytes, vbri + 14) !== 0)) {
+        if (vbri + 26 <= offset + scratch.bytes && ascii(bytes, vbri, "VBRI") && bytes[vbri + 4] === 0 && bytes[vbri + 5] === 1 && (u32be(bytes, vbri + 10) !== 0 || u32be(bytes, vbri + 14) !== 0)) {
           const entries = u16be(bytes, vbri + 18);
           const entrySize = u16be(bytes, vbri + 22);
           const tableBytes = entries * entrySize;
-          const validTable = entrySize <= 4 && (entries === 0 || entrySize > 0) && vbri + 26 + tableBytes <= offset + h.bytes;
+          const validTable = entrySize <= 4 && (entries === 0 || entrySize > 0) && vbri + 26 + tableBytes <= offset + scratch.bytes;
           if (!validTable) return audioError(vbri, "invalid VBRI table");
           vbriFrame = true;
         }
       }
     }
-    count+=1;offset+=h.bytes;
+    count+=1;offset+=scratch.bytes;
   }
   if(!first||offset!==end)return audioError(offset,"truncated MPEG Layer III frame");
   const audioFrames=count-((xingFrame||vbriFrame)?1:0);

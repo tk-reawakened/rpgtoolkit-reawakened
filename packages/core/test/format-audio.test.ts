@@ -469,6 +469,14 @@ test("compressed decoders report hand-counted samples and are selected by the re
     ...oggPagePackets(4, 400n, 9, 2, [[0]]),
   ]);
   equal(unwrap(decodeOpus(firstPageTrimmedOpus)).lengthTicks, 1);
+  const largeComment = new Array<number>(8192).fill(0x61);
+  const largeTags = [...text("OpusTags"), ...le32(0), ...le32(1), ...le32(largeComment.length), ...largeComment];
+  const largeTagOpus = Uint8Array.from([
+    ...oggPage(2, 0n, 9, 0, opusHead),
+    ...oggPage(0, 0n, 9, 1, largeTags),
+    ...oggPagePackets(4, 400n, 9, 2, [[0]]),
+  ]);
+  equal(unwrap(decodeOpus(largeTagOpus)).lengthTicks, 1);
   assertTyped(failure(decodeOpus(Uint8Array.from([
     ...oggPage(2, 0n, 9, 0, opusHead),
     ...oggPage(0, 0n, 9, 1, opusTags),

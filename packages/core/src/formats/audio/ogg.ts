@@ -16,6 +16,8 @@ export function detectOgg(bytes: Uint8Array): boolean { return ascii(bytes, 0, "
 
 const OPUS_HEADERS = ["OpusTags"];
 const VORBIS_HEADERS = ["\u0003vorbis", "\u0005vorbis"];
+const OPUS_SILK_DURATIONS = [480, 960, 1920, 2880] as const;
+const OPUS_CELT_DURATIONS = [120, 240, 480, 960] as const;
 type OpusTagsState = "vendor-length" | "vendor" | "comment-count" | "comment-length" | "comment" | "done";
 
 export function detectOggCodec(header: Uint8Array, marker: string): boolean {
@@ -84,37 +86,44 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
     opusTagsRemaining = 0;
     opusTagsCommentsRemaining = 0;
   };
-  const consumeOpusTagsByte = (byte: number): void => {
-    if (opusTagsState === "done") return;
-    if (opusTagsState === "vendor" || opusTagsState === "comment") {
-      opusTagsRemaining -= 1;
-      if (opusTagsRemaining === 0) {
-        if (opusTagsState === "vendor") opusTagsState = "comment-count";
-        else {
+  const consumeOpusTagsSpan = (bytes: Uint8Array, at: number, length: number): void => {
+    let cursor = at;
+    const end = at + length;
+    while (cursor < end && opusTagsState !== "done") {
+      if (opusTagsState === "vendor" || opusTagsState === "comment") {
+        const skipped = Math.min(end - cursor, opusTagsRemaining);
+        cursor += skipped;
+        opusTagsRemaining -= skipped;
+        if (opusTagsRemaining === 0) {
+          if (opusTagsState === "vendor") opusTagsState = "comment-count";
+          else {
+            opusTagsCommentsRemaining -= 1;
+            opusTagsState = opusTagsCommentsRemaining === 0 ? "done" : "comment-length";
+          }
+        }
+        continue;
+      }
+      const byte = bytes[cursor] ?? 0;
+      cursor += 1;
+      opusTagsFieldValue |= byte << (opusTagsFieldBytes * 8);
+      opusTagsFieldBytes += 1;
+      if (opusTagsFieldBytes < 4) continue;
+      const value = opusTagsFieldValue >>> 0;
+      opusTagsFieldBytes = 0;
+      opusTagsFieldValue = 0;
+      if (opusTagsState === "vendor-length") {
+        opusTagsRemaining = value;
+        opusTagsState = value === 0 ? "comment-count" : "vendor";
+      } else if (opusTagsState === "comment-count") {
+        opusTagsCommentsRemaining = value;
+        opusTagsState = value === 0 ? "done" : "comment-length";
+      } else {
+        opusTagsRemaining = value;
+        if (value === 0) {
           opusTagsCommentsRemaining -= 1;
           opusTagsState = opusTagsCommentsRemaining === 0 ? "done" : "comment-length";
-        }
+        } else opusTagsState = "comment";
       }
-      return;
-    }
-    opusTagsFieldValue |= byte << (opusTagsFieldBytes * 8);
-    opusTagsFieldBytes += 1;
-    if (opusTagsFieldBytes < 4) return;
-    const value = opusTagsFieldValue >>> 0;
-    opusTagsFieldBytes = 0;
-    opusTagsFieldValue = 0;
-    if (opusTagsState === "vendor-length") {
-      opusTagsRemaining = value;
-      opusTagsState = value === 0 ? "comment-count" : "vendor";
-    } else if (opusTagsState === "comment-count") {
-      opusTagsCommentsRemaining = value;
-      opusTagsState = value === 0 ? "done" : "comment-length";
-    } else {
-      opusTagsRemaining = value;
-      if (value === 0) {
-        opusTagsCommentsRemaining -= 1;
-        opusTagsState = opusTagsCommentsRemaining === 0 ? "done" : "comment-length";
-      } else opusTagsState = "comment";
     }
   };
   const opusTagsComplete = (): boolean => opusTagsState === "done";
@@ -165,7 +174,8 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
       const packetOffset = packetLength;
       packetLength += lace;
       if (opusTagsPacketOpen) {
-        for (let j = 0; j < lace; j += 1) if (packetOffset + j >= 8) consumeOpusTagsByte(bytes[cursor + j] ?? 0);
+        const payloadStart = Math.max(0, 8 - packetOffset);
+        if (payloadStart < lace) consumeOpusTagsSpan(bytes, cursor + payloadStart, lace - payloadStart);
       }
       if (!identificationSeen) {
         identificationLength += lace;
@@ -225,10 +235,10 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
             const toc = packetPrefix[0] ?? 0;
             const configuration = toc >> 3;
             const duration = configuration < 12
-              ? [480, 960, 1920, 2880][configuration & 3] ?? 0
+              ? OPUS_SILK_DURATIONS[configuration & 3] ?? 0
               : configuration < 16
                 ? ((configuration & 1) === 0 ? 480 : 960)
-                : [120, 240, 480, 960][configuration & 3] ?? 0;
+                : OPUS_CELT_DURATIONS[configuration & 3] ?? 0;
             const code = toc & 3;
             const frameCount = code < 2 ? (code === 0 ? 1 : 2) : code === 2 ? 2 : (packetPrefix[1] ?? 0) & 0x3f;
             if (duration === 0 || frameCount < 1 || (code === 3 && packetLength < 2) || duration * frameCount > 5760) return fail(cursor, "invalid Opus audio packet framing");
