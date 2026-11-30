@@ -969,14 +969,18 @@ so waits and loops land on the same tick on every device. Technically:
    headers only and never decodes samples. It finds the playable sample count
    `frames` and the rate `rate`, then applies the F4 WAV formula
    `lengthTicks = max(1, floor((120 * frames + rate) / (2 * rate)))`:
-   * Opus: `frames` = the last page's granule position minus the `OpusHead`
-     pre-skip; `rate` = 48000.
-   * Vorbis: `frames` = the last page's granule position; `rate` = the
-     identification header's sample rate.
-   * MP3: `frames` = frame count × samples per frame (1152 for MPEG-1, 576 for
-     MPEG-2 and 2.5), using the Xing/Info frame count when present and
-     otherwise counting frames; minus the LAME tag's encoder delay and padding
-     when present. `rate` = the frame header's sample rate.
+   * Opus: `frames` = final audio-page granule minus the initial PCM sample
+     position and `OpusHead` pre-skip. Derive the initial position from the
+     first audio page's granule minus the decoded samples represented by
+     packets completed on that page.
+   * Vorbis: `frames` = final audio-page granule minus the non-negative initial
+     PCM sample position derived from packet modes and block sizes; `rate` =
+     the identification header's sample rate.
+   * MP3: `frames` = audio-frame count × samples per frame (1152 for MPEG-1,
+     576 for MPEG-2 and 2.5), using the Xing/Info frame count when present and
+     otherwise counting frames. The Xing/Info metadata frame is not an audio
+     frame. Subtract LAME encoder delay and padding when present; `rate` = the
+     frame header's sample rate.
    * FLAC: `frames` = STREAMINFO total samples; `rate` = its sample rate. A
      total of 0 means unknown: the file plays with `lengthTicks: null` under
      F1's unknown-length rule.
@@ -988,39 +992,60 @@ so waits and loops land on the same tick on every device. Technically:
    checksums. In particular:
    * Ogg ([RFC 3533 §6](https://www.rfc-editor.org/rfc/rfc3533#section-6)):
      Begin at the version-0 beginning-of-stream page and find its sole
-     identification packet after the lacing table at byte 27. Accept only the
-     fixed-size format header (19 bytes for Opus family 0, 22 or 23 for
-     family 1, and 30 for Vorbis), rejecting an overlong packet before
-     retaining bytes beyond that bound. Each lace is a payload byte count;
-     255 continues a packet. Walk page boundaries by
-     these counts, not by looking for `OggS` inside payload. An audio asset
-     uses one logical stream (one serial number). Require the following
-     identifying headers in packet order: Opus `OpusHead`, then `OpusTags`;
-     Vorbis identification (`01 76 6f 72 62 69 73`), comment
-     (`03 76 6f 72 62 69 73`) and setup (`05 76 6f 72 62 69 73`). Read only
-     the bounded identification header and the short signatures of later
-     headers; do not decode their bodies. The final complete page supplies its
-     signed 64-bit little-endian granule at byte 6; `-1` on an intermediate
-     page denotes no completed packet. Do not substitute an earlier granule
-     for a missing or incomplete final one.
-   * Opus ([RFC 7845 §5.1](https://www.rfc-editor.org/rfc/rfc7845#section-5.1)):
+     identification packet after the lacing table at byte 27. The BOS page
+     contains only this complete packet. Accept only the fixed-size format
+     header (19 bytes for Opus family 0, 22 or 23 for family 1, and 30 for
+     Vorbis), rejecting an overlong packet before retaining bytes beyond that
+     bound. Each lace is a payload byte count; 255 continues a packet. Walk
+     page boundaries by these counts, not by looking for `OggS` inside payload.
+     An audio asset uses one logical stream (one serial number). Require the
+     following identifying headers in packet order: Opus `OpusHead`, then
+     `OpusTags`; Vorbis identification (`01 76 6f 72 62 69 73`), comment
+     (`03 76 6f 72 62 69 73`) and setup (`05 76 6f 72 62 69 73`). For Opus,
+     the comment packet finishes its page; for Vorbis, setup finishes its page;
+     the first audio packet begins on the next page. Require a completed audio
+     packet, and require consecutive page sequence numbers and matching
+     continuation flags through the sample-position anchor. Retain only the
+     bounded identification packet, short signatures for other headers, and
+     framing bytes needed to determine packet sample spans. Do not allocate
+     according to an untrusted packet length. For Opus, derive spans from
+     packet TOCs; the initial PCM position is the first completed audio page's
+     granule minus its completed-packet sample spans. For Vorbis, derive spans
+     from setup mode flags and identification block sizes: the first audio
+     packet contributes zero; each later packet contributes `(previous block
+     size + current block size) / 4`. At the non-EOS page completing packet 2,
+     subtract cumulative nominal samples through that page from its granule
+     for the initial position; clamp a negative start to zero. Reject streams
+     with no unambiguous anchor. The final complete page supplies the signed
+     64-bit little-endian granule at byte 6; `-1` on an intermediate page
+     denotes no completed packet. Do not substitute an earlier granule for a
+     missing or incomplete final one.
+   * Opus ([RFC 7845 §§3–5](https://www.rfc-editor.org/rfc/rfc7845#section-3)):
      after the eight-byte magic, byte 8 is the version, byte 9 the channel
      count and bytes 10–11 the little-endian pre-skip. Mapping family 0 uses
      an exact 19-byte header and supports mono or stereo. Mapping family 1
      adds a stream count, coupled-stream count and channel map; support only
      the valid mono or stereo mappings (one stream, zero or one coupled
      stream, and map entries `0` or `0, 1`). Other families are unsupported.
-     Bytes 12–15 are the encoder's input rate, not the granule clock.
-   * Vorbis ([Vorbis I §4.2.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-630004.2.2)):
+     Bytes 12–15 are the encoder's input rate, not the granule clock. Derive
+     packet sample spans from TOC configuration and frame-count fields.
+   * Vorbis ([Vorbis I §§4.2.2–4.3.8 and Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-630004.2.2)):
      the 30-byte identification packet has version 0 at bytes 7–10,
-     channels at byte 11, rate at bytes 12–15 (both integers little-endian
-     for version and rate), and its framing bit at byte 29.
+     channels at byte 11, rate at bytes 12–15, short and long block-size
+     exponents in byte 28 (each 6–13, short no larger than long), and framing
+     bit at byte 29. Parse the setup grammar to retain the mode block-size
+     flags; each audio packet's mode selects its block size. The first packet
+     contributes zero samples, and every later packet contributes
+     `(previous block size + current block size) / 4`. The initial position is
+     derived at the non-EOS page completing packet 2; reject streams without
+     an unambiguous anchor.
    * Native FLAC ([RFC 9639 §8](https://www.rfc-editor.org/rfc/rfc9639#section-8)):
      `fLaC` is followed by a type-0, 34-byte STREAMINFO metadata block.
      Its bytes 10–17 pack rate (20 bits), channels minus one (3), bit depth
      minus one (5), and total samples (36), in big-endian bit order. Use
      metadata block sizes, not audio data, to bound the metadata chain. A file
-     must contain bytes after the metadata chain for an audio frame.
+     must contain a valid first audio-frame header after the metadata chain;
+     arbitrary trailing bytes do not prove that audio is present.
    * Layer III: the frame header supplies MPEG version, rate and bitrate
      indices, padding, CRC presence and channel mode. An ID3v2 tag starts with
      `ID3` and has a 10-byte header, a 4-byte syncsafe body size (high bit of
@@ -1039,9 +1064,9 @@ so waits and loops land on the same tick on every device. Technically:
      fields in order: 4-byte frame count, 4-byte byte count, 100-byte seek table
      and 4-byte quality. After those fields, a LAME record identifies itself
      with `LAME`; bytes 21–23 from that marker pack two 12-bit integers, encoder
-     delay first and end padding second. Count, flags, and trim fields must fit
      within the frame that carries them; when a Xing frame count is present it
-     must equal the complete frame count walked in the file.
+     must equal the number of physical MPEG frames minus the leading Xing/Info
+     metadata frame. That metadata frame contributes no playable samples.
    A tick length outside the exact integer range of `AudioInfo` is a
    `FormatError`.
 3. **Playback in the runner.** A host-decode `AudioSource` decodes the original
