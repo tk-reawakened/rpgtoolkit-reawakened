@@ -172,7 +172,7 @@ function integerRoot(value: number, exponent: number): number {
   return high;
 }
 
-/** Returns mode block-size flags after a bounds-checked structure walk, or null when required fields cannot be traversed. */
+/** Validates the Vorbis I setup graph and returns its mode block-size flags. */
 export function readVorbisModes(
   bytes: Uint8Array,
   pageOffset: number,
@@ -182,132 +182,169 @@ export function readVorbisModes(
   channels: number,
 ): boolean[] | null {
   const bits = new VorbisBits(new OggPacketBytes(bytes, pageOffset, segmentIndex, serial, packetLength), packetLength);
-  if (packetLength < 7 || !bits.skip(7 * 8)) return null;
+  if (packetLength < 8 || !bits.skip(7 * 8)) return null;
   const read = (width: number): number | null => bits.read(width);
   const skip = (width: number): boolean => bits.skip(width);
-  const codebookCount = read(8);
-  if (codebookCount === null) return null;
-  const codebooks = codebookCount + 1;
-  for (let book = 0; book < codebooks; book += 1) {
+  const codebookCountField = read(8);
+  if (codebookCountField === null) return null;
+  const codebookCount = codebookCountField + 1;
+  const lookupTypes = new Uint8Array(256);
+  const codewordCounts = new Uint32Array(32);
+
+  for (let book = 0; book < codebookCount; book += 1) {
     if (read(24) !== 0x564342) return null;
     const dimensions = read(16);
     const entries = read(24);
     const ordered = read(1);
     if (dimensions === null || dimensions === 0 || entries === null || entries === 0 || ordered === null) return null;
+    codewordCounts.fill(0);
     if (ordered !== 0) {
       let current = 0;
-      if (read(5) === null) return null;
+      let length = (read(5) ?? -1) + 1;
       while (current < entries) {
         const count = read(ilog(entries - current));
-        if (count === null || count > entries - current) return null;
+        if (count === null || count > entries - current || length > 32) return null;
+        codewordCounts[length - 1] = (codewordCounts[length - 1] ?? 0) + count;
         current += count;
+        length += 1;
       }
     } else {
       const sparse = read(1);
       if (sparse === null) return null;
-      if (sparse === 0) {
-        if (!skip(entries * 5)) return null;
-      } else {
-        for (let entry = 0; entry < entries; entry += 1) {
-          const present = read(1);
-          if (present === null || (present !== 0 && !skip(5))) return null;
-        }
+      for (let entry = 0; entry < entries; entry += 1) {
+        if (sparse !== 0 && read(1) === 0) continue;
+        const length = read(5);
+        if (length === null) return null;
+        codewordCounts[length] = (codewordCounts[length] ?? 0) + 1;
       }
     }
+    let available = 1;
+    for (let length = 0; length < 32; length += 1) {
+      available = available * 2 - (codewordCounts[length] ?? 0);
+      if (available < 0) return null;
+    }
+
     const lookupType = read(4);
     if (lookupType === null || lookupType > 2) return null;
+    lookupTypes[book] = lookupType;
     if (lookupType !== 0) {
       if (!skip(64)) return null;
       const valueBits = read(4);
       const sequence = read(1);
       if (valueBits === null || sequence === null) return null;
-      let values: bigint;
-      if (lookupType === 1) values = BigInt(integerRoot(entries, dimensions));
-      else values = BigInt(entries) * BigInt(dimensions);
-      const totalBits = values * BigInt(valueBits + 1);
-      if (totalBits > BigInt(bits.remaining) || !skip(Number(totalBits))) return null;
+      const values = lookupType === 1
+        ? BigInt(integerRoot(entries, dimensions))
+        : BigInt(entries) * BigInt(dimensions);
+      const lookupBits = values * BigInt(valueBits + 1);
+      if (lookupBits > BigInt(bits.remaining) || !skip(Number(lookupBits))) return null;
     }
   }
 
-  const timeCount = read(6);
-  if (timeCount === null) return null;
-  for (let i = 0; i <= timeCount; i += 1) if (read(16) === null) return null;
+  const timeCountField = read(6);
+  if (timeCountField === null) return null;
+  for (let i = 0; i <= timeCountField; i += 1) if (read(16) !== 0) return null;
 
-  const floorCount = read(6);
-  if (floorCount === null) return null;
-  for (let floor = 0; floor <= floorCount; floor += 1) {
+  const floorCountField = read(6);
+  if (floorCountField === null) return null;
+  const floorCount = floorCountField + 1;
+  const floorClasses = new Uint8Array(31);
+  const classDimensions = new Uint8Array(16);
+  const floorXs = new Uint16Array(250);
+  for (let floor = 0; floor < floorCount; floor += 1) {
     const type = read(16);
     if (type === 0) {
-      if (!skip(8 + 16 + 16 + 6 + 8)) return null;
-      const bookCount = read(4);
-      if (bookCount === null) return null;
-      for (let i = 0; i <= bookCount; i += 1) {
-        if (read(8) === null) return null;
+      const order = read(8);
+      const rate = read(16);
+      const barkMapSize = read(16);
+      if (order === null || order === 0 || rate === null || rate === 0 || barkMapSize === null || barkMapSize === 0) return null;
+      if (!skip(6 + 8)) return null;
+      const booksField = read(4);
+      if (booksField === null) return null;
+      for (let i = 0; i <= booksField; i += 1) {
+        const book = read(8);
+        if (book === null || book >= codebookCount || lookupTypes[book] === 0) return null;
       }
     } else if (type === 1) {
       const partitions = read(5);
       if (partitions === null) return null;
-      const classes: number[] = [];
       let maxClass = -1;
       for (let i = 0; i < partitions; i += 1) {
-        const value = read(4);
-        if (value === null) return null;
-        classes.push(value);
-        maxClass = Math.max(maxClass, value);
+        const classIndex = read(4);
+        if (classIndex === null) return null;
+        floorClasses[i] = classIndex;
+        if (classIndex > maxClass) maxClass = classIndex;
       }
-      const classDimensions: number[] = [];
-      for (let i = 0; i <= maxClass; i += 1) {
-        const dimension = read(3);
+      for (let classIndex = 0; classIndex <= maxClass; classIndex += 1) {
+        const dimensions = read(3);
         const subclasses = read(2);
-        if (dimension === null || subclasses === null) return null;
-        classDimensions.push(dimension + 1);
+        if (dimensions === null || subclasses === null) return null;
+        classDimensions[classIndex] = dimensions + 1;
         if (subclasses > 0) {
           const masterbook = read(8);
-          if (masterbook === null) return null;
+          if (masterbook === null || masterbook >= codebookCount) return null;
         }
-        for (let book = 0; book < (1 << subclasses); book += 1) {
-          if (read(8) === null) return null;
+        for (let bookIndex = 0; bookIndex < (1 << subclasses); bookIndex += 1) {
+          const book = read(8);
+          if (book === null || (book !== 255 && book >= codebookCount)) return null;
         }
       }
-      if (!skip(2)) return null;
+      const multiplier = read(2);
       const rangeBits = read(4);
-      if (rangeBits === null) return null;
-      for (const value of classes) {
-        const dimension = classDimensions[value] ?? 0;
-        if (!skip(rangeBits * dimension)) return null;
+      if (multiplier === null || rangeBits === null) return null;
+      const endpoint = 1 << rangeBits;
+      floorXs[0] = 0;
+      floorXs[1] = endpoint;
+      let xCount = 2;
+      for (let partition = 0; partition < partitions; partition += 1) {
+        const dimensions = classDimensions[floorClasses[partition] ?? 0] ?? 0;
+        for (let i = 0; i < dimensions; i += 1) {
+          const x = read(rangeBits);
+          if (x === null) return null;
+          for (let previous = 0; previous < xCount; previous += 1) if (floorXs[previous] === x) return null;
+          floorXs[xCount] = x;
+          xCount += 1;
+        }
       }
     } else return null;
   }
 
-  const residueCount = read(6);
-  if (residueCount === null) return null;
-  for (let residue = 0; residue <= residueCount; residue += 1) {
+  const residueCountField = read(6);
+  if (residueCountField === null) return null;
+  const residueCount = residueCountField + 1;
+  const cascades = new Uint8Array(64);
+  for (let residue = 0; residue < residueCount; residue += 1) {
     const type = read(16);
-    if (type === null || type > 2 || !skip(24 * 3)) return null;
-    const classifications = read(6);
+    const begin = read(24);
+    const end = read(24);
+    const partitionSize = read(24);
+    const classificationsField = read(6);
     const classbook = read(8);
-    if (classifications === null || classbook === null) return null;
-    const cascades: number[] = [];
-    for (let i = 0; i <= classifications; i += 1) {
+    if (type === null || type > 2 || begin === null || end === null || begin > end || partitionSize === null || classificationsField === null || classbook === null || classbook >= codebookCount) return null;
+    const classifications = classificationsField + 1;
+    for (let i = 0; i < classifications; i += 1) {
       const low = read(3);
       const hasHigh = read(1);
       if (low === null || hasHigh === null) return null;
       const high = hasHigh !== 0 ? read(5) : 0;
       if (high === null) return null;
-      cascades.push(low | (high << 3));
+      cascades[i] = low | (high << 3);
     }
-    for (const cascade of cascades) for (let stage = 0; stage < 8; stage += 1) {
-      if (((cascade >> stage) & 1) !== 0) {
-        if (read(8) === null) return null;
+    for (let i = 0; i < classifications; i += 1) {
+      const cascade = cascades[i] ?? 0;
+      for (let stage = 0; stage < 8; stage += 1) {
+        if (((cascade >> stage) & 1) !== 0) {
+          const book = read(8);
+          if (book === null || book >= codebookCount || lookupTypes[book] === 0) return null;
+        }
       }
     }
   }
 
-  const mappingCount = read(6);
-  if (mappingCount === null) return null;
-  for (let mapping = 0; mapping <= mappingCount; mapping += 1) {
-    const mappingType = read(16);
-    if (mappingType !== 0) return null;
+  const mappingCountField = read(6);
+  if (mappingCountField === null) return null;
+  const mappingCount = mappingCountField + 1;
+  for (let mapping = 0; mapping < mappingCount; mapping += 1) {
+    if (read(16) !== 0) return null;
     const submapsFlag = read(1);
     if (submapsFlag === null) return null;
     const submaps = submapsFlag !== 0 ? (read(4) ?? -1) + 1 : 1;
@@ -315,23 +352,39 @@ export function readVorbisModes(
     const couplingFlag = read(1);
     if (couplingFlag === null) return null;
     if (couplingFlag !== 0) {
-      const steps = read(8);
+      const stepsField = read(8);
+      if (stepsField === null) return null;
       const channelBits = ilog(channels - 1);
-      if (steps === null || !skip((steps + 1) * channelBits * 2)) return null;
+      for (let step = 0; step <= stepsField; step += 1) {
+        const magnitude = read(channelBits);
+        const angle = read(channelBits);
+        if (magnitude === null || angle === null || magnitude >= channels || angle >= channels || magnitude === angle) return null;
+      }
     }
-    if (read(2) === null) return null;
-    if (submaps > 1) for (let channel = 0; channel < channels; channel += 1) if (read(4) === null) return null;
+    if (read(2) !== 0) return null;
+    if (submaps > 1) {
+      for (let channel = 0; channel < channels; channel += 1) {
+        const mux = read(4);
+        if (mux === null || mux >= submaps) return null;
+      }
+    }
     for (let submap = 0; submap < submaps; submap += 1) {
-      if (!skip(24)) return null;
+      if (read(8) !== 0) return null;
+      const floor = read(8);
+      const residue = read(8);
+      if (floor === null || floor >= floorCount || residue === null || residue >= residueCount) return null;
     }
   }
 
-  const modeCount = read(6);
-  if (modeCount === null) return null;
+  const modeCountField = read(6);
+  if (modeCountField === null) return null;
   const modes: boolean[] = [];
-  for (let mode = 0; mode <= modeCount; mode += 1) {
+  for (let mode = 0; mode <= modeCountField; mode += 1) {
     const longBlock = read(1);
-    if (longBlock === null || !skip(16 + 16 + 8)) return null;
+    const windowType = read(16);
+    const transformType = read(16);
+    const mapping = read(8);
+    if (longBlock === null || windowType !== 0 || transformType !== 0 || mapping === null || mapping >= mappingCount) return null;
     modes.push(longBlock !== 0);
   }
   if (read(1) !== 1) return null;
