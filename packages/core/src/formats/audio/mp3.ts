@@ -28,7 +28,7 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
     start=10+size+((version===4&&(flags&0x10)!==0)?10:0);
     if(start>bytes.length) return audioError(6,"truncated ID3v2 tag");
   }
-  let end=bytes.length, offset=start, first:Frame|null=null, count=0, xingCount:number|null=null, trimDelay=0,trimPadding=0;
+  let end=bytes.length, offset=start, first:Frame|null=null, count=0, xingFrame=false, xingCount:number|null=null, trimDelay=0,trimPadding=0;
   while(offset+4<=end){
     const h=frame(bytes,offset);
     if(!h){if(offset+128===end&&ascii(bytes,offset,"TAG")){end=offset;break;}if(offset===start)return audioError(offset,"expected an MPEG Layer III frame");return audioError(offset,"invalid MPEG Layer III frame sequence");}
@@ -37,6 +37,7 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
       first=h;
       const xing=offset+4+h.side;
       if(ascii(bytes,xing,"Xing")||ascii(bytes,xing,"Info")){
+        xingFrame=true;
         if(xing+8>offset+h.bytes)return audioError(xing,"truncated Xing/Info header");
         const flags=((bytes[xing+4]??0)*0x1000000)+((bytes[xing+5]??0)<<16)+((bytes[xing+6]??0)<<8)+(bytes[xing+7]??0);
         let p=xing+8;
@@ -49,8 +50,9 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
     count+=1;offset+=h.bytes;
   }
   if(!first||offset!==end)return audioError(offset,"truncated MPEG Layer III frame");
-  if(xingCount!==null&&xingCount!==count)return audioError(start,"Xing frame count does not match the complete MPEG frame sequence");
-  const samples=BigInt(count)*BigInt(first.samples)-BigInt(trimDelay+trimPadding);
+  const audioFrames=count-(xingFrame?1:0);
+  if(xingCount!==null&&xingCount!==audioFrames)return audioError(start,"Xing frame count does not match the complete audio-frame sequence");
+  const samples=BigInt(audioFrames)*BigInt(first.samples)-BigInt(trimDelay+trimPadding);
   if(samples<=0n)return audioError(start,"MP3 has no playable sample frames");
   const ticks=(120n*samples+BigInt(first.rate))/(2n*BigInt(first.rate));
   if(ticks>BigInt(Number.MAX_SAFE_INTEGER))return audioError(start,"MP3 tick length exceeds the exact integer range");
