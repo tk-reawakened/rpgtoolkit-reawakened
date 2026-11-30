@@ -121,17 +121,69 @@ risk = "medium"
 references = ["ADR 0044 — docs/adr/0044-media-import-contracts-and-tool-licensing.md, Question 1", "Spec — docs/spec/engine/audio-media.md#audio-import-policy"]
 
 [[entry]]
+id = 17
+tracker_id = "#3675"
+type = "story"
+title = "Listen to audio assets with any project SoundFont"
+description = "Turns 14.5's audition into a read-only player tab and inline picker play for any audio asset (T-80): play, stop, loop, position and length in seconds and ticks, and format details. MIDI plays against a chosen bank: the game's default SoundFont, any SF2 or SF3 in the project (detected by content, not name), or the bundled bank. Choosing a bank never changes game settings. It reuses 14.5's audition service and commands; 14.16 adds compressed formats and 14.19 the VS Code host."
+verify = "In each host with audio output a WAV and a MIDI play, stop and loop with correct position and length; the default bank shown follows the soundfont-layers order, including an author bank that does not resolve and an invalid bank file; the same MIDI audibly changes with another project bank; an SF3 named .sf2 in the browser gets an explicit cannot-load message; game settings and the asset are byte-identical afterwards; every action is a registered command."
+covers = ["CAP-17"]
+after = [5]
+hitl = false
+risk = "low"
+references = ["Feature — docs/editor-features.md, T-80", "Spec — docs/spec/engine/audio-media.md#soundfont-layers", "Spec — docs/spec/engine/runners.md#csp-and-banks (SF3 in the browser and VS Code)", "ADR 0038 — docs/adr/0038-every-editor-action-is-a-registered-command.md"]
+
+[[entry]]
+id = 19
+tracker_id = "#3676"
+type = "story"
+title = "Play editor audio in the VS Code host"
+description = "Gives the VS Code editor host audio output through platform-services, so 14.5 audition and the 14.17 player work there instead of reporting audition unavailable. It keeps the webview's strict CSP, so SF2 banks play and SF3 banks report that they cannot load."
+verify = "In VS Code desktop and the VS Code web host a WAV and a MIDI play, stop and loop through audition and the 14.17 player; no WebAssembly runs and the webview CSP is unchanged; an SF3 bank gets the cannot-load message; browser-host audition is unchanged."
+covers = ["CAP-17"]
+after = [5]
+hitl = false
+risk = "medium"
+references = ["Feature — docs/editor-features.md, T-80", "Spec — docs/spec/engine/runners.md#csp-and-banks"]
+
+[[entry]]
 id = 16
 tracker_id = "#3674"
 type = "story"
 title = "Audition compressed audio"
-description = "Extends the 14.5 audition so Ogg Opus, Ogg Vorbis, MP3, FLAC and 24/32-bit or float WAV play, stop and loop through the 32.3 host-decode source instead of being explained as unsupported; files a host cannot decode still get the 14.5 capability message."
-verify = "In supported hosts each admitted format plays, stops and loops in audition at its header length; an Ogg file on WebKit older than iOS 18.4 or macOS 15.4, and a genuinely unsupported file such as AAC, get the capability message; WAV/MIDI audition is unchanged and audition never alters the asset."
+description = "Extends 14.5 audition and the 14.17 player so Ogg Opus, Ogg Vorbis, MP3, FLAC and 24/32-bit or float WAV play, stop and loop through the 32.3 host-decode source instead of being explained as unsupported; files a host cannot decode still get the 14.5 capability message."
+verify = "In supported hosts each admitted format plays, stops and loops in audition and the player at its header length; an Ogg file on WebKit older than iOS 18.4 or macOS 15.4, and a genuinely unsupported file such as AAC, get the capability message; WAV/MIDI audition is unchanged and audition never alters the asset."
 covers = ["CAP-17"]
-after = [5, "32.3"]
+after = [5, 17, "32.3"]
 hitl = false
 risk = "low"
 references = ["ADR 0044 — docs/adr/0044-media-import-contracts-and-tool-licensing.md, Question 1", "Spec — docs/spec/engine/audio-media.md#audio-format-policy"]
+
+[[entry]]
+id = 18
+tracker_id = "#3677"
+type = "story"
+title = "View image assets read-only"
+description = "Opens BMP, PNG, GIF and JPEG assets in a read-only viewer (T-83) drawn with the engine's shared image decoding: crisp pixel zoom, a transparency checkerboard, dimensions, and animated GIF playback with the engine's frame timing. It shows the file's own transparency and can preview a chosen colour key as a view setting that is never saved. Selecting an image in the asset picker shows a thumbnail. A file it cannot show reports its name, size and reason."
+verify = "Authored fixtures of each format display at 1:1 and zoomed, pixel-identical to the engine's decode of the same file; a chosen colour key makes those pixels transparent in the view and is not saved; a GIF animates with the engine's frame timing; a corrupt file shows its reason; the asset bytes are unchanged; every action is a registered command."
+covers = ["CAP-17"]
+after = ["11.4"]
+hitl = false
+risk = "low"
+references = ["Feature — docs/editor-features.md, T-83", "Spec — docs/spec/formats/images.md", "ADR 0038 — docs/adr/0038-every-editor-action-is-a-registered-command.md"]
+
+[[entry]]
+id = 20
+tracker_id = "#3678"
+type = "story"
+title = "View video assets read-only"
+description = "Adds video to the T-83 viewer: a video asset in the approved portable profile plays and stops read-only, with its length, through the host's video path; one the host cannot decode reports why."
+verify = "A supported authored clip plays and stops in each host that can decode it, an unsupported or legacy-codec clip reports its reason without claiming success, and the asset bytes are unchanged."
+covers = ["CAP-17"]
+after = [13, 18]
+hitl = false
+risk = "low"
+references = ["Feature — docs/editor-features.md, T-83", "ADR 0044 — docs/adr/0044-media-import-contracts-and-tool-licensing.md, Question 2 (video profile, open)"]
 
 [[entry]]
 id = 13
@@ -165,7 +217,7 @@ title = "Refactor sweep for beginner tools"
 description = "Removes duplication and deferred cleanup identified in the completed P2 story plans and reviews without adding deferred feature scope."
 verify = "The sweep records its reviewed findings, removes applicable dead weight and keeps every existing P2 behavior and host boundary intact."
 covers = ["CAP-17"]
-after = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14]
+after = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18, 19, 20]
 hitl = false
 risk = "low"
 
