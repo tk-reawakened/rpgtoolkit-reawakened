@@ -1,11 +1,11 @@
 import { checkpointArtworkSourceRevision } from "./artwork-source-checkpoint.ts";
 import { webCheckpointEnvironment } from "./checkpoints.ts";
-import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileBitmap, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
+import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileBitmap, resolveDocumentPath, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
 import type { AudioOutputApi, Capability, ClipboardService, DialogService, ImageExportService, LanguageService, PackageExportService, PlatformResult, PlatformServices, ProjectHandle } from "@tk-reawakened/platform-services";
 import { audioOutputFromApi, bindProjectFileSystem, clipboardFromApi, platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createBrowserSession, mount, type AnimationViewDocument, type ArtworkSourceViewDocument, type AuditionPanel, type BattleBackgroundViewDocument, type BoardPreferencesSource, type BoardViewDocument, type BrowserSession, type NativeClipViewDocument, type NativeGeometryViewDocument, type NativeSkinViewDocument, type ProgramPreferencesSource, type ProgramViewDocument, type SourceVisit, type SpecialMoveViewDocument, type SpriteViewDocument, type StatusEffectViewDocument, type TextSurfaceFactory, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { canPickFile, createPageDialogs, pickOutsideFile } from "./dialogs.ts";
-import { createWebFileSystem } from "./filesystem.ts";
+import { createWebFileSystem, readBoundedWebProjectFile } from "./filesystem.ts";
 import { createWebLanguageService, notifyOnChange, type WebLanguageService } from "./language.ts";
 import { createWebSettings, type UserSettingsStorage } from "./settings.ts";
 import { recentWebProjects, registerWebProject, restoreWebProject } from "./projects.ts";
@@ -244,12 +244,21 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
       const checkpoints = artworkCheckpoints;
       if (checkpoints === null) return { ok: false, message: "The browser project recovery store is not ready; nothing was saved." };
       const captured = await checkpointArtworkSourceRevision(path, previous, {
-        async readProject(dependency) {
-          const read = await fs.readProject(project.id, dependency);
-          if (read.ok) return read.value;
-          if (read.error.code === "not-found") return null;
-          throw new Error(`Could not read artwork dependency ${dependency}: ${read.error.message}`);
+        async resolveProjectPath(dependency) {
+          const resolved = await resolveDocumentPath(fs, dependency);
+          if (!resolved.ok) {
+            const detail = resolved.kind === "case-conflict" ? resolved.message : resolved.error.message;
+            throw new Error(`Could not resolve artwork dependency ${dependency}: ${detail}`);
+          }
+          return { path: resolved.path, exists: resolved.exists };
         },
+        async statProject(dependency) {
+          const stat = await fs.statProject(project.id, dependency);
+          if (stat.ok) return stat.value;
+          if (stat.error.code === "not-found") return null;
+          throw new Error(`Could not stat artwork dependency ${dependency}: ${stat.error.message}`);
+        },
+        readProjectBounded: (dependency, maxBytes) => readBoundedWebProjectFile(root, dependency, maxBytes),
         createNamedCheckpoint: (name, targets) => checkpoints.createNamedCheckpoint(name, targets),
       });
       return captured;

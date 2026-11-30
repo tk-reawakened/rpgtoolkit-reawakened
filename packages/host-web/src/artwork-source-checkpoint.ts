@@ -1,11 +1,17 @@
 import { artworkSourceCodec, type ArtworkSourceSnapshot, type CheckpointTarget } from "@tk-reawakened/editor-model";
 
+const MAX_ARTWORK_SOURCE_BYTES = 4 * 1024 * 1024;
+const MAX_DEPENDENCY_BYTES = 128 * 1024 * 1024;
+const MAX_TOTAL_PAYLOAD_BYTES = 512 * 1024 * 1024;
+
 function foldProjectPath(path: string): string {
   return path.replace(/[A-Z]/g, (character) => String.fromCharCode(character.charCodeAt(0) + 32));
 }
 
 interface ArtworkCheckpointPort {
-  readProject(path: string): Promise<Uint8Array | null>;
+  resolveProjectPath(path: string): Promise<{ readonly path: string; readonly exists: boolean }>;
+  statProject(path: string): Promise<{ readonly kind: string; readonly size: number } | null>;
+  readProjectBounded(path: string, maxBytes: number): Promise<Uint8Array>;
   createNamedCheckpoint(name: string, targets: readonly CheckpointTarget[]): Promise<{
     readonly ok: true;
     readonly value: { readonly files: readonly { readonly path: string; readonly status: string }[] };
@@ -47,27 +53,45 @@ export async function checkpointArtworkSourceRevision(
 ): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }> {
   if (previousManifest === null) return { ok: true };
   try {
-    const source = projectPath(sourcePath);
+    const requestedSource = projectPath(sourcePath);
+    const resolvedSource = await port.resolveProjectPath(requestedSource);
+    if (!resolvedSource.exists) throw new Error(`The saved artwork source ${requestedSource} no longer exists.`);
+    const source = resolvedSource.path;
+    if (previousManifest.byteLength > MAX_ARTWORK_SOURCE_BYTES) throw new Error(`Artwork source exceeds the ${MAX_ARTWORK_SOURCE_BYTES}-byte checkpoint limit: ${source}.`);
     const pending: { path: string; bytes: Uint8Array | null; followsSource: boolean }[] = [{ path: source, bytes: previousManifest, followsSource: true }];
     const scheduled = new Set([foldProjectPath(source)]);
     const targets: CheckpointTarget[] = [];
-    for (let index = 0; index < pending.length; index += 1) {
+    let totalPayloadBytes = 0;
+    for (let index = 0; index < pending.length; index++) {
       const current = pending[index]!;
       targets.push({ path: current.path, bytes: null, expectedBefore: current.bytes });
       if (!current.followsSource || current.bytes === null) continue;
       const parsed = artworkSourceCodec.read(current.bytes, current.path);
       if (!parsed.ok) throw new Error(`Cannot checkpoint the complete artwork source revision: ${current.path} is not a valid source (${parsed.error.message}).`);
       for (const reference of referencesOf(parsed.value.artwork)) {
-        const path = projectPath(reference.path);
+        const authoredPath = projectPath(reference.path);
+        const resolved = await port.resolveProjectPath(authoredPath);
+        const path = resolved.path;
         const identity = foldProjectPath(path);
         if (scheduled.has(identity)) continue;
         scheduled.add(identity);
-        const read = await port.readProject(path);
-        if (read === null && reference.source) {
-          pending.push({ path, bytes: null, followsSource: true });
+        if (!resolved.exists) {
+          pending.push({ path, bytes: null, followsSource: reference.source });
           continue;
         }
-        pending.push({ path, bytes: read, followsSource: reference.source });
+        const stat = await port.statProject(path);
+        if (stat === null) throw new Error(`Artwork dependency disappeared before it could be checkpointed: ${path}.`);
+        if (stat.kind !== "file") throw new Error(`Artwork dependency is not a file: ${path}.`);
+        const limit = reference.source ? MAX_ARTWORK_SOURCE_BYTES : Math.min(MAX_DEPENDENCY_BYTES, MAX_TOTAL_PAYLOAD_BYTES - totalPayloadBytes);
+        if (stat.size > limit) {
+          throw new Error(reference.source
+            ? `Artwork source exceeds the ${MAX_ARTWORK_SOURCE_BYTES}-byte checkpoint limit: ${path}.`
+            : `Artwork payload exceeds the ${limit}-byte saved-revision checkpoint limit: ${path}.`);
+        }
+        const bytes = await port.readProjectBounded(path, limit);
+        if (bytes.byteLength > limit) throw new Error(`Artwork dependency exceeded its bounded read limit: ${path}.`);
+        if (!reference.source) totalPayloadBytes += bytes.byteLength;
+        pending.push({ path, bytes, followsSource: reference.source });
       }
     }
     targets.sort((left, right) => left.path < right.path ? -1 : left.path > right.path ? 1 : 0);
