@@ -263,8 +263,23 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       if (groupId === null) {
         const { fs, workspace } = core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() });
         const previous = await fs.readProject(folder.uri.toString(), path);
-        if (previous.ok) await workspace.history.keep(path, previous.value, "checkpoint");
-        else if (previous.error.code !== "not-found") throw new Error(previous.error.message);
+        if (previous.ok) {
+          await workspace.history.keep(path, previous.value, "checkpoint");
+          if (kindForPath(path)?.id === "artwork-source") {
+            await createArtworkSourceRevisionCheckpoint(path, previous.value, `Previous saved artwork source revision: ${path} (${new Date().toISOString()})`, {
+              readProject: async (targetPath) => {
+                const target = await fs.readProject(folder.uri.toString(), targetPath);
+                if (target.ok) return target.value;
+                if (target.error.code === "not-found") return null;
+                throw new Error(target.error.message);
+              },
+              createNamedCheckpoint: async (name, targets) => {
+                const checkpoint = await workspace.checkpoints.createNamedCheckpoint(name, targets);
+                if (!checkpoint.ok) throw new Error(checkpoint.error.message);
+              },
+            });
+          }
+        } else if (previous.error.code !== "not-found") throw new Error(previous.error.message);
       }
       nativeSavePrepared.add(key);
       nativeSaveFailures.delete(key);
@@ -304,24 +319,6 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       if (recorded.outcome === "uncovered") await vscode.window.showWarningMessage(`${path} was saved, but it is not covered by recovery history (${recorded.reason}).`);
     } catch (error) {
       await vscode.window.showWarningMessage(`${path} was saved, but its recovery history could not be recorded: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    if (kindForPath(path)?.id === "artwork-source" && groupId === null && (prepared || failedBeforeSave !== undefined)) {
-      try {
-        await createArtworkSourceRevisionCheckpoint(path, saved.value, `Saved artwork source revision: ${path} (${new Date().toISOString()})`, {
-          readProject: async (targetPath) => {
-            const target = await fs.readProject(folder.uri.toString(), targetPath);
-            if (target.ok) return target.value;
-            if (target.error.code === "not-found") return null;
-            throw new Error(target.error.message);
-          },
-          createNamedCheckpoint: async (name, targets) => {
-            const checkpoint = await workspace.checkpoints.createNamedCheckpoint(name, targets);
-            if (!checkpoint.ok) throw new Error(checkpoint.error.message);
-          },
-        });
-      } catch (error) {
-        await vscode.window.showWarningMessage(`${path} was saved, but its artwork source and referenced-file recovery checkpoint could not be recorded: ${error instanceof Error ? error.message : String(error)}`);
-      }
     }
   }));
   registerNewBoard(context, () => generation, (uri) => core.workspaceFor({ uri, key: uri.toString() }).workspace);

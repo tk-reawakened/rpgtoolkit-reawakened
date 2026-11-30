@@ -73,6 +73,7 @@ export function checkProjectArtAssets(inputs: readonly DocumentInput[], lookup: 
     if (refused.has(key)) continue;
     verifyArtworkSourceArt(artwork.path, artwork.deferred, verifyOf, reports);
   }
+  checkObservedArtworkDependencyBounds(artworkSources, verified, refused, reports);
   return reports;
 }
 
@@ -242,6 +243,59 @@ function verifyArtworkSourceArt(path: string, references: readonly ArtworkSource
     }
     if (size.issue !== undefined) {
       reports.push({ class: "native-art", path, field: reference.field, message: size.issue, line: null });
+    }
+  }
+}
+
+/** Recheck aggregate raster and payload bounds using the bytes actually verified. */
+function checkObservedArtworkDependencyBounds(
+  sources: ReadonlyMap<string, ArtworkSourceCheck>,
+  verified: ReadonlyMap<string, ImageSize | null>,
+  refused: ReadonlySet<string>,
+  reports: NativeArtReport[],
+): void {
+  const actualByPath = new Map<string, ImageSize | null>();
+  for (const [path, size] of verified) actualByPath.set(pathKey(path), size);
+  for (const [key, root] of sources) {
+    if (refused.has(key)) continue;
+    const seen = new Set<string>();
+    const payloads = new Set<string>();
+    const rasters = new Set<string>();
+    const pending: { readonly source: ArtworkSourceCheck; readonly frame: string }[] =
+      root.artwork.frames.map((frame) => ({ source: root, frame: frame.id }));
+    while (pending.length > 0) {
+      const current = pending.pop()!;
+      const nodeKey = JSON.stringify([pathKey(current.source.path), current.frame]);
+      if (seen.has(nodeKey)) continue;
+      seen.add(nodeKey);
+      const frame = current.source.artwork.frames.find((candidate) => candidate.id === current.frame);
+      if (frame === undefined) continue;
+      for (const reference of artworkSourceReferences(current.source.artwork).filter((item) => item.ownerFrame === frame.id)) {
+        if (reference.kind === "payload") payloads.add(pathKey(reference.path));
+        else if (reference.kind === "raster") rasters.add(pathKey(reference.path));
+        else {
+          const target = sources.get(pathKey(reference.path));
+          if (target?.artwork.frames.some((candidate) => candidate.id === reference.frame)) {
+            pending.push({ source: target, frame: reference.frame! });
+          }
+        }
+      }
+    }
+    let payloadBytes = 0;
+    for (const key of payloads) {
+      const size = actualByPath.get(key);
+      if (size !== null && size !== undefined && size.issue === undefined) payloadBytes += size.encodedBytes ?? 0;
+    }
+    if (payloadBytes > 512 * 1024 * 1024) {
+      reports.push({ class: "native-art", path: root.path, field: "frames", message: "sum of unique managed PNG payloads in the dependency closure exceeds 512 MiB", line: null });
+    }
+    let rasterPixels = 0;
+    for (const key of rasters) {
+      const size = actualByPath.get(key);
+      if (size !== null && size !== undefined && size.issue === undefined) rasterPixels += size.width * size.height;
+    }
+    if (rasterPixels > 16_777_216) {
+      reports.push({ class: "native-art", path: root.path, field: "frames", message: "sum of unique decoded raster inputs in the managed dependency closure exceeds 16,777,216 pixels", line: null });
     }
   }
 }

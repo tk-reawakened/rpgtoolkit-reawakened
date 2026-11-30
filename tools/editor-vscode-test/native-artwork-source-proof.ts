@@ -4,7 +4,7 @@ import type { expect as playwrightExpect, Frame, Page } from "@playwright/test";
 import { openNativeQuickOpenFile } from "./native-quick-open.ts";
 
 type Expect = typeof playwrightExpect;
-export const NATIVE_ARTWORK_SOURCE_PROOF_PATH = "Art/roof.tkrart";
+export const NATIVE_ARTWORK_SOURCE_PROOF_PATH = "art/roof.tkrart";
 function pngChunk(type: string, data: Buffer): Buffer {
   const chunk = Buffer.alloc(12 + data.length);
   chunk.writeUInt32BE(data.length, 0);
@@ -23,7 +23,7 @@ function crc32(bytes: Buffer): number {
   return (value ^ 0xffffffff) >>> 0;
 }
 
-function canonicalRgbaPng(): Buffer {
+function canonicalRgbaPng(red: number, green: number, blue: number, alpha = 255): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(1, 0);
   ihdr.writeUInt32BE(1, 4);
@@ -32,36 +32,110 @@ function canonicalRgbaPng(): Buffer {
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     pngChunk("IHDR", ihdr),
-    pngChunk("IDAT", deflateSync(Buffer.from([0, 255, 0, 0, 255]))),
+    pngChunk("IDAT", deflateSync(Buffer.from([0, red, green, blue, alpha]))),
     pngChunk("IEND", Buffer.alloc(0)),
   ]);
 }
 
-export const NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES = canonicalRgbaPng();
+export const NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES = canonicalRgbaPng(255, 0, 0);
 export const NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH =
   `.tkr-artwork-pixels/${createHash("sha256").update(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES).digest("hex")}.png`;
+const SHADE_PAYLOAD_BYTES = canonicalRgbaPng(0, 0, 255, 128);
+const SHADE_PAYLOAD_PATH =
+  `.tkr-artwork-pixels/${createHash("sha256").update(SHADE_PAYLOAD_BYTES).digest("hex")}.png`;
+const CHILD_PAYLOAD_BYTES = canonicalRgbaPng(0, 255, 0);
+const CHILD_PAYLOAD_PATH =
+  `.tkr-artwork-pixels/${createHash("sha256").update(CHILD_PAYLOAD_BYTES).digest("hex")}.png`;
+const BASE_PAYLOAD_BYTES = canonicalRgbaPng(255, 255, 0);
+const BASE_PAYLOAD_PATH =
+  `.tkr-artwork-pixels/${createHash("sha256").update(BASE_PAYLOAD_BYTES).digest("hex")}.png`;
+const NATIVE_ARTWORK_SOURCE_DEPENDENCIES = [
+  {
+    path: "art/trim.tkrart",
+    bytes: new TextEncoder().encode(`contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [4, 4]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: full, name: Full}]
+frames:
+  - id: base
+    name: Base
+    durationMs: 100
+    cels: [{layer: ink, png: ${BASE_PAYLOAD_PATH}, offset: [0, 0]}]
+    regions: [{region: full, rect: [0, 0, 4, 4]}]
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`),
+  },
+  {
+    path: "art/roof-base.tkrart",
+    bytes: new TextEncoder().encode(`contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [4, 4]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: full, name: Full}]
+frames:
+  - id: base
+    name: Base
+    durationMs: 100
+    cels: [{layer: ink, png: ${CHILD_PAYLOAD_PATH}, offset: [0, 0]}]
+    regions: [{region: full, rect: [0, 0, 4, 4]}]
+    recipe:
+      inputs:
+        - sample: {source: art/trim.tkrart, frame: base, region: full}
+          offset: [0, 0]
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`),
+  },
+];
+const NATIVE_ARTWORK_SOURCE_CLOSURE_FILES = [
+  ...NATIVE_ARTWORK_SOURCE_DEPENDENCIES,
+  { path: NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH, bytes: NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES },
+  { path: SHADE_PAYLOAD_PATH, bytes: SHADE_PAYLOAD_BYTES },
+  { path: CHILD_PAYLOAD_PATH, bytes: CHILD_PAYLOAD_BYTES },
+  { path: BASE_PAYLOAD_PATH, bytes: BASE_PAYLOAD_BYTES },
+];
 
 export const NATIVE_ARTWORK_SOURCE_FIXTURE = `# authored comment survives
 contract: artwork-source
 version: 1.0.0-pre.1
 canvas: [4, 4]
-layers: [{id: ink, name: Ink, visible: true, opacity: 255}] # layer comment survives
-regions: [{id: bank, name: Bank}]
+layers:
+  - {id: ink, name: Ink, visible: true, opacity: 255} # layer comment survives
+  - {id: shade, name: Shade, visible: true, opacity: 128}
+regions:
+  - {id: bank, name: Bank}
 frames:
   - id: still
     name: Still
     durationMs: 200
-    cels: [{layer: ink, png: ${NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH}, offset: [0, 0]}]
+    cels:
+      - {layer: ink, png: ${NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH}, offset: [0, 0]}
+      - {layer: shade, png: ${SHADE_PAYLOAD_PATH}, offset: [0, 0]}
     regions: [{region: bank, rect: [0, 0, 4, 4]}]
     recipe:
       inputs:
-        - sample: {source: Art/missing.tkrart, frame: ghost, region: absent}
+        - sample: {source: art/roof-base.tkrart, frame: base, region: full}
           offset: [0, 0]
+    overrides: []
+  - id: alternate
+    name: Alternate
+    durationMs: 300
+    cels:
+      - {layer: ink, png: ${NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH}, offset: [0, 0]}
+      - {layer: shade, png: ${SHADE_PAYLOAD_PATH}, offset: [0, 0]}
+    regions: [{region: bank, rect: [0, 0, 4, 4]}]
+    recipe: null
     overrides: []
 retired: {layers: [], frames: [], regions: []}
 pluginData:
-  vendor.example: {opaque: keep}
+  vendor.example:
+    version: "1.0.0"
+    data: {opaque: keep}
 `;
+
 
 interface Host {
   readBacking(path: string): Promise<Uint8Array>;
@@ -101,7 +175,8 @@ export async function runVscodeNativeArtworkSourceProof(
     if (found === undefined) throw new Error("The native artwork source view did not open");
     return found;
   };
-  const layerName = async () => (await editor()).getByRole("region", { name: "Artwork layers" }).getByLabel("Name");
+  const inkLayer = async () => (await editor()).getByRole("region", { name: "Artwork layers" }).getByRole("group", { name: /\(ink\)$/ });
+  const layerName = async () => (await inkLayer()).getByLabel("Name");
   const command = async (title: string): Promise<void> => {
     await page.keyboard.press("ControlOrMeta+Shift+P");
     const widget = page.locator(".quick-input-widget");
@@ -124,10 +199,10 @@ export async function runVscodeNativeArtworkSourceProof(
   };
   const applyLayerName = async (value: string): Promise<void> => {
     const current = await editor();
-    const layers = current.getByRole("region", { name: "Artwork layers" });
-    await layers.getByLabel("Name").fill(value);
-    await layers.getByLabel("Name").locator("xpath=..").getByRole("button", { name: "Apply" }).click();
-    await expect(layers.locator("legend").first()).toContainText(value);
+    const layer = await inkLayer();
+    await layer.getByLabel("Name").fill(value);
+    await layer.getByLabel("Name").locator("xpath=..").getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(layer.locator("legend")).toContainText(value);
     await expect(current.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
   };
   const save = async (): Promise<void> => {
@@ -135,10 +210,11 @@ export async function runVscodeNativeArtworkSourceProof(
   };
   const path = NATIVE_ARTWORK_SOURCE_PROOF_PATH;
   const expectedSaved = new TextEncoder().encode(new TextDecoder().decode(original).replace("name: Ink", 'name: "Saved Ink"'));
+  await Promise.all(NATIVE_ARTWORK_SOURCE_CLOSURE_FILES.map(({ path: filePath, bytes }) => host.writeBacking(filePath, bytes)));
   await openNativeQuickOpenFile(page, expect, path);
   await expect(await layerName()).toHaveValue("Ink");
   const initialView = await editor();
-  await expect(initialView.getByText(/1 cel\(s\).*1 recipe input/)).toBeVisible();
+  await expect(initialView.getByText(/2 cel\(s\).*1 recipe input\(s\)/)).toBeVisible();
   await applyLayerName("Saved Ink");
   await command("Undo");
   await expect(await layerName()).toHaveValue("Ink");
@@ -148,27 +224,27 @@ export async function runVscodeNativeArtworkSourceProof(
   await save();
   await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
 
-  // The saved revision group contains the source, its referenced payload and its missing managed source.
-  const checkpointPrefix = `Saved artwork source revision: ${path}`;
+  // The saved revision group contains the root, every managed source in its transitive recipe closure and each unique payload.
+  const checkpointPrefix = `Previous saved artwork source revision: ${path}`;
   const isNewArtworkCheckpoint = (group: { readonly id: string; readonly name: string | null }): boolean =>
     !existingCheckpointIds.has(group.id) && group.name?.startsWith(checkpointPrefix) === true;
   await expect.poll(async () => (await host.checkpointGroups()).filter(isNewArtworkCheckpoint).length, { timeout: 30_000 }).toBeGreaterThan(0);
   const firstCheckpoint = (await host.checkpointGroups()).filter(isNewArtworkCheckpoint).sort((left, right) => left.time.localeCompare(right.time))[0];
   if (firstCheckpoint?.name === null || firstCheckpoint === undefined) throw new Error("The saved artwork source checkpoint group was not persisted.");
-  expect(firstCheckpoint.files.map((file) => file.path).sort()).toEqual([
-    path, "Art/missing.tkrart", NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH,
-  ].sort());
+  const expectedCheckpointPaths = [path, ...NATIVE_ARTWORK_SOURCE_CLOSURE_FILES.map((file) => file.path)];
+  expect(firstCheckpoint.files.map((file) => file.path).sort()).toEqual(expectedCheckpointPaths.sort());
 
   // Save a later source revision, then restore the first saved group through the existing History UI.
   const laterValue = new TextEncoder().encode(new TextDecoder().decode(expectedSaved).replace('name: "Saved Ink"', 'name: "Later Ink"'));
   await applyLayerName("Later Ink");
   await save();
   await expect.poll(() => host.readBacking(path)).toEqual(laterValue);
-  const modifiedPayload = new Uint8Array(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
-  modifiedPayload[modifiedPayload.length - 1] = modifiedPayload[modifiedPayload.length - 1]! ^ 1;
-  await host.writeBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH, modifiedPayload);
+  for (const { path: filePath, bytes } of NATIVE_ARTWORK_SOURCE_CLOSURE_FILES) {
+    const modified = new Uint8Array([...bytes, 0x23, 0x20, 0x6c, 0x61, 0x74, 0x65, 0x72]);
+    await host.writeBacking(filePath, modified);
+  }
   const restorePicker = await historyPicker();
-  const savedGroup = restorePicker.getByRole("option").filter({ hasText: firstCheckpoint.name }).filter({ hasText: "3 files" });
+  const savedGroup = restorePicker.getByRole("option").filter({ hasText: firstCheckpoint.name }).filter({ hasText: "7 files" });
   await expect(savedGroup).toHaveCount(1);
   const nativeRestoreReadStart = host.nativeRestoreReadEvents().length;
   const nativeRestoreRead = host.pauseNativeRestoreRead(`/${path}`);
@@ -181,20 +257,23 @@ export async function runVscodeNativeArtworkSourceProof(
   }
   await expect(page.locator(".notifications-toasts")).toContainText(/Recovery group restored/i, { timeout: 30_000 });
   await expect(page.locator(".notifications-toasts")).toContainText(`${path}: restored (Restored)`);
-  await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
-  await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
+  await expect.poll(() => host.readBacking(path)).toEqual(original);
+  for (const { path: filePath, bytes } of NATIVE_ARTWORK_SOURCE_CLOSURE_FILES) {
+    await expect.poll(() => host.readBacking(filePath)).toEqual(bytes);
+  }
   const restoredLayers = (await editor()).getByRole("region", { name: "Artwork layers" });
-  await expect(restoredLayers.locator("legend").first()).toContainText("Saved Ink");
-  await expect(restoredLayers.getByLabel("Name")).toHaveValue("Saved Ink");
+  const restoredInk = restoredLayers.getByRole("group", { name: /\(ink\)$/ });
+  await expect(restoredInk.locator("legend")).toContainText("Ink");
+  await expect(restoredInk.getByLabel("Name")).toHaveValue("Ink");
 
   // A real host write refusal leaves local text dirty and the old file authoritative; the host log proves the write was attempted.
-  const refusedValue = new TextEncoder().encode(new TextDecoder().decode(expectedSaved).replace('name: "Saved Ink"', 'name: "Refused Ink"'));
+  const refusedValue = new TextEncoder().encode(new TextDecoder().decode(original).replace("name: Ink", 'name: "Refused Ink"'));
   const failedWriteStart = host.failedWriteEvents().length;
   const failedDetailStart = host.writeFailureDetails().length;
   await host.withBackingWriteRefused(path, async () => {
     await applyLayerName("Refused Ink");
     await save();
-    await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
+    await expect.poll(() => host.readBacking(path)).toEqual(original);
     await expect(await layerName()).toHaveValue("Refused Ink");
     await expect((await editor()).getByText(/VS Code could not save/i)).toBeVisible();
   });
@@ -217,12 +296,14 @@ export async function runVscodeNativeArtworkSourceProof(
   await openNativeQuickOpenFile(page, expect, path);
   const reopened = await editor();
   await expect(await layerName()).toHaveValue("Refused Ink");
-  await expect(reopened.getByText(/1 cel\(s\).*1 recipe input/)).toBeVisible();
+  await expect(reopened.getByText(/2 cel\(s\).*1 recipe input\(s\)/)).toBeVisible();
   await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
   const savedText = new TextDecoder().decode(await host.readBacking(path));
-  for (const retained of ["Art/missing.tkrart", "frame: ghost", "region: absent", "vendor.example", "opaque: keep", "# authored comment survives", "# layer comment survives"]) {
+  for (const retained of ["art/roof-base.tkrart", "frame: base", "region: full", "vendor.example", "version: \"1.0.0\"", "opaque: keep", "# authored comment survives", "# layer comment survives"]) {
     expect(savedText).toContain(retained);
   }
+  const baseText = new TextDecoder().decode(await host.readBacking("art/roof-base.tkrart"));
+  expect(baseText).toContain("art/trim.tkrart");
   await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
 }
 

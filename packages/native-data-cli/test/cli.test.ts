@@ -484,3 +484,50 @@ retired: {layers: [], frames: [], regions: []}
     rmSync(folder, { recursive: true, force: true });
   }
 });
+void test("late JPEG headers reveal aggregate raster limits before any raster decode", () => {
+  const folder = mkdtempSync(join(tmpdir(), "tkr-native-check-"));
+  try {
+    const app = Buffer.alloc(65_537);
+    app[0] = 0xff;
+    app[1] = 0xe0;
+    app.writeUInt16BE(65_535, 2);
+    const sof = Buffer.alloc(19);
+    sof.set([0xff, 0xc0], 0);
+    sof.writeUInt16BE(17, 2);
+    sof[4] = 8;
+    sof.writeUInt16BE(2049, 5);
+    sof.writeUInt16BE(4096, 7);
+    sof[9] = 3;
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), app, app, sof]);
+    writeFileSync(join(folder, "a.jpg"), jpeg);
+    writeFileSync(join(folder, "b.jpg"), jpeg);
+    writeFileSync(join(folder, "art.tkrart"), `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [1, 1]
+layers: []
+regions: []
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: []
+    regions: []
+    recipe:
+      inputs:
+        - sample: {file: a.jpg, rect: [0, 0, 4096, 2049]}
+          offset: [0, 0]
+        - sample: {file: b.jpg, rect: [0, 0, 4096, 2049]}
+          offset: [0, 0]
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`);
+    const result = runCli(["--json", folder]);
+    const parsed = JSON.parse(result.stdout) as { reports: ArtRunReport[] };
+    equal(result.exitCode, 1);
+    deepEqual(parsed.reports.map((report) => [report.path, report.field, report.message]), [
+      ["art.tkrart", "frames", "sum of unique decoded raster inputs in the managed dependency closure exceeds 16,777,216 pixels"],
+    ]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});

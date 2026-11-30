@@ -62,7 +62,7 @@ context:
 - [x] `packages/native-data/src/artwork-source.ts`, `index.ts`, and focused tests — implement contract reading, checking, safe writing and source-preserving property edits, including bounds, IDs, paths, payload references, plugin data and precise errors.
 - [x] `packages/native-data/src/check.ts` and CLI tests — integrate artwork diagnostics and source/reference checks with existing project scans; keep missing references authored and visible.
 - [x] `packages/editor-model` source document adapter and tests — use existing edit identity, undo/save/conflict and checkpoint groups; expose stable source/frame/region data to later tools without inventing output freshness.
-- [x] Host-facing artwork source view and real-host proof — demonstrate open, one-property edit/undo, save/reopen, refusal, missing source and checkpoint recovery through the authoritative host.
+- [ ] Host-facing artwork source view and real-host proof — demonstrate open, one-property edit/undo, save/reopen, refusal, missing source and checkpoint recovery through the authoritative host.
 
 **Acceptance Criteria:**
 - Given the normative layered animated example and valid referenced payloads, when opened, edited, saved and reopened, then layers, frames, recipes, regions, IDs, source text and payloads remain intact.

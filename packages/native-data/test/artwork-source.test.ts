@@ -25,13 +25,47 @@ void test("property edits splice one scalar and retain comments, ordering and au
   equal(result.text.replace("opacity: 127", "opacity: 255"), SOURCE);
 });
 
+void test("duplicate IDs are rejected within their own namespace but can be reused across namespaces", () => {
+  const duplicateRegion = SOURCE.replace(
+    "regions:\n  - {id: bank, name: Bank}",
+    "regions:\n  - {id: bank, name: Bank}\n  - {id: bank, name: Duplicate}",
+  );
+  equal(readArtworkSource(duplicateRegion).ok, false);
+  const reused = SOURCE.replace("id: ink", "id: bank").replace("layer: ink", "layer: bank").replace("id: still", "id: bank");
+  equal(readArtworkSource(reused).ok, true);
+});
+
+void test("the approved SemVer build suffix is accepted and preserved as authored", () => {
+  const authored = SOURCE.replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.1+debug.7");
+  const result = readArtworkSource(authored);
+  ok(result.ok);
+  equal(result.source, authored);
+  const written = writeArtworkSource(result.artwork, result.source);
+  ok(written.ok);
+  equal(written.text, authored);
+});
+
 void test("invalid bounds, duplicate IDs, unsupported YAML aliases and malformed payload paths are refused", () => {
   for (const text of [
     SOURCE.replace("canvas: [4, 4]", "canvas: [8192, 8192]"),
-    SOURCE.replace("id: bank, name: Bank", "id: ink, name: Bank"),
     SOURCE.replace("regions:\n  -", "regions: &r\n  -"),
     SOURCE.replace(PNG, "../pixels.png"),
   ]) equal(readArtworkSource(text).ok, false);
+});
+void test("managed references reject ambiguous case-folded directory components despite exact file spelling", () => {
+  const owner = SOURCE.replace("recipe: null", `recipe:
+      inputs:
+        - sample: {source: art/other.tkrart, frame: still, region: bank}
+          offset: [0, 0]`);
+  const documents = [
+    { path: "Art/owner.tkrart", text: owner },
+    { path: "art/other.tkrart", text: SOURCE },
+    { path: "ART/neighbor.tkrart", text: SOURCE },
+  ];
+  const reports = checkDocuments(documents);
+  deepEqual(reports.filter((problem) => problem.class === "native-art").map((problem) => problem.message), [
+    "ambiguous artwork source art/other.tkrart: directory component art has names that fold to the same path",
+  ]);
 });
 
 void test("managed artwork references keep their authored IDs and checker reports unresolved references", () => {

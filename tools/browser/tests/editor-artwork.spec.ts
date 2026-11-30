@@ -1,5 +1,7 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { Buffer } from "node:buffer";
+import { deflateSync } from "node:zlib";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { boardToScreen, clampViewport, type Viewport } from "@tk-reawakened/editor-model";
 import { BinaryReader, createEmptyBoard, expandTileToRgba, readBoard, readTileset, tilesetDetail, writeBoard, writeTileset } from "@tk-reawakened/core";
@@ -444,6 +446,205 @@ test("actual browser art survives exclusive-lock failure, offline saving and rev
   expect(await storedBytes(page, folder, "Main/example.gam")).toEqual(mainBytes);
   expect(await storedBytes(page, folder, "Tiles/other.tst")).toEqual(otherBytes);
   await assertCleanSurface(page, errors, testInfo);
+});
+
+function crc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ ((crc & 1) === 1 ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type: string, data: Uint8Array): Buffer {
+  const name = Buffer.from(type, "ascii");
+  const length = Buffer.alloc(4); length.writeUInt32BE(data.length);
+  const checksum = Buffer.alloc(4); checksum.writeUInt32BE(crc32(Buffer.concat([name, data])));
+  return Buffer.concat([length, name, data, checksum]);
+}
+
+function onePixelPng(rgba: Rgba): number[] {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(1, 0); header.writeUInt32BE(1, 4);
+  header[8] = 8; header[9] = 6; header[10] = 0; header[11] = 0; header[12] = 0;
+  return Array.from(Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk("IHDR", header),
+    pngChunk("IDAT", deflateSync(Buffer.from([0, ...rgba]))),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]));
+}
+
+function artworkCheckpointFixture(): { readonly files: InputFile[]; readonly payloads: ReadonlyMap<string, number[]>; readonly source: string; readonly nested: string; readonly path: string; readonly nestedPath: string } {
+  const path = "Art/outer.tkrart";
+  const nestedPath = "Art/inner.tkrart";
+  const payloads = new Map<string, number[]>();
+  const payloadPath = (color: Rgba): string => {
+    const bytes = onePixelPng(color);
+    const digest = createHash("sha256").update(new Uint8Array(bytes)).digest("hex");
+    const path = `.tkr-artwork-pixels/${digest}.png`;
+    payloads.set(path, bytes);
+    return path;
+  };
+  const [baseRest, overlayRest, baseFlash, patchFlash, innerRest, innerFlash] = [
+    payloadPath([240, 20, 30, 255]),
+    payloadPath([30, 240, 40, 255]),
+    payloadPath([50, 60, 240, 255]),
+    payloadPath([170, 80, 90, 255]),
+    payloadPath([70, 180, 190, 255]),
+    payloadPath([200, 120, 20, 255]),
+  ];
+  const cel = (layer: string, png: string): string => `      - {layer: ${layer}, png: ${png}, offset: [0, 0]}`;
+  const nested = [
+    "contract: artwork-source", "version: 1.0.0-pre.1", "canvas: [2, 2]",
+    "layers:", "  - {id: base, name: Inner base, visible: true, opacity: 255}",
+    "regions:", "  - {id: whole, name: Whole}",
+    "frames:", "  - id: still", "    name: Still", "    durationMs: 120",
+    "    cels:", cel("base", innerRest), "    regions:", "      - {region: whole, rect: [0, 0, 2, 2]}",
+    "    recipe: null", "    overrides: []",
+    "  - id: flash", "    name: Flash", "    durationMs: 180",
+    "    cels:", cel("base", innerFlash), "    regions:", "      - {region: whole, rect: [0, 0, 2, 2]}",
+    "    recipe: null", "    overrides: []", "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const source = [
+    "contract: artwork-source", "version: 1.0.0-pre.1", "canvas: [2, 2]",
+    "layers:", "  - {id: ink, name: Ink, visible: true, opacity: 255}", "  - {id: light, name: Light, visible: true, opacity: 192}",
+    "regions:", "  - {id: whole, name: Whole}",
+    "frames:", "  - id: still", "    name: Still", "    durationMs: 120",
+    "    cels:", cel("ink", baseRest), cel("light", overlayRest), "    regions:", "      - {region: whole, rect: [0, 0, 2, 2]}",
+    "    recipe:", "      inputs:", `        - {sample: {source: ${nestedPath}, frame: still, region: whole}, offset: [0, 0]}`,
+    "    overrides: []",
+    "  - id: flash", "    name: Flash", "    durationMs: 180",
+    "    cels:", cel("ink", baseFlash), "    regions:", "      - {region: whole, rect: [0, 0, 2, 2]}",
+    "    recipe: null", `    overrides: [ {png: ${patchFlash}, offset: [0, 0]} ]`,
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const files: InputFile[] = [
+    { path: "Main/example.gam", bytes: mainBytes },
+    { path, bytes: Array.from(new TextEncoder().encode(source)) },
+    { path: nestedPath, bytes: Array.from(new TextEncoder().encode(nested)) },
+    ...[...payloads].map(([path, bytes]) => ({ path, bytes })),
+    { path: "Notes/keep.txt", bytes: [107, 101, 101, 112] },
+  ];
+  return { files, payloads, source, nested, path, nestedPath };
+}
+
+async function writeProjectFile(page: Page, folder: string, path: string, bytes: readonly number[]): Promise<void> {
+  await page.evaluate(async ({ folder, path, bytes }) => {
+    let root = await (await navigator.storage.getDirectory()).getDirectoryHandle(folder);
+    const parts = path.split("/");
+    for (const part of parts.slice(0, -1)) root = await root.getDirectoryHandle(part, { create: true });
+    const file = await root.getFileHandle(parts.at(-1)!, { create: true });
+    const stream = await file.createWritable();
+    await stream.write(new Uint8Array(bytes));
+    await stream.close();
+  }, { folder, path, bytes });
+}
+
+async function savedCheckpointGroups(page: Page, folder: string): Promise<readonly { id: string; reason: string; files: readonly { path: string; after: string | null; status: string }[] }[]> {
+  return page.evaluate(async (name) => {
+    const project = await (await navigator.storage.getDirectory()).getDirectoryHandle(name);
+    const groups = await (await project.getDirectoryHandle(".tkr-history")).getDirectoryHandle("groups");
+    const result: { id: string; reason: string; files: { path: string; after: string | null; status: string }[] }[] = [];
+    for await (const entry of groups.values()) {
+      if (entry.kind !== "file" || !entry.name.endsWith(".json")) continue;
+      const group = JSON.parse(await (await entry.getFile()).text());
+      result.push({ id: group.id, reason: group.reason, files: group.files });
+    }
+    return result;
+  }, folder);
+}
+
+test("browser artwork saves checkpoint the saved nested source closure and restore it after payload corruption", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  page.setDefaultTimeout(10_000);
+  const errors = observeErrors(page);
+  const fixture = artworkCheckpointFixture();
+  const folder = await installProject(page, fixture.files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, fixture.path);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  await expect(editor.getByRole("heading", { name: "Frames (2)" })).toBeVisible();
+  const firstLayer = editor.getByRole("region", { name: "Artwork layers" }).getByRole("listitem").first();
+  await firstLayer.getByLabel("Name").fill("Ink revised");
+  await firstLayer.getByLabel("Name").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  const afterNormalSave = fixture.source.replace("name: Ink,", 'name: "Ink revised",');
+  await page.getByRole("button", { name: "Save active editor" }).click();
+  await expect(editor.getByRole("status")).toHaveText("Artwork source saved.");
+  await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(afterNormalSave)));
+
+  await firstLayer.getByLabel("Opacity").fill("200");
+  await firstLayer.getByLabel("Opacity").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await page.getByRole("button", { name: "Application menu" }).click();
+  await page.getByRole("menuitem", { name: "Save All Open Documents", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: `Saved ${fixture.path}.` })).toBeVisible();
+  const afterSaveAll = afterNormalSave.replace("opacity: 255}", "opacity: 200}");
+  await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(afterSaveAll)));
+
+  const digestInitial = createHash("sha256").update(new TextEncoder().encode(fixture.source)).digest("hex");
+  const digestAfterNormalSave = createHash("sha256").update(new TextEncoder().encode(afterNormalSave)).digest("hex");
+  const groups = await savedCheckpointGroups(page, folder);
+  const named = groups.filter((group) => group.reason === "named");
+  expect(named).toHaveLength(2);
+  const closurePaths = [
+    fixture.path, fixture.nestedPath,
+    ...fixture.payloads.keys(),
+  ].sort();
+  for (const group of named) {
+    expect(group.files.map((file) => file.path).sort()).toEqual(closurePaths);
+    expect(group.files.every((file) => file.status === "written")).toBe(true);
+  }
+  const priorToNormalSave = named.find((group) => group.files.some((file) => file.path === fixture.path && file.after === digestInitial));
+  expect(priorToNormalSave).toBeDefined();
+  if (priorToNormalSave === undefined) throw new Error("The normal Save did not capture the previously saved artwork manifest.");
+  const priorToSaveAll = named.find((group) => group.files.some((file) => file.path === fixture.path && file.after === digestAfterNormalSave));
+  expect(priorToSaveAll).toBeDefined();
+  if (priorToSaveAll === undefined) throw new Error("Save All did not capture the prior saved artwork revision.");
+
+  const damagedPath = [...fixture.payloads.keys()][0]!;
+  await writeProjectFile(page, folder, damagedPath, [1, 2, 3]);
+  await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
+  await page.getByRole("button", { name: "Project recovery…", exact: true }).click();
+  const recovery = page.getByRole("dialog");
+  const groupArticle = recovery.getByRole("article", { name: `Recovery ${priorToSaveAll.id}` });
+  await groupArticle.getByRole("button", { name: "Restore group", exact: true }).click();
+  const replace = page.getByRole("button", { name: "Replace", exact: true });
+  if (await replace.isVisible().catch(() => false)) await replace.click();
+  await expect(recovery.getByRole("status")).toHaveText("Operation finished; review each file below.");
+  await recovery.getByRole("button", { name: "Close recovery", exact: true }).click();
+
+  expect(await storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(afterNormalSave)));
+  expect(await storedBytes(page, folder, fixture.nestedPath)).toEqual(Array.from(new TextEncoder().encode(fixture.nested)));
+  for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
+  expect(await storedBytes(page, folder, "Notes/keep.txt")).toEqual([107, 101, 101, 112]);
+  await openFile(page, fixture.path);
+  await expect(editor.getByRole("region", { name: "Artwork layers" }).getByLabel("Name").first()).toHaveValue("Ink revised");
+  await expect(editor.getByRole("region", { name: "Artwork layers" }).getByLabel("Opacity").first()).toHaveValue("255");
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("browser artwork save refuses visibly when the saved-revision checkpoint cannot be written", async ({ page }) => {
+  const fixture = artworkCheckpointFixture();
+  const folder = await installProject(page, [
+    ...fixture.files,
+    { path: ".tkr-history", bytes: [110, 111, 116, 32, 97, 32, 102, 111, 108, 100, 101, 114] },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, fixture.path);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  const originalBytes = Array.from(new TextEncoder().encode(fixture.source));
+  const firstLayer = editor.getByRole("region", { name: "Artwork layers" }).getByRole("listitem").first();
+  await firstLayer.getByLabel("Name").fill("Unsaved revision");
+  await firstLayer.getByLabel("Name").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await page.getByRole("button", { name: "Save active editor" }).click();
+  await expect(editor.getByRole("status")).toContainText("nothing was written");
+  await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes` })).toBeVisible();
+  expect(await storedBytes(page, folder, fixture.path)).toEqual(originalBytes);
 });
 
 const BOARD_VIEW = { width: 640, height: 384 };

@@ -202,6 +202,30 @@ export function checkDocuments(inputs: readonly DocumentInput[], config: CheckCo
     }
   }
 
+  // Directory components are resolved one at a time, like project-file lookups.
+  // A full-path exact match does not disambiguate two sibling directories whose
+  // names fold alike.
+  const directorySpellings = new Map<string, Set<string>>();
+  for (const doc of reads) {
+    const parts = doc.path.split("/").filter((part) => part !== "" && part !== ".");
+    for (let index = 0; index < parts.length - 1; index += 1) {
+      const parent = foldId(parts.slice(0, index).join("/"));
+      const key = `${parent}\0${foldId(parts[index]!)}`;
+      const spellings = directorySpellings.get(key) ?? new Set<string>();
+      spellings.add(parts[index]!);
+      directorySpellings.set(key, spellings);
+    }
+  }
+  const ambiguousDirectory = (written: string): string | null => {
+    const parts = written.split("/").filter((part) => part !== "" && part !== ".");
+    for (let index = 0; index < parts.length - 1; index += 1) {
+      const parent = foldId(parts.slice(0, index).join("/"));
+      const spellings = directorySpellings.get(`${parent}\0${foldId(parts[index]!)}`);
+      if (spellings !== undefined && spellings.size > 1) return parts.slice(0, index + 1).join("/");
+    }
+    return null;
+  };
+
   // Scene references name a native document, and sometimes a local ID. Resolve both after all
   // documents are known, so a missing document and an ambiguous case-folded match differ.
   const artTargets = group(reads, (doc) => foldId(doc.id));
@@ -223,6 +247,15 @@ export function checkDocuments(inputs: readonly DocumentInput[], config: CheckCo
       ...packScan.references.map((reference) => ({ kind: "asset" as const, written: reference.path.value, localId: reference.localId })),
     ];
     for (const reference of references) {
+      const directory = ambiguousDirectory(reference.written);
+      if (directory !== null) {
+        reports.push({
+          class: "native-art", path: doc.path, field: reference.kind,
+          message: `ambiguous ${reference.kind} ${reference.written}: directory component ${directory} has names that fold to the same path`,
+          line: null,
+        });
+        continue;
+      }
       const targets = artTargets.get(foldId(documentId(reference.written))) ?? [];
       if (targets.length > 1) {
         reports.push({
@@ -268,6 +301,15 @@ export function checkDocuments(inputs: readonly DocumentInput[], config: CheckCo
   for (const [path, artwork] of artworkModels) {
     for (const reference of artworkSourceReferences(artwork)) {
       if (reference.kind !== "source") continue;
+      const directory = ambiguousDirectory(reference.path);
+      if (directory !== null) {
+        reports.push({
+          class: "native-art", path, field: reference.field,
+          message: `ambiguous artwork source ${reference.path}: directory component ${directory} has names that fold to the same path`,
+          line: null,
+        });
+        continue;
+      }
       const targets = artTargets.get(foldId(documentId(reference.path))) ?? [];
       if (targets.length !== 1) {
         const detail = targets.length > 1 ? `ambiguous artwork source ${reference.path}` : `cannot resolve artwork source ${reference.path}`;

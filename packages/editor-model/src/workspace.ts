@@ -189,6 +189,8 @@ export interface WorkspaceOptions {
   readonly restoreOpenDocument?: (document: AnyDocument, editId: string, groupId: string) => Promise<SaveResult>;
   /** Keep ordinary host-owned text editors authoritative during History and wizard restores. */
   readonly externalHistory?: ExternalHistoryAdapter;
+  /** Host-owned recovery that must be durable before a saved document is replaced. */
+  readonly beforeDocumentWrite?: (path: string, previous: Uint8Array, reason: HistoryReason, groupId?: string | null) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
 }
 
 function sameBytes(a: Uint8Array | null, b: Uint8Array | null): boolean {
@@ -224,10 +226,14 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   const historyConfiguration = historyOptions(options);
   const historyStore = createDocumentHistoryStore(historyConfiguration);
   const sink: DocumentHistorySink = {
-    async keepBeforeWrite(path, previous, reason) {
+    async keepBeforeWrite(path, previous, reason, groupId) {
       if (previous === null) return { ok: true };
-      try { await historyStore.keep(path, previous, reason); return { ok: true }; }
-      catch (error) {
+      try {
+        const captured = await options.beforeDocumentWrite?.(path, previous, reason, groupId);
+        if (captured !== undefined && !captured.ok) throw new Error(captured.message);
+        await historyStore.keep(path, previous, reason);
+        return { ok: true };
+      } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         historyStore.reportProblem(path, message);
         return { ok: false, message };

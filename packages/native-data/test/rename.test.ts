@@ -612,3 +612,18 @@ void test("a bad configuration is a RangeError and reference fields are checked"
   throws(() => validateRenameConfig({ ...config, referenceFields: ["pluginData"] }), /not a reference field/);
   throws(() => validateRenameConfig({ ...config, referenceFields: ["owner", "owner"] }), /named twice/);
 });
+void test("rename refuses a managed reference whose directory component is case-fold ambiguous", () => {
+  const owner: DocumentInput = {
+    ...POND,
+    text: text(POND).replace("recipe: null", `recipe:
+      inputs:
+        - sample: {source: art/other.tkrart, frame: ripple-01, region: bank-ne}
+          offset: [0, 0]`),
+  };
+  const target = doc("art/other.tkrart", ...text(POND).trimEnd().split("\n"));
+  const neighbor = doc("ART/neighbor.tkrart", ...text(POND).trimEnd().split("\n"));
+  const result = planRename([owner, target, neighbor], [{ from: "Art/pond.tkrart", to: "Art/pond-renamed.tkrart" }], ART_CONFIG);
+  ok(!result.ok);
+  deepEqual(result.refusals.map((refusal) => refusal.code), ["project-not-clean"]);
+  ok(result.refusals[0]!.message.includes("ambiguous artwork source art/other.tkrart: directory component art"));
+});

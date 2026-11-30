@@ -20,6 +20,21 @@ function fixture() {
 }
 const targets = [{ path: "Bitmap/frame.tbm", bytes: bytes("tile") }, { path: "Misc/a.anm", bytes: bytes("animation") }];
 
+test("named saved-revision checkpoints compare persisted bytes, not dirty editor buffers", async () => {
+  const { host, env } = fixture();
+  const groups = createCheckpointGroups({ ...env, current: async () => bytes("unsaved buffer") });
+  const result = await groups.createNamedCheckpoint("Previous saved revision", [
+    { path: "Misc/a.anm", bytes: null, expectedBefore: bytes("original") },
+  ]);
+  ok(result.ok);
+  deepEqual(host.bytesOf("Misc/a.anm"), bytes("original"));
+  const before = await groups.preview(result.value.id, "Misc/a.anm", "before"); ok(before.ok);
+  deepEqual(before.value?.bytes, bytes("original"));
+  const after = await groups.preview(result.value.id, "Misc/a.anm", "after"); ok(after.ok);
+  deepEqual(after.value?.bytes, bytes("original"));
+});
+
+
 test("durable groups survive restart, restore originals and absent files, and restore the restore", async () => {
   const { host, env } = fixture();
   const result = await createCheckpointGroups(env).commit(targets); ok(result.ok);

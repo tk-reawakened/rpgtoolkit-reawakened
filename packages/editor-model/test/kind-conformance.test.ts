@@ -176,8 +176,8 @@ const CASES: readonly KindCase[] = [
     kind: "artwork-source",
     path: "Art/roof.tkrart",
     bytes: utf8Encode("contract: artwork-source\nversion: 1.0.0-pre.1\ncanvas: [1, 1]\nlayers: [{id: ink, name: Ink, visible: true, opacity: 255}]\nregions: [{id: pixel, name: Pixel}]\nframes: [{id: still, name: Still, durationMs: 100, cels: [], regions: [{region: pixel, rect: [0, 0, 1, 1]}], recipe: null, overrides: []}]\nretired: {layers: [], frames: [], regions: []}\n"),
-    accepted: { type: "set-artwork-source-property", path: ["layers", 0, "name"], value: "Renamed" },
-    rejected: { type: "set-artwork-source-property", path: ["layers", 0, "id"], value: "renamed" },
+    accepted: { type: "set-artwork-source-property", collection: "layers", recordId: "ink", property: "name", value: "Renamed" },
+    rejected: { type: "set-artwork-source-property", collection: "layers", recordId: "ink", property: "id", value: "renamed" },
   },
 ];
 

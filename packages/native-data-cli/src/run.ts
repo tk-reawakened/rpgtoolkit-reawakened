@@ -97,6 +97,7 @@ export type FolderEntry = { readonly name: string; readonly directory: boolean }
 
 const MAX_MANAGED_PNG_BYTES = 128 * 1024 * 1024;
 const MAX_HEADER_BYTES = 64 * 1024;
+const MAX_RASTER_HEADER_BYTES = 16 * 1024 * 1024;
 
 type BoundedFile = { readonly bytes: Buffer } | { readonly issue: "too-large" | "changed" | "unreadable" };
 
@@ -393,23 +394,26 @@ function hasImageSignature(bytes: Uint8Array): boolean {
 
 /** Cheap raster metadata from a bounded header read; the pixels are decoded only after acceptance. */
 function preflightRaster(file: string, path: string): ImageSize | null {
-  const prefix = readBoundedPrefix(file, MAX_HEADER_BYTES);
+  const prefix = readBoundedPrefix(file, MAX_RASTER_HEADER_BYTES);
   if ("issue" in prefix) {
     return prefix.issue === "changed" ? { width: 0, height: 0, issue: `source image ${path} changed while being checked` } : null;
   }
   const dimensions = imageDimensions(prefix.bytes);
-  // A header that starts past the bounded prefix cannot be preflighted; decode it now rather than
-  // guessing a size or calling a readable image missing.
-  if (dimensions === null) return hasImageSignature(prefix.bytes) ? verifyRaster(file, path) : null;
+  // Recognized formats with a header beyond this bound are not decoded as a
+  // preflight fallback: aggregate pixel limits must be checked before decoding.
+  if (dimensions === null) return hasImageSignature(prefix.bytes)
+    ? { width: 0, height: 0, issue: `source image ${path} has no dimensions in the bounded image header` }
+    : null;
   return { width: dimensions.width, height: dimensions.height, verify: () => verifyRaster(file, path) };
 }
 
 function verifyRaster(file: string, path: string): ImageSize | null {
   try {
-    const decoded = decodeTexture(readFileSync(file), path);
+    const bytes = readFileSync(file);
+    const decoded = decodeTexture(bytes, path);
     return decoded.ok
-      ? { width: decoded.value.w, height: decoded.value.h }
-      : { width: 0, height: 0, issue: `source image ${path} is unreadable: ${decoded.error.message}` };
+      ? { width: decoded.value.w, height: decoded.value.h, encodedBytes: bytes.length }
+      : { width: 0, height: 0, encodedBytes: bytes.length, issue: `source image ${path} is unreadable: ${decoded.error.message}` };
   } catch {
     return null;
   }

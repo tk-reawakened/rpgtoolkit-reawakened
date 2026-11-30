@@ -1,5 +1,6 @@
+import { checkpointArtworkSourceRevision } from "./artwork-source-checkpoint.ts";
 import { webCheckpointEnvironment } from "./checkpoints.ts";
-import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, type AnimationCommand, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileBitmap, type AnyDocument, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
+import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileBitmap, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
 import type { AudioOutputApi, Capability, ClipboardService, DialogService, ImageExportService, LanguageService, PackageExportService, PlatformResult, PlatformServices, ProjectHandle } from "@tk-reawakened/platform-services";
 import { audioOutputFromApi, bindProjectFileSystem, clipboardFromApi, platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createBrowserSession, mount, type AnimationViewDocument, type ArtworkSourceViewDocument, type AuditionPanel, type BattleBackgroundViewDocument, type BoardPreferencesSource, type BoardViewDocument, type BrowserSession, type NativeClipViewDocument, type NativeGeometryViewDocument, type NativeSkinViewDocument, type ProgramPreferencesSource, type ProgramViewDocument, type SourceVisit, type SpecialMoveViewDocument, type SpriteViewDocument, type StatusEffectViewDocument, type TextSurfaceFactory, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "@tk-reawakened/editor-ui";
@@ -233,7 +234,27 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
   let policy = historyPolicyOf(preferences);
   preferences.subscribe(() => { policy = historyPolicyOf(preferences); });
   void preferences.refresh().then(() => { policy = historyPolicyOf(preferences); });
-  const workspace = createDocumentWorkspace({ projectId: project.id, services: { fs, dialogs, capabilities }, historyPolicy: () => policy });
+  let artworkCheckpoints: CheckpointGroups | null = null;
+  const workspace = createDocumentWorkspace({
+    projectId: project.id,
+    services: { fs, dialogs, capabilities },
+    historyPolicy: () => policy,
+    beforeDocumentWrite: async (path, previous, reason, groupId) => {
+      if (groupId !== null || (reason !== "checkpoint" && reason !== "before-conflict-resolution") || !/\.tkrart$/i.test(path)) return { ok: true };
+      const checkpoints = artworkCheckpoints;
+      if (checkpoints === null) return { ok: false, message: "The browser project recovery store is not ready; nothing was saved." };
+      const captured = await checkpointArtworkSourceRevision(path, previous, {
+        async readProject(dependency) {
+          const read = await fs.readProject(project.id, dependency);
+          if (read.ok) return read.value;
+          if (read.error.code === "not-found") return null;
+          throw new Error(`Could not read artwork dependency ${dependency}: ${read.error.message}`);
+        },
+        createNamedCheckpoint: (name, targets) => checkpoints.createNamedCheckpoint(name, targets),
+      });
+      return captured;
+    },
+  });
   const services: PlatformServices = {
     capabilities,
     fs,
@@ -256,6 +277,8 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
   };
   const browserSession = createBrowserSession();
   const made = { services, project, sessionCopy: false, workspace, browserSession, browserSessionForGame: browserSessionResolver(project.id, browserSession), codeEditor: options.codeEditor ?? null, setRunPresenter: (presenter: RunPresenter | null) => { runPresenter = presenter; }, deactivate: () => { active = false; workspace.dispose(); } };
+  // Use a disk-backed checkpoint environment: the workspace's history view may expose the open document's unsaved text.
+  artworkCheckpoints = createCheckpointGroups(webCheckpointEnvironment(made));
   projectPreferenceModels.set(made, preferences);
   return made;
 }

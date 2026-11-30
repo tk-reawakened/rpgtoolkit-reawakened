@@ -12,7 +12,7 @@ export interface ArtworkSourceViewProps {
   readonly onEdited: (event: DocumentEdited) => void;
 }
 type Drafts = Readonly<Record<string, string>>;
-const draftKey = (path: readonly (string | number)[]): string => JSON.stringify(path);
+const draftKey = (recordId: string, property: string): string => JSON.stringify([recordId, property]);
 const problem = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 /** Edits approved scalar artwork-source fields through the shared document lifecycle; pixels and recipes are not authored here. */
@@ -65,20 +65,24 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   };
   const disabled = snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving;
   const artwork = snapshot.artwork;
-  const value = (path: readonly (string | number)[], actual: string | number): string => drafts[draftKey(path)] ?? String(actual);
-  const field = (path: readonly (string | number)[], label: string, actual: string | number) => <label>
-    {label}{" "}<input type="text" value={value(path, actual)} disabled={disabled} onInput={(event) => {
-      const key = draftKey(path);
+  const value = (recordId: string, property: string, actual: string | number): string => drafts[draftKey(recordId, property)] ?? String(actual);
+  const field = (collection: "layers" | "regions" | "frames", recordId: string, property: string, label: string, actual: string | number) => <label>
+    {label}{" "}<input type="text" value={value(recordId, property, actual)} disabled={disabled} onInput={(event) => {
+      const key = draftKey(recordId, property);
       revisions.current[key] = (revisions.current[key] ?? 0) + 1;
       const text = event.currentTarget.value;
       setDrafts((previous) => ({ ...previous, [key]: text }));
     }} />{" "}
     <button type="button" disabled={disabled} onClick={() => {
-      const key = draftKey(path);
+      const key = draftKey(recordId, property);
       const revision = revisions.current[key] ?? 0;
-      const raw = value(path, actual);
+      const raw = value(recordId, property, actual);
       if (typeof actual === "number" && (raw.trim() === "" || !Number.isInteger(Number(raw)))) { setMessage(`${label} must be a whole number.`); return; }
-      void run({ type: "set-artwork-source-property", path, value: typeof actual === "number" ? Number(raw) : raw }).then((accepted) => {
+      const command: ArtworkSourceCommand = {
+        type: "set-artwork-source-property", collection, recordId, property,
+        value: typeof actual === "number" ? Number(raw) : raw,
+      };
+      void run(command).then((accepted) => {
         if (accepted && (revisions.current[key] ?? 0) === revision) setDrafts((previous) => { const next = { ...previous }; delete next[key]; return next; });
       });
     }}>Apply</button>
@@ -98,20 +102,20 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
     </section>}
     {Object.keys(drafts).length > 0 && <p role="status">Unapplied field changes will not be saved. <button type="button" onClick={() => setDrafts({})}>Discard unapplied changes</button></p>}
     <section aria-label="Artwork canvas"><h2>Canvas</h2><p>{artwork.canvas[0]} × {artwork.canvas[1]} pixels</p></section>
-    <section aria-label="Artwork layers"><h2>Layers ({artwork.layers.length})</h2><ol>{artwork.layers.map((layer, index) => <li key={layer.id}>
+    <section aria-label="Artwork layers"><h2>Layers ({artwork.layers.length})</h2><ol>{artwork.layers.map((layer) => <li key={layer.id}>
       <fieldset><legend>{layer.name} ({layer.id})</legend>
-        {field(["layers", index, "name"], "Name", layer.name)}
-        {field(["layers", index, "opacity"], "Opacity", layer.opacity)}
+        {field("layers", layer.id, "name", "Name", layer.name)}
+        {field("layers", layer.id, "opacity", "Opacity", layer.opacity)}
         <p>Visible: {layer.visible ? "yes" : "no"} · cels retain their native payload references.</p>
       </fieldset>
     </li>)}</ol></section>
-    <section aria-label="Artwork regions"><h2>Regions ({artwork.regions.length})</h2><ol>{artwork.regions.map((region, index) => <li key={region.id}>
-      <fieldset><legend>{region.name} ({region.id})</legend>{field(["regions", index, "name"], "Name", region.name)}</fieldset>
+    <section aria-label="Artwork regions"><h2>Regions ({artwork.regions.length})</h2><ol>{artwork.regions.map((region) => <li key={region.id}>
+      <fieldset><legend>{region.name} ({region.id})</legend>{field("regions", region.id, "name", "Name", region.name)}</fieldset>
     </li>)}</ol></section>
-    <section aria-label="Artwork frames"><h2>Frames ({artwork.frames.length})</h2><ol>{artwork.frames.map((frame, index) => <li key={frame.id}>
+    <section aria-label="Artwork frames"><h2>Frames ({artwork.frames.length})</h2><ol>{artwork.frames.map((frame) => <li key={frame.id}>
       <fieldset><legend>{frame.name} ({frame.id})</legend>
-        {field(["frames", index, "name"], "Name", frame.name)}
-        {field(["frames", index, "durationMs"], "Duration (ms)", frame.durationMs)}
+        {field("frames", frame.id, "name", "Name", frame.name)}
+        {field("frames", frame.id, "durationMs", "Duration (ms)", frame.durationMs)}
         <p>{frame.cels.length} cel(s), {frame.regions.length} region rectangle(s), {frame.recipe?.inputs.length ?? 0} recipe input(s), {frame.overrides.length} patch(es). IDs, order, recipe inputs and payload references remain authored and unchanged.</p>
       </fieldset>
     </li>)}</ol></section>

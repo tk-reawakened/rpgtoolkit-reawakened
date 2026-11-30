@@ -110,3 +110,18 @@ test("artwork source revision checkpoints contain the source, referenced PNGs an
     deepEqual(target.expectedBefore, expected);
   }
 });
+test("artwork source checkpoints refuse dependency paths outside the project root", async () => {
+  const unsafe = bytes(new TextDecoder().decode(rootBytes).replace("file: Art/texture.png", "file: ../texture.png"));
+  let checkpointCreated = false;
+  let rejected = false;
+  try {
+    await createArtworkSourceRevisionCheckpoint(rootPath, unsafe, "unsafe source", {
+      readProject: async () => null,
+      createNamedCheckpoint: async () => { checkpointCreated = true; },
+    });
+  } catch {
+    rejected = true;
+  }
+  equal(rejected, true);
+  equal(checkpointCreated, false);
+});

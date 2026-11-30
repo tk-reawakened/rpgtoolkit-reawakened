@@ -391,3 +391,59 @@ void test("a lookup issue such as a case-fold ambiguity is reported where the re
     ["Tiles/grass.tkrtle", "visual.sample.file", "project path Bitmap/tile.png is ambiguous: Bitmap/Tile.png, Bitmap/tile.png fold to the same name"],
   ]);
 });
+void test("aggregate closure bounds use sizes observed by the actual verification reads", () => {
+  const rasterSource = `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [1, 1]
+layers: []
+regions: []
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: []
+    regions: []
+    recipe:
+      inputs:
+        - sample: {file: Bitmap/a.png, rect: [0, 0, 1, 1]}
+          offset: [0, 0]
+        - sample: {file: Bitmap/b.png, rect: [0, 0, 1, 1]}
+          offset: [0, 0]
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`;
+  const rasterReports = checkProjectArtAssets([{ path: "Art/rasters.tkrart", text: rasterSource }], (file) => ({
+    width: 1,
+    height: 1,
+    verify: () => ({ width: 4096, height: 2049, encodedBytes: 1 }),
+  }));
+  deepEqual(rasterReports.map((report) => report.message), [
+    "sum of unique decoded raster inputs in the managed dependency closure exceeds 16,777,216 pixels",
+  ]);
+
+  const payloadFrames = Array.from({ length: 5 }, (_, index) => `  - id: frame-${index + 1}
+    name: Frame ${index + 1}
+    durationMs: 100
+    cels: [{layer: ink, png: .tkr-artwork-pixels/${String(index + 1).repeat(64)}.png, offset: [0, 0]}]
+    regions: [{region: pixel, rect: [0, 0, 1, 1]}]
+    recipe: null
+    overrides: []`).join("\n");
+  const payloadSource = `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [1, 1]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: pixel, name: Pixel}]
+frames:
+${payloadFrames}
+retired: {layers: [], frames: [], regions: []}
+`;
+  const payloadReports = checkProjectArtAssets([{ path: "Art/payloads.tkrart", text: payloadSource }], () => ({
+    width: 1,
+    height: 1,
+    encodedBytes: 1,
+    verify: () => ({ width: 1, height: 1, encodedBytes: 120 * 1024 * 1024 }),
+  }));
+  deepEqual(payloadReports.map((report) => report.message), [
+    "sum of unique managed PNG payloads in the dependency closure exceeds 512 MiB",
+  ]);
+});

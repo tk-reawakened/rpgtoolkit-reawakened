@@ -29,6 +29,10 @@ const SOURCE = [
   "pluginData: {com.example.tool: {version: 1.0, data: [future, values]}} # preserve plugin bytes",
   "",
 ].join("\n");
+const TWO_FRAME_SOURCE = SOURCE.replace(
+  "frames:\n  - id: rest\n",
+  "frames:\n  - id: lead\n    name: Lead\n    durationMs: 100\n    cels: []\n    regions: []\n    recipe: null\n    overrides: []\n  - id: rest\n",
+);
 
 test("artwork source preserves records through edit, undo, redo, save and reopen", async () => {
   const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
@@ -38,7 +42,7 @@ test("artwork source preserves records through edit, undo, redo, save and reopen
   equal(document.kind, "artwork-source");
   equal(document.getSnapshot().artwork.frames[0]?.id, "rest");
   equal(document.getSnapshot().artwork.layers[0]?.id, "shingles");
-  const applied = document.apply({ type: "set-artwork-source-property", path: ["frames", 0, "name"], value: "Idle" });
+  const applied = document.apply({ type: "set-artwork-source-property", collection: "frames", recordId: "rest", property: "name", value: "Idle" });
   ok(applied.ok);
   const edited = SOURCE.replace("name: Rest # keep comment", "name: \"Idle\" # keep comment");
   deepEqual(document.serialize(), utf8Encode(edited));
@@ -54,16 +58,28 @@ test("artwork source preserves records through edit, undo, redo, save and reopen
   equal(reopened.document.getSnapshot().artwork.frames[0]?.id, "rest");
   equal(reopened.document.getSnapshot().artwork.frames[0]?.cels[0]?.png, ".tkr-artwork-pixels/1111111111111111111111111111111111111111111111111111111111111111.png");
 });
+test("artwork source commands resolve stable record IDs rather than array positions", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(TWO_FRAME_SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const applied = opened.document.apply({ type: "set-artwork-source-property", collection: "frames", recordId: "rest", property: "name", value: "Idle" });
+  ok(applied.ok);
+  equal(opened.document.getSnapshot().artwork.frames[0]?.name, "Lead");
+  equal(opened.document.getSnapshot().artwork.frames[1]?.name, "Idle");
+});
+
 
 test("refused artwork source save leaves dirty source available for retry", async () => {
   const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
   const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
   ok(opened.ok);
   const document = opened.document;
-  const applied = document.apply({ type: "set-artwork-source-property", path: ["layers", 0, "name"], value: "Roof shingles" });
+  const applied = document.apply({ type: "set-artwork-source-property", collection: "layers", recordId: "shingles", property: "name", value: "Roof shingles" });
   ok(applied.ok);
   const edited = SOURCE.replace("name: Shingles", "name: \"Roof shingles\"");
   host.failWrites({ code: "io-error", message: "disk is read-only" });
+  const refused = await document.save();
+  deepEqual(refused, { ok: false, failure: { document: PATH, kind: "write", code: "io-error", message: "Could not save Art/roof.tkrart: disk is read-only" } });
   equal(document.getSnapshot().dirty, true);
   deepEqual(document.serialize(), utf8Encode(edited));
   deepEqual(host.bytesOf(PATH), utf8Encode(SOURCE));
@@ -79,7 +95,7 @@ test("artwork source is an independently registered kind and refuses invalid pro
   const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
   ok(opened.ok);
   const before = opened.document.getSnapshot();
-  equal(opened.document.apply({ type: "set-artwork-source-property", path: ["frames", 0, "durationMs"], value: -1 }).ok, false);
-  equal(opened.document.apply({ type: "set-artwork-source-property", path: ["pluginData", "com.example.tool", "version"], value: "edited" }).ok, false);
+  equal(opened.document.apply({ type: "set-artwork-source-property", collection: "frames", recordId: "rest", property: "durationMs", value: -1 }).ok, false);
+  equal(opened.document.apply({ type: "set-artwork-source-property", collection: "frames", recordId: "rest", property: "id", value: "edited" }).ok, false);
   equal(opened.document.getSnapshot(), before);
 });

@@ -8,6 +8,7 @@ export const ARTWORK_SOURCE_VERSION = "1.0.0-pre.1";
 const ROOT_KEYS = ["contract", "version", "tags", "metadata", "canvas", "layers", "regions", "frames", "retired", "pluginData"] as const;
 const ID = /^[a-z][a-z0-9-]{0,63}$/;
 const PAYLOAD = /^\.tkr-artwork-pixels\/[a-f0-9]{64}\.png$/;
+const SUPPORTED_VERSION = /^1\.0\.0-pre\.1(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const MAX_YAML_BYTES = 4 * 1024 * 1024;
 const MAX_CORE_NODES = 32_768;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -108,7 +109,7 @@ function validateSource(value: unknown): ArtworkProblem[] {
   for (const key of ["contract", "version", "canvas", "layers", "regions", "frames", "retired"] as const) if (!(key in value)) out.push(report([key], "required field is missing"));
   checkOrder(value, ROOT_KEYS, [], out);
   if (value.contract !== ARTWORK_SOURCE_CONTRACT) out.push(report(["contract"], `expected ${ARTWORK_SOURCE_CONTRACT}`));
-  if (value.version !== ARTWORK_SOURCE_VERSION) out.push(report(["version"], `unsupported artwork-source version ${describe(value.version)}`));
+  if (typeof value.version !== "string" || !SUPPORTED_VERSION.test(value.version)) out.push(report(["version"], `unsupported artwork-source version ${describe(value.version)}`));
   const counts = { cels: 0, rects: 0, inputs: 0, patches: 0 };
   if (tuple(value.canvas, 2, 1, 8192, ["canvas"], out)) {
     const [w, h] = value.canvas as number[];

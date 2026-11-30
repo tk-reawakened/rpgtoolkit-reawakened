@@ -196,6 +196,12 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     if (bytes.error.code === "not-found") return null;
     throw new Error(bytes.error.message);
   };
+  const savedCurrent = async (path: string): Promise<Uint8Array | null> => {
+    const read = await fs.readProject(projectId, path);
+    if (read.ok) return read.value;
+    if (read.error.code === "not-found") return null;
+    throw new Error(read.error.message);
+  };
   const currentHash = async (path: string): Promise<string | null> => { const bytes = await current(path); return bytes === null ? null : hash(bytes); };
   const load = async (id: string): Promise<CheckpointGroup> => {
     if (!idPattern.test(id)) throw new Error("Invalid recovery group identity.");
@@ -265,7 +271,8 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       }
       const path = restoring ? target.path : await canonical(target.path);
       if (reason === "before-script" && path !== target.path) throw new Error(spellingChanged(target.path, path));
-      const before = await current(path);
+      // A pre-save named group compares the persisted revision supplied by its caller, not the deliberately dirty editor buffer.
+      const before = reason === "named" && "expectedBefore" in target ? await savedCurrent(path) : await current(path);
       const refused = "expectedBefore" in target && !sameBytes(before, target.expectedBefore)
         ? `${path} changed since review; choose the version again.`
         : reason !== "named" && !sameBytes(before, target.bytes) ? await env.guard(path, target.bytes === null, target.bytes) : null;
