@@ -550,14 +550,6 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
   await page.evaluate(() => {
     for (const gate of window.__tkrMobileOutputGates ?? []) gate.gain.setValueAtTime(1, gate.context.currentTime);
   });
-  if (positiveCapture.frames < 24_000 || positiveCapture.nonzeroSamples < 4_800
-    || positiveCapture.peakNormalized <= 0 || positiveCapture.rmsNormalized <= 0) {
-    throw new Error(`isolated SF3 cue was silent or too short: ${JSON.stringify(positiveCapture)}`);
-  }
-  if (mutedControlCapture.frames < 24_000 || mutedControlCapture.nonzeroSamples !== 0
-    || mutedControlCapture.peakNormalized !== 0 || mutedControlCapture.rmsNormalized !== 0) {
-    throw new Error(`muted SF3 cue negative control was not silent: ${JSON.stringify(mutedControlCapture)}`);
-  }
   const after = await page.evaluate(() => {
     window.__tkrDiagnostics?.(true);
     return {

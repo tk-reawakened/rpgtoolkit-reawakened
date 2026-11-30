@@ -571,6 +571,11 @@ async function main() {
             captureEnd,
           })}`);
         }
+        const positive = proof.nativeAudio.capture;
+        if (positive.frames < 24_000 || positive.nonzeroSamples < 4_800
+          || positive.peakNormalized <= 0 || positive.rmsNormalized <= 0) {
+          throw new Error(`isolated SF3 cue was silent or too short: ${JSON.stringify(positive)}`);
+        }
         const muted = proof.nativeAudio.mutedControlCapture;
         if (muted === undefined || muted.nonzeroSamples !== 0 || muted.peakNormalized !== 0 || muted.rmsNormalized !== 0) {
           throw new Error(`native muted-cue negative control did not prove silent output: ${JSON.stringify(muted)}`);
