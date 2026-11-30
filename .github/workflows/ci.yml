@@ -582,6 +582,10 @@ jobs:
         with:
           path: .vscode-test-web
           key: vscode-web-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm fixtures:fetch
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      - run: pnpm make-package fixtures/legacy/demo --closing-plan golden/closing/plan.json --game demo --out fixtures/packages/demo.tpk --title Demo
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - name: Debug adapter in VS Code for the Web
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
         run: pnpm vscode-web:test
