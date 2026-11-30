@@ -1062,7 +1062,6 @@ test("the packaged desktop player starts and plays SF2 with Wasm blocked, and re
     await sf3Player.page.waitForFunction(() => window.__session?.audioError() !== null, undefined, { timeout: 45_000 });
     const sf3Failure = await sf3Player.page.evaluate(() => ({
       audioError: window.__session?.audioError() ?? null,
-      live: window.__live ?? null,
     }));
     const sf3Policy = await blockedPolicy(sf3Player.page);
     expect(sf3Policy.error, "the live desktop SF3 page enforces the restrictive CSP").not.toBeNull();
@@ -1071,11 +1070,60 @@ test("the packaged desktop player starts and plays SF2 with Wasm blocked, and re
     `the desktop SF3 page reports the effective restrictive CSP: ${JSON.stringify(sf3Policy.violations)}`).toBe(true);
     expect(sf3Failure.audioError, "the attempted SF3 bank reports the decoder initialization failure")
       .toMatch(/decoder|WebAssembly|Content Security Policy/i);
-    expect(sf3Failure.live?.error, "the game remains live after the SF3 bank failure").toBeUndefined();
-    expect(sf3Failure.live?.tick ?? 0, "the game continues advancing after the SF3 bank failure").toBeGreaterThan(30);
-    await expect(sf3Player.page.locator("#live-status")).toBeVisible();
-    await expect(sf3Player.page.locator("#live-status"))
-      .toContainText(/audio:.*(?:decoder|WebAssembly|Content Security Policy)/i);
+    const liveStatus = sf3Player.page.locator("#live-status");
+    await expect(liveStatus).toBeVisible();
+    await expect(liveStatus).toContainText(/audio:.*(?:decoder|WebAssembly|Content Security Policy)/i);
+    const warningSnapshot = await sf3Player.page.evaluate(() => {
+      const session = window.__session;
+      if (session === undefined) throw new Error("desktop SF3 session disappeared after its audio warning");
+      const audioError = session.audioError();
+      if (audioError === null) throw new Error("desktop SF3 audio warning disappeared before progress was checked");
+      const status = document.querySelector<HTMLElement>("#live-status");
+      if (status === null || status.hidden || !/audio:/i.test(status.textContent ?? "")) {
+        throw new Error("desktop SF3 warning was not visible when its progress baseline was captured");
+      }
+      const marker = window as unknown as {
+        __sf3SessionAtVisibleWarning?: unknown;
+        __sf3AudioErrorAtVisibleWarning?: string;
+      };
+      marker.__sf3SessionAtVisibleWarning = session;
+      marker.__sf3AudioErrorAtVisibleWarning = audioError;
+      return { tick: session.tick(), audioError, fatalError: window.__live?.error };
+    });
+    expect(warningSnapshot.tick, "the warning is observed in an advancing game session").toBeGreaterThan(30);
+    expect(warningSnapshot.fatalError, "the game has no fatal error when the warning becomes visible").toBeUndefined();
+    await sf3Player.page.waitForFunction((baseline) => {
+      const marker = window as unknown as {
+        __sf3SessionAtVisibleWarning?: unknown;
+        __sf3AudioErrorAtVisibleWarning?: string;
+      };
+      const session = window.__session;
+      return session !== undefined
+        && session === marker.__sf3SessionAtVisibleWarning
+        && session.tick() > baseline
+        && (window.__live?.tick ?? 0) > baseline
+        && window.__live?.error === undefined
+        && session.audioError() === marker.__sf3AudioErrorAtVisibleWarning;
+    }, warningSnapshot.tick, { timeout: 30_000 });
+    const progressed = await sf3Player.page.evaluate(() => {
+      const marker = window as unknown as {
+        __sf3SessionAtVisibleWarning?: unknown;
+        __sf3AudioErrorAtVisibleWarning?: string;
+      };
+      const session = window.__session;
+      return {
+        sameSession: session !== undefined && session === marker.__sf3SessionAtVisibleWarning,
+        tick: session?.tick() ?? 0,
+        liveTick: window.__live?.tick ?? 0,
+        audioError: session?.audioError() ?? null,
+        fatalError: window.__live?.error,
+      };
+    });
+    expect(progressed.sameSession, "progress occurs in the session that reported the warning").toBe(true);
+    expect(progressed.tick).toBeGreaterThan(warningSnapshot.tick);
+    expect(progressed.liveTick).toBeGreaterThan(warningSnapshot.tick);
+    expect(progressed.audioError).toBe(warningSnapshot.audioError);
+    expect(progressed.fatalError, "the game remains free of fatal errors after the warning").toBeUndefined();
   } finally {
     await app?.close();
     rmSync(dataDir, { recursive: true, force: true });
