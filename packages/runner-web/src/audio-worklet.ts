@@ -19,6 +19,7 @@ declare abstract class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, processorCtor: new () => AudioWorkletProcessor): void;
 declare const sampleRate: number;
+declare const currentFrame: number;
 
 /** Message from the main thread carrying one protocol record. */
 interface WorkletControlMessage {
@@ -34,12 +35,34 @@ interface PreparedLoadMessage {
   readonly lengthTicks: number | null;
 }
 
+/** Test-only bounded capture for the exact rendered AudioWorklet quanta. */
+interface CaptureStartMessage {
+  readonly kind: "capture.start";
+  readonly requestId: number;
+  readonly maxFrames: number;
+}
+
+interface CaptureSnapshotMessage {
+  readonly kind: "capture.snapshot";
+  readonly requestId: number;
+}
+
 /** Message asking the processor to report its render quantum size and sample rate. */
 interface LatencyRequestMessage {
   readonly kind: "latency";
+  readonly requestId?: number;
 }
 
-type ProcessorMessage = WorkletControlMessage | LatencyRequestMessage | PreparedLoadMessage;
+type ProcessorMessage = WorkletControlMessage | LatencyRequestMessage | PreparedLoadMessage | CaptureStartMessage | CaptureSnapshotMessage;
+
+type WorkletCapture = {
+  readonly requestId: number;
+  readonly left: Float32Array;
+  readonly right: Float32Array;
+  readonly blocks: { readonly firstSample: number; readonly contextFrame: number; readonly frames: number }[];
+  cursor: number;
+  overflow: boolean;
+};
 
 class TkrPcmProcessor extends AudioWorkletProcessor {
   private readonly sink: PcmSink;
@@ -49,6 +72,7 @@ class TkrPcmProcessor extends AudioWorkletProcessor {
   private decoderState: "pending" | "ready" | "failed" = "pending";
   private decoderError = "";
   private failureReported = false;
+  private workletCapture: WorkletCapture | null = null;
 
   constructor() {
     super();
@@ -83,9 +107,35 @@ class TkrPcmProcessor extends AudioWorkletProcessor {
         const global = globalThis as unknown as { renderQuantumSize?: number };
         this.port.postMessage({
           kind: "latency",
+          requestId: data.requestId,
+          currentFrame,
           sampleRate,
           renderQuantumSize: global.renderQuantumSize ?? 128,
         });
+      } else if (data.kind === "capture.start") {
+        if (!Number.isSafeInteger(data.requestId) || !Number.isFinite(data.maxFrames)) return;
+        const maxFrames = Math.floor(Math.max(1, Math.min(144_000, data.maxFrames)));
+        this.workletCapture = {
+          requestId: data.requestId,
+          left: new Float32Array(maxFrames),
+          right: new Float32Array(maxFrames),
+          blocks: [],
+          cursor: 0,
+          overflow: false,
+        };
+      } else if (data.kind === "capture.snapshot") {
+        const capture = this.workletCapture;
+        if (capture === null || capture.requestId !== data.requestId) return;
+        const left = capture.left.slice(0, capture.cursor);
+        const right = capture.right.slice(0, capture.cursor);
+        this.port.postMessage({
+          kind: "capture.snapshot",
+          requestId: capture.requestId,
+          blocks: capture.blocks,
+          left,
+          right,
+          overflow: capture.overflow,
+        }, [left.buffer, right.buffer]);
       }
     };
   }
@@ -159,6 +209,17 @@ class TkrPcmProcessor extends AudioWorkletProcessor {
     const left = output[0]!;
     const right = output[1]!;
     this.sink.render(left, right, left.length);
+    const capture = this.workletCapture;
+    if (capture !== null) {
+      const frames = Math.min(left.length, capture.left.length - capture.cursor);
+      if (frames > 0) {
+        capture.blocks.push({ firstSample: capture.cursor, contextFrame, frames });
+        capture.left.set(left.subarray(0, frames), capture.cursor);
+        capture.right.set(right.subarray(0, frames), capture.cursor);
+        capture.cursor += frames;
+      }
+      if (frames < left.length) capture.overflow = true;
+    }
     return true;
   }
 }

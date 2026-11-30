@@ -20,7 +20,7 @@ import {
   type MainFile,
 } from "@tk-reawakened/core";
 import { runMatchingHeadlessPackage } from "./host-audio-headless.ts";
-import { advanceHostAudioSession, installHostAudioProbe, readHostAudioProbe } from "./host-audio-probe.ts";
+import { advanceHostAudioSession, findOutputCaptureGaps, installHostAudioProbe, readHostAudioProbe } from "./host-audio-probe.ts";
 import { decodeExpectedHostPcm, HOST_AUDIO_FORMATS, makeHostAudioPackage } from "./host-audio-package.ts";
 
 const root = resolve(fileURLToPath(new URL("../../../", import.meta.url)));
@@ -1448,12 +1448,15 @@ test("make-package live player renders named host music with exact trim, tick le
       }
       expect(trimAndTickError, `${format} post-trim PCM matches the independently decoded, header-tick-fitted reference`).toBe(0);
 
-      const framesToCapture = Math.min(144_000, (expected.samples.length / expected.channels) * 2 + 512);
-      await page.waitForFunction((frames) => {
-        const probe = window.__hostAudioProbe as (typeof window.__hostAudioProbe & { outputCursor?: number });
-        return (probe?.outputCursor ?? 0) >= frames;
-      }, framesToCapture, { polling: 100, timeout: 15_000 });
+      await page.waitForFunction(() => {
+        const probe = window.__hostAudioProbe as (typeof window.__hostAudioProbe & { workletCaptureRequestId?: number }) | undefined;
+        return (probe?.workletCaptureRequestId ?? 0) > 0;
+      }, undefined, { polling: 100, timeout: 15_000 });
+      await page.waitForTimeout(1800);
       const outputProbe = await readHostAudioProbe(page);
+      expect(outputProbe.workletAssetPath, `${format} exact packaged worklet identity`).toBe("/apps/browser/audio-worklet.js");
+      expect(outputProbe.workletCaptureOverflow, `${format} bounded worklet capture did not overflow`).toBe(false);
+      expect(outputProbe.outputSamples.length, `${format} complete output capture`).toBeGreaterThanOrEqual(expected.samples.length / expected.channels * 2);
       const workletPlay = outputProbe.plays.find((entry) => entry.voice === voice?.id);
       expect(workletPlay, `${format} named voice reached the real worklet`).toMatchObject({
         loop: true,
@@ -1471,6 +1474,10 @@ test("make-package live player renders named host music with exact trim, tick le
         expect(() => outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputBlocks, outputProbe.hostPlayTimeSeconds, wronglyTrimmed, expected.channels, expected.rate, workletPlay?.positionTicks ?? 0), "a six-tick wrongly trimmed reference cannot pass worklet sample selection")
           .toThrow(/no scheduled named-voice PCM fingerprint|does not match its scheduled full PCM period/);
       }
+      expect(
+        findOutputCaptureGaps(outputProbe.outputBlocks, outputProbe.sampleRateHz),
+        `${format} graph capture has no missing or reordered timestamped blocks`,
+      ).toEqual([]);
       const rendered = outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputBlocks, outputProbe.hostPlayTimeSeconds, expected.samples, expected.channels, expected.rate, workletPlay?.positionTicks ?? 0);
       expect(rendered.periodFrames, format).toBe(Math.floor(expected.rate * 30 / 60));
       expect(rendered.maximumSampleError, `${format} worklet output matches the prepared PCM through the full loop period`).toBeLessThan(0.001);
