@@ -344,8 +344,13 @@ PCM, controls for existing voices and global controls continue immediately.
 A replacement bank supersedes the pending selection; a failed compressed-bank
 selection preserves the last usable bank and reports the failure.
 
-This does not describe the desktop page's separate decoder initialization,
-which currently fails the player startup when it cannot initialize.
+Decoder availability **MUST NOT** gate player or game startup on any host,
+including desktop. If decoder initialization fails, a host **MUST** still start
+with and play uncompressed banks such as SF2 and continue PCM playback. A
+compressed-bank selection that fails because the decoder is unavailable
+**MUST** visibly report the audio failure and preserve the last usable bank.
+A session that has not attempted to select a compressed bank does not report a
+decoder failure merely because initialization was unavailable.
 
 The **video** half is
 [audio-media.md#video-request](audio-media.md#video-request): `VideoHost` answers every `playVideo` with exactly one `video.ended { reqId }`
