@@ -319,6 +319,36 @@ test("ScriptProcessor fallback waits to report a blocked decoder until compresse
     "decoder failure is not reported unless a compressed bank is actually selected");
   graph.disconnect();
 });
+test("ScriptProcessor fallback installs the pending SF3 before readiness-interleaved MIDI dispatch", async () => {
+  const events: SinkEvent[] = [];
+  const sf3 = new Uint8Array(readFileSync(join(here, "..", "..", "synth", "test", "fixtures", "test-minimal.sf3")));
+  let resolveDecoder!: () => void;
+  const decoderReady = new Promise<void>((resolve) => { resolveDecoder = resolve; });
+  const previousBank = { source: "user", id: "previous.sf2", sha256: null } as const;
+  const pendingBank = { source: "user", id: "pending.sf3", sha256: null } as const;
+  const made = new PcmSink({
+    readAsset: (asset) => asset === `media/${MIDI}` ? wav(MIDI) : null,
+    readBank: (bank) => bank.id === pendingBank.id ? sf3 : bundledBank(),
+    outputRateHz: 8_000,
+    onEvent: (event) => events.push(event),
+  });
+  const graph = await connectSinkToGraph(fakeContext({ audioWorklet: undefined }), made, { decoderReady });
+  graph.send({ kind: "setBank", bankKind: "soundfont", bank: previousBank });
+  graph.send({ kind: "setBank", bankKind: "soundfont", bank: pendingBank });
+  let midiBankAtDispatch: unknown = null;
+  const interleavedMidi = decoderReady.then(() => {
+    graph.send({ kind: "load", voice: 12, track: "music", asset: `media/${MIDI}` as AssetKey, data: wav(MIDI) });
+    midiBankAtDispatch = made.currentBank;
+  });
+  resolveDecoder();
+  await interleavedMidi;
+  equal(midiBankAtDispatch, pendingBank, "MIDI queued between decoder readiness reactions sees the installed SF3");
+  equal(made.currentBank, pendingBank, "the selected SF3 remains installed after the interleaved MIDI load");
+  equal(events.some((event) => event.kind === "ready" && event.voice === 12), true,
+    "the interleaved MIDI voice opens against the resolved bank");
+  graph.disconnect();
+});
+
 test("ScriptProcessor fallback gates only pending-bank MIDI and honors immediate controls and replacement SF2", async () => {
   const events: SinkEvent[] = [];
   const sf3 = new Uint8Array(readFileSync(join(here, "..", "..", "synth", "test", "fixtures", "test-minimal.sf3")));

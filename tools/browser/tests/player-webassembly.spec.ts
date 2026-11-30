@@ -440,16 +440,37 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
   await instrumentProductionDecodeWorker(page);
 
   const rawWasmResponses: string[] = [];
+  const rawWasmProbeResponses: string[] = [];
+  const responseScanFailures: string[] = [];
+  const unreadableProbeFailures: string[] = [];
   const responseScans: Promise<void>[] = [];
+  await page.route("**/test-raw-wasm-probe.txt", (route) => route.fulfill({
+    status: 200,
+    headers: { "content-type": "text/plain" },
+    body: Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]),
+  }));
+  await page.route("**/test-unreadable-wasm-probe.txt", (route) => route.fulfill({
+    status: 200,
+    headers: { "content-type": "text/plain" },
+    body: "body is readable to the page; scan body read is deliberately unavailable",
+  }));
   const onResponse = (response: Response): void => {
-    const contentType = response.headers()["content-type"] ?? "";
-    if (!/wasm|octet-stream/i.test(contentType) || new URL(response.url()).pathname.endsWith(".tpk")) return;
+    const path = new URL(response.url()).pathname;
+    if (path.endsWith(".tpk")) return;
+    const isUnreadableProbe = path === "/test-unreadable-wasm-probe.txt";
     responseScans.push((async () => {
       try {
-        const body = await response.body();
-        if (body.byteLength >= 4 && body[0] === 0 && body[1] === 97 && body[2] === 115 && body[3] === 109) rawWasmResponses.push(response.url());
-      } catch {
-        // Requests without a readable body are not evidence of a raw module.
+        const body = await (isUnreadableProbe
+          ? Promise.reject(new Error("injected response body read failure"))
+          : response.body());
+        if (body.length >= 4 && body[0] === 0 && body[1] === 97 && body[2] === 115 && body[3] === 109) {
+          if (path === "/test-raw-wasm-probe.txt") rawWasmProbeResponses.push(response.url());
+          else rawWasmResponses.push(response.url());
+        }
+      } catch (error) {
+        const failure = `${response.url()}: ${String(error)}`;
+        if (isUnreadableProbe) unreadableProbeFailures.push(failure);
+        else responseScanFailures.push(failure);
       }
     })());
   };
@@ -545,8 +566,31 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
     expect(workletLoads.some(isSuccessfulProductionWorkletLoad)
       && workletLoads.every(isSuccessfulProductionWorkletLoad),
     `the shipped player loads only the exact production AudioWorklet URI: ${evidence}`).toBe(true);
+    const textPlainProbe = await page.evaluate(async () => {
+      const response = await fetch("/test-raw-wasm-probe.txt");
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      return {
+        ok: response.ok,
+        contentType: response.headers.get("content-type") ?? "",
+        hasWasmMagic: bytes.length >= 4 && bytes[0] === 0 && bytes[1] === 97 && bytes[2] === 115 && bytes[3] === 109,
+      };
+    });
+    expect(textPlainProbe.ok).toBe(true);
+    expect(textPlainProbe.contentType).toContain("text/plain");
+    expect(textPlainProbe.hasWasmMagic).toBe(true);
+    const unreadableProbe = await page.evaluate(async () => {
+      const response = await fetch("/test-unreadable-wasm-probe.txt");
+      return { ok: response.ok, body: await response.text() };
+    });
+    expect(unreadableProbe.ok).toBe(true);
+    expect(unreadableProbe.body).toContain("deliberately unavailable");
     await Promise.all(responseScans);
-    expect(rawWasmResponses, "no raw Wasm module is fetched as a network response").toEqual([]);
+    expect(responseScanFailures, "production response body-read failures fail the proof").toEqual([]);
+    expect(unreadableProbeFailures, "an unreadable response body is explicitly surfaced by the scanner")
+      .toHaveLength(1);
+    expect(unreadableProbeFailures[0]).toContain("injected response body read failure");
+    expect(rawWasmProbeResponses, "the scanner detects raw Wasm magic in a text/plain response").toHaveLength(1);
+    expect(rawWasmResponses, "the production SF3 session fetches no raw Wasm module").toEqual([]);
   } finally {
     page.context().off("response", onResponse);
   }
@@ -651,6 +695,7 @@ test("the WebAssembly-blocked ScriptProcessor fallback reports SF3 failure and s
   await page.keyboard.press("F3");
   await expect(report).toContainText(/live .*tick \d+/i);
   await expect(report).toContainText("saves unavailable");
+  await expect(report).toContainText(/audio:/i);
   await page.keyboard.press("F3");
   await expect(report).toContainText("saves unavailable");
   await expect(report).toContainText(/audio:/i);

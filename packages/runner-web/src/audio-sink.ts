@@ -537,13 +537,7 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
   console.warn("audio: using ScriptProcessorNode fallback because AudioWorklet is unavailable");
   let decoderState: "pending" | "ready" | "failed" = "pending";
   let decoderDetail = "";
-  const decoderReady = (options.decoderReady ?? soundFontDecoderReady).then(
-    () => { decoderState = "ready"; },
-    (error: unknown) => {
-      decoderState = "failed";
-      decoderDetail = error instanceof Error ? error.message : String(error);
-    },
-  );
+  const decoderCompletion = options.decoderReady ?? soundFontDecoderReady;
   let pendingBank: Extract<AudioMessage, { kind: "setBank" }> | null = null;
   const pendingMessages: AudioMessage[] = [];
   const pendingVoices = new Set<number>();
@@ -559,7 +553,17 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
     }
     flushPending();
   };
-  void decoderReady.then(finishDecoderInitialization);
+  void decoderCompletion.then(
+    () => {
+      decoderState = "ready";
+      finishDecoderInitialization();
+    },
+    (error: unknown) => {
+      decoderState = "failed";
+      decoderDetail = error instanceof Error ? error.message : String(error);
+      finishDecoderInitialization();
+    },
+  );
   const sendFallbackMessage = (message: AudioMessage): void => {
     if (message.kind === "setBank") {
       if (message.bank === null) {
