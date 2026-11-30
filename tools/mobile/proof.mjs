@@ -613,7 +613,7 @@ async function main() {
           throw new Error("the exact SF3 fixture cue stopped before the muted-cue negative control completed");
         }
       } finally {
-        wasmProof.dispose();
+        await wasmProof.dispose();
       }
     }
 

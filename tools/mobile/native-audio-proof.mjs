@@ -166,6 +166,7 @@ export async function installMobileWasmProvenance(page, {
   const workletAsset = mobileWorkletFromApk(apkPath);
   const midiAssetKey = assetKey(expectedMidiAsset);
   let workletResponses = 0;
+  const workletRequestUrls = [];
   const rawWasmResponses = [];
   const responseReadFailures = [];
   const scans = [];
@@ -233,11 +234,16 @@ export async function installMobileWasmProvenance(page, {
       }
     };
   }, midiAssetKey);
-  await page.route("**/apps/mobile/audio-worklet.js", async (route) => {
+  const onWorkletRequest = (request) => {
+    if (request.url().includes("/apps/mobile/audio-worklet.js")) workletRequestUrls.push(request.url());
+  };
+  const routeWorklet = async (route) => {
     workletResponses += 1;
     const instrumented = `(${installWasmProvenance.toString()})("worklet");\n(${installMobileAudioMessageProof.toString()})();\n${workletAsset.source}`;
     await route.fulfill({ status: 200, contentType: "text/javascript; charset=utf-8", body: instrumented });
-  });
+  };
+  context.on("request", onWorkletRequest);
+  await context.route("**/apps/mobile/audio-worklet.js", routeWorklet);
   const onResponse = (response) => {
     scans.push((async () => {
       try {
@@ -256,7 +262,7 @@ export async function installMobileWasmProvenance(page, {
     async collect() {
       await page.waitForTimeout(100);
       await Promise.all(scans);
-      if (workletResponses !== 1) throw new Error(`expected one instrumented mobile AudioWorklet response, observed ${workletResponses}`);
+      if (workletResponses !== 1) throw new Error(`expected one instrumented mobile AudioWorklet response, observed ${workletResponses}; worklet requests=${JSON.stringify(workletRequestUrls)}`);
       if (responseReadFailures.length > 0) throw new Error(`runtime response scan failed closed: ${JSON.stringify(responseReadFailures)}`);
       if (rawWasmResponses.length > 0) throw new Error(`runtime Wasm download response detected: ${JSON.stringify(rawWasmResponses)}`);
       const evidence = await page.evaluate(async ({ expectedHash, expectedBankSha256, expectedMidiSha256, expectedMidiAsset, apkSha256, workletMember, workletSha256 }) => {
@@ -423,7 +429,9 @@ export async function installMobileWasmProvenance(page, {
         responseReadFailures,
       };
     },
-    dispose() {
+    async dispose() {
+      await context.unroute("**/apps/mobile/audio-worklet.js", routeWorklet);
+      context.off("request", onWorkletRequest);
       context.off("response", onResponse);
     },
   };
