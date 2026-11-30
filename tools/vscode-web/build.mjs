@@ -9,7 +9,8 @@
 //
 // `vscode` is the host's own module in both cases, so it stays external.
 
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -33,27 +34,48 @@ await build({
   logLevel: "warning",
 });
 console.log(`Built the VS Code web test module at ${resolve(extensionDist, "web-tests.js")}`);
-// The runtime test loads player.js and audio-worklet.js directly from the production editor bundle.
+// The runtime test exercises player.js plus the production AudioWorklet and decode-worker URIs.
 const editorDist = join(root, "extensions", "editor", "dist");
 const audioProofDir = join(editorDist, "sf3-webview-probe");
 mkdirSync(audioProofDir, { recursive: true });
-await build({
-  entryPoints: [join(root, "packages", "runner-web", "test", "worklet-decoder-probe.mjs")],
-  outfile: join(audioProofDir, "probe.js"),
-  bundle: true,
-  format: "iife",
-  globalName: "VscodeAudioProbe",
-  platform: "browser",
-  target: "chrome120",
-  logLevel: "warning",
-});
 for (const [source, target] of [
   ["packages/synth/test/fixtures/test-minimal.sf3", "test-minimal.sf3"],
   ["media/soundfonts/TK-16.sf2", "TK-16.sf2"],
   ["packages/core/test/fixtures/audio/files/midi0-480-default-tempo.mid", "midi0-480-default-tempo.mid"],
+  ["fixtures/packages/demo.tpk", "demo.tpk"],
 ]) {
   copyFileSync(join(root, source), join(audioProofDir, target));
 }
+const synthRequire = createRequire(join(root, "packages", "synth", "package.json"));
+const decoderPath = createRequire(synthRequire.resolve("spessasynth_core")).resolve("stb-vorbis");
+const decoderSource = readFileSync(decoderPath, "utf8");
+const decoderWasm = decoderSource.match(/var y="([^"]+)"/)?.[1];
+if (decoderWasm === undefined) throw new Error(`bundled stb-vorbis module was not found in ${decoderPath}`);
+const decoderBytes = Buffer.from(decoderWasm, "base64");
+writeFileSync(join(audioProofDir, "decoder.wasm"), decoderBytes);
+const wasmMagic = Buffer.from([0, 97, 115, 109]);
+for (const file of ["player.js", "audio-worklet.js", "decode-worker.js"]) {
+  const modules = [...readFileSync(join(editorDist, file), "utf8").matchAll(/AGFzbQ[A-Za-z0-9+/=]*/g)]
+    .map((match) => Buffer.from(match[0], "base64"))
+    .filter((bytes) => bytes.subarray(0, wasmMagic.length).equals(wasmMagic));
+  if (modules.length === 0 || modules.some((bytes) => !bytes.equals(decoderBytes))) {
+    throw new Error(`${file} must contain only the exact bundled stb-vorbis WebAssembly module`);
+  }
+}
+
+// Instrument only the generated test artifact; the production player still requests this exact extension-owned URI.
+const workletPath = join(editorDist, "audio-worklet.js");
+writeFileSync(workletPath, Buffer.concat([
+  readFileSync(join(root, "packages", "runner-web", "test", "worklet-wasm-source-banner.js")),
+  Buffer.from("\n"),
+  readFileSync(workletPath),
+]));
+const workerPath = join(editorDist, "decode-worker.js");
+writeFileSync(workerPath, Buffer.concat([
+  readFileSync(join(root, "packages", "runner-web", "test", "worker-wasm-source-banner.js")),
+  Buffer.from("\n"),
+  readFileSync(workerPath),
+]));
 
 
 // 3. The probe's control test, which lives inside the probe's own served folder.

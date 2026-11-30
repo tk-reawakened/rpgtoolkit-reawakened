@@ -330,17 +330,34 @@ export async function probeProductionAudioSink({ workletUrl, sf3Url, sf2Url, mid
     const analyser = context.createAnalyser();
     graph.node.connect(analyser);
     analyser.connect(context.destination);
+    const readPeak = () => {
+      const samples = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(samples);
+      let peak = 0;
+      for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+      return peak;
+    };
     const measure = async () => {
       let peak = 0;
       for (let attempt = 0; attempt < 20 && peak === 0; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 50));
-        const samples = new Float32Array(analyser.fftSize);
-        analyser.getFloatTimeDomainData(samples);
-        for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+        peak = readPeak();
       }
       return peak;
     };
-    const play = async (id, voice) => {
+    const stopAndMeasureSilence = async (voice) => {
+      graph.send({ kind: "stop", voice });
+      let quietWindows = 0;
+      let peak = 0;
+      for (let attempt = 0; attempt < 20 && quietWindows < 3; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const current = readPeak();
+        peak = Math.max(peak, current);
+        quietWindows = current <= 0.00001 ? quietWindows + 1 : 0;
+      }
+      return { peak, quietWindows };
+    };
+    const play = async (id, voice, voiceMidi = midi) => {
       const outcome = new Promise((resolve) => {
         const timer = setTimeout(() => resolve({ kind: "timeout" }), 10_000);
         waitForVoice.set(voice, (event) => {
@@ -349,7 +366,7 @@ export async function probeProductionAudioSink({ workletUrl, sf3Url, sf2Url, mid
         });
       });
       graph.send({ kind: "setBank", bankKind: "soundfont", bank: { source: "bundled", id, sha256: null } });
-      graph.send({ kind: "load", voice, track: "music", asset: "media/test.mid", data: midi });
+      graph.send({ kind: "load", voice, track: "music", asset: "media/test.mid", data: voiceMidi });
       const result = await outcome;
       if (result.kind === "ready") {
         graph.send({ kind: "play", voice, cue: voice, loop: true, volume: 100, positionTicks: 0 });
@@ -357,11 +374,19 @@ export async function probeProductionAudioSink({ workletUrl, sf3Url, sf2Url, mid
       }
       return { result, peak: 0 };
     };
+    const silentMidi = new Uint8Array([
+      0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0,
+      0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 4, 0, 0xff, 0x2f, 0,
+    ]);
     const sf3 = await play("sf3", 1);
-    const sf2 = await play("sf2", 2);
-    const wasmSources = [];
+    const maskedSilentSf2 = await play("sf2", 2, silentMidi);
+    graph.send({ kind: "stop", voice: 2 });
+    const sf3Silence = await stopAndMeasureSilence(1);
+    const sf2 = await play("sf2", 3);
+    const wasmUses = [];
     if (captureWorkletWasm && graph.node instanceof AudioWorkletNode) {
       const monitor = new AudioWorkletNode(context, "tkr-wasm-source-probe");
+      monitor.connect(context.destination);
       const observed = new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error("worklet wasm source probe timed out")), 5000);
         monitor.port.onmessage = ({ data }) => {
@@ -370,11 +395,11 @@ export async function probeProductionAudioSink({ workletUrl, sf3Url, sf2Url, mid
         };
       });
       monitor.port.postMessage("sources");
-      wasmSources.push(...await observed);
+      wasmUses.push(...await observed);
       monitor.disconnect();
     }
     graph.disconnect();
-    return { nodeType: graph.node.constructor.name, sf3, sf2, events: events.filter((event) => typeof event !== "function"), wasmSources };
+    return { nodeType: graph.node.constructor.name, sf3, maskedSilentSf2, sf3Silence, sf2, events: events.filter((event) => typeof event !== "function"), wasmUses };
   } finally {
     await context.close();
   }
