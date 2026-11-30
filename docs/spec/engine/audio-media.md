@@ -1214,8 +1214,9 @@ The setup packet MUST have valid bounded fields and references throughout:
   references MUST be valid, its multiplier MUST be 1 through 4, and X
   coordinates (including implicit endpoints) MUST be unique.
 * Residues MUST use type 0, 1 or 2, have begin no greater than end and a
-  nonzero partition size. Classbook and every enabled cascade book MUST
-  reference a valid vector codebook.
+  nonzero partition size. The classbook MUST reference an existing codebook
+  and is decoded in scalar context; every enabled cascade book MUST reference a
+  valid vector codebook.
 * Mappings MUST use type 0, have zero-valued reserved fields, distinct
   in-range channel coupling pairs, and valid channel-to-submap assignments.
   Every submap floor and residue reference MUST be in range.
