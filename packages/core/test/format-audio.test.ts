@@ -1,5 +1,5 @@
-// The WAV and MIDI `AssetDecoder<AudioInfo>` decoders of ticket 6.5
-// (docs/spec/engine/audio-media.md#audio-wav-midi-length and #audio-info-seam).
+// The built-in `AssetDecoder<AudioInfo>` decoders for MIDI, WAV and compressed audio
+// (docs/spec/engine/audio-media.md#audio-wav-midi-length, #audio-import-policy).
 //
 // Three sources of expected values, none sharing code with the decoders:
 //   * the authored files of ticket 6.4 and the hand-worked lengths in their manifest
@@ -16,23 +16,42 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  AUDIO_COMPRESSED_SECTION,
   assembleDecoders,
+  AUDIO_FLAC_ID,
   AUDIO_MIDI_ID,
+  AUDIO_MP3_ID,
+  AUDIO_OPUS_ID,
   AUDIO_PLUGIN,
+  AUDIO_VORBIS_ID,
   AUDIO_WAV_ID,
   createAssetIndex,
+  decodeAudioInfo,
+  decodeFlac,
   decodeMidi,
+  decodeMp3,
+  decodeOpus,
+  decodeVorbis,
   decodeWav,
+  detectFlac,
   detectMidi,
+  detectMp3,
+  detectOpus,
+  detectVorbis,
   detectWav,
+  FLAC_DECODER,
   MIDI_DECODER,
   midiLengthTicks,
+  MP3_DECODER,
+  OPUS_DECODER,
   PACKAGE_ROOT,
+  VORBIS_DECODER,
   WAV_DECODER,
   wavLengthTicks,
 } from "../src/index.ts";
 import type {
   AssetResolver,
+  AssetKey,
   AudioInfo,
   AudioInfoIsPlainData,
   FormatError,
@@ -69,7 +88,7 @@ function failure(result: Result<AudioInfo>): FormatError {
 /** The typed-error contract: a finite non-negative integer offset, the spec section, a message. */
 function assertTyped(error: FormatError): void {
   ok(Number.isInteger(error.offset) && error.offset >= 0, `offset ${error.offset}`);
-  equal(error.section, SECTION);
+  if (error.section !== SECTION && error.section !== AUDIO_COMPRESSED_SECTION) throw new Error(`unexpected section ${error.section}`);
   ok(error.message.length > 0);
 }
 
@@ -99,6 +118,50 @@ function chunk(id: string, body: readonly number[]): number[] {
 function riff(...chunks: number[][]): Uint8Array {
   const body = [...text("WAVE"), ...chunks.flat()];
   return Uint8Array.from([...text("RIFF"), ...le32(body.length), ...body]);
+}
+
+function oggPage(flags: number, granule: bigint, serial: number, sequence: number, packet: readonly number[]): number[] {
+  const laces: number[] = [];
+  for (let remaining = packet.length; remaining >= 255; remaining -= 255) laces.push(255);
+  laces.push(packet.length % 255);
+  const g = Array.from({ length: 8 }, (_, i) => Number((granule >> BigInt(i * 8)) & 255n));
+  return [...text("OggS"), 0, flags, ...g, ...le32(serial), ...le32(sequence), 0, 0, 0, 0, laces.length, ...laces, ...packet];
+}
+
+function ogg(codec: "opus" | "vorbis", channels = 1, granule = 48000n, rate = 44100): Uint8Array {
+  const head = codec === "opus"
+    ? [...text("OpusHead"), 1, channels, ...le16(312), ...le32(44100), 0, 0, 0]
+    : [1, ...text("vorbis"), 0, 0, 0, 0, channels, ...le32(rate), ...new Array<number>(12).fill(0), 0x66, 1];
+  return Uint8Array.from([...oggPage(2, 0n, 9, 0, head), ...oggPage(4, granule, 9, 1, [0])]);
+}
+
+function flac(rate: number, channels: number, frames: number): Uint8Array {
+  const packed = (BigInt(rate) << 44n) | (BigInt(channels - 1) << 41n) | (15n << 36n) | BigInt(frames);
+  const stream = Array.from({ length: 8 }, (_, i) => Number((packed >> BigInt((7 - i) * 8)) & 255n));
+  return Uint8Array.from([...text("fLaC"), 0x80, 0, 0, 34, ...new Array<number>(10).fill(0), ...stream, ...new Array<number>(16).fill(0)]);
+}
+
+function mp3(frames: number, trim: [number, number] | null = null): Uint8Array {
+  const bytes = new Uint8Array(frames * 417);
+  for (let i = 0; i < frames; i += 1) { bytes[i * 417] = 0xff; bytes[i * 417 + 1] = 0xfb; bytes[i * 417 + 2] = 0x90; bytes[i * 417 + 3] = 0; }
+  if (trim !== null) {
+    const xing = 36;
+    for (const [i, char] of [...text("Xing")].entries()) bytes[xing + i] = char;
+    bytes[xing + 7] = 1;
+    bytes[xing + 11] = frames;
+    const lame = xing + 12;
+    for (const [i, char] of [...text("LAME")].entries()) bytes[lame + i] = char;
+    bytes[lame + 21] = trim[0] >> 4;
+    bytes[lame + 22] = ((trim[0] & 15) << 4) | (trim[1] >> 8);
+    bytes[lame + 23] = trim[1] & 255;
+  }
+  return bytes;
+}
+
+function extensibleWav(bits: number, subtype: number, channels = 1, rate = 48000): Uint8Array {
+  const align = channels * bits / 8;
+  const fmt = [...le16(0xfffe), ...le16(channels), ...le32(rate), ...le32(rate * align), ...le16(align), ...le16(bits), ...le16(22), ...le16(bits), ...le32(0), ...le16(subtype), 0, 0, 0, 0, 16, 0, 128, 0, 0, 170, 0, 56, 155, 113];
+  return riff(chunk("fmt ", fmt), chunk("data", new Array<number>(align * 48000).fill(0)));
 }
 
 interface FmtOptions {
@@ -170,6 +233,61 @@ function cc(controller: number, value: number): MidiEvent {
   return { delta: 0, bytes: [0xb0, controller, value] };
 }
 
+test("compressed decoders report hand-counted samples and are selected by the registered header", () => {
+  const cases = [
+    [ogg("opus", 1, 48000n + 312n), OPUS_DECODER, AUDIO_OPUS_ID, "song.opus", 60],
+    [ogg("vorbis", 2, 44100n * 2n, 44100), VORBIS_DECODER, AUDIO_VORBIS_ID, "song.ogg", 120],
+    [mp3(2), MP3_DECODER, AUDIO_MP3_ID, "song.mp3", 3],
+    [flac(48000, 2, 96000), FLAC_DECODER, AUDIO_FLAC_ID, "song.flac", 120],
+  ] as const;
+  deepEqual(AUDIO_PLUGIN.decoders?.map((decoder) => decoder.id), [AUDIO_MIDI_ID, AUDIO_WAV_ID, AUDIO_OPUS_ID, AUDIO_VORBIS_ID, AUDIO_MP3_ID, AUDIO_FLAC_ID]);
+  for (const [bytes, decoder, id, key, ticks] of cases) {
+    ok(decoder.detect(bytes.subarray(0, 64)));
+    equal(unwrap(decoder.decode(bytes, RESOLVER)).format, id);
+    equal(unwrap(decoder.decode(bytes, RESOLVER)).lengthTicks, ticks);
+    equal(decodeAudioInfo(AUDIO_PLUGIN.decoders ?? [], bytes, key as AssetKey, RESOLVER)?.format, id);
+  }
+});
+
+test("compressed metadata rejects unsupported channels, truncation, invalid rates and empty samples", () => {
+  assertTyped(failure(decodeOpus(ogg("opus", 3))));
+  assertTyped(failure(decodeVorbis(ogg("vorbis", 1, 0n))));
+  assertTyped(failure(decodeMp3(mp3(1).map((byte, index) => index === 2 ? 0x80 : byte))));
+  assertTyped(failure(decodeFlac(flac(192001, 1, 10))));
+  assertTyped(failure(decodeFlac(flac(44100, 3, 10))));
+  const unknownLength = decodeFlac(flac(44100, 2, 0));
+  ok(unknownLength.ok);
+  if (unknownLength.ok) equal(unknownLength.value.lengthTicks, null);
+  for (const [decode, bytes] of [
+    [decodeOpus, ogg("opus").subarray(0, 35)],
+    [decodeVorbis, ogg("vorbis").subarray(0, 38)],
+    [decodeFlac, flac(44100, 1, 100).subarray(0, 32)],
+  ] as const) assertTyped(failure(decode(bytes)));
+});
+
+test("MP3 frame counts and optional LAME delay/padding use exact sample arithmetic", () => {
+  equal(unwrap(decodeMp3(mp3(2))).lengthTicks, 3);
+  const untrimmed = mp3(20, [0, 0]);
+  untrimmed.fill(0, 48, 52);
+  const tagged = mp3(20, [576, 576]);
+  equal(unwrap(decodeMp3(tagged)).lengthTicks, 30); // 23040 - 1152 samples = 0.496 s
+  equal(unwrap(decodeMp3(untrimmed)).lengthTicks, 31); // 23040 samples = 0.522 s
+  assertTyped(failure(decodeMp3(new Uint8Array([...text("ID3"), 4, 0, 0, 0, 0, 0, 0, 0, 4]))));
+});
+
+test("24/32-bit PCM, 32-bit float and extensible WAV headers retain whole-frame lengths", () => {
+  for (const [bits, subtype, channels] of [[24, 1, 1], [32, 1, 2], [32, 3, 2]]) {
+    const result = unwrap(decodeWav(extensibleWav(bits, subtype, channels)));
+    equal(result.lengthTicks, 60);
+    equal(result.channels, channels);
+    equal(result.sampleRateHz, 48000);
+  }
+  equal(unwrap(decodeWav(pcmWav(48000, { bits: 24, rate: 48000 }))).lengthTicks, 60);
+  equal(unwrap(decodeWav(pcmWav(48000, { bits: 32, rate: 48000 }))).lengthTicks, 60);
+  equal(unwrap(decodeWav(riff(fmtChunk({ tag: 3, bits: 32, rate: 48000 }), chunk("data", new Array<number>(192000).fill(0))))).lengthTicks, 60);
+  assertTyped(failure(decodeWav(extensibleWav(32, 6))));
+});
+
 // ---------------------------------------------------------------------------------------------
 // Detection and the registry.
 
@@ -182,10 +300,16 @@ test("detect recognises each format's own header and nothing else", () => {
   ok(!detectMidi(pcmWav(1)));
   ok(!detectMidi(Uint8Array.from(text("MTh"))));
   ok(!detectMidi(new Uint8Array(0)));
+  ok(!detectOpus(ogg("vorbis")));
+  ok(!detectVorbis(ogg("opus")));
+  ok(detectMp3(mp3(1)));
+  ok(detectMp3(Uint8Array.from([...text("ID3"), 4, 0, 0, 0, 0, 0, 0, 0, 0])));
+  ok(detectFlac(flac(44100, 1, 1)));
+  ok(!detectFlac(new Uint8Array(0)));
 });
 
-test("the audio pack registers both decoders through PluginDefinition.decoders", () => {
-  deepEqual(AUDIO_PLUGIN.decoders?.map((d) => d.id), [AUDIO_MIDI_ID, AUDIO_WAV_ID]);
+test("the audio pack registers all built-in audio decoders through PluginDefinition.decoders", () => {
+  deepEqual(AUDIO_PLUGIN.decoders?.map((d) => d.id), [AUDIO_MIDI_ID, AUDIO_WAV_ID, AUDIO_OPUS_ID, AUDIO_VORBIS_ID, AUDIO_MP3_ID, AUDIO_FLAC_ID]);
   equal(AUDIO_PLUGIN.commands.length, 0);
   const records: LogRecord[] = [];
   const logger: Logger = {
@@ -354,11 +478,7 @@ test("unsupported WAV codecs and layouts are typed errors", () => {
   const cases: [string, Uint8Array][] = [
     ["a-law", riff(fmtChunk({ tag: 6, bits: 8 }), chunk("data", [0, 0]))],
     ["mu-law", riff(fmtChunk({ tag: 7, bits: 8 }), chunk("data", [0, 0]))],
-    ["float", riff(fmtChunk({ tag: 3, bits: 32, blockAlign: 4 }), chunk("data", [0, 0, 0, 0]))],
-    ["24-bit pcm", riff(fmtChunk({ bits: 24 }), chunk("data", new Array<number>(6).fill(0)))],
-    ["32-bit pcm", riff(fmtChunk({ bits: 32 }), chunk("data", new Array<number>(8).fill(0)))],
     ["mp3 inside wav", riff(fmtChunk({ tag: 0x55, bits: 0, blockAlign: 1 }), chunk("data", [0, 0]))],
-    ["extensible", riff(fmtChunk({ tag: 0xfffe }), chunk("data", [0, 0]))],
     ["three channels", pcmWav(4, { channels: 3 })],
     ["zero channels", riff(fmtChunk({ channels: 0, blockAlign: 2 }), chunk("data", [0, 0]))],
     ["rate 0", pcmWav(4, { rate: 0 })],
