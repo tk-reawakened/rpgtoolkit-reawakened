@@ -4,28 +4,28 @@ import { AUDIO_COMPRESSED_SECTION, AUDIO_FLAC_ID, type AudioInfo, audioError } f
 
 function ascii(bytes: Uint8Array, at: number, text: string): boolean { for (let i = 0; i < text.length; i += 1) if (bytes[at + i] !== text.charCodeAt(i)) return false; return true; }
 export function detectFlac(header: Uint8Array): boolean { return ascii(header, 0, "fLaC"); }
-function validFirstFrameHeader(bytes: Uint8Array, offset: number, streamChannels: number): boolean {
-  if (offset + 6 > bytes.length || bytes[offset] !== 0xff || ((bytes[offset + 1] ?? 0) & 0xfe) !== 0xf8) return false;
+function firstFramePayloadStart(bytes: Uint8Array, offset: number, streamChannels: number): number | null {
+  if (offset + 6 > bytes.length || bytes[offset] !== 0xff || ((bytes[offset + 1] ?? 0) & 0xfe) !== 0xf8) return null;
   const blockSizeCode = (bytes[offset + 2] ?? 0) >> 4;
   const sampleRateCode = (bytes[offset + 2] ?? 0) & 15;
   const channelAssignment = (bytes[offset + 3] ?? 0) >> 4;
   const sampleSizeCode = ((bytes[offset + 3] ?? 0) >> 1) & 7;
-  if (blockSizeCode === 0 || sampleRateCode === 15 || channelAssignment > 10 || ((bytes[offset + 3] ?? 0) & 1) !== 0 || sampleSizeCode === 3) return false;
+  if (blockSizeCode === 0 || sampleRateCode === 15 || channelAssignment > 10 || ((bytes[offset + 3] ?? 0) & 1) !== 0 || sampleSizeCode === 3) return null;
   const frameChannels = channelAssignment <= 7 ? channelAssignment + 1 : 2;
-  if (frameChannels !== streamChannels) return false;
+  if (frameChannels !== streamChannels) return null;
   let cursor = offset + 4;
-  if (bytes[cursor] !== 0) return false;
+  if (bytes[cursor] !== 0) return null;
   cursor += 1;
   if (blockSizeCode === 6) cursor += 1;
   else if (blockSizeCode === 7) {
-    if (cursor + 2 > bytes.length || bytes[cursor] === 0xff && bytes[cursor + 1] === 0xff) return false;
+    if (cursor + 2 > bytes.length || bytes[cursor] === 0xff && bytes[cursor + 1] === 0xff) return null;
     cursor += 2;
   }
   if (sampleRateCode === 12) {
-    if (cursor >= bytes.length || bytes[cursor] === 0) return false;
+    if (cursor >= bytes.length || bytes[cursor] === 0) return null;
     cursor += 1;
   } else if (sampleRateCode === 13 || sampleRateCode === 14) {
-    if (cursor + 2 > bytes.length || bytes[cursor] === 0 && bytes[cursor + 1] === 0) return false;
+    if (cursor + 2 > bytes.length || bytes[cursor] === 0 && bytes[cursor + 1] === 0) return null;
     cursor += 2;
   }
   let crc = 0;
@@ -33,7 +33,7 @@ function validFirstFrameHeader(bytes: Uint8Array, offset: number, streamChannels
     crc ^= bytes[i] ?? 0;
     for (let bit = 0; bit < 8; bit += 1) crc = (crc & 0x80) !== 0 ? ((crc << 1) ^ 0x07) & 0xff : (crc << 1) & 0xff;
   }
-  return bytes[cursor] === crc;
+  return bytes[cursor] === crc ? cursor + 1 : null;
 }
 
 export function decodeFlac(bytes: Uint8Array): Result<AudioInfo> {
@@ -61,7 +61,9 @@ export function decodeFlac(bytes: Uint8Array): Result<AudioInfo> {
   const frames = (BigInt((bytes[at + 3] ?? 0) & 0x0f) << 32n) | (BigInt(bytes[at + 4] ?? 0) << 24n) | (BigInt(bytes[at + 5] ?? 0) << 16n) | (BigInt(bytes[at + 6] ?? 0) << 8n) | BigInt(bytes[at + 7] ?? 0);
   if (channels > 2) return audioError(at + 2, `${channels} channels are not supported; compressed audio needs 1 or 2`);
   if (rate < 1 || rate > 192000) return audioError(at, `sample rate ${rate} Hz is outside 1 to 192000`);
-  if (!validFirstFrameHeader(bytes, offset, channels)) return audioError(offset, "invalid FLAC first audio-frame header");
+  const payloadStart = firstFramePayloadStart(bytes, offset, channels);
+  if (payloadStart === null) return audioError(offset, "invalid FLAC first audio-frame header");
+  if (payloadStart >= bytes.length) return audioError(bytes.length, "FLAC first audio frame has no payload");
   if (frames === 0n) return { ok: true, value: { format: AUDIO_FLAC_ID, lengthTicks: null, sampleRateHz: rate, channels, bank: null }, warnings: [] };
   const ticks = (120n * frames + BigInt(rate)) / (2n * BigInt(rate));
   if (ticks > BigInt(Number.MAX_SAFE_INTEGER)) return audioError(offset, "FLAC tick length exceeds the exact integer range");

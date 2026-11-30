@@ -277,6 +277,7 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
     if (pageAudioCompletions > 0 && noGranule) return fail(offset + 6, "Ogg audio page has no granule position");
     if (codec === "vorbis" && pageAudioCompletions > 0) {
       if (previousVorbisAudioGranule !== null && granule < previousVorbisAudioGranule) return fail(offset + 6, "Vorbis audio-page granule moved backwards");
+      if (vorbisInitialOrigin !== null && !eos && granule !== vorbisInitialOrigin + samplesThroughAudio) return fail(offset + 6, "Vorbis non-EOS granule does not match the anchored PCM span");
       previousVorbisAudioGranule = granule;
     }
     if (codec === "opus" && opusAudioStarted) {
@@ -302,7 +303,7 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
     }
     if (codec === "vorbis" && completesSecondVorbisPacket && initialPcmPosition === null) {
       if (noGranule) return fail(offset + 6, "Vorbis first sample-position anchor has no granule");
-      const position = granule - samplesThroughAudio;
+      const position: bigint = granule - samplesThroughAudio;
       if (position > 0n && pageStartsThirdVorbisPacket) return fail(offset + 6, "Vorbis nonzero initial position requires packet 3 to start on a fresh page");
       if (position < 0n && !eos && (-position > firstTwoPacketOverlap || pageStartsThirdVorbisPacket)) return fail(offset + 6, "Vorbis leading trim exceeds the overlap of the first two packets or packet 3 starts on the anchor page");
       initialPcmPosition = position > 0n ? position : 0n;

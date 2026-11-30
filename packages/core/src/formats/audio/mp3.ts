@@ -9,6 +9,7 @@ function ascii(bytes: Uint8Array, at: number, text: string): boolean { for (let 
 function u32be(bytes: Uint8Array, at: number): number {
   return (bytes[at] ?? 0) * 0x1000000 + ((bytes[at + 1] ?? 0) << 16) + ((bytes[at + 2] ?? 0) << 8) + (bytes[at + 3] ?? 0);
 }
+function u16be(bytes: Uint8Array, at: number): number { return ((bytes[at] ?? 0) << 8) | (bytes[at + 1] ?? 0); }
 function frame(bytes: Uint8Array, at: number): Frame | null {
   const a=bytes[at]??0, b=bytes[at+1]??0, c=bytes[at+2]??0, d=bytes[at+3]??0;
   if (a !== 0xff || (b & 0xe0) !== 0xe0 || ((b >> 1) & 3) !== 1) return null;
@@ -54,7 +55,13 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
         }
       } else {
         const vbri = offset + 36;
-        if (vbri + 26 <= offset + h.bytes && ascii(bytes, vbri, "VBRI") && bytes[vbri + 4] === 0 && bytes[vbri + 5] === 1 && (u32be(bytes, vbri + 10) !== 0 || u32be(bytes, vbri + 14) !== 0)) vbriFrame = true;
+        if (vbri + 26 <= offset + h.bytes && ascii(bytes, vbri, "VBRI") && bytes[vbri + 4] === 0 && bytes[vbri + 5] === 1 && (u32be(bytes, vbri + 10) !== 0 || u32be(bytes, vbri + 14) !== 0)) {
+          const entries = u16be(bytes, vbri + 18);
+          const entrySize = u16be(bytes, vbri + 22);
+          const tableBytes = entries * entrySize;
+          const validTable = entrySize <= 4 && (entries === 0 || entrySize > 0) && vbri + 26 + tableBytes <= offset + h.bytes;
+          if (validTable) vbriFrame = true;
+        }
       }
     }
     count+=1;offset+=h.bytes;
