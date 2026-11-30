@@ -1,0 +1,59 @@
+import type { AssetDecoder } from "../registry/decoder.ts";
+import type { Result } from "../result.ts";
+import { AUDIO_COMPRESSED_SECTION, AUDIO_MP3_ID, type AudioInfo, audioError } from "./model.ts";
+
+const BITRATES: Record<number, readonly number[]> = { 1: [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320], 2: [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160], 25: [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160] };
+const RATES: Record<number, readonly number[]> = { 1: [44100,48000,32000], 2: [22050,24000,16000], 25: [11025,12000,8000] };
+type Frame = { version: 1 | 2 | 25; rate: number; channels: number; bytes: number; samples: number; side: number; crc: number };
+function ascii(bytes: Uint8Array, at: number, text: string): boolean { for (let i=0; i<text.length; i+=1) if (bytes[at+i] !== text.charCodeAt(i)) return false; return true; }
+function frame(bytes: Uint8Array, at: number): Frame | null {
+  const a=bytes[at]??0, b=bytes[at+1]??0, c=bytes[at+2]??0, d=bytes[at+3]??0;
+  if (a !== 0xff || (b & 0xe0) !== 0xe0 || ((b >> 1) & 3) !== 1) return null;
+  const versionBits=(b>>3)&3, version=versionBits===3?1:versionBits===2?2:versionBits===0?25:0;
+  const rateIndex=(c>>2)&3, bitrateIndex=(c>>4)&15;
+  if (!version || rateIndex===3 || bitrateIndex===0 || bitrateIndex===15) return null;
+  const rate=RATES[version]?.[rateIndex]??0, bitrate=(BITRATES[version]?.[bitrateIndex]??0)*1000;
+  if (!rate || !bitrate) return null;
+  const padding=(c>>1)&1, channels=((d>>6)&3)===3?1:2;
+  return {version:version as 1|2|25,rate,channels,bytes:Math.floor((version===1?144:72)*bitrate/rate)+padding,samples:version===1?1152:576,side:version===1?(channels===1?17:32):(channels===1?9:17),crc:(b&1)===0?2:0};
+}
+export function detectMp3(header: Uint8Array): boolean { return ascii(header,0,"ID3") || frame(header,0)!==null; }
+export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
+  let start=0;
+  if (ascii(bytes,0,"ID3")) {
+    if(bytes.length<10) return audioError(0,"truncated ID3v2 header");
+    const version=bytes[3]??0, flags=bytes[5]??0, sizeBytes=bytes.subarray(6,10);
+    if(version<2||version>4||sizeBytes.some((b)=>b&0x80)||(version<4&&(flags&0x10)!==0)) return audioError(3,"invalid ID3v2 header");
+    const size=((sizeBytes[0]??0)<<21)|((sizeBytes[1]??0)<<14)|((sizeBytes[2]??0)<<7)|(sizeBytes[3]??0);
+    start=10+size+((version===4&&(flags&0x10)!==0)?10:0);
+    if(start>bytes.length) return audioError(6,"truncated ID3v2 tag");
+  }
+  let end=bytes.length, offset=start, first:Frame|null=null, count=0, xingCount:number|null=null, trimDelay=0,trimPadding=0;
+  while(offset+4<=end){
+    const h=frame(bytes,offset);
+    if(!h){if(offset+128===end&&ascii(bytes,offset,"TAG")){end=offset;break;}if(offset===start)return audioError(offset,"expected an MPEG Layer III frame");return audioError(offset,"invalid MPEG Layer III frame sequence");}
+    if(first&&(h.version!==first.version||h.rate!==first.rate||h.channels!==first.channels)) return audioError(offset,"MPEG version, sample rate and channels must stay constant");
+    if(!first){
+      first=h;
+      const xing=offset+4+h.side;
+      if(ascii(bytes,xing,"Xing")||ascii(bytes,xing,"Info")){
+        if(xing+8>offset+h.bytes)return audioError(xing,"truncated Xing/Info header");
+        const flags=((bytes[xing+4]??0)*0x1000000)+((bytes[xing+5]??0)<<16)+((bytes[xing+6]??0)<<8)+(bytes[xing+7]??0);
+        let p=xing+8;
+        if(flags&1){if(p+4>offset+h.bytes)return audioError(p,"truncated Xing frame count");xingCount=((bytes[p]??0)*0x1000000)+((bytes[p+1]??0)<<16)+((bytes[p+2]??0)<<8)+(bytes[p+3]??0);p+=4;}
+        if(flags&2)p+=4;if(flags&4)p+=100;if(flags&8)p+=4;
+        if(p>offset+h.bytes)return audioError(p,"truncated Xing optional fields");
+        if(ascii(bytes,p,"LAME")){if(p+24>offset+h.bytes)return audioError(p,"truncated LAME encoder delay and padding");trimDelay=((bytes[p+21]??0)<<4)|((bytes[p+22]??0)>>4);trimPadding=(((bytes[p+22]??0)&15)<<8)|(bytes[p+23]??0);}
+      }
+    }
+    count+=1;offset+=h.bytes;
+  }
+  if(!first||offset!==end)return audioError(offset,"truncated MPEG Layer III frame");
+  if(xingCount!==null&&xingCount!==count)return audioError(start,"Xing frame count does not match the complete MPEG frame sequence");
+  const samples=BigInt(count)*BigInt(first.samples)-BigInt(trimDelay+trimPadding);
+  if(samples<=0n)return audioError(start,"MP3 has no playable sample frames");
+  const ticks=(120n*samples+BigInt(first.rate))/(2n*BigInt(first.rate));
+  if(ticks>BigInt(Number.MAX_SAFE_INTEGER))return audioError(start,"MP3 tick length exceeds the exact integer range");
+  return {ok:true,value:{format:AUDIO_MP3_ID,lengthTicks:Number(ticks>1n?ticks:1n),sampleRateHz:first.rate,channels:first.channels,bank:null},warnings:[]};
+}
+export const MP3_DECODER:AssetDecoder<AudioInfo>={id:AUDIO_MP3_ID,section:AUDIO_COMPRESSED_SECTION,extensions:["mp3"],detect:detectMp3,decode:(bytes)=>decodeMp3(bytes)};
