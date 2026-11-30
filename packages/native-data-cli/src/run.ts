@@ -85,10 +85,18 @@ function describe(reports: readonly CheckReport[], documents: number): string {
   return `${documents} document${documents === 1 ? "" : "s"} checked, ${reports.length} problem${reports.length === 1 ? "" : "s"} found`;
 }
 
-type ImageSize = { readonly width: number; readonly height: number; readonly encodedBytes?: number; readonly issue?: string };
-type FolderEntry = { readonly name: string; readonly directory: boolean };
+type ImageSize = {
+  readonly width: number;
+  readonly height: number;
+  readonly encodedBytes?: number;
+  readonly issue?: string;
+  readonly verify?: () => ImageSize | null;
+};
+
+export type FolderEntry = { readonly name: string; readonly directory: boolean };
 
 const MAX_MANAGED_PNG_BYTES = 128 * 1024 * 1024;
+const MAX_HEADER_BYTES = 64 * 1024;
 
 type BoundedFile = { readonly bytes: Buffer } | { readonly issue: "too-large" | "changed" | "unreadable" };
 
@@ -121,6 +129,103 @@ function readBoundedFile(file: string, maxBytes: number): BoundedFile {
   }
 }
 
+/** Read just enough of a file for a header, never the whole body. */
+function readBoundedPrefix(file: string, maxBytes: number): { readonly bytes: Buffer } | { readonly issue: "changed" | "unreadable" } {
+  let descriptor: number | null = null;
+  try {
+    descriptor = openSync(file, "r");
+    const before = fstatSync(descriptor);
+    if (!before.isFile()) return { issue: "unreadable" };
+    const length = Math.min(before.size, maxBytes);
+    const bytes = Buffer.allocUnsafe(length);
+    let offset = 0;
+    while (offset < length) {
+      const count = readSync(descriptor, bytes, offset, length - offset, offset);
+      if (count === 0) break;
+      offset += count;
+    }
+    const after = fstatSync(descriptor);
+    if (offset !== length || after.size !== before.size
+      || after.mtimeMs !== before.mtimeMs || after.ctimeMs !== before.ctimeMs) return { issue: "changed" };
+    return { bytes };
+  } catch {
+    return { issue: "unreadable" };
+  } finally {
+    if (descriptor !== null) {
+      try { closeSync(descriptor); } catch { /* A closed descriptor cannot change the bytes already read. */ }
+    }
+  }
+}
+
+/** Dimensions from a PNG, BMP, GIF or JPEG header; `null` when the prefix names none of them. */
+function imageDimensions(bytes: Uint8Array): { readonly width: number; readonly height: number } | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length >= 33 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+    && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
+    && bytes[12] === 0x49 && bytes[13] === 0x48 && bytes[14] === 0x44 && bytes[15] === 0x52) {
+    return { width: view.getUint32(16, false), height: view.getUint32(20, false) };
+  }
+  if (bytes.length >= 26 && bytes[0] === 0x42 && bytes[1] === 0x4d) {
+    const width = view.getInt32(18, true);
+    const height = view.getInt32(22, true);
+    return width > 0 && height !== 0 ? { width, height: Math.abs(height) } : null;
+  }
+  if (bytes.length >= 10 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+    return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
+  }
+  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    let offset = 2;
+    while (offset + 4 <= bytes.length) {
+      if (bytes[offset] !== 0xff) return null;
+      const marker = bytes[offset + 1]!;
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+        offset += 2;
+        continue;
+      }
+      if (marker === 0xd9 || marker === 0xda) return null;
+      const length = (bytes[offset + 2]! << 8) | bytes[offset + 3]!;
+      if (length < 2) return null;
+      const isFrameHeader = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+      if (isFrameHeader && offset + 9 <= bytes.length) {
+        const height = (bytes[offset + 5]! << 8) | bytes[offset + 6]!;
+        const width = (bytes[offset + 7]! << 8) | bytes[offset + 8]!;
+        return width > 0 && height > 0 ? { width, height } : null;
+      }
+      offset += 2 + length;
+    }
+  }
+  return null;
+}
+
+/** CRC-32 as PNG defines it, for the accepted payload's canonical chunk check. */
+function crc32(bytes: Uint8Array): number {
+  let value = 0xffffffff;
+  for (const byte of bytes) {
+    value ^= byte;
+    for (let bit = 0; bit < 8; bit++) value = (value & 1) === 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;
+  }
+  return (value ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * The one folder entry a path component selects. Two entries whose names fold
+ * alike are ambiguous, never a reason to prefer the exact spelling or the first.
+ */
+export type ProjectEntryMatch = { readonly entry: FolderEntry } | { readonly ambiguous: readonly string[] } | null;
+
+export function matchProjectEntry(entries: readonly FolderEntry[], segment: string, directory: boolean): ProjectEntryMatch {
+  const folded = foldId(segment);
+  const matches = entries.filter((entry) => entry.directory === directory && foldId(entry.name) === folded);
+  if (matches.length === 0) return null;
+  if (matches.length > 1) return { ambiguous: matches.map((entry) => entry.name).sort() };
+  return { entry: matches[0]! };
+}
+
+function chunkCrcIssue(bytes: Uint8Array, view: DataView, offset: number, chunkEnd: number, type: string): string | null {
+  const stored = view.getUint32(chunkEnd - 4, false);
+  return stored === crc32(bytes.subarray(offset + 4, chunkEnd - 4)) ? null : `${type} chunk CRC mismatch`;
+}
+
 function inspectCanonicalArtworkPng(bytes: Uint8Array): { readonly width: number; readonly height: number } | { readonly issue: string } {
   const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   if (bytes.length < signature.length || !signature.every((byte, index) => bytes[index] === byte)) return { issue: "PNG signature is missing" };
@@ -148,11 +253,17 @@ function inspectCanonicalArtworkPng(bytes: Uint8Array): { readonly width: number
         || bytes[dataStart + 10] !== 0 || bytes[dataStart + 11] !== 0 || bytes[dataStart + 12] !== 0) {
         return { issue: "PNG must be static, non-interlaced 8-bit RGBA" };
       }
+      const crcIssue = chunkCrcIssue(bytes, view, offset, chunkEnd, type);
+      if (crcIssue !== null) return { issue: crcIssue };
     } else if (type === "IDAT") {
+      const crcIssue = chunkCrcIssue(bytes, view, offset, chunkEnd, type);
+      if (crcIssue !== null) return { issue: crcIssue };
       sawIdat = true;
     } else if (type === "IEND") {
       if (length !== 0 || !sawIdat) return { issue: "IEND must follow one or more IDAT chunks" };
       if (chunkEnd !== bytes.length) return { issue: "PNG has bytes after IEND" };
+      const crcIssue = chunkCrcIssue(bytes, view, offset, chunkEnd, type);
+      if (crcIssue !== null) return { issue: crcIssue };
       return { width, height };
     } else {
       return { issue: `non-canonical PNG chunk ${type}` };
@@ -166,9 +277,12 @@ function inspectCanonicalArtworkPng(bytes: Uint8Array): { readonly width: number
 /**
  * The size lookup for source images. A project-relative `/` path is resolved one component at a
  * time under the project folder, each component matched with only A to Z folded whatever the
- * host's own casing rule (an exact-case name wins when two fold alike). `.` segments are harmless
- * and skipped; an absolute path or one with `..` is not project-relative and never resolves. A
- * missing, unreadable or unsupported image is `null`. Folder listings and results are cached.
+ * host's own casing rule. Two names that fold alike are ambiguous and reported, never resolved by
+ * exact spelling or first position. `.` segments are harmless and skipped; an absolute path or one
+ * with `..` is not project-relative and never resolves. A missing, unreadable or unsupported image
+ * is `null`. Metadata comes from a stat or a bounded header read; the pixels, digest and chunk CRCs
+ * are read only through `verify`, after the aggregate bounds accept the reference. Folder listings
+ * and results are cached.
  */
 function projectImageLookup(root: string): (path: string) => ImageSize | null {
   const listings = new Map<string, Map<string, FolderEntry[]>>();
@@ -193,17 +307,19 @@ function projectImageLookup(root: string): (path: string) => ImageSize | null {
     }
     return listing;
   };
-  const resolveFile = (segments: readonly string[]): string | null => {
+  const resolveFile = (segments: readonly string[]): { readonly file: string } | { readonly issue: string } | null => {
     let folder = root;
     for (let index = 0; index < segments.length; index += 1) {
       const segment = segments[index]!;
       const last = index === segments.length - 1;
-      const matches = (list(folder).get(foldId(segment)) ?? []).filter((entry) => entry.directory !== last);
-      const match = matches.find((entry) => entry.name === segment) ?? matches.sort((left, right) => (left.name < right.name ? -1 : 1))[0];
-      if (match === undefined) return null;
-      folder = join(folder, match.name);
+      const match = matchProjectEntry(list(folder).get(foldId(segment)) ?? [], segment, !last);
+      if (match === null) return null;
+      if ("ambiguous" in match) {
+        return { issue: `project path ${segments.join("/")} is ambiguous: ${match.ambiguous.join(", ")} fold to the same name` };
+      }
+      folder = join(folder, match.entry.name);
     }
-    return folder;
+    return { file: folder };
   };
   return (path) => {
     if (path.startsWith("/") || path.includes("\\") || /^[A-Za-z]:/.test(path)) return null;
@@ -212,43 +328,91 @@ function projectImageLookup(root: string): (path: string) => ImageSize | null {
     const key = foldId(segments.join("/"));
     if (results.has(key)) return results.get(key)!;
     let size: ImageSize | null = null;
-    const file = resolveFile(segments);
-    if (file !== null) {
-      try {
-        const payload = /^\.tkr-artwork-pixels\/([a-f0-9]{64})\.png$/.exec(segments.join("/"));
-        if (payload !== null) {
-          const read = readBoundedFile(file, MAX_MANAGED_PNG_BYTES);
-          if ("issue" in read) {
-            const detail = read.issue === "too-large" ? "exceeds 128 MiB" : read.issue === "changed" ? "changed while being checked" : "could not be read";
-            size = { width: 0, height: 0, issue: `managed PNG payload ${path} ${detail}` };
-          } else {
-            const { bytes } = read;
-            const encodedBytes = bytes.length;
-            if (createHash("sha256").update(bytes).digest("hex") !== payload[1]) {
-              size = { width: 0, height: 0, encodedBytes, issue: `managed PNG payload ${path} does not match its SHA-256 filename` };
-            } else {
-              const canonical = inspectCanonicalArtworkPng(bytes);
-              if ("issue" in canonical) {
-                size = { width: 0, height: 0, encodedBytes, issue: `managed PNG payload ${path} is invalid: ${canonical.issue}` };
-              } else {
-                const decoded = decodeTexture(bytes, path);
-                size = decoded.ok
-                  ? { width: decoded.value.w, height: decoded.value.h, encodedBytes }
-                  : { width: 0, height: 0, encodedBytes, issue: `managed PNG payload ${path} is invalid: ${decoded.error.message}` };
-              }
-            }
-          }
-        } else {
-          const decoded = decodeTexture(readFileSync(file), path);
-          if (decoded.ok) size = { width: decoded.value.w, height: decoded.value.h };
-        }
-      } catch {
-        size = null;
-      }
+    const resolution = resolveFile(segments);
+    if (resolution !== null && "issue" in resolution) {
+      size = { width: 0, height: 0, issue: resolution.issue };
+    } else if (resolution !== null) {
+      const payload = /^\.tkr-artwork-pixels\/([a-f0-9]{64})\.png$/.exec(segments.join("/"));
+      size = payload === null
+        ? preflightRaster(resolution.file, path)
+        : preflightManagedPayload(resolution.file, path, payload[1]!);
     }
     results.set(key, size);
     return size;
   };
+}
+
+/** Cheap payload metadata: a stat for the encoded size and a bounded header for any raster dimensions. */
+function preflightManagedPayload(file: string, path: string, digest: string): ImageSize | null {
+  try {
+    const stat = statSync(file);
+    if (!stat.isFile()) return null;
+    if (stat.size > MAX_MANAGED_PNG_BYTES) return { width: 0, height: 0, issue: `managed PNG payload ${path} exceeds 128 MiB` };
+    const prefix = readBoundedPrefix(file, MAX_HEADER_BYTES);
+    const dimensions = "bytes" in prefix ? imageDimensions(prefix.bytes) : null;
+    return {
+      width: dimensions?.width ?? 0,
+      height: dimensions?.height ?? 0,
+      encodedBytes: stat.size,
+      verify: () => verifyManagedPayload(file, path, digest),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Cheap payload checks are done; read the accepted bytes whole for the digest, CRCs and pixels. */
+function verifyManagedPayload(file: string, path: string, digest: string): ImageSize {
+  const read = readBoundedFile(file, MAX_MANAGED_PNG_BYTES);
+  if ("issue" in read) {
+    const detail = read.issue === "too-large" ? "exceeds 128 MiB" : read.issue === "changed" ? "changed while being checked" : "could not be read";
+    return { width: 0, height: 0, issue: `managed PNG payload ${path} ${detail}` };
+  }
+  const { bytes } = read;
+  const encodedBytes = bytes.length;
+  if (createHash("sha256").update(bytes).digest("hex") !== digest) {
+    return { width: 0, height: 0, encodedBytes, issue: `managed PNG payload ${path} does not match its SHA-256 filename` };
+  }
+  const canonical = inspectCanonicalArtworkPng(bytes);
+  if ("issue" in canonical) {
+    return { width: 0, height: 0, encodedBytes, issue: `managed PNG payload ${path} is invalid: ${canonical.issue}` };
+  }
+  const decoded = decodeTexture(bytes, path);
+  return decoded.ok
+    ? { width: decoded.value.w, height: decoded.value.h, encodedBytes }
+    : { width: 0, height: 0, encodedBytes, issue: `managed PNG payload ${path} is invalid: ${decoded.error.message}` };
+}
+
+/** Whether a prefix starts with one of the signatures `decodeTexture` knows. */
+function hasImageSignature(bytes: Uint8Array): boolean {
+  const startsWith = (signature: readonly number[]): boolean =>
+    bytes.length >= signature.length && signature.every((byte, index) => bytes[index] === byte);
+  return startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    || startsWith([0xff, 0xd8, 0xff]) || startsWith([0x42, 0x4d]) || startsWith([0x47, 0x49, 0x46, 0x38]);
+}
+
+/** Cheap raster metadata from a bounded header read; the pixels are decoded only after acceptance. */
+function preflightRaster(file: string, path: string): ImageSize | null {
+  const prefix = readBoundedPrefix(file, MAX_HEADER_BYTES);
+  if ("issue" in prefix) {
+    return prefix.issue === "changed" ? { width: 0, height: 0, issue: `source image ${path} changed while being checked` } : null;
+  }
+  const dimensions = imageDimensions(prefix.bytes);
+  // A header that starts past the bounded prefix cannot be preflighted; decode it now rather than
+  // guessing a size or calling a readable image missing.
+  if (dimensions === null) return hasImageSignature(prefix.bytes) ? verifyRaster(file, path) : null;
+  return { width: dimensions.width, height: dimensions.height, verify: () => verifyRaster(file, path) };
+}
+
+function verifyRaster(file: string, path: string): ImageSize | null {
+  try {
+    const decoded = decodeTexture(readFileSync(file), path);
+    return decoded.ok
+      ? { width: decoded.value.w, height: decoded.value.h }
+      : { width: 0, height: 0, issue: `source image ${path} is unreadable: ${decoded.error.message}` };
+  } catch {
+    return null;
+  }
 }
 
 export function runCli(argv: readonly string[]): CliResult {

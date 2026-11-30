@@ -8,6 +8,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import { runCli } from "../src/index.ts";
+import { matchProjectEntry, type FolderEntry } from "../src/run.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string): string => join(here, "fixtures", name);
@@ -398,6 +399,87 @@ retired: {layers: [], frames: [], regions: []}
     const rejected = JSON.parse(oversized.stdout) as { reports: ArtRunReport[] };
     ok(rejected.reports.some((report) => report.class === "native-art"
       && report.field === "frames[0].cels[0].png" && report.message.includes("exceeds 128 MiB")));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("two project names that fold alike are ambiguous, never an exact-case or first-position choice", () => {
+  const entries: FolderEntry[] = [
+    { name: "Sheet.bmp", directory: false },
+    { name: "sheet.BMP", directory: false },
+  ];
+  deepEqual(matchProjectEntry(entries, "sheet.bmp", false), { ambiguous: ["Sheet.bmp", "sheet.BMP"] });
+  deepEqual(matchProjectEntry([{ name: "sheet.bmp", directory: false }], "SHEET.BMP", false), { entry: { name: "sheet.bmp", directory: false } });
+  deepEqual(matchProjectEntry([{ name: "Bitmap", directory: true }], "bitmap", false), null);
+  deepEqual(matchProjectEntry([{ name: "Bitmap", directory: true }, { name: "bitmap.bmp", directory: false }], "BITMAP", true), { entry: { name: "Bitmap", directory: true } });
+});
+
+void test("a canonical-shape managed PNG with a bad chunk CRC is refused at the consumer boundary", () => {
+  const folder = mkdtempSync(join(tmpdir(), "tkr-native-check-"));
+  try {
+    const bytes = Buffer.from(canonicalRgbaPng());
+    const idatLength = bytes.readUInt32BE(33);
+    bytes[33 + 8 + idatLength] = bytes[33 + 8 + idatLength]! ^ 0xff;
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    const path = `.tkr-artwork-pixels/${digest}.png`;
+    mkdirSync(join(folder, ".tkr-artwork-pixels"));
+    writeFileSync(join(folder, path), bytes);
+    writeFileSync(join(folder, "icon.tkrart"), `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [1, 1]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: pixel, name: Pixel}]
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: [{layer: ink, png: ${path}, offset: [0, 0]}]
+    regions: [{region: pixel, rect: [0, 0, 1, 1]}]
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`);
+    const result = runCli(["--json", folder]);
+    const parsed = JSON.parse(result.stdout) as { reports: ArtRunReport[] };
+    equal(result.exitCode, 1);
+    ok(parsed.reports.some((report) => report.class === "native-art"
+      && report.field === "frames[0].cels[0].png" && report.message.includes("CRC mismatch")));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("an over-limit payload closure is refused from file sizes before any payload is read whole", () => {
+  const folder = mkdtempSync(join(tmpdir(), "tkr-native-check-"));
+  try {
+    const paths = Array.from({ length: 5 }, (_, index) => `.tkr-artwork-pixels/${String(index + 1).repeat(64)}.png`);
+    mkdirSync(join(folder, ".tkr-artwork-pixels"));
+    for (const path of paths) {
+      writeFileSync(join(folder, path), canonicalRgbaPng());
+      truncateSync(join(folder, path), 103 * 1024 * 1024);
+    }
+    const frames = paths.map((path, index) => `  - id: frame-${index + 1}
+    name: Frame ${index + 1}
+    durationMs: 100
+    cels: [{layer: ink, png: ${path}, offset: [0, 0]}]
+    regions: [{region: pixel, rect: [0, 0, 1, 1]}]
+    recipe: null
+    overrides: []`).join("\n");
+    writeFileSync(join(folder, "icon.tkrart"), `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [1, 1]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: pixel, name: Pixel}]
+frames:
+${frames}
+retired: {layers: [], frames: [], regions: []}
+`);
+    const result = runCli(["--json", folder]);
+    const parsed = JSON.parse(result.stdout) as { reports: ArtRunReport[] };
+    equal(result.exitCode, 1);
+    deepEqual(parsed.reports.map((report) => [report.class, report.field]), [["native-art", "frames"]]);
+    equal(parsed.reports[0]!.message.includes("exceeds 512 MiB"), true);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

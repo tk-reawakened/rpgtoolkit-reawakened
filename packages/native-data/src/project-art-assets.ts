@@ -10,19 +10,34 @@ import { readAssetPack } from "./asset-pack.ts";
 import type { NativeArtReport } from "./check.ts";
 import type { DocumentInput } from "./document.ts";
 import { compareText, foldId } from "./fold.ts";
-import { artworkSourceReferences, readArtworkSource, type ArtworkSource } from "./artwork-source.ts";
+import { artworkSourceReferences, readArtworkSource, type ArtworkSource, type ArtworkSourceReference } from "./artwork-source.ts";
 import { extensionOf, lookupExtension } from "./registry.ts";
 import { readTile, type NativeTileSample } from "./tile.ts";
 import { readTileset, tilesetCellBounds, tilesetCellReferences } from "./tileset.ts";
 
-export type ImageSize = { readonly width: number; readonly height: number; readonly encodedBytes?: number; readonly issue?: string };
+export type ImageSize = {
+  readonly width: number;
+  readonly height: number;
+  readonly encodedBytes?: number;
+  readonly issue?: string;
+  /**
+   * The expensive read behind a cheap metadata lookup: hashing, canonical chunk
+   * checks and decoding. A lookup may omit it, in which case the size already is
+   * final. Artwork verification waits until aggregate bounds have accepted the
+   * closure, so an over-limit closure is refused before any member is read whole.
+   */
+  readonly verify?: () => ImageSize | null;
+};
 
 type Lookup = (path: string) => ImageSize | null;
 
 /**
  * Check the source files and source regions of every tileset and asset pack among `inputs`
- * against the image sizes `lookup` supplies. Reports are ordered by document path, then by
- * position in the document.
+ * against the image sizes `lookup` supplies. A lookup may return cheap preflight metadata with a
+ * `verify` step: artwork references are verified only after their aggregate closure is accepted,
+ * while a refused closure is reported without reading its payloads or rasters whole. Reports are
+ * ordered by document path, then by position in the document, followed by closure and verification
+ * reports for the artwork sources.
  */
 export function checkProjectArtAssets(inputs: readonly DocumentInput[], lookup: Lookup): NativeArtReport[] {
   const sizes = new Map<string, ImageSize | null>();
@@ -30,22 +45,34 @@ export function checkProjectArtAssets(inputs: readonly DocumentInput[], lookup: 
     if (!sizes.has(file)) sizes.set(file, lookup(file));
     return sizes.get(file) ?? null;
   };
+  const verified = new Map<string, ImageSize | null>();
+  const verifyOf = (file: string): ImageSize | null => {
+    if (!verified.has(file)) {
+      const size = sizeOf(file);
+      verified.set(file, size === null || size.issue !== undefined || size.verify === undefined ? size : size.verify());
+    }
+    return verified.get(file) ?? null;
+  };
 
   const reports: NativeArtReport[] = [];
-  const artworkSources = new Map<string, { readonly path: string; readonly artwork: ArtworkSource }>();
+  const artworkSources = new Map<string, ArtworkSourceCheck>();
   const ordered = [...inputs].sort((left, right) => compareText(left.path, right.path));
   for (const input of ordered) {
     if (!("text" in input)) continue;
     const contract = lookupExtension(extensionOf(input.path) ?? "")?.contract;
-    if (contract === "tileset") checkTilesetArt(input.path, input.text, sizeOf, reports);
-    else if (contract === "tile") checkTileArt(input.path, input.text, sizeOf, reports);
-    else if (contract === "asset-pack") checkAssetPackArt(input.path, input.text, sizeOf, reports);
+    if (contract === "tileset") checkTilesetArt(input.path, input.text, verifyOf, reports);
+    else if (contract === "tile") checkTileArt(input.path, input.text, verifyOf, reports);
+    else if (contract === "asset-pack") checkAssetPackArt(input.path, input.text, verifyOf, reports);
     else if (contract === "artwork-source") {
       const artwork = checkArtworkSourceArt(input.path, input.text, sizeOf, reports);
-      if (artwork !== null) artworkSources.set(pathKey(input.path), { path: input.path, artwork });
+      if (artwork !== null) artworkSources.set(pathKey(input.path), artwork);
     }
   }
-  checkArtworkDependencyBounds(artworkSources, sizeOf, reports);
+  const refused = checkArtworkDependencyBounds(artworkSources, sizeOf, reports);
+  for (const [key, artwork] of artworkSources) {
+    if (refused.has(key)) continue;
+    verifyArtworkSourceArt(artwork.path, artwork.deferred, verifyOf, reports);
+  }
   return reports;
 }
 
@@ -69,6 +96,10 @@ function checkTileArt(path: string, text: string, sizeOf: Lookup, reports: Nativ
       reports.push(missing(path, `${field}.file`, sample.file));
       continue;
     }
+    if (size.issue !== undefined) {
+      reports.push({ class: "native-art", path, field: `${field}.file`, message: size.issue, line: null });
+      continue;
+    }
     const [x, y, width, height] = sample.rect;
     if (x + width > size.width || y + height > size.height) {
       reports.push({
@@ -88,14 +119,16 @@ function checkTilesetArt(path: string, text: string, sizeOf: Lookup, reports: Na
   const { tileset } = result;
 
   tileset.sources?.forEach((source, index) => {
-    if (sizeOf(source.file) === null) reports.push(missing(path, `sources[${index}].file`, source.file));
+    const size = sizeOf(source.file);
+    if (size === null) reports.push(missing(path, `sources[${index}].file`, source.file));
+    else if (size.issue !== undefined) reports.push({ class: "native-art", path, field: `sources[${index}].file`, message: size.issue, line: null });
   });
 
   for (const reference of tilesetCellReferences(tileset)) {
     const source = tileset.sources?.find((candidate) => candidate.id === reference.source);
     if (source === undefined) continue;
     const size = sizeOf(source.file);
-    if (size === null) continue;
+    if (size === null || size.issue !== undefined) continue;
     const bounds = tilesetCellBounds(source.grid, size.width, size.height);
     const [column, row] = reference.cell;
     if (column >= bounds.columns || row >= bounds.rows) {
@@ -117,7 +150,9 @@ function checkAssetPackArt(path: string, text: string, sizeOf: Lookup, reports: 
   const { assetPack } = result;
 
   assetPack.sources.forEach((source, index) => {
-    if (sizeOf(source.file) === null) reports.push(missing(path, `sources[${index}].file`, source.file));
+    const size = sizeOf(source.file);
+    if (size === null) reports.push(missing(path, `sources[${index}].file`, source.file));
+    else if (size.issue !== undefined) reports.push({ class: "native-art", path, field: `sources[${index}].file`, message: size.issue, line: null });
   });
 
   assetPack.assets.forEach((asset, assetIndex) => {
@@ -125,7 +160,7 @@ function checkAssetPackArt(path: string, text: string, sizeOf: Lookup, reports: 
       const source = assetPack.sources.find((candidate) => candidate.id === visual.source);
       if (source === undefined) return;
       const size = sizeOf(source.file);
-      if (size === null) return;
+      if (size === null || size.issue !== undefined) return;
       const [x, y, width, height] = visual.rect;
       if (x < 0 || y < 0 || x + width > size.width || y + height > size.height) {
         reports.push({
@@ -140,10 +175,18 @@ function checkAssetPackArt(path: string, text: string, sizeOf: Lookup, reports: 
   });
 }
 
-function checkArtworkSourceArt(path: string, text: string, sizeOf: Lookup, reports: NativeArtReport[]): ArtworkSource | null {
+type ArtworkSourceCheck = {
+  readonly path: string;
+  readonly artwork: ArtworkSource;
+  /** References whose cheap metadata checks passed; only these are read whole. */
+  readonly deferred: readonly ArtworkSourceReference[];
+};
+
+function checkArtworkSourceArt(path: string, text: string, sizeOf: Lookup, reports: NativeArtReport[]): ArtworkSourceCheck | null {
   const result = readArtworkSource(text);
   if (!result.ok) return null;
   const { artwork } = result;
+  const deferred: ArtworkSourceReference[] = [];
   for (const reference of artworkSourceReferences(artwork)) {
     if (reference.kind === "source") continue;
     const size = sizeOf(reference.path);
@@ -165,42 +208,61 @@ function checkArtworkSourceArt(path: string, text: string, sizeOf: Lookup, repor
         continue;
       }
     }
-    if (reference.kind !== "raster") continue;
-    if (size.width > 8192 || size.height > 8192) {
-      reports.push({ class: "native-art", path, field: reference.field, message: `raster input ${reference.path} exceeds 8,192 pixels on one dimension`, line: null });
+    if (reference.kind === "raster") {
+      if (size.width > 8192 || size.height > 8192) {
+        reports.push({ class: "native-art", path, field: reference.field, message: `raster input ${reference.path} exceeds 8,192 pixels on one dimension`, line: null });
+        continue;
+      }
+      if (size.width * size.height > 16_777_216) {
+        reports.push({ class: "native-art", path, field: reference.field, message: `raster input ${reference.path} exceeds 16,777,216 pixels`, line: null });
+        continue;
+      }
+      const rect = reference.rect;
+      if (rect !== undefined && (rect[0] < 0 || rect[1] < 0 || rect[0] + rect[2] > size.width || rect[1] + rect[3] > size.height)) {
+        reports.push({
+          class: "native-art", path, field: reference.field,
+          message: `raster rectangle [${rect.join(", ")}] exceeds source image ${reference.path} (${size.width}x${size.height} pixels)`,
+          line: null,
+        });
+        continue;
+      }
+    }
+    deferred.push(reference);
+  }
+  return { path, artwork, deferred };
+}
+
+/** Read accepted references whole and report their canonical, digest and decode problems. */
+function verifyArtworkSourceArt(path: string, references: readonly ArtworkSourceReference[], verifyOf: Lookup, reports: NativeArtReport[]): void {
+  for (const reference of references) {
+    const size = verifyOf(reference.path);
+    if (size === null) {
+      reports.push(missing(path, reference.field, reference.path));
       continue;
     }
-    if (size.width * size.height > 16_777_216) {
-      reports.push({ class: "native-art", path, field: reference.field, message: `raster input ${reference.path} exceeds 16,777,216 pixels`, line: null });
-    }
-    const rect = reference.rect;
-    if (rect !== undefined && (rect[0] < 0 || rect[1] < 0 || rect[0] + rect[2] > size.width || rect[1] + rect[3] > size.height)) {
-      reports.push({
-        class: "native-art", path, field: reference.field,
-        message: `raster rectangle [${rect.join(", ")}] exceeds source image ${reference.path} (${size.width}x${size.height} pixels)`,
-        line: null,
-      });
+    if (size.issue !== undefined) {
+      reports.push({ class: "native-art", path, field: reference.field, message: size.issue, line: null });
     }
   }
-  return artwork;
 }
 
 function pathKey(path: string): string {
   return foldId(path.split("/").filter((part) => part !== "" && part !== ".").join("/"));
 }
 
+/** Report aggregate bounds for every root source and return the roots that were refused. */
 function checkArtworkDependencyBounds(
-  sources: ReadonlyMap<string, { readonly path: string; readonly artwork: ArtworkSource }>,
+  sources: ReadonlyMap<string, ArtworkSourceCheck>,
   sizeOf: Lookup,
   reports: NativeArtReport[],
-): void {
-  for (const root of sources.values()) for (const rootFrame of root.artwork.frames) {
+): Set<string> {
+  const refused = new Set<string>();
+  for (const [key, root] of sources) {
     const seen = new Set<string>();
     const payloads = new Map<string, string>();
     const rasters = new Map<string, string>();
-    const pending: { readonly source: { readonly path: string; readonly artwork: ArtworkSource }; readonly frame: string }[] = [
-      { source: root, frame: rootFrame.id },
-    ];
+    const pending: { readonly source: ArtworkSourceCheck; readonly frame: string }[] =
+      root.artwork.frames.map((frame) => ({ source: root, frame: frame.id }));
     let canvasPixels = 0;
     while (pending.length > 0) {
       const current = pending.pop()!;
@@ -221,8 +283,10 @@ function checkArtworkDependencyBounds(
         }
       }
     }
+    let overLimit = false;
     if (canvasPixels > 16_777_216) {
-      reports.push({ class: "native-art", path: root.path, field: `frames[${rootFrame.id}]`, message: "sum of frame canvases in the managed dependency closure exceeds 16,777,216 pixels", line: null });
+      overLimit = true;
+      reports.push({ class: "native-art", path: root.path, field: "frames", message: "sum of frame canvases in the managed dependency closure exceeds 16,777,216 pixels", line: null });
     }
     let rasterPixels = 0;
     for (const file of rasters.values()) {
@@ -230,7 +294,8 @@ function checkArtworkDependencyBounds(
       if (size !== null && size.issue === undefined) rasterPixels += size.width * size.height;
     }
     if (rasterPixels > 16_777_216) {
-      reports.push({ class: "native-art", path: root.path, field: `frames[${rootFrame.id}].recipe`, message: "sum of unique decoded raster inputs in the managed dependency closure exceeds 16,777,216 pixels", line: null });
+      overLimit = true;
+      reports.push({ class: "native-art", path: root.path, field: "frames", message: "sum of unique decoded raster inputs in the managed dependency closure exceeds 16,777,216 pixels", line: null });
     }
     let payloadBytes = 0;
     for (const file of payloads.values()) {
@@ -238,7 +303,10 @@ function checkArtworkDependencyBounds(
       if (size !== null && size.issue === undefined && size.encodedBytes !== undefined) payloadBytes += size.encodedBytes;
     }
     if (payloadBytes > 512 * 1024 * 1024) {
-      reports.push({ class: "native-art", path: root.path, field: `frames[${rootFrame.id}]`, message: "sum of unique managed PNG payloads in the dependency closure exceeds 512 MiB", line: null });
+      overLimit = true;
+      reports.push({ class: "native-art", path: root.path, field: "frames", message: "sum of unique managed PNG payloads in the dependency closure exceeds 512 MiB", line: null });
     }
+    if (overLimit) refused.add(key);
   }
+  return refused;
 }

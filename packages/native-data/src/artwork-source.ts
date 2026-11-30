@@ -16,7 +16,7 @@ export type ArtworkPath = readonly (string | number)[];
 export type ArtworkProblem = { readonly kind: "shape" | "reference" | "payload" | "edit"; readonly path: string; readonly message: string; readonly line: number | null };
 export type ArtworkCel = { readonly layer: string; readonly png: string; readonly offset: readonly [number, number] };
 export type ArtworkRegionRect = { readonly region: string; readonly rect: readonly [number, number, number, number] };
-export type ArtworkSample = { readonly managed: { readonly source: string; readonly frame: string; readonly region: string } } | { readonly raster: { readonly file: string; readonly rect: readonly [number, number, number, number] } };
+export type ArtworkSample = { readonly source: string; readonly frame: string; readonly region: string } | { readonly file: string; readonly rect: readonly [number, number, number, number] };
 export type ArtworkRecipe = { readonly inputs: readonly { readonly sample: ArtworkSample; readonly offset: readonly [number, number] }[] };
 export type ArtworkPatch = { readonly png: string; readonly offset: readonly [number, number] };
 export type ArtworkLayer = { readonly id: string; readonly name: string; readonly visible: boolean; readonly opacity: number };
@@ -78,6 +78,29 @@ const cleanPath = (v: unknown, path: ArtworkPath, out: ArtworkProblem[], payload
   }
   return true;
 };
+
+/** One closed, mutually exclusive recipe sample: managed `{source, frame, region}` or raster `{file, rect}`. */
+function validateSample(sample: unknown, path: ArtworkPath, out: ArtworkProblem[]): void {
+  if (!isObject(sample)) { out.push(report(path, `expected a managed or raster reference mapping, found ${describe(sample)}`)); return; }
+  const raster = Object.hasOwn(sample, "file");
+  if (raster === Object.hasOwn(sample, "source")) {
+    out.push(report(path, "sample must be exactly one managed {source, frame, region} or raster {file, rect} reference; managed and raster are alternatives, not wrapper fields"));
+    return;
+  }
+  if (raster) {
+    if (!record(sample, ["file", "rect"], path, out)) return;
+    const { file, rect } = sample;
+    cleanPath(file, [...path, "file"], out);
+    if (tuple(rect, 4, 0, 8192, [...path, "rect"], out)) { const width = rect[2]!; const height = rect[3]!; if (width < 1 || height < 1) out.push(report([...path, "rect"], "crop dimensions must be positive")); }
+    return;
+  }
+  if (!record(sample, ["source", "frame", "region"], path, out)) return;
+  const { source, frame, region } = sample;
+  if (cleanPath(source, [...path, "source"], out) && !/\.tkrart$/i.test(source)) out.push(report([...path, "source"], "managed source must be a .tkrart artwork source"));
+  if (text(frame, [...path, "frame"], out) && !ID.test(frame)) out.push(report([...path, "frame"], "ID must match [a-z][a-z0-9-]{0,63}"));
+  if (text(region, [...path, "region"], out) && !ID.test(region)) out.push(report([...path, "region"], "ID must match [a-z][a-z0-9-]{0,63}"));
+}
+
 function validateSource(value: unknown): ArtworkProblem[] {
   const out: ArtworkProblem[] = [];
   if (!isObject(value)) { out.push(report([], "expected a mapping")); return out; }
@@ -115,7 +138,6 @@ function validateSource(value: unknown): ArtworkProblem[] {
   layers.forEach((v, i) => { const p: ArtworkPath = ["layers", i]; if (!record(v, ["id", "name", "visible", "opacity"], p, out)) return; readId(v.id, [...p, "id"], layerIds, retiredIds.layers!); text(v.name, [...p, "name"], out); if (typeof v.visible !== "boolean") out.push(report([...p, "visible"], "expected a boolean")); integer(v.opacity, 0, 255, [...p, "opacity"], out); });
   regions.forEach((v, i) => { const p: ArtworkPath = ["regions", i]; if (!record(v, ["id", "name"], p, out)) return; readId(v.id, [...p, "id"], regionIds, retiredIds.regions!); text(v.name, [...p, "name"], out); });
   let frameCanvasPixels = 0;
-  const sourcePaths: { source: string; frame: string; region: string; path: ArtworkPath }[] = [];
   frames.forEach((v, i) => {
     const p: ArtworkPath = ["frames", i]; if (!record(v, ["id", "name", "durationMs", "cels", "regions", "recipe", "overrides"], p, out)) return;
     readId(v.id, [...p, "id"], frameIds, retiredIds.frames!); text(v.name, [...p, "name"], out); integer(v.durationMs, 1, 2_147_483_647, [...p, "durationMs"], out);
@@ -128,11 +150,7 @@ function validateSource(value: unknown): ArtworkProblem[] {
       if (!record(v.recipe, ["inputs"], [...p, "recipe"], out)) return;
       const inputs = sequence(v.recipe.inputs, [...p, "recipe", "inputs"], out) ?? []; counts.inputs += inputs.length;
       if (inputs.length < 1 || inputs.length > 4096) out.push(report([...p, "recipe", "inputs"], "recipe must contain 1 to 4,096 inputs"));
-      inputs.forEach((input, ii) => { const q: ArtworkPath = [...p, "recipe", "inputs", ii]; if (!record(input, ["sample", "offset"], q, out)) return; tuple(input.offset, 2, -8192, 8192, [...q, "offset"], out); if (isObject(input.sample)) {
-        const keys = Object.keys(input.sample); if (keys.length !== 1 || (keys[0] !== "managed" && keys[0] !== "raster")) { out.push(report([...q, "sample"], "sample must be exactly one managed or raster reference")); return; }
-        if (keys[0] === "managed") { const s = input.sample.managed; if (!record(s, ["source", "frame", "region"], [...q, "sample", "managed"], out)) return; cleanPath(s.source, [...q, "sample", "managed", "source"], out); sourcePaths.push({source:String(s.source),frame:String(s.frame),region:String(s.region),path:[...q,"sample","managed"]}); text(s.frame,[...q,"sample","managed","frame"],out); text(s.region,[...q,"sample","managed","region"],out); }
-        else { const s = input.sample.raster; if (!record(s, ["file", "rect"], [...q, "sample", "raster"], out)) return; cleanPath(s.file, [...q,"sample","raster","file"], out); if (tuple(s.rect,4,0,8192,[...q,"sample","raster","rect"],out)) { const [, , w,h]=s.rect as number[]; if(Number(w)<1||Number(h)<1) out.push(report([...q,"sample","raster","rect"],"crop dimensions must be positive")); } }
-      } else out.push(report([...q,"sample"],"expected a mapping")); });
+      inputs.forEach((input, ii) => { const q: ArtworkPath = [...p, "recipe", "inputs", ii]; if (!record(input, ["sample", "offset"], q, out)) return; tuple(input.offset, 2, -8192, 8192, [...q, "offset"], out); validateSample(input.sample, [...q, "sample"], out); });
     }
     const patches = sequence(v.overrides, [...p, "overrides"], out) ?? []; counts.patches += patches.length;
     patches.forEach((patch, pi) => { const q: ArtworkPath = [...p,"overrides",pi]; if (!record(patch,["png","offset"],q,out)) return; cleanPath(patch.png,[...q,"png"],out,true); tuple(patch.offset,2,-8192,8192,[...q,"offset"],out); });
@@ -248,10 +266,9 @@ export function readArtworkSource(source: string): ArtworkSourceReadResult {
   return { ok:true, artwork:parsed.value as unknown as ArtworkSource, source, pluginProblems:parsed.pluginProblems };
 }
 
-/** Validate a model before writing. Existing source is returned verbatim, preserving every unowned byte. */
+/** Validate the document actually written, including the stamp this writer adds. Existing source is returned verbatim, preserving every unowned byte. */
 export function writeArtworkSource(artwork: ArtworkSource, source?: string): ArtworkSourceWriteResult {
-  const problems = validateSource(artwork);
-  if (problems.length) return {ok:false,problems};
+  if (!isObject(artwork)) return {ok:false,problems:[report([], `expected an artwork source mapping, found ${describe(artwork)}`)]};
   if (source !== undefined) {
     const existing = readArtworkSource(source);
     if (!existing.ok) return existing;
@@ -259,7 +276,9 @@ export function writeArtworkSource(artwork: ArtworkSource, source?: string): Art
     return {ok:true,text:source};
   }
   const ordered = { contract: ARTWORK_SOURCE_CONTRACT, version: ARTWORK_SOURCE_VERSION, ...(artwork.tags === undefined ? {} : {tags:artwork.tags}), ...(artwork.metadata === undefined ? {} : {metadata:artwork.metadata}), canvas: artwork.canvas, layers: artwork.layers, regions: artwork.regions, frames: artwork.frames, retired: artwork.retired, ...(artwork.pluginData === undefined ? {} : {pluginData:artwork.pluginData}) };
-  return {ok:true,text:`${JSON.stringify(ordered,null,2)}\n`};
+  const text = `${JSON.stringify(ordered,null,2)}\n`;
+  const written = readArtworkSource(text);
+  return written.ok ? {ok:true,text} : {ok:false,problems:written.problems};
 }
 
 function editablePropertyPath(path: ArtworkPath): boolean {
@@ -311,14 +330,14 @@ export function artworkSourceReferences(source: ArtworkSource): readonly Artwork
       path: patch.png, kind: "payload", ownerFrame: frame.id, field: `frames[${frameIndex}].overrides[${patchIndex}].png`,
     }));
     frame.recipe?.inputs.forEach((input, inputIndex) => {
-      const field = `frames[${frameIndex}].recipe.inputs[${inputIndex}]`;
-      if ("managed" in input.sample) references.push({
-        path: input.sample.managed.source, kind: "source", ownerFrame: frame.id, frame: input.sample.managed.frame,
-        region: input.sample.managed.region, field: `${field}.sample.managed`,
+      const field = `frames[${frameIndex}].recipe.inputs[${inputIndex}].sample`;
+      if ("source" in input.sample) references.push({
+        path: input.sample.source, kind: "source", ownerFrame: frame.id, frame: input.sample.frame,
+        region: input.sample.region, field,
       });
       else references.push({
-        path: input.sample.raster.file, kind: "raster", ownerFrame: frame.id,
-        rect: input.sample.raster.rect, field: `${field}.sample.raster`,
+        path: input.sample.file, kind: "raster", ownerFrame: frame.id,
+        rect: input.sample.rect, field,
       });
     });
   });

@@ -20,6 +20,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   const snapshot = useDocumentSnapshot(doc);
   const submitted = useRef(createEditTracker());
   const queue = useRef(Promise.resolve());
+  const revisions = useRef<Record<string, number>>({});
   const [drafts, setDrafts] = useState<Drafts>({});
   const [message, setMessage] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
@@ -66,12 +67,19 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   const artwork = snapshot.artwork;
   const value = (path: readonly (string | number)[], actual: string | number): string => drafts[draftKey(path)] ?? String(actual);
   const field = (path: readonly (string | number)[], label: string, actual: string | number) => <label>
-    {label}{" "}<input type="text" value={value(path, actual)} disabled={disabled} onInput={(event) => setDrafts((previous) => ({ ...previous, [draftKey(path)]: event.currentTarget.value }))} />{" "}
+    {label}{" "}<input type="text" value={value(path, actual)} disabled={disabled} onInput={(event) => {
+      const key = draftKey(path);
+      revisions.current[key] = (revisions.current[key] ?? 0) + 1;
+      const text = event.currentTarget.value;
+      setDrafts((previous) => ({ ...previous, [key]: text }));
+    }} />{" "}
     <button type="button" disabled={disabled} onClick={() => {
+      const key = draftKey(path);
+      const revision = revisions.current[key] ?? 0;
       const raw = value(path, actual);
       if (typeof actual === "number" && (raw.trim() === "" || !Number.isInteger(Number(raw)))) { setMessage(`${label} must be a whole number.`); return; }
       void run({ type: "set-artwork-source-property", path, value: typeof actual === "number" ? Number(raw) : raw }).then((accepted) => {
-        if (accepted) setDrafts((previous) => { const next = { ...previous }; delete next[draftKey(path)]; return next; });
+        if (accepted && (revisions.current[key] ?? 0) === revision) setDrafts((previous) => { const next = { ...previous }; delete next[key]; return next; });
       });
     }}>Apply</button>
   </label>;

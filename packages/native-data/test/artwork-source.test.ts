@@ -1,6 +1,6 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import test from "node:test";
-import { artworkSourceReferences, checkDocuments, readArtworkSource, setArtworkSourceProperty, writeArtworkSource } from "../src/index.ts";
+import { artworkSourceReferences, checkDocuments, readArtworkSource, setArtworkSourceProperty, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
 
 const PNG = `.tkr-artwork-pixels/${"1".repeat(64)}.png`;
 const SOURCE = `# author comment\ncontract: artwork-source\nversion: 1.0.0-pre.1\ncanvas: [4, 4]\nlayers:\n  - {id: ink, name: Ink, visible: true, opacity: 255} # layer residue\nregions:\n  - {id: bank, name: Bank}\nframes:\n  - id: still\n    name: Still\n    durationMs: 200\n    cels:\n      - {layer: ink, png: ${PNG}, offset: [0, 0]}\n    regions:\n      - {region: bank, rect: [0, 0, 4, 4]}\n    recipe: null\n    overrides: []\nretired: {layers: [], frames: [], regions: []}\n`;
@@ -35,16 +35,78 @@ void test("invalid bounds, duplicate IDs, unsupported YAML aliases and malformed
 });
 
 void test("managed artwork references keep their authored IDs and checker reports unresolved references", () => {
-  const authored = SOURCE.replace("recipe: null", `recipe:\n      inputs:\n        - sample: {managed: {source: art/missing.tkrart, frame: ghost, region: absent}}\n          offset: [0, 0]`);
+  const authored = SOURCE.replace("recipe: null", `recipe:\n      inputs:\n        - sample: {source: art/missing.tkrart, frame: ghost, region: absent}\n          offset: [0, 0]`);
   const source = readArtworkSource(authored);
   ok(source.ok);
   deepEqual(artworkSourceReferences(source.artwork).find((reference) => reference.kind === "source"), {
     path: "art/missing.tkrart", kind: "source", ownerFrame: "still", frame: "ghost", region: "absent",
-    field: "frames[0].recipe.inputs[0].sample.managed",
+    field: "frames[0].recipe.inputs[0].sample",
   });
   const reports = checkDocuments([{path:"art/consumer.tkrart",text:authored}]);
   ok(reports.some((report) => report.class === "native-art" && report.message.includes("cannot resolve artwork source")));
   equal(readArtworkSource(authored.replace("source: art/missing.tkrart", "source: ././")).ok, false);
+});
+
+void test("recipe samples are the approved managed and raster references directly under sample", () => {
+  const authored = SOURCE.replace("recipe: null", `recipe:
+      inputs:
+        - sample: {source: art/pond.tkrart, frame: ripple-01, region: bank}
+          offset: [0, 0]
+        - sample: {file: art/imported/odd-grid.png, rect: [0, 0, 4, 4]}
+          offset: [1, 2]`);
+  const result = readArtworkSource(authored);
+  ok(result.ok);
+  deepEqual(result.artwork.frames[0]?.recipe, {
+    inputs: [
+      { sample: { source: "art/pond.tkrart", frame: "ripple-01", region: "bank" }, offset: [0, 0] },
+      { sample: { file: "art/imported/odd-grid.png", rect: [0, 0, 4, 4] }, offset: [1, 2] },
+    ],
+  });
+  deepEqual(artworkSourceReferences(result.artwork).map((reference) => [reference.kind, reference.path, reference.field]), [
+    ["payload", PNG, "frames[0].cels[0].png"],
+    ["source", "art/pond.tkrart", "frames[0].recipe.inputs[0].sample"],
+    ["raster", "art/imported/odd-grid.png", "frames[0].recipe.inputs[1].sample"],
+  ]);
+});
+
+void test("recipe samples reject managed and raster wrappers, mixed shapes and malformed references", () => {
+  for (const sample of [
+    "{managed: {source: art/pond.tkrart, frame: ripple-01, region: bank}}",
+    "{raster: {file: art/imported/odd-grid.png, rect: [0, 0, 4, 4]}}",
+    "{source: art/pond.tkrart, frame: ripple-01, region: bank, file: art/imported/odd-grid.png}",
+    "{file: art/imported/odd-grid.png, rect: [0, 0, 4, 4], region: bank}",
+    "{source: art/pond.png, frame: ripple-01, region: bank}",
+    "{source: art/pond.tkrart, frame: Ripple, region: bank}",
+    "{frame: ripple-01, region: bank}",
+  ]) {
+    const result = readArtworkSource(SOURCE.replace("recipe: null", `recipe:\n      inputs:\n        - sample: ${sample}\n          offset: [0, 0]`));
+    equal(result.ok, false);
+  }
+});
+
+void test("source-free writes add the stamp and validate the document they serialize", () => {
+  const model: ArtworkSource = {
+    canvas: [4, 4],
+    tags: ["pond", "rest"],
+    metadata: { note: "ripple-01" },
+    layers: [{ id: "ink", name: "Ink", visible: true, opacity: 255 }],
+    regions: [{ id: "bank", name: "Bank" }],
+    frames: [{
+      id: "still", name: "Still", durationMs: 200,
+      cels: [{ layer: "ink", png: PNG, offset: [0, 0] }],
+      regions: [{ region: "bank", rect: [0, 0, 4, 4] }],
+      recipe: null,
+      overrides: [],
+    }],
+    retired: { layers: [], frames: [], regions: [] },
+  };
+  const written = writeArtworkSource(model);
+  ok(written.ok);
+  equal(written.text.startsWith('{\n  "contract": "artwork-source",\n  "version": "1.0.0-pre.1",'), true);
+  const reread = readArtworkSource(written.text);
+  ok(reread.ok);
+  deepEqual(reread.artwork, { contract: "artwork-source", version: "1.0.0-pre.1", ...model });
+  equal(writeArtworkSource({ ...model, frames: [] }).ok, false);
 });
 
 void test("stable IDs and authored references cannot be edited through the scalar command", () => {
@@ -61,7 +123,7 @@ void test("multiple YAML documents are refused rather than silently reading only
 void test("managed artwork references require an authored frame-region rectangle and dependency graph is acyclic", () => {
   const selfReference = SOURCE.replace("recipe: null", `recipe:
       inputs:
-        - sample: {managed: {source: art/self.tkrart, frame: still, region: bank}}
+        - sample: {source: art/self.tkrart, frame: still, region: bank}
           offset: [0, 0]`);
   const reports = checkDocuments([{ path: "art/self.tkrart", text: selfReference }]);
   ok(reports.some((report) => report.class === "native-art" && report.message.includes("cyclic artwork source dependency")));
