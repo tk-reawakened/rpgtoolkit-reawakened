@@ -24,6 +24,16 @@ Setup, choosing a ticket, the checks to run and the pull-request flow are in [CO
 
 **Owner direction, 2026-11-13 ([ADR 0031](docs/adr/0031-owned-art-editor-with-permissive-reuse.md)): let browser capabilities drive the editor experience.** Build our own integrated art editor, but reuse suitable permissively licensed code, libraries and selective forks. Do not turn engine-only determinism or platform restrictions into a requirement to rebuild the browser's layout, native controls, focus/accessibility, pointer/pen/touch, canvas or UI scheduling. We need consistent document/edit/save outcomes, not 100% control or identical platform behavior across hosts. Host I/O still goes through platform-services, game-faithful previews still use the engine's composition rules, and existing licence, provenance, CSP and framework decisions remain binding. Owning the product does not mean owning every platform mechanism.
 
+## What must be identical, and what need not be
+
+**Owner direction, 2026-11-29: do not rebuild what the browser already does.** The game must *behave* like TK3 on every host: game logic, scripts, saves, timing in 60 Hz ticks, and the pixels the engine composes (G1, G3, G4, [ADR 0002](docs/adr/0002-core-pixels-and-deterministic-maths.md)). That goal does not extend to everything the platform produces.
+
+- **Audio** must match in *when* and *what*: which sound, the tick it starts, stops, loops and fades, its volume, and its `lengthTicks`, which `core` reads from file headers. The decoded samples may differ slightly between hosts, so compressed formats use the host's decoder ([audio-import-policy](docs/spec/engine/audio-media.md#audio-import-policy)). WAV and MIDI keep their in-house path.
+- **A runner that is not a browser** uses its platform's equivalents. It needs the same game behaviour, not a sample-for-sample or widget-for-widget replica of the web runner.
+- **The editor** is covered by the ADR 0031 direction above.
+
+Before adding a requirement that output be identical on every host, check that it is one of the items in the first paragraph. If it isn't, say so and ask rather than carrying it forward.
+
 ## Working notes
 
 - The desktop player's diagnostics are hidden by default; press F3 to toggle their overlay. Errors appear automatically. The overlay must not shrink the game viewport.
