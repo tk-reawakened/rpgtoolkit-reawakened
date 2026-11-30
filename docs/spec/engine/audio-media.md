@@ -1194,8 +1194,13 @@ not affect the duration calculation and belongs in the separate follow-up.
    Electron and Capacitor runners) at the mixer's output rate. It fits the
    result to `lengthTicks`: it removes a leading delay the header records if
    the decoder left it in, then truncates or pads with silence to the header
-   length. It then plays through the same prepared PCM voice as WAV. Decoded
-   samples may differ slightly between hosts; lengths, cues, loops and state
+   length. It then plays through the same prepared PCM voice as WAV.
+   For Ogg, a timeline origin is not itself leading decoded audio: Opus's
+   recorded leading delay is `pre-skip`; Vorbis's is the magnitude of a
+   negative signed initial PCM position. Zero or positive Vorbis position and
+   positive Opus origin do not authorize dropping leading decoded samples.
+   The final granule records end trim separately.
+   Decoded samples may differ slightly between hosts; lengths, cues, loops and state
    do not. The headless runner plays these formats as length-only silent
    sources. A host that cannot decode a file reports `format.unsupported` and
    plays silence (F1). WebKit decodes Ogg (Opus, Vorbis) only from iOS/iPadOS
