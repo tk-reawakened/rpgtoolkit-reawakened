@@ -266,12 +266,12 @@ scenes of entry 6.4 (whose `P-1` to `P-18` proposals these adopt, listed in
    end-of-tick unreferenced-object pass (R-34) roots that object while the effect
    waits, so the reply binds the voice the play built rather than a handle number
    that was freed and reused (implementation note, entry 21.11).
-   The decoders are the built-in `audio.midi` and `audio.wav` followed by those
-   of the plugins ([audio-format-policy](#audio-format-policy) dispatch: header
-   detection of the first 64 bytes, a decoder whose extensions name the file's
-   first; the first candidate that decodes wins). A reply with no bytes is
-   silence plus the diagnostic `asset.missing`, an unknown length, and never a
-   stop.
+   The built-in audio formats register before those of the plugins
+   ([audio-format-policy](#audio-format-policy) dispatch: header detection
+   of the first 64 bytes, a decoder whose extensions name the file's first;
+   the first candidate that decodes wins).
+   A reply with no bytes is silence plus the diagnostic `asset.missing`, an
+   unknown length, and never a stop.
 5. *End and finish.* At the `audio` phase of a one-shot's end tick the voice is
    removed, one `media.stop` cue is emitted and the track keeps its `file` and
    `flags`; voices end in ascending slot order within track order. A voice that
@@ -914,9 +914,10 @@ and not its name, decide how it is played. Technically:
 registered decoders whose `detect(header)` returns true for the first 64 bytes
 of the file (or all of it when shorter); (2) among several, those whose
 `extensions` contain the file's ASCII-folded extension come first; remaining
-ties go in registration order, and the built-in `audio.midi` and `audio.wav`
-register before any plugin pack; (3) an extension alone never selects a
-decoder. The runner's source registry uses the same rule with each source's
+ties go in registration order, and the built-in audio decoders register before
+any plugin pack (MIDI and WAV first); (3) an extension alone never selects a
+decoder. An `ID3` header identifies an MP3 *candidate*, not proof of MP3: the
+decoder must validate a Layer III header after the complete tag. The runner's source registry uses the same rule with each source's
 `detect` and `id`; a decoder and its source share one `id`. The track a file
 plays on never chooses the source: a WAV may be music and a MIDI may be a sound
 effect.
@@ -982,6 +983,55 @@ so waits and loops land on the same tick on every device. Technically:
 
    `frames <= 0`, a zero rate or a rate above 192000 is a `FormatError`.
    Integer arithmetic only (G3).
+   Header probes validate the framing needed to read that length; they do not
+   validate compressed packets, decode audio, or scan packet bodies to verify
+   checksums. In particular:
+   * Ogg ([RFC 3533 §6](https://www.rfc-editor.org/rfc/rfc3533#section-6)):
+     Begin at the version-0 beginning-of-stream page and find its sole
+     identification packet after the lacing table at byte 27. Accept only the
+     fixed-size format header (19 bytes for Opus, 30 for Vorbis), rejecting an
+     overlong packet before retaining bytes beyond that bound. Each lace is a
+     payload byte count; 255 continues a packet. Walk page boundaries by
+     these counts, not by looking for `OggS` inside payload. An audio asset
+     uses one logical stream (one serial number). The final complete page
+     supplies its signed 64-bit little-endian granule at byte 6; `-1` on an
+     intermediate page denotes no completed packet. Do not substitute an
+     earlier granule for a missing or incomplete final one.
+   * Opus ([RFC 7845 §5.1](https://www.rfc-editor.org/rfc/rfc7845#section-5.1)):
+     after the eight-byte magic, byte 8 is the version, byte 9 the channel
+     count and bytes 10–11 the little-endian pre-skip. The minimum header
+     is 19 bytes; byte 18 identifies the channel mapping. The field at
+     bytes 12–15 is the encoder's input rate, not the granule clock.
+   * Vorbis ([Vorbis I §4.2.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-630004.2.2)):
+     the 30-byte identification packet has version 0 at bytes 7–10,
+     channels at byte 11, rate at bytes 12–15 (both integers little-endian
+     for version and rate), and its framing bit at byte 29.
+   * Native FLAC ([RFC 9639 §8](https://www.rfc-editor.org/rfc/rfc9639#section-8)):
+     `fLaC` is followed by a type-0, 34-byte STREAMINFO metadata block.
+     Its bytes 10–17 pack rate (20 bits), channels minus one (3), bit depth
+     minus one (5), and total samples (36), in big-endian bit order. Use
+     metadata block sizes, not audio data, to bound the metadata chain.
+   * Layer III: the frame header supplies MPEG version, rate and bitrate
+     indices, padding, CRC presence and channel mode. An ID3v2 tag starts with
+     `ID3` and has a 10-byte header, a 4-byte syncsafe body size (high bit of
+     each size byte clear), and in version 2.4 a 10-byte footer if flagged.
+     A trailing 128-byte `TAG` ID3v1 block is not a frame. The decoder
+     accepts table-coded bitrates (indices 1–14); free-format and reserved
+     bitrate indices are unsupported. The stride in bytes is
+     `floor(144 * bitsPerSecond / rate) + padding` for MPEG-1 or
+     `floor(72 * bitsPerSecond / rate) + padding` for MPEG-2/2.5. Bitrate
+     and padding may change across ordinary frames; version, rate and channel
+     count may not.
+     The Xing/Info header starts after the four-byte frame header, any two
+     CRC bytes, and side information (17 mono / 32 stereo bytes in MPEG-1;
+     9 mono / 17 stereo in MPEG-2/2.5). Its big-endian flags announce fields
+     in order: 4-byte frame count, 4-byte byte count, 100-byte seek table and
+     4-byte quality. After those fields, a LAME record identifies itself with
+     `LAME`; bytes 21–23 from that marker pack two 12-bit integers, encoder
+     delay first and end padding second. Count, flags, and trim fields must
+     fit within the frame that carries them.
+   A tick length outside the exact integer range of `AudioInfo` is a
+   `FormatError`.
 3. **Playback in the runner.** A host-decode `AudioSource` decodes the original
    bytes with the host platform's decoder (`decodeAudioData` in the browser,
    Electron and Capacitor runners) at the mixer's output rate. It fits the
@@ -1085,10 +1135,16 @@ arithmetic, so two runners and a hand calculation agree to the tick. Technically
    order with odd sizes padded; the first `fmt ` and the first `data` chunk
    win; PCM must have a block align equal to channels times bytes per sample;
    ADPCM must be 4 bits per sample with a `fmt ` chunk of at least 20 bytes
-   holding a non-zero samples-per-block word; any other `fmt` tag (including
-   WAVE_FORMAT_EXTENSIBLE) is unsupported; a `data` chunk that declares more
-   bytes than the file holds (a cut file, or a streamed size of 0xFFFFFFFF)
-   counts the bytes present and the result carries one warning. *MIDI:* a type
+   holding a non-zero samples-per-block word. For the 24/32-bit PCM and 32-bit
+   float extensible layouts in item 1, a 40-byte or larger `fmt ` chunk
+   supplies a `cbSize` of at least 22, a valid-bits field at byte 18, and the
+   full PCM or IEEE-float subtype GUID at byte 24. The subtype GUID's first
+   four bytes are the little-endian codec tag (1 or 3); its remaining twelve
+   bytes are `00 00 10 00 80 00 00 aa 00 38 9b 71`. Block alignment uses the
+   container bit width, not the valid-bit count. Other tags or extensible
+   subtypes are unsupported. A `data` chunk that declares more bytes than the
+   file holds (a cut file, or a streamed size of 0xFFFFFFFF) counts the bytes
+   present and the result carries one warning. *MIDI:* a type
    2 file is unsupported; chunks other than `MTrk` between tracks are skipped;
    a declared track the file does not hold, a track longer than the file, a
    delta time over four bytes, a status byte `0xF1`–`0xFE`, or an event cut by
