@@ -2,11 +2,11 @@
 import { CuePlayer } from "@tk-reawakened/synth";
 import { connectSinkToGraph, PcmSink } from "../src/audio-sink.ts";
 
-const waitMessage = (port, kind) => new Promise((resolve, reject) => {
+const waitMessage = (port, kind, timeoutMs = 5000) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => {
     port.removeEventListener("message", handler);
     reject(new Error(`worklet did not report ${kind}`));
-  }, 5000);
+  }, timeoutMs);
   const handler = (event) => {
     if (event.data.kind !== kind) return;
     clearTimeout(timer);
@@ -39,7 +39,8 @@ async function setup(url) {
 }
 
 async function measure(meter, frames = 24000) {
-  const result = waitMessage(meter.port, "measured");
+  const renderTimeoutMs = frames / meter.context.sampleRate * 1000 * 3;
+  const result = waitMessage(meter.port, "measured", Math.max(5000, Math.ceil(renderTimeoutMs)));
   meter.port.postMessage({ kind: "measure", frames });
   return (await result).energy;
 }
