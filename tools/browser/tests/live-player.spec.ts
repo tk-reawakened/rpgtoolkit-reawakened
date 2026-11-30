@@ -1319,64 +1319,43 @@ test.describe("make-package audio playback", () => {
 
 function outputMatchesPreparedLoop(
   output: readonly number[],
-  outputBlocks: readonly { readonly firstSample: number; readonly inputTimeSeconds: number }[],
-  hostPlayTimeSeconds: number | null,
+  outputBlocks: readonly { readonly firstSample: number; readonly inputTimeSeconds: number; readonly frames: number }[],
   samples: readonly number[],
   channels: number,
   rateHz: number,
   positionTicks: number,
+  workletPlayFrame: number,
 ): { readonly periodFrames: number; readonly maximumError: number; readonly maximumSampleError: number } {
   const periodFrames = samples.length / channels;
-  if (!Number.isInteger(periodFrames) || periodFrames < 512 || output.length < periodFrames * 2) throw new Error("the host audio graph did not capture two complete loop periods");
-  if (hostPlayTimeSeconds === null || outputBlocks.length === 0) throw new Error("the host audio graph did not capture the named voice's playback time");
-  const initialFrame = Math.floor(positionTicks * rateHz / 60) % periodFrames;
-  let bestStart = -1;
-  let bestPhaseFrame = 0;
-  let bestError = Number.POSITIVE_INFINITY;
-  let bestGain = 0;
-  const lastStart = output.length - periodFrames * 2;
-  for (let start = 0; start <= lastStart; start += 1) {
-    const phaseFrame = (initialFrame + start) % periodFrames;
-    let dot = 0;
-    let energy = 0;
-    for (let frame = 0; frame < Math.min(512, periodFrames); frame += 8) {
-      const expected = samples[((phaseFrame + frame) % periodFrames) * channels] ?? 0;
-      const actual = output[start + frame] ?? 0;
-      dot += expected * actual;
-      energy += expected * expected;
-    }
-    if (energy < 0.01) continue;
-    const gain = dot / energy;
-    if (gain <= 0) continue;
-    let squaredError = 0;
-    let count = 0;
-    for (let cycle = 0; cycle < 2; cycle += 1) {
-      for (let frame = 0; frame < periodFrames; frame += 1) {
-        const expected = (samples[((phaseFrame + frame) % periodFrames) * channels] ?? 0) * gain;
-        const actual = output[start + cycle * periodFrames + frame] ?? 0;
-        squaredError += (actual - expected) ** 2;
-        count += 1;
-      }
-    }
-    const rms = Math.sqrt(squaredError / count);
-    if (rms < bestError) {
-      bestStart = start;
-      bestPhaseFrame = phaseFrame;
-      bestError = rms;
-      bestGain = gain;
-    }
+  const firstBlock = outputBlocks[0];
+  if (!Number.isInteger(periodFrames) || periodFrames < 512 || firstBlock === undefined || firstBlock.firstSample !== 0) {
+    throw new Error("the host audio graph did not capture timestamped loop output from sample zero");
   }
-  if (bestStart < 0 || bestError > 0.001 || bestGain <= 0) {
-    throw new Error(`no scheduled named-voice PCM fingerprint reached the graph output (rms ${bestError}, gain ${bestGain}, start ${bestStart}, phase ${bestPhaseFrame})`);
+  const captureStartFrame = Math.round(firstBlock.inputTimeSeconds * rateHz);
+  const playSample = workletPlayFrame - captureStartFrame;
+  if (!Number.isSafeInteger(playSample) || playSample < 0 || output.length < playSample + periodFrames * 2) {
+    throw new Error("the host audio graph did not capture two complete loop periods after the worklet play command");
+  }
+  const initialFrame = Math.floor(positionTicks * rateHz / 60) % periodFrames;
+  let dot = 0;
+  let energy = 0;
+  for (let frame = 0; frame < periodFrames; frame += 1) {
+    const expected = samples[((initialFrame + frame) % periodFrames) * channels] ?? 0;
+    const actual = output[playSample + frame] ?? 0;
+    dot += expected * actual;
+    energy += expected * expected;
+  }
+  const gain = energy === 0 ? 0 : dot / energy;
+  if (!Number.isFinite(gain) || gain <= 0) {
+    throw new Error(`no scheduled named-voice PCM fingerprint reached the graph output (gain ${gain}, playSample ${playSample})`);
   }
   let maximumError = 0;
   let maximumSampleError = 0;
   let maximumSampleFrame = 0;
   for (let frame = 0; frame < periodFrames; frame += 1) {
-    const expectedFrame = (bestPhaseFrame + frame) % periodFrames;
-    const first = output[bestStart + frame] ?? 0;
-    const repeated = output[bestStart + periodFrames + frame] ?? 0;
-    const expected = (samples[expectedFrame * channels] ?? 0) * bestGain;
+    const expected = (samples[((initialFrame + frame) % periodFrames) * channels] ?? 0) * gain;
+    const first = output[playSample + frame] ?? 0;
+    const repeated = output[playSample + periodFrames + frame] ?? 0;
     maximumError = Math.max(maximumError, Math.abs(repeated - first));
     const sampleError = Math.abs(first - expected);
     if (sampleError > maximumSampleError) {
@@ -1384,7 +1363,9 @@ function outputMatchesPreparedLoop(
       maximumSampleFrame = frame;
     }
   }
-  if (maximumSampleError > 0.001) throw new Error(`matched voice does not match its scheduled full PCM period (max error ${maximumSampleError} at ${maximumSampleFrame}, start ${bestStart}, phase ${bestPhaseFrame}, gain ${bestGain})`);
+  if (maximumSampleError > 0.001) {
+    throw new Error(`matched voice does not match its scheduled full PCM period (max error ${maximumSampleError} at ${maximumSampleFrame}, playSample ${playSample}, gain ${gain})`);
+  }
   return { periodFrames, maximumError, maximumSampleError };
 }
 
@@ -1452,9 +1433,28 @@ test("make-package live player renders named host music with exact trim, tick le
         const probe = window.__hostAudioProbe as (typeof window.__hostAudioProbe & { workletCaptureRequestId?: number }) | undefined;
         return (probe?.workletCaptureRequestId ?? 0) > 0;
       }, undefined, { polling: 100, timeout: 15_000 });
-      await page.waitForTimeout(1800);
+      await page.waitForTimeout(600);
       const outputProbe = await readHostAudioProbe(page);
       expect(outputProbe.workletAssetPath, `${format} exact packaged worklet identity`).toBe("/apps/browser/audio-worklet.js");
+      expect(outputProbe.workletAssetSha256, `${format} exact requested AudioWorklet response was intercepted and hashed`).toMatch(/^[a-f0-9]{64}$/);
+      if (outputProbe.outputSamples.length === 0) {
+        console.error("AudioWorklet zero-frame capture diagnostics", JSON.stringify({
+          contextState: outputProbe.contextState,
+          assetPath: outputProbe.workletAssetPath,
+          captureStartSentAtSeconds: outputProbe.workletCaptureStartSentAtSeconds,
+          captureStartedFrame: outputProbe.workletCaptureStartedFrame,
+          processCalls: outputProbe.workletCaptureProcessCalls,
+          outputChannelCount: outputProbe.workletOutputChannelCount,
+          outputFrameCount: outputProbe.workletOutputFrameCount,
+          outputConnected: outputProbe.workletOutputConnected,
+          workletQuantumFrames: outputProbe.workletQuantumFrames,
+          workletCommands: outputProbe.workletCommands,
+        }));
+      }
+      expect(outputProbe.workletOutputConnected, `${format} selected worklet output port is connected to destination`).toBe(true);
+      expect(outputProbe.workletCaptureStartedFrame, `${format} capture-start control reached the worklet`).not.toBeNull();
+      expect(outputProbe.workletCaptureProcessCalls, `${format} selected worklet processed quanta after capture start`).toBeGreaterThan(0);
+      expect(outputProbe.workletOutputChannelCount, `${format} selected worklet emitted output channels`).toBeGreaterThanOrEqual(2);
       expect(outputProbe.workletCaptureOverflow, `${format} bounded worklet capture did not overflow`).toBe(false);
       expect(outputProbe.outputSamples.length, `${format} complete output capture`).toBeGreaterThanOrEqual(expected.samples.length / expected.channels * 2);
       const workletPlay = outputProbe.plays.find((entry) => entry.voice === voice?.id);
@@ -1462,23 +1462,53 @@ test("make-package live player renders named host music with exact trim, tick le
         loop: true,
         positionTicks: expectedPositionTicks,
       });
+      const workletPlayControl = outputProbe.workletPlayControls.find((entry) =>
+        entry.voice === voice?.id && entry.positionTicks === expectedPositionTicks);
+      if (workletPlayControl === undefined) throw new Error(`${format} named play control did not reach the captured worklet`);
+      const captureStartedFrame = outputProbe.workletCaptureStartedFrame;
+      expect(captureStartedFrame, `${format} capture start was acknowledged at a worklet frame`).not.toBeNull();
+      expect(workletPlayControl.currentFrame, `${format} play arrived after capture start`).toBeGreaterThanOrEqual(captureStartedFrame!);
+      const sentPlayFrame = Math.round((outputProbe.hostPlayTimeSeconds ?? 0) * expected.rate);
+      const workletCommandDelay = workletPlayControl.currentFrame - sentPlayFrame;
+      expect(workletCommandDelay, `${format} worklet control does not precede its main-thread cue send`).toBeGreaterThanOrEqual(0);
+      expect(
+        findOutputCaptureGaps(outputProbe.outputBlocks, outputProbe.sampleRateHz),
+        `${format} graph capture has no missing or reordered timestamped blocks`,
+      ).toEqual([]);
       if (format === HOST_AUDIO_FORMATS[0]) {
         const silence = new Array<number>(outputProbe.outputSamples.length).fill(0);
-        expect(() => outputMatchesPreparedLoop(silence, outputProbe.outputBlocks, outputProbe.hostPlayTimeSeconds, expected.samples, expected.channels, expected.rate, workletPlay?.positionTicks ?? 0), "silence cannot satisfy the prepared-PCM output proof")
+        expect(() => outputMatchesPreparedLoop(silence, outputProbe.outputBlocks, expected.samples, expected.channels, expected.rate, workletPlayControl.positionTicks, workletPlayControl.currentFrame), "silence cannot satisfy the prepared-PCM output proof")
           .toThrow(/no scheduled named-voice PCM fingerprint/);
         const shiftSamples = Math.floor(expected.rate * 6 / 60) * expected.channels;
         const wronglyTrimmed = new Array<number>(expected.samples.length).fill(0);
         for (let index = 0; index < wronglyTrimmed.length - shiftSamples; index += 1) {
           wronglyTrimmed[index] = expected.samples[index + shiftSamples] ?? 0;
         }
-        expect(() => outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputBlocks, outputProbe.hostPlayTimeSeconds, wronglyTrimmed, expected.channels, expected.rate, workletPlay?.positionTicks ?? 0), "a six-tick wrongly trimmed reference cannot pass worklet sample selection")
+        expect(() => outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputBlocks, wronglyTrimmed, expected.channels, expected.rate, workletPlayControl.positionTicks, workletPlayControl.currentFrame), "a six-tick wrongly trimmed reference cannot pass worklet sample selection")
+          .toThrow(/no scheduled named-voice PCM fingerprint|does not match its scheduled full PCM period/);
+        expect(() => outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputBlocks, expected.samples, expected.channels, expected.rate, workletPlayControl.positionTicks, workletPlayControl.currentFrame + (outputProbe.workletQuantumFrames ?? 128)), "a one-quantum late control frame cannot pass exact cue alignment")
           .toThrow(/no scheduled named-voice PCM fingerprint|does not match its scheduled full PCM period/);
       }
-      expect(
-        findOutputCaptureGaps(outputProbe.outputBlocks, outputProbe.sampleRateHz),
-        `${format} graph capture has no missing or reordered timestamped blocks`,
-      ).toEqual([]);
-      const rendered = outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputBlocks, outputProbe.hostPlayTimeSeconds, expected.samples, expected.channels, expected.rate, workletPlay?.positionTicks ?? 0);
+      if (format === HOST_AUDIO_FORMATS[0]) {
+        console.error("AudioWorklet PCM capture summary", JSON.stringify({
+          state: outputProbe.contextState,
+          captureStartSentAtSeconds: outputProbe.workletCaptureStartSentAtSeconds,
+          captureStartedFrame: outputProbe.workletCaptureStartedFrame,
+          processCalls: outputProbe.workletCaptureProcessCalls,
+          outputChannelCount: outputProbe.workletOutputChannelCount,
+          outputFrameCount: outputProbe.workletOutputFrameCount,
+          outputConnected: outputProbe.workletOutputConnected,
+          sampleCount: outputProbe.outputSamples.length,
+          peak: outputProbe.outputSamples.reduce((maximum, sample) => Math.max(maximum, Math.abs(sample)), 0),
+          firstSamples: outputProbe.outputSamples.slice(0, 32),
+          expectedSamples: expected.samples.slice(0, 32),
+          blocks: outputProbe.outputBlocks.slice(0, 8),
+          gaps: findOutputCaptureGaps(outputProbe.outputBlocks, outputProbe.sampleRateHz),
+          commands: outputProbe.workletCommands,
+          playControls: outputProbe.workletPlayControls,
+        }));
+      }
+      const rendered = outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputBlocks, expected.samples, expected.channels, expected.rate, workletPlayControl.positionTicks, workletPlayControl.currentFrame);
       expect(rendered.periodFrames, format).toBe(Math.floor(expected.rate * 30 / 60));
       expect(rendered.maximumSampleError, `${format} worklet output matches the prepared PCM through the full loop period`).toBeLessThan(0.001);
       const graphPeak = outputProbe.outputSamples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);

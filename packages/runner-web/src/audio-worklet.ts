@@ -57,10 +57,15 @@ type ProcessorMessage = WorkletControlMessage | LatencyRequestMessage | Prepared
 
 type WorkletCapture = {
   readonly requestId: number;
+  readonly startedFrame: number;
   readonly left: Float32Array;
   readonly right: Float32Array;
   readonly blocks: { readonly firstSample: number; readonly contextFrame: number; readonly frames: number }[];
+  readonly playControls: { readonly voice: number; readonly positionTicks: number; readonly currentFrame: number }[];
   cursor: number;
+  processCalls: number;
+  outputChannelCount: number;
+  outputFrameCount: number;
   overflow: boolean;
 };
 
@@ -98,6 +103,13 @@ class TkrPcmProcessor extends AudioWorkletProcessor {
     });
     this.port.onmessage = (event: MessageEvent<ProcessorMessage>) => {
       const data = event.data;
+      if (data.kind === "message" && data.message.kind === "play" && this.workletCapture !== null) {
+        this.workletCapture.playControls.push({
+          voice: data.message.voice,
+          positionTicks: data.message.positionTicks,
+          currentFrame,
+        });
+      }
       if (data.kind === "prepared") this.sink.loadPrepared(data.message, data.prepared, data.lengthTicks);
       else if (data.kind === "message") {
         if (this.decoderState === "ready") this.handle(data.message);
@@ -117,12 +129,18 @@ class TkrPcmProcessor extends AudioWorkletProcessor {
         const maxFrames = Math.floor(Math.max(1, Math.min(144_000, data.maxFrames)));
         this.workletCapture = {
           requestId: data.requestId,
+          startedFrame: currentFrame,
           left: new Float32Array(maxFrames),
           right: new Float32Array(maxFrames),
           blocks: [],
+          playControls: [],
           cursor: 0,
+          processCalls: 0,
+          outputChannelCount: 0,
+          outputFrameCount: 0,
           overflow: false,
         };
+        this.port.postMessage({ kind: "capture.started", requestId: data.requestId, currentFrame, sampleRate });
       } else if (data.kind === "capture.snapshot") {
         const capture = this.workletCapture;
         if (capture === null || capture.requestId !== data.requestId) return;
@@ -131,7 +149,12 @@ class TkrPcmProcessor extends AudioWorkletProcessor {
         this.port.postMessage({
           kind: "capture.snapshot",
           requestId: capture.requestId,
+          startedFrame: capture.startedFrame,
+          processCalls: capture.processCalls,
+          outputChannelCount: capture.outputChannelCount,
+          outputFrameCount: capture.outputFrameCount,
           blocks: capture.blocks,
+          playControls: capture.playControls,
           left,
           right,
           overflow: capture.overflow,
@@ -204,16 +227,21 @@ class TkrPcmProcessor extends AudioWorkletProcessor {
   }
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+    const capture = this.workletCapture;
     const output = outputs[0];
+    if (capture !== null) {
+      capture.processCalls += 1;
+      capture.outputChannelCount = output?.length ?? 0;
+      capture.outputFrameCount = output?.[0]?.length ?? 0;
+    }
     if (output === undefined || output.length < 2) return true;
     const left = output[0]!;
     const right = output[1]!;
     this.sink.render(left, right, left.length);
-    const capture = this.workletCapture;
     if (capture !== null) {
       const frames = Math.min(left.length, capture.left.length - capture.cursor);
       if (frames > 0) {
-        capture.blocks.push({ firstSample: capture.cursor, contextFrame, frames });
+        capture.blocks.push({ firstSample: capture.cursor, contextFrame: currentFrame, frames });
         capture.left.set(left.subarray(0, frames), capture.cursor);
         capture.right.set(right.subarray(0, frames), capture.cursor);
         capture.cursor += frames;

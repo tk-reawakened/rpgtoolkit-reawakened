@@ -20,9 +20,17 @@ export type HostAudioProbe = {
   readonly outputSamples: readonly number[];
   readonly outputSamplesRight: readonly number[];
   readonly workletAssetPath: string | null;
+  readonly workletAssetSha256: string | null;
   readonly workletCaptureOverflow: boolean;
+  readonly workletCaptureStartSentAtSeconds: number | null;
+  readonly workletCaptureStartedFrame: number | null;
+  readonly workletCaptureProcessCalls: number;
+  readonly workletOutputChannelCount: number;
+  readonly workletOutputFrameCount: number;
+  readonly workletOutputConnected: boolean;
   readonly contextBaseLatencySeconds: number | null;
   readonly contextOutputLatencySeconds: number | null;
+  readonly workletPlayControls: readonly { readonly voice: number; readonly positionTicks: number; readonly currentFrame: number }[];
   readonly workletQuantumFrames: number | null;
   readonly workletCommands: readonly {
     readonly kind: string;
@@ -168,8 +176,15 @@ export async function installHostAudioProbe(page: Page): Promise<void> {
       contextBaseLatencySeconds: null as number | null,
       contextOutputLatencySeconds: null as number | null,
       workletAssetPath: null as string | null,
+      workletAssetSha256: null as string | null,
       workletPort: null as MessagePort | null,
       workletCaptureRequestId: 0,
+      workletCaptureStartSentAtSeconds: null as number | null,
+      workletCaptureStartedFrame: null as number | null,
+      workletCaptureProcessCalls: 0,
+      workletOutputChannelCount: 0,
+      workletOutputFrameCount: 0,
+      workletOutputConnected: false,
     };
     window.__hostAudioProbe = capture as unknown as HostAudioProbe;
     const audioWorkletType = (globalThis as unknown as {
@@ -178,9 +193,19 @@ export async function installHostAudioProbe(page: Page): Promise<void> {
     const workletPrototype = audioWorkletType?.prototype;
     if (workletPrototype?.addModule !== undefined) {
       const originalAddModule = workletPrototype.addModule;
-      workletPrototype.addModule = function (moduleURL, options): Promise<void> {
-        const modulePath = new URL(String(moduleURL), location.href).pathname;
-        if (modulePath.endsWith("/audio-worklet.js")) capture.workletAssetPath = modulePath;
+      workletPrototype.addModule = async function (moduleURL, options): Promise<void> {
+        const moduleURLObject = new URL(String(moduleURL), location.href);
+        if (moduleURLObject.pathname.endsWith("/audio-worklet.js")) {
+          capture.workletAssetPath = moduleURLObject.pathname;
+          if (moduleURLObject.protocol === "http:" || moduleURLObject.protocol === "https:") {
+            const response = await fetch(moduleURLObject, { cache: "no-store" });
+            if (!response.ok) throw new Error(`could not fingerprint AudioWorklet ${moduleURLObject.href}: HTTP ${response.status}`);
+            const digest = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+            capture.workletAssetSha256 = [...new Uint8Array(digest)]
+              .map((byte) => byte.toString(16).padStart(2, "0"))
+              .join("");
+          }
+        }
         return originalAddModule.call(this, moduleURL, options);
       };
     }
@@ -222,6 +247,7 @@ export async function installHostAudioProbe(page: Page): Promise<void> {
           if (prepared?.asset.startsWith("media/host-") === true) {
             capture.hostPlayTimeSeconds = graphContext?.currentTime ?? null;
             capture.workletCaptureRequestId += 1;
+            capture.workletCaptureStartSentAtSeconds = graphContext?.currentTime ?? null;
             originalPost.call(this, {
               kind: "capture.start",
               requestId: capture.workletCaptureRequestId,
@@ -273,13 +299,25 @@ export async function installHostAudioProbe(page: Page): Promise<void> {
         capture.contextBaseLatencySeconds = context.baseLatency;
         capture.contextOutputLatencySeconds = (context as AudioContext & { readonly outputLatency?: number }).outputLatency ?? null;
         this.port.addEventListener("message", (event) => {
-          const response = event.data as { readonly kind?: string; readonly renderQuantumSize?: number };
+          const response = event.data as {
+            readonly kind?: string;
+            readonly requestId?: number;
+            readonly renderQuantumSize?: number;
+            readonly currentFrame?: number;
+          };
           if (response.kind === "latency") capture.workletQuantumFrames = response.renderQuantumSize ?? null;
+          if (response.kind === "capture.started" && response.requestId === capture.workletCaptureRequestId) {
+            capture.workletCaptureStartedFrame = response.currentFrame ?? null;
+          }
         });
         this.port.start();
         this.port.postMessage({ kind: "latency" });
       }
-      return originalConnect.call(this, destination, output, input);
+      const connected = originalConnect.call(this, destination, output, input);
+      if (this instanceof AudioWorkletNode && capture.workletPort === this.port && destination === this.context.destination) {
+        capture.workletOutputConnected = true;
+      }
+      return connected;
     };
 
     // Hold the simulation loop so the test can feed the same tick-stamped inputs as the headless harness.
@@ -288,7 +326,7 @@ export async function installHostAudioProbe(page: Page): Promise<void> {
 }
 
 export async function readHostAudioProbe(page: Page): Promise<HostAudioProbe> {
-  return page.evaluate(async () => {
+  const result = await page.evaluate(async () => {
     const capture = window.__hostAudioProbe;
     if (capture === undefined) throw new Error("the player audio graph was not instrumented");
     const recorded = capture as unknown as HostAudioProbe & {
@@ -301,12 +339,32 @@ export async function readHostAudioProbe(page: Page): Promise<HostAudioProbe> {
       readonly left: Float32Array;
       readonly right: Float32Array;
       readonly overflow: boolean;
+      readonly startedFrame: number;
+      readonly processCalls: number;
+      readonly outputChannelCount: number;
+      readonly outputFrameCount: number;
+      readonly playControls: readonly { readonly voice: number; readonly positionTicks: number; readonly currentFrame: number }[];
     };
-    let snapshot: Snapshot = { blocks: [], left: new Float32Array(0), right: new Float32Array(0), overflow: false };
+    let snapshot: Snapshot = {
+      blocks: [],
+      left: new Float32Array(0),
+      right: new Float32Array(0),
+      overflow: false,
+      startedFrame: 0,
+      processCalls: 0,
+      outputChannelCount: 0,
+      outputFrameCount: 0,
+      playControls: [],
+    };
     if (port !== null && recorded.workletCaptureRequestId !== 0) {
       const requestId = recorded.workletCaptureRequestId;
-      const { promise, resolve, reject } = Promise.withResolvers<Snapshot>();
-      const timer = window.setTimeout(() => reject(new Error("AudioWorklet capture snapshot timed out")), 3000);
+      let resolveSnapshot!: (value: Snapshot | PromiseLike<Snapshot>) => void;
+      let rejectSnapshot!: (reason?: unknown) => void;
+      const promise = new Promise<Snapshot>((resolve, reject) => {
+        resolveSnapshot = resolve;
+        rejectSnapshot = reject;
+      });
+      const timer = window.setTimeout(() => rejectSnapshot(new Error("AudioWorklet capture snapshot timed out")), 3000);
       const receive = (event: MessageEvent<{
         readonly kind?: string;
         readonly requestId?: number;
@@ -314,16 +372,33 @@ export async function readHostAudioProbe(page: Page): Promise<HostAudioProbe> {
         readonly left?: Float32Array;
         readonly right?: Float32Array;
         readonly overflow?: boolean;
+        readonly startedFrame?: number;
+        readonly processCalls?: number;
+        readonly outputChannelCount?: number;
+        readonly outputFrameCount?: number;
+        readonly playControls?: Snapshot["playControls"];
       }>) => {
         const message = event.data;
         if (message.kind !== "capture.snapshot" || message.requestId !== requestId) return;
         window.clearTimeout(timer);
         port.removeEventListener("message", receive);
-        if (message.blocks === undefined || message.left === undefined || message.right === undefined || message.overflow === undefined) {
-          reject(new Error("AudioWorklet returned an incomplete capture snapshot"));
+        if (message.blocks === undefined || message.left === undefined || message.right === undefined || message.overflow === undefined
+          || message.startedFrame === undefined || message.processCalls === undefined
+          || message.outputChannelCount === undefined || message.outputFrameCount === undefined || message.playControls === undefined) {
+          rejectSnapshot(new Error("AudioWorklet returned an incomplete capture snapshot"));
           return;
         }
-        resolve({ blocks: message.blocks, left: message.left, right: message.right, overflow: message.overflow });
+        resolveSnapshot({
+          blocks: message.blocks,
+          left: message.left,
+          right: message.right,
+          overflow: message.overflow,
+          startedFrame: message.startedFrame,
+          processCalls: message.processCalls,
+          outputChannelCount: message.outputChannelCount,
+          playControls: message.playControls,
+          outputFrameCount: message.outputFrameCount,
+        });
       };
       port.addEventListener("message", receive);
       port.postMessage({ kind: "capture.snapshot", requestId });
@@ -348,7 +423,16 @@ export async function readHostAudioProbe(page: Page): Promise<HostAudioProbe> {
       outputSamples: Array.from(snapshot.left),
       outputSamplesRight: Array.from(snapshot.right),
       workletAssetPath: recorded.workletAssetPath,
+      workletAssetSha256: recorded.workletAssetSha256,
       workletCaptureOverflow: snapshot.overflow,
+      workletCaptureStartSentAtSeconds: recorded.workletCaptureStartSentAtSeconds,
+      workletCaptureStartedFrame: recorded.workletCaptureStartedFrame,
+      workletCaptureProcessCalls: snapshot.processCalls,
+      workletOutputChannelCount: snapshot.outputChannelCount,
+      workletPlayControls: snapshot.playControls,
+      workletOutputFrameCount: snapshot.outputFrameCount,
+      workletOutputConnected: recorded.workletOutputConnected,
     };
   });
+  return result;
 }

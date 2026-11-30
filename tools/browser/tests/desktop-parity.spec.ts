@@ -212,255 +212,115 @@ test("host output capture rejects timestamp gaps and reordered blocks", () => {
 
 function electronOutputMatchesNamedVoice(probe: HostAudioProbe, asset: string): boolean {
   const prepared = probe.prepared.find((entry) => entry.asset === asset);
-  if (prepared === undefined || prepared.channels < 1 || probe.hostPlayTimeSeconds === null) return false;
+  if (prepared === undefined || prepared.channels < 1 || prepared.channels > 2 || probe.hostPlayTimeSeconds === null) return false;
   const play = probe.plays.find((entry) => entry.voice === prepared.voice);
+  if (play === undefined) return false;
+  const playControl = probe.workletPlayControls.find((entry) =>
+    entry.voice === prepared.voice && entry.positionTicks === play.positionTicks);
   const period = prepared.samples.length / prepared.channels;
   const firstBlock = probe.outputBlocks[0];
-  if (play === undefined || !Number.isInteger(period) || period < 512 || firstBlock === undefined || probe.outputSamples.length < period * 2) return false;
+  if (playControl === undefined || !Number.isInteger(period) || period < 512
+    || firstBlock === undefined || firstBlock.firstSample !== 0
+    || probe.outputSamples.length < period * 2) return false;
+
   const captureGaps = findOutputCaptureGaps(probe.outputBlocks, probe.sampleRateHz);
-
-  const sampleFrames = new Int32Array(probe.outputSamples.length);
-  const previousByPhase = new Float32Array(period);
-  const seenPhase = new Uint8Array(period);
-  const initialFrame = Math.floor(play.positionTicks * probe.sampleRateHz / 60) % period;
-  const startTime = probe.hostPlayTimeSeconds;
-  let priorBlock: HostAudioProbe["outputBlocks"][number] | null = null;
-  let priorElapsed = 0;
-  let capturedFrames = 0;
-  let lastElapsed = 0;
-
-  for (let index = 0; index < probe.outputBlocks.length; index += 1) {
-    const block = probe.outputBlocks[index];
-    if (block === undefined) continue;
-    let elapsed = Math.max(0, Math.round((block.inputTimeSeconds - startTime) * probe.sampleRateHz));
-    if (priorBlock !== null) {
-      const sequential = priorElapsed + block.firstSample - priorBlock.firstSample;
-      elapsed = Math.max(elapsed, sequential);
-    }
-    const next = probe.outputBlocks[index + 1];
-    const end = Math.min(probe.outputSamples.length, next?.firstSample ?? probe.outputSamples.length);
-    for (let sampleIndex = block.firstSample; sampleIndex < end; sampleIndex += 1) {
-      const frame = elapsed + sampleIndex - block.firstSample;
-      sampleFrames[sampleIndex] = frame;
-      if (frame >= probe.sampleRateHz / 2) {
-        capturedFrames += 1;
-        lastElapsed = Math.max(lastElapsed, frame);
-      }
-    }
-    priorBlock = block;
-    priorElapsed = elapsed;
-  }
-  if (capturedFrames < period * 2 || lastElapsed < period * 2) {
-    console.error("Electron timestamp coverage failed", { capturedFrames, period, lastElapsed, blocks: probe.outputBlocks.length });
+  if (captureGaps.length !== 0) {
+    console.error("Electron timestamped AudioWorklet capture has gaps", captureGaps);
     return false;
   }
 
-  let bestOffset = -1;
-  let bestRms = Number.POSITIVE_INFINITY;
-  let bestGain = 0;
-  for (let offset = 0; offset <= 512; offset += 1) {
-    let dot = 0;
-    let energy = 0;
-    let count = 0;
-    for (let sampleIndex = 0; sampleIndex < probe.outputSamples.length; sampleIndex += 8) {
-      const elapsed = sampleFrames[sampleIndex] ?? -1;
-      if (elapsed < probe.sampleRateHz / 2) continue;
-      const phase = (initialFrame + offset + elapsed) % period;
-      const expected = prepared.samples[phase * prepared.channels] ?? 0;
-      dot += expected * (probe.outputSamples[sampleIndex] ?? 0);
-      energy += expected * expected;
-      count += 1;
-    }
-    if (energy < 0.01 || count === 0) continue;
-    const gain = dot / energy;
-    if (gain <= 0) continue;
-    let squaredError = 0;
-    for (let sampleIndex = 0; sampleIndex < probe.outputSamples.length; sampleIndex += 8) {
-      const elapsed = sampleFrames[sampleIndex] ?? -1;
-      if (elapsed < probe.sampleRateHz / 2) continue;
-      const phase = (initialFrame + offset + elapsed) % period;
-      const expected = (prepared.samples[phase * prepared.channels] ?? 0) * gain;
-      const actual = probe.outputSamples[sampleIndex] ?? 0;
-      squaredError += (actual - expected) ** 2;
-    }
-    const rms = Math.sqrt(squaredError / count);
-    if (rms < bestRms) {
-      bestOffset = offset;
-      bestRms = rms;
-      bestGain = gain;
+  const framesAfterPlay = new Int32Array(probe.outputSamples.length).fill(-1);
+  let capturedFrames = 0;
+  let lastElapsedFrame = -1;
+  for (let blockIndex = 0; blockIndex < probe.outputBlocks.length; blockIndex += 1) {
+    const block = probe.outputBlocks[blockIndex];
+    if (block === undefined) continue;
+    const blockFrame = Math.round(block.inputTimeSeconds * probe.sampleRateHz);
+    const elapsed = blockFrame - playControl.currentFrame;
+    const next = probe.outputBlocks[blockIndex + 1];
+    const end = Math.min(probe.outputSamples.length, next?.firstSample ?? probe.outputSamples.length);
+    for (let sampleIndex = block.firstSample; sampleIndex < end; sampleIndex += 1) {
+      const frame = elapsed + sampleIndex - block.firstSample;
+      framesAfterPlay[sampleIndex] = frame;
+      if (frame >= 0) {
+        capturedFrames += 1;
+        lastElapsedFrame = Math.max(lastElapsedFrame, frame);
+      }
     }
   }
-  if (bestOffset < 0 || bestRms > 0.001 || bestGain <= 0) {
-    const quantumFrames = probe.workletQuantumFrames ?? 128;
-    const phaseWindows: { readonly firstSample: number; readonly frameStart: number; readonly phase: number; readonly gain: number; readonly rms: number; readonly scheduledOffset: number; readonly captureOffset: number }[] = [];
-    let anchor: { readonly phase: number; readonly gain: number; readonly elapsed: number; readonly firstSample: number; readonly rms: number } | null = null;
-    let lastWindowFrame = Number.NEGATIVE_INFINITY;
-    for (let blockIndex = 0; blockIndex + 3 < probe.outputBlocks.length && phaseWindows.length < 3; blockIndex += 1) {
-      const block = probe.outputBlocks[blockIndex];
-      if (block === undefined || block.firstSample + quantumFrames * 8 > probe.outputSamples.length) continue;
-      const frameStart = sampleFrames[block.firstSample] ?? -1;
-      if (frameStart < probe.sampleRateHz / 2 || frameStart < lastWindowFrame + period / 2) continue;
-      const contiguous = [0, 1, 2, 3].every((offset) => {
-        const current = probe.outputBlocks[blockIndex + offset];
-        return current !== undefined
-          && current.firstSample === block.firstSample + offset * 256
-          && sampleFrames[current.firstSample] === frameStart + offset * 256;
-      });
-      if (!contiguous) continue;
-      let peak = 0;
-      for (let frame = 0; frame < quantumFrames * 8; frame += 1) {
-        peak = Math.max(peak, Math.abs(probe.outputSamples[block.firstSample + frame] ?? 0), Math.abs(probe.outputSamplesRight[block.firstSample + frame] ?? 0));
-      }
-      if (peak < 0.01) continue;
-      let localPhase = -1;
-      let localGain = 0;
-      let localRms = Number.POSITIVE_INFINITY;
-      for (let phase = 0; phase < period; phase += 1) {
-        let dot = 0;
-        let energy = 0;
-        for (let frame = 0; frame < quantumFrames * 8; frame += 8) {
-          for (let channel = 0; channel < prepared.channels; channel += 1) {
-            const expected = prepared.samples[((phase + frame) % period) * prepared.channels + channel] ?? 0;
-            const output = channel === 0 ? probe.outputSamples : probe.outputSamplesRight;
-            dot += expected * (output[block.firstSample + frame] ?? 0);
-            energy += expected * expected;
-          }
-        }
-        if (energy < 0.01) continue;
-        const gain = dot / energy;
-        if (gain < 0.05 || gain > 2) continue;
-        let squaredError = 0;
-        for (let frame = 0; frame < quantumFrames * 8; frame += 8) {
-          for (let channel = 0; channel < prepared.channels; channel += 1) {
-            const expected = (prepared.samples[((phase + frame) % period) * prepared.channels + channel] ?? 0) * gain;
-            const output = channel === 0 ? probe.outputSamples : probe.outputSamplesRight;
-            squaredError += ((output[block.firstSample + frame] ?? 0) - expected) ** 2;
-          }
-        }
-        const rms = Math.sqrt(squaredError / (128 * prepared.channels));
-        if (rms < localRms) {
-          localPhase = phase;
-          localGain = gain;
-          localRms = rms;
-        }
-      }
-      if (localPhase < 0) continue;
-      phaseWindows.push({
-        firstSample: block.firstSample,
-        frameStart,
-        phase: localPhase,
-        gain: localGain,
-        rms: localRms,
-        scheduledOffset: ((localPhase - initialFrame - frameStart + period / 2) % period + period) % period - period / 2,
-        captureOffset: ((localPhase - block.firstSample + period / 2) % period + period) % period - period / 2,
-      });
-      if (anchor === null || localRms < anchor.rms) anchor = { phase: localPhase, gain: localGain, elapsed: frameStart, firstSample: block.firstSample, rms: localRms };
-      lastWindowFrame = frameStart;
-    }
-    const exactAnchor = phaseWindows.find((window) => window.rms <= 0.001);
-    if (exactAnchor !== undefined) {
-      anchor = {
-        phase: exactAnchor.phase,
-        gain: exactAnchor.gain,
-        elapsed: exactAnchor.frameStart,
-        firstSample: exactAnchor.firstSample,
-        rms: exactAnchor.rms,
-      };
-    }
-    const badQuanta: { readonly firstSample: number; readonly elapsed: number; readonly rms: number; readonly maxError: number }[] = [];
-    let badQuantumCount = 0;
-    if (anchor !== null) {
-      for (let firstSample = 0; firstSample + quantumFrames <= probe.outputSamples.length; firstSample += quantumFrames) {
-        const elapsed = sampleFrames[firstSample] ?? -1;
-        if (elapsed < probe.sampleRateHz / 2) continue;
-        let squaredError = 0;
-        let maxError = 0;
-        for (let frame = 0; frame < quantumFrames; frame += 1) {
-          const phase = (anchor.phase + elapsed - anchor.elapsed + frame) % period;
-          for (let channel = 0; channel < prepared.channels; channel += 1) {
-            const output = channel === 0 ? probe.outputSamples : probe.outputSamplesRight;
-            const expected = (prepared.samples[phase * prepared.channels + channel] ?? 0) * anchor.gain;
-            const error = Math.abs((output[firstSample + frame] ?? 0) - expected);
-            squaredError += error * error;
-            maxError = Math.max(maxError, error);
-          }
-        }
-        if (maxError > 0.001) {
-          badQuantumCount += 1;
-          if (badQuanta.length < 8) badQuanta.push({ firstSample, elapsed, rms: Math.sqrt(squaredError / (quantumFrames * prepared.channels)), maxError });
-        }
-      }
-    }
-    const badCaptureQuanta: { readonly firstSample: number; readonly rms: number; readonly maxError: number }[] = [];
-    let badCaptureQuantumCount = 0;
-    if (anchor !== null) {
-      for (let firstSample = 0; firstSample + quantumFrames <= probe.outputSamples.length; firstSample += quantumFrames) {
-        if (firstSample < anchor.firstSample) continue;
-        let squaredError = 0;
-        let maxError = 0;
-        for (let frame = 0; frame < quantumFrames; frame += 1) {
-          const phase = (anchor.phase + firstSample - anchor.firstSample + frame) % period;
-          for (let channel = 0; channel < prepared.channels; channel += 1) {
-            const output = channel === 0 ? probe.outputSamples : probe.outputSamplesRight;
-            const expected = (prepared.samples[phase * prepared.channels + channel] ?? 0) * anchor.gain;
-            const error = Math.abs((output[firstSample + frame] ?? 0) - expected);
-            squaredError += error * error;
-            maxError = Math.max(maxError, error);
-          }
-        }
-        if (maxError > 0.001) {
-          badCaptureQuantumCount += 1;
-          if (badCaptureQuanta.length < 8) badCaptureQuanta.push({ firstSample, rms: Math.sqrt(squaredError / (quantumFrames * prepared.channels)), maxError });
-        }
-      }
-    }
-    console.error("Electron timestamp PCM mismatch", {
-      bestOffset,
-      bestRms,
-      bestGain,
+  if (capturedFrames < period * 2 || lastElapsedFrame < period * 2) {
+    console.error("Electron timestamp coverage failed", {
       capturedFrames,
-      lastElapsed,
       period,
-      hostPlayTimeSeconds: probe.hostPlayTimeSeconds,
-      firstOutputBlock: probe.outputBlocks[0],
-      outputPeaks: [probe.outputSamples, probe.outputSamplesRight].map((samples) => samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0)),
-      workletQuantumFrames: probe.workletQuantumFrames,
-      contextBaseLatencySeconds: probe.contextBaseLatencySeconds,
-      contextOutputLatencySeconds: probe.contextOutputLatencySeconds,
-      workletCommands: probe.workletCommands,
-      captureGaps,
-      phaseWindows,
-      anchor,
-      badCaptureQuantumCount,
-      badCaptureQuanta,
-      badQuantumCount,
-      badQuanta,
+      lastElapsedFrame,
+      captureStartedFrame: probe.workletCaptureStartedFrame,
+      playFrame: playControl.currentFrame,
+      blocks: probe.outputBlocks.length,
     });
     return false;
   }
 
+  const initialFrame = Math.floor(play.positionTicks * probe.sampleRateHz / 60) % period;
+  let dot = 0;
+  let energy = 0;
+  let count = 0;
+  for (let sampleIndex = 0; sampleIndex < probe.outputSamples.length; sampleIndex += 8) {
+    const elapsed = framesAfterPlay[sampleIndex] ?? -1;
+    if (elapsed < 0) continue;
+    const phase = (initialFrame + elapsed) % period;
+    for (let channel = 0; channel < prepared.channels; channel += 1) {
+      const expected = prepared.samples[phase * prepared.channels + channel] ?? 0;
+      const output = channel === 0 ? probe.outputSamples : probe.outputSamplesRight;
+      dot += expected * (output[sampleIndex] ?? 0);
+      energy += expected * expected;
+      count += 1;
+    }
+  }
+  const gain = energy === 0 ? 0 : dot / energy;
+  if (count === 0 || !Number.isFinite(gain) || gain <= 0) {
+    console.error("Electron named-voice output has no positive PCM correlation", {
+      count,
+      gain,
+      initialFrame,
+      playFrame: playControl.currentFrame,
+    });
+    return false;
+  }
+
+  const previousByPhase = new Float32Array(period * prepared.channels);
+  const seenPhase = new Uint8Array(period);
   let maximumSampleError = 0;
   let maximumRepeatError = 0;
   for (let sampleIndex = 0; sampleIndex < probe.outputSamples.length; sampleIndex += 1) {
-    const elapsed = sampleFrames[sampleIndex] ?? -1;
-    if (elapsed < probe.sampleRateHz / 2) continue;
-    const phase = (initialFrame + bestOffset + elapsed) % period;
-    const actual = probe.outputSamples[sampleIndex] ?? 0;
-    const expected = (prepared.samples[phase * prepared.channels] ?? 0) * bestGain;
-    maximumSampleError = Math.max(maximumSampleError, Math.abs(actual - expected));
-    if (seenPhase[phase] === 0) {
-      seenPhase[phase] = 1;
-      previousByPhase[phase] = actual;
-    } else {
-      maximumRepeatError = Math.max(maximumRepeatError, Math.abs(actual - (previousByPhase[phase] ?? 0)));
+    const elapsed = framesAfterPlay[sampleIndex] ?? -1;
+    if (elapsed < 0) continue;
+    const phase = (initialFrame + elapsed) % period;
+    for (let channel = 0; channel < prepared.channels; channel += 1) {
+      const expected = (prepared.samples[phase * prepared.channels + channel] ?? 0) * gain;
+      const output = channel === 0 ? probe.outputSamples : probe.outputSamplesRight;
+      const actual = output[sampleIndex] ?? 0;
+      maximumSampleError = Math.max(maximumSampleError, Math.abs(actual - expected));
+      const phaseIndex = phase * prepared.channels + channel;
+      if (seenPhase[phase] !== 0) {
+        maximumRepeatError = Math.max(maximumRepeatError, Math.abs(actual - (previousByPhase[phaseIndex] ?? 0)));
+      } else {
+        previousByPhase[phaseIndex] = actual;
+      }
     }
+    seenPhase[phase] = 1;
   }
   const matches = maximumSampleError <= 0.001 && maximumRepeatError <= 0.00001;
-  if (!matches) console.error("Electron timestamp PCM errors", { maximumSampleError, maximumRepeatError, bestOffset, bestGain });
-  if (captureGaps.length > 0) console.error("Electron capture discontinuities invalidate full-loop proof", captureGaps);
-  return matches && captureGaps.length === 0;
+  if (!matches) console.error("Electron timestamp PCM mismatch", {
+    maximumSampleError,
+    maximumRepeatError,
+    gain,
+    initialFrame,
+    playFrame: playControl.currentFrame,
+    captureStartedFrame: probe.workletCaptureStartedFrame,
+    outputPeak: probe.outputSamples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0),
+  });
+  return matches;
 }
-
 test("make-package Electron player renders named host music through its real worklet loop", async () => {
   test.setTimeout(360_000);
   for (const format of HOST_AUDIO_FORMATS) {
@@ -525,11 +385,23 @@ test("make-package Electron player renders named host music through its real wor
           const probe = window.__hostAudioProbe as (typeof window.__hostAudioProbe & { workletCaptureRequestId?: number }) | undefined;
           return (probe?.workletCaptureRequestId ?? 0) > 0;
         }, undefined, { polling: 100, timeout: 15_000 });
-        await window.waitForTimeout(1800);
+        await window.waitForTimeout(600);
         const outputProbe = await readHostAudioProbe(window);
         expect(outputProbe.workletAssetPath, `${format} exact packaged worklet identity`).toBe("/apps/desktop/audio-worklet.js");
+        expect(outputProbe.workletOutputConnected, `${format} selected Electron worklet port reaches destination`).toBe(true);
+        expect(outputProbe.workletCaptureStartedFrame, `${format} capture start reached Electron worklet`).not.toBeNull();
+        expect(outputProbe.workletCaptureProcessCalls, `${format} Electron worklet processed captured quanta`).toBeGreaterThan(0);
+        expect(outputProbe.workletOutputChannelCount, `${format} Electron worklet emitted stereo output`).toBeGreaterThanOrEqual(2);
+        expect(findOutputCaptureGaps(outputProbe.outputBlocks, outputProbe.sampleRateHz), `${format} Electron capture has no gap or reordered blocks`).toEqual([]);
+        if (scheduled === undefined) throw new Error(`${asset} was not scheduled`);
+        const playControl = outputProbe.workletPlayControls.find((entry) =>
+          entry.voice === prepared.voice && entry.positionTicks === scheduled.positionTicks);
+        if (playControl === undefined) throw new Error(`${asset} play did not reach the Electron worklet`);
+        const captureFrame = outputProbe.workletCaptureStartedFrame;
+        expect(playControl.currentFrame, `${format} Electron play follows capture start`).toBeGreaterThanOrEqual(captureFrame!);
+        expect(playControl.currentFrame - Math.round((outputProbe.hostPlayTimeSeconds ?? 0) * probe.sampleRateHz), `${format} Electron play follows host cue send`).toBeGreaterThanOrEqual(0);
         expect(outputProbe.workletCaptureOverflow, `${format} bounded worklet capture did not overflow`).toBe(false);
-        expect(outputProbe.outputSamples.length, `${format} three complete output loops`).toBeGreaterThanOrEqual(prepared.samples.length / prepared.channels * 3);
+        expect(outputProbe.outputSamples.length, `${format} two complete output loops`).toBeGreaterThanOrEqual(prepared.samples.length / prepared.channels * 2);
         const matches = electronOutputMatchesNamedVoice(outputProbe, asset);
         if (!matches) {
           console.error("Electron audio voices", JSON.stringify({
