@@ -584,6 +584,7 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   ]);
   assertTyped(failure(decodeVorbis(shortBlockVorbisWithIntermediatePage(32n, 64n))));
   equal(unwrap(decodeVorbis(shortBlockVorbisWithIntermediatePage(48n, 64n))).lengthTicks, 1);
+  assertTyped(failure(decodeVorbis(shortBlockVorbisWithIntermediatePage(48n, 81n))));
   const splitSecondPacket = (secondPageFlags: number, secondPageGranule: bigint, finalPage: number[]): Uint8Array => Uint8Array.from([
     ...oggPage(2, 0n, 9, 0, vorbisHead),
     ...oggPage(0, 0n, 9, 1, [3, ...text("vorbis"), ...le32(0), ...le32(0), 1]),
