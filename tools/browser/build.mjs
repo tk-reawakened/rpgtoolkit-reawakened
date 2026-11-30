@@ -126,7 +126,9 @@ await build({
 console.log("built tools/browser/editor-web/service-worker.js");
 
 assertOnlyBundledDecoderWasm([
-  ...["player.js", "audio-worklet.js", "decode-worker.js"].map((file) => hostBuildOutput(root, "browser", file)),
+  ...["player.js", "audio.js", "decode.js", "video.js", "audio-worklet.js", "decode-worker.js"].map((file) =>
+    hostBuildOutput(root, "browser", file),
+  ),
   join(editorWebDist, "audio-worklet.js"),
 ]);
 
