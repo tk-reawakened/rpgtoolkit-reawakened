@@ -1071,14 +1071,16 @@ so waits and loops land on the same tick on every device. Technically:
      channels at byte 11, rate at bytes 12–15, the short-block exponent in the
      low nibble and the long-block exponent in the high nibble of byte 28
      (each 6–13, short no larger than long), and framing bit at byte 29.
-     Parse the setup grammar with bounds-checked reads only as needed to
-     retain each mode's block-size flag. These flags, packet modes and Ogg
-     page granules determine sample spans; do not decode packet payloads. The
-     duration reader does not validate Vorbis comment content, codebook
-     contents, or semantic references among codebooks, floors, residues and
-     mappings. Structure that cannot be traversed safely is a `FormatError`;
-     deeper codec validation is a separate follow-up (#3718). Each audio
-     packet's mode selects its block size. The first packet contributes zero;
+     Parse the setup grammar with bounds-checked reads only as needed to retain
+     each mode's block-size flag. The bounded walker supports mapping type 0
+     only; unsupported mapping layouts return a `FormatError`. These flags,
+     packet modes and Ogg page granules determine sample spans; do not decode
+     packet payloads. The duration reader does not validate Vorbis comment
+     content, codebook contents, or semantic references among codebooks, floors,
+     residues and mappings. Structure that cannot be traversed safely is a
+     `FormatError`; deeper codec validation is a separate follow-up (#3718).
+     Each audio packet's mode selects its block size. The first packet
+     contributes zero;
      every later packet contributes
      `(previous block size + current block size) / 4`. Derive the initial
      position on the first audio page completing packet 2; reject streams
@@ -1095,13 +1097,14 @@ so waits and loops land on the same tick on every device. Technically:
      code 3 only as a reserved value; code 7 means 32 bits per sample.
      Block-size codes 6 and 7 store the uncommon size minus one; reject code 7
      with stored value 65535. If STREAMINFO reports a known total sample count,
-     it cannot be smaller than the first frame's block size. Reject an explicit
-     uncommon sample rate of zero. When the first frame's sample-rate field is
-     explicit, it must equal STREAMINFO's rate; RFC 9639 Appendix C.8 permits
-     frame properties to change, but this reader derives duration from one
-     stream rate and does not scan later frame headers, so variable-property
-     streams are outside this profile. Use metadata block sizes, not audio
-     data, to bound the metadata chain. A file must contain a valid first
+     it cannot be smaller than the first frame's block size. The first frame's
+     decoded block size must not exceed STREAMINFO's maximum block size. Reject
+     an explicit uncommon sample rate of zero. When the first frame's sample-
+     rate field is explicit, it must equal STREAMINFO's rate; RFC 9639 Appendix
+     C.8 permits frame properties to change, but this reader derives duration
+     from one stream rate and does not scan later frame headers, so variable-
+     property streams are outside this profile. Use metadata block sizes, not
+     audio data, to bound the metadata chain. A file must contain a valid first
      audio-frame header with at least one byte after its header CRC-8; this
      header-only reader does not decode subframes or validate frame CRC-16.
      Arbitrary trailing bytes do not prove that audio is present.
@@ -1109,6 +1112,9 @@ so waits and loops land on the same tick on every device. Technically:
      indices, padding, CRC presence and channel mode. An ID3v2 tag starts with
      `ID3` and has a 10-byte header, a 4-byte syncsafe body size (high bit of
      each size byte clear), and in version 2.4 a 10-byte footer if flagged.
+     When that footer is flagged, require a complete `3DI` footer whose
+     version, revision, flags, and size bytes match the header; otherwise return
+     a `FormatError`.
      A trailing 128-byte `TAG` ID3v1 block is not a frame and counts only when
      it begins at a validated frame boundary. The decoder accepts table-coded
      bitrates (indices 1–14); free-format and reserved bitrate indices are
