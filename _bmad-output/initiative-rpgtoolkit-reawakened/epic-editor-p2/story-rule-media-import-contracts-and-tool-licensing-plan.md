@@ -8,23 +8,23 @@ risk: high
 
 ## Scope
 
-Prepare an owner decision packet in Proposed ADR 0044. The owner confirmed Q1 direction on 2026-11-29: pursue native Ogg Opus game audio to reduce shipped size for long recorded tracks where authors do not want MIDI, keep WAV and MIDI unchanged, and pass admitted Opus through byte-for-byte. This supersedes the prior WAV-only recommendation, but is not approval of an exact profile or full ADR; F1/F2 and other decisions remain pending. Advertised support is gated on live-player proof, deterministic trim/timing/seek/loop, and memory/startup budget evidence. Do not imply mandatory streaming, external codec, automatic lossy default, or approved host scope. Video remains a separate pending question; disposable probe results and archive details are recorded in ADR 0044.
+Prepare an owner decision packet in Proposed ADR 0044. The owner decided Question 1 on 2026-11-29 (Option D): shipped games play Ogg Opus, Ogg Vorbis, MP3 and FLAC natively from the original bytes through the host's decoder, with `lengthTicks` read from file headers in `core`; WAV and MIDI are unchanged; identical decoded samples across hosts are not a requirement. F1/F2 in `docs/spec/engine/audio-media.md` are amended to match. Video remains a separate pending question; disposable probe results and archive details are recorded in ADR 0044.
 
 The owner decision checkpoint must answer:
 
-1. **Audio direction (owner-confirmed 2026-11-29):** pursue native Ogg Opus game audio for long recorded tracks where authors do not want MIDI; retain WAV and MIDI unchanged and pass admitted Opus through byte-for-byte. This supersedes the prior WAV-only recommendation, but does not approve the exact profile or revise/ratify F1/F2. Advertised support remains gated on live-player proof, deterministic trim/timing/seek/loop, and memory/startup budget evidence. No mandatory streaming, external codec, automatic lossy default or host scope is approved.
+1. **Audio profile (decided 2026-11-29):** see ADR 0044 Question 1 for the format table, length rules, host matrix and remaining per-codec checks, which belong to the provider tickets.
 2. **Video profile:** review the complete video-proof handoff. Disposable probes report package playback on Chromium, Electron and Android API 33, but are not live-player or physical-output proof. The initial Chromium harness false negative was resolved by correcting harness assertions; preserve and distinguish those earlier failed reports from the corrected final 14/14 pass. Decide V1 only after reviewing bounded evidence. Keep the contract pending unless the owner approves an explicitly bounded profile/host claim.
 3. Source/recovery behavior: choose whether original media is kept outside the package, discarded, or otherwise handled without changing game logical names.
 4. Provenance: decide whether conversion reports are required and their location/fields without changing package format.
 5. Tool route: choose no route yet, an exact reviewed author-installed tool, or an exact G6-reviewed bundled tool. ADR 0012's FFmpeg MP4-export precedent does not decide this. The tested FFmpeg 9.0.1_1 build enabled GPL and is not an approved candidate; do not treat a different build as equivalent without evidence.
 6. Host scope: choose only among routes supported by actual capability evidence (browser/VS Code web, local VS Code desktop, remote extension host, Electron); identify unsupported-operation behavior and any remaining proof needed.
-7. **Pending-spec status:** keep F1/F2 and V1 pending. The Q1 direction is not exact-profile approval, full-ADR approval, or authorization to implement/advertise support.
+7. **Pending-spec status:** F1's compressed-audio row and F2 are amended by the Question 1 decision; the rest of F1 and V1 stay pending.
 
-The owner has answered only the Q1 direction described above; exact profile, F1/F2, video, source/recovery, provenance, tool route and host scope remain open choices. No dependent implementation is promoted to ready. Existing issue dependencies remain subject to the ticket store.
+The owner has answered Question 1; video, source/recovery, provenance, tool route and host scope remain open choices. No dependent implementation is promoted to ready. Existing issue dependencies remain subject to the ticket store.
 
 ## Acceptance and verification
 
-Proposed ADR 0044 and this plan are published as a review draft with the limited owner-approved Q1 direction and evidence boundaries. Confirm WAV/MIDI unchanged, byte-for-byte passthrough for admitted Opus, and the long-recorded-track rationale; confirm no exact profile/F1/F2 or other question is implied approved; verify live-player, deterministic trim/timing/seek/loop and memory/startup gates remain explicit; retain the disposable video evidence, resolved harness false negative, and no live-player/physical-output claims. Do not amend normative specs, authorize implementation/advertised support, or close #1752 until remaining owner decisions and evidence gates are resolved.
+Proposed ADR 0044 records the Question 1 decision, and F1/F2 match it. The remaining questions stay open with the disposable video evidence, resolved harness false negative, and no live-player/physical-output claims. Do not close #1752 until the remaining owner decisions are made.
 
 This is a decision/evidence story, not an implemented importer. Do not run browser, Electron, mobile, or other host tests as part of this packet.
 
