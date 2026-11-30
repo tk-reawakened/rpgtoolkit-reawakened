@@ -165,12 +165,32 @@ export async function installMobileWasmProvenance(page, {
 }) {
   const workletAsset = mobileWorkletFromApk(apkPath);
   const midiAssetKey = assetKey(expectedMidiAsset);
-  let workletResponses = 0;
-  const workletRequestUrls = [];
   const rawWasmResponses = [];
   const responseReadFailures = [];
   const scans = [];
   const context = page.context();
+  const instrumentedWorklet = `(${installWasmProvenance.toString()})("worklet");\n(${installMobileAudioMessageProof.toString()})();\n${workletAsset.source}`;
+  await context.addInitScript((targetPath, workletSource) => {
+    const audioWorklet = window.AudioWorklet;
+    if (typeof audioWorklet?.prototype?.addModule !== "function") {
+      throw new Error("AudioWorklet.addModule is unavailable for mobile provenance instrumentation");
+    }
+    const nativeAddModule = audioWorklet.prototype.addModule;
+    const instrumentation = { requests: [] };
+    Object.defineProperty(window, "__tkrMobileWorkletInstrumentation", {
+      configurable: false,
+      value: instrumentation,
+    });
+    audioWorklet.prototype.addModule = function(scriptUrl, options) {
+      const url = new URL(String(scriptUrl), location.href);
+      if (url.origin !== location.origin || url.pathname !== targetPath) {
+        return nativeAddModule.call(this, scriptUrl, options);
+      }
+      instrumentation.requests.push(url.pathname);
+      const blobUrl = URL.createObjectURL(new Blob([workletSource], { type: "text/javascript" }));
+      return nativeAddModule.call(this, blobUrl, options).finally(() => URL.revokeObjectURL(blobUrl));
+    };
+  }, "/apps/mobile/audio-worklet.js", instrumentedWorklet);
   await context.addInitScript(installWasmProvenance, "page");
   await context.addInitScript(() => {
     const OriginalAudioContext = window.AudioContext;
@@ -234,17 +254,6 @@ export async function installMobileWasmProvenance(page, {
       }
     };
   }, midiAssetKey);
-  const onWorkletRequest = (request) => {
-    const requestPath = new URL(request.url()).pathname;
-    if (requestPath.toLowerCase().includes("worklet")) workletRequestUrls.push(requestPath);
-  };
-  const routeWorklet = async (route) => {
-    workletResponses += 1;
-    const instrumented = `(${installWasmProvenance.toString()})("worklet");\n(${installMobileAudioMessageProof.toString()})();\n${workletAsset.source}`;
-    await route.fulfill({ status: 200, contentType: "text/javascript; charset=utf-8", body: instrumented });
-  };
-  context.on("request", onWorkletRequest);
-  await context.route("**/apps/mobile/audio-worklet.js", routeWorklet);
   const onResponse = (response) => {
     scans.push((async () => {
       try {
@@ -263,7 +272,10 @@ export async function installMobileWasmProvenance(page, {
     async collect() {
       await page.waitForTimeout(100);
       await Promise.all(scans);
-      if (workletResponses !== 1) throw new Error(`expected one instrumented mobile AudioWorklet response, observed ${workletResponses}; worklet requests=${JSON.stringify(workletRequestUrls)}`);
+      const workletRequestPaths = await page.evaluate(() => window.__tkrMobileWorkletInstrumentation?.requests ?? null);
+      if (!Array.isArray(workletRequestPaths) || workletRequestPaths.length !== 1) {
+        throw new Error(`expected one instrumented mobile AudioWorklet module, observed ${JSON.stringify(workletRequestPaths)}`);
+      }
       if (responseReadFailures.length > 0) throw new Error(`runtime response scan failed closed: ${JSON.stringify(responseReadFailures)}`);
       if (rawWasmResponses.length > 0) throw new Error(`runtime Wasm download response detected: ${JSON.stringify(rawWasmResponses)}`);
       const evidence = await page.evaluate(async ({ expectedHash, expectedBankSha256, expectedMidiSha256, expectedMidiAsset, apkSha256, workletMember, workletSha256 }) => {
@@ -428,11 +440,10 @@ export async function installMobileWasmProvenance(page, {
         ...evidence,
         rawWasmResponses,
         responseReadFailures,
+        workletInstrumentationRequests: workletRequestPaths,
       };
     },
     async dispose() {
-      await context.unroute("**/apps/mobile/audio-worklet.js", routeWorklet);
-      context.off("request", onWorkletRequest);
       context.off("response", onResponse);
     },
   };
