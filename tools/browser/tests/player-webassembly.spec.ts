@@ -1,8 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test } from "@playwright/test";
-import type { Page, Response } from "@playwright/test";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { expect, test, _electron as electron } from "@playwright/test";
+import type { ElectronApplication, Page, Response } from "@playwright/test";
+import { electronBinary } from "../../desktop/electron-binary.mjs";
 import {
   BinaryReader,
   deriveGameId,
@@ -957,4 +960,124 @@ test("mobile decoder warnings are session-owned across diagnostics and clear bef
   expect(transitions.initialWarning, "the first session's decoder warning was observed").toBeGreaterThanOrEqual(0);
   expect(transitions.cleared, "restart clears the old warning before its new session starts").toBeGreaterThan(transitions.initialWarning);
   expect(transitions.freshWarning, "the new session reports its own decoder warning after the clear").toBeGreaterThan(transitions.cleared);
+});
+test("the packaged desktop player starts and plays SF2 with Wasm blocked, and reports an SF3 load failure", async () => {
+  test.setTimeout(240_000);
+  const productionHtml = readFileSync("packages/runner-desktop/app/player.html", "utf8");
+  const blockedHtml = readFileSync("tools/browser/tests/desktop-player-blocked-wasm.html", "utf8");
+  const wasmPolicyToken = "'wasm-unsafe-eval'";
+  expect(productionHtml.split(wasmPolicyToken)).toHaveLength(2);
+  expect(blockedHtml, "the app:// fixture differs from the shipped player only by the Wasm CSP token")
+    .toBe(productionHtml.replace(wasmPolicyToken, ""));
+  const sf2 = audioFixture("sf2");
+  const sf3 = audioFixture("sf3");
+  servePackage(sf2);
+  servePackage(sf3);
+  const dataDir = mkdtempSync(join(tmpdir(), "tkr-desktop-blocked-decoder-"));
+  const launchBlocked = async (fixture: AudioFixture): Promise<{ readonly app: ElectronApplication; readonly page: Page }> => {
+    const packagePath = resolve("fixtures/packages", fixture.name);
+    writeFileSync(join(dataDir, "player.json"), JSON.stringify({ schema: 1, defaultGame: packagePath }));
+    const app = await electron.launch({
+      executablePath: electronBinary(),
+      args: [
+        resolve("packages/runner-desktop/dist"),
+        ...(process.platform === "linux" ? ["--enable-unsafe-swiftshader"] : []),
+        "--autoplay-policy=no-user-gesture-required",
+        "--serve",
+        process.cwd(),
+        "--user-data-dir",
+        dataDir,
+        "--page",
+        "tools/browser/tests/desktop-player-blocked-wasm.html",
+      ],
+      env: {
+        ...process.env,
+        ELECTRON_ENABLE_LOGGING: "0",
+        ...(process.platform === "linux" ? { ELECTRON_DISABLE_SANDBOX: "1" } : {}),
+      },
+    });
+    try {
+      const page = await app.firstWindow();
+      await page.addInitScript(installProductionAudioProbe);
+      const playerUrl = page.url();
+      if (!playerUrl.includes("/tools/browser/tests/desktop-player-blocked-wasm.html")) {
+        throw new Error(`desktop blocked-CSP page URL is unexpected: ${playerUrl}`);
+      }
+      await page.reload();
+      return { app, page };
+    } catch (error) {
+      await app.close();
+      throw error;
+    }
+  };
+  const enterDesktopBoard = async (page: Page): Promise<void> => {
+    await page.waitForFunction(() => window.__session !== undefined, undefined, { timeout: 60_000 });
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (await page.evaluate(() => window.__session?.boardKey() !== null)) break;
+      await page.waitForFunction((tick) => (window.__session?.tick() ?? 0) >= tick, (attempt + 1) * 30);
+      await page.keyboard.press("Enter");
+    }
+    await page.waitForFunction(() => window.__session?.boardKey() !== null, undefined, { timeout: 30_000 });
+  };
+  const blockedPolicy = async (page: Page) => page.evaluate(async () => {
+    let error: string | null = null;
+    try {
+      await WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+    } catch (reason) {
+      error = String(reason);
+    }
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    return { error, violations: window.__tkrCspViolations ?? [] };
+  });
+  let app: ElectronApplication | undefined;
+  try {
+    const sf2Player = await launchBlocked(sf2);
+    app = sf2Player.app;
+    await enterDesktopBoard(sf2Player.page);
+    const sf2Energy = await waitForPlayerEnergy(sf2Player.page);
+    const sf2State = await sf2Player.page.evaluate(() => ({
+      audioError: window.__session?.audioError() ?? null,
+      nodes: window.__tkrAudioNodeKinds ?? [],
+    }));
+    const sf2Policy = await blockedPolicy(sf2Player.page);
+    const sf2Banks = await bankLoads(sf2Player.page);
+    expect(sf2Policy.error, "the live desktop SF2 page enforces a CSP that blocks WebAssembly").not.toBeNull();
+    expect(sf2Policy.violations.some((violation) => violation.effectiveDirective === "script-src"
+      && !violation.originalPolicy.includes("'wasm-unsafe-eval'")),
+    `the desktop page reports the effective restrictive CSP: ${JSON.stringify(sf2Policy.violations)}`).toBe(true);
+    expect(sf2State.audioError, "SF2-only playback does not report an unavailable compressed decoder").toBeNull();
+    expect(sf2State.nodes.some((node) => node.kind === "worklet"),
+      `the packaged desktop session uses its live AudioWorklet graph: ${JSON.stringify(sf2State.nodes)}`).toBe(true);
+    expect(sf2Energy, "the packaged desktop SF2 session produces non-silent audio").toBeGreaterThan(0.0001);
+    expect(sf2Banks.some((bank) => bank.id.toLowerCase().includes(sf2.bankPath.toLowerCase())
+      && bank.sha256 === sf2.bankSha256 && bank.byteLength > 0),
+    `the desktop sink loaded the exact SF2 bytes: ${JSON.stringify(sf2Banks)}`).toBe(true);
+    await expect(sf2Player.page.locator("#live-status")).toBeHidden();
+    await app.close();
+    app = undefined;
+
+    const sf3Player = await launchBlocked(sf3);
+    app = sf3Player.app;
+    await enterDesktopBoard(sf3Player.page);
+    await sf3Player.page.waitForFunction(() => window.__session?.audioError() !== null, undefined, { timeout: 45_000 });
+    const sf3Failure = await sf3Player.page.evaluate(() => ({
+      audioError: window.__session?.audioError() ?? null,
+      live: window.__live ?? null,
+    }));
+    const sf3Policy = await blockedPolicy(sf3Player.page);
+    expect(sf3Policy.error, "the live desktop SF3 page enforces the restrictive CSP").not.toBeNull();
+    expect(sf3Policy.violations.some((violation) => violation.effectiveDirective === "script-src"
+      && !violation.originalPolicy.includes("'wasm-unsafe-eval'")),
+    `the desktop SF3 page reports the effective restrictive CSP: ${JSON.stringify(sf3Policy.violations)}`).toBe(true);
+    expect(sf3Failure.audioError, "the attempted SF3 bank reports the decoder initialization failure")
+      .toMatch(/decoder|WebAssembly|Content Security Policy/i);
+    expect(sf3Failure.live?.error, "the game remains live after the SF3 bank failure").toBeUndefined();
+    expect(sf3Failure.live?.tick ?? 0, "the game continues advancing after the SF3 bank failure").toBeGreaterThan(30);
+    await expect(sf3Player.page.locator("#live-status")).toBeVisible();
+    await expect(sf3Player.page.locator("#live-status"))
+      .toContainText(/audio:.*(?:decoder|WebAssembly|Content Security Policy)/i);
+  } finally {
+    await app?.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
 });
