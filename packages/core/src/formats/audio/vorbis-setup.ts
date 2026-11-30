@@ -189,6 +189,8 @@ export function readVorbisModes(
   if (codebookCountField === null) return null;
   const codebookCount = codebookCountField + 1;
   const lookupTypes = new Uint8Array(256);
+  const codebookDimensions = new Uint16Array(256);
+  const codebookEntries = new Uint32Array(256);
   const codewordCounts = new Uint32Array(32);
 
   for (let book = 0; book < codebookCount; book += 1) {
@@ -197,6 +199,8 @@ export function readVorbisModes(
     const entries = read(24);
     const ordered = read(1);
     if (dimensions === null || dimensions === 0 || entries === null || entries === 0 || ordered === null) return null;
+    codebookDimensions[book] = dimensions;
+    codebookEntries[book] = entries;
     codewordCounts.fill(0);
     if (ordered !== 0) {
       let current = 0;
@@ -219,10 +223,14 @@ export function readVorbisModes(
       }
     }
     let available = 1;
+    let activeCodewords = 0;
     for (let length = 0; length < 32; length += 1) {
-      available = available * 2 - (codewordCounts[length] ?? 0);
+      const count = codewordCounts[length] ?? 0;
+      activeCodewords += count;
+      available = available * 2 - count;
       if (available < 0) return null;
     }
+    if (available !== 0 && !(activeCodewords === 1 && (codewordCounts[0] ?? 0) === 1)) return null;
 
     const lookupType = read(4);
     if (lookupType === null || lookupType > 2) return null;
@@ -249,7 +257,7 @@ export function readVorbisModes(
   const floorCount = floorCountField + 1;
   const floorClasses = new Uint8Array(31);
   const classDimensions = new Uint8Array(16);
-  const floorXs = new Uint16Array(250);
+  const floorXs = new Uint16Array(65);
   for (let floor = 0; floor < floorCount; floor += 1) {
     const type = read(16);
     if (type === 0) {
@@ -284,8 +292,10 @@ export function readVorbisModes(
           if (masterbook === null || masterbook >= codebookCount) return null;
         }
         for (let bookIndex = 0; bookIndex < (1 << subclasses); bookIndex += 1) {
-          const book = read(8);
-          if (book === null || (book !== 255 && book >= codebookCount)) return null;
+          const rawBook = read(8);
+          if (rawBook === null) return null;
+          const book = rawBook - 1;
+          if (book >= 0 && book >= codebookCount) return null;
         }
       }
       const multiplier = read(2);
@@ -301,6 +311,7 @@ export function readVorbisModes(
           const x = read(rangeBits);
           if (x === null) return null;
           for (let previous = 0; previous < xCount; previous += 1) if (floorXs[previous] === x) return null;
+          if (xCount >= floorXs.length) return null;
           floorXs[xCount] = x;
           xCount += 1;
         }
@@ -321,6 +332,7 @@ export function readVorbisModes(
     const classbook = read(8);
     if (type === null || type > 2 || begin === null || end === null || begin > end || partitionSize === null || classificationsField === null || classbook === null || classbook >= codebookCount) return null;
     const classifications = classificationsField + 1;
+    if (!powerAtMost(classifications, codebookDimensions[classbook] ?? 0, codebookEntries[classbook] ?? 0)) return null;
     for (let i = 0; i < classifications; i += 1) {
       const low = read(3);
       const hasHigh = read(1);
@@ -369,7 +381,7 @@ export function readVorbisModes(
       }
     }
     for (let submap = 0; submap < submaps; submap += 1) {
-      if (read(8) !== 0) return null;
+      if (read(8) === null) return null;
       const floor = read(8);
       const residue = read(8);
       if (floor === null || floor >= floorCount || residue === null || residue >= residueCount) return null;

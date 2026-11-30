@@ -186,7 +186,7 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
     const end = at + length;
     for (let cursor = at; cursor < end; cursor += 1) {
       const byte = span[cursor] ?? 0;
-      if (vorbisCommentsState === "done") return false;
+      if (vorbisCommentsState === "done") continue;
       if (vorbisCommentsState === "vendor" || vorbisCommentsState === "comment") {
         if (vorbisCommentsState === "comment" && !vorbisCommentHasEquals) {
           if (byte === 0x3d) {

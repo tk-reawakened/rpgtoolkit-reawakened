@@ -235,27 +235,48 @@ function readLastOggGranule(bytes: Uint8Array): bigint {
 }
 
 
-function vorbisSetup(options: { orderedLengthGap?: boolean; overfullCodebook?: boolean; floor0BookIndex?: number; floor1SubclassBook?: number; residueClassbook?: number; residueType?: number; residueBegin?: number; residueEnd?: number; residueCascade?: boolean; residueVectorBook?: number; codebookLookupType?: number; mappingType?: number; mappingTime?: number; mappingFloor?: number; mappingResidue?: number; modeWindowType?: number; modeTransformType?: number; modeMapping?: number; framingBit?: number; longMode?: boolean } = {}): number[] {
+function vorbisSetup(options: { orderedLengthGap?: boolean; overfullCodebook?: boolean; codebookEntries?: number; codebookDimensions?: number; codewordLength?: number; sparseCodebook?: boolean; floor0BookIndex?: number; floor1SubclassBook?: number; floor1Partitions?: number; floor1Dimensions?: number; floor1RangeBits?: number; residueClassbook?: number; residueClassifications?: number; residueType?: number; residueBegin?: number; residueEnd?: number; residueCascade?: boolean; residueVectorBook?: number; codebookLookupType?: number; mappingType?: number; mappingTime?: number; mappingFloor?: number; mappingResidue?: number; modeWindowType?: number; modeTransformType?: number; modeMapping?: number; framingBit?: number; longMode?: boolean } = {}): number[] {
   const bits: number[] = [];
   const put = (value: number, width: number): void => {
     for (let bit = 0; bit < width; bit += 1) bits.push((value >> bit) & 1);
   };
-  const entries = options.orderedLengthGap ? 6 : options.overfullCodebook ? 3 : 2;
-  put(0, 8); put(0x564342, 24); put(1, 16); put(entries, 24);
+  const entries = options.orderedLengthGap ? 6 : options.overfullCodebook ? 3 : options.codebookEntries ?? 2;
+  put(0, 8); put(0x564342, 24); put(options.codebookDimensions ?? 1, 16); put(entries, 24);
   if (options.orderedLengthGap) { put(1, 1); put(0, 5); put(0, 3); put(2, 3); put(4, 3); }
-  else { put(0, 1); put(0, 1); for (let entry = 0; entry < entries; entry += 1) put(0, 5); }
+  else {
+    put(0, 1); put(options.sparseCodebook ? 1 : 0, 1);
+    for (let entry = 0; entry < entries; entry += 1) {
+      if (options.sparseCodebook) {
+        const present = entry < entries - 1;
+        put(present ? 1 : 0, 1);
+        if (!present) continue;
+      }
+      put(options.codewordLength ?? 0, 5);
+    }
+  }
   const lookupType = options.codebookLookupType ?? 1;
   put(lookupType, 4);
   if (lookupType !== 0) { put(0, 32); put(0, 32); put(0, 4); put(0, 1); put(0, entries); }
   put(0, 6); put(0, 16);
   put(0, 6);
   if (options.floor0BookIndex === undefined) {
-    put(1, 16); put(1, 5); put(0, 4); put(0, 3); put(0, 2);
-    put(options.floor1SubclassBook ?? 0, 8); put(0, 2); put(2, 4); put(1, 2);
+    const partitions = options.floor1Partitions ?? 1;
+    const dimensions = options.floor1Dimensions ?? 1;
+    const rangeBits = options.floor1RangeBits ?? 2;
+    put(1, 16); put(partitions, 5);
+    for (let partition = 0; partition < partitions; partition += 1) put(0, 4);
+    put(dimensions - 1, 3); put(0, 2);
+    put(options.floor1SubclassBook ?? 0, 8); put(0, 2); put(rangeBits, 4);
+    for (let point = 0; point < partitions * dimensions; point += 1) put(point + 1, rangeBits);
   } else {
     put(0, 16); put(1, 8); put(44100, 16); put(1, 16); put(1, 6); put(0, 8); put(0, 4); put(options.floor0BookIndex, 8);
   }
-  put(0, 6); put(options.residueType ?? 0, 16); put(options.residueBegin ?? 0, 24); put(options.residueEnd ?? 0, 24); put(0, 24); put(0, 6); put(options.residueClassbook ?? 0, 8); put(options.residueCascade ? 1 : 0, 3); put(0, 1);
+  const residueClassifications = options.residueClassifications ?? 1;
+  put(0, 6); put(options.residueType ?? 0, 16); put(options.residueBegin ?? 0, 24); put(options.residueEnd ?? 0, 24); put(0, 24); put(residueClassifications - 1, 6); put(options.residueClassbook ?? 0, 8);
+  for (let classification = 0; classification < residueClassifications; classification += 1) {
+    const cascade = options.residueCascade && classification === 0;
+    put(cascade ? 1 : 0, 3); put(0, 1);
+  }
   if (options.residueCascade) put(options.residueVectorBook ?? 0, 8);
   put(0, 6); put(options.mappingType ?? 0, 16); put(1, 1); put(0, 4); put(0, 1); put(0, 2); put(options.mappingTime ?? 0, 8); put(options.mappingFloor ?? 0, 8); put(options.mappingResidue ?? 0, 8);
   const modeCount = options.longMode ? 2 : 1;
@@ -599,6 +620,8 @@ test("Vorbis comments validate incrementally and independent streams retain exac
   const tag = [...text("TITLE=V"), 0xc3, 0xb6, ...text("rbis")];
   const validComments = [...le32(vendor.length), ...vendor, ...le32(2), ...le32(tag.length), ...tag, ...le32(tag.length), ...tag, 1];
   equal(unwrap(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, undefined, validComments))).lengthTicks, 60);
+  const paddedComments = [...le32(0), ...le32(0), 1, 0xff, 0x80];
+  equal(unwrap(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, undefined, paddedComments))).lengthTicks, 60);
 
   const malformedComments = [
     [...le32(0xffff_ffff)],
@@ -609,7 +632,6 @@ test("Vorbis comments validate incrementally and independent streams retain exac
     [...le32(0), ...le32(1), ...le32(2), ...text("=x"), 1],
     [...le32(0), ...le32(0)],
     [...le32(0), ...le32(0), 0],
-    [...le32(0), ...le32(0), 1, 0],
   ];
   for (const comments of malformedComments) {
     assertTyped(failure(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, undefined, comments))));
@@ -649,6 +671,15 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   equal(unwrap(decodeVorbis(residueVectorCodebook)).lengthTicks, 60);
   const scalarResidueClassbook = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ codebookLookupType: 0 }));
   equal(unwrap(decodeVorbis(scalarResidueClassbook)).lengthTicks, 60);
+  for (const options of [
+    { codebookEntries: 1 },
+    { codebookEntries: 3, sparseCodebook: true },
+    { residueClassifications: 2 },
+    { floor1SubclassBook: 1 },
+    { floor1Partitions: 9, floor1Dimensions: 7, floor1RangeBits: 7 },
+  ]) {
+    equal(unwrap(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup(options)))).lengthTicks, 60);
+  }
   const invalidSetupOptions = [
     { overfullCodebook: true },
     { codebookLookupType: 3 },
@@ -662,14 +693,20 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
     { modeTransformType: 1 },
     { modeMapping: 1 },
     { framingBit: 0 },
+    { codewordLength: 1 },
+    { residueClassifications: 3 },
+    { residueClassifications: 2, codebookDimensions: 2 },
+    { floor1Partitions: 8, floor1Dimensions: 8, floor1RangeBits: 7 },
   ];
   for (const options of invalidSetupOptions) {
     assertTyped(failure(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup(options)))));
   }
-  const invalidFloor1Book = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor1SubclassBook: 1 }));
+  const invalidFloor1Book = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor1SubclassBook: 2 }));
   assertTyped(failure(decodeVorbis(invalidFloor1Book)));
+  const invalidFloor1Sentinel = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor1SubclassBook: 255 }));
+  assertTyped(failure(decodeVorbis(invalidFloor1Sentinel)));
   const mappingPlaceholderVorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ mappingTime: 1 }));
-  assertTyped(failure(decodeVorbis(mappingPlaceholderVorbis)));
+  equal(unwrap(decodeVorbis(mappingPlaceholderVorbis)).lengthTicks, 60);
   const unsupportedMappingVorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ mappingType: 1 }));
   assertTyped(failure(decodeVorbis(unsupportedMappingVorbis)));
   const floor0Vorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor0BookIndex: 0 }));
