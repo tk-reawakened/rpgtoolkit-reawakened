@@ -624,6 +624,29 @@ test("Vorbis comments validate incrementally and independent streams retain exac
   const mono = unwrap(decodeVorbis(ogg("vorbis", 1, 48000n, 48000)));
   equal(mono.channels, 1);
   equal(mono.lengthTicks, 60);
+  // Independently encoded, authored one-second mono transient signal (libvorbis).
+  // ffmpeg -f lavfi -i "aevalsrc=if(lt(mod(n\,12000)\,8)\,0.9\,0.01*sin(2*PI*440*t)):s=48000:d=1" -ac 1 -c:a libvorbis -q:a 4 -map_metadata -1 output.ogg
+  const independentMono = new Uint8Array(readFileSync(join(testDir, "fixtures", "vorbis", "libvorbis-mono-transients.ogg")));
+  const monoPackets = collectOggPacketSpans(independentMono);
+  const monoSetup = monoPackets[2];
+  ok(monoSetup);
+  const monoModes = readVorbisModes(independentMono, monoSetup.pageOffset, monoSetup.segmentIndex, monoSetup.serial, monoSetup.length, 1);
+  ok(monoModes);
+  const modeBits = Math.ceil(Math.log2(monoModes.length));
+  const observedBlocks = new Set<boolean>();
+  for (const packet of monoPackets.slice(3)) {
+    let mode = 0;
+    for (let bit = 0; bit < modeBits; bit += 1) mode |= (((packet.prefix[(1 + bit) >> 3] ?? 0) >> ((1 + bit) & 7)) & 1) << bit;
+    ok(mode < monoModes.length);
+    observedBlocks.add(monoModes[mode]!);
+  }
+  ok(observedBlocks.has(false), "independent mono fixture exercises short blocks");
+  ok(observedBlocks.has(true), "independent mono fixture exercises long blocks");
+  equal(readLastOggGranule(independentMono), 48000n);
+  const independentMonoInfo = unwrap(decodeVorbis(independentMono));
+  equal(independentMonoInfo.channels, 1);
+  equal(independentMonoInfo.sampleRateHz, 48000);
+  equal(independentMonoInfo.lengthTicks, 60);
   // FFmpeg's independent native encoder produced the committed 48 kHz stereo fixture.
   const vendor = text("independent encoder");
   const tag = [...text("TITLE=V"), 0xc3, 0xb6, ...text("rbis")];
