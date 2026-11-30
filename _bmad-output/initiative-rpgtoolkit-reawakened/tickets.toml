@@ -152,12 +152,20 @@ covers = ["CAP-16"]
 after = [{ epic = 2, needs = "tile, artwork, actor and battle format readers/writers (2.2, 2.3, 2.6, 2.7, 2.8, 2.16)" }, { epic = 4, needs = "lighting and shared composition for editor/export (4.13, 4.14, 4.15, 4.18)" }, { epic = 10, needs = "existing language-service formatting and migration operations (10.5, 10.7)" }, { epic = 11, needs = "shared document, navigation, language and settings contracts (11.1, 11.2, 11.3, 11.4, 11.6, 11.7) and shared history/checkpoint recovery (11.14)" }, { epic = 27, needs = "existing native clip I/O (27.4), native-text authority integration (27.6), tile/pack contracts (27.11, 27.12) and their document/checker providers (27.13), before richer artwork source work" }, { epic = 12, needs = "board and browser providers (12.1, 12.2), shared sprite/animation/stamp and board objects (12.4, 12.7, 12.8, 12.11), native scene/collision integration (12.16, 12.17) and connected acceptance (12.12)" }]
 
 [[epic]]
+id = 32
+tracker_id = "#3471"
+slug = "epic-runtime-audio-formats"
+title = "Compressed audio: runtime audio formats"
+covers = ["CAP-7", "CAP-12"]
+after = [{ epic = 6, needs = "the existing audio metadata, source, PCM, and cue conformance seams (6.5, 6.11, 6.12, 6.15)" }, { epic = 9, needs = "the existing playback and packaged-game paths (9.5, 9.7, 9.11, 9.16), the AudioWorklet output (9.18) and the mobile wrapper (9.12) for 32.4" }]
+
+[[epic]]
 id = 14
 tracker_id = "#1360"
 slug = "epic-editor-p2"
 title = "P2 editor tools for beginners"
 covers = ["CAP-17"]
-after = [{ epic = 6, needs = "audio metadata and synth protocol for auditioning" }, { epic = 9, needs = "runner audio cue playback" }, { epic = 11, needs = "shared authoring, program/run services, fixture/action contracts and help" }, { epic = 12, needs = "board editor and game-package delivery" }]
+after = [{ epic = 6, needs = "audio metadata and synth protocol for auditioning" }, { epic = 9, needs = "runner audio cue playback" }, { epic = 11, needs = "shared authoring, program/run services, fixture/action contracts and help" }, { epic = 12, needs = "board editor and game-package delivery" }, { epic = 32, needs = "compressed audio header lengths and host-decode playback (32.2, 32.3) for 14.12" }]
 
 [[epic]]
 id = 15
@@ -236,12 +244,3 @@ slug = "epic-board-authoring"
 title = "Build playable places through connected board authoring"
 covers = ["CAP-15", "CAP-16", "CAP-18"]
 after = [{ epic = 11, needs = "existing document, platform-services, native tabs/views and launch contracts plus shared design language and styling (11.22/11.23)" }, { epic = 12, needs = "owner sequencing gate: finish Epic 12 before starting Epic 30; reuse board/object/properties/browser providers, native scene integration and connected services" }, { epic = 13, needs = "owner sequencing gate: finish Epic 13 before starting Epic 30; reuse sheet/region-brush, artwork and lighting providers; enemy authoring #1734 moves to Epic 29" }, { epic = 29, needs = "real item/NPC and enemy definition editors (29.7, 29.8) for linked-definition integration in 30.4 only; independent board stories do not wait for the whole epic" }]
-
-
-[[epic]]
-id = 32
-tracker_id = "#3471"
-slug = "epic-runtime-audio-formats"
-title = "Compressed audio: runtime audio formats"
-covers = ["CAP-7", "CAP-12"]
-after = [{ epic = 6, needs = "the existing audio metadata, source, PCM, and cue conformance seams (6.5, 6.11, 6.12, 6.15)" }, { epic = 9, needs = "the existing playback and packaged-game paths (9.5, 9.7, 9.11, 9.16); 32.1 separately checks Worklet and mobile host evidence" }]

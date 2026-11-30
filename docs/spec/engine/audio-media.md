@@ -995,7 +995,7 @@ so waits and loops land on the same tick on every device. Technically:
    18.4 and macOS Sequoia 15.4.
 4. **Loops.** Opus and FLAC loop seamlessly. Vorbis is expected to. An MP3
    loop is best effort, because many MP3 files do not record their encoder
-   delay, so the editor warns when an MP3 is set to loop.
+   delay, so the import report notes this for each MP3.
 5. **Name preservation.** The bytes ship unchanged under their logical name.
    Game data is never rewritten. Nothing is re-encoded unless the author asks
    (for example an editor action that converts a WAV or FLAC to Opus to save

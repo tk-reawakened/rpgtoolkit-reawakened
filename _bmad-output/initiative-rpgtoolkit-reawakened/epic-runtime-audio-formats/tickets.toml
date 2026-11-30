@@ -10,3 +10,42 @@ hitl = false
 description = "Compare Ogg Opus as the leading candidate against WAV through the actual packaged browser, Electron and Capacitor players, reusing the existing metadata and playback seams, and report author-input and external-tool options separately from runtime profile selection."
 verify = "Publish a reproducible host/version matrix with gapless trim and 60 Hz tick/loop evidence at 44.1 and 48 kHz output, baseline WAV/MIDI regression checks, compressed package bytes and size, startup and long-track memory, CSP/G6 evidence, and explicit unsupported or unproven rows, then hand the evidence to issue #1752 without selecting a codec or approving any production dependency."
 references = ["Evidence for [14.11 / #1752](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1752); Epic 14 retains editor import and export integration.", "Research questions, not start gates: actual host coverage (including 9.12 mobile and 9.18 Worklet evidence gaps), whether full decoded PCM fits the memory budget, and viable authoring routes.", "See the 32.1 plan for the exact fixture, guardrail, and host evidence checklist; no codec, bundled dependency, or public plugin API is selected."]
+
+[[entry]]
+id = 2
+tracker_id = "#3671"
+type = "story"
+title = "Read compressed audio lengths from file headers"
+covers = ["CAP-7"]
+after = ["6.5"]
+risk = "high"
+hitl = false
+description = "Adds header-only AudioInfo decoders for Ogg Opus, Ogg Vorbis, MP3 and FLAC, and extends the WAV decoder to 24/32-bit PCM and 32-bit float, so core gets each file's lengthTicks with integer maths and never decodes samples."
+verify = "Authored fixtures with independently known frame counts, per format and including MP3 with and without a LAME tag, give the F2/F4 lengthTicks; malformed files, more than 2 channels, frames <= 0, a zero rate or a rate above 192000 give a FormatError; FLAC with a total of 0 gives lengthTicks null; header dispatch picks the right decoder; WAV/MIDI goldens are unchanged."
+references = ["ADR 0044 — docs/adr/0044-media-import-contracts-and-tool-licensing.md, Question 1", "Spec — docs/spec/engine/audio-media.md#audio-import-policy (length rules)", "Spec — docs/spec/engine/audio-media.md#audio-wav-midi-length (F4)"]
+
+[[entry]]
+id = 3
+tracker_id = "#3672"
+type = "story"
+title = "Play compressed audio through the host's decoder"
+covers = ["CAP-7", "CAP-12"]
+after = [2, "6.11", "6.12", "6.15", "9.5", "9.7", "9.11", "9.16", "9.18"]
+risk = "medium"
+hitl = false
+description = "Adds a host-decode AudioSource that decodes the original bytes with the host's decoder at the mixer rate, trims a recorded leading delay the decoder left in, fits the samples to the header lengthTicks and plays them through the existing prepared PCM voice; the headless runner plays them as length-only silent sources."
+verify = "From a make-package build in the live browser and Electron players, Opus, Vorbis, MP3, FLAC and 24/32-bit/float WAV each report ready.lengthTicks equal to AudioInfo, start without the recorded leading delay and wrap a loop at that length; headless runs give the same cue stream and hash; an undecodable file reports format.unsupported; no WebAssembly runs under the browser CSP; WAV/MIDI output is unchanged."
+references = ["ADR 0044 — docs/adr/0044-media-import-contracts-and-tool-licensing.md, Question 1", "Spec — docs/spec/engine/audio-media.md#audio-import-policy (playback)", "Spec — docs/spec/engine/runners.md#csp-and-banks", "Evidence — _bmad-output/initiative-rpgtoolkit-reawakened/epic-runtime-audio-formats/discovery/runtime-audio-playback-evidence.md"]
+
+[[entry]]
+id = 4
+tracker_id = "#3673"
+type = "story"
+title = "Prove compressed audio on mobile and WebKit hosts"
+covers = ["CAP-12"]
+after = [3, "9.12"]
+risk = "medium"
+hitl = true
+description = "Runs the 32.3 checks on the Capacitor Android and iOS players and in Safari on macOS, records the host matrix, and confirms that hosts older than iOS/iPadOS 18.4 or macOS 15.4 report Ogg files as format.unsupported. A person provides the Apple devices or simulators."
+verify = "A recorded matrix shows each format's length and loop result on Android, iOS 18.4+ and macOS 15.4+ Safari, and an explicit unsupported row for older WebKit; the ADR 0044 host list matches it."
+references = ["ADR 0044 — docs/adr/0044-media-import-contracts-and-tool-licensing.md, Question 1 (Hosts)", "Source — https://webkit.org/blog/16574/webkit-features-in-safari-18-4/"]

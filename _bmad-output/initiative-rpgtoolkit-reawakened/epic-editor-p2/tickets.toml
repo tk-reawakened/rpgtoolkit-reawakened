@@ -105,19 +105,20 @@ covers = ["CAP-17"]
 after = ["11.1", "6.3", "9.3"]
 hitl = true
 risk = "high"
-unknown = "The import rulings still say pending owner review; encoder licensing and browser execution are not yet selected."
+unknown = "Question 1 (audio profile) is decided; video, source recovery, provenance, tool route and host scope still await owner answers (ADR 0044 Questions 2-7)."
 
 [[entry]]
 id = 12
 tracker_id = "#1753"
 type = "story"
-title = "Convert imported audio without breaking references"
-description = "Implements the approved MP3, Ogg Vorbis, Opus and FLAC import conversion to supported WAV bytes with logical-name preservation, gapless trim, bounded resampling and a provenance report outside game data."
-verify = "Licensed authored samples cover every approved input, decoded PCM and frame counts match independent expectations, existing names resolve through header detection, originals survive failed or cancelled conversion and unsupported hosts report the missing capability."
+title = "Admit compressed audio without breaking references"
+description = "Admits Ogg Opus, Ogg Vorbis, MP3, FLAC and 24/32-bit or float WAV into a project as the author's original bytes under their logical names, reports audio no runtime plays, and notes in the import report that MP3 loops are best effort; it exposes one admission service that 14.14 calls. Conversion is out of scope until ADR 0044 picks a tool."
+verify = "Authored files of each admitted format import byte-identical under unchanged logical names and play through the 32.3 source; AAC/.m4a, Ogg FLAC and more-than-2-channel files are reported without changing the project; an imported MP3 carries the loop note."
 covers = ["CAP-17"]
-after = [11, "6.5", "9.5", "11.3"]
+after = ["6.5", "11.3", "32.2", "32.3"]
 hitl = false
-risk = "high"
+risk = "medium"
+references = ["ADR 0044 — docs/adr/0044-media-import-contracts-and-tool-licensing.md, Question 1", "Spec — docs/spec/engine/audio-media.md#audio-import-policy"]
 
 [[entry]]
 id = 13
@@ -136,8 +137,8 @@ id = 14
 tracker_id = "#1755"
 type = "story"
 title = "Connect media conversion to project import and package export"
-description = "Integrates audio/video conversion into project import and 12.9 package export, with staging and recovery; bundles the authored game SoundFont, shares ICOP/ICMT warnings with game settings and excludes the legacy MIDI pack."
-verify = "Play converted audio/video from the emitted package, prove repeat and failed export preserve sources, and verify the authored bank is bundled, unclear ICOP/ICMT warns without blocking and the legacy MIDI pack is never shipped."
+description = "Integrates 14.12 audio admission and 14.13 video conversion into project import and 12.9 package export, with staging and recovery; bundles the authored game SoundFont, shares ICOP/ICMT warnings with game settings and excludes the legacy MIDI pack."
+verify = "Play admitted audio (package bytes identical to the source) and converted video from the emitted package, prove repeat and failed export preserve sources, and verify the authored bank is bundled, unclear ICOP/ICMT warns without blocking and the legacy MIDI pack is never shipped."
 covers = ["CAP-17"]
 after = [12, 13, "11.4", "11.6", "12.9"]
 hitl = false
