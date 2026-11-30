@@ -1446,7 +1446,7 @@ bank; a bank ships only if every item passes and a person approves):
   terms.
 * **PB-8 Gate fields:** path under `media/soundfonts/`, licence id, ADR, SHA-256,
   a `THIRD_PARTY_NOTICES` entry with the licence text verbatim, SF2 container (so
-  the default path needs no WebAssembly), and a size ceiling of 8 MiB
+  the default bank starts without decoding compressed samples), and a size ceiling of 8 MiB
   (8,388,608 bytes) per bundled bank, registered under `bundledAssets`.
 * **PB-9 Evidence kept:** a provenance record in `media/soundfonts/` (statements
   quoted, URLs, dates, hashes); entry 6.13 owns it.
@@ -1890,10 +1890,9 @@ proves the render path offline in Node. Epic 9's test drives `runner-web` (the
 browser tool pinned in the spine is Playwright) with a cue vector and asserts a
 non-silent output of about the core `AudioInfo` length; the probe (an analyser
 tap or an offline context) is epic 9's choice. *CSP.* The bundled banks are SF2,
-so the default path needs no WebAssembly. SF3 (compressed samples) decoding is
-believed to need `script-src 'wasm-unsafe-eval'`; that is **unverified**, and
-entry 6.12 confirms it against the installed dependency and writes the exact
-note into epic 9's envelope. **Rejected alternative.** Building a browser
+and SF3 (compressed samples) decoding uses the bundled WebAssembly Vorbis
+decoder, which every page allows through `script-src 'wasm-unsafe-eval'`
+([runners.md](runners.md#csp-and-banks), ADR 0047). **Rejected alternative.** Building a browser
 harness inside epic 6 (delays the synth lanes for a harness epic 9 must build
 anyway).
 
