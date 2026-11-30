@@ -65,8 +65,8 @@ await build({
   outfile: join(editorWebDist, "audio-worklet.js"),
   ...bundleOptions,
 });
-if (readFileSync(join(editorWebDist, "audio-worklet.js"), "utf8").includes("AGFzbQ")) {
-  throw new Error("tools/browser/editor-web/dist/audio-worklet.js contains a WebAssembly module; the browser editor forbids instantiation");
+if (!readFileSync(join(editorWebDist, "audio-worklet.js"), "utf8").includes("AGFzbQ")) {
+  throw new Error("tools/browser/editor-web/dist/audio-worklet.js is missing the bundled SoundFont Vorbis decoder");
 }
 copyFileSync(join(root, "media/soundfonts/TK-16.sf2"), join(editorWebDist, "TK-16.sf2"));
 // The page bundle carries Monaco (story 11.7). Its icon font is the one non-script asset: the file loader emits it next
@@ -127,13 +127,10 @@ await build({
 });
 console.log("built tools/browser/editor-web/service-worker.js");
 
-// No browser artefact may contain a WebAssembly module: the page's strict `script-src 'self'` forbids instantiation, and
-// the only dependency that ships one (the Vorbis decoder) is aliased to a stub (#1325,
-// `docs/spec/engine/runners.md#csp-and-banks`). A bundle that starts carrying `AGFzbQ` again would violate the policy at
-// runtime, so the build says so here rather than in a browser console.
-for (const entry of entries) {
-  const bundled = readFileSync(hostBuildOutput(root, "browser", entry.out), "utf8");
-  if (bundled.includes("AGFzbQ")) throw new Error(`apps/browser/${entry.out} contains a WebAssembly module; the browser player forbids instantiation`);
+// The browser player, AudioWorklet and decode worker import the G6-cleared Vorbis decoder; unrelated pages and workers do not.
+for (const file of ["player.js", "audio-worklet.js", "decode-worker.js"]) {
+  const bundled = readFileSync(hostBuildOutput(root, "browser", file), "utf8");
+  if (!bundled.includes("AGFzbQ")) throw new Error(`apps/browser/${file} does not contain the bundled Vorbis decoder`);
 }
 
 // The browser page owns its bundled-asset manifest. Desktop and mobile emit their own host-specific copies from the same

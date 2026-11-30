@@ -10,9 +10,9 @@ import { createReadStream, existsSync, readdirSync, readFileSync, statSync } fro
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 
-// `docs` and `packages/core/test/fixtures` carry the examples and authored oracles the golden scenes replay; nothing
-// else outside these roots is reachable.
-const ROOTS = ["apps", "docs", "fixtures", "golden", "media", "stock", "tools", "packages/core/test/fixtures", "packages/runner-mobile/app", "packages/runner-web/app"];
+// `docs`, `packages/core/test/fixtures`, and `packages/synth/test/fixtures` carry examples, audio oracles and the SF3
+// decoder probe bank; nothing else outside these roots is reachable.
+const ROOTS = ["apps", "docs", "fixtures", "golden", "media", "stock", "tools", "packages/core/test/fixtures", "packages/synth/test/fixtures", "packages/runner-mobile/app", "packages/runner-web/app"];
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",

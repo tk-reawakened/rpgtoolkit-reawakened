@@ -23,8 +23,9 @@ const root = resolve(here, "../..");
 const probe = process.argv.includes("--probe");
 const extensionPath = probe
   ? join(here, "fixtures", "minimal-extension")
-  : join(root, "extensions", "rpgcode");
+  : join(root, "extensions", "editor");
 const testsPath = join(extensionPath, "dist", "web-tests.js");
+const rpgcodeExtension = join(root, "extensions", "rpgcode");
 const fixturePath = join(root, "packages", "dap", "test", "fixtures", "probe");
 
 function run(command, args, options = {}) {
@@ -34,11 +35,11 @@ function run(command, args, options = {}) {
 }
 
 if (!existsSync(join(extensionPath, "package.json"))) throw new Error(`${extensionPath} has no package.json`);
+if (!probe && !existsSync(join(rpgcodeExtension, "package.json"))) throw new Error(`${rpgcodeExtension} has no package.json`);
 if (!existsSync(join(fixturePath, "Prg", "probe.prg"))) throw new Error(`${fixturePath} is not the 10.10 fixture`);
 
-// The scenarios drive the *bundled* extension, so it is built first; its own `node_modules`
-// must already be installed (`npm --prefix extensions/rpgcode install`).
-if (!probe) run(process.execPath, [join(root, "extensions", "rpgcode", "build.mjs")]);
+// The test module runs in the editor host that owns the player and its webview resources; RPGCode is loaded alongside it.
+if (!probe) run(process.execPath, [join(rpgcodeExtension, "build.mjs")]);
 // The program-editing scenario also drives the editor extension's commands (story 11.7), so it is built and loaded too.
 const editorExtension = join(root, "extensions", "editor");
 if (!probe) {
@@ -58,7 +59,7 @@ try {
     quality: "stable",
     headless: true,
     extensionDevelopmentPath: extensionPath,
-    ...(probe ? {} : { extensionPaths: [editorExtension] }),
+    ...(probe ? {} : { extensionPaths: [rpgcodeExtension] }),
     extensionTestsPath: testsPath,
     folderPath: fixtureCopy,
     // A lane that runs beside another local server needs its own port.

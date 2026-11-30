@@ -18,6 +18,7 @@
 
 import * as vscode from "vscode";
 import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
+import { createVscodePlayerHtml } from "../../../packages/host-vscode/src/player-html.ts";
 
 const EXTENSION_ID = "tk-reawakened.rpgcode-language";
 const STOP_EVENT = "rpgcode.stopped";
@@ -343,6 +344,163 @@ export async function programEditingScenario(folder: vscode.WorkspaceFolder): Pr
   log("the program-editing scenario passed in VS Code for the Web");
 }
 
+/** Runs in a real VS Code WebView with production player/worklet URIs; the test probe drives the shared production sink. */
+async function vscodePlayerWebviewAudioScenario(): Promise<void> {
+  const extension = vscode.extensions.getExtension("tk-reawakened.editor");
+  if (extension === undefined) fail("the RPG Toolkit editor extension is installed in VS Code for the Web");
+  if (extension.id !== "tk-reawakened.editor") fail(`the production player belongs to the editor extension, not ${extension.id}`);
+  await extension.activate();
+  const dist = vscode.Uri.joinPath(extension.extensionUri, "dist");
+  const proofDir = vscode.Uri.joinPath(dist, "sf3-webview-probe");
+  const panel = vscode.window.createWebviewPanel("tkr.sf3Proof", "SF3 audio proof", vscode.ViewColumn.Beside, {
+    enableScripts: true,
+    localResourceRoots: [dist],
+  });
+  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(18)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const webviewUri = (path: string): string => panel.webview.asWebviewUri(vscode.Uri.joinPath(proofDir, path)).toString();
+  const playerUrl = panel.webview.asWebviewUri(vscode.Uri.joinPath(dist, "player.js")).toString();
+  const urls = {
+    workletUrl: panel.webview.asWebviewUri(vscode.Uri.joinPath(dist, "audio-worklet.js")).toString(),
+    sf3Url: webviewUri("test-minimal.sf3"),
+    sf2Url: webviewUri("TK-16.sf2"),
+    midiUrl: webviewUri("midi0-480-default-tempo.mid"),
+  };
+  const bootstrap = `<script nonce="${nonce}">(() => {
+    const api = acquireVsCodeApi(); window.acquireVsCodeApi = () => api;
+    window.__tkrAudioPost = (message) => api.postMessage(message);
+    const warnings = []; const violations = []; const workletLoads = []; const wasmSources = []; const fetchFailures = []; const fetchResponses = [];
+    const warn = console.warn.bind(console);
+    console.warn = (...args) => { warnings.push(args.map(String).join(" ")); warn(...args); };
+    const fetchOriginal = window.fetch.bind(window);
+    window.fetch = (input, ...args) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      return fetchOriginal(input, ...args).then((response) => {
+        if (!response.ok) fetchFailures.push({ url, status: response.status });
+        fetchResponses.push({
+          url, status: response.status, type: response.type,
+          contentType: response.headers.get("content-type"),
+          accessControlAllowOrigin: response.headers.get("access-control-allow-origin"),
+        });
+        return response;
+      }, (error) => {
+        fetchFailures.push({ url, error: String(error) });
+        throw error;
+      });
+    };
+    window.addEventListener("securitypolicyviolation", (event) => violations.push({
+      blockedURI: event.blockedURI, effectiveDirective: event.effectiveDirective,
+      violatedDirective: event.violatedDirective, originalPolicy: event.originalPolicy,
+    }));
+    const instantiate = WebAssembly.instantiate.bind(WebAssembly);
+    WebAssembly.instantiate = (...args) => {
+      wasmSources.push(new Error("WebAssembly.instantiate source").stack ?? "");
+      return instantiate(...args);
+    };
+    const addModule = AudioWorklet.prototype.addModule;
+    AudioWorklet.prototype.addModule = function(url, options) {
+      const load = { url: String(url), error: null }; workletLoads.push(load);
+      return addModule.call(this, url, options).catch((error) => { load.error = String(error); throw error; });
+    };
+    window.__tkrAudioDiagnostics = {
+      warnings, violations, workletLoads, wasmSources, fetchFailures, fetchResponses,
+      page: {
+        href: location.href, origin: location.origin,
+        csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content"),
+        expectedCspSource: ${JSON.stringify(panel.webview.cspSource)},
+        resourceUrls: ${JSON.stringify(urls)},
+        productionResource: ${JSON.stringify({
+          extensionId: extension.id,
+          extensionUri: extension.extensionUri.toString(),
+          playerUrl,
+          workletUrl: urls.workletUrl,
+        })},
+      },
+    };
+  })();</script>`;
+  const playerScript = `<script nonce="${nonce}" src="${playerUrl}"></script>`;
+  const probeUrl = webviewUri("probe.js");
+  const urlsJson = JSON.stringify(urls);
+  const runProbe = `<script nonce="${nonce}">VscodeAudioProbe.probeProductionAudioSink(${urlsJson})
+    .then((playback) => fetch(${JSON.stringify(urls.workletUrl)}).then((response) => {
+      if (!response.ok) throw new Error("production audio-worklet.js returned HTTP " + response.status);
+      window.__tkrAudioPost({ type: "sf3-audio-proof", playback, workletFetchStatus: response.status, diagnostics: window.__tkrAudioDiagnostics });
+    }))
+    .catch((error) => window.__tkrAudioPost({ type: "sf3-audio-proof", error: String(error), diagnostics: window.__tkrAudioDiagnostics }));</script>`;
+  const html = createVscodePlayerHtml(panel.webview.cspSource, playerUrl, nonce)
+    .replace(playerScript, `${bootstrap}${playerScript}<script nonce="${nonce}" src="${probeUrl}"></script>${runProbe}`);
+  if (!html.includes(`<script nonce="${nonce}" src="${probeUrl}"></script>`)) fail("the real player HTML exposes its production script insertion point");
+
+  let listener: vscode.Disposable | undefined;
+  const resultMessage = new Promise<Body>((resolve, reject) => {
+    listener = panel.webview.onDidReceiveMessage((message: unknown) => {
+      const value = recordOf(message);
+      if (value.type !== "sf3-audio-proof") return;
+      listener?.dispose();
+      if (typeof value.error === "string") reject(new Error(`${value.error}; diagnostics=${JSON.stringify(value.diagnostics)}`));
+      else resolve(value);
+    });
+  });
+  try {
+    panel.webview.html = html;
+    const proof = await withTimeout(resultMessage, "the real VS Code player WebView SF3 audio proof", 60_000);
+    const playback = recordOf(proof.playback);
+    const sf3 = recordOf(playback.sf3);
+    const sf3Result = recordOf(sf3.result);
+    const sf2 = recordOf(playback.sf2);
+    const sf2Result = recordOf(sf2.result);
+    equal(sf3Result.kind, "ready", "real VS Code webview loads and decodes the SF3 fixture");
+    equal(sf2Result.kind, "ready", "real VS Code webview loads the uncompressed SF2 fallback");
+    if (typeof sf3.peak !== "number" || sf3.peak <= 0.0001) fail("real VS Code webview SF3 renders non-silent audio");
+    if (typeof sf2.peak !== "number" || sf2.peak <= 0.0001) fail("real VS Code webview SF2 renders non-silent audio");
+    const diagnostics = recordOf(proof.diagnostics);
+    const workletLoads = diagnostics.workletLoads as Body[] | undefined;
+    const actualWorklet = workletLoads?.find((load) => load.url === urls.workletUrl);
+    if (actualWorklet === undefined) fail(`production connectSinkToGraph did not request the shipped worklet URI (${urls.workletUrl})`);
+    equal(proof.workletFetchStatus, 200, "the exact production audio-worklet.js URI is served by the editor extension");
+    if (typeof actualWorklet.error === "string") {
+      equal(playback.nodeType, "ScriptProcessorNode", "the shipped player falls back when the production worklet cannot load");
+      const warnings = diagnostics.warnings;
+      if (!Array.isArray(warnings) || !warnings.some((warning) => typeof warning === "string" && warning.includes("falling back to ScriptProcessorNode"))) {
+        fail(`the shipped player did not report its ScriptProcessorNode fallback: ${JSON.stringify(warnings)}`);
+      }
+    } else {
+      equal(playback.nodeType, "AudioWorkletNode", "production connectSinkToGraph selects AudioWorkletNode when its module loads");
+    }
+    const wasmSources = [
+      ...(Array.isArray(diagnostics.wasmSources) ? diagnostics.wasmSources.filter((source): source is string => typeof source === "string") : []),
+      ...(Array.isArray(playback.wasmSources) ? playback.wasmSources.filter((source): source is string => typeof source === "string") : []),
+    ];
+    if (wasmSources.length === 0) fail("bundled SoundFont WebAssembly starts in the real VS Code webview");
+    if (!wasmSources.some((source) => source.includes(playerUrl))) fail(`the production editor player bundle did not start its bundled decoder: ${JSON.stringify(wasmSources)}`);
+    const permittedBundles = ["player.js", "probe.js", "audio-worklet.js"];
+    const unexpectedWasm = wasmSources.filter((source) => !permittedBundles.some((bundle) => source.includes(bundle)));
+    if (unexpectedWasm.length > 0) fail(`WebAssembly started outside the permitted bundled decoder:\n${unexpectedWasm.join("\n")}`);
+    log(`VS Code WebView production player/audio sink resource proof ${JSON.stringify({
+      productionResource: {
+        extensionId: extension.id,
+        extensionUri: extension.extensionUri.toString(),
+        playerUrl,
+        workletUrl: urls.workletUrl,
+        cspSource: panel.webview.cspSource,
+      },
+      nodeType: playback.nodeType,
+      sf3: sf3Result,
+      sf3Peak: sf3.peak,
+      sf2: sf2Result,
+      sf2Peak: sf2.peak,
+      workletLoads,
+      fetchResponses: diagnostics.fetchResponses,
+      workletFetchStatus: proof.workletFetchStatus,
+      violations: diagnostics.violations,
+      warnings: diagnostics.warnings,
+      wasmSources,
+    })}`);
+  } finally {
+    listener?.dispose();
+    panel.dispose();
+  }
+}
+
 export async function run(): Promise<void> {
   const folder = vscode.workspace.workspaceFolders?.[0];
   if (folder === undefined) fail("the test workspace has no folder");
@@ -508,6 +666,7 @@ export async function run(): Promise<void> {
     stops.dispose();
     vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
   }
+  await vscodePlayerWebviewAudioScenario();
 }
 
 function deepEqualish(actual: Record<string, string>, expected: Record<string, string>, message: string): void {

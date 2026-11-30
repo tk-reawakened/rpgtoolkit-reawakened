@@ -95,6 +95,14 @@ function showReportError(report: HTMLPreElement, text: string): void {
   report.dataset["error"] = "";
   report.hidden = false;
 }
+/** Audio decoding can fail without stopping the game; keep that actionable failure visible outside diagnostics mode. */
+function showAudioFailure(report: HTMLPreElement, detail: string): void {
+  const text = `audio: ${detail}`;
+  if (report.hidden || report.textContent !== text) {
+    report.textContent = text;
+    report.hidden = false;
+  }
+}
 const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false, alpha: false, preserveDrawingBuffer: true });
 if (gl === null) {
   showReportError(output, "player: this browser has no WebGL2 context");
@@ -754,8 +762,11 @@ function startLiveLoop(
           window.__report = live;
           onLive?.(live);
           // The report text is diagnostics: with the mode off it is neither written nor hashed for.
-          if (!diagnosticsMode.on()) return;
-          // Capture this frame before throttling text, so retained diagnostic reports stay exact.
+          const audioError = session.audioError();
+          if (!diagnosticsMode.on()) {
+            if (audioError !== null) showAudioFailure(report, audioError);
+            return;
+          }
           live.stateHash;
           const reportNow = performance.now();
           if (reportNow - lastReportTextAt < LIVE_REPORT_INTERVAL_MS) return;
@@ -766,7 +777,7 @@ function startLiveLoop(
             `draw  ${live.drawHash} (${drawn.commands} commands; ${drawn.render.drawn} drawn, ${drawn.render.deferred} deferred)`,
             player === null ? "player position unavailable" : `player ${player.x}, ${player.y}`,
             `package ${state.mode ?? "?"}; storage ${state.storage.kept ? "kept" : "not kept"}; stalls ${live.stalls?.count ?? 0}`,
-            ...(session.audioError() === null ? [] : [`audio: ${session.audioError()}`]),
+            ...(audioError === null ? [] : [`audio: ${audioError}`]),
           ].join("\n");
         }).catch((error: unknown) => {
           advancing = false;

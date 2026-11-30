@@ -11,11 +11,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
 
-// The mobile wrapper carries the same strict policy as the browser page (no `'wasm-unsafe-eval'`), and the MIDI
-// dependency instantiates its Vorbis decoder at import time (#1325, `docs/spec/engine/runners.md#csp-and-banks`), so the
-// same stub alias applies here. The desktop bundle keeps the real decoder; SF3 is a desktop-only path for now.
-const decoderStub = fileURLToPath(new URL("../browser/stb-vorbis-stub.mjs", import.meta.url));
-const alias = { "stb-vorbis": decoderStub };
+// Browser, mobile, editor and desktop builds use the same real bundled decoder under ADR 0047.
+// It is only loaded from G6-cleared dependencies; CSP allows WebAssembly and continues to forbid
+// JavaScript `unsafe-eval`, foreign script origins and runtime module downloads.
+const alias = {};
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");

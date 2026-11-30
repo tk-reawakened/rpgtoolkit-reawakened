@@ -1,4 +1,4 @@
-// Real AudioWorklet probe, loaded only by the desktop CSP integration test.
+// Real AudioWorklet probe, used by desktop CSP and browser player tests.
 import { CuePlayer } from "@tk-reawakened/synth";
 import { connectSinkToGraph, PcmSink } from "../src/audio-sink.ts";
 
@@ -16,6 +16,12 @@ const waitMessage = (port, kind) => new Promise((resolve, reject) => {
   port.addEventListener("message", handler);
   port.start();
 });
+
+async function readDecoderSource(port) {
+  const result = waitMessage(port, "source");
+  port.postMessage({ kind: "source" });
+  return (await result).stack;
+}
 
 async function setup(url) {
   const context = new AudioContext();
@@ -72,7 +78,7 @@ export async function probeWorkletDecoder(url) {
     send({ kind: "play", voice: 2, cue: 2, loop: true, volume: 100, positionTicks: 0 });
     const pcm = [await measure(meter), await measure(meter), await measure(meter)];
     send({ kind: "stop", voice: 2 });
-    const plain = new Uint8Array(await (await fetch("/packages/synth/test/fixtures/test-minimal.sf2")).arrayBuffer());
+    const plain = new Uint8Array(await (await fetch("/media/soundfonts/TK-16.sf2")).arrayBuffer());
     const accepted = waitMessage(processor.port, "bank.accepted");
     send({ kind: "setBank", bankKind: "soundfont", bank: { source: "bundled", id: "plain", sha256: null }, bankBytes: plain, bankSha: "plain" });
     await accepted;
@@ -81,7 +87,8 @@ export async function probeWorkletDecoder(url) {
     await plainReady;
     send({ kind: "play", voice: 3, cue: 3, loop: true, volume: 100, positionTicks: 0 });
     const plainMidi = [await measure(meter), await measure(meter), await measure(meter)];
-    return { before, during, after, compressedWindows, pcm, plainMidi, events, sampleRate: context.sampleRate, state: context.state, currentTime: context.currentTime };
+    const decoderSource = await readDecoderSource(control.port);
+    return { before, during, after, compressedWindows, pcm, plainMidi, events, decoderSource, sampleRate: context.sampleRate, state: context.state, currentTime: context.currentTime };
   } finally {
     await context.close();
   }
@@ -90,7 +97,7 @@ export async function probeWorkletDecoder(url) {
 export async function probeWorkletFailure(url) {
   const { context, control, processor, meter } = await setup(url);
   try {
-    const plainBank = new Uint8Array(await (await fetch("/packages/synth/test/fixtures/test-minimal.sf2")).arrayBuffer());
+    const plainBank = new Uint8Array(await (await fetch("/media/soundfonts/TK-16.sf2")).arrayBuffer());
     const accepted = waitMessage(processor.port, "bank.accepted");
     processor.port.postMessage({ kind: "message", message: { kind: "setBank", bankKind: "soundfont", bank: { source: "bundled", id: "plain", sha256: null }, bankBytes: plainBank, bankSha: "plain" } });
     await accepted;
@@ -165,7 +172,7 @@ export async function probeCueReadiness(url) {
 
 /** A rejected compressed swap retains the old bank in both the graph and its host mirror. */
 export async function probeGraphFallback(url) {
-  const plain = new Uint8Array(await (await fetch("/packages/synth/test/fixtures/test-minimal.sf2")).arrayBuffer());
+  const plain = new Uint8Array(await (await fetch("/media/soundfonts/TK-16.sf2")).arrayBuffer());
   const compressed = new Uint8Array(await (await fetch("/packages/synth/test/fixtures/test-minimal.sf3")).arrayBuffer());
   const midi = new Uint8Array(await (await fetch("/packages/core/test/fixtures/audio/files/midi0-480-default-tempo.mid")).arrayBuffer());
   const { context, control, meter } = await setup(url);
@@ -213,7 +220,7 @@ export async function probePendingIsolation(url) {
   const wav = new Uint8Array(await (await fetch("/packages/core/test/fixtures/audio/files/pcm16-mono-8000.wav")).arrayBuffer());
   const midi = new Uint8Array(await (await fetch("/packages/core/test/fixtures/audio/files/midi0-480-default-tempo.mid")).arrayBuffer());
   const compressed = new Uint8Array(await (await fetch("/packages/synth/test/fixtures/test-minimal.sf3")).arrayBuffer());
-  const plain = new Uint8Array(await (await fetch("/packages/synth/test/fixtures/test-minimal.sf2")).arrayBuffer());
+  const plain = new Uint8Array(await (await fetch("/media/soundfonts/TK-16.sf2")).arrayBuffer());
   const { context, processor, meter } = await setup(url);
   try {
     const send = (message) => processor.port.postMessage({ kind: "message", message });
@@ -263,7 +270,7 @@ export async function probePendingIsolation(url) {
 /** Release the decoder after replacing a pending bank and observe every actual bank installation. */
 export async function probeReleasedSupersession(url, replacement) {
   const compressed = new Uint8Array(await (await fetch("/packages/synth/test/fixtures/test-minimal.sf3")).arrayBuffer());
-  const plain = new Uint8Array(await (await fetch("/packages/synth/test/fixtures/test-minimal.sf2")).arrayBuffer());
+  const plain = new Uint8Array(await (await fetch("/media/soundfonts/TK-16.sf2")).arrayBuffer());
   const { context, control, processor } = await setup(url);
   try {
     const installed = [];
@@ -285,6 +292,89 @@ export async function probeReleasedSupersession(url, replacement) {
     processor.port.postMessage({ kind: "latency" });
     await fence;
     return installed;
+  } finally {
+    await context.close();
+  }
+}
+/** Exercise the production AudioWorklet loader and ScriptProcessor fallback under a generated VS Code webview CSP. */
+export async function probeProductionAudioSink({ workletUrl, sf3Url, sf2Url, midiUrl, captureWorkletWasm = false }) {
+  const fetchBytes = async (url) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`could not load audio probe asset ${url}: HTTP ${response.status}`);
+    return new Uint8Array(await response.arrayBuffer());
+  };
+  const context = new AudioContext();
+  const waitForVoice = new Map();
+  const events = [];
+  const bankBytes = new Map([
+    ["sf3", await fetchBytes(sf3Url)],
+    ["sf2", await fetchBytes(sf2Url)],
+  ]);
+  const midi = await fetchBytes(midiUrl);
+  const sink = new PcmSink({
+    outputRateHz: context.sampleRate,
+    readAsset: () => midi,
+    readBank: (bank) => bankBytes.get(bank.id) ?? null,
+    onEvent: (event) => {
+      events.push(event);
+      const resolve = event.voice === null ? undefined : waitForVoice.get(event.voice);
+      if (resolve !== undefined && (event.kind === "ready" || event.kind === "error")) {
+        waitForVoice.delete(event.voice);
+        resolve(event);
+      }
+    },
+  });
+  try {
+    await context.resume();
+    const graph = await connectSinkToGraph(context, sink, { workletUrl });
+    const analyser = context.createAnalyser();
+    graph.node.connect(analyser);
+    analyser.connect(context.destination);
+    const measure = async () => {
+      let peak = 0;
+      for (let attempt = 0; attempt < 20 && peak === 0; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const samples = new Float32Array(analyser.fftSize);
+        analyser.getFloatTimeDomainData(samples);
+        for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+      }
+      return peak;
+    };
+    const play = async (id, voice) => {
+      const outcome = new Promise((resolve) => {
+        const timer = setTimeout(() => resolve({ kind: "timeout" }), 10_000);
+        waitForVoice.set(voice, (event) => {
+          clearTimeout(timer);
+          resolve(event);
+        });
+      });
+      graph.send({ kind: "setBank", bankKind: "soundfont", bank: { source: "bundled", id, sha256: null } });
+      graph.send({ kind: "load", voice, track: "music", asset: "media/test.mid", data: midi });
+      const result = await outcome;
+      if (result.kind === "ready") {
+        graph.send({ kind: "play", voice, cue: voice, loop: true, volume: 100, positionTicks: 0 });
+        return { result, peak: await measure() };
+      }
+      return { result, peak: 0 };
+    };
+    const sf3 = await play("sf3", 1);
+    const sf2 = await play("sf2", 2);
+    const wasmSources = [];
+    if (captureWorkletWasm && graph.node instanceof AudioWorkletNode) {
+      const monitor = new AudioWorkletNode(context, "tkr-wasm-source-probe");
+      const observed = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("worklet wasm source probe timed out")), 5000);
+        monitor.port.onmessage = ({ data }) => {
+          clearTimeout(timer);
+          resolve(data);
+        };
+      });
+      monitor.port.postMessage("sources");
+      wasmSources.push(...await observed);
+      monitor.disconnect();
+    }
+    graph.disconnect();
+    return { nodeType: graph.node.constructor.name, sf3, sf2, events: events.filter((event) => typeof event !== "function"), wasmSources };
   } finally {
     await context.close();
   }

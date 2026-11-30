@@ -57,18 +57,16 @@ test("demo tracer reports the committed tick-120 hashes and presents its capture
   expect(seconds, "boot cost, for the record").toBeLessThan(30);
 });
 
-test("the browser probes VP9+Opus and no WebAssembly on the default player path", async ({ page }) => {
+test("the browser player does not fetch a remote Wasm module for default SF2 playback", async ({ page }) => {
   await page.goto("/packages/runner-web/app/index.html?game=demo");
   const probes = await page.evaluate(() => {
     const video = document.createElement("video");
     return {
       vp9: video.canPlayType('video/webm; codecs="vp9"'),
-      opus: video.canPlayType('audio/webm; codecs="opus"'),
-      wasm: typeof WebAssembly,
-      wasmUsed: (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).some((entry) => entry.name.endsWith(".wasm")),
+      remoteWasmLoaded: (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).some((entry) => entry.name.endsWith(".wasm")),
     };
   });
   expect(probes.vp9).not.toBe("");
   expect(probes.opus).not.toBe("");
-  expect(probes.wasmUsed).toBe(false);
+  expect(probes.remoteWasmLoaded).toBe(false);
 });

@@ -16,7 +16,7 @@ function snapshot(document: vscode.TextDocument): Record<string, unknown> {
 }
 
 function html(webview: vscode.Webview, script: vscode.Uri, style: vscode.Uri, nonce: string): string {
-  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data:; style-src ${webview.cspSource}; script-src 'nonce-${nonce}'"><link rel="stylesheet" href="${style}"><title>${TITLE}</title></head><body><main id="root"></main><script nonce="${nonce}" src="${script}"></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data:; style-src ${webview.cspSource}; script-src 'nonce-${nonce}' 'wasm-unsafe-eval'"><link rel="stylesheet" href="${style}"><title>${TITLE}</title></head><body><main id="root"></main><script nonce="${nonce}" src="${script}"></script></body></html>`;
 }
 
 /** A native text-document projection for *.spec.prg; the TextDocument remains the only saved source. */

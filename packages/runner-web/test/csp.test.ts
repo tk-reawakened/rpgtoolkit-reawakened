@@ -10,12 +10,11 @@ function read(relative: string): string {
   return readFileSync(resolve(here, relative), "utf8");
 }
 
-/** The browser policy and the desktop-only allowance for the SoundFont decoder. */
-const STRICT_POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:;";
-const DESKTOP_POLICY = STRICT_POLICY.replace("script-src 'self';", "script-src 'self' 'wasm-unsafe-eval';");
-const DESKTOP_PAGES = ["packages/runner-desktop/app/player.html", "packages/runner-desktop/app/player-measure.html"];
+/** Only player pages loading the synth permit bundled decoder WebAssembly. */
+const BASE_POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:;";
+const STRICT_POLICY = BASE_POLICY.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'");
+const WASM_PAGES = ["packages/runner-web/app/index.html", "packages/runner-desktop/app/player.html", "packages/runner-desktop/app/player-measure.html", "packages/runner-mobile/app/player.html"];
 
-/** Every .html page under each runner package's app directory (`packages/<runner>/app`), walked recursively at test time, so a new runner target or a new page cannot ship without a policy and no list needs maintaining. Returns repo-relative paths. */
 function pages(): string[] {
   const found: string[] = [];
   const runners = readdirSync(resolve(here, "packages"), { withFileTypes: true })
@@ -43,10 +42,10 @@ test("every player/browser page carries the strict Content-Security-Policy", () 
     if (csp === null) throw new Error(`${relative}: no Content-Security-Policy meta tag found`);
     const policy = csp[1] ?? "";
     ok(!policy.includes("'unsafe-eval'"), `${relative}: CSP must not allow JavaScript unsafe-eval`);
-    ok(/script-src 'self'/.test(policy), `${relative}: CSP must restrict scripts to same origin`);
+    ok(/script-src 'self'/.test(policy), `${relative}: script-src must remain same-origin`);
     equal(
       policy.trim().replace(/\s+/g, " "),
-      DESKTOP_PAGES.includes(relative) ? DESKTOP_POLICY : STRICT_POLICY,
+      WASM_PAGES.includes(relative) ? STRICT_POLICY : BASE_POLICY,
       `${relative}: CSP must match the approved policy exactly`,
     );
   }
