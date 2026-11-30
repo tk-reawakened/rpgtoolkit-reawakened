@@ -28,7 +28,7 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
     start=10+size+((version===4&&(flags&0x10)!==0)?10:0);
     if(start>bytes.length) return audioError(6,"truncated ID3v2 tag");
   }
-  let end=bytes.length, offset=start, first:Frame|null=null, count=0, xingFrame=false, xingCount:number|null=null, trimDelay=0,trimPadding=0;
+  let end=bytes.length, offset=start, first:Frame|null=null, count=0, xingFrame=false, vbriFrame=false, xingCount:number|null=null, trimDelay=0,trimPadding=0;
   while(offset+4<=end){
     const h=frame(bytes,offset);
     if(!h){if(offset+128===end&&ascii(bytes,offset,"TAG")){end=offset;break;}if(offset===start)return audioError(offset,"expected an MPEG Layer III frame");return audioError(offset,"invalid MPEG Layer III frame sequence");}
@@ -49,12 +49,14 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
           trimDelay=((bytes[p+21]??0)<<4)|((bytes[p+22]??0)>>4);
           trimPadding=(((bytes[p+22]??0)&15)<<8)|(bytes[p+23]??0);
         }
+      } else if (offset + 62 <= offset + h.bytes && ascii(bytes, offset + 36, "VBRI") && bytes[offset + 40] === 0 && bytes[offset + 41] === 1) {
+        vbriFrame = true;
       }
     }
     count+=1;offset+=h.bytes;
   }
   if(!first||offset!==end)return audioError(offset,"truncated MPEG Layer III frame");
-  const audioFrames=count-(xingFrame?1:0);
+  const audioFrames=count-((xingFrame||vbriFrame)?1:0);
   if(xingCount!==null&&xingCount!==audioFrames)return audioError(start,"Xing frame count does not match the complete audio-frame sequence");
   const samples=BigInt(audioFrames)*BigInt(first.samples)-BigInt(trimDelay+trimPadding);
   if(samples<=0n)return audioError(start,"MP3 has no playable sample frames");

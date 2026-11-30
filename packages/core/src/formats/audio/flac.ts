@@ -14,23 +14,8 @@ function validFirstFrameHeader(bytes: Uint8Array, offset: number, streamChannels
   const frameChannels = channelAssignment <= 7 ? channelAssignment + 1 : 2;
   if (frameChannels !== streamChannels) return false;
   let cursor = offset + 4;
-  const lead = bytes[cursor] ?? 0;
-  let numberLength = 1;
-  if (lead >= 0xc0 && lead <= 0xdf) numberLength = 2;
-  else if (lead >= 0xe0 && lead <= 0xef) numberLength = 3;
-  else if (lead >= 0xf0 && lead <= 0xf7) numberLength = 4;
-  else if (lead >= 0xf8 && lead <= 0xfb) numberLength = 5;
-  else if (lead >= 0xfc && lead <= 0xfd) numberLength = 6;
-  else if (lead === 0xfe) numberLength = 7;
-  else if (lead === 0xff) return false;
-  else if (lead >= 0x80 && lead <= 0xbf) return false;
-  if (cursor + numberLength > bytes.length) return false;
-  if (numberLength > 1) {
-    for (let i = 1; i < numberLength; i += 1) if (((bytes[cursor + i] ?? 0) & 0xc0) !== 0x80) return false;
-    const minimumLead = numberLength === 2 ? 0xc2 : numberLength === 3 ? 0xe0 : numberLength === 4 ? 0xf0 : numberLength === 5 ? 0xf8 : numberLength === 6 ? 0xfc : 0xfe;
-    if (lead < minimumLead) return false;
-  }
-  cursor += numberLength;
+  if (bytes[cursor] !== 0) return false;
+  cursor += 1;
   if (blockSizeCode === 6) cursor += 1;
   else if (blockSizeCode === 7) {
     if (cursor + 2 > bytes.length || bytes[cursor] === 0xff && bytes[cursor + 1] === 0xff) return false;

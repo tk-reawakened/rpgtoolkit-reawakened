@@ -66,8 +66,11 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
   let initialPcmPosition: bigint | null = null;
   let previousOpusAudioGranule: bigint | null = null;
   let opusAudioStarted = false;
+  let previousVorbisAudioGranule: bigint | null = null;
 
   while (offset < bytes.length) {
+    const wasFirstPage = firstPage;
+    const headerIndexAtPageStart = mandatoryHeaderIndex;
     if (eos || offset + 27 > bytes.length || !ascii(bytes, offset, "OggS")) return fail(offset, "truncated, trailing, or invalid Ogg page");
     const flags = bytes[offset + 5] ?? 0;
     if (bytes[offset + 4] !== 0 || (flags & 0xf8) !== 0 || ((flags & 1) !== 0) !== continued) return fail(offset + 4, "invalid Ogg version or packet continuation flags");
@@ -210,6 +213,15 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
     eos = (flags & 4) !== 0;
     if (eos && noGranule) return fail(offset + 6, "final Ogg page is missing its granule position");
     if (!noGranule) lastGranule = granule;
+    const completedHeaderPackets = mandatoryHeaderIndex - headerIndexAtPageStart;
+    if (wasFirstPage && (noGranule || granule !== 0n)) return fail(offset + 6, "Ogg identification page must have granule position zero");
+    if (completedHeaderPackets > 0 && (noGranule || granule !== 0n)) return fail(offset + 6, "Ogg header-completion page must have granule position zero");
+    if (!wasFirstPage && !eos && completedHeaderPackets === 0 && pageAudioCompletions === 0 && !noGranule) return fail(offset + 6, "Ogg page without a completed packet must have no granule");
+    if (pageAudioCompletions > 0 && noGranule) return fail(offset + 6, "Ogg audio page has no granule position");
+    if (codec === "vorbis" && pageAudioCompletions > 0) {
+      if (previousVorbisAudioGranule !== null && granule < previousVorbisAudioGranule) return fail(offset + 6, "Vorbis audio-page granule moved backwards");
+      previousVorbisAudioGranule = granule;
+    }
     if (codec === "opus" && opusAudioStarted) {
       if (pageAudioCompletions === 0) {
         if (eos) return fail(offset + 6, "Ogg EOS page has no complete audio packet");

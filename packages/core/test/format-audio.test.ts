@@ -244,6 +244,25 @@ function setLastOggGranule(bytes: Uint8Array, granule: bigint): void {
   recalculateOggChecksums(bytes);
 }
 
+function setOggPageGranule(bytes: Uint8Array, pageIndex: number, granule: bigint): void {
+  let offset = 0;
+  let index = 0;
+  while (offset < bytes.length) {
+    const segmentCount = bytes[offset + 26] ?? 0;
+    const table = offset + 27;
+    let payloadSize = 0;
+    for (let segment = 0; segment < segmentCount; segment += 1) payloadSize += bytes[table + segment] ?? 0;
+    if (index === pageIndex) {
+      for (let byte = 0; byte < 8; byte += 1) bytes[offset + 6 + byte] = Number((granule >> BigInt(byte * 8)) & 255n);
+      recalculateOggChecksums(bytes);
+      return;
+    }
+    offset = table + segmentCount + payloadSize;
+    index += 1;
+  }
+  throw new Error(`test fixture has no Ogg page ${pageIndex}`);
+}
+
 function flacFrameHeader(channels: number, blockSize: number, frameNumber: number, sampleSizeCode = 0, sampleRateCode = 0, explicitRate = 1): number[] {
   const encodedBlockSize = blockSize - 1;
   const header = [0xff, 0xf8, 0x70 | sampleRateCode, ((channels - 1) << 4) | (sampleSizeCode << 1), frameNumber, (encodedBlockSize >>> 8) & 255, encodedBlockSize & 255];
@@ -483,6 +502,20 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   const impossibleVorbisGranule = validVorbis.slice();
   setLastOggGranule(impossibleVorbisGranule, 48001n);
   assertTyped(failure(decodeVorbis(impossibleVorbisGranule)));
+  const backwardsVorbisGranule = validVorbis.slice();
+  setLastOggGranule(backwardsVorbisGranule, 24000n);
+  assertTyped(failure(decodeVorbis(backwardsVorbisGranule)));
+  for (const [codec, page, pageIndex] of [
+    ["opus", ogg("opus"), 0],
+    ["opus", ogg("opus"), 1],
+    ["vorbis", validVorbis, 0],
+    ["vorbis", validVorbis, 1],
+    ["vorbis", validVorbis, 2],
+  ] as const) {
+    const badHeaderGranule = page.slice();
+    setOggPageGranule(badHeaderGranule, pageIndex, 1n);
+    assertTyped(failure(codec === "opus" ? decodeOpus(badHeaderGranule) : decodeVorbis(badHeaderGranule)));
+  }
   const vorbisHead = Array.from(validVorbis.subarray(28, 58));
   const splitSecondPacket = (secondPageFlags: number, secondPageGranule: bigint, finalPage: number[]): Uint8Array => Uint8Array.from([
     ...oggPage(2, 0n, 9, 0, vorbisHead),
@@ -494,6 +527,18 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   ]);
   const validSplitSecondPacket = splitSecondPacket(1, 0n, oggPageSegments(4, 32n, 9, 5, [1], [0]));
   equal(unwrap(decodeVorbis(validSplitSecondPacket)).lengthTicks, 1);
+  const noCompletedPacketPage = Uint8Array.from([
+    ...oggPage(2, 0n, 9, 0, vorbisHead),
+    ...oggPage(0, 0n, 9, 1, [3, ...text("vorbis"), ...le32(0), ...le32(0), 1]),
+    ...oggPage(0, 0n, 9, 2, [5, ...text("vorbis"), ...vorbisSetup()]),
+    ...oggPageSegments(0, -1n, 9, 3, [255], new Array<number>(255).fill(0)),
+    ...oggPageSegments(1, 0n, 9, 4, [1], [0]),
+    ...oggPageSegments(4, 32n, 9, 5, [1], [0]),
+  ]);
+  equal(unwrap(decodeVorbis(noCompletedPacketPage)).lengthTicks, 1);
+  const completedPacketPageGranule = noCompletedPacketPage.slice();
+  setOggPageGranule(completedPacketPageGranule, 3, 0n);
+  assertTyped(failure(decodeVorbis(completedPacketPageGranule)));
   const onePageEosTrim = Uint8Array.from([
     ...oggPage(2, 0n, 9, 0, vorbisHead),
     ...oggPage(0, 0n, 9, 1, [3, ...text("vorbis"), ...le32(0), ...le32(0), 1]),
@@ -541,6 +586,9 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   const invalidFlacRate = flac(44100, 1, 100);
   invalidFlacRate.set(flacFrameHeader(1, 100, 0, 0, 12, 0), 42);
   assertTyped(failure(decodeFlac(invalidFlacRate)));
+  const nonzeroFirstFrameNumber = flac(44100, 1, 100);
+  nonzeroFirstFrameNumber.set(flacFrameHeader(1, 100, 1), 42);
+  assertTyped(failure(decodeFlac(nonzeroFirstFrameNumber)));
   const unknownLength = decodeFlac(flac(44100, 2, 0));
   ok(unknownLength.ok);
   if (unknownLength.ok) equal(unknownLength.value.lengthTicks, null);
@@ -559,6 +607,19 @@ test("MP3 frame counts and optional LAME/FFmpeg encoder delay and padding use ex
   untrimmed.fill(0, 48, 52);
   const tagged = mp3(20, [576, 576]);
   equal(unwrap(decodeMp3(tagged)).lengthTicks, 30); // 23040 - 1152 samples = 0.496 s
+  const vbriInfoFrame = mp3(2);
+  vbriInfoFrame.set(text("VBRI"), 36);
+  vbriInfoFrame.set(be16(1), 40);
+  vbriInfoFrame.set(be16(0), 42);
+  vbriInfoFrame.set(be16(100), 44);
+  vbriInfoFrame.set(be32(vbriInfoFrame.length), 46);
+  vbriInfoFrame.set(be32(2), 50);
+  vbriInfoFrame.set(be16(2), 54);
+  vbriInfoFrame.set(be16(1), 56);
+  vbriInfoFrame.set(be16(2), 58);
+  vbriInfoFrame.set(be16(1), 60);
+  vbriInfoFrame.set([0, 1, 0, 1], 62);
+  equal(unwrap(decodeMp3(vbriInfoFrame)).lengthTicks, 2);
   equal(unwrap(decodeMp3(mp3(20, [576, 576], false, "Lavf"))).lengthTicks, 30);
   equal(unwrap(decodeMp3(mp3(20, [576, 576], false, "Lavc"))).lengthTicks, 30);
   equal(unwrap(decodeMp3(untrimmed)).lengthTicks, 31); // 23040 samples = 0.522 s
