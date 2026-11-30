@@ -30,8 +30,9 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
   let start=0;
   if (ascii(bytes,0,"ID3")) {
     if(bytes.length<10) return audioError(0,"truncated ID3v2 header");
-    const version=bytes[3]??0, flags=bytes[5]??0, sizeBytes=bytes.subarray(6,10);
-    if(version<2||version>4||sizeBytes.some((b)=>b&0x80)||(version<4&&(flags&0x10)!==0)) return audioError(3,"invalid ID3v2 header");
+    const version=bytes[3]??0, revision=bytes[4]??0, flags=bytes[5]??0, sizeBytes=bytes.subarray(6,10);
+    const allowedFlags = version === 2 ? 0xc0 : version === 3 ? 0xe0 : version === 4 ? 0xf0 : 0;
+    if(version<2||version>4||revision===0xff||(flags&~allowedFlags)!==0||sizeBytes.some((b)=>b&0x80)) return audioError(3,"invalid ID3v2 header");
     const size=((sizeBytes[0]??0)<<21)|((sizeBytes[1]??0)<<14)|((sizeBytes[2]??0)<<7)|(sizeBytes[3]??0);
     const hasFooter = version === 4 && (flags & 0x10) !== 0;
     const footerOffset = 10 + size;

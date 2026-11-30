@@ -82,7 +82,10 @@ export function decodeFlac(bytes: Uint8Array): Result<AudioInfo> {
   }
   if (streamInfo === null) return audioError(4, "FLAC stream has no STREAMINFO block");
   if (offset === bytes.length) return audioError(offset, "FLAC stream has no audio frame after metadata");
+  const at = streamInfo + 10;
+  const minBlockSize = ((bytes[streamInfo] ?? 0) << 8) | (bytes[streamInfo + 1] ?? 0);
   const maxBlockSize = ((bytes[streamInfo + 2] ?? 0) << 8) | (bytes[streamInfo + 3] ?? 0);
+  if (minBlockSize < 16 || maxBlockSize < 16 || minBlockSize > maxBlockSize) return audioError(streamInfo, "invalid STREAMINFO block-size range");
   const rate = ((bytes[at] ?? 0) << 12) | ((bytes[at + 1] ?? 0) << 4) | ((bytes[at + 2] ?? 0) >> 4);
   const channels = ((bytes[at + 2] ?? 0) >> 1 & 7) + 1;
   const frames = (BigInt((bytes[at + 3] ?? 0) & 0x0f) << 32n) | (BigInt(bytes[at + 4] ?? 0) << 24n) | (BigInt(bytes[at + 5] ?? 0) << 16n) | (BigInt(bytes[at + 6] ?? 0) << 8n) | BigInt(bytes[at + 7] ?? 0);
@@ -93,6 +96,7 @@ export function decodeFlac(bytes: Uint8Array): Result<AudioInfo> {
   if (firstFrame.blockSize > maxBlockSize) return audioError(offset, "FLAC first frame exceeds STREAMINFO maximum block size");
   if (firstFrame.payloadStart >= bytes.length) return audioError(bytes.length, "FLAC first audio frame has no payload");
   if (frames > 0n && BigInt(firstFrame.blockSize) > frames) return audioError(offset, "FLAC first frame exceeds STREAMINFO total sample count");
+  if (frames > BigInt(firstFrame.blockSize) && firstFrame.blockSize < minBlockSize) return audioError(offset, "FLAC non-final first frame is below STREAMINFO minimum block size");
   if (frames === 0n) return { ok: true, value: { format: AUDIO_FLAC_ID, lengthTicks: null, sampleRateHz: rate, channels, bank: null }, warnings: [] };
   const ticks = (120n * frames + BigInt(rate)) / (2n * BigInt(rate));
   if (ticks > BigInt(Number.MAX_SAFE_INTEGER)) return audioError(offset, "FLAC tick length exceeds the exact integer range");

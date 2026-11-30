@@ -349,6 +349,15 @@ function mp3(frames: number, trim: [number, number] | null = null, crc = false, 
   }
   return bytes;
 }
+function lowerVersionMp3(version: 2 | 25, frames: number, channels: 1 | 2): Uint8Array {
+  const rate = version === 2 ? 22050 : 11025;
+  const frameSize = Math.floor(72 * 80000 / rate);
+  const versionLayerByte = version === 2 ? 0xf3 : 0xe3;
+  const channelMode = channels === 1 ? 0xc0 : 0;
+  const bytes = new Uint8Array(frames * frameSize);
+  for (let i = 0; i < frames; i += 1) bytes.set([0xff, versionLayerByte, 0x90, channelMode], i * frameSize);
+  return bytes;
+}
 
 
 function extensibleWav(bits: number, subtype: number, channels = 1, rate = 48000): Uint8Array {
@@ -698,6 +707,28 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   firstFrameExceedsStreamInfoMaximum[10] = 0;
   firstFrameExceedsStreamInfoMaximum[11] = 128;
   equal(failure(decodeFlac(firstFrameExceedsStreamInfoMaximum)).message, "FLAC first frame exceeds STREAMINFO maximum block size");
+  for (const [minimumBlockSize, maximumBlockSize] of [[101, 100], [15, 100], [16, 15]] as const) {
+    const invalidBlockRange = flac(44100, 1, 100);
+    invalidBlockRange[8] = minimumBlockSize >>> 8;
+    invalidBlockRange[9] = minimumBlockSize & 0xff;
+    invalidBlockRange[10] = maximumBlockSize >>> 8;
+    invalidBlockRange[11] = maximumBlockSize & 0xff;
+    assertTyped(failure(decodeFlac(invalidBlockRange)));
+  }
+  equal(unwrap(decodeFlac(flac(48000, 2, 1, true, 16, 0, { blockSize: 1 }))).lengthTicks, 1);
+  const nonFinalBelowMinimum = flac(44100, 1, 116, false);
+  nonFinalBelowMinimum[8] = 0;
+  nonFinalBelowMinimum[9] = 100;
+  nonFinalBelowMinimum[10] = 0;
+  nonFinalBelowMinimum[11] = 100;
+  const nonFinalFrameBytes = [
+    ...flacFrame(1, 16, 0, 0, 16),
+    ...flacFrame(1, 100, 1, 0, 16),
+  ];
+  const invalidNonFinalBlock = new Uint8Array(nonFinalBelowMinimum.length + nonFinalFrameBytes.length);
+  invalidNonFinalBlock.set(nonFinalBelowMinimum);
+  invalidNonFinalBlock.set(nonFinalFrameBytes, nonFinalBelowMinimum.length);
+  assertTyped(failure(decodeFlac(invalidNonFinalBlock)));
   const explicitFlacRateMismatch = flac(44100, 1, 100, true, 16, 0, { sampleRateCode: 12, explicitRate: 48 });
   assertTyped(failure(decodeFlac(explicitFlacRateMismatch)));
   const explicitMatchingFlacRate = flac(44100, 1, 100, true, 16, 0, { sampleRateCode: 13, explicitRate: 44100 });
@@ -787,6 +818,29 @@ test("MP3 frame counts and optional LAME/FFmpeg encoder delay and padding use ex
   mismatchedId3v24Footer[15] = 0;
   assertTyped(failure(decodeMp3(mismatchedId3v24Footer)));
   assertTyped(failure(decodeMp3(new Uint8Array([...text("ID3"), 4, 0, 0, 0, 0, 0, 0, 0, 4]))));
+  const id3TaggedMp3 = (version: 2 | 3 | 4, revision: number, flags: number): Uint8Array => Uint8Array.from([
+    ...text("ID3"), version, revision, flags, 0, 0, 0, 0, ...mp3(1),
+  ]);
+  for (const version of [2, 3, 4] as const) {
+    equal(unwrap(decodeMp3(id3TaggedMp3(version, 0, 0))).lengthTicks, 2);
+    assertTyped(failure(decodeMp3(id3TaggedMp3(version, 0xff, 0))));
+  }
+  for (const [version, reservedFlag] of [[2, 0x20], [2, 0x01], [3, 0x10], [3, 0x01], [4, 0x08], [4, 0x01]] as const) {
+    assertTyped(failure(decodeMp3(id3TaggedMp3(version, 0, reservedFlag))));
+  }
+});
+test("MPEG-2 and MPEG-2.5 MP3 headers report hand-counted duration metadata", () => {
+  const cases = [
+    [lowerVersionMp3(2, 3, 2), 22050, 2, 5],
+    [lowerVersionMp3(25, 3, 1), 11025, 1, 9],
+  ] as const;
+  // Three 576-sample frames produce 5 ticks at 22,050 Hz and 9 at 11,025 Hz.
+  for (const [bytes, rate, channels, ticks] of cases) {
+    const info = unwrap(decodeMp3(bytes));
+    equal(info.lengthTicks, ticks);
+    equal(info.sampleRateHz, rate);
+    equal(info.channels, channels);
+  }
 });
 
 test("24/32-bit PCM, 32-bit float and extensible WAV headers retain whole-frame lengths", () => {
