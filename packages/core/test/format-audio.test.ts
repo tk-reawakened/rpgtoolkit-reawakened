@@ -574,7 +574,7 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
     ...oggPageSegments(4, 40n, 9, 5, [1], [0]),
   ]);
   assertTyped(failure(decodeVorbis(packetThreeOnLeadingTrimPage)));
-  const truncatedVendorTags = [...text("OpusTags"), ...le32(32)];
+  const truncatedVendorTags = [...text("OpusTags"), ...le32(0xffffffff)];
   assertTyped(failure(decodeOpus(Uint8Array.from([
     ...oggPage(2, 0n, 9, 0, opusHead),
     ...oggPage(0, 0n, 9, 1, truncatedVendorTags),

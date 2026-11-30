@@ -95,10 +95,10 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
       }
       return;
     }
-    opusTagsFieldValue += byte * (2 ** (opusTagsFieldBytes * 8));
+    opusTagsFieldValue |= byte << (opusTagsFieldBytes * 8);
     opusTagsFieldBytes += 1;
     if (opusTagsFieldBytes < 4) return;
-    const value = opusTagsFieldValue;
+    const value = opusTagsFieldValue >>> 0;
     opusTagsFieldBytes = 0;
     opusTagsFieldValue = 0;
     if (opusTagsState === "vendor-length") {
