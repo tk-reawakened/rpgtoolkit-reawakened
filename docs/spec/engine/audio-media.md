@@ -814,7 +814,7 @@ format policy are owned by Epic 6.2/6.3; they must preserve these rows.
 | Q14 | Frame sounds have a separate player, separate from `setVolume` and `wavStop`; frame-0 trigger depends on an unavailable breakdown | **Amended by 6.3 ([r-59-routing](#r-59-routing)):** the separate player is not reproduced; frame sounds are one-shot `sfx` voices, so `wavstop` and script volume reach them. **Unresolved:** frame-0 per-case timing remains unruled until the missing owner fact is supplied. |
 | Q15 | Focus loss pauses the game; the engine does not touch audio; Windows/libraries decide audibility | Keep: core stops advancing and runner focus policy cannot change cue meaning. 6.3 rules the runner default (pause realised voices, restore on gain) in [audio-focus](#audio-focus). |
 | Q16 | Video stops music and freezes everything; cannot be skipped; afterwards music restarts from zero even if stopped | Keep; the core hold, the music stop and the restart effect are ruled in [video-wait-hold](#video-wait-hold) and [video-music](#video-music). |
-| Q17 | 3.1.0 played all listed formats and looped music; final played only MIDI | Follow 3.1.0 for playback of MP3/OGG through import-time transcoding ([audio-import-policy](#audio-import-policy)); tracker files are a documented departure ([audio-tracker-policy](#audio-tracker-policy)). |
+| Q17 | 3.1.0 played all listed formats and looped music; final played only MIDI | Follow 3.1.0: MP3 and Ogg play natively ([audio-import-policy](#audio-import-policy)); tracker files are a documented departure ([audio-tracker-policy](#audio-tracker-policy)). |
 | Q18 | Files are under Media; subfolders allowed; no extension added; case-insensitive; PAK does not unpack frame sounds or check videos | Keep path resolution and case folding. The PAK gaps are not reproduced: frame sounds and videos resolve through the same package index as every asset ([r-59-routing](#r-59-routing), [video-request](#video-request)). |
 | Q19 | `music` shows battle music and is non-empty after `mediaStop` | Keep: the virtual reads the canonical `music` file retained by stop. |
 | M1 | Music always loops in both versions and had no once argument | Keep `loop: true` as the music default. |
@@ -847,7 +847,7 @@ MIDI music needs a **SoundFont**, a file of instrument samples. A game may
 declare a default SoundFont in its TKR audio-settings block; the player can
 override that default in runner preferences. Choosing a SoundFont changes the
 instrument samples, not the game state or playback timing. An MP3 or Ogg song
-is converted to WAV at import and then plays like any other WAV. A cutscene
+is shipped as it is and plays and loops like a WAV. A cutscene
 video stops the game and the music, plays to its end, cannot be skipped, and
 then the music starts again from its beginning.
 
@@ -893,17 +893,19 @@ leave the two checkpoints contradicting each other for the owner's review.
 <a id="audio-format-policy"></a>
 <!-- OWNER: 6.3/F1 -->
 **Proposed ruling (pending owner review; F1; format matrix, dispatch and
-unsupported files).** In plain terms, the engine plays MIDI and WAV directly;
-MP3, Ogg, FLAC and Opus are converted at import; anything else is silent with a
-message and never changes the game. The file's bytes, not the track it plays on
+unsupported files); the compressed-audio row is an owner decision (2026-11-29,
+[ADR 0044](../../adr/0044-media-import-contracts-and-tool-licensing.md#1-audio-import-profile)).**
+In plain terms, the engine plays MIDI, WAV, Ogg Opus, Ogg Vorbis, MP3 and FLAC
+directly; anything else is silent with a message and never changes the game. The file's bytes, not the track it plays on
 and not its name, decide how it is played. Technically:
 
 | Format | Core half (`AssetDecoder<AudioInfo>`) | Runner half (`AudioSource`) | Epic 6 disposition |
 |---|---|---|---|
 | Standard MIDI file, type 0 and 1 | `audio.midi` (entry 6.5) | MIDI source with a bank (entry 6.12) | Supported |
 | WAV: PCM 8-bit, PCM 16-bit, MS-ADPCM, IMA-ADPCM; 1 or 2 channels | `audio.wav` (entry 6.5) | PCM source (entry 6.12) | Supported |
-| Any other WAV codec or layout (A-law, µ-law, float, 24/32-bit, more than 2 channels, MP3 inside WAV); SMPTE-division MIDI | none accepts it | none | Unsupported |
-| MP3, Ogg Vorbis, Opus, FLAC | none | none | Converted to WAV at import ([audio-import-policy](#audio-import-policy)); an unconverted file is unsupported |
+| WAV: PCM 24-bit and 32-bit, IEEE float 32-bit; 1 or 2 channels | `audio.wav` (F4 length rule) | Host-decode source ([audio-import-policy](#audio-import-policy)) | Supported where the host can decode it (owner decision, 2026-11-29) |
+| Any other WAV codec or layout (A-law, µ-law, 64-bit float, more than 2 channels, MP3 inside WAV); SMPTE-division MIDI | none accepts it | none | Unsupported |
+| Ogg Opus, Ogg Vorbis, MP3 (Layer III), FLAC (native stream); 1 or 2 channels | `audio.opus`, `audio.vorbis`, `audio.mp3`, `audio.flac` (header-only lengths, [audio-import-policy](#audio-import-policy)) | Host-decode source ([audio-import-policy](#audio-import-policy)) | Supported where the host can decode it; otherwise the runner reports `format.unsupported` |
 | Tracker modules (XM, MOD, S3M, IT) | none | none | Unsupported ([audio-tracker-policy](#audio-tracker-policy)) |
 | SPC, NSF, GBS, SID, VGM | none | none | Not planned; extension packs only |
 | SoundFont banks (SF2, SF3) | not an `AudioInfo` format | the MIDI source's bank loader | [soundfont-layers](#soundfont-layers) |
@@ -950,59 +952,78 @@ depend on installed packs. Throwing is forbidden everywhere by AD-18.
 
 <a id="audio-import-policy"></a>
 <!-- OWNER: 6.3/F2 -->
-**Proposed ruling (pending owner review; F2; MP3, Ogg, Opus and FLAC are
-transcoded on import).** In plain terms, if a game uses MP3 or Ogg songs, the
-importer turns each into a WAV with the same file name, once; the game then
-plays and loops it exactly like any WAV. Technically:
+**Owner ruling (2026-11-29; F2; Ogg Opus, Ogg Vorbis, MP3 and FLAC play
+natively; [ADR 0044](../../adr/0044-media-import-contracts-and-tool-licensing.md#1-audio-import-profile)
+Question 1).** In plain terms, a game can ship its songs as Opus, Ogg, MP3 or
+FLAC files. They stay exactly as the author made them, stay small, and play and
+loop like a WAV. The engine works out each song's length from the file itself,
+so waits and loops land on the same tick on every device. Technically:
 
-1. Core and synth in epic 6 play WAV and MIDI only (the D-15 conservative
-   default is ratified). MP3, Ogg Vorbis, Opus and FLAC are **import-time
-   formats**: no runtime decoder for them ships in epic 6.
-2. The import output is a WAV with 16-bit signed little-endian PCM, the source's
-   channel count (1 or 2) and its sample rate, resampled down to 48000 Hz only
-   when above it. An importer option may write IMA-ADPCM instead to save space.
-   The frame count is the decoded length **after removing the encoder's delay
-   and padding** (the gapless information in the MP3 header, the Ogg final
-   granule position, the FLAC stream-info total), so `lengthTicks` is the
-   musical length and a looping song has no gap.
-3. **Name preservation.** The converted bytes replace the original under the
-   original logical name (`Media/song.mp3` holds WAV bytes), because game data
-   and runtime strings name files and the resolver adds no extension (Q18).
-   Header detection ([audio-format-policy](#audio-format-policy)) plays it.
-   Game data is never rewritten. The importer writes a report (not game data)
-   listing each file's original name, original and output SHA-256, delay
-   trimmed and resampling.
-4. The importer is an authoring tool run at project import and package export;
-   it is not part of `core` or a runner. Editor stories 14.11 (contract approval),
-   14.12 (audio conversion) and 14.14 (integration) own the unimplemented tool.
-   Its decoder and encoder dependencies must clear G6 before they are shipped;
-   a tool may call a user-installed decoder without shipping it.
-5. An unconverted MP3/Ogg file is "unsupported" under F1: silent, with
-   `media.asset-format`, never a state change.
-6. Size consequence, stated rather than hidden: a converted song is far larger
-   than the MP3 (about 10 MB a minute for 44.1 kHz stereo 16-bit PCM, about a
-   quarter of that as IMA-ADPCM). No corpus game uses MP3/OGG, so epic 6 does not
-   depend on it, but a game that does may cross epic 9's whole-package
-   threshold sooner ([audio-prefetch](#audio-prefetch)).
+1. **Formats.** Ogg Opus (`OggS` with an `OpusHead` packet), Ogg Vorbis (`OggS`
+   with a `\x01vorbis` identification packet), MP3 (MPEG-1, 2 or 2.5 Layer III
+   frames, after any ID3v2 tag) and FLAC (a native `fLaC` stream; Ogg FLAC is
+   unsupported), each with 1 or 2 channels. More than 2 channels, or any other
+   layer or container, is a `FormatError` and so unsupported under F1.
+2. **Length in core.** Each format has an `AssetDecoder<AudioInfo>` that reads
+   headers only and never decodes samples. It finds the playable sample count
+   `frames` and the rate `rate`, then applies the F4 WAV formula
+   `lengthTicks = max(1, floor((120 * frames + rate) / (2 * rate)))`:
+   * Opus: `frames` = the last page's granule position minus the `OpusHead`
+     pre-skip; `rate` = 48000.
+   * Vorbis: `frames` = the last page's granule position; `rate` = the
+     identification header's sample rate.
+   * MP3: `frames` = frame count × samples per frame (1152 for MPEG-1, 576 for
+     MPEG-2 and 2.5), using the Xing/Info frame count when present and
+     otherwise counting frames; minus the LAME tag's encoder delay and padding
+     when present. `rate` = the frame header's sample rate.
+   * FLAC: `frames` = STREAMINFO total samples; `rate` = its sample rate. A
+     total of 0 means unknown: the file plays with `lengthTicks: null` under
+     F1's unknown-length rule.
+
+   `frames <= 0`, a zero rate or a rate above 192000 is a `FormatError`.
+   Integer arithmetic only (G3).
+3. **Playback in the runner.** A host-decode `AudioSource` decodes the original
+   bytes with the host platform's decoder (`decodeAudioData` in the browser,
+   Electron and Capacitor runners) at the mixer's output rate. It fits the
+   result to `lengthTicks`: it removes a leading delay the header records if
+   the decoder left it in, then truncates or pads with silence to the header
+   length. It then plays through the same prepared PCM voice as WAV. Decoded
+   samples may differ slightly between hosts; lengths, cues, loops and state
+   do not. The headless runner plays these formats as length-only silent
+   sources. A host that cannot decode a file reports `format.unsupported` and
+   plays silence (F1). WebKit decodes Ogg (Opus, Vorbis) only from iOS/iPadOS
+   18.4 and macOS Sequoia 15.4.
+4. **Loops.** Opus and FLAC loop seamlessly. Vorbis is expected to. An MP3
+   loop is best effort, because many MP3 files do not record their encoder
+   delay, so the import report notes this for each MP3.
+5. **Name preservation.** The bytes ship unchanged under their logical name.
+   Game data is never rewritten. Nothing is re-encoded unless the author asks
+   (for example an editor action that converts a WAV or FLAC to Opus to save
+   space); an author-requested conversion keeps the logical name and writes
+   the provenance report outside game data.
+6. The editor's import tooling (stories 14.11, 14.12 and 14.14) admits these
+   files as they are. No decoder is shipped for them; the host's own decoder is
+   used.
 
 **Evidence.** Q17 and M1 (3.1.0 played MP3, Ogg and tracker files as looping
-music; the final version played MIDI only; the version rule follows 3.1.0,
-so a game that uses MP3 must still play); exploration §9 (conservative default
-"transcode on import"), §10 (encoder delay and padding create loop gaps; the
-Ogg granule position and FLAC stream-info give exact lengths); exploration §6.5
-(core needs every length up front, P2); audio-readiness item 4 (no entry builds
-the transcoder); E-104 (video transcodes on import, the same pattern); corpus
-(0 MP3/OGG).
+music; the version rule follows 3.1.0, so a game that uses MP3 must still
+play); exploration §6.5 (core needs every length up front, P2), met by
+header-only lengths; exploration §10 (the Ogg granule position and FLAC
+stream-info give exact lengths); the 32.1 packaged-playback report (#3669: Opus
+decoded by the host on Chromium, Electron and Android API 33 with matching tick
+durations); [WebKit, Safari 18.4](https://webkit.org/blog/16574/webkit-features-in-safari-18-4/)
+(Ogg Opus and Vorbis on the listed Apple systems); corpus (0 MP3/OGG, so no
+existing golden changes).
 
-**Rejected alternative.** (a) Shipping MP3/Ogg decoders in `synth` now: each is
-a new dependency to clear (G6) and maintain, exact lengths need a frame walk in
-core for variable bit rate, and no corpus game needs it. (b) Browser
-`decodeAudioData` at run time: decoder delay and padding differ per browser, so
-the length that wakes a wait would depend on the device (against P2). (c)
-Transcoding to Ogg: needs a runtime Ogg decoder, which is (a) again. (d)
-Rewriting names in game data: boards and scripts build names at run time. (e)
-Extension probing in the resolver (`song.mp3` falls back to `song.wav`): a new
-resolver rule against Q18 ("no extension is added").
+**Rejected alternative.** (a) Converting to WAV at import (the previous
+proposal): about ten times larger files, and re-encoding a lossy file loses
+quality. (b) Shipping in-house decoders so decoded samples are identical on
+every host: identical samples are not a requirement (AGENTS.md, "What must be
+identical"), and the host's decoders already play these formats, so extra
+decoders would only add size and G6 reviews. (c) Taking the length from the decoded buffer: it would vary by device
+(against P2), so lengths come from headers. (d) Rewriting names in game data:
+boards and scripts build names at run time. (e) Extension probing in the
+resolver: a new resolver rule against Q18 ("no extension is added").
 
 <a id="audio-tracker-policy"></a>
 <!-- OWNER: 6.3/F3 -->
@@ -1035,11 +1056,16 @@ arithmetic, so two runners and a hand calculation agree to the tick. Technically
 
 1. The PCM source decodes 8-bit unsigned PCM, 16-bit signed little-endian PCM,
    MS-ADPCM and IMA-ADPCM itself and resamples to the output rate. The browser's
-   `decodeAudioData` is not used for WAV (its ADPCM support is **unverified**).
+   `decodeAudioData` is not used for those (its ADPCM support is **unverified**).
+   24-bit and 32-bit PCM and 32-bit IEEE float WAV (format 3, or
+   `WAVE_FORMAT_EXTENSIBLE` with the PCM or float subformat) go to the
+   host-decode source of [audio-import-policy](#audio-import-policy) instead;
+   their length uses the rule in item 2, and the source fits the decoded
+   samples to it.
 2. WAV: with `frames` sample frames at `rate` Hz,
    `lengthTicks = max(1, floor((120 * frames + rate) / (2 * rate)))`. This is
    the 6.1 rule `max(1, floor(seconds * 60 + 0.5))` evaluated exactly. `frames`
-   is data bytes divided by block align for PCM; for ADPCM it is the `fact`
+   is data bytes divided by block align for PCM and float; for ADPCM it is the `fact`
    chunk's sample count when present and otherwise whole blocks times samples
    per block. Zero frames, zero rate, or a rate above 192000 is a `FormatError`.
 3. MIDI (PPQN division `d`): merge all tracks by absolute tick, and let
