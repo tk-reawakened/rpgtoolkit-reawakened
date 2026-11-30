@@ -8,7 +8,7 @@
 
 **PNG input:** Common exchange accepts static non-interlaced PNG types 0, 2, 3, 4, 6 at 8 bits and grayscale/indexed 1/2/4 bits. Expand grayscale to equal RGB, indexed through palette, honor `tRNS` and alpha, otherwise alpha 255. No key guessing. Accept sRGB tag or untagged; refuse ICC, explicit non-sRGB transfer/chromaticities, APNG, 16-bit, interlaced or unknown pixel encodings. Decode only after per-file and aggregate caps; when explicitly imported as managed artwork, synthesize new canonical type-6 RGBA payload bytes from decoded samples. The external original is untouched and its ancillary metadata/encoding are not carried into managed payloads. Copying as a plain external raster preserves original bytes by not writing them. This does not approve legacy color-key conversion or a same-version raster writer.
 
-**PNG + JSON Hash:** user selects exact image and one UTF-8 JSON object (<=1 MiB). Top-level keys are exactly `frames` (required) and `meta` (optional); reject duplicates before projection. Require nonempty `frames` object. JSON objects are unordered under [RFC 8259 §4](https://www.rfc-editor.org/rfc/rfc8259.html#section-4); parsers may differ in whether member order is visible, so it is not an interchange ordering guarantee. Show the parsed member sequence only as a proposed preview. Require the creator to explicitly accept one total sequence before any managed write; offer earlier/later controls to correct it, and refuse if it is not confirmed. Do not infer the agreed ordering from exporter key names or claim the JSON Hash guarantees sequence. Each frame has exactly `frame,rotated,trimmed,spriteSourceSize,sourceSize,duration`; key is a nonempty exporter name, never native ID. Require `rotated:false`, boolean trimmed, positive integer ms; closed integer rect `{x,y,w,h}` and size `{w,h}`. Check PNG dimensions and all overflow-safe bounds, equal frame/trim dimensions, one sourceSize, and `trimmed:false` only with full-canvas bounds. Reconstruct zero-filled canvas by copying atlas rect at trim offset. Assign new native IDs in the explicitly accepted sequence; infer no named regions. `meta` does not define pixels: reject `meta.scale` except `1`/`"1"`; if `meta.size` exists require match; never follow `meta.image`, use selected paired PNG. Ignore/report other `meta` keys. The approval also requires refusing a “file mismatch” but does not define which file identities must match. Do not resolve or read `meta.image` to disambiguate it; until that refusal condition is owner-clarified, preserve the note as an open interpretation rather than impose a basename comparison or weaken the refusal.
+**PNG + JSON Hash:** user selects exact image and one UTF-8 JSON object (<=1 MiB). Top-level keys are exactly `frames` (required) and `meta` (optional); reject duplicates before projection. Require nonempty `frames` object. JSON objects are unordered under [RFC 8259 §4](https://www.rfc-editor.org/rfc/rfc8259.html#section-4); parsers may differ in whether member order is visible, so it is not an interchange ordering guarantee. Show the parsed member sequence only as a proposed preview. Require the creator to explicitly accept one total sequence before any managed write; offer earlier/later controls to correct it, and refuse if it is not confirmed. Do not infer the agreed ordering from exporter key names or claim the JSON Hash guarantees sequence. Each frame has exactly `frame,rotated,trimmed,spriteSourceSize,sourceSize,duration`; key is a nonempty exporter name, never native ID. Require `rotated:false`, boolean trimmed, positive integer ms; closed integer rect `{x,y,w,h}` and size `{w,h}`. Check PNG dimensions and all overflow-safe bounds, equal frame/trim dimensions, one sourceSize, and `trimmed:false` only with full-canvas bounds. Reconstruct zero-filled canvas by copying atlas rect at trim offset. Assign new native IDs in the explicitly accepted sequence; infer no named regions. `meta` does not define pixels: reject `meta.scale` except `1`/`"1"`; if `meta.size` exists require match; never follow `meta.image`, use selected paired PNG. Ignore/report other `meta` keys. The approval also requires refusing a “file mismatch” but does not define its predicate. In particular, it does not say whether a `meta.image` value that differs from the selected PNG's basename is itself that mismatch, or how that case is reported or refused. Do not resolve the metadata value as a path or silently invent a filename comparison. The refusal remains normative; classify this case only after owner clarification, and do not enable Hash import while its file-pair condition cannot be applied unambiguously.
 
 Apply the [aggregate bounds](native-artwork-source.md#pixel-coordinates-alpha-bounds-and-payload) to both Hash import and export; enforce them before allocations. Ignore and report named slices, tags, pivots, layers, padding/grid intent, exporter keys and unknown extension data; external named slices are deferred. Reject malformed fields, unsupported encoding, rotation, bounds mismatch, mixed canvas, file mismatch or limit violation before writing, with file/field location. JSON Array and editable third-party project binaries are outside baseline.
 
@@ -31,7 +31,41 @@ Keep numbered slots for each explicitly authored tile cel, including blank/unuse
 
 ## Worked examples
 
-Roof: frame `rest` at 64x32 holds `roof-west` rect `[0,0,32,32]` and `roof-east` rect `[32,0,32,32]`; tiles sample both stable IDs. Layer/opacity changes regenerate both; deleting east makes consumer fail and never current. PNG exchange keeps composite only. Water: three frames `ripple-01`, `blank`, `ripple-02`, each with west/east region rects; blank frame has zero cels but remains explicit. Tile timelines independently allocate slots `1,2,3` west and `4,5,6` east and reference 200 ms cels phase zero. The [bounded compiler-to-player proof](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3642) maps first/blank/second/loop at ticks `0-11/12-23/24-35/36` for a 5 fps `.tan`. 70/130/250 ms survive as source/exchange data but cannot be silently rounded into that legacy target.
+Roof: frame `rest` at 64x32 holds `roof-west` rect `[0,0,32,32]` and `roof-east` rect `[32,0,32,32]`; tiles sample both stable IDs. Layer/opacity changes regenerate both; deleting east makes consumer fail and never current. PNG exchange keeps composite only. Water uses two visible layers (`water`, `ripples`) over three ordered frames (`ripple-01`, `blank`, `ripple-02`), each with west/east region rects. The blank frame has no cels but remains explicit; other frames carry the two layer cels. Tile timelines independently allocate slots `1,2,3` west and `4,5,6` east and reference 200 ms cels at phase zero. The [bounded compiler-to-player proof](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3642) maps first/blank/second/loop at ticks `0-11/12-23/24-35/36` for a 5 fps `.tan`. Source durations 70/130/250 ms remain exchange data and cannot be silently rounded into that legacy target.
+
+This excerpt shows the two-layer source and explicit blank middle frame; digest spellings are illustrative, not supplied payload fixtures.
+```yaml
+contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [64, 32]
+layers:
+  - {id: water, name: Water, visible: true, opacity: 255}
+  - {id: ripples, name: Ripples, visible: true, opacity: 128}
+regions:
+  - {id: west, name: West}
+  - {id: east, name: East}
+frames:
+  - id: ripple-01
+    name: Ripple 1
+    durationMs: 200
+    cels:
+      - {layer: water, png: .tkr-artwork-pixels/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png, offset: [0, 0]}
+      - {layer: ripples, png: .tkr-artwork-pixels/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png, offset: [0, 0]}
+    regions: [{region: west, rect: [0, 0, 32, 32]}, {region: east, rect: [32, 0, 32, 32]}]
+    recipe: null
+    overrides: []
+  - {id: blank, name: Blank, durationMs: 200, cels: [], regions: [{region: west, rect: [0, 0, 32, 32]}, {region: east, rect: [32, 0, 32, 32]}], recipe: null, overrides: []}
+  - id: ripple-02
+    name: Ripple 2
+    durationMs: 200
+    cels:
+      - {layer: water, png: .tkr-artwork-pixels/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.png, offset: [0, 0]}
+      - {layer: ripples, png: .tkr-artwork-pixels/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.png, offset: [0, 0]}
+    regions: [{region: west, rect: [0, 0, 32, 32]}, {region: east, rect: [32, 0, 32, 32]}]
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+```
 
 
 
@@ -44,6 +78,16 @@ External odd-grid: PNG selection `[39,5,32,32]` from margin 5, cell 32, gap 2; r
 
 
 Isometric: optional source regions `top/left/right` may select `[0,0,32,32]`, `[32,0,32,32]`, `[64,0,32,32]` on a 96x32 sheet. These are pixel crops, not projected geometry. Flat diamond may use current flat output; raised build refuses until #1846 establishes projection, draw order, collision, walk-behind in both layouts. Faces/anchors/geometry remain authored; raster exchange loses names/geometry.
+
+The three-face recipe may select those three source crops as ordered raster inputs. With output canvas `[96,32]`, explicit offsets `[0,0]`, `[32,0]`, `[64,0]` retain them side by side; this illustrates crop selection and recipe ordering only. It is not an iso projection, face placement rule, or raised-asset build contract. No approved coordinates for projecting those faces into a raised output are implied.
+```yaml
+recipe:
+  inputs:
+    - {sample: {file: art/faces.png, rect: [0, 0, 32, 32]}, offset: [0, 0]}
+    - {sample: {file: art/faces.png, rect: [32, 0, 32, 32]}, offset: [32, 0]}
+    - {sample: {file: art/faces.png, rect: [64, 0, 32, 32]}, offset: [64, 0]}
+```
+
 ### External JSON Hash example
 
 These parsed members are a preview only; the creator must confirm a sequence.
