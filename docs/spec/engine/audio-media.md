@@ -1096,6 +1096,8 @@ so waits and loops land on the same tick on every device. Technically:
      frame's coded number must be zero for either blocking strategy, because
      it counts the preceding frames or samples. A frame header uses sample-size
      code 3 only as a reserved value; code 7 means 32 bits per sample.
+     Metadata block type 127 is forbidden and MUST be rejected ([RFC 9639 §8.1](https://www.rfc-editor.org/rfc/rfc9639#section-8.1)).
+     STREAMINFO's 5-bit bits-per-sample-minus-one field MUST encode 4–32 bits per sample (values 3–31); reject 1–3-bit depths ([RFC 9639 §8.2](https://www.rfc-editor.org/rfc/rfc9639#section-8.2)).
      Block-size codes 6 and 7 store the uncommon size minus one; reject code 7
      with stored value 65535. If STREAMINFO reports a known total sample count,
      it cannot be smaller than the first frame's block size. The first frame's
