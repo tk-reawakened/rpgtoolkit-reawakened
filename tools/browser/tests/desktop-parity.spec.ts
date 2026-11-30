@@ -5,9 +5,11 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { deriveGameId, derivePackageIdentity, writeDistributionPackage } from "@tk-reawakened/core";
+import { decodeExpectedHostPcm, HOST_AUDIO_FORMATS, makeHostAudioPackage } from "./host-audio-package.ts";
+import { advanceHostAudioSession, installHostAudioProbe, readHostAudioProbe, type HostAudioProbe, type LiveHostAudioResult } from "./host-audio-probe.ts";
+import { runMatchingHeadlessPackage } from "./host-audio-headless.ts";
 import { electronBinary } from "../../desktop/electron-binary.mjs";
-import { HOST_AUDIO_FORMATS, makeHostAudioPackage } from "./host-audio-package.ts";
-import { prepareGameSetup } from "@tk-reawakened/editor-model";
 
 /**
  * Entry 9.10's two acceptance limbs that need a real host:
@@ -187,7 +189,112 @@ test("a cold start with nothing configured lists the installed games and opens t
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
-test("make-package Electron player accepts all host-decoded board music formats", async () => {
+function electronOutputMatchesNamedVoice(probe: HostAudioProbe, asset: string): boolean {
+  const prepared = probe.prepared.find((entry) => entry.asset === asset);
+  if (prepared === undefined || prepared.channels < 1 || probe.hostPlayTimeSeconds === null) return false;
+  const play = probe.plays.find((entry) => entry.voice === prepared.voice);
+  const period = prepared.samples.length / prepared.channels;
+  const firstBlock = probe.outputBlocks[0];
+  if (play === undefined || !Number.isInteger(period) || period < 512 || firstBlock === undefined || probe.outputSamples.length < period * 2) return false;
+
+  const sampleFrames = new Int32Array(probe.outputSamples.length);
+  const previousByPhase = new Float32Array(period);
+  const seenPhase = new Uint8Array(period);
+  const initialFrame = Math.floor(play.positionTicks * probe.sampleRateHz / 60) % period;
+  const startTime = firstBlock.inputTimeSeconds;
+  let priorBlock: HostAudioProbe["outputBlocks"][number] | null = null;
+  let priorElapsed = 0;
+  let capturedFrames = 0;
+  let lastElapsed = 0;
+
+  for (let index = 0; index < probe.outputBlocks.length; index += 1) {
+    const block = probe.outputBlocks[index];
+    if (block === undefined) continue;
+    let elapsed = Math.max(0, Math.round((block.inputTimeSeconds - startTime) * probe.sampleRateHz));
+    if (priorBlock !== null) {
+      const sequential = priorElapsed + block.firstSample - priorBlock.firstSample;
+      elapsed = Math.max(elapsed, sequential);
+    }
+    const next = probe.outputBlocks[index + 1];
+    const end = Math.min(probe.outputSamples.length, next?.firstSample ?? probe.outputSamples.length);
+    for (let sampleIndex = block.firstSample; sampleIndex < end; sampleIndex += 1) {
+      const frame = elapsed + sampleIndex - block.firstSample;
+      sampleFrames[sampleIndex] = frame;
+      if (frame >= probe.sampleRateHz / 2) {
+        capturedFrames += 1;
+        lastElapsed = Math.max(lastElapsed, frame);
+      }
+    }
+    priorBlock = block;
+    priorElapsed = elapsed;
+  }
+  if (capturedFrames < period * 2 || lastElapsed < period * 2) {
+    console.error("Electron timestamp coverage failed", { capturedFrames, period, lastElapsed, blocks: probe.outputBlocks.length });
+    return false;
+  }
+
+  let bestOffset = -1;
+  let bestRms = Number.POSITIVE_INFINITY;
+  let bestGain = 0;
+  for (let offset = 0; offset <= 512; offset += 1) {
+    let dot = 0;
+    let energy = 0;
+    let count = 0;
+    for (let sampleIndex = 0; sampleIndex < probe.outputSamples.length; sampleIndex += 8) {
+      const elapsed = sampleFrames[sampleIndex] ?? -1;
+      if (elapsed < probe.sampleRateHz / 2) continue;
+      const phase = (initialFrame + offset + elapsed) % period;
+      const expected = prepared.samples[phase * prepared.channels] ?? 0;
+      dot += expected * (probe.outputSamples[sampleIndex] ?? 0);
+      energy += expected * expected;
+      count += 1;
+    }
+    if (energy < 0.01 || count === 0) continue;
+    const gain = dot / energy;
+    if (gain <= 0) continue;
+    let squaredError = 0;
+    for (let sampleIndex = 0; sampleIndex < probe.outputSamples.length; sampleIndex += 8) {
+      const elapsed = sampleFrames[sampleIndex] ?? -1;
+      if (elapsed < probe.sampleRateHz / 2) continue;
+      const phase = (initialFrame + offset + elapsed) % period;
+      const expected = (prepared.samples[phase * prepared.channels] ?? 0) * gain;
+      const actual = probe.outputSamples[sampleIndex] ?? 0;
+      squaredError += (actual - expected) ** 2;
+    }
+    const rms = Math.sqrt(squaredError / count);
+    if (rms < bestRms) {
+      bestOffset = offset;
+      bestRms = rms;
+      bestGain = gain;
+    }
+  }
+  if (bestOffset < 0 || bestRms > 0.001 || bestGain <= 0) {
+    console.error("Electron timestamp PCM match failed", { bestOffset, bestRms, bestGain, capturedFrames, lastElapsed, period });
+    return false;
+  }
+
+  let maximumSampleError = 0;
+  let maximumRepeatError = 0;
+  for (let sampleIndex = 0; sampleIndex < probe.outputSamples.length; sampleIndex += 1) {
+    const elapsed = sampleFrames[sampleIndex] ?? -1;
+    if (elapsed < probe.sampleRateHz / 2) continue;
+    const phase = (initialFrame + bestOffset + elapsed) % period;
+    const actual = probe.outputSamples[sampleIndex] ?? 0;
+    const expected = (prepared.samples[phase * prepared.channels] ?? 0) * bestGain;
+    maximumSampleError = Math.max(maximumSampleError, Math.abs(actual - expected));
+    if (seenPhase[phase] === 0) {
+      seenPhase[phase] = 1;
+      previousByPhase[phase] = actual;
+    } else {
+      maximumRepeatError = Math.max(maximumRepeatError, Math.abs(actual - (previousByPhase[phase] ?? 0)));
+    }
+  }
+  const matches = maximumSampleError <= 0.001 && maximumRepeatError <= 0.00001;
+  if (!matches) console.error("Electron timestamp PCM errors", { maximumSampleError, maximumRepeatError, bestOffset, bestGain });
+  return matches;
+}
+
+test("make-package Electron player renders named host music through its real worklet loop", async () => {
   test.setTimeout(360_000);
   for (const format of HOST_AUDIO_FORMATS) {
     const fixture = makeHostAudioPackage(format);
@@ -196,16 +303,91 @@ test("make-package Electron player accepts all host-decoded board music formats"
       const player = await launchPlayer("packages/runner-desktop/app/player.html", dataDir, fixture.packagePath);
       try {
         const window = await player.firstWindow();
-        await window.waitForFunction(() => (window.__live?.tick ?? 0) > 30, undefined, { timeout: 60_000 });
-        for (const tick of [30, 60]) {
-          await window.waitForFunction((point) => (window.__live?.tick ?? 0) >= point, tick, { timeout: 60_000 });
-          await window.keyboard.press("Enter");
+        await installHostAudioProbe(window);
+        await window.reload();
+        const live = await advanceHostAudioSession(window, 95);
+        expect(live.tick, format).toBe(95);
+        expect(live.board, format).toBe("boards/start.brd");
+        const headless = runMatchingHeadlessPackage({
+          name: fixture.name,
+          packageBytes: fixture.packageBytes,
+          viewSize: live.viewSize,
+          hostFeatures: live.hostFeatures,
+          displayGeometry: live.displayGeometry,
+        }, root, 95);
+        expect(live.gameId, `${format} package identity`).toBe(headless.gameId);
+        expect(live.checkpoints, `${format} same-package headless state-hash checkpoints`).toEqual(headless.checkpoints);
+        const asset = `media/${format}`;
+        const playCue = headless.audioCues.find((cue) => cue.kind === "media.play" && cue.asset === asset);
+        expect(playCue, `${format} headless play cue`).toBeDefined();
+        expect(playCue?.loop, format).toBe(true);
+        expect(playCue?.positionTicks, format).toBe(0);
+        await window.waitForFunction((key) => window.__hostAudioProbe?.prepared.some((entry) => entry.asset === key) === true, asset, { polling: 100, timeout: 30_000 });
+        await window.waitForFunction((key) => {
+          const session = (window as unknown as { __session?: { audioState(): { readonly open: readonly { readonly asset: string }[] } } }).__session;
+          return session?.audioState().open.some((voice) => voice.asset === key) === true;
+        }, asset, { polling: 100, timeout: 30_000 });
+        const audio = await window.evaluate(() => (window as unknown as { __session: { audioState(): LiveHostAudioResult["audio"] } }).__session.audioState());
+        const liveVoice = audio.open.find((voice) => voice.asset === asset);
+        expect(liveVoice, `${format} live named voice`).toBeDefined();
+        const scheduled = audio.scheduled.find((entry) => entry.voice === liveVoice?.id);
+        const expectedPositionTicks = (live.tick - (playCue?.tick ?? live.tick) + (playCue?.positionTicks ?? 0)) % 30;
+        expect(scheduled, `${format} exact scheduled trim position and loop length`).toMatchObject({
+          track: playCue?.track,
+          positionTicks: expectedPositionTicks,
+          loop: true,
+          lengthTicks: 30,
+        });
+        const probe = await readHostAudioProbe(window);
+        expect(probe.audioCues, `${format} same-package headless audio cue stream`).toEqual(headless.audioCues);
+        const prepared = probe.prepared.find((entry) => entry.asset === asset);
+        expect(prepared, `${format} named voice has prepared PCM`).toBeDefined();
+        if (prepared === undefined) throw new Error(`${asset} was not prepared`);
+        expect(prepared.lengthTicks, format).toBe(30);
+        expect(prepared.outputRateHz, format).toBe(probe.sampleRateHz);
+        const expected = await decodeExpectedHostPcm(window, fixture.assetBytes);
+        expect(probe.sampleRateHz, format).toBe(expected.rate);
+        expect(prepared.channels, format).toBe(expected.channels);
+        expect(prepared.samples.length, format).toBe(expected.samples.length);
+        let trimAndTickError = 0;
+        for (let index = 0; index < expected.samples.length; index += 1) {
+          trimAndTickError = Math.max(trimAndTickError, Math.abs((prepared.samples[index] ?? 0) - (expected.samples[index] ?? 0)));
         }
-        await window.waitForFunction(() => window.__live?.board !== null || window.__live?.error !== undefined, undefined, { timeout: 60_000 });
-        const live = await window.evaluate(() => window.__live);
-        expect(live?.error ?? null, format).toBeNull();
-        expect(live?.board, format).not.toBeNull();
-        expect(live?.diagnostics ?? [], format).toEqual([]);
+        expect(trimAndTickError, `${format} post-trim PCM matches independently decoded tick-length reference`).toBe(0);
+        const targetFrames = Math.min(144_000, (prepared.samples.length / prepared.channels) * 3);
+        await window.waitForFunction((frames) => {
+          const probe = window.__hostAudioProbe as (typeof window.__hostAudioProbe & { outputCursor?: number });
+          return (probe?.outputCursor ?? 0) >= frames;
+        }, targetFrames, { polling: 100, timeout: 15_000 });
+        const outputProbe = await readHostAudioProbe(window);
+        const matches = electronOutputMatchesNamedVoice(outputProbe, asset);
+        if (!matches) {
+          console.error("Electron audio voices", JSON.stringify({
+            open: audio.open,
+            scheduled: audio.scheduled,
+            plays: outputProbe.plays,
+            audioCues: outputProbe.audioCues,
+            sampleRateHz: outputProbe.sampleRateHz,
+            hostPlayTimeSeconds: outputProbe.hostPlayTimeSeconds,
+            outputCount: outputProbe.outputSamples.length,
+            outputBlocks: outputProbe.outputBlocks.length,
+            outputHead: outputProbe.outputSamples.slice(0, 12),
+            prepared: outputProbe.prepared.map(({ asset: key, voice, lengthTicks, channels, samples }) => ({ asset: key, voice, lengthTicks, channels, sampleCount: samples.length })),
+          }));
+        }
+        expect(matches, `${format} prepared PCM reaches the worklet and loops at the exact named-voice period`).toBe(true);
+        if (format === HOST_AUDIO_FORMATS[0]) {
+          const silence = { ...outputProbe, outputSamples: new Array<number>(outputProbe.outputSamples.length).fill(0) };
+          expect(electronOutputMatchesNamedVoice(silence, asset), "silence cannot satisfy the named-voice output proof").toBe(false);
+          const shiftedSamples = new Array<number>(prepared.samples.length).fill(0);
+          const shift = Math.floor(probe.sampleRateHz * 6 / 60) * prepared.channels;
+          for (let index = 0; index < shiftedSamples.length - shift; index += 1) shiftedSamples[index] = prepared.samples[index + shift] ?? 0;
+          const wronglyTrimmed = {
+            ...outputProbe,
+            prepared: outputProbe.prepared.map((entry) => entry.asset === asset ? { ...entry, samples: shiftedSamples } : entry),
+          };
+          expect(electronOutputMatchesNamedVoice(wronglyTrimmed, asset), "six ticks of incorrect leading trim cannot satisfy the output proof").toBe(false);
+        }
       } finally {
         await player.close();
       }
