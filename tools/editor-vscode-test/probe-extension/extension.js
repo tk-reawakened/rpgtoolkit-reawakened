@@ -58,8 +58,14 @@ function activate(context) {
     lastRunHandle?.stop();
   }));
   context.subscriptions.push(vscode.commands.registerCommand("tkr.editorWebProof.openProjectFile", async () => {
-    const path = await vscode.window.showInputBox({ prompt: "Workspace-relative proof file path" });
-    if (path === undefined) return;
+    // Keep the prompt open when focus moves: an open scene webview refreshing in the background can take focus, and a
+    // prompt that closed on focus loss returned no path, so the command opened nothing and the proof waited for a tab
+    // that never came (#3685, #3400).
+    const path = await vscode.window.showInputBox({ prompt: "Workspace-relative proof file path", ignoreFocusOut: true });
+    if (path === undefined) {
+      console.error("[vscode-web-proof-probe] the proof file path prompt was dismissed; nothing was opened");
+      return;
+    }
     const workspace = vscode.workspace.workspaceFolders?.[0];
     if (workspace === undefined) throw new Error("The proof workspace is not open");
     // A leading slash names an absolute path in the same filesystem, so a proof can open a file in a second workspace

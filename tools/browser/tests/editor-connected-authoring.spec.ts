@@ -22,7 +22,12 @@ type PickerInput = { readonly path: string; readonly bytes: readonly number[] };
 
 async function installFolderPicker(page: Page, files: readonly PickerInput[]): Promise<void> {
   const folderName = `TkrConnected-${randomUUID()}`;
+  // One entry per path, the later one winning, so no file is ever written with an earlier fixture's bytes first.
+  const unique = [...new Map(files.map((file) => [file.path, file])).values()];
   await page.addInitScript(async ({ files: inputs, folderName: name }: { readonly files: readonly PickerInput[]; readonly folderName: string }) => {
+    // Init scripts also run in every frame. A game run's player is a same-origin iframe, so without this guard each run
+    // rewrote every fixture file, briefly showing an older start.prg to the editor and reverting saved edits (#3686).
+    if (window.top !== window) return;
     const root = await navigator.storage.getDirectory().then((storage) => storage.getDirectoryHandle(name, { create: true }));
     for (const input of inputs) {
       const parts = input.path.split("/");
@@ -36,7 +41,7 @@ async function installFolderPicker(page: Page, files: readonly PickerInput[]): P
     Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => root });
     Reflect.set(window, "__tkrPickerReady", true);
     (window as ProofWindow).__tkrTestFolder = root;
-  }, { files, folderName });
+  }, { files: unique, folderName });
 }
 
 test.use({ actionTimeout: 10_000 });
