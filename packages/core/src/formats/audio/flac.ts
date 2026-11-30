@@ -1,6 +1,10 @@
 import type { AssetDecoder } from "../registry/decoder.ts";
 import type { Result } from "../result.ts";
-import { AUDIO_COMPRESSED_SECTION, AUDIO_FLAC_ID, type AudioInfo, audioError } from "./model.ts";
+import { AUDIO_COMPRESSED_SECTION, AUDIO_FLAC_ID, type AudioInfo, audioError as commonAudioError } from "./model.ts";
+
+function audioError<T>(offset: number, message: string): Result<T> {
+  return commonAudioError<T>(offset, message, AUDIO_COMPRESSED_SECTION);
+}
 
 function ascii(bytes: Uint8Array, at: number, text: string): boolean { for (let i = 0; i < text.length; i += 1) if (bytes[at + i] !== text.charCodeAt(i)) return false; return true; }
 export function detectFlac(header: Uint8Array): boolean { return ascii(header, 0, "fLaC"); }

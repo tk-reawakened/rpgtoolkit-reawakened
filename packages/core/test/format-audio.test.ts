@@ -548,7 +548,7 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
     setOggPageGranule(badHeaderGranule, pageIndex, 1n);
     assertTyped(failure(codec === "opus" ? decodeOpus(badHeaderGranule) : decodeVorbis(badHeaderGranule)));
   }
-  // Short=512, long=4096; packet spans are 0, 1152, then 2048 samples.
+  // Short=512, long=4096; transitions span 1152, repeated long blocks span 2048.
   const vorbisHead = Array.from(validVorbis.subarray(28, 58));
   const longBlockHead = vorbisHead.slice();
   longBlockHead[28] = 0xc9;
@@ -566,11 +566,11 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   assertTyped(failure(decodeVorbis(longBlockVorbis(4096n))));
   const longBlockVorbisWithIntermediatePage = (intermediateGranule: bigint, finalGranule: bigint): Uint8Array => Uint8Array.from([
     ...longBlockPrefix,
-    ...oggPage(0, intermediateGranule, 9, 4, [2]),
+    ...oggPage(0, intermediateGranule, 9, 4, [0]),
     ...oggPage(4, finalGranule, 9, 5, [2]),
   ]);
-  assertTyped(failure(decodeVorbis(longBlockVorbisWithIntermediatePage(3199n, 5248n))));
-  equal(unwrap(decodeVorbis(longBlockVorbisWithIntermediatePage(3200n, 5248n))).lengthTicks, 7);
+  assertTyped(failure(decodeVorbis(longBlockVorbisWithIntermediatePage(2303n, 3456n))));
+  equal(unwrap(decodeVorbis(longBlockVorbisWithIntermediatePage(2304n, 3456n))).lengthTicks, 4);
   const shortBlockPrefix = [
     ...oggPage(2, 0n, 9, 0, vorbisHead),
     ...oggPage(0, 0n, 9, 1, [3, ...text("vorbis"), ...le32(0), ...le32(0), 1]),
@@ -686,13 +686,17 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   const invalidFlacRate = flac(44100, 1, 100, true, 16, 0, { sampleRateCode: 12, explicitRate: 0 });
   assertTyped(failure(decodeFlac(invalidFlacRate)));
   const streamInfoTooSmallForFirstBlock = flac(44100, 1, 100, true, 16, 0, { blockSize: 256 });
-  assertTyped(failure(decodeFlac(streamInfoTooSmallForFirstBlock)));
+  streamInfoTooSmallForFirstBlock[10] = 1;
+  streamInfoTooSmallForFirstBlock[11] = 0;
+  const streamInfoTooSmallForFirstBlockError = failure(decodeFlac(streamInfoTooSmallForFirstBlock));
+  equal(streamInfoTooSmallForFirstBlockError.message, "FLAC first frame exceeds STREAMINFO total sample count");
+  equal(streamInfoTooSmallForFirstBlockError.section, AUDIO_COMPRESSED_SECTION);
   const firstFrameExceedsStreamInfoMaximum = flac(44100, 1, 256, true, 16, 0, { blockSize: 256 });
   firstFrameExceedsStreamInfoMaximum[8] = 0;
   firstFrameExceedsStreamInfoMaximum[9] = 128;
   firstFrameExceedsStreamInfoMaximum[10] = 0;
   firstFrameExceedsStreamInfoMaximum[11] = 128;
-  assertTyped(failure(decodeFlac(firstFrameExceedsStreamInfoMaximum)));
+  equal(failure(decodeFlac(firstFrameExceedsStreamInfoMaximum)).message, "FLAC first frame exceeds STREAMINFO maximum block size");
   const explicitFlacRateMismatch = flac(44100, 1, 100, true, 16, 0, { sampleRateCode: 12, explicitRate: 48 });
   assertTyped(failure(decodeFlac(explicitFlacRateMismatch)));
   const explicitMatchingFlacRate = flac(44100, 1, 100, true, 16, 0, { sampleRateCode: 13, explicitRate: 44100 });
@@ -775,7 +779,9 @@ test("MP3 frame counts and optional LAME/FFmpeg encoder delay and padding use ex
   const validId3v24TaggedMp3 = Uint8Array.from([...id3v24Header, ...id3v24Footer, ...mp3(1)]);
   equal(unwrap(decodeMp3(validId3v24TaggedMp3)).lengthTicks, 2);
   const missingId3v24Footer = Uint8Array.from([...id3v24Header, ...new Array<number>(10).fill(0), ...mp3(1)]);
-  assertTyped(failure(decodeMp3(missingId3v24Footer)));
+  const missingId3v24FooterError = failure(decodeMp3(missingId3v24Footer));
+  assertTyped(missingId3v24FooterError);
+  equal(missingId3v24FooterError.section, AUDIO_COMPRESSED_SECTION);
   const mismatchedId3v24Footer = validId3v24TaggedMp3.slice();
   mismatchedId3v24Footer[15] = 0;
   assertTyped(failure(decodeMp3(mismatchedId3v24Footer)));

@@ -71,9 +71,9 @@ export type AudioInfo = {
 /** Compile-time proof that `AudioInfo` is plain data (G1, AD-7). */
 export type AudioInfoIsPlainData = AssertPlainData<AudioInfo>;
 
-/** Where a decoder failed: a byte offset and a message; the section is the decoder's own. */
-export function audioError<T>(offset: number, message: string): Result<T> {
-  return err({ offset, section: AUDIO_SECTION, message });
+/** Creates a decoder error at its specification section; defaults to WAV/MIDI rules. */
+export function audioError<T>(offset: number, message: string, section: string = AUDIO_SECTION): Result<T> {
+  return err({ offset, section, message });
 }
 
 /**

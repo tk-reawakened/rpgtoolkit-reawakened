@@ -1,6 +1,10 @@
 import type { AssetDecoder } from "../registry/decoder.ts";
 import type { Result } from "../result.ts";
-import { AUDIO_COMPRESSED_SECTION, AUDIO_MP3_ID, type AudioInfo, audioError } from "./model.ts";
+import { AUDIO_COMPRESSED_SECTION, AUDIO_MP3_ID, type AudioInfo, audioError as commonAudioError } from "./model.ts";
+
+function audioError<T>(offset: number, message: string): Result<T> {
+  return commonAudioError<T>(offset, message, AUDIO_COMPRESSED_SECTION);
+}
 
 const BITRATES: Record<number, readonly number[]> = { 1: [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320], 2: [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160], 25: [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160] };
 const RATES: Record<number, readonly number[]> = { 1: [44100,48000,32000], 2: [22050,24000,16000], 25: [11025,12000,8000] };
