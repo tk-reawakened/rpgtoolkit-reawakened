@@ -27,7 +27,7 @@ import { installMobileWasmProvenance, runAndroidAudioCapture } from "./native-au
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
-const appId = "com.tkreawakened.player";
+const { appId, appName } = JSON.parse(readFileSync(join(root, "packages", "runner-mobile", "capacitor.config.json"), "utf8"));
 const activity = `${appId}/.MainActivity`;
 const apk = process.env.MOBILE_PROOF_APK === undefined
   ? join(root, "packages", "runner-mobile", "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk")
@@ -548,6 +548,7 @@ async function main() {
           runAdb,
           page,
           playerAppId: appId,
+          playerAppLabel: appName,
           captureApk: captureApkPath,
           enterBoard,
           evidenceFile: join(output, "media-projection-consent-hierarchy.xml"),
@@ -581,6 +582,11 @@ async function main() {
         if (relevant.plays.some((play) => play.playedAtEpochMs >= captureStart && play.playedAtEpochMs <= mutedEnd
           && (play.processorId !== cue.processorId || play.voice !== cue.voice))) {
           throw new Error(`another MIDI voice overlapped the isolated SF3 cue and muted-control windows: ${JSON.stringify(relevant.plays)}`);
+        }
+        if (relevant.controls.some((control) => control.kind === "resume"
+          && control.atEpochMs >= captureStart && control.atEpochMs <= mutedEnd
+          && (control.processorId !== cue.processorId || control.voice !== cue.voice))) {
+          throw new Error(`another MIDI voice resumed during the SF3 capture or muted-control window: ${JSON.stringify(relevant.controls)}`);
         }
         const active = new Set();
         const beforeWindow = [

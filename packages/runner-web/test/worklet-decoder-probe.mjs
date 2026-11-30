@@ -404,23 +404,35 @@ export async function probeProductionAudioSink({ workletUrl, sf3Url, sf2Url, mid
     await context.close();
   }
 }
-/** Prove the production PCM sink can render an ordinary SF2 MIDI voice while the page's decoder remains pending. */
+/** Prove the page decoder stays pending while the rendering worklet decoder rejects and SF2 still produces PCM. */
 export async function probeSf2WhileDecoderPending(workletUrl) {
   const bankBytes = new Uint8Array(await (await fetch("/packages/synth/test/fixtures/test-minimal.sf2")).arrayBuffer());
+  const sf3Bytes = new Uint8Array(await (await fetch("/packages/synth/test/fixtures/test-minimal.sf3")).arrayBuffer());
   const midi = new Uint8Array(await (await fetch("/packages/core/test/fixtures/audio/files/midi0-480-default-tempo.mid")).arrayBuffer());
   const context = new AudioContext();
   const pendingVoices = new Map();
+  let resolveDecoderFailure;
   const sink = new PcmSink({
     outputRateHz: context.sampleRate,
     readAsset: () => midi,
-    readBank: (bank) => bank.id === "sf2" ? bankBytes : null,
+    readBank: (bank) => bank.id === "sf2" ? bankBytes : bank.id === "sf3" ? sf3Bytes : null,
     onEvent: (event) => {
+      if (event.kind === "error" && event.voice === null && event.code === "audio.decoder-unavailable") {
+        resolveDecoderFailure?.(event);
+      }
       const resolve = event.voice === null ? undefined : pendingVoices.get(event.voice);
       if (resolve !== undefined && (event.kind === "ready" || event.kind === "error")) {
         pendingVoices.delete(event.voice);
         resolve(event);
       }
     },
+  });
+  const waitForReady = (voice) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`SF2 voice ${voice} did not become ready`)), 10_000);
+    pendingVoices.set(voice, (event) => {
+      clearTimeout(timer);
+      resolve(event);
+    });
   });
   try {
     if (typeof context.setSinkId !== "function") {
@@ -429,33 +441,58 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
     await context.setSinkId({ type: "none" });
     await context.resume();
     const graph = await connectSinkToGraph(context, sink, { workletUrl });
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 2048;
-    graph.node.connect(analyser);
-    analyser.connect(context.destination);
-    const result = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("SF2 voice did not become ready while decoder remained pending")), 10_000);
-      pendingVoices.set(1, (event) => {
-        clearTimeout(timer);
-        resolve(event);
-      });
-    });
+    const meter = new AudioWorkletNode(context, "decoder-probe-meter");
+    graph.node.connect(meter);
+    meter.connect(context.destination);
+    const control = new AudioWorkletNode(context, "decoder-probe-control");
+    control.connect(context.destination);
+    const pending = waitMessage(control.port, "pending");
+    control.port.postMessage({ kind: "pending" });
+    await pending;
+
+    const initialReady = waitForReady(1);
     graph.send({ kind: "setBank", bankKind: "soundfont", bank: { source: "bundled", id: "sf2", sha256: null } });
     graph.send({ kind: "load", voice: 1, track: "music", asset: "media/test.mid", data: midi });
-    const ready = await result;
-    if (ready.kind !== "ready") throw new Error(`SF2 voice failed to load: ${JSON.stringify(ready)}`);
+    const initial = await initialReady;
+    if (initial.kind !== "ready") throw new Error(`SF2 voice failed before decoder rejection: ${JSON.stringify(initial)}`);
     graph.send({ kind: "play", voice: 1, cue: 1, loop: true, volume: 100, positionTicks: 0 });
-    const samples = new Float32Array(analyser.fftSize);
-    let peak = 0;
-    for (let attempt = 0; attempt < 20 && peak <= 0.0001; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      analyser.getFloatTimeDomainData(samples);
-      peak = 0;
-      for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
-    }
+    const beforeFailureEnergy = await measure(meter, 24_000);
     graph.send({ kind: "stop", voice: 1 });
+
+    const decoderFailure = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("rendering worklet decoder rejection was not observed")), 5000);
+      resolveDecoderFailure = (event) => {
+        clearTimeout(timer);
+        resolve(event);
+      };
+    });
+    graph.send({ kind: "setBank", bankKind: "soundfont", bank: { source: "bundled", id: "sf3", sha256: null } });
+    control.port.postMessage({ kind: "reject" });
+    const rejected = await decoderFailure;
+    if (!rejected.detail.includes("worklet-decoder-probe-failure")) {
+      throw new Error(`rendering worklet decoder rejected unexpectedly: ${JSON.stringify(rejected)}`);
+    }
+
+    const afterReady = waitForReady(2);
+    graph.send({ kind: "setBank", bankKind: "soundfont", bank: { source: "bundled", id: "sf2", sha256: null } });
+    graph.send({ kind: "load", voice: 2, track: "music", asset: "media/test.mid", data: midi });
+    const ready = await afterReady;
+    if (ready.kind !== "ready") throw new Error(`SF2 voice failed after decoder rejection: ${JSON.stringify(ready)}`);
+    graph.send({ kind: "play", voice: 2, cue: 2, loop: true, volume: 100, positionTicks: 0 });
+    const energy = await measure(meter, 24_000);
+    graph.send({ kind: "stop", voice: 2 });
+    control.disconnect();
+    meter.disconnect();
     graph.disconnect();
-    return { ready: ready.kind, peak, bankBytes: bankBytes.byteLength, midiBytes: midi.byteLength, outputSink: "none" };
+    return {
+      ready: ready.kind,
+      beforeFailureEnergy,
+      energy,
+      bankBytes: bankBytes.byteLength,
+      midiBytes: midi.byteLength,
+      outputSink: "none",
+      workletDecoderFailure: { code: rejected.code, detail: rejected.detail },
+    };
   } finally {
     await context.close();
   }

@@ -345,7 +345,7 @@ export async function installMobileWasmProvenance(page, {
         const matchingMidi = midiLoads.filter((load) => load.asset === expectedMidiAsset
           && load.sha256 === expectedMidiSha256 && Number.isSafeInteger(load.readyOrder));
         const playableCue = matchingMidi.flatMap((load) => audioMessages.plays
-          .filter((play) => play.voice === load.voice && play.order > load.readyOrder
+          .filter((play) => play.processorId === load.processorId && play.voice === load.voice && play.order > load.readyOrder
             && load.activeBankAtReady?.processorId === load.processorId
             && load.activeBankAtReady?.bankSha === expectedBankSha256
             && load.activeBankAtReady.bytesSha256 === expectedBankSha256
@@ -439,28 +439,34 @@ function captureReport(runAdb) {
   }
 }
 
-export function selectMediaProjectionControl(xml) {
-  const nodes = xml.match(/<node\b[^>]*\/>/g) ?? [];
+export function selectMediaProjectionControl(xml, playerAppLabel) {
+  const nodes = xml.match(/<node\b[^>]*>/g) ?? [];
   const controls = [];
   for (const node of nodes) {
+    if (node.match(/\bpackage="([^"]*)"/)?.[1] !== "com.android.systemui") continue;
     const text = node.match(/\btext="([^"]*)"/)?.[1] ?? "";
     const description = node.match(/\bcontent-desc="([^"]*)"/)?.[1] ?? "";
     const label = text || description;
-    if (!/^(Next|Start now|Start recording|Start)$/i.test(label)) continue;
+    const isNext = /^Next$/i.test(label);
+    const isStart = /^(Start now|Start recording|Start)$/i.test(label);
+    const isPlayerTask = node.includes('clickable="true"') && label === playerAppLabel;
+    if (!isNext && !isStart && !isPlayerTask) continue;
     const bounds = node.match(/\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-    if (bounds === null) throw new Error(`MediaProjection consent control has no bounds: ${node}`);
+    if (bounds === null) throw new Error(`MediaProjection control "${label}" has no bounds`);
     controls.push({
       x: Math.floor((Number(bounds[1]) + Number(bounds[3])) / 2),
       y: Math.floor((Number(bounds[2]) + Number(bounds[4])) / 2),
       label,
+      action: isNext ? "next" : isPlayerTask ? "select-task" : "start",
     });
   }
-  return controls.find((control) => /^Next$/i.test(control.label))
-    ?? controls.find((control) => /^(Start now|Start recording|Start)$/i.test(control.label))
+  return controls.find((control) => control.action === "next")
+    ?? controls.find((control) => control.action === "select-task")
+    ?? controls.find((control) => control.action === "start")
     ?? null;
 }
 
-async function approveMediaProjection({ adb, runAdb, evidenceFile, timeoutMs = 30_000 }) {
+export async function approveMediaProjection({ adb, runAdb, playerAppLabel, evidenceFile, timeoutMs = 30_000 }) {
   const deadline = Date.now() + timeoutMs;
   let lastXml = "";
   let lastTappedNext = "";
@@ -471,8 +477,8 @@ async function approveMediaProjection({ adb, runAdb, evidenceFile, timeoutMs = 3
       const result = runAdb("shell", "cat", "/sdcard/tkr-audio-consent.xml");
       if (result.status === 0) {
         lastXml = result.stdout;
-        const control = selectMediaProjectionControl(lastXml);
-        if (control !== null && /^Next$/i.test(control.label)) {
+        const control = selectMediaProjectionControl(lastXml, playerAppLabel);
+        if (control?.action === "next") {
           const fingerprint = `${control.label}:${control.x}:${control.y}:${lastXml}`;
           if (fingerprint !== lastTappedNext) {
             adb("shell", "input", "tap", String(control.x), String(control.y));
@@ -480,6 +486,7 @@ async function approveMediaProjection({ adb, runAdb, evidenceFile, timeoutMs = 3
           }
         } else if (control !== null) {
           adb("shell", "input", "tap", String(control.x), String(control.y));
+          await waitForCaptureReport(runAdb, (report) => report.status === "recording", "acknowledging MediaProjection capture start", timeoutMs);
           return control.label;
         }
       }
@@ -487,7 +494,7 @@ async function approveMediaProjection({ adb, runAdb, evidenceFile, timeoutMs = 3
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   if (evidenceFile !== undefined) writeFileSync(evidenceFile, lastXml);
-  throw new Error(`Android MediaProjection consent was not approved; system UI exposed no progressing Next/Start control: ${lastXml}`);
+  throw new Error(`Android MediaProjection consent was not approved; SystemUI exposed no progressing Next/player-task/Start control: ${lastXml}`);
 }
 
 async function waitForCaptureReport(runAdb, predicate, description, timeoutMs = 30_000) {
@@ -512,13 +519,12 @@ async function markAudioCaptureWindow(runAdb, description) {
     && report.windowGeneration > previous.windowGeneration && report.samples === 0, `starting ${description}`);
 }
 
-export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, captureApk, enterBoard, evidenceFile }) {
+export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, playerAppLabel, captureApk, enterBoard, evidenceFile }) {
   adb("install", "-r", captureApk);
   adb("shell", "pm", "clear", captureAppId);
   adb("shell", "pm", "grant", captureAppId, "android.permission.RECORD_AUDIO");
   adb("shell", "am", "start", "-n", `${captureAppId}/.CaptureActivity`);
-  const consentAction = await approveMediaProjection({ adb, runAdb, evidenceFile });
-  await waitForCaptureReport(runAdb, (report) => report.status === "recording", "starting UID-scoped Android audio capture");
+  const consentAction = await approveMediaProjection({ adb, runAdb, playerAppLabel, evidenceFile });
   await page.waitForFunction(() => document.visibilityState === "visible", null, { timeout: 10_000 });
   const before = await page.evaluate(() => ({ timeOrigin: performance.timeOrigin, tick: window.__mobile?.tick ?? -1, board: window.__mobile?.board ?? null }));
   const board = await enterBoard(page);
