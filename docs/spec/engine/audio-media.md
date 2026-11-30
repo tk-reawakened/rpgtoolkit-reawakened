@@ -1071,19 +1071,21 @@ so waits and loops land on the same tick on every device. Technically:
      channels at byte 11, rate at bytes 12–15, the short-block exponent in the
      low nibble and the long-block exponent in the high nibble of byte 28
      (each 6–13, short no larger than long), and framing bit at byte 29.
-     Parse the setup grammar to retain mode block-size flags; ordered codebook
-     length groups may contain zero entries, and codebook references must be
-     within the declared codebook table. Floor-1's explicit X coordinates,
-     together with implicit endpoints 0 and `2^rangebits`, are unique and
-     limited to 65 total. In mapping type 0, consume and ignore the 8-bit time
-     configuration placeholder. Each audio packet's mode selects its block
-     size. The first packet contributes zero; every later packet contributes
+     Parse the setup grammar with bounds-checked reads only as needed to
+     retain each mode's block-size flag. These flags, packet modes and Ogg
+     page granules determine sample spans; do not decode packet payloads. The
+     duration reader does not validate Vorbis comment content, codebook
+     contents, or semantic references among codebooks, floors, residues and
+     mappings. Structure that cannot be traversed safely is a `FormatError`;
+     deeper codec validation is a separate follow-up (#3718). Each audio
+     packet's mode selects its block size. The first packet contributes zero;
+     every later packet contributes
      `(previous block size + current block size) / 4`. Derive the initial
      position on the first audio page completing packet 2; reject streams
-     without an unambiguous anchor.
-     If a non-EOS anchor has a negative position from leading trim, preserve
-     that signed origin when checking the final EOS granule against the total
-     packet span; clamp only the start used to compute playable length.
+     without an unambiguous anchor. If a non-EOS anchor has a negative
+     position from leading trim, preserve that signed origin when checking
+     the final EOS granule against the total packet span; clamp only the
+     start used to compute playable length.
    * Native FLAC ([RFC 9639 §§8, 9.1.4–9.1.5](https://www.rfc-editor.org/rfc/rfc9639#section-9.1.4)):
      `fLaC` is followed by a type-0, 34-byte STREAMINFO metadata block. Its
      bytes 10–17 pack rate (20 bits), channels minus one (3), bit depth minus
@@ -1092,12 +1094,17 @@ so waits and loops land on the same tick on every device. Technically:
      it counts the preceding frames or samples. A frame header uses sample-size
      code 3 only as a reserved value; code 7 means 32 bits per sample.
      Block-size codes 6 and 7 store the uncommon size minus one; reject code 7
-     with stored value 65535. Reject an explicit uncommon sample rate of zero
-     for an audio frame. Use metadata block sizes, not audio data, to bound the
-     metadata chain. A file must contain a valid first audio-frame header with
-     at least one byte after its header CRC-8; this header-only reader does not
-     decode subframes or validate frame CRC-16. Arbitrary trailing bytes do not
-     prove that audio is present.
+     with stored value 65535. If STREAMINFO reports a known total sample count,
+     it cannot be smaller than the first frame's block size. Reject an explicit
+     uncommon sample rate of zero. When the first frame's sample-rate field is
+     explicit, it must equal STREAMINFO's rate; RFC 9639 Appendix C.8 permits
+     frame properties to change, but this reader derives duration from one
+     stream rate and does not scan later frame headers, so variable-property
+     streams are outside this profile. Use metadata block sizes, not audio
+     data, to bound the metadata chain. A file must contain a valid first
+     audio-frame header with at least one byte after its header CRC-8; this
+     header-only reader does not decode subframes or validate frame CRC-16.
+     Arbitrary trailing bytes do not prove that audio is present.
    * Layer III: the frame header supplies MPEG version, rate and bitrate
      indices, padding, CRC presence and channel mode. An ID3v2 tag starts with
      `ID3` and has a 10-byte header, a 4-byte syncsafe body size (high bit of
@@ -1124,17 +1131,32 @@ so waits and loops land on the same tick on every device. Technically:
      must equal the number of physical MPEG frames minus the leading Xing/Info
      metadata frame; that metadata frame contributes no playable samples.
      A Fraunhofer VBRI header, when present, begins at frame offset 36 (four
-     bytes after the MPEG header plus 32 bytes). Recognize it only with the
-     `VBRI` marker, version 1, a complete fixed 26-byte header, and at least
-     one nonzero declared byte or frame count. Its entry width cannot exceed
-     four bytes; a nonempty table requires a width of 1–4 bytes and must fit
-     wholly within the first MPEG frame. Exclude that information frame, but
-     derive duration from the physical frame walk rather than trusting either
-     count or the seek table. The bounded table layout follows [this VBRI
-     header description](https://teslabs.com/openplayer/docs/docs/specs/mp3_structure2.pdf)
+     bytes after the MPEG header plus 32 bytes). Recognize an information frame
+     only with the `VBRI` marker, version 1, a complete fixed 26-byte header,
+     and at least one nonzero declared byte or frame count. Its entry width
+     cannot exceed four bytes; a nonempty table requires a width of 1–4 bytes
+     and must fit wholly within the first MPEG frame. A malformed recognized
+     table is a `FormatError`, never an ordinary audio frame. Exclude that
+     information frame, but derive duration from the physical frame walk
+     rather than trusting either count or the seek table. The bounded table
+     layout follows [this VBRI header description](https://teslabs.com/openplayer/docs/docs/specs/mp3_structure2.pdf)
      and [FFmpeg's MP3 demuxer](https://ffmpeg.org/doxygen/5.1/mp3dec_8c_source.html#l299).
    A tick length outside the exact integer range of `AudioInfo` is a
    `FormatError`.
+
+<a id="r-70-vorbis-duration-profile"></a>
+<!-- OWNER: 6.3/R-70 — owner-directed scope decision, 2026-11-30. -->
+**Ruling (6.3/R-70; duration-only Vorbis metadata).** The AudioInfo reader
+walks setup structure only to reach the mode block-size flags needed for
+sample-span calculations. It does not validate comments or deeper codebook,
+floor, residue, or mapping semantics, and it does not decode audio packets.
+Malformed or truncated structure that prevents safe traversal or mode
+selection is a `FormatError`; deeper codec validation is tracked separately
+in [#3718](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3718).
+Rejected alternative: requiring complete codec-level validation of Vorbis
+comments and setup semantics before reporting duration; that validation does
+not affect the duration calculation and belongs in the separate follow-up.
+
 3. **Playback in the runner.** A host-decode `AudioSource` decodes the original
    bytes with the host platform's decoder (`decodeAudioData` in the browser,
    Electron and Capacitor runners) at the mixer's output rate. It fits the

@@ -70,3 +70,7 @@ context: ['AGENTS.md', 'docs/guardrails.md', 'docs/spec/engine/audio-media.md', 
 
 ## Implementation Notes
 
+- **Owner-directed scope ruling (6.3/R-70, 2026-11-30):** Vorbis setup is traversed with bounded reads only to retain mode block-size flags needed for sample-span calculations. This duration reader does not validate comments or deeper codebook/floor/residue/mapping semantics, and it does not decode packets. Structure needed for safe traversal or mode selection remains validated. Deeper codec validation is separate follow-up #3718.
+- **Rejected alternative:** full Vorbis comment and setup-semantic validation in this ticket. It would make a duration-only reader a codec validator without affecting its sample-span result.
+- **FLAC profile note:** RFC 9639 Appendix C.8 permits frame properties to change; this reader uses STREAMINFO's single rate, requires an explicit first-frame rate to match it, and does not scan later frame headers. Variable-property streams are therefore outside this profile. A known STREAMINFO total sample count must also be at least the first frame's block size.
+
