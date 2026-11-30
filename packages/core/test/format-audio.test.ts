@@ -255,7 +255,7 @@ test("compressed decoders report hand-counted samples and are selected by the re
 test("compressed metadata rejects unsupported channels, truncation, invalid rates and empty samples", () => {
   assertTyped(failure(decodeOpus(ogg("opus", 3))));
   const overlongOpus = Uint8Array.from([
-    ...oggPage(2, 0n, 9, 0, new Array<number>(24).fill(0)),
+    ...oggPage(2, 0n, 9, 0, new Array<number>(2048).fill(0)),
   ]);
   assertTyped(failure(decodeOpus(overlongOpus)));
   assertTyped(failure(decodeOpus(ogg("opus", 1, 48000n, 44100, 2))));
