@@ -80,6 +80,7 @@ Source-contract approval evidence is ADR 0046, the pinned owner-approved packet 
 - `node --experimental-strip-types --test packages/native-data/test/artwork-source.test.ts` — source validation/edit/refusal cases pass.
 - `pnpm --filter @tk-reawakened/editor-model typecheck:tests` — source adapter tests typecheck.
 - Targeted host proof for the new `.tkrart` view — save/reopen, undo, refused save and checkpoint outcomes match the matrix.
+- Current real-host evidence is VS Code Web only; no separate Browser/PWA lifecycle proof is claimed. Keep #2321 open if the shared-authoring acceptance requires it.
 
 **Manual checks:**
 - Confirm the changed source view delegates text edits and saves to the existing host authority; confirm no Hash import, new history store or output-current claim was introduced.
