@@ -124,6 +124,10 @@ The `.tkrskin` extension is the native skin document's unique registry spelling.
 
 A plugin block is not a document and has no extension, so a plugin that attaches data to a native document needs no row here. Only a contract that is a document of its own does ([block or document](#block-or-document)).
 
+### Specified kind pending shipped registration
+
+[Artwork source](native-artwork-source.md) reserves `.tkrart` for `artwork-source` (`1.0.0-pre.1`). This docs-first decision does not change how current tools classify the extension. Move the reservation into the synchronized registry above in the same change that admits the kind in `packages/native-data`; implement reference checks and rename support against the published contract.
+
 ## Identity
 
 A document's **ID** is its path within the project, **extension included**: the ID of an animation clip is `clips/walk.tkranm`. The ID is authored (a person or the editor chose the path) and stable (it changes only through an explicit rename that updates every reference). Other documents refer to a document by its ID.
