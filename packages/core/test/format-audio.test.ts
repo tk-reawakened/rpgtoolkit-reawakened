@@ -15,6 +15,7 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readVorbisModes } from "../src/formats/audio/vorbis-setup.ts";
 import {
   AUDIO_COMPRESSED_SECTION,
   assembleDecoders,
@@ -170,35 +171,130 @@ function oggPageSegments(flags: number, granule: bigint, serial: number, sequenc
   setOggPageChecksum(page, 0, page.length);
   return page;
 }
+interface OggPacketSpan {
+  pageOffset: number;
+  segmentIndex: number;
+  serial: number;
+  length: number;
+  prefix: Uint8Array;
+}
+
+function collectOggPacketSpans(bytes: Uint8Array): OggPacketSpan[] {
+  const packets: OggPacketSpan[] = [];
+  let offset = 0;
+  let packetOpen = false;
+  let packetPage = 0;
+  let packetSegment = 0;
+  let packetSerial = 0;
+  let packetLength = 0;
+  let prefix = new Uint8Array(3);
+  let prefixLength = 0;
+  while (offset < bytes.length) {
+    const segmentCount = bytes[offset + 26] ?? 0;
+    const table = offset + 27;
+    const data = table + segmentCount;
+    let cursor = data;
+    for (let segment = 0; segment < segmentCount; segment += 1) {
+      const lace = bytes[table + segment] ?? 0;
+      if (!packetOpen) {
+        packetOpen = true;
+        packetPage = offset;
+        packetSegment = segment;
+        packetSerial = ((bytes[offset + 14] ?? 0) | ((bytes[offset + 15] ?? 0) << 8) | ((bytes[offset + 16] ?? 0) << 16) | ((bytes[offset + 17] ?? 0) << 24)) >>> 0;
+        packetLength = 0;
+        prefix = new Uint8Array(3);
+        prefixLength = 0;
+      }
+      packetLength += lace;
+      for (let i = 0; i < lace && prefixLength < prefix.length; i += 1) prefix[prefixLength++] = bytes[cursor + i] ?? 0;
+      cursor += lace;
+      if (lace < 255) {
+        packets.push({ pageOffset: packetPage, segmentIndex: packetSegment, serial: packetSerial, length: packetLength, prefix: prefix.subarray(0, prefixLength) });
+        packetOpen = false;
+      }
+    }
+    offset = cursor;
+  }
+  return packets;
+}
+
+function readLastOggGranule(bytes: Uint8Array): bigint {
+  let offset = 0;
+  let lastGranule = 0n;
+  while (offset < bytes.length) {
+    let granule = 0n;
+    for (let i = 0; i < 8; i += 1) granule |= BigInt(bytes[offset + 6 + i] ?? 0) << BigInt(i * 8);
+    lastGranule = granule;
+    const segmentCount = bytes[offset + 26] ?? 0;
+    const table = offset + 27;
+    let payloadSize = 0;
+    for (let i = 0; i < segmentCount; i += 1) payloadSize += bytes[table + i] ?? 0;
+    offset = table + segmentCount + payloadSize;
+  }
+  return lastGranule;
+}
 
 
-function vorbisSetup(options: { orderedLengthGap?: boolean; floor0BookIndex?: number; floor1SubclassBook?: number; residueClassbook?: number; mappingType?: number; mappingTime?: number; longMode?: boolean } = {}): number[] {
+function vorbisSetup(options: { orderedLengthGap?: boolean; overfullCodebook?: boolean; codebookEntries?: number; codebookDimensions?: number; codewordLength?: number; sparseCodebook?: boolean; floor0BookIndex?: number; floor1SubclassBook?: number; floor1Partitions?: number; floor1Dimensions?: number; floor1RangeBits?: number; residueClassbook?: number; residueClassifications?: number; residueType?: number; residueBegin?: number; residueEnd?: number; residueCascade?: boolean; residueVectorBook?: number; codebookLookupType?: number; mappingType?: number; mappingTime?: number; mappingFloor?: number; mappingResidue?: number; modeWindowType?: number; modeTransformType?: number; modeMapping?: number; framingBit?: number; longMode?: boolean } = {}): number[] {
   const bits: number[] = [];
   const put = (value: number, width: number): void => {
     for (let bit = 0; bit < width; bit += 1) bits.push((value >> bit) & 1);
   };
-  const entries = options.orderedLengthGap ? 6 : 2;
-  put(0, 8); put(0x564342, 24); put(1, 16); put(entries, 24);
+  const codebookDimensions = options.codebookDimensions ?? 1;
+  const entries = options.orderedLengthGap ? 6 : options.overfullCodebook ? 3 : options.codebookEntries ?? 2;
+  put(0, 8); put(0x564342, 24); put(codebookDimensions, 16); put(entries, 24);
   if (options.orderedLengthGap) { put(1, 1); put(0, 5); put(0, 3); put(2, 3); put(4, 3); }
-  else { put(0, 1); put(0, 1); put(0, 5); put(0, 5); }
-  put(1, 4); put(0, 32); put(0, 32); put(0, 4); put(0, 1); put(0, entries);
+  else {
+    put(0, 1); put(options.sparseCodebook ? 1 : 0, 1);
+    for (let entry = 0; entry < entries; entry += 1) {
+      if (options.sparseCodebook) {
+        const present = entry < entries - 1;
+        put(present ? 1 : 0, 1);
+        if (!present) continue;
+      }
+      put(options.codewordLength ?? 0, 5);
+    }
+  }
+  const lookupType = options.codebookLookupType ?? 1;
+  put(lookupType, 4);
+  if (lookupType !== 0) {
+    put(0, 32); put(0, 32); put(0, 4); put(0, 1);
+    let lookupValues = entries * codebookDimensions;
+    if (lookupType === 1) {
+      lookupValues = 0;
+      while ((lookupValues + 1) ** codebookDimensions <= entries) lookupValues += 1;
+    }
+    put(0, lookupValues);
+  }
   put(0, 6); put(0, 16);
   put(0, 6);
   if (options.floor0BookIndex === undefined) {
-    put(1, 16); put(1, 5); put(0, 4); put(0, 3); put(1, 2); put(0, 8);
-    put(options.floor1SubclassBook ?? 1, 8); put(1, 8); put(0, 2); put(1, 4); put(1, 1);
+    const partitions = options.floor1Partitions ?? 1;
+    const dimensions = options.floor1Dimensions ?? 1;
+    const rangeBits = options.floor1RangeBits ?? 2;
+    put(1, 16); put(partitions, 5);
+    for (let partition = 0; partition < partitions; partition += 1) put(0, 4);
+    put(dimensions - 1, 3); put(0, 2);
+    put(options.floor1SubclassBook ?? 0, 8); put(0, 2); put(rangeBits, 4);
+    for (let point = 0; point < partitions * dimensions; point += 1) put(point + 1, rangeBits);
   } else {
     put(0, 16); put(1, 8); put(44100, 16); put(1, 16); put(1, 6); put(0, 8); put(0, 4); put(options.floor0BookIndex, 8);
   }
-  put(0, 6); put(0, 16); put(0, 24); put(0, 24); put(0, 24); put(0, 6); put(options.residueClassbook ?? 0, 8); put(0, 3); put(0, 1);
-  put(0, 6); put(options.mappingType ?? 0, 16); put(1, 1); put(0, 4); put(0, 1); put(0, 2); put(options.mappingTime ?? 0, 8); put(0, 8); put(0, 8);
+  const residueClassifications = options.residueClassifications ?? 1;
+  put(0, 6); put(options.residueType ?? 0, 16); put(options.residueBegin ?? 0, 24); put(options.residueEnd ?? 0, 24); put(0, 24); put(residueClassifications - 1, 6); put(options.residueClassbook ?? 0, 8);
+  for (let classification = 0; classification < residueClassifications; classification += 1) {
+    const cascade = options.residueCascade && classification === 0;
+    put(cascade ? 1 : 0, 3); put(0, 1);
+  }
+  if (options.residueCascade) put(options.residueVectorBook ?? 0, 8);
+  put(0, 6); put(options.mappingType ?? 0, 16); put(1, 1); put(0, 4); put(0, 1); put(0, 2); put(options.mappingTime ?? 0, 8); put(options.mappingFloor ?? 0, 8); put(options.mappingResidue ?? 0, 8);
   const modeCount = options.longMode ? 2 : 1;
   put(modeCount - 1, 6);
   for (let mode = 0; mode < modeCount; mode += 1) {
     put(mode === 1 ? 1 : 0, 1);
-    put(0, 16); put(0, 16); put(0, 8);
+    put(options.modeWindowType ?? 0, 16); put(options.modeTransformType ?? 0, 16); put(options.modeMapping ?? 0, 8);
   }
-  put(1, 1);
+  put(options.framingBit ?? 1, 1);
   const bytes: number[] = [];
   for (let at = 0; at < bits.length; at += 8) {
     let byte = 0;
@@ -208,7 +304,7 @@ function vorbisSetup(options: { orderedLengthGap?: boolean; floor0BookIndex?: nu
   return bytes;
 }
 
-function ogg(codec: "opus" | "vorbis", channels = 1, granule = 48000n, rate = 44100, mappingFamily = 0, setup?: readonly number[]): Uint8Array {
+function ogg(codec: "opus" | "vorbis", channels = 1, granule = 48000n, rate = 44100, mappingFamily = 0, setup?: readonly number[], comments?: readonly number[]): Uint8Array {
   const head = codec === "opus"
     ? [...text("OpusHead"), 1, channels, ...le16(312), ...le32(44100), 0, 0, mappingFamily, ...(mappingFamily === 1 ? [1, channels === 2 ? 1 : 0, ...Array.from({ length: channels }, (_, i) => i)] : [])]
     : [1, ...text("vorbis"), 0, 0, 0, 0, channels, ...le32(rate), ...new Array<number>(12).fill(0), 0x66, 1];
@@ -219,7 +315,7 @@ function ogg(codec: "opus" | "vorbis", channels = 1, granule = 48000n, rate = 44
   );
   else {
     pages.push(
-      oggPage(0, 0n, 9, 1, [3, ...text("vorbis"), ...le32(0), ...le32(0), 1]),
+      oggPage(0, 0n, 9, 1, [3, ...text("vorbis"), ...(comments ?? [...le32(0), ...le32(0), 1])]),
       oggPage(0, 0n, 9, 2, [5, ...text("vorbis"), ...(setup ?? vorbisSetup())]),
     );
     const packetCount = Math.max(2, Number((granule + 31n) / 32n) + 1);
@@ -505,6 +601,74 @@ test("compressed decoders report hand-counted samples and are selected by the re
   equal(failure(decodeOpus(nilEosOpus)).message, "Ogg EOS page has no complete audio packet");
 });
 
+test("Vorbis comments validate incrementally and independent streams retain exact metadata", () => {
+  const fixture = new Uint8Array(readFileSync(join(testDir, "fixtures", "vorbis", "ffmpeg-native-stereo.ogg")));
+  const packets = collectOggPacketSpans(fixture);
+  const setup = packets[2];
+  ok(setup);
+  const modes = readVorbisModes(fixture, setup.pageOffset, setup.segmentIndex, setup.serial, setup.length, 2);
+  deepEqual(modes, [false, true]);
+  const usedModes = new Set<number>();
+  for (const packet of packets.slice(3)) {
+    let mode = 0;
+    for (let bit = 0; bit < 1; bit += 1) mode |= (((packet.prefix[(1 + bit) >> 3] ?? 0) >> ((1 + bit) & 7)) & 1) << bit;
+    usedModes.add(mode);
+  }
+  ok(usedModes.has(1));
+  equal(readLastOggGranule(fixture), 48000n);
+  const stereo = unwrap(decodeVorbis(fixture));
+  equal(stereo.channels, 2);
+  equal(stereo.sampleRateHz, 48000);
+  equal(stereo.lengthTicks, 60);
+
+  const mono = unwrap(decodeVorbis(ogg("vorbis", 1, 48000n, 48000)));
+  equal(mono.channels, 1);
+  equal(mono.lengthTicks, 60);
+  // Independently encoded, authored one-second mono transient signal (libvorbis).
+  // ffmpeg -f lavfi -i "aevalsrc=if(lt(mod(n\,12000)\,8)\,0.9\,0.01*sin(2*PI*440*t)):s=48000:d=1" -ac 1 -c:a libvorbis -q:a 4 -map_metadata -1 output.ogg
+  const independentMono = new Uint8Array(readFileSync(join(testDir, "fixtures", "vorbis", "libvorbis-mono-transients.ogg")));
+  const monoPackets = collectOggPacketSpans(independentMono);
+  const monoSetup = monoPackets[2];
+  ok(monoSetup);
+  const monoModes = readVorbisModes(independentMono, monoSetup.pageOffset, monoSetup.segmentIndex, monoSetup.serial, monoSetup.length, 1);
+  ok(monoModes);
+  const modeBits = Math.ceil(Math.log2(monoModes.length));
+  const observedBlocks = new Set<boolean>();
+  for (const packet of monoPackets.slice(3)) {
+    let mode = 0;
+    for (let bit = 0; bit < modeBits; bit += 1) mode |= (((packet.prefix[(1 + bit) >> 3] ?? 0) >> ((1 + bit) & 7)) & 1) << bit;
+    ok(mode < monoModes.length);
+    observedBlocks.add(monoModes[mode]!);
+  }
+  ok(observedBlocks.has(false), "independent mono fixture exercises short blocks");
+  ok(observedBlocks.has(true), "independent mono fixture exercises long blocks");
+  equal(readLastOggGranule(independentMono), 48000n);
+  const independentMonoInfo = unwrap(decodeVorbis(independentMono));
+  equal(independentMonoInfo.channels, 1);
+  equal(independentMonoInfo.sampleRateHz, 48000);
+  equal(independentMonoInfo.lengthTicks, 60);
+  // FFmpeg's independent native encoder produced the committed 48 kHz stereo fixture.
+  const vendor = text("independent encoder");
+  const tag = [...text("TITLE=V"), 0xc3, 0xb6, ...text("rbis")];
+  const validComments = [...le32(vendor.length), ...vendor, ...le32(2), ...le32(tag.length), ...tag, ...le32(tag.length), ...tag, 1];
+  equal(unwrap(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, undefined, validComments))).lengthTicks, 60);
+  const paddedComments = [...le32(0), ...le32(0), 1, 0xff, 0x80];
+  equal(unwrap(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, undefined, paddedComments))).lengthTicks, 60);
+
+  const malformedComments = [
+    [...le32(0xffff_ffff)],
+    [...le32(0), ...le32(0xffff_ffff)],
+    [...le32(1), 0xff, ...le32(0), 1],
+    [...le32(0), ...le32(1), ...le32(7), ...text("TITLE="), 0xff, 1],
+    [...le32(0), ...le32(1), ...le32(5), ...text("TITLE"), 1],
+    [...le32(0), ...le32(1), ...le32(2), ...text("=x"), 1],
+    [...le32(0), ...le32(0)],
+    [...le32(0), ...le32(0), 0],
+  ];
+  for (const comments of malformedComments) {
+    assertTyped(failure(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, undefined, comments))));
+  }
+});
 test("compressed metadata rejects unsupported channels, truncation, invalid rates and empty samples", () => {
   assertTyped(failure(decodeOpus(ogg("opus", 3))));
   const opusHead = Array.from(ogg("opus").subarray(28, 47));
@@ -531,8 +695,48 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   assertTyped(failure(decodeVorbis(reversedBlockSizes)));
   const orderedGapVorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ orderedLengthGap: true }));
   equal(unwrap(decodeVorbis(orderedGapVorbis)).lengthTicks, 60);
-  const floor1Vorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor1SubclassBook: 1 }));
+  const floor1Vorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup());
   equal(unwrap(decodeVorbis(floor1Vorbis)).lengthTicks, 60);
+  const floorWithScalarCodebook = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ codebookLookupType: 0 }));
+  equal(unwrap(decodeVorbis(floorWithScalarCodebook)).lengthTicks, 60);
+  const residueVectorCodebook = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ residueCascade: true }));
+  equal(unwrap(decodeVorbis(residueVectorCodebook)).lengthTicks, 60);
+  const scalarResidueClassbook = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ codebookLookupType: 0 }));
+  equal(unwrap(decodeVorbis(scalarResidueClassbook)).lengthTicks, 60);
+  for (const options of [
+    { codebookEntries: 1 },
+    { codebookEntries: 3, sparseCodebook: true },
+    { residueClassifications: 2 },
+    { floor1SubclassBook: 1 },
+    { floor1Partitions: 9, floor1Dimensions: 7, floor1RangeBits: 7 },
+  ]) {
+    equal(unwrap(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup(options)))).lengthTicks, 60);
+  }
+  const invalidSetupOptions = [
+    { overfullCodebook: true },
+    { codebookLookupType: 3 },
+    { floor0BookIndex: 0, codebookLookupType: 0 },
+    { residueType: 3 },
+    { residueBegin: 1, residueEnd: 0 },
+    { residueCascade: true, residueVectorBook: 1 },
+    { mappingFloor: 1 },
+    { mappingResidue: 1 },
+    { modeWindowType: 1 },
+    { modeTransformType: 1 },
+    { modeMapping: 1 },
+    { framingBit: 0 },
+    { codewordLength: 1 },
+    { residueClassifications: 3 },
+    { residueClassifications: 2, codebookDimensions: 2 },
+    { floor1Partitions: 8, floor1Dimensions: 8, floor1RangeBits: 7 },
+  ];
+  for (const options of invalidSetupOptions) {
+    assertTyped(failure(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup(options)))));
+  }
+  const invalidFloor1Book = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor1SubclassBook: 2 }));
+  assertTyped(failure(decodeVorbis(invalidFloor1Book)));
+  const invalidFloor1Sentinel = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor1SubclassBook: 255 }));
+  assertTyped(failure(decodeVorbis(invalidFloor1Sentinel)));
   const mappingPlaceholderVorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ mappingTime: 1 }));
   equal(unwrap(decodeVorbis(mappingPlaceholderVorbis)).lengthTicks, 60);
   const unsupportedMappingVorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ mappingType: 1 }));
