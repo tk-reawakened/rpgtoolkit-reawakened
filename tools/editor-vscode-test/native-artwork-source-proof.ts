@@ -55,7 +55,7 @@ frames:
     regions: [{region: bank, rect: [0, 0, 4, 4]}]
     recipe:
       inputs:
-        - sample: {managed: {source: Art/missing.tkrart, frame: ghost, region: absent}}
+        - sample: {source: Art/missing.tkrart, frame: ghost, region: absent}
           offset: [0, 0]
     overrides: []
 retired: {layers: [], frames: [], regions: []}

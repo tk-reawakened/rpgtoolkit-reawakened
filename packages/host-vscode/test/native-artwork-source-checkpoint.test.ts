@@ -64,21 +64,18 @@ frames:
     recipe:
       inputs:
         - sample:
-            managed:
-              source: ${childPath}
-              frame: base
-              region: full
+            source: ${childPath}
+            frame: base
+            region: full
           offset: [0, 0]
         - sample:
-            raster:
-              file: Art/texture.png
-              rect: [0, 0, 1, 1]
+            file: Art/texture.png
+            rect: [0, 0, 1, 1]
           offset: [0, 0]
         - sample:
-            managed:
-              source: Art/missing.tkrart
-              frame: lost
-              region: absent
+            source: Art/missing.tkrart
+            frame: lost
+            region: absent
           offset: [0, 0]
     overrides:
       - png: ${patchPng}

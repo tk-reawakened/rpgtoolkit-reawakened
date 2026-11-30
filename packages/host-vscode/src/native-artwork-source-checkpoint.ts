@@ -12,8 +12,9 @@ function referencesOf(artwork: ArtworkSourceSnapshot["artwork"]): ArtworkReferen
     for (const cel of frame.cels) references.push({ path: cel.png, followsSource: false });
     for (const patch of frame.overrides) references.push({ path: patch.png, followsSource: false });
     for (const input of frame.recipe?.inputs ?? []) {
-      if ("managed" in input.sample) references.push({ path: input.sample.managed.source, followsSource: true });
-      else references.push({ path: input.sample.raster.file, followsSource: false });
+      const sample = input.sample;
+      if ("source" in sample) references.push({ path: sample.source, followsSource: true });
+      else references.push({ path: sample.file, followsSource: false });
     }
   }
   return references;
