@@ -1049,7 +1049,6 @@ so waits and loops land on the same tick on every device. Technically:
      must have a nonnegative granule no smaller than the preceding completed
      audio-page granule (or zero when there is none). Codec-specific rules may
      constrain it further. Do not substitute an earlier granule for a missing
-     or incomplete final one.
    * Opus ([RFC 7845 §§3–5](https://www.rfc-editor.org/rfc/rfc7845#section-3)):
      after the eight-byte magic, byte 8 is the version, byte 9 the channel
      count and bytes 10–11 the little-endian pre-skip. Mapping family 0 uses
@@ -1059,6 +1058,11 @@ so waits and loops land on the same tick on every device. Technically:
      stream, and map entries `0` or `0, 1`). Other families are unsupported.
      Bytes 12–15 are the encoder's input rate, not the granule clock. Derive
      packet sample spans from TOC configuration and frame-count fields.
+     The `OpusTags` vendor and comment count fields, and each comment length,
+     are unsigned 32-bit little-endian values. Reject missing fields or any
+     declared string/comment list that exceeds the packet; skip vendor/comment
+     bytes without retaining or decoding their text. Allow trailing binary
+     padding as specified by [RFC 7845 §5.2](https://www.rfc-editor.org/rfc/rfc7845#section-5.2).
    * Vorbis ([Vorbis I §§3.2.1, 4.2.2–4.3.8, 6.2.1 and Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-630004.2.2)):
      the 30-byte identification packet has version 0 at bytes 7–10,
      channels at byte 11, rate at bytes 12–15, the short-block exponent in the
@@ -1074,6 +1078,9 @@ so waits and loops land on the same tick on every device. Technically:
      `(previous block size + current block size) / 4`. Derive the initial
      position on the first audio page completing packet 2; reject streams
      without an unambiguous anchor.
+     If a non-EOS anchor has a negative position from leading trim, preserve
+     that signed origin when checking the final EOS granule against the total
+     packet span; clamp only the start used to compute playable length.
    * Native FLAC ([RFC 9639 §§8, 9.1.4–9.1.5](https://www.rfc-editor.org/rfc/rfc9639#section-9.1.4)):
      `fLaC` is followed by a type-0, 34-byte STREAMINFO metadata block. Its
      bytes 10–17 pack rate (20 bits), channels minus one (3), bit depth minus
@@ -1114,10 +1121,11 @@ so waits and loops land on the same tick on every device. Technically:
      metadata frame; that metadata frame contributes no playable samples.
      A Fraunhofer VBRI header, when present, begins at frame offset 36 (four
      bytes after the MPEG header plus 32 bytes). Recognize it only with the
-     `VBRI` marker, version 1, and its fixed 26-byte header within the first
-     frame; exclude that information frame from the playable count. Do not
-     parse or trust the VBRI frame count or seek table. The bounded VBRI layout
-     follows [FFmpeg's MP3 demuxer](https://ffmpeg.org/doxygen/5.1/mp3dec_8c_source.html#l299).
+     `VBRI` marker, version 1, a complete fixed 26-byte header, and at least
+     one nonzero declared byte or frame count. Exclude that information frame,
+     but derive duration from the physical frame walk rather than trusting
+     either count or the seek table. The bounded VBRI layout follows
+     [FFmpeg's MP3 demuxer](https://ffmpeg.org/doxygen/5.1/mp3dec_8c_source.html#l299).
    A tick length outside the exact integer range of `AudioInfo` is a
    `FormatError`.
 3. **Playback in the runner.** A host-decode `AudioSource` decodes the original
