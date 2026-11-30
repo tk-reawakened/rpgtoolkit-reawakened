@@ -59,8 +59,8 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
   let eos = false;
   let continued = false;
   let completedAudioPackets = 0;
-  let vorbisFirstAudioPageSeen = false;
-  let vorbisFirstAudioPageHasTwoPackets = false;
+  let vorbisPacketsStarted = 0;
+  let firstTwoPacketOverlap = 0n;
   let previousBlockSize = 0;
   let samplesThroughAudio = 0n;
   let initialPcmPosition: bigint | null = null;
@@ -87,14 +87,15 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
     let cursor = data;
     let pageAudioSamples = 0;
     let pageAudioCompletions = 0;
-    let pageVorbisAudioPacketStarts = 0;
+    let pageStartsThirdVorbisPacket = false;
     let completesSecondVorbisPacket = false;
     for (let i = 0; i < segmentCount; i += 1) {
       const lace = bytes[table + i] ?? 0;
       if (!packetOpen) {
         packetOpen = true;
         if (codec === "vorbis" && identification !== null && mandatoryHeaderIndex === mandatoryHeaders.length) {
-          pageVorbisAudioPacketStarts += 1;
+          vorbisPacketsStarted += 1;
+          if (vorbisPacketsStarted === 3) pageStartsThirdVorbisPacket = true;
         }
         if (codec === "vorbis" && identification !== null && mandatoryHeaderIndex === 1) {
           setupStartPage = offset;
@@ -185,6 +186,7 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
             if (completedAudioPackets > 0) {
               const contribution = (previousBlockSize + blockSize) / 4;
               samplesThroughAudio += BigInt(contribution);
+              if (completedAudioPackets === 1) firstTwoPacketOverlap = BigInt(contribution);
             }
             previousBlockSize = blockSize;
             completedAudioPackets += 1;
@@ -197,10 +199,6 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
         packetOpen = false;
       }
       cursor += lace;
-    }
-    if (codec === "vorbis" && !vorbisFirstAudioPageSeen && pageVorbisAudioPacketStarts > 0) {
-      vorbisFirstAudioPageSeen = true;
-      vorbisFirstAudioPageHasTwoPackets = pageVorbisAudioPacketStarts === 2;
     }
     continued = segmentCount > 0 && (bytes[table + segmentCount - 1] ?? 0) === 255;
     const granule = u64le(bytes, offset + 6);
@@ -220,7 +218,8 @@ export function oggAudioInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id: st
     if (codec === "vorbis" && completesSecondVorbisPacket && initialPcmPosition === null) {
       if (noGranule) return fail(offset + 6, "Vorbis first sample-position anchor has no granule");
       const position = granule - samplesThroughAudio;
-      if (position < 0n && !vorbisFirstAudioPageHasTwoPackets) return fail(offset + 6, "Vorbis leading crop requires exactly two packets on the first audio page");
+      if (position !== 0n && pageStartsThirdVorbisPacket) return fail(offset + 6, "Vorbis nonzero initial position requires packet 3 to start on a fresh page");
+      if (position < 0n && -position > firstTwoPacketOverlap) return fail(offset + 6, "Vorbis leading trim exceeds the overlap of the first two packets");
       initialPcmPosition = position > 0n ? position : 0n;
     }
     if (eos && pageAudioCompletions === 0) return fail(offset + 6, "Ogg EOS page has no complete audio packet");

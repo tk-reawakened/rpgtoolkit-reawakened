@@ -164,6 +164,13 @@ function oggPagePackets(flags: number, granule: bigint, serial: number, sequence
 function oggPage(flags: number, granule: bigint, serial: number, sequence: number, packet: readonly number[]): number[] {
   return oggPagePackets(flags, granule, serial, sequence, [packet]);
 }
+function oggPageSegments(flags: number, granule: bigint, serial: number, sequence: number, laces: readonly number[], payload: readonly number[]): number[] {
+  const g = Array.from({ length: 8 }, (_, i) => Number((granule >> BigInt(i * 8)) & 255n));
+  const page = [...text("OggS"), 0, flags, ...g, ...le32(serial), ...le32(sequence), 0, 0, 0, 0, laces.length, ...laces, ...payload];
+  setOggPageChecksum(page, 0, page.length);
+  return page;
+}
+
 
 function vorbisSetup(options: { orderedLengthGap?: boolean; floor0BookIndex?: number; floor1SubclassBook?: number; residueClassbook?: number } = {}): number[] {
   const bits: number[] = [];
@@ -179,7 +186,7 @@ function vorbisSetup(options: { orderedLengthGap?: boolean; floor0BookIndex?: nu
   put(0, 6);
   if (options.floor0BookIndex === undefined) {
     put(1, 16); put(1, 5); put(0, 4); put(0, 3); put(1, 2); put(0, 8);
-    put(options.floor1SubclassBook ?? 1, 8); put(1, 8); put(0, 2); put(0, 4);
+    put(options.floor1SubclassBook ?? 1, 8); put(1, 8); put(0, 2); put(1, 4); put(1, 1);
   } else {
     put(0, 16); put(1, 8); put(44100, 16); put(1, 16); put(1, 6); put(0, 8); put(0, 4); put(options.floor0BookIndex, 8);
   }
@@ -270,7 +277,7 @@ function flac(rate: number, channels: number, frames: number, hasFrame = true, s
       remaining -= Math.min(blockSize, remaining);
     }
   }
-  const minimumBlockSize = blockSizes.length > 0 ? Math.min(...blockSizes) : 256;
+  const minimumBlockSize = blockSizes.length > 0 ? blockSizes[0] ?? 256 : 256;
   const maximumBlockSize = blockSizes.length > 0 ? Math.max(...blockSizes) : 256;
   const streamInfo = [
     (minimumBlockSize >>> 8) & 255, minimumBlockSize & 255,
@@ -393,6 +400,9 @@ test("compressed decoders report hand-counted samples and are selected by the re
     equal(unwrap(decoder.decode(bytes, RESOLVER)).lengthTicks, ticks);
     equal(decodeAudioInfo(AUDIO_PLUGIN.decoders ?? [], bytes, key as AssetKey, RESOLVER)?.format, id);
   }
+  const fixedBlockFlac = flac(48000, 2, 96000);
+  equal((fixedBlockFlac[8]! << 8) | fixedBlockFlac[9]!, 65535);
+  equal((fixedBlockFlac[10]! << 8) | fixedBlockFlac[11]!, 65535);
   const opusHead = Array.from(ogg("opus").subarray(28, 47));
   const opusTags = [...text("OpusTags"), ...le32(0), ...le32(0)];
   const endTrimmedOpus = Uint8Array.from([
@@ -462,15 +472,24 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   setLastOggGranule(impossibleVorbisGranule, 48001n);
   assertTyped(failure(decodeVorbis(impossibleVorbisGranule)));
   const vorbisHead = Array.from(validVorbis.subarray(28, 58));
-  const splitFirstAudioPage = Uint8Array.from([
+  const splitSecondPacket = (secondPageFlags: number, secondPageGranule: bigint, finalPage: number[]): Uint8Array => Uint8Array.from([
     ...oggPage(2, 0n, 9, 0, vorbisHead),
     ...oggPage(0, 0n, 9, 1, [3, ...text("vorbis"), ...le32(0), ...le32(0), 1]),
     ...oggPage(0, 0n, 9, 2, [5, ...text("vorbis"), ...vorbisSetup()]),
-    ...oggPage(0, 0n, 9, 3, [0]),
-    ...oggPage(0, 0n, 9, 4, [0]),
-    ...oggPage(4, 32n, 9, 5, [0]),
+    ...oggPageSegments(0, 0n, 9, 3, [1, 255], [0, ...new Array<number>(255).fill(0)]),
+    ...oggPageSegments(secondPageFlags, secondPageGranule, 9, 4, [1], [0]),
+    ...finalPage,
   ]);
-  assertTyped(failure(decodeVorbis(splitFirstAudioPage)));
+  const validSplitSecondPacket = splitSecondPacket(1, 0n, oggPageSegments(4, 32n, 9, 5, [1], [0]));
+  equal(unwrap(decodeVorbis(validSplitSecondPacket)).lengthTicks, 1);
+  const packetThreeOnTrimmedPage = Uint8Array.from([
+    ...oggPage(2, 0n, 9, 0, vorbisHead),
+    ...oggPage(0, 0n, 9, 1, [3, ...text("vorbis"), ...le32(0), ...le32(0), 1]),
+    ...oggPage(0, 0n, 9, 2, [5, ...text("vorbis"), ...vorbisSetup()]),
+    ...oggPageSegments(0, 0n, 9, 3, [1, 255], [0, ...new Array<number>(255).fill(0)]),
+    ...oggPageSegments(5, 16n, 9, 4, [1, 1], [0, 0]),
+  ]);
+  assertTyped(failure(decodeVorbis(packetThreeOnTrimmedPage)));
   const opusTags = [...text("OpusTags"), ...le32(0), ...le32(0)];
   assertTyped(failure(decodeOpus(Uint8Array.from([...oggPage(2, 0n, 9, 0, opusHead), ...oggPagePackets(0, 0n, 9, 1, [opusTags, [0]])]))));
   assertTyped(failure(decodeOpus(Uint8Array.from([...oggPage(2, 0n, 9, 0, opusHead), ...oggPage(0, 0n, 9, 1, opusTags), ...oggPage(4, 48000n, 9, 2, [])]))));
