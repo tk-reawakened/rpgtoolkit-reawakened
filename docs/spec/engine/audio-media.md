@@ -1040,10 +1040,16 @@ so waits and loops land on the same tick on every device. Technically:
      trim, not leading trim; clamp it to zero without the packet-3-page rule.
      These rules follow [Vorbis I Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-132000A.2).
      Otherwise reject it. Reject streams with no unambiguous anchor.
-   * Ogg granules: The final complete page supplies the signed 64-bit
-     little-endian granule at byte 6; `-1` on an intermediate page denotes no
-     completed packet. Do not substitute an earlier granule for a missing or
-     incomplete final one.
+   * Ogg granules: The final page supplies the signed 64-bit little-endian
+     granule at byte 6. A page that completes no packet must use `-1`. A page
+     that completes a header packet must use `0`: Opus identification and
+     comment-completion pages ([RFC 7845 §4](https://www.rfc-editor.org/rfc/rfc7845#section-4))
+     and Vorbis header pages ([Vorbis I Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-132000A.2)).
+     Reject other header-page positions. Every page completing audio packets
+     must have a nonnegative granule no smaller than the preceding completed
+     audio-page granule (or zero when there is none). Codec-specific rules may
+     constrain it further. Do not substitute an earlier granule for a missing
+     or incomplete final one.
    * Opus ([RFC 7845 §§3–5](https://www.rfc-editor.org/rfc/rfc7845#section-3)):
      after the eight-byte magic, byte 8 is the version, byte 9 the channel
      count and bytes 10–11 the little-endian pre-skip. Mapping family 0 uses
@@ -1068,17 +1074,19 @@ so waits and loops land on the same tick on every device. Technically:
      `(previous block size + current block size) / 4`. Derive the initial
      position on the first audio page completing packet 2; reject streams
      without an unambiguous anchor.
-   * Native FLAC ([RFC 9639 §§8, 9.1.4](https://www.rfc-editor.org/rfc/rfc9639#section-9.1.4)):
+   * Native FLAC ([RFC 9639 §§8, 9.1.4–9.1.5](https://www.rfc-editor.org/rfc/rfc9639#section-9.1.4)):
      `fLaC` is followed by a type-0, 34-byte STREAMINFO metadata block. Its
      bytes 10–17 pack rate (20 bits), channels minus one (3), bit depth minus
-     one (5), and total samples (36), in big-endian bit order. A first
-     audio-frame header uses sample-size code 3 only as a reserved value;
-     code 7 means 32 bits per sample. Block-size codes 6 and 7 store the
-     uncommon size minus one; reject code 7 with stored value 65535. Reject an
-     explicit uncommon sample rate of zero for an audio frame. Use metadata
-     block sizes, not audio data, to bound the metadata chain. A file must
-     contain a valid first audio-frame header after the metadata chain;
-     arbitrary trailing bytes do not prove that audio is present.
+     one (5), and total samples (36), in big-endian bit order. The first audio
+     frame's coded number must be zero for either blocking strategy, because
+     it counts the preceding frames or samples. A frame header uses sample-size
+     code 3 only as a reserved value; code 7 means 32 bits per sample.
+     Block-size codes 6 and 7 store the uncommon size minus one; reject code 7
+     with stored value 65535. Reject an explicit uncommon sample rate of zero
+     for an audio frame. Use metadata block sizes, not audio data, to bound the
+     metadata chain. A file must contain a valid first audio-frame header after
+     the metadata chain; arbitrary trailing bytes do not prove that audio is
+     present.
    * Layer III: the frame header supplies MPEG version, rate and bitrate
      indices, padding, CRC presence and channel mode. An ID3v2 tag starts with
      `ID3` and has a 10-byte header, a 4-byte syncsafe body size (high bit of
@@ -1104,6 +1112,12 @@ so waits and loops land on the same tick on every device. Technically:
      both from the playable frame count. When a Xing frame count is present it
      must equal the number of physical MPEG frames minus the leading Xing/Info
      metadata frame; that metadata frame contributes no playable samples.
+     A Fraunhofer VBRI header, when present, begins at frame offset 36 (four
+     bytes after the MPEG header plus 32 bytes). Recognize it only with the
+     `VBRI` marker, version 1, and its fixed 26-byte header within the first
+     frame; exclude that information frame from the playable count. Do not
+     parse or trust the VBRI frame count or seek table. The bounded VBRI layout
+     follows [FFmpeg's MP3 demuxer](https://ffmpeg.org/doxygen/5.1/mp3dec_8c_source.html#l299).
    A tick length outside the exact integer range of `AudioInfo` is a
    `FormatError`.
 3. **Playback in the runner.** A host-decode `AudioSource` decodes the original
