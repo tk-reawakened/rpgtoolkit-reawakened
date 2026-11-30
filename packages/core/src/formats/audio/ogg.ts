@@ -25,6 +25,7 @@ export type OggPlaybackInfo = {
   readonly trailingPaddingFrames: number;
 };
 type OpusTagsState = "vendor-length" | "vendor" | "comment-count" | "comment-length" | "comment" | "done";
+type VorbisCommentsState = "vendor-length" | "vendor" | "comment-count" | "comment-length" | "comment" | "framing" | "done";
 
 export function detectOggCodec(header: Uint8Array, marker: string): boolean {
   if (!detectOgg(header) || header.length < 32 || marker.length < 4 || ((header[5] ?? 0) & 2) === 0) return false;
@@ -64,14 +65,25 @@ export function oggPlaybackInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id:
   let packetPrefixLength = 0;
   let packetLength = 0;
   let packetOpen = false;
+  let setupStartPage = -1;
+  let setupStartSegment = -1;
   let opusTagsPacketOpen = false;
   let opusTagsState: OpusTagsState = "vendor-length";
   let opusTagsFieldBytes = 0;
   let opusTagsFieldValue = 0;
   let opusTagsRemaining = 0;
   let opusTagsCommentsRemaining = 0;
-  let setupStartPage = -1;
-  let setupStartSegment = -1;
+  let vorbisCommentsPacketOpen = false;
+  let vorbisCommentsState: VorbisCommentsState = "vendor-length";
+  let vorbisCommentsFieldBytes = 0;
+  let vorbisCommentsFieldValue = 0;
+  let vorbisCommentsRemaining = 0;
+  let vorbisCommentsCount = 0;
+  let vorbisCommentHasEquals = false;
+  let vorbisCommentNameBytes = 0;
+  let vorbisUtf8Remaining = 0;
+  let vorbisUtf8CodePoint = 0;
+  let vorbisUtf8Minimum = 0;
   let vorbisModes: boolean[] | null = null;
   let shortBlockSize = 0;
   let longBlockSize = 0;
@@ -140,6 +152,104 @@ export function oggPlaybackInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id:
     }
   };
   const opusTagsComplete = (): boolean => opusTagsState === "done";
+  const resetVorbisComments = (): void => {
+    vorbisCommentsState = "vendor-length";
+    vorbisCommentsFieldBytes = 0;
+    vorbisCommentsFieldValue = 0;
+    vorbisCommentsRemaining = 0;
+    vorbisCommentsCount = 0;
+    vorbisCommentHasEquals = false;
+    vorbisCommentNameBytes = 0;
+    vorbisUtf8Remaining = 0;
+    vorbisUtf8CodePoint = 0;
+    vorbisUtf8Minimum = 0;
+  };
+  const vorbisCommentsComplete = (): boolean => vorbisCommentsState === "done" && vorbisCommentsFieldBytes === 0;
+  const acceptVorbisUtf8Byte = (byte: number): boolean => {
+    if (vorbisUtf8Remaining === 0) {
+      if (byte <= 0x7f) return true;
+      if (byte >= 0xc2 && byte <= 0xdf) {
+        vorbisUtf8Remaining = 1;
+        vorbisUtf8CodePoint = byte & 0x1f;
+        vorbisUtf8Minimum = 0x80;
+        return true;
+      }
+      if (byte >= 0xe0 && byte <= 0xef) {
+        vorbisUtf8Remaining = 2;
+        vorbisUtf8CodePoint = byte & 0x0f;
+        vorbisUtf8Minimum = 0x800;
+        return true;
+      }
+      if (byte >= 0xf0 && byte <= 0xf4) {
+        vorbisUtf8Remaining = 3;
+        vorbisUtf8CodePoint = byte & 0x07;
+        vorbisUtf8Minimum = 0x10000;
+        return true;
+      }
+      return false;
+    }
+    if ((byte & 0xc0) !== 0x80) return false;
+    vorbisUtf8CodePoint = (vorbisUtf8CodePoint << 6) | (byte & 0x3f);
+    vorbisUtf8Remaining -= 1;
+    return vorbisUtf8Remaining !== 0 ||
+      (vorbisUtf8CodePoint >= vorbisUtf8Minimum && vorbisUtf8CodePoint <= 0x10ffff &&
+        (vorbisUtf8CodePoint < 0xd800 || vorbisUtf8CodePoint > 0xdfff));
+  };
+  const consumeVorbisCommentsSpan = (span: Uint8Array, at: number, length: number): boolean => {
+    const end = at + length;
+    for (let cursor = at; cursor < end; cursor += 1) {
+      const byte = span[cursor] ?? 0;
+      if (vorbisCommentsState === "done") continue;
+      if (vorbisCommentsState === "vendor" || vorbisCommentsState === "comment") {
+        if (vorbisCommentsState === "comment" && !vorbisCommentHasEquals) {
+          if (byte === 0x3d) {
+            if (vorbisCommentNameBytes === 0) return false;
+            vorbisCommentHasEquals = true;
+          } else {
+            if (byte < 0x20 || byte > 0x7d) return false;
+            vorbisCommentNameBytes += 1;
+          }
+        } else if (!acceptVorbisUtf8Byte(byte)) return false;
+        vorbisCommentsRemaining -= 1;
+        if (vorbisCommentsRemaining === 0) {
+          if (vorbisUtf8Remaining !== 0 || (vorbisCommentsState === "comment" && !vorbisCommentHasEquals)) return false;
+          if (vorbisCommentsState === "vendor") vorbisCommentsState = "comment-count";
+          else {
+            vorbisCommentsCount -= 1;
+            vorbisCommentsState = vorbisCommentsCount === 0 ? "framing" : "comment-length";
+          }
+        }
+        continue;
+      }
+      if (vorbisCommentsState === "framing") {
+        if ((byte & 1) === 0) return false;
+        vorbisCommentsState = "done";
+        continue;
+      }
+      vorbisCommentsFieldValue |= byte << (vorbisCommentsFieldBytes * 8);
+      vorbisCommentsFieldBytes += 1;
+      if (vorbisCommentsFieldBytes < 4) continue;
+      const value = vorbisCommentsFieldValue >>> 0;
+      vorbisCommentsFieldBytes = 0;
+      vorbisCommentsFieldValue = 0;
+      if (vorbisCommentsState === "vendor-length") {
+        vorbisCommentsRemaining = value;
+        vorbisUtf8Remaining = 0;
+        vorbisCommentsState = value === 0 ? "comment-count" : "vendor";
+      } else if (vorbisCommentsState === "comment-count") {
+        vorbisCommentsCount = value;
+        vorbisCommentsState = value === 0 ? "framing" : "comment-length";
+      } else if (vorbisCommentsState === "comment-length") {
+        if (value < 2) return false;
+        vorbisCommentsRemaining = value;
+        vorbisCommentHasEquals = false;
+        vorbisCommentNameBytes = 0;
+        vorbisUtf8Remaining = 0;
+        vorbisCommentsState = "comment";
+      }
+    }
+    return true;
+  };
 
   while (offset < bytes.length) {
     const vorbisOriginAtPageStart = vorbisInitialOrigin;
@@ -174,6 +284,8 @@ export function oggPlaybackInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id:
       if (!packetOpen) {
         opusTagsPacketOpen = codec === "opus" && identificationSeen && mandatoryHeaderIndex === 0;
         if (opusTagsPacketOpen) resetOpusTags();
+        vorbisCommentsPacketOpen = codec === "vorbis" && identificationSeen && mandatoryHeaderIndex === 0;
+        if (vorbisCommentsPacketOpen) resetVorbisComments();
         if (codec === "opus" && identificationSeen && mandatoryHeaderIndex === mandatoryHeaders.length) opusAudioStarted = true;
         packetOpen = true;
         if (codec === "vorbis" && identificationSeen && mandatoryHeaderIndex === mandatoryHeaders.length) {
@@ -190,6 +302,10 @@ export function oggPlaybackInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id:
       if (opusTagsPacketOpen) {
         const payloadStart = Math.max(0, 8 - packetOffset);
         if (payloadStart < lace) consumeOpusTagsSpan(bytes, cursor + payloadStart, lace - payloadStart);
+      }
+      if (vorbisCommentsPacketOpen) {
+        const payloadStart = Math.max(0, 7 - packetOffset);
+        if (payloadStart < lace && !consumeVorbisCommentsSpan(bytes, cursor + payloadStart, lace - payloadStart)) return fail(cursor + payloadStart, "invalid Vorbis comment packet fields");
       }
       if (!identificationSeen) {
         identificationLength += lace;
@@ -233,6 +349,8 @@ export function oggPlaybackInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id:
           const marker = mandatoryHeaders[mandatoryHeaderIndex] ?? "";
           if (packetPrefixLength < marker.length || !ascii(packetPrefix, 0, marker)) return fail(cursor, "missing or invalid Ogg codec header packet");
           if (opusTagsPacketOpen && !opusTagsComplete()) return fail(cursor, "invalid or truncated OpusTags packet fields");
+          if (vorbisCommentsPacketOpen && !vorbisCommentsComplete()) return fail(cursor, "invalid or truncated Vorbis comment packet fields");
+          vorbisCommentsPacketOpen = false;
           mandatoryHeaderIndex += 1;
           if (codec === "opus" && mandatoryHeaderIndex === 1 && i !== segmentCount - 1) return fail(cursor, "OpusTags must finish its page");
           if (codec === "vorbis" && mandatoryHeaderIndex === 2) {

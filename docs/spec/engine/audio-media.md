@@ -1086,17 +1086,14 @@ so waits and loops land on the same tick on every device. Technically:
      channels at byte 11, rate at bytes 12–15, the short-block exponent in the
      low nibble and the long-block exponent in the high nibble of byte 28
      (each 6–13, short no larger than long), and framing bit at byte 29.
-     Parse the setup grammar with bounds-checked reads only as needed to retain
-     each mode's block-size flag. The bounded walker supports mapping type 0
-     only; unsupported mapping layouts return a `FormatError`. These flags,
-     packet modes and Ogg page granules determine sample spans; do not decode
-     packet payloads. The duration reader does not validate Vorbis comment
-     content, codebook contents, or semantic references among codebooks, floors,
-     residues and mappings. Structure that cannot be traversed safely is a
-     `FormatError`; deeper codec validation is a separate follow-up (#3718).
-     The framing bit ends setup parsing; ignore any remaining packet tail.
-     Apply the Vorbis packet-span and initial-origin rules in [Ogg sample
-     spans](#audio-import-policy) above.
+     Parse the setup grammar with bounds-checked reads and retain each mode's
+     block-size flag. The bounded reader supports mapping type 0 only;
+     unsupported mapping layouts return a `FormatError`. These flags, packet
+     modes and Ogg page granules determine sample spans; do not decode packet
+     payloads. The framing bit ends setup parsing; ignore any remaining packet
+     tail. Apply the additional comment and setup-semantic checks in
+     [Vorbis header validation](#vorbis-header-validation), then apply the
+     packet-span and initial-origin rules in [Ogg sample spans](#audio-import-policy).
    * Native FLAC ([RFC 9639 §§8, 9.1.4–9.1.5](https://www.rfc-editor.org/rfc/rfc9639#section-9.1.4)):
      `fLaC` is followed by a type-0, 34-byte STREAMINFO metadata block. Its
      bytes 10–17 pack rate (20 bits), channels minus one (3), bit depth minus
@@ -1178,16 +1175,67 @@ so waits and loops land on the same tick on every device. Technically:
 
 <a id="r-70-vorbis-duration-profile"></a>
 <!-- OWNER: 6.3/R-70 — owner-directed scope decision, 2026-11-30. -->
-**Ruling (6.3/R-70; duration-only Vorbis metadata).** The AudioInfo reader
-walks setup structure only to reach the mode block-size flags needed for
-sample-span calculations. It does not validate comments or deeper codebook,
-floor, residue, or mapping semantics, and it does not decode audio packets.
+**Ruling (6.3/R-70; duration-only Vorbis metadata).** The initial duration
+walk needs only enough setup structure to reach mode block-size flags; it does
+not decode audio packets. At that ruling, deeper comment and setup validation
+was explicitly deferred to [#3718](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3718).
 Malformed or truncated structure that prevents safe traversal or mode
-selection is a `FormatError`; deeper codec validation is tracked separately
-in [#3718](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3718).
-Rejected alternative: requiring complete codec-level validation of Vorbis
-comments and setup semantics before reporting duration; that validation does
-not affect the duration calculation and belongs in the separate follow-up.
+selection is a `FormatError`. This historical boundary keeps duration
+calculation distinct from codec-header validation.
+<a id="vorbis-header-validation"></a>
+### Vorbis comment and setup validation (32.6)
+
+The Ogg Vorbis `AudioInfo` probe MUST validate the comment and setup headers
+needed for a conforming decoder, in addition to the duration-reader checks
+above. This is metadata validation only: it MUST NOT decode audio packets,
+subframes, codebook vectors or sample data. Requirements follow
+[Vorbis I §§2.1.8, 3.2.1, 4.2.3–4.2.4, 6.2.1, 7.2.2, 8.6.1 and Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html).
+
+The comment packet MUST contain the Vorbis comment signature, an unsigned
+32-bit little-endian vendor length and UTF-8 vendor bytes, an unsigned
+32-bit comment count, then that many unsigned 32-bit lengths and UTF-8 comment
+strings, followed by a set framing bit. Bytes remaining in the packet after
+that bit are padding and MUST be ignored. Each comment MUST contain `=`; the
+non-empty field name before its first `=` consists only of ASCII bytes
+`0x20..0x7d` other than `=`, and the remaining value is UTF-8. Duplicate field
+names and empty values are valid. Reject truncated lengths, spans outside the
+packet, malformed UTF-8, invalid field names, a missing framing bit or a zero
+framing bit. Do not retain vendor or comment bytes.
+
+The setup packet MUST have valid bounded fields and references throughout:
+
+* Codebooks MUST have the Vorbis sync pattern, nonzero dimensions and entries,
+  codeword lengths from 1 through 32, and no oversubscribed Huffman tree. The
+  tree MUST be complete except for the permitted single active codeword of
+  length 1; sparse entries are valid only when the resulting tree satisfies
+  that rule. Lookup type MUST be 0, 1 or 2; lookup data MUST fit within the
+  packet. A component that requires vectors MUST NOT reference a
+  lookup-type-0 codebook.
+* Time transforms MUST use type 0. Floor types MUST be 0 or 1. Floor-0 order,
+  rate and Bark-map size MUST be nonzero; all book references MUST identify
+  vector codebooks. Floor-1 class dimensions and subclass counts MUST be valid.
+  Each subclass book byte is decremented by one; encoded zero means unused.
+  Every other subclass book index MUST be in range. Its multiplier MUST be 1
+  through 4, X coordinates (including implicit endpoints) MUST be unique, and
+  the total point count including those endpoints MUST NOT exceed 65.
+* Residues MUST use type 0, 1 or 2, have begin no greater than end and a
+  nonzero partition size. The classbook MUST reference an existing codebook
+  and is decoded in scalar context; its entry count MUST cover
+  `classifications^dimensions`. Every enabled cascade book MUST reference a
+  valid vector codebook.
+* Mappings MUST use type 0, have zero-valued reserved fields, distinct
+  in-range channel coupling pairs, and valid channel-to-submap assignments.
+  The time placeholder byte MUST be consumed and ignored. Every submap floor
+  and residue reference MUST be in range.
+* Modes MUST use window and transform type 0 and reference an existing
+  mapping. At least one mode and the set setup framing bit are required.
+
+Every read and declared span MUST stay within the packet. A comment count or
+setup count MUST NOT trigger iteration or storage beyond what the remaining
+packet can encode. Parsers MUST stream over Ogg lacing, retain only bounded
+reference metadata, and MUST NOT allocate or copy according to an untrusted
+length or count. Invalid or unsupported fields return typed `FormatError`;
+they do not fall back to duration-only acceptance.
 
 3. **Playback in the runner.** A host-decode `AudioSource` decodes the original
    bytes with the host platform's decoder (`decodeAudioData` in the browser,
