@@ -114,17 +114,25 @@ A tileset is source authoring data; the runtime continues to consume generated `
 
 ## Key disposition
 
-| Key | Disposition |
+| Original section-3 key(s) | Current normative destination or disposition |
 |---|---|
-| `contract`, `version`, `tags`, `metadata`, `pluginData` | Shared stamp and reserved keys. |
-| `name` | Required display name; not identity. |
-| `expects` | Required `{projection, cellSize}` every standalone member must match. |
-| `tiles` | Required ordered palette of `{tile: <.tkrtle path>}` mappings; duplicate normalized identities are errors. |
-| `terrains` | Optional named recipes and rules that select palette members by path. |
-| `sources`, `isoBlocks` | Optional authored raised-block recipes; only `isoBlocks` faces use source cells. They do not define palette tiles. |
-| `outputBinding` | Required `{target, detail, slots}`; the only owner of persistent 1-based output slots. |
-| tile `id`, `source`, `cell`, `role`, `collision`, `kitbash`, `autotiles` | Removed from the tileset; they live in standalone `.tkrtle` documents or are rejected. |
-| Any other top-level key | Rejected by the closed contract; no alias and no migration from the embedded form. |
+| `contract`, `version` | Retained as the shared native stamp; tileset writers currently emit `1.0.0-pre.2`. |
+| Tileset `id` | Removed. The document path is identity; path renames update references. No `id` alias is accepted. |
+| `name` | Retained as the required display name; it is not identity. |
+| `projection`, `cellSize` | Moved to required `expects.projection` and `expects.cellSize`; every palette member must match. |
+| `sources[]` (`id`, `file`, `grid.{width,height,marginX,marginY,gapX,gapY}`, `transparent.mode`, `transparent.colorKey`) | Retained only for `isoBlocks` faces. See [Sources](#sources). The current transparent form is `{mode: alpha}` or `{mode: colorKey, color: [r, g, b]}`; the old `transparent.colorKey` spelling is not an alias. |
+| `tiles[]` | Required ordered palette of closed `{tile: <.tkrtle path>}` mappings; see [Palette](#palette). Embedded tile records are rejected, with no alias or migrator. |
+| Embedded tile `id` | Removed; the standalone tile document path is identity. No local tile-ID alias or migration is accepted. |
+| Embedded tile `name`, `role`, `kitbash` (`op`, `diagonal`, `clearHalf`) | Owned by the standalone tile's `name`, `role` and `kitbash` fields; see [tile fields](native-tile.md#stamp-identity-and-fields) and [the cut-corner operation](#tile-art-operations). |
+| Embedded tile `source`, `cell` | No tileset-local source/grid cell. A standalone tile uses an explicit raster sample or managed `{source, frame, region}` reference; no automatic grid-cell conversion is defined. |
+| Embedded tile `collision` (`walkable` or `solid`) | Replaced by optional explicit `solid` outlines on standalone tiles. The old scalar is not geometry: no full-cell barrier is inferred; see [tile geometry](native-tile.md#geometry-and-program-activation). |
+| `isoBlocks[]` (`id`, `name`, `heightPixels`, `faces.top/left/right`, face `source`/`cell`/`tint`, `collision`) | Retained as raised-block recipes; field and source-cell semantics are in [Isometric blocks](#isometric-blocks) and [Sources](#sources). A target requiring raised output is refused pending the specified lowering proof. |
+| `isoBlocks[].wallCapUnder` | Preserved as authored data; it does not define or emit a polygon. See [Isometric blocks](#isometric-blocks). |
+| `autotiles[]` (`id`, `name`, `mode`, `base.{source,cell}`, `border.{source,cell}`, `innerCorner.{source,cell}`, `exportOrder`) | Removed; no legacy alias or automatic conversion. Current [terrains](#terrain-cutover) use explicit rules and standalone tile paths, with no one-to-one mapping from these fields. `t25-canonical` is not defined here. |
+| `outputBinding` (`target`, `detail`) | Required and retained. `target` and `detail` keep their current meanings; `slots` is additionally required and explicit. Allocations are never inferred. |
+| `tags`, `metadata` | Shared stamp fields. |
+| `pluginData` | Separate optional top-level plugin mapping; preserve under the [plugin-block rules](native-contracts.md#plugin-blocks). |
+| Any other top-level key | Rejected by the closed current contract; no alias or migration from the embedded form. |
 
 ## Not decided here
 
