@@ -365,13 +365,15 @@ In Reawakened a `.fnt` opens in its own editor in every host. It shows the chara
 
 ---
 
-## 9. Bundled utilities (T-80 … T-82)
+## 9. Bundled utilities (T-80 … T-83)
 
-**T-80 The Bard.** A stand-alone music and sound player for auditioning game audio.
+**T-80 The Bard.** A stand-alone music and sound player for auditioning game audio. In Reawakened, open any audio asset read-only to play, stop and loop it, and see its length in seconds and ticks. A MIDI file can play against any bank: the game's default SoundFont, another SF2 or SF3 in the project, or the bundled bank. Choosing a bank here only affects the preview, never the game's settings.
 
 **T-81 Built-in web browser.** Opened the Toolkit homepage and forums. This is obsolete; a rebuild should drop it.
 
 **T-82 Registration and file association.** Associates Toolkit extensions with the editor and engine. A rebuild should do this per platform.
+
+**T-83 Asset viewer.** New in Reawakened. Open an image or video asset read-only to see it without an editor. An image is drawn with the engine's own decoding, at crisp pixel zoom over a transparency checkerboard, with its dimensions; an animated GIF plays with the engine's frame timing. A colour key is not part of an image file, so the viewer shows the file's own transparency and can preview a chosen key as a view setting that is never saved. A video plays when the host can decode it. A file the viewer cannot show reports its name, size and the reason.
 
 ---
 
