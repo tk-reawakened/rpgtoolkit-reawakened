@@ -574,7 +574,7 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeScenePr
     if (nativeSceneBytes !== undefined) {
       await runVscodeNativeSceneProof(page, expect, workbenchUrl, readBacking, writeBacking, nativeSceneBytes);
       console.log("vscode.dev native scene preview, terrain edit, save, recovery and play proof passed");
-      await runVscodeTerrainRoleRefreshProof(page, expect, workbenchUrl, readBacking, writeBacking, (path) => persistentFs.pauseReadResult(path));
+      await runVscodeTerrainRoleRefreshProof(page, expect, workbenchUrl, readBacking, writeBacking, (path) => persistentFs.pauseReadResult(path), persistentFs.readEvents);
       console.log("vscode.dev native scene asset startup/latest read, failed-read, disposal, role refresh and pixel invalidation proofs passed");
       await runVscodeBoardImportProof(page, expect, readBacking, {
         listScenes: async () => {

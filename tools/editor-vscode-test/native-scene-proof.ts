@@ -162,9 +162,27 @@ export async function runVscodeTerrainRoleRefreshProof(
   readBacking: (path: string) => Promise<Uint8Array>,
   writeBacking: (path: string, bytes: Uint8Array) => Promise<void>,
   pauseReadResult: (path: string) => ReadResultGate,
+  readEvents: () => readonly { readonly kind: string; readonly path: string }[],
 ): Promise<void> {
   const recipePath = "Tiles/roles.tkrtst";
   const originalRecipe = await readBacking(recipePath);
+  const recipeReads = (): number => readEvents().filter(({ kind, path }) => kind === "readFile" && path === `/${recipePath}`).length;
+  // A read gate holds the first read of the recipe from any reader. Saving the recipe makes every open scene editor,
+  // including one an earlier proof left open, read it again: at once on save, then about 250 ms after the file-change
+  // event. Arm a gate only once those reads have stopped, so it catches the read this proof starts next (#3685).
+  const pauseRecipeRead = async (): Promise<ReadResultGate> => {
+    const settledFor = 1_000;
+    const deadline = Date.now() + 15_000;
+    let seen = recipeReads();
+    let quietSince = Date.now();
+    while (Date.now() - quietSince < settledFor) {
+      if (Date.now() > deadline) throw new Error("Reads of the terrain recipe did not settle before arming a read gate");
+      await page.waitForTimeout(100);
+      const now = recipeReads();
+      if (now !== seen) { seen = now; quietSince = Date.now(); }
+    }
+    return pauseReadResult(`/${recipePath}`);
+  };
   const saveRecipeHeader = async (header: string): Promise<void> => {
     await openNativeQuickOpenFile(page, expect, recipePath);
     const tab = page.getByRole("tab").filter({ hasText: "roles.tkrtst" }).first();
@@ -201,7 +219,7 @@ export async function runVscodeTerrainRoleRefreshProof(
   };
 
   await saveRecipeHeader("not a tileset");
-  const startupFailure = pauseReadResult(`/${recipePath}`);
+  const startupFailure = await pauseRecipeRead();
   try {
     await openNativeQuickOpenFile(page, expect, NATIVE_ROLES_SCENE_PATH);
     await startupFailure.reached;
@@ -228,7 +246,7 @@ export async function runVscodeTerrainRoleRefreshProof(
   // A newer failure after readiness must clear roles even when a previous successful response completes last.
   let view = await rolesScene();
   const refreshDuringFailure = view.getByRole("button", { name: "Refresh terrain rules", exact: true });
-  const staleSuccess = pauseReadResult(`/${recipePath}`);
+  const staleSuccess = await pauseRecipeRead();
   await refreshDuringFailure.click();
   try {
     await staleSuccess.reached;
@@ -249,7 +267,7 @@ export async function runVscodeTerrainRoleRefreshProof(
 
   // Disposal while a real read is held must prevent its late result from reaching the closed webview.
   view = await rolesScene();
-  const disposedRead = pauseReadResult(`/${recipePath}`);
+  const disposedRead = await pauseRecipeRead();
   await view.getByRole("button", { name: "Refresh terrain rules", exact: true }).click();
   try {
     await disposedRead.reached;
