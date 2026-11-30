@@ -1108,13 +1108,24 @@ so waits and loops land on the same tick on every device. Technically:
      audio-frame header with at least one byte after its header CRC-8; this
      header-only reader does not decode subframes or validate frame CRC-16.
      Arbitrary trailing bytes do not prove that audio is present.
+     STREAMINFO bytes 0–3 hold the minimum and maximum block sizes as unsigned
+     16-bit big-endian sample counts. Each MUST be 16–65535 and the minimum
+     MUST NOT exceed the maximum. A final audio frame may be shorter than the
+     minimum. This header-only reader validates those metadata bounds and the
+     first frame against the maximum; it does not scan all frame headers to
+     enforce the minimum on every non-final frame.
    * Layer III: the frame header supplies MPEG version, rate and bitrate
      indices, padding, CRC presence and channel mode. An ID3v2 tag starts with
-     `ID3` and has a 10-byte header, a 4-byte syncsafe body size (high bit of
-     each size byte clear), and in version 2.4 a 10-byte footer if flagged.
-     When that footer is flagged, require a complete `3DI` footer whose
-     version, revision, flags, and size bytes match the header; otherwise return
-     a `FormatError`.
+     `ID3` and has a 10-byte header. Support major versions 2–4, reject
+     revision `0xff`, and require reserved flag bits to be clear: only mask
+     `0xc0` is defined for v2.2, `0xe0` for v2.3 and `0xf0` for v2.4. The
+     header has a 4-byte syncsafe body size (high bit of each size byte clear).
+     In version 2.4 a 10-byte footer is present if flagged. When that footer
+     is flagged, require a complete `3DI` footer whose version, revision,
+     flags, and size bytes match the header; otherwise return a `FormatError`.
+     These header rules follow [ID3v2.2 §3.1](https://id3.org/id3v2-00),
+     [ID3v2.3 §3.1](https://id3.org/id3v2.3.0), and
+     [ID3v2.4 §3.1](https://id3.org/id3v2.4.0-structure).
      A trailing 128-byte `TAG` ID3v1 block is not a frame and counts only when
      it begins at a validated frame boundary. The decoder accepts table-coded
      bitrates (indices 1–14); free-format and reserved bitrate indices are
