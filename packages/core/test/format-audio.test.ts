@@ -240,8 +240,9 @@ function vorbisSetup(options: { orderedLengthGap?: boolean; overfullCodebook?: b
   const put = (value: number, width: number): void => {
     for (let bit = 0; bit < width; bit += 1) bits.push((value >> bit) & 1);
   };
+  const codebookDimensions = options.codebookDimensions ?? 1;
   const entries = options.orderedLengthGap ? 6 : options.overfullCodebook ? 3 : options.codebookEntries ?? 2;
-  put(0, 8); put(0x564342, 24); put(options.codebookDimensions ?? 1, 16); put(entries, 24);
+  put(0, 8); put(0x564342, 24); put(codebookDimensions, 16); put(entries, 24);
   if (options.orderedLengthGap) { put(1, 1); put(0, 5); put(0, 3); put(2, 3); put(4, 3); }
   else {
     put(0, 1); put(options.sparseCodebook ? 1 : 0, 1);
@@ -256,7 +257,15 @@ function vorbisSetup(options: { orderedLengthGap?: boolean; overfullCodebook?: b
   }
   const lookupType = options.codebookLookupType ?? 1;
   put(lookupType, 4);
-  if (lookupType !== 0) { put(0, 32); put(0, 32); put(0, 4); put(0, 1); put(0, entries); }
+  if (lookupType !== 0) {
+    put(0, 32); put(0, 32); put(0, 4); put(0, 1);
+    let lookupValues = entries * codebookDimensions;
+    if (lookupType === 1) {
+      lookupValues = 0;
+      while ((lookupValues + 1) ** codebookDimensions <= entries) lookupValues += 1;
+    }
+    put(0, lookupValues);
+  }
   put(0, 6); put(0, 16);
   put(0, 6);
   if (options.floor0BookIndex === undefined) {
