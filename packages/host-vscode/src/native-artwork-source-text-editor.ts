@@ -38,11 +38,13 @@ export function createNativeArtworkSourceTextEditorProvider(
   };
   const parseSnapshot = (document: vscode.TextDocument): ArtworkSourceSnapshot | null => {
     if (kindForPath(document.uri.path)?.id !== "artwork-source") return null;
-    const parsed = artworkSourceCodec.read(encoder.encode(document.getText()), identityFor(document).path);
+    const identity = identityFor(document);
+    const parsed = artworkSourceCodec.read(encoder.encode(document.getText()), identity.path);
     if (!parsed.ok) return null;
+    const key = keyFor(document);
     return {
-      identity: identityFor(document), dirty: document.isDirty, readOnly: null, canUndo: false, canRedo: false, edits: [],
-      saving: savingDocuments.has(keyFor(document)), saveError: null, conflict: null, artwork: parsed.value.artwork,
+      identity, dirty: document.isDirty, readOnly: null, canUndo: false, canRedo: false, edits: [],
+      saving: savingDocuments.has(key), saveError: null, conflict: null, artwork: parsed.value.artwork,
     };
   };
   const checkBacking = async (document: vscode.TextDocument): Promise<void> => {
