@@ -206,9 +206,10 @@ export async function installMobileWasmProvenance(page, {
     const normalize = (value) => String(value).replaceAll("\\", "/").replace(/^\/+/, "").toLowerCase();
     const NativeNode = window.AudioWorkletNode;
     if (typeof NativeNode !== "function") throw new Error("AudioWorkletNode is unavailable for mobile cue capture");
-    window.__tkrMobileOutputGates = [];
+    window.__tkrMobileOutputMessages = [];
     window.__tkrMobilePendingCuePlay = false;
     window.__tkrMobileReleaseFixtureCue = null;
+    window.__tkrMobileOutputGates = [];
     window.AudioWorkletNode = class extends NativeNode {
       constructor(context, name, options) {
         super(context, name, options);
@@ -234,6 +235,15 @@ export async function installMobileWasmProvenance(page, {
         let heldPlay = null;
         this.port.postMessage = (message, ...transfer) => {
           const payload = message?.kind === "message" ? message.message : message;
+          const observed = window.__tkrMobileOutputMessages;
+          if (payload !== null && typeof payload === "object" && typeof payload.kind === "string" && observed.length < 256) {
+            const entry = { kind: payload.kind };
+            for (const key of ["asset", "voice", "track", "cue", "loop"]) {
+              if (payload[key] !== undefined) entry[key] = payload[key];
+            }
+            if (payload.kind === "load") entry.dataBytes = payload.data?.byteLength ?? null;
+            observed.push(entry);
+          }
           if (payload?.kind === "load" && normalize(payload.asset) === fixtureMidiKey) fixtureVoice = payload.voice;
           if (payload?.kind === "play" && fixtureVoice !== null && payload.voice === fixtureVoice) {
             if (heldPlay !== null) throw new Error("fixture MIDI cue play was posted more than once before capture");
@@ -548,7 +558,19 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
   await page.waitForFunction(() => document.visibilityState === "visible", null, { timeout: 10_000 });
   const before = await page.evaluate(() => ({ timeOrigin: performance.timeOrigin, tick: window.__mobile?.tick ?? -1, board: window.__mobile?.board ?? null }));
   const board = await enterBoard(page);
-  await page.waitForFunction(() => window.__tkrMobilePendingCuePlay === true, null, { timeout: 30_000 });
+  try {
+    await page.waitForFunction(() => window.__tkrMobilePendingCuePlay === true, null, { timeout: 30_000 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({
+      board: window.__mobile?.board ?? null,
+      tick: window.__mobile?.tick ?? null,
+      audioContextState: window.__tkrMobileAudioContext?.state ?? null,
+      workletRequests: window.__tkrMobileWorkletInstrumentation?.requests ?? null,
+      outputGateCount: window.__tkrMobileOutputGates?.length ?? null,
+      messages: window.__tkrMobileOutputMessages ?? null,
+    })).catch((diagnosticError) => ({ diagnosticError: String(diagnosticError) }));
+    throw new Error(`fixture MIDI cue was not held before native capture: ${String(error)}; cue diagnostic=${JSON.stringify(diagnostic)}`);
+  }
   const positiveWindow = await markAudioCaptureWindow(runAdb, "isolated SF3 cue capture");
   await page.evaluate(() => {
     if (typeof window.__tkrMobileReleaseFixtureCue !== "function") throw new Error("fixture MIDI cue release hook is missing");
