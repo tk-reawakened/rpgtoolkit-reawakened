@@ -441,12 +441,18 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
 
   const rawWasmResponses: string[] = [];
   const rawWasmProbeResponses: string[] = [];
+  const rawWasmTpkProbeResponses: string[] = [];
   const responseScanFailures: string[] = [];
   const unreadableProbeFailures: string[] = [];
   const responseScans: Promise<void>[] = [];
   await page.route("**/test-raw-wasm-probe.txt", (route) => route.fulfill({
     status: 200,
     headers: { "content-type": "text/plain" },
+    body: Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]),
+  }));
+  await page.route("**/test-raw-wasm-probe.tpk", (route) => route.fulfill({
+    status: 200,
+    headers: { "content-type": "application/octet-stream" },
     body: Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]),
   }));
   await page.route("**/test-unreadable-wasm-probe.txt", (route) => route.fulfill({
@@ -456,7 +462,6 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
   }));
   const onResponse = (response: Response): void => {
     const path = new URL(response.url()).pathname;
-    if (path.endsWith(".tpk")) return;
     const isUnreadableProbe = path === "/test-unreadable-wasm-probe.txt";
     responseScans.push((async () => {
       try {
@@ -465,6 +470,7 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
           : response.body());
         if (body.length >= 4 && body[0] === 0 && body[1] === 97 && body[2] === 115 && body[3] === 109) {
           if (path === "/test-raw-wasm-probe.txt") rawWasmProbeResponses.push(response.url());
+          else if (path === "/test-raw-wasm-probe.tpk") rawWasmTpkProbeResponses.push(response.url());
           else rawWasmResponses.push(response.url());
         }
       } catch (error) {
@@ -578,6 +584,18 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
     expect(textPlainProbe.ok).toBe(true);
     expect(textPlainProbe.contentType).toContain("text/plain");
     expect(textPlainProbe.hasWasmMagic).toBe(true);
+    const tpkProbe = await page.evaluate(async () => {
+      const response = await fetch("/test-raw-wasm-probe.tpk");
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      return {
+        ok: response.ok,
+        contentType: response.headers.get("content-type") ?? "",
+        hasWasmMagic: bytes.length >= 4 && bytes[0] === 0 && bytes[1] === 97 && bytes[2] === 115 && bytes[3] === 109,
+      };
+    });
+    expect(tpkProbe.ok).toBe(true);
+    expect(tpkProbe.contentType).toContain("application/octet-stream");
+    expect(tpkProbe.hasWasmMagic).toBe(true);
     const unreadableProbe = await page.evaluate(async () => {
       const response = await fetch("/test-unreadable-wasm-probe.txt");
       return { ok: response.ok, body: await response.text() };
@@ -590,6 +608,8 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
       .toHaveLength(1);
     expect(unreadableProbeFailures[0]).toContain("injected response body read failure");
     expect(rawWasmProbeResponses, "the scanner detects raw Wasm magic in a text/plain response").toHaveLength(1);
+    expect(rawWasmTpkProbeResponses, "the scanner detects raw Wasm magic even when the URL ends in .tpk")
+      .toHaveLength(1);
     expect(rawWasmResponses, "the production SF3 session fetches no raw Wasm module").toEqual([]);
   } finally {
     page.context().off("response", onResponse);
@@ -733,11 +753,25 @@ test("the WebAssembly-blocked ScriptProcessor fallback reports SF3 failure and s
     await removeWasmEvalFromPlayerCsp(sf2Page);
     await launchProductionPlayer(sf2Page, sf2);
     const energy = await waitForPlayerEnergy(sf2Page);
+    const wasmBlock = await sf2Page.evaluate(async () => {
+      let error: string | null = null;
+      try {
+        await WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+      } catch (reason) {
+        error = String(reason);
+      }
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+      return { error, violations: window.__tkrCspViolations ?? [] };
+    });
     const sf2Evidence = await sf2Page.evaluate(() => ({
       error: window.__session?.audioError() ?? null,
       nodes: window.__tkrAudioNodeKinds ?? [],
     }));
     await Promise.all(responseScans);
+    expect(wasmBlock.error, "the SF2 playback page actually blocks WebAssembly instantiation").not.toBeNull();
+    expect(wasmBlock.violations.some((violation) => violation.effectiveDirective === "script-src"
+      && !violation.originalPolicy.includes("'wasm-unsafe-eval'")),
+    `the SF2 playback page reports the effective restrictive CSP: ${JSON.stringify(wasmBlock.violations)}`).toBe(true);
     expect(sf2Evidence.error, "uncompressed SF2 playback does not report an unavailable compressed decoder").toBeNull();
     expect(energy, "the ScriptProcessor fallback still plays uncompressed SF2").toBeGreaterThan(0);
     expect(sf2Evidence.nodes.some((node) => node.kind === "script-processor"),
