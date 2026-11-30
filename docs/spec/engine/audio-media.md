@@ -989,19 +989,28 @@ so waits and loops land on the same tick on every device. Technically:
    * Ogg ([RFC 3533 §6](https://www.rfc-editor.org/rfc/rfc3533#section-6)):
      Begin at the version-0 beginning-of-stream page and find its sole
      identification packet after the lacing table at byte 27. Accept only the
-     fixed-size format header (19 bytes for Opus, 30 for Vorbis), rejecting an
-     overlong packet before retaining bytes beyond that bound. Each lace is a
-     payload byte count; 255 continues a packet. Walk page boundaries by
+     fixed-size format header (19 bytes for Opus family 0, 22 or 23 for
+     family 1, and 30 for Vorbis), rejecting an overlong packet before
+     retaining bytes beyond that bound. Each lace is a payload byte count;
+     255 continues a packet. Walk page boundaries by
      these counts, not by looking for `OggS` inside payload. An audio asset
-     uses one logical stream (one serial number). The final complete page
-     supplies its signed 64-bit little-endian granule at byte 6; `-1` on an
-     intermediate page denotes no completed packet. Do not substitute an
-     earlier granule for a missing or incomplete final one.
+     uses one logical stream (one serial number). Require the following
+     identifying headers in packet order: Opus `OpusHead`, then `OpusTags`;
+     Vorbis identification (`01 76 6f 72 62 69 73`), comment
+     (`03 76 6f 72 62 69 73`) and setup (`05 76 6f 72 62 69 73`). Read only
+     the bounded identification header and the short signatures of later
+     headers; do not decode their bodies. The final complete page supplies its
+     signed 64-bit little-endian granule at byte 6; `-1` on an intermediate
+     page denotes no completed packet. Do not substitute an earlier granule
+     for a missing or incomplete final one.
    * Opus ([RFC 7845 §5.1](https://www.rfc-editor.org/rfc/rfc7845#section-5.1)):
      after the eight-byte magic, byte 8 is the version, byte 9 the channel
-     count and bytes 10–11 the little-endian pre-skip. The minimum header
-     is 19 bytes; byte 18 identifies the channel mapping. The field at
-     bytes 12–15 is the encoder's input rate, not the granule clock.
+     count and bytes 10–11 the little-endian pre-skip. Mapping family 0 uses
+     an exact 19-byte header and supports mono or stereo. Mapping family 1
+     adds a stream count, coupled-stream count and channel map; support only
+     the valid mono or stereo mappings (one stream, zero or one coupled
+     stream, and map entries `0` or `0, 1`). Other families are unsupported.
+     Bytes 12–15 are the encoder's input rate, not the granule clock.
    * Vorbis ([Vorbis I §4.2.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-630004.2.2)):
      the 30-byte identification packet has version 0 at bytes 7–10,
      channels at byte 11, rate at bytes 12–15 (both integers little-endian
@@ -1010,26 +1019,29 @@ so waits and loops land on the same tick on every device. Technically:
      `fLaC` is followed by a type-0, 34-byte STREAMINFO metadata block.
      Its bytes 10–17 pack rate (20 bits), channels minus one (3), bit depth
      minus one (5), and total samples (36), in big-endian bit order. Use
-     metadata block sizes, not audio data, to bound the metadata chain.
+     metadata block sizes, not audio data, to bound the metadata chain. A file
+     must contain bytes after the metadata chain for an audio frame.
    * Layer III: the frame header supplies MPEG version, rate and bitrate
      indices, padding, CRC presence and channel mode. An ID3v2 tag starts with
      `ID3` and has a 10-byte header, a 4-byte syncsafe body size (high bit of
      each size byte clear), and in version 2.4 a 10-byte footer if flagged.
-     A trailing 128-byte `TAG` ID3v1 block is not a frame. The decoder
-     accepts table-coded bitrates (indices 1–14); free-format and reserved
-     bitrate indices are unsupported. The stride in bytes is
+     A trailing 128-byte `TAG` ID3v1 block is not a frame and counts only when
+     it begins at a validated frame boundary. The decoder accepts table-coded
+     bitrates (indices 1–14); free-format and reserved bitrate indices are
+     unsupported. The stride in bytes is
      `floor(144 * bitsPerSecond / rate) + padding` for MPEG-1 or
      `floor(72 * bitsPerSecond / rate) + padding` for MPEG-2/2.5. Bitrate
      and padding may change across ordinary frames; version, rate and channel
      count may not.
-     The Xing/Info header starts after the four-byte frame header, any two
-     CRC bytes, and side information (17 mono / 32 stereo bytes in MPEG-1;
-     9 mono / 17 stereo in MPEG-2/2.5). Its big-endian flags announce fields
-     in order: 4-byte frame count, 4-byte byte count, 100-byte seek table and
-     4-byte quality. After those fields, a LAME record identifies itself with
-     `LAME`; bytes 21–23 from that marker pack two 12-bit integers, encoder
-     delay first and end padding second. Count, flags, and trim fields must
-     fit within the frame that carries them.
+     The Xing/Info marker is at frame offset 4 plus side-information length
+     (17 mono / 32 stereo bytes in MPEG-1; 9 mono / 17 stereo in MPEG-2/2.5);
+     do not add the CRC length when locating it. Its big-endian flags announce
+     fields in order: 4-byte frame count, 4-byte byte count, 100-byte seek table
+     and 4-byte quality. After those fields, a LAME record identifies itself
+     with `LAME`; bytes 21–23 from that marker pack two 12-bit integers, encoder
+     delay first and end padding second. Count, flags, and trim fields must fit
+     within the frame that carries them; when a Xing frame count is present it
+     must equal the complete frame count walked in the file.
    A tick length outside the exact integer range of `AudioInfo` is a
    `FormatError`.
 3. **Playback in the runner.** A host-decode `AudioSource` decodes the original
@@ -1137,14 +1149,15 @@ arithmetic, so two runners and a hand calculation agree to the tick. Technically
    ADPCM must be 4 bits per sample with a `fmt ` chunk of at least 20 bytes
    holding a non-zero samples-per-block word. For the 24/32-bit PCM and 32-bit
    float extensible layouts in item 1, a 40-byte or larger `fmt ` chunk
-   supplies a `cbSize` of at least 22, a valid-bits field at byte 18, and the
-   full PCM or IEEE-float subtype GUID at byte 24. The subtype GUID's first
-   four bytes are the little-endian codec tag (1 or 3); its remaining twelve
-   bytes are `00 00 10 00 80 00 00 aa 00 38 9b 71`. Block alignment uses the
-   container bit width, not the valid-bit count. Other tags or extensible
-   subtypes are unsupported. A `data` chunk that declares more bytes than the
-   file holds (a cut file, or a streamed size of 0xFFFFFFFF) counts the bytes
-   present and the result carries one warning. *MIDI:* a type
+   supplies a `cbSize` of at least 22 that fits inside the chunk (the body
+   holds at least `18 + cbSize` bytes), a valid-bits field at byte 18, and
+   the full PCM or IEEE-float subtype GUID at byte 24. The subtype GUID's
+   first four bytes are the little-endian codec tag (1 or 3); its remaining
+   twelve bytes are `00 00 10 00 80 00 00 aa 00 38 9b 71`. Block alignment
+   uses the container bit width, not the valid-bit count. Other tags or
+   extensible subtypes are unsupported. A `data` chunk that declares more
+   bytes than the file holds (a cut file, or a streamed size of 0xFFFFFFFF)
+   counts the bytes present and the result carries one warning. *MIDI:* a type
    2 file is unsupported; chunks other than `MTrk` between tracks are skipped;
    a declared track the file does not hold, a track longer than the file, a
    delta time over four bytes, a status byte `0xF1`–`0xFE`, or an event cut by
