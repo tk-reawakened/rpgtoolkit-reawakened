@@ -806,6 +806,7 @@ function startLiveLoop(
             `draw  ${live.drawHash} (${drawn.commands} commands; ${drawn.render.drawn} drawn, ${drawn.render.deferred} deferred)`,
             player === null ? "player position unavailable" : `player ${player.x}, ${player.y}`,
             `package ${state.mode ?? "?"}; storage ${state.storage.kept ? "kept" : "not kept"}; stalls ${live.stalls?.count ?? 0}`,
+            ...(report.dataset["reportErrorText"] === undefined ? [] : [report.dataset["reportErrorText"]]),
             ...(audioError === null ? [] : [`audio: ${audioError}`]),
           ].join("\n");
           report.textContent = diagnosticText;

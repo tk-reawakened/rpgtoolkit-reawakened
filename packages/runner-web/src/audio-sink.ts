@@ -544,14 +544,30 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
       decoderDetail = error instanceof Error ? error.message : String(error);
     },
   );
-  let waitingForDecoder = false;
+  let pendingBank: Extract<AudioMessage, { kind: "setBank" }> | null = null;
   const pendingMessages: AudioMessage[] = [];
-  const sendFallbackMessage = (message: AudioMessage): void => {
-    if (waitingForDecoder) {
-      pendingMessages.push(message);
-      return;
+  const pendingVoices = new Set<number>();
+  const flushPending = (): void => {
+    for (const queued of pendingMessages.splice(0)) sendFallbackMessage(queued);
+    pendingVoices.clear();
+  };
+  const finishDecoderInitialization = (): void => {
+    if (pendingBank !== null) {
+      if (decoderState === "ready") sink.handle(pendingBank);
+      else sink.notifyDecoderFailure(decoderDetail);
+      pendingBank = null;
     }
-    if (message.kind === "setBank" && message.bank !== null) {
+    flushPending();
+  };
+  void decoderReady.then(finishDecoderInitialization);
+  const sendFallbackMessage = (message: AudioMessage): void => {
+    if (message.kind === "setBank") {
+      if (message.bank === null) {
+        pendingBank = null;
+        sink.handle(message);
+        flushPending();
+        return;
+      }
       const resolved = sink.prepareWorkletBank(message.bank);
       if (resolved === null) return;
       if (soundBankHasCompressedSamples(resolved.bytes)) {
@@ -560,15 +576,32 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
           return;
         }
         if (decoderState === "pending") {
-          waitingForDecoder = true;
-          void decoderReady.then(() => {
-            if (decoderState === "ready") sink.handle(message);
-            else sink.notifyDecoderFailure(decoderDetail);
-            waitingForDecoder = false;
-            for (const queued of pendingMessages.splice(0)) sendFallbackMessage(queued);
-          });
+          pendingBank = message;
           return;
         }
+      }
+      pendingBank = null;
+      sink.handle(message);
+      flushPending();
+      return;
+    }
+    if (decoderState === "pending" && pendingBank !== null) {
+      if (message.kind === "load" && message.data[0] === 0x4d && message.data[1] === 0x54
+        && message.data[2] === 0x68 && message.data[3] === 0x64) {
+        pendingVoices.add(message.voice);
+        pendingMessages.push(message);
+        return;
+      }
+      if ("voice" in message && message.voice !== null && pendingVoices.has(message.voice)) {
+        if (message.kind === "stop") {
+          const voice = message.voice;
+          pendingVoices.delete(voice);
+          for (let i = pendingMessages.length - 1; i >= 0; i--) {
+            const queued = pendingMessages[i]!;
+            if ("voice" in queued && queued.voice === voice) pendingMessages.splice(i, 1);
+          }
+        } else pendingMessages.push(message);
+        return;
       }
     }
     sink.handle(message);

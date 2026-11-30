@@ -613,7 +613,7 @@ async function removeWasmEvalFromPlayerCsp(page: Page): Promise<void> {
 }
 
 
-test("the blocked Wasm policy reports the decoder failure while ScriptProcessor still plays uncompressed SF2", async ({ page }) => {
+test("the WebAssembly-blocked ScriptProcessor fallback reports SF3 failure and still plays SF2", async ({ page }) => {
   test.setTimeout(120_000);
   const sf3 = audioFixture("sf3");
   const sf2 = audioFixture("sf2");
@@ -650,9 +650,11 @@ test("the blocked Wasm policy reports the decoder failure while ScriptProcessor 
   const report = page.locator("#report");
   await page.keyboard.press("F3");
   await expect(report).toContainText(/live .*tick \d+/i);
+  await expect(report).toContainText("saves unavailable");
   await page.keyboard.press("F3");
   await expect(report).toContainText("saves unavailable");
   await expect(report).toContainText(/audio:/i);
+  await expect(report).not.toContainText(/tick \d+/i);
   expect(sf3Failure.nodes.some((node) => node.kind === "script-processor"),
     `the SF3 error was observed through the ScriptProcessor fallback: ${JSON.stringify(sf3Failure.nodes)}`).toBe(true);
   expect(sf3Failure.violations.some((violation) => violation.effectiveDirective === "script-src"
@@ -669,13 +671,16 @@ test("the blocked Wasm policy reports the decoder failure while ScriptProcessor 
   try {
     const sf2Page = await sf2Context.newPage();
     const wasmResponses: { readonly url: string; readonly byteLength: number }[] = [];
+    const responseScanFailures: string[] = [];
     const responseScans: Promise<void>[] = [];
     sf2Page.on("response", (response) => {
       responseScans.push(response.body().then((bytes) => {
-        if (bytes.length >= 4 && bytes[0] === 0 && bytes[1] === 97 && bytes[2] === 115 && bytes[3] === 109) {
+        if (bytes.length >= 8 && bytes[0] === 0 && bytes[1] === 97 && bytes[2] === 115 && bytes[3] === 109) {
           wasmResponses.push({ url: response.url(), byteLength: bytes.length });
         }
-      }).catch(() => undefined));
+      }).catch((error: unknown) => {
+        responseScanFailures.push(`${response.url()}: ${String(error)}`);
+      }));
     });
     await sf2Context.addInitScript(installWasmProvenance, "page");
     await sf2Context.addInitScript(installProductionAudioProbe, true);
@@ -692,7 +697,8 @@ test("the blocked Wasm policy reports the decoder failure while ScriptProcessor 
     expect(energy, "the ScriptProcessor fallback still plays uncompressed SF2").toBeGreaterThan(0);
     expect(sf2Evidence.nodes.some((node) => node.kind === "script-processor"),
       `the live session actually uses the ScriptProcessor fallback: ${JSON.stringify(sf2Evidence.nodes)}`).toBe(true);
-    expect(wasmResponses, "the live SF2 playback session downloads no WebAssembly binary response").toEqual([]);
+    expect(responseScanFailures, "every response body was readable for the Wasm byte scan").toEqual([]);
+    expect(wasmResponses, "the live SF2 ScriptProcessor fallback downloads no WebAssembly binary response").toEqual([]);
   } finally {
     await sf2Context.close();
   }
@@ -755,10 +761,9 @@ test("the production player clears a visible audio failure when a valid SF2 sess
   expect(recovered.reportHidden, "the replacement session does not retain the prior session's visible failure").toBe(true);
   expect(recovered.reportText, "the replacement session clears the stale audio error text").not.toMatch(/audio:.*decoder/i);
 });
-test("mobile decoder warnings follow their session through diagnostics toggles and restart", async ({ page }) => {
+test("mobile decoder warnings are session-owned across diagnostics and clear before a fresh restart warning", async ({ page }) => {
   test.setTimeout(120_000);
   const sf3 = audioFixture("sf3", true);
-  const descriptor = { ...sf3.descriptor, file: "demo.tpk" };
   await page.route("**/packages/runner-mobile/app/player.html**", async (route) => {
     const response = await route.fetch();
     const headers = { ...response.headers() };
@@ -770,7 +775,7 @@ test("mobile decoder warnings follow their session through diagnostics toggles a
     await route.fulfill({ status: response.status(), headers, body: html.replace(token, "") });
   });
   await page.route("**/public/demo.tpk", (route) => route.fulfill({ body: Buffer.from(sf3.packageBytes) }));
-  await page.route("**/public/demo.tpk.json", (route) => route.fulfill({ json: descriptor }));
+  await page.route("**/public/demo.tpk.json", (route) => route.fulfill({ json: { ...sf3.descriptor, file: "demo.tpk" } }));
   await page.addInitScript(() => {
     const host = window as Window & { Capacitor: unknown };
     host.Capacitor = {
@@ -802,6 +807,33 @@ test("mobile decoder warnings follow their session through diagnostics toggles a
       },
     });
   });
+  await page.addInitScript(() => {
+    type StatusSnapshot = { readonly hidden: boolean; readonly error: boolean; readonly text: string };
+    const host = window as Window & { __mobileStatusTrace?: StatusSnapshot[] };
+    const trace: StatusSnapshot[] = [];
+    host.__mobileStatusTrace = trace;
+    const observed = new WeakSet<HTMLElement>();
+    const watchStatus = (status: HTMLElement): void => {
+      if (observed.has(status)) return;
+      observed.add(status);
+      const record = (): void => trace.push({
+        hidden: status.hidden,
+        error: status.dataset["error"] !== undefined,
+        text: status.textContent ?? "",
+      });
+      new MutationObserver(record).observe(status, { attributes: true, childList: true, characterData: true, subtree: true });
+      record();
+    };
+    const scan = (node: Node): void => {
+      if (!(node instanceof HTMLElement)) return;
+      if (node.id === "live-status") watchStatus(node);
+      node.querySelectorAll<HTMLElement>("#live-status").forEach(watchStatus);
+    };
+    new MutationObserver((records) => {
+      for (const record of records) for (const node of record.addedNodes) scan(node);
+    }).observe(document, { childList: true, subtree: true });
+    if (document.documentElement !== null) scan(document.documentElement);
+  });
   await page.goto("/packages/runner-mobile/app/player.html");
   await page.waitForFunction(() => window.__live !== undefined);
   expect(await page.evaluate(() => window.__tkrDiagnostics?.())).toBe(false);
@@ -832,4 +864,18 @@ test("mobile decoder warnings follow their session through diagnostics toggles a
   }, undefined, { timeout: 45_000 });
   await expect(status).toContainText(/audio:.*(?:decoder|WebAssembly|Content Security Policy)/i);
   await expect(status).not.toContainText(/tick \d+/i);
+  const transitions = await page.evaluate(() => {
+    const host = window as Window & {
+      __mobileStatusTrace?: readonly { readonly hidden: boolean; readonly error: boolean; readonly text: string }[];
+    };
+    const trace = host.__mobileStatusTrace ?? [];
+    const initialWarning = trace.findIndex((snapshot) => snapshot.error && /audio:/i.test(snapshot.text));
+    const cleared = trace.findIndex((snapshot, index) => index > initialWarning
+      && !snapshot.error && snapshot.text === "restarting…");
+    const freshWarning = trace.findIndex((snapshot, index) => index > cleared && snapshot.error && /audio:/i.test(snapshot.text));
+    return { initialWarning, cleared, freshWarning };
+  });
+  expect(transitions.initialWarning, "the first session's decoder warning was observed").toBeGreaterThanOrEqual(0);
+  expect(transitions.cleared, "restart clears the old warning before its new session starts").toBeGreaterThan(transitions.initialWarning);
+  expect(transitions.freshWarning, "the new session reports its own decoder warning after the clear").toBeGreaterThan(transitions.cleared);
 });

@@ -57,11 +57,16 @@ test("demo tracer reports the committed tick-120 hashes and presents its capture
   expect(seconds, "boot cost, for the record").toBeLessThan(30);
 });
 
-test("the demo tracer checks the browser's VP9 capability without claiming Opus playback", async ({ page }) => {
+test("the demo tracer reports Opus and VP9 browser capabilities without asserting playback", async ({ page }) => {
   await page.goto("/packages/runner-web/app/index.html?game=demo&tracer=1");
-  const vp9 = await page.evaluate(() => {
+  const capabilities = await page.evaluate(() => {
+    const audio = document.createElement("audio");
     const video = document.createElement("video");
-    return video.canPlayType('video/webm; codecs="vp9"');
+    return {
+      opus: audio.canPlayType('audio/ogg; codecs="opus"'),
+      vp9: video.canPlayType('video/webm; codecs="vp9"'),
+    };
   });
-  expect(vp9).not.toBe("");
+  expect(capabilities.opus, "the tracer checks Opus decoder capability only").not.toBe("");
+  expect(capabilities.vp9).not.toBe("");
 });
