@@ -1025,12 +1025,14 @@ so waits and loops land on the same tick on every device. Technically:
      count is final granule minus that offset and pre-skip.
    * Vorbis: derive spans from setup mode flags and identification block sizes.
      The first audio packet contributes zero; each later packet contributes
-     `(previous block size + current block size) / 4`. At the first audio page
-     completing packet 2, derive the initial PCM position by subtracting all
-     completed-packet spans on that page from its granule. Clamp a negative
-     position to zero only when the first audio data page contains exactly two
-     audio packets, as required by RFC 7845 §4.3; otherwise reject it. Reject
-     streams with no unambiguous anchor.
+     `(previous block size + current block size) / 4`. At the page completing
+     packet 2, derive the initial PCM position by subtracting cumulative spans
+     of completed audio packets from that page's granule. A nonzero initial
+     position requires packet 3 to start on a later page. A negative position
+     may be clamped to zero only if its magnitude does not exceed the overlap-
+     add span of packets 1 and 2 and packet 3 starts on a later page, as
+     required by [Vorbis I Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-132000A.2).
+     Otherwise reject it. Reject streams with no unambiguous anchor.
    * Ogg granules: The final complete page supplies the signed 64-bit
      little-endian granule at byte 6; `-1` on an intermediate page denotes no
      completed packet. Do not substitute an earlier granule for a missing or
