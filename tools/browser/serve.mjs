@@ -9,7 +9,7 @@
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { installWasmProvenance } from "../../packages/runner-web/test/wasm-provenance-runtime.js";
+import { installWasmProvenance } from "@tk-reawakened/runner-web/testing";
 
 // `docs`, `packages/core/test/fixtures`, and `packages/synth/test/fixtures` carry examples, audio oracles and the SF3
 // decoder probe bank; nothing else outside these roots is reachable.
@@ -26,7 +26,8 @@ const TYPES = {
 
 const root = resolve(process.cwd());
 const port = Number(process.argv[process.argv.indexOf("--port") + 1]) || (process.argv.includes("--port") ? 4173 : 4173);
-// Playwright opts in because AudioWorklet module fetches bypass page.route; ordinary browser:serve stays uninstrumented.
+// Playwright opts in only on the exact production AudioWorklet request; ordinary browser serving is uninstrumented.
+const WORKLET_PROVENANCE_FLAG = "__tkr_test_audio_worklet_provenance";
 const workletProvenanceBanner = process.argv.includes("--test-audio-worklet-provenance")
   ? Buffer.from(`(${installWasmProvenance.toString()})("worklet");\n`)
   : null;
@@ -69,6 +70,14 @@ function parseRange(header, size) {
 
 createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://localhost");
+  const hasWorkletProvenanceFlag = url.searchParams.has(WORKLET_PROVENANCE_FLAG);
+  if (hasWorkletProvenanceFlag && (workletProvenanceBanner === null
+    || url.pathname !== "/apps/browser/audio-worklet.js"
+    || url.searchParams.get(WORKLET_PROVENANCE_FLAG) !== "1"
+    || url.searchParams.size !== 1)) {
+    response.writeHead(400).end("test provenance is only valid on the exact AudioWorklet asset");
+    return;
+  }
   if (url.pathname === "/health") {
     response.writeHead(200, { "content-type": "text/plain" }).end("ok");
     return;

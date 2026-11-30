@@ -29,6 +29,7 @@ if (actualDecoderWasmSha256 !== expectedDecoderWasmSha256) {
   throw new Error("the bundled stb-vorbis WebAssembly digest differs from the reviewed approval pin");
 }
 const expectedForeignWasmSha256 = createHash("sha256").update(Buffer.from([0, 97, 115, 109, 1, 0, 0, 0])).digest("hex");
+const WORKLET_PROVENANCE_FLAG = "__tkr_test_audio_worklet_provenance";
 const provenanceBanner = (realm: "worker" | "worklet"): string =>
   `(${installWasmProvenance.toString()})(${JSON.stringify(realm)});`;
 
@@ -83,6 +84,7 @@ declare global {
     __tkrAudioNodeKinds?: { readonly kind: "worklet" | "script-processor"; readonly name?: string }[];
     __tkrAudioBankLoads?: BankLoad[];
     __tkrAudioBankPending?: Promise<void>[];
+    __tkrDiagnostics?: (on?: boolean) => boolean;
     __session?: {
       tick(): number;
       boardKey(): string | null;
@@ -262,7 +264,7 @@ function installProductionAudioProbe(): void {
   };
 }
 
-async function instrumentProductionAudioAssets(page: Page): Promise<void> {
+async function instrumentProductionDecodeWorker(page: Page): Promise<void> {
   await page.route("**/apps/browser/decode-worker.js", async (route) => {
     const response = await route.fetch();
     const headers = { ...response.headers() };
@@ -272,17 +274,6 @@ async function instrumentProductionAudioAssets(page: Page): Promise<void> {
       status: response.status(),
       headers,
       body: `${provenanceBanner("worker")}\n${await response.text()}`,
-    });
-  });
-  await page.route("**/apps/browser/audio-worklet.js", async (route) => {
-    const response = await route.fetch();
-    const headers = { ...response.headers() };
-    delete headers["content-length"];
-    delete headers["content-encoding"];
-    await route.fulfill({
-      status: response.status(),
-      headers,
-      body: `${provenanceBanner("worklet")}\n${await response.text()}`,
     });
   });
 }
@@ -431,7 +422,7 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
   servePackage(fixture);
   await page.context().addInitScript(installWasmProvenance, "page");
   await page.context().addInitScript(installProductionAudioProbe);
-  await instrumentProductionAudioAssets(page);
+  await instrumentProductionDecodeWorker(page);
 
   const rawWasmResponses: string[] = [];
   const responseScans: Promise<void>[] = [];
@@ -533,16 +524,35 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
       `all player workers must map to the exact production decode worker: ${evidence}`).toBe(true);
     expect(sharedWorkers, "no uninstrumented SharedWorker may execute Wasm").toEqual([]);
     expect(workerChildren, "decode workers may not spawn uninstrumented child realms").toEqual([]);
+    const productionWorkletUrl = new URL(workletUrl);
     const isSuccessfulProductionWorkletLoad = (load: { readonly url: string; readonly error: string | null }): boolean =>
-      new URL(load.url, page.url()).href === workletUrl && load.error === null;
+      new URL(load.url, page.url()).href === productionWorkletUrl.href && load.error === null;
     expect(workletLoads.some(isSuccessfulProductionWorkletLoad)
       && workletLoads.every(isSuccessfulProductionWorkletLoad),
-    `the shipped player loads only the exact production AudioWorklet module: ${evidence}`).toBe(true);
+    `the shipped player loads only the exact production AudioWorklet URI: ${evidence}`).toBe(true);
     await Promise.all(responseScans);
     expect(rawWasmResponses, "no raw Wasm module is fetched as a network response").toEqual([]);
   } finally {
     page.context().off("response", onResponse);
   }
+});
+test("the browser provenance switch instruments only the exact production AudioWorklet asset", async ({ request }) => {
+  const playerPage = await request.get("/packages/runner-web/app/index.html");
+  expect(playerPage.status()).toBe(200);
+  expect(await playerPage.text()).not.toContain("__tkrWasmProvenance");
+
+  const ordinaryPlayer = await request.get("/apps/browser/player.js");
+  expect(ordinaryPlayer.status()).toBe(200);
+  expect(await ordinaryPlayer.text()).not.toContain("__tkrWasmProvenance");
+  const productionWorklet = await request.get("/apps/browser/audio-worklet.js");
+  expect(productionWorklet.status()).toBe(200);
+  expect(await productionWorklet.text()).toContain("__tkrWasmProvenance");
+
+  const rejectedPlayer = await request.get(`/apps/browser/player.js?${WORKLET_PROVENANCE_FLAG}=1`);
+  expect(rejectedPlayer.status(), "the test-only worklet flag is rejected for a page bundle").toBe(400);
+  const instrumentedWorklet = await request.get(`/apps/browser/audio-worklet.js?${WORKLET_PROVENANCE_FLAG}=1`);
+  expect(instrumentedWorklet.status()).toBe(200);
+  expect(await instrumentedWorklet.text()).toContain("__tkrWasmProvenance");
 });
 
 test("provenance instrumentation captures foreign Wasm APIs including Promise<Response> streaming inputs", async ({ page }) => {
@@ -594,7 +604,7 @@ test("the shipped CSP reports SF3 decoder failure and the production player stil
   servePackage(sf2);
   await page.context().addInitScript(installWasmProvenance, "page");
   await page.context().addInitScript(installProductionAudioProbe);
-  await instrumentProductionAudioAssets(page);
+  await instrumentProductionDecodeWorker(page);
   await removeWasmEvalFromPlayerCsp(page);
 
   await launchProductionPlayer(page, sf3, false);
@@ -627,7 +637,7 @@ test("the shipped CSP reports SF3 decoder failure and the production player stil
     const sf2Page = await sf2Context.newPage();
     await sf2Context.addInitScript(installWasmProvenance, "page");
     await sf2Context.addInitScript(installProductionAudioProbe);
-    await instrumentProductionAudioAssets(sf2Page);
+    await instrumentProductionDecodeWorker(sf2Page);
     await removeWasmEvalFromPlayerCsp(sf2Page);
     await launchProductionPlayer(sf2Page, sf2);
     await waitForPlayerAudio(sf2Page);
@@ -654,7 +664,7 @@ test("the production player clears a visible audio failure when a valid SF2 sess
   servePackage(sf2);
   await page.context().addInitScript(installWasmProvenance, "page");
   await page.context().addInitScript(installProductionAudioProbe);
-  await instrumentProductionAudioAssets(page);
+  await instrumentProductionDecodeWorker(page);
   await removeWasmEvalFromPlayerCsp(page);
 
   await launchProductionPlayer(page, sf3, false);
@@ -662,6 +672,28 @@ test("the production player clears a visible audio failure when a valid SF2 sess
   const report = page.locator("#report");
   await expect(report).toBeVisible();
   await expect(report).toContainText(/audio:.*(?:decoder|WebAssembly|Content Security Policy)/i);
+  await page.evaluate(() => window.__tkrDiagnostics?.(true));
+  await expect(report).toBeVisible();
+  await page.evaluate(() => window.__tkrDiagnostics?.(false));
+  await expect(report).toHaveText(/^audio:.*(?:decoder|WebAssembly|Content Security Policy)/i);
+
+  await page.evaluate(() => {
+    const session = window.__session;
+    if (session === undefined) throw new Error("the failed production session is still available");
+    session.audioError = () => null;
+  });
+  await expect(report).toBeHidden();
+  await expect(report).toHaveText("");
+  await page.evaluate(() => {
+    const output = document.querySelector<HTMLElement>("#report");
+    if (output === null) throw new Error("the production report is still available");
+    output.textContent = "message from another player path";
+    output.hidden = false;
+  });
+  await page.waitForTimeout(500);
+  await expect(report).toBeVisible();
+  await expect(report).toHaveText("message from another player path");
+
 
   await launchProductionPlayer(page, sf2);
   const bankCount = await waitForPlayerAudio(page);

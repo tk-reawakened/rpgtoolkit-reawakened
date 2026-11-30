@@ -29,7 +29,7 @@ export default defineConfig({
       ],
     },
   },
-  // The player proof opts into test-only instrumentation at the unchanged worklet URL; browser:serve is not changed.
+  // The test server instruments only the exact production AudioWorklet path; player URLs and origins remain unchanged.
   webServer: {
     command: suite === "editor-web"
       ? `node tools/browser/build.mjs && node tools/browser/serve.mjs --port ${port}`

@@ -9,8 +9,8 @@ import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { assertOnlyBundledDecoderWasm } from "@tk-reawakened/runner-web/build-tools/decoder-wasm-guard";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
-
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
 assertNoBuildOutputCollisions();
@@ -66,6 +66,11 @@ await build({
   target: "chrome120",
   logLevel: "warning",
 });
+assertOnlyBundledDecoderWasm([
+  hostBuildOutput(root, "desktop", "player-desktop.js"),
+  hostBuildOutput(root, "desktop", "player-desktop-live.js"),
+  hostBuildOutput(root, "desktop", "audio-worklet.js"),
+]);
 
 // The Electron app's own `package.json`, so `electron .` finds the main process.
 const manifest = {

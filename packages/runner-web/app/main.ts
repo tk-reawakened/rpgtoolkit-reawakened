@@ -77,6 +77,7 @@ let editorChannel: MessagePort | null = null;
 const canvas = document.querySelector<HTMLCanvasElement>("#screen");
 const output = document.querySelector<HTMLPreElement>("#report");
 if (canvas === null || output === null) throw new Error("player: the page is missing its canvas or report");
+let lastDiagnosticText: string | null = null;
 /**
  * Diagnostics mode (docs/spec/engine/runners.md#diagnostics-mode): the report under the game is hidden unless the address
  * carries `?diagnostics`, F3 toggles it, and the `?parity` and `?tracer` measurement pages always show it.
@@ -85,12 +86,16 @@ const pageParams = new URLSearchParams(location.search);
 const diagnosticsMode = createDiagnosticsMode(diagnosticsRequested(location.search) || pageParams.has("parity") || pageParams.has("tracer"));
 exposeDiagnosticsMode(diagnosticsMode, window);
 const syncReportVisibility = (): void => {
-  if (output.dataset["error"] === undefined) output.hidden = !diagnosticsMode.on();
+  if (output.dataset["error"] === undefined && output.dataset["audioErrorText"] === undefined) {
+    output.hidden = !diagnosticsMode.on();
+  }
 };
 diagnosticsMode.onChange(syncReportVisibility);
 syncReportVisibility();
 /** An error that stops the player, or loses its saves, is shown whether or not diagnostics mode is on. */
 function showReportError(report: HTMLPreElement, text: string): void {
+  delete report.dataset["audioErrorText"];
+  lastDiagnosticText = null;
   report.textContent = text;
   report.dataset["error"] = "";
   report.hidden = false;
@@ -98,6 +103,7 @@ function showReportError(report: HTMLPreElement, text: string): void {
 /** Audio decoding can fail without stopping the game; keep that actionable failure visible outside diagnostics mode. */
 function showAudioFailure(report: HTMLPreElement, detail: string): void {
   const text = `audio: ${detail}`;
+  report.dataset["audioErrorText"] = text;
   if (report.hidden || report.textContent !== text) {
     report.textContent = text;
     report.hidden = false;
@@ -766,8 +772,15 @@ function startLiveLoop(
           if (!diagnosticsMode.on()) {
             if (audioError !== null) showAudioFailure(report, audioError);
             else if (report.dataset["error"] === undefined) {
-              report.textContent = "";
-              report.hidden = true;
+              const audioErrorText = report.dataset["audioErrorText"];
+              const diagnosticText = lastDiagnosticText;
+              if ((audioErrorText !== undefined && report.textContent === audioErrorText)
+                || (diagnosticText !== null && report.textContent === diagnosticText)) {
+                report.textContent = "";
+                report.hidden = true;
+              }
+              delete report.dataset["audioErrorText"];
+              lastDiagnosticText = null;
             }
             return;
           }
@@ -775,7 +788,7 @@ function startLiveLoop(
           const reportNow = performance.now();
           if (reportNow - lastReportTextAt < LIVE_REPORT_INTERVAL_MS) return;
           lastReportTextAt = reportNow;
-          report.textContent = [
+          const diagnosticText = [
             `live ${location.search.includes("package=") ? "package" : "game"} — tick ${live.tick}`,
             `state ${live.stateHash}`,
             `draw  ${live.drawHash} (${drawn.commands} commands; ${drawn.render.drawn} drawn, ${drawn.render.deferred} deferred)`,
@@ -783,6 +796,8 @@ function startLiveLoop(
             `package ${state.mode ?? "?"}; storage ${state.storage.kept ? "kept" : "not kept"}; stalls ${live.stalls?.count ?? 0}`,
             ...(audioError === null ? [] : [`audio: ${audioError}`]),
           ].join("\n");
+          report.textContent = diagnosticText;
+          lastDiagnosticText = diagnosticText;
         }).catch((error: unknown) => {
           advancing = false;
           if (disposed) return;

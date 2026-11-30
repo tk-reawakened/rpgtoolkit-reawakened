@@ -9,8 +9,8 @@
 //
 // `vscode` is the host's own module in both cases, so it stays external.
 
-import { createHash } from "node:crypto";
-import { installWasmProvenance } from "../../packages/runner-web/test/wasm-provenance-runtime.js";
+import { installWasmProvenance } from "@tk-reawakened/runner-web/testing";
+import { assertOnlyBundledDecoderWasm } from "@tk-reawakened/runner-web/build-tools/decoder-wasm-guard";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -58,20 +58,10 @@ if (process.env.VSCODE_WEB_AUDIO_PROOF === "true") {
   if (decoderWasm === undefined) throw new Error(`bundled stb-vorbis module was not found in ${decoderPath}`);
   const decoderBytes = Buffer.from(decoderWasm, "base64");
   const approvedDecoderWasmSha256 = readFileSync(join(root, "packages/runner-web/test/approved-decoder-wasm.sha256"), "utf8").trim();
-  if (createHash("sha256").update(decoderBytes).digest("hex") !== approvedDecoderWasmSha256) {
-    throw new Error("the bundled stb-vorbis WebAssembly digest differs from the reviewed approval pin");
-  }
+  assertOnlyBundledDecoderWasm(["player.js", "audio-worklet.js", "decode-worker.js"].map((file) => join(editorDist, file)));
   writeFileSync(join(audioProofDir, "decoder.wasm"), decoderBytes);
   writeFileSync(join(audioProofDir, "decoder.sha256"), `${approvedDecoderWasmSha256}\n`);
-  const wasmMagic = Buffer.from([0, 97, 115, 109]);
-  for (const file of ["player.js", "audio-worklet.js", "decode-worker.js"]) {
-    const modules = [...readFileSync(join(editorDist, file), "utf8").matchAll(/AGFzbQ[A-Za-z0-9+/=]*/g)]
-      .map((match) => Buffer.from(match[0], "base64"))
-      .filter((bytes) => bytes.subarray(0, wasmMagic.length).equals(wasmMagic));
-    if (modules.length === 0 || modules.some((bytes) => !bytes.equals(decoderBytes))) {
-      throw new Error(`${file} must contain only the exact bundled stb-vorbis WebAssembly module`);
-    }
-  }
+
 
   function prependTestBanner(bundlePath, realm) {
     const prefix = Buffer.from(`(${installWasmProvenance.toString()})(${JSON.stringify(realm)});\n`);

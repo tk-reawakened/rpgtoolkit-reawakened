@@ -7,10 +7,10 @@
 
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { assertOnlyBundledDecoderWasm } from "@tk-reawakened/runner-web/build-tools/decoder-wasm-guard";
 import { bundleOptions } from "./bundle-options.mjs";
 import { writeClosingManifest } from "../closing/manifest.mjs";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
@@ -19,26 +19,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
 assertNoBuildOutputCollisions();
 const out = join(root, "apps", "browser");
-const synthRequire = createRequire(join(root, "packages", "synth", "package.json"));
-const decoderPath = createRequire(synthRequire.resolve("spessasynth_core")).resolve("stb-vorbis");
-const decoderBase64 = readFileSync(decoderPath, "utf8").match(/var y="([^"]+)"/)?.[1];
-if (decoderBase64 === undefined) throw new Error(`bundled stb-vorbis module was not found in ${decoderPath}`);
-const decoderWasm = Buffer.from(decoderBase64, "base64");
-const approvedDecoderWasmSha256 = readFileSync(join(root, "packages/runner-web/test/approved-decoder-wasm.sha256"), "utf8").trim();
-if (createHash("sha256").update(decoderWasm).digest("hex") !== approvedDecoderWasmSha256) {
-  throw new Error("the bundled stb-vorbis WebAssembly digest differs from the reviewed approval pin");
-}
-const wasmMagic = Buffer.from([0, 97, 115, 109]);
-function assertOnlyBundledDecoderWasm(file) {
-  const contents = readFileSync(file, "utf8");
-  const modules = [...contents.matchAll(/AGFzbQ[A-Za-z0-9+/=]*/g)]
-    .map((match) => Buffer.from(match[0], "base64"))
-    .filter((bytes) => bytes.subarray(0, wasmMagic.length).equals(wasmMagic));
-  if (modules.length === 0) throw new Error(`${file} does not embed the bundled stb-vorbis decoder`);
-  if (modules.some((bytes) => !bytes.equals(decoderWasm))) {
-    throw new Error(`${file} embeds WebAssembly other than the bundled stb-vorbis decoder`);
-  }
-}
 
 const entries = [
   { in: join(root, "packages/runner-web/app/main.ts"), out: "player.js" },
@@ -86,7 +66,6 @@ await build({
   outfile: join(editorWebDist, "audio-worklet.js"),
   ...bundleOptions,
 });
-assertOnlyBundledDecoderWasm(join(editorWebDist, "audio-worklet.js"));
 copyFileSync(join(root, "media/soundfonts/TK-16.sf2"), join(editorWebDist, "TK-16.sf2"));
 // The page bundle carries Monaco (story 11.7). Its icon font is the one non-script asset: the file loader emits it next
 // to the bundle under its own name and the bundle's stylesheet points at it, so the page loads it from its own origin
@@ -146,9 +125,10 @@ await build({
 });
 console.log("built tools/browser/editor-web/service-worker.js");
 
-for (const file of ["player.js", "audio-worklet.js", "decode-worker.js"]) {
-  assertOnlyBundledDecoderWasm(hostBuildOutput(root, "browser", file));
-}
+assertOnlyBundledDecoderWasm([
+  ...["player.js", "audio-worklet.js", "decode-worker.js"].map((file) => hostBuildOutput(root, "browser", file)),
+  join(editorWebDist, "audio-worklet.js"),
+]);
 
 // The browser page owns its bundled-asset manifest. Desktop and mobile emit their own host-specific copies from the same
 // source folders, so building one host can never overwrite another host's index.

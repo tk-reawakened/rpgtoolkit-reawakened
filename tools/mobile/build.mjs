@@ -9,13 +9,12 @@ import { build } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertOnlyBundledDecoderWasm } from "@tk-reawakened/runner-web/build-tools/decoder-wasm-guard";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
 
 // Browser, mobile, editor and desktop builds use the same real bundled decoder under ADR 0047.
 // It is only loaded from G6-cleared dependencies; CSP allows WebAssembly and continues to forbid
 // JavaScript `unsafe-eval`, foreign script origins and runtime module downloads.
-const alias = {};
-
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
 assertNoBuildOutputCollisions();
@@ -30,8 +29,8 @@ await build({
   platform: "browser",
   target: "chrome120",
   logLevel: "warning",
-  alias,
 });
+
 
 // The AudioWorklet module the mobile player loads from `apps/mobile/audio-worklet.js`.
 await build({
@@ -42,8 +41,11 @@ await build({
   platform: "browser",
   target: "chrome120",
   logLevel: "warning",
-  alias,
 });
+assertOnlyBundledDecoderWasm([
+  hostBuildOutput(root, "mobile", "player-mobile.js"),
+  hostBuildOutput(root, "mobile", "audio-worklet.js"),
+]);
 
 // The webDir Capacitor syncs into the native projects: the page, its bundle, the bundled-asset list and the assets themselves.
 mkdirSync(join(mobile, "dist"), { recursive: true });

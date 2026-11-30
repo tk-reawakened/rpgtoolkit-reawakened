@@ -16,6 +16,12 @@ declare module "node:fs" {
   export function readFileSync(path: string, encoding: "utf8"): string;
   export function readdirSync(path: string): string[];
   export function readdirSync(path: string, options: { readonly withFileTypes: true }): Dirent[];
+  export function mkdtempSync(prefix: string): string;
+  export function rmSync(path: string, options: { recursive?: boolean; force?: boolean }): void;
+  export function writeFileSync(path: string, data: string): void;
+}
+declare module "node:os" {
+  export function tmpdir(): string;
 }
 declare module "node:path" {
   export function dirname(path: string): string;
