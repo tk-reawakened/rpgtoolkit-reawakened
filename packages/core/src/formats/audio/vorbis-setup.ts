@@ -273,8 +273,8 @@ export function readVorbisModes(
           if (masterbook === null || masterbook >= codebooks) return null;
         }
         for (let book = 0; book < (1 << subclasses); book += 1) {
-          const value = read(8);
-          if (value === null || (value !== 255 && value >= codebooks)) return null;
+          const encodedBook = read(8);
+          if (encodedBook === null || (encodedBook !== 0 && encodedBook - 1 >= codebooks)) return null;
         }
       }
       if (!skip(2)) return null;
@@ -290,7 +290,8 @@ export function readVorbisModes(
     const type = read(16);
     if (type === null || type > 2 || !skip(24 * 3)) return null;
     const classifications = read(6);
-    if (classifications === null || read(8) === null) return null;
+    const classbook = read(8);
+    if (classifications === null || classbook === null || classbook >= codebooks) return null;
     const cascades: number[] = [];
     for (let i = 0; i <= classifications; i += 1) {
       const low = read(3);
