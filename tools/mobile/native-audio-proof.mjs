@@ -176,7 +176,7 @@ export async function installMobileWasmProvenance(page, {
       throw new Error("AudioWorklet.addModule is unavailable for mobile provenance instrumentation");
     }
     const nativeAddModule = audioWorklet.prototype.addModule;
-    const instrumentation = { requests: [] };
+    const instrumentation = { requests: [], moduleLoads: [] };
     Object.defineProperty(window, "__tkrMobileWorkletInstrumentation", {
       configurable: false,
       value: instrumentation,
@@ -187,8 +187,26 @@ export async function installMobileWasmProvenance(page, {
         return nativeAddModule.call(this, scriptUrl, options);
       }
       instrumentation.requests.push(url.pathname);
+      const result = { path: url.pathname, status: "pending" };
+      instrumentation.moduleLoads.push(result);
       const blobUrl = URL.createObjectURL(new Blob([workletSource], { type: "text/javascript" }));
-      return nativeAddModule.call(this, blobUrl, options).finally(() => URL.revokeObjectURL(blobUrl));
+      let loading;
+      try {
+        loading = nativeAddModule.call(this, blobUrl, options);
+      } catch (error) {
+        result.status = "failed";
+        result.error = String(error);
+        URL.revokeObjectURL(blobUrl);
+        throw error;
+      }
+      return loading.then(
+        () => { result.status = "loaded"; },
+        (error) => {
+          result.status = "failed";
+          result.error = String(error);
+          throw error;
+        },
+      ).finally(() => URL.revokeObjectURL(blobUrl));
     };
   }, { targetPath: "/apps/mobile/audio-worklet.js", workletSource: instrumentedWorklet });
   await context.addInitScript(installWasmProvenance, "page");
@@ -210,9 +228,20 @@ export async function installMobileWasmProvenance(page, {
     window.__tkrMobilePendingCuePlay = false;
     window.__tkrMobileReleaseFixtureCue = null;
     window.__tkrMobileOutputGates = [];
+    window.__tkrMobileAudioNodeAttempts = [];
     window.AudioWorkletNode = class extends NativeNode {
       constructor(context, name, options) {
-        super(context, name, options);
+        try {
+          super(context, name, options);
+        } catch (error) {
+          if (window.__tkrMobileAudioNodeAttempts.length < 32) {
+            window.__tkrMobileAudioNodeAttempts.push({ name, status: "failed", error: String(error) });
+          }
+          throw error;
+        }
+        if (window.__tkrMobileAudioNodeAttempts.length < 32) {
+          window.__tkrMobileAudioNodeAttempts.push({ name, status: "created", contextState: context.state });
+        }
         if (name !== "tkr-pcm-processor") return;
         const gate = context.createGain();
         gate.gain.value = 1;
@@ -566,6 +595,8 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
       tick: window.__mobile?.tick ?? null,
       audioContextState: window.__tkrMobileAudioContext?.state ?? null,
       workletRequests: window.__tkrMobileWorkletInstrumentation?.requests ?? null,
+      workletModuleLoads: window.__tkrMobileWorkletInstrumentation?.moduleLoads ?? null,
+      audioNodeAttempts: window.__tkrMobileAudioNodeAttempts ?? null,
       outputGateCount: window.__tkrMobileOutputGates?.length ?? null,
       messages: window.__tkrMobileOutputMessages ?? null,
     })).catch((diagnosticError) => ({ diagnosticError: String(diagnosticError) }));
