@@ -507,6 +507,8 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   assertTyped(failure(decodeOpus(ogg("opus", 1, 48000n, 44100, 2))));
   assertTyped(failure(decodeOpus(Uint8Array.from([...oggPage(2, 0n, 9, 0, opusHead), ...oggPage(4, 48000n, 9, 1, [0])]))));
   const validVorbis = ogg("vorbis", 1, 48000n, 48000);
+  const paddedVorbis = ogg("vorbis", 1, 48000n, 48000, 0, [...vorbisSetup(), 0]);
+  equal(unwrap(decodeVorbis(paddedVorbis)).lengthTicks, 60);
   const unequalBlockSizes = validVorbis.slice();
   unequalBlockSizes[56] = 0x76;
   recalculateOggChecksums(unequalBlockSizes);

@@ -334,8 +334,6 @@ export function readVorbisModes(
     if (longBlock === null || !skip(16 + 16 + 8)) return null;
     modes.push(longBlock !== 0);
   }
-  if (read(1) !== 1 || bits.remaining >= 8) return null;
-  const padding = bits.remaining;
-  if (padding > 0 && read(padding) !== 0) return null;
+  if (read(1) !== 1) return null;
   return modes;
 }
