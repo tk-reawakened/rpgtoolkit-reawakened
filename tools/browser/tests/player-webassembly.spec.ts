@@ -174,7 +174,7 @@ function servePackage(fixture: AudioFixture): void {
   writeFileSync(descriptorPath, JSON.stringify(fixture.descriptor), { flag: "wx" });
 }
 
-function installProductionAudioProbe(): void {
+function installProductionAudioProbe(forceScriptProcessor = false): void {
   const host = window as Window;
   const sourceKinds = new WeakMap<AudioNode, { readonly kind: "worklet" | "script-processor"; readonly name?: string }>();
   host.__tkrAudioBankLoads = [];
@@ -262,6 +262,7 @@ function installProductionAudioProbe(): void {
     }
     return result;
   };
+  if (forceScriptProcessor) Object.defineProperty(window, "AudioWorkletNode", { configurable: true, value: undefined });
 }
 
 async function instrumentProductionDecodeWorker(page: Page): Promise<void> {
@@ -295,14 +296,20 @@ async function launchProductionPlayer(page: Page, fixture: AudioFixture, waitFor
   );
 }
 
-async function waitForPlayerAudio(page: Page): Promise<number> {
-  await expect.poll(async () => page.evaluate(() => {
+async function waitForPlayerEnergy(page: Page): Promise<number> {
+  const measure = (): Promise<number> => page.evaluate(() => {
     const analyser = window.__tkrAudioAnalyser;
     if (analyser === undefined) return 0;
     const samples = new Float32Array(analyser.fftSize);
     analyser.getFloatTimeDomainData(samples);
     return samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
-  }), { timeout: 45_000 }).toBeGreaterThan(0.0001);
+  });
+  await expect.poll(measure, { timeout: 45_000 }).toBeGreaterThan(0.0001);
+  return measure();
+}
+
+async function waitForPlayerAudio(page: Page): Promise<number> {
+  await waitForPlayerEnergy(page);
   const evidence = await page.evaluate(async () => {
     await Promise.all(window.__tkrAudioBankPending ?? []);
     return {
@@ -596,14 +603,22 @@ async function removeWasmEvalFromPlayerCsp(page: Page): Promise<void> {
     await route.fulfill({ status: response.status(), headers, body: html.replace(token, "") });
   });
 }
-test("the shipped CSP reports SF3 decoder failure and the production player still plays uncompressed SF2", async ({ page }) => {
+
+
+test("the blocked Wasm policy reports the decoder failure while ScriptProcessor still plays uncompressed SF2", async ({ page }) => {
   test.setTimeout(120_000);
   const sf3 = audioFixture("sf3");
   const sf2 = audioFixture("sf2");
   servePackage(sf3);
   servePackage(sf2);
+  await page.addInitScript(() => {
+    Object.defineProperty(indexedDB, "open", {
+      configurable: true,
+      value: () => { throw new Error("test IndexedDB unavailable"); },
+    });
+  });
   await page.context().addInitScript(installWasmProvenance, "page");
-  await page.context().addInitScript(installProductionAudioProbe);
+  await page.context().addInitScript(installProductionAudioProbe, true);
   await instrumentProductionDecodeWorker(page);
   await removeWasmEvalFromPlayerCsp(page);
 
@@ -617,11 +632,15 @@ test("the shipped CSP reports SF3 decoder failure and the production player stil
       reportText: report?.textContent ?? "",
       violations: window.__tkrCspViolations ?? [],
       workletLoads: window.__tkrWasmProvenance?.workletLoads ?? [],
+      nodes: window.__tkrAudioNodeKinds ?? [],
     };
   });
   expect(sf3Failure.error, "the actual SF3 session reports its decoder failure").toMatch(/decoder|WebAssembly|Content Security Policy/i);
   expect(sf3Failure.reportHidden, "the actual player exposes the audio failure in its report").toBe(false);
   expect(sf3Failure.reportText, "visible report names the audio failure").toMatch(/audio:/i);
+  expect(sf3Failure.reportText, "audio failure preserves the independent save warning").toContain("saves unavailable");
+  expect(sf3Failure.nodes.some((node) => node.kind === "script-processor"),
+    `the SF3 error was observed through the ScriptProcessor fallback: ${JSON.stringify(sf3Failure.nodes)}`).toBe(true);
   expect(sf3Failure.violations.some((violation) => violation.effectiveDirective === "script-src"
     && !violation.originalPolicy.includes("'wasm-unsafe-eval'")),
   `the failure must be an observed CSP block after removing only wasm-unsafe-eval: ${JSON.stringify({
@@ -636,22 +655,21 @@ test("the shipped CSP reports SF3 decoder failure and the production player stil
   try {
     const sf2Page = await sf2Context.newPage();
     await sf2Context.addInitScript(installWasmProvenance, "page");
-    await sf2Context.addInitScript(installProductionAudioProbe);
+    await sf2Context.addInitScript(installProductionAudioProbe, true);
     await instrumentProductionDecodeWorker(sf2Page);
     await removeWasmEvalFromPlayerCsp(sf2Page);
     await launchProductionPlayer(sf2Page, sf2);
-    await waitForPlayerAudio(sf2Page);
-    const sf2Evidence = await sf2Page.evaluate(async () => {
-      await Promise.all(window.__tkrAudioBankPending ?? []);
-      return {
-        error: window.__session?.audioError() ?? null,
-        banks: window.__tkrAudioBankLoads ?? [],
-      };
-    });
-    expect(sf2Evidence.banks.some((bank) => bank.id.toLowerCase().includes(sf2.bankPath.toLowerCase())
-      && bank.sha256 === sf2.bankSha256 && bank.byteLength > 0),
-    `the actual SF2 session loads the exact uncompressed package bank: ${JSON.stringify(sf2Evidence.banks)}`).toBe(true);
-    expect(sf2Evidence.error, "an uncompressed SF2 player session remains free of decoder failures").toBeNull();
+    const energy = await waitForPlayerEnergy(sf2Page);
+    const sf2Evidence = await sf2Page.evaluate(() => ({
+      error: window.__session?.audioError() ?? null,
+      nodes: window.__tkrAudioNodeKinds ?? [],
+      remoteWasmLoaded: (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).some((entry) => entry.name.endsWith(".wasm")),
+    }));
+    expect(sf2Evidence.error, "the fallback reports the unavailable compressed decoder even though uncompressed SF2 can play").toMatch(/decoder|WebAssembly|Content Security Policy/i);
+    expect(energy, "the ScriptProcessor fallback still plays uncompressed SF2").toBeGreaterThan(0);
+    expect(sf2Evidence.nodes.some((node) => node.kind === "script-processor"),
+      `the live session actually uses the ScriptProcessor fallback: ${JSON.stringify(sf2Evidence.nodes)}`).toBe(true);
+    expect(sf2Evidence.remoteWasmLoaded, "the bundled decoder is inline, with no remote Wasm module").toBe(false);
   } finally {
     await sf2Context.close();
   }
@@ -713,4 +731,50 @@ test("the production player clears a visible audio failure when a valid SF2 sess
   expect(recovered.error, "the replacement SF2 session has no audio decoder failure").toBeNull();
   expect(recovered.reportHidden, "the replacement session does not retain the prior session's visible failure").toBe(true);
   expect(recovered.reportText, "the replacement session clears the stale audio error text").not.toMatch(/audio:.*decoder/i);
+});
+test("mobile diagnostics-off shows a real blocked decoder failure", async ({ page }) => {
+  test.setTimeout(120_000);
+  const sf3 = audioFixture("sf3");
+  const descriptor = { ...sf3.descriptor, file: "demo.tpk" };
+  await page.route("**/packages/runner-mobile/app/player.html**", async (route) => {
+    const response = await route.fetch();
+    const headers = { ...response.headers() };
+    delete headers["content-length"];
+    delete headers["content-encoding"];
+    const html = await response.text();
+    const token = "'wasm-unsafe-eval'";
+    if (html.split(token).length !== 2) throw new Error("mobile CSP control must remove only wasm-unsafe-eval");
+    await route.fulfill({ status: response.status(), headers, body: html.replace(token, "") });
+  });
+  await page.route("**/public/demo.tpk", (route) => route.fulfill({ body: Buffer.from(sf3.packageBytes) }));
+  await page.route("**/public/demo.tpk.json", (route) => route.fulfill({ json: descriptor }));
+  await page.addInitScript(() => {
+    // The mobile wrapper provides this global at runtime; the browser test installs its filesystem bridge here.
+    const host = window as Window & { Capacitor: unknown };
+    host.Capacitor = {
+      Plugins: {
+        Filesystem: {
+          async readFile(): Promise<never> { throw new Error("test package is served over HTTP"); },
+          async writeFile(): Promise<void> {},
+          async readdir(): Promise<{ files: never[] }> { return { files: [] }; },
+        },
+      },
+    };
+  });
+  await page.goto("/packages/runner-mobile/app/player.html");
+  await page.waitForFunction(() => window.__live !== undefined);
+  expect(await page.evaluate(() => window.__tkrDiagnostics?.())).toBe(false);
+  for (let press = 0; press < 10; press += 1) {
+    if (await page.evaluate(() => window.__live?.board !== null)) break;
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+  }
+  await page.waitForFunction(() => {
+    const status = document.querySelector<HTMLElement>("#live-status");
+    return status?.dataset["error"] !== undefined && /audio:/i.test(status.textContent ?? "");
+  }, undefined, { timeout: 45_000 });
+  const status = page.locator("#live-status");
+  await expect(status).toBeVisible();
+  await expect(status).toContainText(/audio:.*(?:decoder|WebAssembly|Content Security Policy)/i);
+  await expect(status).not.toContainText(/tick \d+/i);
 });

@@ -57,12 +57,14 @@ test("demo tracer reports the committed tick-120 hashes and presents its capture
   expect(seconds, "boot cost, for the record").toBeLessThan(30);
 });
 
-test("the browser player does not fetch a remote Wasm module for default SF2 playback", async ({ page }) => {
-  await page.goto("/packages/runner-web/app/index.html?game=demo");
+test("the demo player reports required media support without fetching a remote Wasm module", async ({ page }) => {
+  await page.goto("/packages/runner-web/app/index.html?game=demo&tracer=1");
   const probes = await page.evaluate(() => {
     const video = document.createElement("video");
+    const audio = document.createElement("audio");
     return {
       vp9: video.canPlayType('video/webm; codecs="vp9"'),
+      opus: audio.canPlayType('audio/ogg; codecs="opus"'),
       remoteWasmLoaded: (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).some((entry) => entry.name.endsWith(".wasm")),
     };
   });

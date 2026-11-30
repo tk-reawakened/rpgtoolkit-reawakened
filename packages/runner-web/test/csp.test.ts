@@ -10,10 +10,18 @@ function read(relative: string): string {
   return readFileSync(resolve(here, relative), "utf8");
 }
 
-/** Only player pages loading the synth permit bundled decoder WebAssembly. */
+/** Player and browser proof pages that load the synth permit only the bundled decoder's WebAssembly. */
 const BASE_POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:;";
 const STRICT_POLICY = BASE_POLICY.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'");
-const WASM_PAGES = ["packages/runner-web/app/index.html", "packages/runner-desktop/app/player.html", "packages/runner-desktop/app/player-measure.html", "packages/runner-mobile/app/player.html"];
+const WASM_PAGES = [
+  "packages/runner-web/app/index.html",
+  "packages/runner-web/app/audio.html",
+  "packages/runner-web/app/decode.html",
+  "packages/runner-web/app/video.html",
+  "packages/runner-desktop/app/player.html",
+  "packages/runner-desktop/app/player-measure.html",
+  "packages/runner-mobile/app/player.html",
+];
 
 function pages(): string[] {
   const found: string[] = [];

@@ -289,6 +289,24 @@ test("connectSinkToGraph falls back to ScriptProcessorNode when AudioWorklet is 
   } finally {
     console.warn = originalWarn;
   }
+
+});
+
+test("ScriptProcessor fallback reports a blocked decoder and still plays an uncompressed SF2", async () => {
+  const { made, events } = midiSink({ withBank: true });
+  const graph = await connectSinkToGraph(fakeContext({ audioWorklet: undefined }), made, {
+    decoderReady: Promise.resolve().then(() => { throw new Error("WebAssembly blocked by CSP"); }),
+  });
+  graph.send({ kind: "setBank", bankKind: "soundfont", bank: { source: "bundled", id: "TK-16", sha256: null } });
+  graph.send({ kind: "load", voice: 7, track: "music", asset: `media/${MIDI}` as AssetKey, data: wav(MIDI) });
+  graph.send({ kind: "play", voice: 7, cue: 12, loop: false, volume: 100, positionTicks: 0 });
+  const left = new Float32Array(8_192);
+  const right = new Float32Array(8_192);
+  made.render(left, right, left.length);
+  ok(events.some((event) => event.kind === "error" && event.code === "audio.decoder-unavailable"
+    && event.detail.includes("WebAssembly blocked by CSP")), "the fallback surfaces the decoder failure");
+  ok(PcmSink.energy(left, left.length) > 0, "the uncompressed SF2 still renders audible MIDI");
+  graph.disconnect();
 });
 
 test("connectSinkToGraph loads the worklet and forwards setBank with the resolved bytes", async () => {

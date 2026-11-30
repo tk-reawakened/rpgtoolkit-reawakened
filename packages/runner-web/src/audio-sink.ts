@@ -19,6 +19,7 @@ import {
   createAudioSourceRegistry,
   createPcmSource,
   createSpessaMidiSource,
+  soundFontDecoderReady,
   SilentVoice,
   openPrepared,
   validateBankBytes,
@@ -482,6 +483,8 @@ export type ConnectSinkOptions = {
   readonly workletUrl?: string;
   /** Buffer size for the ScriptProcessorNode fallback; defaults to 2048. */
   readonly fallbackBufferSize?: number;
+  /** Decoder readiness, injectable so the fallback's blocked-decoder path can be proved without a browser CSP. */
+  readonly decoderReady?: Promise<void>;
 };
 
 /**
@@ -531,6 +534,11 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
   }
 
   console.warn("audio: using ScriptProcessorNode fallback because AudioWorklet is unavailable");
+  try {
+    await (options.decoderReady ?? soundFontDecoderReady);
+  } catch (error) {
+    sink.notifyDecoderFailure(error instanceof Error ? error.message : String(error));
+  }
   const node = context.createScriptProcessor(fallbackBufferSize, 2, 2);
   node.onaudioprocess = (event: AudioProcessingEvent): void => {
     const left = event.outputBuffer.getChannelData(0);

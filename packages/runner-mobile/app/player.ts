@@ -413,6 +413,17 @@ function run(
         normalTitle = bar.showFps ? formatTitleBar(bar, fps) : bar.gameTitle;
         if (!diagnosticsMode.on()) document.title = normalTitle;
       }
+      const audioError = session.audioError();
+      if (audioError !== null) {
+        status.dataset["error"] = "";
+        status.hidden = false;
+        if (!diagnosing) {
+          const audioLine = `audio: ${audioError}`;
+          if (!status.textContent?.includes(audioLine)) {
+            status.textContent = [status.textContent?.trim() ?? "", audioLine].filter(Boolean).join("\n");
+          }
+        }
+      }
       if (!diagnosing) {
         if (!disposed && isCurrent()) frameId = window.requestAnimationFrame(draw);
         return;
@@ -425,7 +436,7 @@ function run(
         player === null ? "player: unavailable" : `player ${player.x}, ${player.y}`,
         moved ? "moved: yes" : "moved: no",
         `save ${savePath}: ${saveLabel}`,
-        ...(session.audioError() === null ? [] : [`audio: ${session.audioError()}`]),
+        ...(audioError === null ? [] : [`audio: ${audioError}`]),
       ].join("\n");
       if (!disposed && isCurrent()) frameId = window.requestAnimationFrame(draw);
     }).catch((error: unknown) => {

@@ -92,22 +92,25 @@ const syncReportVisibility = (): void => {
 };
 diagnosticsMode.onChange(syncReportVisibility);
 syncReportVisibility();
+/** The report can show independent persistent player and audio failures together. */
+function reportErrorText(report: HTMLPreElement): string {
+  return [report.dataset["reportErrorText"], report.dataset["audioErrorText"]]
+    .filter((text): text is string => text !== undefined)
+    .join("\n");
+}
 /** An error that stops the player, or loses its saves, is shown whether or not diagnostics mode is on. */
 function showReportError(report: HTMLPreElement, text: string): void {
-  delete report.dataset["audioErrorText"];
+  report.dataset["reportErrorText"] = text;
   lastDiagnosticText = null;
-  report.textContent = text;
+  report.textContent = reportErrorText(report);
   report.dataset["error"] = "";
   report.hidden = false;
 }
 /** Audio decoding can fail without stopping the game; keep that actionable failure visible outside diagnostics mode. */
 function showAudioFailure(report: HTMLPreElement, detail: string): void {
-  const text = `audio: ${detail}`;
-  report.dataset["audioErrorText"] = text;
-  if (report.hidden || report.textContent !== text) {
-    report.textContent = text;
-    report.hidden = false;
-  }
+  report.dataset["audioErrorText"] = `audio: ${detail}`;
+  report.textContent = reportErrorText(report);
+  report.hidden = false;
 }
 const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false, alpha: false, preserveDrawingBuffer: true });
 if (gl === null) {
@@ -771,16 +774,25 @@ function startLiveLoop(
           const audioError = session.audioError();
           if (!diagnosticsMode.on()) {
             if (audioError !== null) showAudioFailure(report, audioError);
-            else if (report.dataset["error"] === undefined) {
+            else {
               const audioErrorText = report.dataset["audioErrorText"];
+              const previousText = report.textContent ?? "";
               const diagnosticText = lastDiagnosticText;
-              if ((audioErrorText !== undefined && report.textContent === audioErrorText)
-                || (diagnosticText !== null && report.textContent === diagnosticText)) {
-                report.textContent = "";
-                report.hidden = true;
+              if (audioErrorText !== undefined) {
+                delete report.dataset["audioErrorText"];
+                const persistentErrors = reportErrorText(report);
+                if (previousText === [persistentErrors, audioErrorText].filter(Boolean).join("\n")) {
+                  report.textContent = persistentErrors;
+                  if (persistentErrors === "" && report.dataset["error"] === undefined) report.hidden = true;
+                }
               }
-              delete report.dataset["audioErrorText"];
-              lastDiagnosticText = null;
+              if (report.dataset["error"] === undefined) {
+                if (diagnosticText !== null && report.textContent === diagnosticText) {
+                  report.textContent = "";
+                  report.hidden = true;
+                }
+                lastDiagnosticText = null;
+              }
             }
             return;
           }
