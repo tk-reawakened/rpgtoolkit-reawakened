@@ -172,7 +172,7 @@ function oggPageSegments(flags: number, granule: bigint, serial: number, sequenc
 }
 
 
-function vorbisSetup(options: { orderedLengthGap?: boolean; floor0BookIndex?: number; floor1SubclassBook?: number; floor1X?: number; residueClassbook?: number; mappingTime?: number } = {}): number[] {
+function vorbisSetup(options: { orderedLengthGap?: boolean; floor0BookIndex?: number; floor1SubclassBook?: number; residueClassbook?: number; mappingTime?: number } = {}): number[] {
   const bits: number[] = [];
   const put = (value: number, width: number): void => {
     for (let bit = 0; bit < width; bit += 1) bits.push((value >> bit) & 1);
@@ -186,7 +186,7 @@ function vorbisSetup(options: { orderedLengthGap?: boolean; floor0BookIndex?: nu
   put(0, 6);
   if (options.floor0BookIndex === undefined) {
     put(1, 16); put(1, 5); put(0, 4); put(0, 3); put(1, 2); put(0, 8);
-    put(options.floor1SubclassBook ?? 1, 8); put(1, 8); put(0, 2); put(1, 4); put(options.floor1X ?? 1, 1);
+    put(options.floor1SubclassBook ?? 1, 8); put(1, 8); put(0, 2); put(1, 4); put(1, 1);
   } else {
     put(0, 16); put(1, 8); put(44100, 16); put(1, 16); put(1, 6); put(0, 8); put(0, 4); put(options.floor0BookIndex, 8);
   }
@@ -510,16 +510,25 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   equal(unwrap(decodeVorbis(floor1Vorbis)).lengthTicks, 60);
   const mappingPlaceholderVorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ mappingTime: 1 }));
   equal(unwrap(decodeVorbis(mappingPlaceholderVorbis)).lengthTicks, 60);
-  assertTyped(failure(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor1X: 0 })))));
-  assertTyped(failure(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor0BookIndex: 1 })))));
-  assertTyped(failure(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor1SubclassBook: 2 })))));
-  assertTyped(failure(decodeVorbis(ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ residueClassbook: 1 })))));
+  const floor0Vorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor0BookIndex: 0 }));
+  equal(unwrap(decodeVorbis(floor0Vorbis)).lengthTicks, 60);
+  const residueBookVorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ residueClassbook: 0 }));
+  equal(unwrap(decodeVorbis(residueBookVorbis)).lengthTicks, 60);
+  const truncatedVorbisSetup = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup().slice(0, 1));
+  assertTyped(failure(decodeVorbis(truncatedVorbisSetup)));
   const impossibleVorbisGranule = validVorbis.slice();
   setLastOggGranule(impossibleVorbisGranule, 48001n);
   assertTyped(failure(decodeVorbis(impossibleVorbisGranule)));
   const backwardsVorbisGranule = validVorbis.slice();
   setLastOggGranule(backwardsVorbisGranule, 24000n);
   assertTyped(failure(decodeVorbis(backwardsVorbisGranule)));
+  const multiPageVorbis = ogg("vorbis", 1, 96n, 48000);
+  const validLastPacketTrim = multiPageVorbis.slice();
+  setOggPageGranule(validLastPacketTrim, 4, 64n);
+  equal(unwrap(decodeVorbis(validLastPacketTrim)).lengthTicks, 1);
+  const overtrimmedLastPacket = multiPageVorbis.slice();
+  setOggPageGranule(overtrimmedLastPacket, 4, 48n);
+  assertTyped(failure(decodeVorbis(overtrimmedLastPacket)));
   for (const [codec, page, pageIndex] of [
     ["opus", ogg("opus"), 0],
     ["opus", ogg("opus"), 1],
@@ -667,6 +676,12 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   assertTyped(failure(decodeFlac(invalidFlacBlockSize)));
   const invalidFlacRate = flac(44100, 1, 100, true, 16, 0, { sampleRateCode: 12, explicitRate: 0 });
   assertTyped(failure(decodeFlac(invalidFlacRate)));
+  const streamInfoTooSmallForFirstBlock = flac(44100, 1, 100, true, 16, 0, { blockSize: 256 });
+  assertTyped(failure(decodeFlac(streamInfoTooSmallForFirstBlock)));
+  const explicitFlacRateMismatch = flac(44100, 1, 100, true, 16, 0, { sampleRateCode: 12, explicitRate: 48 });
+  assertTyped(failure(decodeFlac(explicitFlacRateMismatch)));
+  const explicitMatchingFlacRate = flac(44100, 1, 100, true, 16, 0, { sampleRateCode: 13, explicitRate: 44100 });
+  equal(unwrap(decodeFlac(explicitMatchingFlacRate)).lengthTicks, 1);
   const nonzeroFirstFrameNumber = flac(44100, 1, 100, true, 16, 0, { frameNumber: 1 });
   assertTyped(failure(decodeFlac(nonzeroFirstFrameNumber)));
   const validVariableBlockingFlac = flac(44100, 1, 100, true, 16, 0, { variableBlockingStrategy: true });
@@ -712,11 +727,11 @@ test("MP3 frame counts and optional LAME/FFmpeg encoder delay and padding use ex
   equal(unwrap(decodeMp3(vbriSizeOnly)).lengthTicks, 2);
   const vbriEntryWidthTooLarge = vbriInfoFrame.slice();
   vbriEntryWidthTooLarge.set(be16(5), 58);
-  equal(unwrap(decodeMp3(vbriEntryWidthTooLarge)).lengthTicks, 3);
+  assertTyped(failure(decodeMp3(vbriEntryWidthTooLarge)));
   const vbriTablePastFrame = vbriInfoFrame.slice();
   vbriTablePastFrame.set(be16(100), 54);
   vbriTablePastFrame.set(be16(4), 58);
-  equal(unwrap(decodeMp3(vbriTablePastFrame)).lengthTicks, 3);
+  assertTyped(failure(decodeMp3(vbriTablePastFrame)));
   const emptyVbriInfo = mp3(2);
   emptyVbriInfo.set(text("VBRI"), 36);
   emptyVbriInfo.set(be16(1), 40);

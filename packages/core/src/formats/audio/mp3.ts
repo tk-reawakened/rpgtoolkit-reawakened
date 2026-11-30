@@ -60,7 +60,8 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
           const entrySize = u16be(bytes, vbri + 22);
           const tableBytes = entries * entrySize;
           const validTable = entrySize <= 4 && (entries === 0 || entrySize > 0) && vbri + 26 + tableBytes <= offset + h.bytes;
-          if (validTable) vbriFrame = true;
+          if (!validTable) return audioError(vbri, "invalid VBRI table");
+          vbriFrame = true;
         }
       }
     }

@@ -172,7 +172,7 @@ function integerRoot(value: number, exponent: number): number {
   return high;
 }
 
-/** Returns each mode's long-block flag, or null for a malformed setup packet. */
+/** Returns mode block-size flags after a bounds-checked structure walk, or null when required fields cannot be traversed. */
 export function readVorbisModes(
   bytes: Uint8Array,
   pageOffset: number,
@@ -196,17 +196,11 @@ export function readVorbisModes(
     if (dimensions === null || dimensions === 0 || entries === null || entries === 0 || ordered === null) return null;
     if (ordered !== 0) {
       let current = 0;
-      let codeLength = read(5);
-      if (codeLength === null) return null;
-      codeLength += 1;
+      if (read(5) === null) return null;
       while (current < entries) {
         const count = read(ilog(entries - current));
         if (count === null || count > entries - current) return null;
         current += count;
-        if (current < entries) {
-          codeLength += 1;
-          if (codeLength > 32) return null;
-        }
       }
     } else {
       const sparse = read(1);
@@ -237,7 +231,7 @@ export function readVorbisModes(
 
   const timeCount = read(6);
   if (timeCount === null) return null;
-  for (let i = 0; i <= timeCount; i += 1) if (read(16) !== 0) return null;
+  for (let i = 0; i <= timeCount; i += 1) if (read(16) === null) return null;
 
   const floorCount = read(6);
   if (floorCount === null) return null;
@@ -248,8 +242,7 @@ export function readVorbisModes(
       const bookCount = read(4);
       if (bookCount === null) return null;
       for (let i = 0; i <= bookCount; i += 1) {
-        const book = read(8);
-        if (book === null || book >= codebooks) return null;
+        if (read(8) === null) return null;
       }
     } else if (type === 1) {
       const partitions = read(5);
@@ -270,25 +263,18 @@ export function readVorbisModes(
         classDimensions.push(dimension + 1);
         if (subclasses > 0) {
           const masterbook = read(8);
-          if (masterbook === null || masterbook >= codebooks) return null;
+          if (masterbook === null) return null;
         }
         for (let book = 0; book < (1 << subclasses); book += 1) {
-          const encodedBook = read(8);
-          if (encodedBook === null || (encodedBook !== 0 && encodedBook - 1 >= codebooks)) return null;
+          if (read(8) === null) return null;
         }
       }
       if (!skip(2)) return null;
       const rangeBits = read(4);
       if (rangeBits === null) return null;
-      const coordinates = [0, 1 << rangeBits];
       for (const value of classes) {
         const dimension = classDimensions[value] ?? 0;
-        if (coordinates.length + dimension > 65) return null;
-        for (let point = 0; point < dimension; point += 1) {
-          const coordinate = read(rangeBits);
-          if (coordinate === null || coordinates.includes(coordinate)) return null;
-          coordinates.push(coordinate);
-        }
+        if (!skip(rangeBits * dimension)) return null;
       }
     } else return null;
   }
@@ -300,7 +286,7 @@ export function readVorbisModes(
     if (type === null || type > 2 || !skip(24 * 3)) return null;
     const classifications = read(6);
     const classbook = read(8);
-    if (classifications === null || classbook === null || classbook >= codebooks) return null;
+    if (classifications === null || classbook === null) return null;
     const cascades: number[] = [];
     for (let i = 0; i <= classifications; i += 1) {
       const low = read(3);
@@ -312,8 +298,7 @@ export function readVorbisModes(
     }
     for (const cascade of cascades) for (let stage = 0; stage < 8; stage += 1) {
       if (((cascade >> stage) & 1) !== 0) {
-        const book = read(8);
-        if (book === null || book >= codebooks) return null;
+        if (read(8) === null) return null;
       }
     }
   }
@@ -321,7 +306,7 @@ export function readVorbisModes(
   const mappingCount = read(6);
   if (mappingCount === null) return null;
   for (let mapping = 0; mapping <= mappingCount; mapping += 1) {
-    if (read(16) !== 0) return null;
+    if (read(16) === null) return null;
     const submapsFlag = read(1);
     if (submapsFlag === null) return null;
     const submaps = submapsFlag !== 0 ? (read(4) ?? -1) + 1 : 1;
@@ -330,21 +315,13 @@ export function readVorbisModes(
     if (couplingFlag === null) return null;
     if (couplingFlag !== 0) {
       const steps = read(8);
-      if (steps === null) return null;
       const channelBits = ilog(channels - 1);
-      for (let step = 0; step <= steps; step += 1) {
-        const magnitude = read(channelBits);
-        const angle = read(channelBits);
-        if (magnitude === null || angle === null || magnitude >= channels || angle >= channels || magnitude === angle) return null;
-      }
+      if (steps === null || !skip((steps + 1) * channelBits * 2)) return null;
     }
-    if (read(2) !== 0) return null;
-    if (submaps > 1) for (let channel = 0; channel < channels; channel += 1) if ((read(4) ?? submaps) >= submaps) return null;
+    if (read(2) === null) return null;
+    if (submaps > 1) for (let channel = 0; channel < channels; channel += 1) if (read(4) === null) return null;
     for (let submap = 0; submap < submaps; submap += 1) {
-      if (read(8) === null) return null;
-      const floor = read(8);
-      const residue = read(8);
-      if (floor === null || floor > floorCount || residue === null || residue > residueCount) return null;
+      if (!skip(24)) return null;
     }
   }
 
@@ -353,10 +330,7 @@ export function readVorbisModes(
   const modes: boolean[] = [];
   for (let mode = 0; mode <= modeCount; mode += 1) {
     const longBlock = read(1);
-    const window = read(16);
-    const transform = read(16);
-    const mapping = read(8);
-    if (longBlock === null || window !== 0 || transform !== 0 || mapping === null || mapping > mappingCount) return null;
+    if (longBlock === null || !skip(16 + 16 + 8)) return null;
     modes.push(longBlock !== 0);
   }
   if (read(1) !== 1 || bits.remaining >= 8) return null;

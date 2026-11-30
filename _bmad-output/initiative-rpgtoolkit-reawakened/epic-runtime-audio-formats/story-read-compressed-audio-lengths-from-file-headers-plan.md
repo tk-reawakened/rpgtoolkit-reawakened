@@ -70,7 +70,19 @@ context: ['AGENTS.md', 'docs/guardrails.md', 'docs/spec/engine/audio-media.md', 
 
 ## Implementation Notes
 
-- **Owner-directed scope ruling (6.3/R-70, 2026-11-30):** Vorbis setup is traversed with bounded reads only to retain mode block-size flags needed for sample-span calculations. This duration reader does not validate comments or deeper codebook/floor/residue/mapping semantics, and it does not decode packets. Structure needed for safe traversal or mode selection remains validated. Deeper codec validation is separate follow-up #3718.
+- **Owner-directed scope ruling (6.3/R-70, 2026-11-30):** Vorbis setup is traversed with bounded reads only to retain mode block-size flags needed for sample-span calculations. This duration reader does not validate Vorbis comment content or deeper codebook/floor/residue/mapping semantics, and it does not decode packets. Structure needed for safe traversal or mode selection remains validated. This ruling does not relax the separate OpusTags length-field checks required by the Opus profile (#3717). Deeper Vorbis validation is separate follow-up #3718.
 - **Rejected alternative:** full Vorbis comment and setup-semantic validation in this ticket. It would make a duration-only reader a codec validator without affecting its sample-span result.
 - **FLAC profile note:** RFC 9639 Appendix C.8 permits frame properties to change; this reader uses STREAMINFO's single rate, requires an explicit first-frame rate to match it, and does not scan later frame headers. Variable-property streams are therefore outside this profile. A known STREAMINFO total sample count must also be at least the first frame's block size.
+
+## Review Triage Log
+
+| Finding | Triage |
+| --- | --- |
+| Ogg identification packet could cause avoidable allocation. | The previous path already rejected packets longer than the fixed 23/30-byte identification header, so arbitrary packet-sized growth was not possible; it still retained a dynamic number array and copied it. The reader now uses one fixed 30-byte prefix buffer and a separate packet-length counter. The overlong-identification regression remains in `format-audio.test.ts`. |
+| VBRI TOC extends past the first MPEG frame. | Confirmed and fixed: a recognized table with an invalid width or extent now returns `FormatError`; regressions cover both cases. Tracked by existing #3693. |
+| FLAC EOF immediately after CRC-8 accepted with zero complete frames. | Confirmed on the reported older SHA; current code rejects an empty first-frame payload, and the focused metadata test covers the CRC-valid header with no frame body. |
+| Vorbis setup/comment validation exceeds duration needs. | Accepted the owner-directed R-70 scope: bounded structural traversal only to reach mode block-size flags; deeper Vorbis semantic validation is separate follow-up #3718. This does not relax the distinct OpusTags length checks required by the Opus profile (#3717). |
+| Audio-media item 4 sentence fragment. | Already corrected before this implementation; current spec text includes “A reply with no bytes is silence plus the diagnostic `asset.missing`”. |
+| Plan ticket metadata shape. | `tickets.py find` confirms `ticket: 2` is the plan ID for `32.2`; `type: feature` and `status: built` match the repository conventions. |
+| Browser editor `NotReadableError` and battle-data browser flake. | Existing #3349 and #3719 respectively track these unrelated CI findings; no unrelated base defect was changed here. |
 
