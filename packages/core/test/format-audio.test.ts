@@ -693,6 +693,19 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   assertTyped(failure(decodeFlac(flac(44100, 3, 10))));
   assertTyped(failure(decodeFlac(flac(44100, 1, 100, true, 16, 3))));
   equal(unwrap(decodeFlac(flac(44100, 1, 100, true, 32, 7))).lengthTicks, 1);
+  const forbiddenFlacMetadata = flac(44100, 1, 100);
+  forbiddenFlacMetadata[4] = 0;
+  const flacWithForbiddenType = new Uint8Array(forbiddenFlacMetadata.length + 4);
+  flacWithForbiddenType.set(forbiddenFlacMetadata.subarray(0, 42));
+  flacWithForbiddenType.set([0xff, 0, 0, 0], 42);
+  flacWithForbiddenType.set(forbiddenFlacMetadata.subarray(42), 46);
+  equal(failure(decodeFlac(flacWithForbiddenType)).message, "FLAC metadata block type 127 is forbidden");
+  for (const bitsPerSample of [1, 2, 3]) {
+    equal(failure(decodeFlac(flac(44100, 1, 100, true, bitsPerSample, 0))).message, "invalid STREAMINFO bits per sample");
+  }
+  for (const bitsPerSample of [4, 32]) {
+    equal(unwrap(decodeFlac(flac(44100, 1, 100, true, bitsPerSample, 0))).lengthTicks, 1);
+  }
   const invalidFlacBlockSize = flac(44100, 1, 100, true, 16, 0, { blockSize: 65536 });
   assertTyped(failure(decodeFlac(invalidFlacBlockSize)));
   const invalidFlacRate = flac(44100, 1, 100, true, 16, 0, { sampleRateCode: 12, explicitRate: 0 });

@@ -71,6 +71,7 @@ export function decodeFlac(bytes: Uint8Array): Result<AudioInfo> {
   while (!final) {
     if (offset + 4 > bytes.length) return audioError(offset, "truncated FLAC metadata header");
     const type = (bytes[offset] ?? 0) & 0x7f;
+    if (type === 127) return audioError(offset, "FLAC metadata block type 127 is forbidden");
     final = ((bytes[offset] ?? 0) & 0x80) !== 0;
     const size = ((bytes[offset + 1] ?? 0) << 16) | ((bytes[offset + 2] ?? 0) << 8) | (bytes[offset + 3] ?? 0);
     if (offset + 4 + size > bytes.length) return audioError(offset, "truncated FLAC metadata block");
@@ -86,6 +87,8 @@ export function decodeFlac(bytes: Uint8Array): Result<AudioInfo> {
   const minBlockSize = ((bytes[streamInfo] ?? 0) << 8) | (bytes[streamInfo + 1] ?? 0);
   const maxBlockSize = ((bytes[streamInfo + 2] ?? 0) << 8) | (bytes[streamInfo + 3] ?? 0);
   if (minBlockSize < 16 || maxBlockSize < 16 || minBlockSize > maxBlockSize) return audioError(streamInfo, "invalid STREAMINFO block-size range");
+  const bitsPerSample = ((((bytes[at + 2] ?? 0) & 1) << 4) | (((bytes[at + 3] ?? 0) >> 4) & 0x0f)) + 1;
+  if (bitsPerSample < 4) return audioError(at + 2, "invalid STREAMINFO bits per sample");
   const rate = ((bytes[at] ?? 0) << 12) | ((bytes[at + 1] ?? 0) << 4) | ((bytes[at + 2] ?? 0) >> 4);
   const channels = ((bytes[at + 2] ?? 0) >> 1 & 7) + 1;
   const frames = (BigInt((bytes[at + 3] ?? 0) & 0x0f) << 32n) | (BigInt(bytes[at + 4] ?? 0) << 24n) | (BigInt(bytes[at + 5] ?? 0) << 16n) | (BigInt(bytes[at + 6] ?? 0) << 8n) | BigInt(bytes[at + 7] ?? 0);
