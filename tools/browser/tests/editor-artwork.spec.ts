@@ -366,7 +366,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   if (bounds === null) throw new Error("The actual pixel canvas has no bounds");
   await page.mouse.move(bounds.x + 8.5 * bounds.width / 32, bounds.y + 9.5 * bounds.height / 32);
   await page.mouse.up();
-  for (const [x, y] of [[3, 7], [4, 8], [5, 9], [6, 9], [7, 9], [8, 9]]) {
+  for (const [x, y] of [[3, 7], [4, 8], [5, 9], [6, 9], [7, 9], [8, 9]] as const) {
     await expectPixel(page, canvas, x, y, blue);
   }
 
