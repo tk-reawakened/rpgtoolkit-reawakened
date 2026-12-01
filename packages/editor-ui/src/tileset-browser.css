@@ -1870,6 +1870,21 @@ fieldset.tkr-web-project-controls {
   min-inline-size: 0;
 }
 
+.tkr-board-file-actions,
+.tkr-board-file-actions > [role="toolbar"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.tkr-board-file-actions > p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--tkr-text-xs);
+  color: var(--tkr-fg-muted);
+}
+
 .tkr-board-browser,
 .tkr-bitmap-browser {
   display: flex;
@@ -3704,7 +3719,7 @@ fieldset.tkr-web-project-controls {
   align-items: stretch;
 }
 
-.tkr-workbench-tabs > .tkr-tabs { flex: 1 1 auto; min-inline-size: 0; }
+.tkr-primary-tab-strip { flex: 1 1 auto; min-inline-size: 0; }
 .tkr-split-commands { display: flex; flex: 0 0 auto; align-items: center; padding-inline: 0.25rem; }
 .tkr-browser-editor-columns {
   display: grid;

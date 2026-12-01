@@ -39,6 +39,7 @@ export function boardCanvasPort(api: EditorPageApi): BoardWorkspacePort {
 
 /** Native chrome owns the view and its placement; the form is the same shelf used in the browser. */
 export function startBoardShelf(root: HTMLElement, api: EditorPageApi): void {
+  const session = crypto.randomUUID();
   const notices = document.createElement("p");
   notices.className = "tkr-board-inspector-hint";
   notices.setAttribute("role", "status");
@@ -53,19 +54,24 @@ export function startBoardShelf(root: HTMLElement, api: EditorPageApi): void {
   let active: number | null = null;
   let state: BoardInspectorState | null = null;
   let nextAction = 0;
-  const request = (view: number, packet: EditorHostRequest): void => api.postMessage({ type: "board-shelf-document", view, packet });
+  const request = (view: number, packet: EditorHostRequest): void => api.postMessage({ type: "board-shelf-document", view, packet, session });
   const notice = (text: string): void => { notices.textContent = text; notices.hidden = text === ""; };
   const run = (view: number, action: BoardInspectorAction, context: BoardInspectorState): Promise<BoardInspectorResult> => {
     const requestId = ++nextAction;
     return new Promise((resolve) => {
       actions.set(requestId, { view, resolve });
-      api.postMessage({ type: "board-shelf-action", view, requestId, action, context });
+      api.postMessage({ type: "board-shelf-action", view, requestId, action, context, session });
     });
   };
   const render = (): void => {
     const source = active;
     const entry = source === null ? undefined : documents.get(source);
-    for (const record of documents.values()) record.element.hidden = record !== entry;
+    for (const record of documents.values()) {
+      if (record !== entry && !record.element.hidden) {
+        for (const dialog of record.element.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
+      }
+      record.element.hidden = record !== entry;
+    }
     idle.hidden = source !== null && entry !== undefined && state !== null;
     if (source === null || entry === undefined || state === null) return;
     const { remote, element } = entry;
@@ -95,14 +101,16 @@ export function startBoardShelf(root: HTMLElement, api: EditorPageApi): void {
   };
   window.addEventListener("message", (event: MessageEvent<BoardShelfMessage>) => {
     const message = event.data;
+    if (message.session !== session) return;
     if (message.type === "board-shelf-context") {
       const next = message.view;
       const changed = next !== active;
+      if (changed && active !== null) requested.delete(active); // A request overtaken by focus may never initialize.
       active = next;
       state = message.state;
       if (changed) notice("");
       render();
-      if (next !== null && (changed || !documents.has(next)) && !requested.has(next)) {
+      if (next !== null && (changed || message.refresh === true || !documents.has(next)) && !requested.has(next)) {
         requested.add(next);
         request(next, { type: "ready" });
       }
@@ -121,7 +129,11 @@ export function startBoardShelf(root: HTMLElement, api: EditorPageApi): void {
           documents.set(message.view, { remote, element });
         } else prior.remote.receive({ type: "snapshot", snapshot: packet.snapshot });
         if (active === message.view) render();
-      } else documents.get(message.view)?.remote.receive(packet);
+      } else {
+        const remote = documents.get(message.view)?.remote;
+        if (remote !== undefined) remote.receive(packet);
+        else if (packet.type === "settle") request(message.view, { type: "settled", requestId: packet.requestId });
+      }
     } else if (message.type === "board-shelf-disposed") {
       const disposed = documents.get(message.view);
       if (disposed !== undefined) {
@@ -152,5 +164,5 @@ export function startBoardShelf(root: HTMLElement, api: EditorPageApi): void {
   });
   showBoardInspector(idle, null, "idle");
   render();
-  api.postMessage({ type: "board-shelf-ready" });
+  api.postMessage({ type: "board-shelf-ready", session });
 }

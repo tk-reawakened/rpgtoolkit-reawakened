@@ -779,17 +779,6 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       <div class="tkr-board-workspace">
       <div class="tkr-board-main">
       {snapshot.readOnly === null ? null : <p class="tkr-board-readonly" role="note">Read only: {snapshot.readOnly.message}</p>}
-      {importAsScene === undefined ? null : (
-        <CommandButton command="board.importScene">Import as Scene…</CommandButton>
-      )}
-      {doc.runUpgradeCommand === undefined ? null : (
-        <div role="toolbar" aria-label="Board coordinate and format upgrades">
-          <CommandButton command="board.upgradeCoordinates">Convert stacked coordinates…</CommandButton>
-          <CommandButton command="board.upgradePixelCoordinates">Convert tile coordinates…</CommandButton>
-          <CommandButton command="board.upgradePreVector">Upgrade pre-vector board…</CommandButton>
-        </div>
-      )}
-      <CommandButton command="board.exportPng" class="tkr-board-export">Export PNG…</CommandButton>
       {exportOpen ? (
         <dialog ref={exportDialog} class="tkr-board-export-overlay" aria-labelledby={`${ids}-export-title`}
           onCancel={(event) => { event.preventDefault(); cancelBoardExport(); }}>
@@ -820,7 +809,6 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         </dialog>
       ) : null}
       {exportMessage !== null && !exportOpen ? <p class="tkr-board-export-message" role="status">{exportMessage}</p> : null}
-      <p>Reusable collision, walk-behind and linked pack placements are edited in native scenes, not legacy boards. Import this board as a scene to use those tools.</p>
       {importError === null ? null : <p class="tkr-board-error" role="alert">{importError}</p>}
       {conflict === null ? null : (
         <div class="tkr-board-conflict" role="group" aria-label="Changed on disk">
@@ -929,13 +917,6 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         </div>
       ) : null}
       </div>
-      <div class="tkr-board-toolbar tkr-board-toolbar-clipboard" role="toolbar" aria-label="Board clipboard">
-        <CommandButton command="board.copy" class="tkr-board-clipboard-copy" aria-keyshortcuts="Control+C">Copy</CommandButton>
-        <CommandButton command="board.cut" class="tkr-board-clipboard-cut" aria-keyshortcuts="Control+X">Cut</CommandButton>
-        <CommandButton command="board.paste" class="tkr-board-clipboard-paste" aria-keyshortcuts="Control+V">Paste</CommandButton>
-        <CommandButton command="board.selectAll" class="tkr-board-select-all" aria-keyshortcuts="Control+A">Select all</CommandButton>
-        {polygonMode ? <CommandButton command="board.selectAllPoints" class="tkr-board-select-all-points">Select all points</CommandButton> : null}
-      </div>
       {cutAsk === null ? null : (
         <dialog ref={cutDialog} aria-labelledby={`${ids}-cut-title`} onClose={() => { cutAsk.answer(false); setCutAsk(null); }}>
           <h2 id={`${ids}-cut-title`}>Cut {cutAsk.count} {cutAsk.family}?</h2>
@@ -946,21 +927,6 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           </form>
         </dialog>
       )}
-      {polygonMode ? <fieldset class="tkr-board-visibility"><legend>Visible regions</legend>
-        {([[0, "Passable"], [1, "Solid"], [2, "Under"], [4, "Legacy type 4"], [8, "Stairs"], [16, "Waypoint"], ["program", "Programs"]] as const).map(([type, label]) => (
-          <label key={type}><input type="checkbox" checked={!state.hiddenObjectTypes.includes(type)}
-            onChange={(event) => editor.setObjectTypeVisible(type, event.currentTarget.checked)} />{label}</label>
-        ))}
-      </fieldset> : null}
-      {polygonMode ? <div class="tkr-board-toolbar" role="toolbar" aria-label="Region actions">
-        <CommandButton command="board.subdivide">Subdivide segments (Z)</CommandButton>
-        <CommandButton command="board.resumePath">Resume drawing (X)</CommandButton>
-        <CommandButton command="board.deletePoints">Delete selected points</CommandButton>
-        {state.pending?.kind === "object-path" ? <>
-          <CommandButton command="board.finishClosedPath">Finish closed</CommandButton>
-          <CommandButton command="board.finishOpenPath">Finish open</CommandButton>
-        </> : null}
-      </div> : null}
       {historyNote === null ? null : <p class="tkr-board-note" role="status">{historyNote}</p>}
       <div class="tkr-board-info-row">
       <div class="tkr-board-header-bar">
@@ -1024,6 +990,42 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         ) : (
           <p class="tkr-board-preview-state" role="status">No picture: {picture.message}</p>
         )}
+      </div>
+      <div class="tkr-board-toolbar tkr-board-toolbar-clipboard" role="toolbar" aria-label="Board clipboard">
+        <CommandButton command="board.copy" class="tkr-board-clipboard-copy" aria-keyshortcuts="Control+C">Copy</CommandButton>
+        <CommandButton command="board.cut" class="tkr-board-clipboard-cut" aria-keyshortcuts="Control+X">Cut</CommandButton>
+        <CommandButton command="board.paste" class="tkr-board-clipboard-paste" aria-keyshortcuts="Control+V">Paste</CommandButton>
+        <CommandButton command="board.selectAll" class="tkr-board-select-all" aria-keyshortcuts="Control+A">Select all</CommandButton>
+        {polygonMode ? <CommandButton command="board.selectAllPoints" class="tkr-board-select-all-points">Select all points</CommandButton> : null}
+      </div>
+      {polygonMode ? <fieldset class="tkr-board-visibility"><legend>Visible regions</legend>
+        {([[0, "Passable"], [1, "Solid"], [2, "Under"], [4, "Legacy type 4"], [8, "Stairs"], [16, "Waypoint"], ["program", "Programs"]] as const).map(([type, label]) => (
+          <label key={type}><input type="checkbox" checked={!state.hiddenObjectTypes.includes(type)}
+            onChange={(event) => editor.setObjectTypeVisible(type, event.currentTarget.checked)} />{label}</label>
+        ))}
+      </fieldset> : null}
+      {polygonMode ? <div class="tkr-board-toolbar" role="toolbar" aria-label="Region actions">
+        <CommandButton command="board.subdivide">Subdivide segments (Z)</CommandButton>
+        <CommandButton command="board.resumePath">Resume drawing (X)</CommandButton>
+        <CommandButton command="board.deletePoints">Delete selected points</CommandButton>
+        {state.pending?.kind === "object-path" ? <>
+          <CommandButton command="board.finishClosedPath">Finish closed</CommandButton>
+          <CommandButton command="board.finishOpenPath">Finish open</CommandButton>
+        </> : null}
+      </div> : null}
+      <div class="tkr-board-file-actions" role="group" aria-label="Board file actions">
+      {importAsScene === undefined ? null : (
+        <CommandButton command="board.importScene">Import as Scene…</CommandButton>
+      )}
+      {doc.runUpgradeCommand === undefined ? null : (
+        <div role="toolbar" aria-label="Board coordinate and format upgrades">
+          <CommandButton command="board.upgradeCoordinates">Convert stacked coordinates…</CommandButton>
+          <CommandButton command="board.upgradePixelCoordinates">Convert tile coordinates…</CommandButton>
+          <CommandButton command="board.upgradePreVector">Upgrade pre-vector board…</CommandButton>
+        </div>
+      )}
+      <CommandButton command="board.exportPng" class="tkr-board-export">Export PNG…</CommandButton>
+      <p>Reusable collision, walk-behind and linked pack placements are edited in native scenes, not legacy boards. Import this board as a scene to use those tools.</p>
       </div>
       <BoardLightingView doc={doc} disabled={readOnly} ui={shadeUi} onUi={setShadeUi} board={shadeSubmit} />
       {state.mode === "tiles" ? <p class="tkr-board-brush-state">{brushText}</p> : <p class="tkr-board-note">

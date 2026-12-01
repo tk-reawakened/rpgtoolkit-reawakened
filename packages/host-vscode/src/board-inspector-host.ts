@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import type { BoardDocumentSnapshot } from "@tk-reawakened/editor-model";
 import type { BoardInspectorState } from "@tk-reawakened/editor-ui";
-import { isInspectorAction, isInspectorState, sameInspectorTarget, type BoardCanvasMessage, type BoardCanvasRequest, type BoardShelfMessage, type BoardShelfRequest } from "./board-inspector-wire.ts";
+import { isInspectorAction, isInspectorState, sameInspectorTarget, type BoardCanvasMessage, type BoardCanvasRequest, type BoardShelfMessage, type BoardShelfPayload, type BoardShelfRequest } from "./board-inspector-wire.ts";
 import type { GameDocument } from "./custom-editor.ts";
 import { handleEditorHostRequest, isEditorHostRequest, type BridgeMessage } from "./document-bridge.ts";
 
@@ -20,18 +20,26 @@ interface BoardRoute {
  * panel number, never just its URI, names the latter. A shelf operation cannot gain a new target through focus. */
 export function registerBoardInspector(context: vscode.ExtensionContext, html: (webview: vscode.Webview) => string) {
   const routes = new Map<number, BoardRoute>();
-  const pending = new Map<number, { readonly route: BoardRoute; readonly shelfRequest: number }>();
+  const pending = new Map<number, { readonly route: BoardRoute; readonly shelfRequest: number; readonly session: string }>();
   let nextView = 0;
   let nextAction = 0;
   let shelf: vscode.WebviewView | null = null;
-  let connected = false;
+  let session: string | null = null;
   let active: BoardRoute | null = null;
-  let follow: (() => void) | null = null;
-  const post = (message: BoardShelfMessage): PromiseLike<boolean> =>
-    connected && shelf?.visible === true ? shelf.webview.postMessage(message) : Promise.resolve(false);
-  const packet = (route: BoardRoute, value: BridgeMessage): PromiseLike<boolean> =>
-    post({ type: "board-shelf-document", view: route.id, packet: value });
-  const publish = (): void => { void post({ type: "board-shelf-context", view: active?.id ?? null, state: active?.state ?? null }); };
+  const participants = new Map<BoardRoute, () => void>();
+  const detachParticipants = (): void => {
+    for (const detach of participants.values()) detach();
+    participants.clear();
+  };
+  const post = (message: BoardShelfPayload, to = session): PromiseLike<boolean> =>
+    to !== null && to === session && shelf?.visible === true
+      ? shelf.webview.postMessage({ ...message, session: to } satisfies BoardShelfMessage)
+      : Promise.resolve(false);
+  const packet = (route: BoardRoute, value: BridgeMessage, to = session): PromiseLike<boolean> =>
+    post({ type: "board-shelf-document", view: route.id, packet: value }, to);
+  const publish = (refresh = false): void => {
+    void post({ type: "board-shelf-context", view: active?.id ?? null, state: active?.state ?? null, ...(refresh ? { refresh: true } : {}) });
+  };
   const updateFocus = (): void => {
     const group = vscode.window.tabGroups.activeTabGroup;
     const input = group.activeTab?.input;
@@ -41,8 +49,6 @@ export function registerBoardInspector(context: vscode.ExtensionContext, html: (
     const next = uri === null ? null : [...routes.values()].find((route) => route.panel.visible
       && route.panel.viewColumn === group.viewColumn && route.document.uri.toString() === uri) ?? null;
     if (active === next) return;
-    follow?.();
-    follow = null;
     active = next;
     void vscode.commands.executeCommand("setContext", "tkr.boardInspector.available", active !== null);
     publish();
@@ -53,37 +59,49 @@ export function registerBoardInspector(context: vscode.ExtensionContext, html: (
     const folder = vscode.workspace.getWorkspaceFolder(input.uri);
     return folder === undefined || folder.uri.toString() === route.document.model.identity.projectId;
   };
+  const ensureOrigin = (route: BoardRoute, revision: number): string | null => {
+    if (routes.get(route.id) !== route) return CLOSED;
+    if (!inCurrentProject(route) || (route.document.model.getSnapshot() as BoardDocumentSnapshot).revision !== revision) return CHANGED;
+    return null;
+  };
   const reveal = (): void => { void vscode.commands.executeCommand(`${BOARD_INSPECTOR_VIEW}.focus`); };
-  const rejectAction = (view: number, requestId: number, message: string): void => {
-    void post({ type: "board-shelf-result", view, requestId, result: { ok: false, message } });
+  const rejectAction = (view: number, requestId: number, message: string, to: string): void => {
+    void post({ type: "board-shelf-result", view, requestId, result: { ok: false, message } }, to);
   };
 
   const resolveWebviewView = (view: vscode.WebviewView): void => {
     shelf = view;
     view.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, "dist")] };
     const listen = view.webview.onDidReceiveMessage((value: unknown) => {
-      if (shelf !== view || typeof value !== "object" || value === null || !("type" in value)) return;
+      if (shelf !== view || typeof value !== "object" || value === null || !("type" in value)
+        || !("session" in value) || typeof value.session !== "string" || value.session === "") return;
+      const from = value.session;
       if (value.type === "board-shelf-ready") {
-        connected = true;
+        if (from !== session) {
+          detachParticipants();
+          pending.clear();
+          session = from;
+        }
         updateFocus();
         publish();
         return;
       }
+      if (from !== session) return;
       if (!("view" in value) || typeof value.view !== "number") return;
       const route = routes.get(value.view);
       if (value.type === "board-shelf-action" && "requestId" in value && typeof value.requestId === "number"
         && "action" in value && isInspectorAction(value.action) && "context" in value && isInspectorState(value.context)) {
         const request = value as Extract<BoardShelfRequest, { type: "board-shelf-action" }>;
-        if (route === undefined) { rejectAction(request.view, request.requestId, CLOSED); return; }
+        if (route === undefined) { rejectAction(request.view, request.requestId, CLOSED, from); return; }
         if (!inCurrentProject(route) || route.state === null || !sameInspectorTarget(request.context, route.state)) {
-          rejectAction(request.view, request.requestId, CHANGED);
+          rejectAction(request.view, request.requestId, CHANGED, from);
           return;
         }
         const requestId = ++nextAction;
-        pending.set(requestId, { route, shelfRequest: request.requestId });
+        pending.set(requestId, { route, shelfRequest: request.requestId, session: from });
         const action: BoardCanvasMessage = { type: "board-inspector-action", requestId, action: request.action, context: request.context };
         void route.panel.webview.postMessage(action).then((delivered) => {
-          if (!delivered && pending.delete(requestId)) rejectAction(route.id, request.requestId, CLOSED);
+          if (!delivered && pending.delete(requestId)) rejectAction(route.id, request.requestId, CLOSED, from);
         });
         return;
       }
@@ -96,43 +114,55 @@ export function registerBoardInspector(context: vscode.ExtensionContext, html: (
       const document = route.document;
       const before = document.model.getSnapshot() as BoardDocumentSnapshot;
       if (request.type === "ready") {
-        // Only the visible active inspector has a subscription; the document and native undo stay in the provider.
-        if (route !== active) return;
-        follow?.();
-        const unsubscribe = document.model.subscribe(() => { void packet(route, { type: "snapshot", snapshot: document.model.getSnapshot() }); });
-        const detach = document.attachWebview((requestId, reason, saveLock) =>
-          packet(route, { type: "settle", requestId, ...(reason === undefined ? {} : { reason }), ...(saveLock === undefined ? {} : { saveLock }) }),
-        (message) => { void packet(route, message); });
-        follow = () => { unsubscribe(); detach(); };
+        // A hidden form may be settling an accepted edit. It remains part of this shelf session across editor focus.
+        // Only the currently displayed form needs live snapshots; a new focus fetches a fresh one.
+        if (!participants.has(route)) {
+          const unsubscribe = document.model.subscribe(() => {
+            if (route === active) void packet(route, { type: "snapshot", snapshot: document.model.getSnapshot() }, from);
+          });
+          const detach = document.attachWebview((requestId, reason, saveLock) =>
+            packet(route, { type: "settle", requestId, ...(reason === undefined ? {} : { reason }), ...(saveLock === undefined ? {} : { saveLock }) }, from),
+          (message) => { void packet(route, message, from); });
+          participants.set(route, () => { unsubscribe(); detach(); });
+        }
       } else if (request.type === "edit" && (!inCurrentProject(route) || request.expectedRevision !== before.revision)) {
         packet(route, { type: "edit-result", requestId: request.requestId, snapshot: before,
-          result: { ok: false, rejection: { reason: "invalid", message: CHANGED } } });
+          result: { ok: false, rejection: { reason: "invalid", message: CHANGED } } }, from);
+        return;
+      } else if (request.type === "set-initial-board") {
+        const refusal = () => from === session ? ensureOrigin(route, before.revision) : CLOSED;
+        const problem = refusal();
+        void (problem === null ? document.setInitialBoard(request.path, refusal) : Promise.resolve({ ok: false as const, message: problem }))
+          .then((outcome) => {
+            if (routes.get(route.id) === route) packet(route, { type: "initial-board-result", requestId: request.requestId, outcome }, from);
+            if (!outcome.ok && route !== active) post({ type: "board-shelf-notice", message: outcome.message }, from);
+          });
         return;
       } else if (request.type !== "edit" && request.type !== "save" && request.type !== "pick-asset"
-        && request.type !== "visit-reference" && request.type !== "return-visit" && request.type !== "set-initial-board" && request.type !== "settled") return;
+        && request.type !== "visit-reference" && request.type !== "return-visit" && request.type !== "settled") return;
       void handleEditorHostRequest(document, request, (reply) => {
-        if (request.type === "pick-asset" && (routes.get(route.id) !== route || !inCurrentProject(route)
-          || (document.model.getSnapshot() as BoardDocumentSnapshot).revision !== before.revision)) {
-          packet(route, { type: "pick-result", requestId: request.requestId, outcome: { chosen: false } });
-          post({ type: "board-shelf-notice", message: routes.has(route.id) ? CHANGED : CLOSED });
+        if (from !== session) return; // A recreated shelf reuses its local request counters.
+        const refusal = request.type === "pick-asset" ? ensureOrigin(route, before.revision) : null;
+        if (request.type === "pick-asset" && refusal !== null) {
+          packet(route, { type: "pick-result", requestId: request.requestId, outcome: { chosen: false } }, from);
+          post({ type: "board-shelf-notice", message: refusal }, from);
           return;
         }
-        if (routes.get(route.id) === route) packet(route, reply);
+        if (routes.get(route.id) === route) packet(route, reply, from);
       });
     });
     const visibility = view.onDidChangeVisibility(() => {
-      if (!view.visible) { follow?.(); follow = null; }
-      else publish();
+      if (!view.visible) detachParticipants();
+      else publish(true);
     });
     view.onDidDispose(() => {
       listen.dispose();
       visibility.dispose();
       if (shelf !== view) return;
-      connected = false;
+      session = null;
       shelf = null;
       pending.clear();
-      follow?.();
-      follow = null;
+      detachParticipants();
     });
     view.webview.html = html(view.webview);
   };
@@ -159,16 +189,18 @@ export function registerBoardInspector(context: vscode.ExtensionContext, html: (
           const request = pending.get(value.requestId);
           if (request?.route !== route) return;
           pending.delete(value.requestId);
-          post({ type: "board-shelf-result", view: route.id, requestId: request.shelfRequest, result: value.result });
+          post({ type: "board-shelf-result", view: route.id, requestId: request.shelfRequest, result: value.result }, request.session);
         }
       });
       panel.onDidDispose(() => {
         routes.delete(route.id);
+        participants.get(route)?.();
+        participants.delete(route);
         activation.dispose();
         listen.dispose();
         for (const [id, request] of pending) if (request.route === route) {
           pending.delete(id);
-          rejectAction(route.id, request.shelfRequest, CLOSED);
+          rejectAction(route.id, request.shelfRequest, CLOSED, request.session);
         }
         post({ type: "board-shelf-disposed", view: route.id });
         updateFocus();

@@ -453,8 +453,8 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   async runBoardUpgrade(operation: "stacked-to-rotated" | "tile-to-pixel" | "pre-vector"): Promise<void> {
     if (this.model.kind === "board") await this.#port.runBoardUpgrade?.(this.uri, operation);
   }
-  setInitialBoard(path: string): Promise<ReturnOutcome> {
-    return this.#navigation.setInitialBoard(this, path);
+  setInitialBoard(path: string, refusal?: () => string | null): Promise<ReturnOutcome> {
+    return this.#navigation.setInitialBoard(this, path, refusal);
   }
 
   /** Let the user choose an asset for a field of this document, through the host's own pick list and dialogs (T-05). */
@@ -645,7 +645,7 @@ interface DocumentNavigation<Uri extends UriLike> {
   /** Open `path` and select its one-based tile in the editor the registry gives it; the origin is unchanged. */
   visitSource(origin: GameDocument<Uri>, path: string, tile: number): Promise<VisitOutcome>;
   returnFromVisit(origin: GameDocument<Uri>): Promise<ReturnOutcome>;
-  setInitialBoard(origin: GameDocument<Uri>, path: string): Promise<ReturnOutcome>;
+  setInitialBoard(origin: GameDocument<Uri>, path: string, refusal?: () => string | null): Promise<ReturnOutcome>;
   pickAsset(origin: GameDocument<Uri>, request: AssetPickRequest): Promise<PickOutcome>;
 }
 
@@ -852,7 +852,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         message: wasOpen ? null : `${entry.originPath} had been closed, so it was opened again from its file. Edits that were not saved before it closed are not in it.`,
       };
     },
-    async setInitialBoard(origin, boardPath) {
+    async setInitialBoard(origin, boardPath, refusal) {
       const folder = folderOfDocument(origin);
       const project = projectIn(folder, origin.uri);
       const openMain = project.workspace.documents().filter((document) => document.kind === "main");
@@ -880,6 +880,8 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       const layout = await projectLayoutOfMain(project.fs, folder.key, selected);
       const boardLink = linkFor(layout, "boards", boardPath);
       if (!boardLink.inside) return { ok: false, message: `${boardPath} is not inside this game's Boards folder, so it cannot be set as the initial board.` };
+      const beforeOpen = refusal?.();
+      if (beforeOpen != null) return { ok: false, message: beforeOpen };
       try {
         await port.openEditor(port.uriFor(folder, selected));
       } catch (error) {
@@ -890,6 +892,8 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       if (opened.document.kind !== "main") return { ok: false, message: `${selected} is not a supported main game file.` };
       const owner = hostDocuments.get(opened.document);
       if (owner === undefined) return { ok: false, message: `${selected} is not open in its game editor, so its undo history cannot be updated safely.` };
+      const beforeWrite = refusal?.();
+      if (beforeWrite != null) return { ok: false, message: beforeWrite };
       const result = await opened.document.apply({ type: "apply-settings", changes: { initBoard: boardLink.reference } });
       if (!result.ok) return { ok: false, message: result.rejection.message };
       owner.didEdit(result.editId);

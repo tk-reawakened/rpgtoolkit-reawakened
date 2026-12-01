@@ -13,13 +13,15 @@ export type BoardCanvasMessage = {
   readonly context: BoardInspectorState;
 };
 
-export type BoardShelfRequest =
+export type BoardShelfRequest = { readonly session: string } & (
   | { readonly type: "board-shelf-ready" }
   | { readonly type: "board-shelf-document"; readonly view: number; readonly packet: EditorHostRequest }
-  | { readonly type: "board-shelf-action"; readonly view: number; readonly requestId: number; readonly action: BoardInspectorAction; readonly context: BoardInspectorState };
+  | { readonly type: "board-shelf-action"; readonly view: number; readonly requestId: number; readonly action: BoardInspectorAction; readonly context: BoardInspectorState }
+);
 
-export type BoardShelfMessage =
-  | { readonly type: "board-shelf-context"; readonly view: number | null; readonly state: BoardInspectorState | null }
+export type BoardShelfMessage = { readonly session: string } & BoardShelfPayload;
+export type BoardShelfPayload =
+  | { readonly type: "board-shelf-context"; readonly view: number | null; readonly state: BoardInspectorState | null; readonly refresh?: true }
   | { readonly type: "board-shelf-document"; readonly view: number; readonly packet: BridgeMessage }
   | { readonly type: "board-shelf-disposed"; readonly view: number }
   | { readonly type: "board-shelf-result"; readonly view: number; readonly requestId: number; readonly result: BoardInspectorResult }
