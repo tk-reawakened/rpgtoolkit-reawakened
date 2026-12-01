@@ -23,7 +23,7 @@ Source saves use [existing checkpoint groups](0022-shared-editor-authoring-contr
 
 ### Amendment (2026-12-01): save new pixels on desktop first
 
-The owner chose the standalone desktop editor as the first host for saving newly created native artwork pixels in place. It will use a [project-scoped filesystem service](0013-desktop-shell-electron.md#decision) that can publish a complete file without replacing another application's file at the same path. This changes neither the artwork format nor recovery ordering.
+The owner deferred new native artwork pixel saves to Epic 15. The standalone desktop editor is the first planned host for saving new pixels in place. It will use a [project-scoped filesystem service](0013-desktop-shell-electron.md#decision) that can publish a complete file without replacing another application's file at the same path. This changes neither the artwork format nor recovery ordering, and does not move the desktop epic earlier.
 
 An ordinary browser folder handle does not offer that guarantee. Leave new-payload saves unavailable there until a supported no-replace operation exists; metadata saves that reference already verified files are unaffected. This decision does not enable VS Code native pixel writes.
 

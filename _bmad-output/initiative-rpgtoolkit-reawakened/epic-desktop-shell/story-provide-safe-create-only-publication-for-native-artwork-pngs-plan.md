@@ -1,7 +1,7 @@
 ---
 title: 'Provide safe create-only publication for native artwork PNGs'
 type: feature
-ticket: 32
+ticket: 11
 created: '2026-12-01'
 status: draft
 route: full
@@ -16,7 +16,7 @@ context: ['{project-root}/docs/guardrails.md', '{project-root}/docs/spec/formats
 
 **Problem:** Saving a new native artwork PNG to a browser-selected folder cannot safely use ordinary browser writes. A second application can claim the digest path between the check and the write, and the browser can then replace its file.
 
-**Approach:** Deliver in-place Save on the standalone Electron editor first (owner choice, 2026-12-01). Use the desktop project filesystem from 15.3, with a real no-replace operation. Keep the existing artwork source format and require saved-revision recovery before writes, payloads before the manifest, and a dirty document on failure.
+**Approach:** Defer until Epic 15 (owner choice, 2026-12-01). Deliver in-place Save first on the standalone Electron editor, using the desktop project filesystem from 15.3 and a real no-replace operation. Keep the existing artwork source format and require saved-revision recovery before writes, payloads before the manifest, and a dirty document on failure.
 
 ## Boundaries & Constraints
 

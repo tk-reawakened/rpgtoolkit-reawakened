@@ -39,6 +39,7 @@ Prerequisites: 1, 2, 22. Apply the epic Notes, format specs, AD-18/19/20/22/29 a
 
 </frozen-after-approval>
 - Owner decision (2026-12-01): keep the VS Code `TextDocument` authoritative for `.tkrart` under ADR 0022. Defer new native pixel editing in VS Code while native save routes cannot veto a write whose recovery checkpoint failed (#3742). This does not change the legacy or browser save contracts.
+- Owner decision (2026-12-01): defer publication of new native artwork pixels to [#3858](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3858) in Epic 15. Keep the effect storage requirements above for that work; do not count the prototype or existing metadata saves as native pixel-save delivery.
 - Drawing and previews landed in #3778; stored transforms and wrap-scroll landed in #3792. Keep their accepted-gesture boundary: Save during a held pointer preview writes only the already accepted pixels; release commits the stroke separately. Permanent isometric conversion is tracked in a separate worktree; do not duplicate it.
 - **Effects:** Legacy preview, all eight operations, exact pixels and one-step undo shipped in #3815. The accepted raster result and the preview match for the same settings. The native source-layer behavior remains separate.
 - **Import and saving:** Given a supported image, review its pixels before replacing the current tile or using an explicit append/overwrite target. Treat undecodable inputs, formats the editor does not import, and colors or alpha the selected target cannot represent as named refusals, without changing accepted pixels or unrelated slots. Keep the original image untouched. Multi-tile extraction belongs to 13.4, not to this tool.
@@ -61,8 +62,7 @@ Prerequisites: 1, 2, 22. Apply the epic Notes, format specs, AD-18/19/20/22/29 a
 - [x] Prove supported import, named refusal and overwrite of only the selected legacy slot using actual saved bytes in Chromium (#3817).
 - [x] Prove append to the opened set, including an empty 16×16 set, from actual saved bytes; Undo restores original bytes and slot count (#3821).
 - [ ] Prove new and existing alternate legacy destinations, including recovery and stale review refusal.
-- [ ] Prove native editable-layer preservation in the browser; see the VS Code deferral above.
-- [ ] Render edited legacy tiles through the runner; reconcile permanent isometric conversion, destination writes and broader native-layer acceptance before closing this story.
+- [ ] Render edited legacy tiles through the runner and reconcile permanent isometric conversion and destination writes before closing the retained scope. New native artwork pixel publication and native effect save/reopen proof moved to 15.11 (#3858).
 
 ## Review Triage Log
 
