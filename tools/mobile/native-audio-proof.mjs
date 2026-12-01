@@ -1029,7 +1029,7 @@ async function markWorkletCaptureGeneration(page, acknowledgement, generation, a
   }), { acknowledgement, generation, active });
 }
 
-export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, overwrites = 0) {
+export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, overwrites) {
   const start = capture.startedAtEpochMs;
   const end = start + capture.durationMs;
   const generation = capture.windowGeneration;
@@ -1053,7 +1053,8 @@ export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, ove
     && matching.every((quantum) => Number.isInteger(quantum.frames) && quantum.frames > 0
       && Number.isInteger(quantum.channels) && quantum.channels > 0
       && Number.isFinite(quantum.peak) && quantum.peak >= 0);
-  const reason = overwrites !== 0 ? "worklet quantum ring overflowed"
+  const reason = !Number.isInteger(overwrites) ? "worklet quantum overwrite count is missing or malformed"
+    : overwrites !== 0 ? "worklet quantum ring overflowed"
     : tagged.length === 0 ? "no worklet quanta carry the native capture generation"
       : tagged.some((quantum) => quantum.nodeIdentity !== nodeIdentity) ? "capture generation appeared on a different worklet/context"
         : matching.length === 0 ? "no selected-worklet quanta fall inside the native capture window"

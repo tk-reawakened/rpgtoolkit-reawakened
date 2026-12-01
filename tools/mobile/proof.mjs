@@ -581,7 +581,7 @@ async function main() {
             proof.wasmProvenance.workletOutputQuanta ?? [],
             cue.nodeIdentity,
             capture,
-            proof.wasmProvenance.workletAudioQuantumOverwrites ?? 0,
+            proof.wasmProvenance.workletAudioQuantumOverwrites,
           ),
         }));
         const verifiedWorkletWindows = proof.nativeAudio.workletOutputWindows.filter((entry) => entry.valid
