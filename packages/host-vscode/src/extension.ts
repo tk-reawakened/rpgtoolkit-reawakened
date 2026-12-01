@@ -109,6 +109,7 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       return folder === undefined ? undefined : { uri: folder.uri, key: folder.uri.toString() };
     },
     fileSystem: (folder) => createVscodeFileSystem(folder.uri),
+    canWriteProject: (folder) => vscode.workspace.fs.isWritableFileSystem(folder.uri.scheme) === true,
     readBackup: async (id) => await vscode.workspace.fs.readFile(vscode.Uri.parse(id)),
     writeBackup: async (destination, bytes) => {
       await vscode.workspace.fs.writeFile(destination, bytes);
@@ -127,6 +128,9 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     },
     deleteBackup: async (destination) => { await vscode.workspace.fs.delete(destination); },
     isTextDocumentOpen: (uri) => findTextDocument(uri) !== undefined,
+    isCustomDocumentOpen: (uri) => vscode.window.tabGroups.all.some(({ tabs }) => tabs.some(({ input }) =>
+      input instanceof vscode.TabInputCustom && input.uri.scheme === uri.scheme && input.uri.authority === uri.authority
+      && createDocumentIdentity("", input.uri.path).key === createDocumentIdentity("", uri.path).key)),
     hasDirtyTextDocument,
     nativeTextDocument: async (uri) => {
       const document = findTextDocument(uri);

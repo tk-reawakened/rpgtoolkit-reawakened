@@ -1,5 +1,6 @@
 import type { AnimationAuthoring, AnimationCommand, AnimationBitmap, CheckpointEntry, CheckpointGroup } from "@tk-reawakened/editor-model";
 import { ASSET_FOLDERS, DEFAULT_EDITOR_PREFERENCES, createPendingEdits, kindById, kindForPath, type AnyDocument, type AssetKind, type ApplyOptions, type ApplyResult, type BoardPicture, type BoardPreviewRequest, type EditorPreferences, type PendingEdits, type SettleFailureKind, type SettleReason, type ConflictChoice, type ConflictResult, type DocumentSnapshot, type HistoryResult, type PickOutcome, type SaveResult, type SpriteDocumentSnapshot } from "@tk-reawakened/editor-model";
+import { isTileDestinationRequest, type TileDestinationRequest, type TileDestinationReview, type TileDestinationService } from "@tk-reawakened/editor-model";
 import { platformError, type Capability, type DirectoryEntry, type OutsideFile, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserSession, type BrowserState, type BrowserStatePatch } from "@tk-reawakened/editor-ui/browser-session";
 
@@ -94,7 +95,7 @@ export type AnimationActionResult = PlatformResult<CheckpointGroup | readonly Ch
 type HistoryDirection = "undo" | "redo";
 type WorkbenchHistoryResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
 export type BridgeMessage =
-  | { readonly type: "initialize"; readonly kind: string; readonly snapshot: BridgedSnapshot; readonly capabilities: readonly Capability[]; readonly browserState: BrowserState; readonly boardPreferences: EditorPreferences; readonly initialBoardPath?: string; readonly sourceTile?: number; readonly readOnly?: boolean; readonly saveLocks?: readonly number[] }
+  | { readonly type: "initialize"; readonly kind: string; readonly snapshot: BridgedSnapshot; readonly capabilities: readonly Capability[]; readonly browserState: BrowserState; readonly boardPreferences: EditorPreferences; readonly initialBoardPath?: string; readonly sourceTile?: number; readonly readOnly?: boolean; readonly saveLocks?: readonly number[]; readonly tileDestinationAvailable?: boolean }
   /** A source visit asked for a one-based tile: every live view of this document selects it without changing the document. */
   | { readonly type: "source-target"; readonly tile: number }
   | { readonly type: "board-preferences"; readonly preferences: EditorPreferences }
@@ -118,6 +119,7 @@ export type BridgeMessage =
   | { readonly type: "import-as-scene-result"; readonly requestId: string; readonly result: PlatformResult<void> }
   | { readonly type: "save-image-result"; readonly requestId: string; readonly result: PlatformResult<boolean> }
   | { readonly type: "pick-tile-image-result"; readonly requestId: string; readonly result: PlatformResult<OutsideFile | null> }
+  | { readonly type: "tile-destination-result"; readonly requestId: string; readonly result: PlatformResult<TileDestinationReview> }
   /** The extension host is about to save, back up, revert or move the document: the webview answers `settled` once every edit it accepted has reached it (#2613). */
   | { readonly type: "settle"; readonly requestId: string; readonly reason?: SettleReason; readonly saveLock?: number }
   /** The save the host locked this view for is over: text entry is allowed again. */
@@ -147,6 +149,7 @@ export type EditorHostRequest =
   | { readonly type: "run-board-upgrade"; readonly requestId: string; readonly operation: "stacked-to-rotated" | "tile-to-pixel" | "pre-vector" }
   | { readonly type: "save-image"; readonly requestId: string; readonly fileName: string; readonly bytes: Uint8Array }
   | { readonly type: "pick-tile-image"; readonly requestId: string }
+  | { readonly type: "tile-destination"; readonly requestId: string; readonly request: TileDestinationRequest }
   /** The answer to `settle`. It is sent after every edit the webview accepted, so the channel's order puts those edits before it. */
   | { readonly type: "settled"; readonly requestId: string; readonly ok?: boolean; readonly message?: string; readonly kind?: SettleFailureKind };
 
@@ -185,6 +188,8 @@ export interface BridgedDocument {
   runBoardUpgrade?(operation: "stacked-to-rotated" | "tile-to-pixel" | "pre-vector"): Promise<void>;
   saveImage?(fileName: string, bytes: Uint8Array): Promise<PlatformResult<boolean>>;
   pickTileImage?(): Promise<PlatformResult<OutsideFile | null>>;
+  tileDestinationAvailable?(): boolean;
+  readonly tileDestination?: TileDestinationService;
   readProject(path: string): Promise<PlatformResult<Uint8Array>>;
   /** A webview answered a `settle` request: every edit it had accepted has reached this document (#2613). */
   viewSettled?(requestId: string, settled?: boolean, message?: string, kind?: SettleFailureKind): void;
@@ -215,6 +220,7 @@ export async function handleEditorHostRequest(
       ...(initialBoardPath === undefined ? {} : { initialBoardPath }),
       ...(sourceTile === undefined ? {} : { sourceTile }),
       ...(saveLocks === undefined || saveLocks.length === 0 ? {} : { saveLocks }),
+      ...(document.tileDestinationAvailable?.() === true ? { tileDestinationAvailable: true } : {}),
     });
   } else if (request.type === "set-initial-board") {
     await postMessage({ type: "initial-board-result", requestId: request.requestId, outcome: await document.setInitialBoard(request.path) });
@@ -281,6 +287,16 @@ export async function handleEditorHostRequest(
       ? platformError("unavailable", "This host cannot choose a tile image.")
       : await document.pickTileImage();
     await postMessage({ type: "pick-tile-image-result", requestId: request.requestId, result });
+  } else if (request.type === "tile-destination") {
+    let result: PlatformResult<TileDestinationReview>;
+    try {
+      result = document.tileDestination === undefined || document.tileDestinationAvailable?.() !== true
+        ? platformError("unavailable", "This document cannot save a tile into another tileset.")
+        : await document.tileDestination(request.request);
+    } catch (error) {
+      result = platformError("io-error", error instanceof Error ? error.message : String(error));
+    }
+    await postMessage({ type: "tile-destination-result", requestId: request.requestId, result });
   } else if (request.type === "preview") {
     await postMessage({ type: "preview-result", requestId: request.requestId, picture: await document.preview(request.request) });
   } else if (request.type === "visit" || request.type === "visit-reference") {
@@ -358,6 +374,8 @@ export async function handleHistoryPreviewRequest(
     await postMessage({ type: "save-image-result", requestId: request.requestId, result: platformError("permission-denied", denied) });
   } else if (request.type === "pick-tile-image") {
     await postMessage({ type: "pick-tile-image-result", requestId: request.requestId, result: platformError("permission-denied", denied) });
+  } else if (request.type === "tile-destination") {
+    await postMessage({ type: "tile-destination-result", requestId: request.requestId, result: platformError("permission-denied", denied) });
   } else if (request.type === "edit") {
     await postMessage({
       type: "edit-result",
@@ -508,6 +526,7 @@ export function isEditorHostRequest(value: unknown): value is EditorHostRequest 
   if (value.type === "set-initial-board") return "path" in value && typeof value.path === "string" && value.path !== "";
   if (value.type === "pick-asset") return "request" in value && isAssetPickRequest(value.request);
   if (value.type === "pick-tile-image") return true;
+  if (value.type === "tile-destination") return "request" in value && isTileDestinationRequest(value.request);
   if (value.type === "resolve-conflict") return "choice" in value && (value.choice === "keep-local" || value.choice === "reload");
   if (value.type === "animation-action") return "action" in value && ["commit", "list", "retry", "restore", "delete", "ignore"].includes(String(value.action))
     && (!("id" in value) || typeof value.id === "string")
@@ -541,6 +560,7 @@ export class RemoteDocument {
   private readonly pendingAnimationActions = new Map<string, (result: AnimationActionResult) => void>();
   private readonly pendingImports = new Map<string, (result: PlatformResult<void>) => void>();
   private readonly pendingTileImagePicks = new Map<string, (result: PlatformResult<OutsideFile | null>) => void>();
+  private readonly pendingTileDestinations = new Map<string, (result: PlatformResult<TileDestinationReview>) => void>();
   private nextRequest = 0;
   private readonly vscode: VscodeApi;
   /**
@@ -550,6 +570,7 @@ export class RemoteDocument {
   readonly importAsScene?: () => Promise<PlatformResult<void>>;
   readonly runUpgradeCommand?: (operation: "stacked-to-rotated" | "tile-to-pixel" | "pre-vector") => void;
   readonly pickTileImage?: () => Promise<PlatformResult<OutsideFile | null>>;
+  readonly tileDestination?: TileDestinationService;
   readonly undo?: () => Promise<WorkbenchHistoryResult>;
   readonly redo?: () => Promise<WorkbenchHistoryResult>;
   /**
@@ -565,7 +586,7 @@ export class RemoteDocument {
   private preferences: EditorPreferences;
   private readonly preferenceListeners = new Set<() => void>();
 
-  constructor(kind: string, snapshot: BridgedSnapshot, browserState: BrowserState, vscode: VscodeApi, preferences: EditorPreferences = DEFAULT_EDITOR_PREFERENCES, initialBoardPath?: string, live = true, saveLocks: readonly number[] = []) {
+  constructor(kind: string, snapshot: BridgedSnapshot, browserState: BrowserState, vscode: VscodeApi, preferences: EditorPreferences = DEFAULT_EDITOR_PREFERENCES, initialBoardPath?: string, live = true, saveLocks: readonly number[] = [], tileDestinationAvailable = false) {
     for (const saveLock of saveLocks) this.saveLocks.add(saveLock);
     if (this.saveLocks.size > 0) this.pendingEdits.lock(true);
     this.preferences = preferences;
@@ -584,6 +605,15 @@ export class RemoteDocument {
     });
     if (live) this.importAsScene = () => this.requestImportAsScene();
     if (live && kind === "tileset") this.pickTileImage = () => this.requestPickTileImage();
+    if (live && kind === "tileset" && tileDestinationAvailable) {
+      this.tileDestination = (request) => {
+        const requestId = `tile-destination-${++this.nextRequest}`;
+        return new Promise((resolve) => {
+          this.pendingTileDestinations.set(requestId, resolve);
+          this.vscode.postMessage({ type: "tile-destination", requestId, request });
+        });
+      };
+    }
     if (live && kind === "board") this.runUpgradeCommand = (operation) => {
       this.vscode.postMessage({ type: "run-board-upgrade", requestId: `upgrade-${++this.nextRequest}`, operation });
     };
@@ -808,6 +838,10 @@ export class RemoteDocument {
     }
     if (message.type === "pick-tile-image-result") {
       this.settle(this.pendingTileImagePicks, message.requestId, message.result);
+      return;
+    }
+    if (message.type === "tile-destination-result") {
+      this.settle(this.pendingTileDestinations, message.requestId, message.result);
       return;
     }
     if (message.type === "preview-result") {

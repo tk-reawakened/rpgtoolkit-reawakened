@@ -5,6 +5,7 @@ import { deflateSync } from "node:zlib";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { boardToScreen, clampViewport, type Viewport } from "@tk-reawakened/editor-model";
 import { BinaryReader, createEmptyBoard, expandTileToRgba, readBoard, readTileset, tilesetDetail, writeBoard, writeTileset } from "@tk-reawakened/core";
+import { runTracerScene } from "@tk-reawakened/runner-harness";
 
 type ProofWindow = Window & typeof globalThis & {
   __tkrCspViolations: string[];
@@ -189,15 +190,15 @@ function tilePixel(bytes: readonly number[], tileIndex: number, x: number, y: nu
   return Array.from(rgba.value.slice(at, at + 4));
 }
 
-/** A 2 × 2 top-down board whose first cell names tile 2 of `art.tst` and whose last cell is empty. */
-function sourceBoard(): number[] {
+/** A 2 × 2 top-down board whose first cell names the given tile and whose last cell is empty. */
+function sourceBoard(tile = "art.tst2"): number[] {
   const written = writeBoard({
     ...createEmptyBoard(),
     sizeX: 2,
     sizeY: 2,
     sizeL: 1,
     layerTitles: ["", ""],
-    lut: ["", "art.tst2"],
+    lut: ["", tile],
     tileMatrix: [1, 0, 1, 1],
     tileRuns: [
       { lutIndex: 1, count: 1, marker: false },
@@ -616,6 +617,7 @@ test("actual browser imports a pixel into an editable tileset session copy", asy
   await expect(page.locator("#host-status")).toContainText("standalone.tst as a session copy");
   await main.getByRole("button", { name: "Import Tile Image", exact: true }).press("Enter");
   await expectPixel(page, main.getByRole("img", { name: "Tile image crop" }), 0, 0, pink);
+  await expect(main.getByRole("option", { name: "Another tileset", exact: true })).toHaveAttribute("disabled", "");
   await main.getByRole("button", { name: "Replace Tile 1", exact: true }).press("Enter");
   await expectPixel(page, canvas, 0, 0, pink);
   await expect(page.getByRole("tab", { name: "standalone.tst, unsaved changes" })).toBeVisible();
@@ -703,6 +705,93 @@ test("actual browser appends a reviewed tile to populated and empty legacy sets"
   await expect(page.getByRole("tab", { name: "Tiles/empty.tst", exact: true })).toHaveAttribute("aria-selected", "true");
   await append(emptyBytes, 1, "Tiles/empty.tst", 16);
   expect(await storedBytes(page, folder, "Tiles/other.tst")).toEqual(otherBytes);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("actual browser saves an image crop into new and existing tilesets without editing the source", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  const cropPixel = (x: number, y: number): Rgba => x === 1 && y === 3 ? blue : x === 6 && y === 1 ? [0, 0, 0, 0] : pink;
+  await page.addInitScript((bytes) => {
+    Object.defineProperty(window, "showOpenFilePicker", { configurable: true, value: async () => [{
+      name: "destination.png", getFile: async () => new File([new Uint8Array(bytes)], "destination.png", { type: "image/png" }),
+    }] });
+  }, proofPng(32, 32, cropPixel));
+  const folder = await setup(page);
+  const main = primary(page).getByRole("region", { name: "Tileset artwork", exact: true });
+  const importPanel = main.getByRole("region", { name: "Tile image import" });
+  const filename = main.getByRole("textbox", { name: "Tileset filename" });
+  const slot = main.getByRole("spinbutton", { name: "Destination tile" });
+  const review = main.getByRole("button", { name: "Review destination" });
+  const save = main.locator('[data-command="tilesetDestination.save"]');
+  const crop = importPanel.getByRole("img", { name: "Tile image crop" });
+  const start = async (name: string): Promise<void> => {
+    await main.getByRole("button", { name: "Import Tile Image", exact: true }).click();
+    await expectPixel(page, crop, 1, 3, blue);
+    await main.getByRole("combobox", { name: "Import destination", exact: true }).selectOption({ label: "Another tileset" });
+    await filename.fill(name);
+    await review.press("Enter");
+  };
+
+  // The exact legacy column-major block, independently constructed from the asymmetric crop.
+  const pixels: number[] = [];
+  const changes: PixelChange[] = [];
+  for (let x = 0; x < 32; x += 1) {
+    for (let y = 0; y < 32; y += 1) {
+      const rgba = cropPixel(x, y);
+      pixels.push(...(rgba[3] === 0 ? [0, 1, 2] : rgba.slice(0, 3)));
+      changes.push({ x, y, rgba });
+    }
+  }
+
+  await start("created.tst");
+  await expect(save).toBeEnabled();
+  await expect(main.getByText("Tiles/created.tst", { exact: false }).first()).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("tile-destination-review.png"), animations: "disabled" });
+  await save.press("Enter");
+  await expect(main.getByText("Saved tile 1 to Tiles/created.tst.", { exact: true })).toBeVisible();
+  expect(await storedBytes(page, folder, "Tiles/created.tst")).toEqual([20, 0, 1, 0, 1, 0, ...pixels]);
+  const boardPath = "Boards/destination-proof.brd";
+  const tilePath = "Tiles/created.tst";
+  const frame = runTracerScene({
+    schema: 1, name: "Saved tile destination", boardFiles: [boardPath, tilePath], ambient: [0, 0, 0],
+    tick: 0, view: { viewport: [64, 64], camera: [0, 0], include: { shading: false, images: false, sprites: false } },
+  }, new Map([[boardPath, new Uint8Array(sourceBoard("created.tst1"))], [tilePath, new Uint8Array(await storedBytes(page, folder, tilePath))]]));
+  expect(frame.error).toBeNull();
+  const at = (x: number, y: number): number[] => Array.from(frame.pixels.subarray((y * 64 + x) * 4, (y * 64 + x) * 4 + 4));
+  expect(at(1, 3)).toEqual(blue);
+  expect(at(3, 1)).toEqual(pink);
+  await expect(crop).toHaveCount(0);
+
+  await start("OTHER.TST");
+  await expect(slot).toHaveValue(String(ORIGINAL.value.tiles.length + 1));
+  await slot.fill("1");
+  await expect(save).toBeEnabled();
+  const changedOutside = changed(otherBytes, [{ x: 7, y: 5, rgba: green }], 1);
+  await writeProjectFile(page, folder, "Tiles/other.tst", changedOutside);
+  await save.press("Enter");
+  await expect(main.getByRole("alert").filter({ hasText: /changed|review again/i })).toBeVisible();
+  expect(await storedBytes(page, folder, "Tiles/other.tst")).toEqual(changedOutside);
+  await importPanel.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+
+  await start("other.tst");
+  await expect(slot).toHaveValue(String(ORIGINAL.value.tiles.length + 1));
+  await slot.fill("1");
+  await save.press("Enter");
+  const overwritten = changed(changedOutside, changes);
+  await expect.poll(() => storedBytes(page, folder, "Tiles/other.tst")).toEqual(overwritten);
+  const beforeDigest = createHash("sha256").update(new Uint8Array(changedOutside)).digest("hex");
+  expect(await storedBytes(page, folder, `.tkr-history/contents/${beforeDigest}`)).toEqual(changedOutside);
+  expect(await savedArtwork(page, folder)).toEqual(artBytes);
+  await expect(page.getByRole("tab", { name: "Tiles/art.tst", exact: true })).toHaveAttribute("aria-label", "Tiles/art.tst");
+  await expect(crop).toHaveCount(0);
+  await openFile(page, "Tiles/other.tst");
+  const sourceTab = page.getByRole("tab", { name: "Tiles/art.tst", exact: true });
+  await sourceTab.click();
+  await expect(sourceTab).toHaveAttribute("aria-selected", "true");
+  await start("other.tst");
+  await expect(main.getByRole("alert").filter({ hasText: /close Tiles\/other\.tst/i })).toBeVisible();
+  await expect(save).toHaveCount(0);
+  expect(await storedBytes(page, folder, "Tiles/other.tst")).toEqual(overwritten);
   await assertCleanSurface(page, errors, testInfo);
 });
 

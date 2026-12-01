@@ -304,12 +304,56 @@ async function proveTileEffects(page: Page, expect: Expect, frame: Frame, read: 
 }
 
 export async function runVscodeTileEffectsProof(page: Page, expect: Expect, workbenchUrl: string, path: string,
-  read: (path: string) => Promise<Uint8Array>): Promise<void> {
+  read: (path: string) => Promise<Uint8Array>, readIfPresent: (path: string) => Promise<Uint8Array | null>): Promise<void> {
   await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
   await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
   await openNativeQuickOpenFile(page, expect, path);
   const [frame] = await artFrames(page, expect, 1);
   await proveTileEffects(page, expect, frame!, () => read(path));
+  await proveTileDestination(page, expect, frame!, path, read, readIfPresent);
+}
+
+async function proveTileDestination(page: Page, expect: Expect, frame: Frame, sourcePath: string,
+  read: (path: string) => Promise<Uint8Array>, readIfPresent: (path: string) => Promise<Uint8Array | null>): Promise<void> {
+  const source = await read(sourcePath);
+  const stage = canvas(frame);
+  const marker: Rgba = [255, 0, 255, 255];
+  const x = 2, y = 4;
+  await setBrush(frame, "#ff00ff");
+  await beginStroke(page, stage, x, y, x, y);
+  await page.mouse.up();
+  await expectPixel(stage, expect, x, y, marker);
+
+  const name = "copied-tile.tst";
+  const destination = `${sourcePath.slice(0, sourcePath.lastIndexOf("/") + 1)}${name}`;
+  const launcher = frame.getByRole("button", { name: "Save Tile to Tileset", exact: true });
+  const filename = frame.getByRole("textbox", { name: "Tileset filename" });
+  const review = frame.getByRole("button", { name: "Review destination" });
+  const apply = frame.locator('[data-command="tilesetDestination.save"]');
+  const start = async (): Promise<void> => {
+    await launcher.click();
+    await filename.fill(name);
+    await review.press("Enter");
+    await expect(apply).toBeEnabled();
+    await expect(frame.getByText(destination, { exact: false }).first()).toBeVisible();
+  };
+  await start();
+  await filename.press("Escape");
+  await expect(filename).toHaveCount(0);
+  expect(await readIfPresent(destination)).toBeNull();
+
+  await start();
+  await apply.press("Enter");
+  await expect(filename).toHaveCount(0);
+  const expected = new Uint8Array(6 + 32 * 32 * 3);
+  expected.set([20, 0, 1, 0, 1, 0]);
+  expected.set(changed(source, [{ x, y, rgba: marker }]).subarray(6, expected.length), 6);
+  await expect.poll(() => readIfPresent(destination)).toEqual(expected);
+  expect(await read(sourcePath)).toEqual(source);
+  await expect(frame.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
+  await stage.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectPixel(stage, expect, x, y, displayPixel(source, x, y));
 }
 
 async function artFrames(page: Page, expect: Expect, count: number): Promise<Frame[]> {
