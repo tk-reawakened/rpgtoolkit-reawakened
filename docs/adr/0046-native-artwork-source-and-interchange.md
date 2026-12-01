@@ -21,6 +21,14 @@ Tiles and recipes must address the same editable artwork without claiming that a
 
 Source saves use [existing checkpoint groups](0022-shared-editor-authoring-contracts.md#d12--history-and-checkpoint-groups): record recovery state before first write, write verified immutable payloads first, publish the manifest last, and report partial writes rather than claiming atomicity.
 
+### Amendment (2026-12-01): save new pixels on desktop first
+
+The owner chose the standalone desktop editor as the first host for saving newly created native artwork pixels in place. It will use a [project-scoped filesystem service](0013-desktop-shell-electron.md#decision) that can publish a complete file without replacing another application's file at the same path. This changes neither the artwork format nor recovery ordering.
+
+An ordinary browser folder handle does not offer that guarantee. Leave new-payload saves unavailable there until a supported no-replace operation exists; metadata saves that reference already verified files are unaffected. This decision does not enable VS Code native pixel writes.
+
+Implementation: [artwork publication #3858](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3858) and [desktop filesystem #1760](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1760).
+
 ## Consequences
 
 Normal text diffs expose order, coordinates and changed payload paths; they do not expose pixel differences. Digest verification, bounded processing and per-file receipts constrain bad input and failures. Exchange loses editable structure but reports that loss.

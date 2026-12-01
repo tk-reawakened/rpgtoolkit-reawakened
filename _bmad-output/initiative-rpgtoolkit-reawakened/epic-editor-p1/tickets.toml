@@ -79,15 +79,15 @@ references = ["Detailed scope and verification: https://github.com/tk-reawakened
 id = 32
 tracker_id = "#3858"
 type = "story"
-title = "Provide safe create-only publication for browser native artwork PNGs"
-description = "Let the browser editor publish a complete native artwork PNG without replacing an existing file in the project, preserving saved-revision recovery and publishing the artwork source last."
-verify = "On the supported host, save and reopen artwork with a new payload, and have a separate writer create the destination after preflight; an identical PNG can be reused only after verification, while different bytes stay untouched and the old manifest and local edit survive."
+title = "Provide safe create-only publication for native artwork PNGs"
+description = "Use the desktop project's filesystem to publish a complete native artwork PNG without replacing an existing file, preserving saved-revision recovery and publishing the artwork source last."
+verify = "In the standalone desktop editor, save and reopen artwork with a new payload, and have a separate writer create the destination after preflight; an identical PNG can be reused only after verification, while different bytes stay untouched and the old manifest and local edit survive."
 covers = ["CAP-16"]
-after = [22]
+after = [22, "15.3"]
 hitl = false
 risk = "high"
 references = ["Native artwork save and recovery: docs/spec/formats/native-artwork-source.md#save-failure-recovery-and-generated-freshness", "Existing loss-prevention contract: docs/adr/0022-shared-editor-authoring-contracts.md#d12--history-and-checkpoint-groups"]
-notes = ["Open question: which supported host operation can publish into the actual project without replacement? Verify browser API semantics before choosing an adapter; getFileHandle(create: true) is not exclusive creation.", "Keep ordinary browser folder writes fail-closed if no supported no-replace operation exists; changes to project storage or host scope require owner approval. VS Code native pixel writes (#3742) and effect UI (#1728) stay out of this ticket.", "Independent review must check the no-replace guarantee, not just test a fake filesystem."]
+notes = ["Decision (owner, 2026-12-01): deliver in-place pixel Save on desktop first; ordinary browser folder writes keep refusing new PNG publication. This does not authorize VS Code native pixel writes (#3742).", "Independent review must check the no-replace guarantee on the real host, not just a fake filesystem."]
 
 [[entry]]
 id = 3

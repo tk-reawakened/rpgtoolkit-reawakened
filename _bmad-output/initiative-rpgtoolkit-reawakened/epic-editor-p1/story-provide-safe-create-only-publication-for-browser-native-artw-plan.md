@@ -1,5 +1,5 @@
 ---
-title: 'Provide safe create-only publication for browser native artwork PNGs'
+title: 'Provide safe create-only publication for native artwork PNGs'
 type: feature
 ticket: 32
 created: '2026-12-01'
@@ -16,7 +16,7 @@ context: ['{project-root}/docs/guardrails.md', '{project-root}/docs/spec/formats
 
 **Problem:** Saving a new native artwork PNG to a browser-selected folder cannot safely use ordinary browser writes. A second application can claim the digest path between the check and the write, and the browser can then replace its file.
 
-**Approach:** Use a storage provider with a real no-replace operation. Keep the existing artwork source format and require saved-revision recovery before writes, payloads before the manifest, and a dirty document on failure.
+**Approach:** Deliver in-place Save on the standalone Electron editor first (owner choice, 2026-12-01). Use the desktop project filesystem from 15.3, with a real no-replace operation. Keep the existing artwork source format and require saved-revision recovery before writes, payloads before the manifest, and a dirty document on failure.
 
 ## Boundaries & Constraints
 
@@ -34,10 +34,6 @@ context: ['{project-root}/docs/guardrails.md', '{project-root}/docs/spec/formats
 | Recovery or exclusive publication unavailable | Refuse the save and retain the dirty edit. |
 
 </frozen-after-approval>
-
-## Open Questions
-
-1. Which storage experience is in scope? **Desktop editor first** uses the approved Electron shell and saves to the actual folder, but depends on the Epic 15 provider (#1760) and leaves browser-folder support open. **Browser-managed copy and explicit export** preserves the no-install browser experience and avoids writing into the opened folder; it needs a product decision on storage, recovery and export. **Keep in-place browser Save mandatory** retains the contract and waits for a supported browser primitive; do not substitute an installed service without a separate decision.
 
 ## Code Map
 
