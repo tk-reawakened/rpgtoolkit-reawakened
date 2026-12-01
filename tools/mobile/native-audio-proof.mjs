@@ -651,6 +651,7 @@ export async function installMobileWasmProvenance(page, {
           workletLoads: window.__tkrMobileAudioWorkletLoads.map(({ contextId, url, error }) => ({ contextId, url, error })),
           workletAudioQuanta,
           workletAudioQuantumOverwrites,
+          workletAudioCaptureWindows,
         };
       }, {
         expectedBankSha256,
@@ -759,7 +760,7 @@ export async function installMobileWasmProvenance(page, {
         workletRuntimeUses,
         workletOutputQuanta: observed.workletAudioQuanta.filter((quantum) => quantum.nodeIdentity === selectedNodeIdentity),
         workletOutputQuantumOverwrites: observed.workletAudioQuantumOverwrites,
-        workletOutputCaptureWindows: workletAudioCaptureWindows,
+        workletOutputCaptureWindows: observed.workletAudioCaptureWindows,
         audioEvents: { plays, controls },
         cuePlayback: cue,
       };
