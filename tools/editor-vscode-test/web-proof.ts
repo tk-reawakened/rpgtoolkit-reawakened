@@ -3157,6 +3157,28 @@ export async function runVscodeBoardObjectsProof(page: Page, expect: Expect, wor
   };
   await runBoardObjectsProof({
     page, read: readBacking, openBoard: open,
+    setGuidePreferences: async (values) => {
+      await focusWorkbench(page);
+      await runCommand(page, expect, "Preferences: Open User Settings (JSON)");
+      const dialog = page.getByRole("dialog", { name: /\(Settings\).*settings\.json/ });
+      const settings = page.getByRole("tab", { selected: true }).filter({ hasText: /^settings\.json$/ }).or(dialog);
+      await expect(settings).toBeVisible();
+      const editor = page.locator(".monaco-editor:visible").last();
+      // The proof has an isolated profile. Insert after the first brace without replacing other settings.
+      await expect(editor.locator(".view-line").first()).toHaveText(/^\{\s*\}?$/);
+      await editor.locator(".view-line").first().click();
+      await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home");
+      await page.keyboard.press("ArrowRight");
+      const pairs = Object.entries(values).map(([key, value]) => `  "rpgToolkit.${key}": ${JSON.stringify(value)},`).join("\n");
+      await page.keyboard.insertText(`\n${pairs}\n`);
+      await page.keyboard.press("ControlOrMeta+s");
+      await expect(settings).not.toHaveClass(/dirty/);
+      if (await dialog.isVisible()) {
+        await dialog.getByRole("button", { name: /^Close Modal Editor/ }).click();
+        await expect(dialog).toBeHidden();
+      }
+      await page.getByRole("tab", { name: /^objects-proof\.brd(?:,|$)/ }).click();
+    },
     chooseAsset: async (reference) => {
       const picker = page.locator(".quick-input-widget");
       await expect(picker).toBeVisible();

@@ -1,5 +1,5 @@
 import type { ApplyResult } from "./binary-document.ts";
-import type { PreferencesSnapshot } from "./preferences.ts";
+import type { EditorPreferences } from "./preferences.ts";
 import type { BoardCommand, BoardDocumentFields, BoardPrecondition, SetBoardFieldsCommand, TileGesture } from "./board-document.ts";
 import { boardTileAt } from "./board-document.ts";
 import {
@@ -72,30 +72,6 @@ export interface Modifiers {
 export type Brush =
   | { readonly kind: "tile"; readonly tile: string; readonly label: string }
   | { readonly kind: "stamp"; readonly stamp: Stamp };
-
-export interface EditorPreferences {
-  /** After a flood fill, switch back to Draw (`board.revertToDrawAfterFlood`). */
-  readonly revertToDrawAfterFlood: boolean;
-  readonly recursiveFlood: boolean;
-  /** Show the player-start cross on the initial board only, or on every board. */
-  readonly startLocationDisplay: "initial" | "every";
-}
-
-export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = { revertToDrawAfterFlood: true, recursiveFlood: false, startLocationDisplay: "initial" };
-
-/** The board-editor preferences in force in a preferences snapshot (T-33); a value the catalogue does not have is the default. */
-export function editorPreferencesFrom(snapshot: PreferencesSnapshot): EditorPreferences {
-  const value = (id: string, fallback: boolean): boolean => {
-    const effective = snapshot.rows.find((row) => row.entry.id === id)?.effective;
-    return typeof effective === "boolean" ? effective : fallback;
-  };
-  const display = snapshot.rows.find((row) => row.entry.id === "board.startLocationDisplay")?.effective;
-  return {
-    revertToDrawAfterFlood: value("board.revertToDrawAfterFlood", DEFAULT_EDITOR_PREFERENCES.revertToDrawAfterFlood),
-    recursiveFlood: value("board.recursiveFlood", DEFAULT_EDITOR_PREFERENCES.recursiveFlood),
-    startLocationDisplay: display === "every" ? "every" : "initial",
-  };
-}
 
 export interface BoardEditorOptions {
   /** The board as it is now. */

@@ -138,6 +138,8 @@ The browser workbench exposes board-surface actions and command-palette entries 
 
 **T-34 Vector display.** Each vector type has its own colour: solid white, under green, stairs blue, program yellow, waypoint pink. The selected object is highlighted (thick outline or bounding box). Each type can be shown or hidden.
 
+**Board guide preferences (Reawakened).** Show vector point numbers labels visible vector vertices in stored order, starting at 1 to match the inspector. The vector colour applies to untyped vectors; solid, under, stairs, waypoint and retained deprecated vectors keep their distinct colours. The program colour applies to trigger outlines. The item colour applies to the outlines of placed items (called sprites in the board file), with or without artwork. The player start marker colour applies to the cross marking where the initial character starts; it does not colour placed items or the character art. Selection, focus, and missing-art cues remain distinct. These preferences update the legacy board editor's guides only; they do not edit the board, change undo, or alter game rendering.
+
 **T-35 Sprite/image placeholders.** Objects with no graphic draw as 32×32 placeholder squares. Items with graphics show their south-facing rest frame.
 
 ### Import a legacy board as a native scene (story 12.16)

@@ -481,7 +481,7 @@
           "default": true
         },
         "rpgToolkit.board.showVectorPointIndices": {
-          "description": "Show vector point numbers. Draw each point's number beside the points of a vector shape.",
+          "description": "Show vector point numbers. Number the visible points of a vector shape in the same order as the inspector.",
           "scope": "window",
           "type": "boolean",
           "default": false
@@ -559,7 +559,7 @@
           ]
         },
         "rpgToolkit.board.objectColor.program": {
-          "description": "Program marker colour. The colour of program markers on a board.",
+          "description": "Program marker colour. The colour of trigger outlines on a board.",
           "scope": "window",
           "type": "string",
           "default": "#ffff00",
@@ -567,7 +567,7 @@
           "patternErrorMessage": "Enter a colour as # and six hexadecimal digits."
         },
         "rpgToolkit.board.objectColor.item": {
-          "description": "Item marker colour. The colour of item markers on a board.",
+          "description": "Item marker colour. The colour of placed item outlines on a board.",
           "scope": "window",
           "type": "string",
           "default": "#00ffff",
@@ -575,7 +575,7 @@
           "patternErrorMessage": "Enter a colour as # and six hexadecimal digits."
         },
         "rpgToolkit.board.objectColor.sprite": {
-          "description": "Character marker colour. The colour of character markers on a board.",
+          "description": "Player start marker colour. The colour of the cross where the initial character starts.",
           "scope": "window",
           "type": "string",
           "default": "#ff00ff",
@@ -583,7 +583,7 @@
           "patternErrorMessage": "Enter a colour as # and six hexadecimal digits."
         },
         "rpgToolkit.board.objectColor.vector": {
-          "description": "Vector colour. The colour of vector shapes on a board.",
+          "description": "Untyped vector colour. The colour of vectors with no type. Typed vectors keep their own colours.",
           "scope": "window",
           "type": "string",
           "default": "#ff0000",

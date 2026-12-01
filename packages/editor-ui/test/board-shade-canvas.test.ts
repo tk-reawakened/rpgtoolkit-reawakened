@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { buildNewBoard, createBoardDocument, createBoardEditor, createDocumentIdentity, newLight, shadeAt, zoomOf, type BoardCommand, type BoardDocument } from "@tk-reawakened/editor-model";
+import { buildNewBoard, createBoardDocument, createBoardEditor, createDocumentIdentity, DEFAULT_EDITOR_PREFERENCES, newLight, shadeAt, zoomOf, type BoardCommand, type BoardDocument } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 
 // Pointer gestures of the Shading and Lighting canvas modes: one gesture is one command and one undo step.
@@ -34,14 +34,14 @@ async function setup(initial: Partial<ShadeUi> & Pick<ShadeUi, "mode">) {
   const opened = createBoardDocument(host.fs, createDocumentIdentity("memory-project", "Boards/shade.brd"), built.bytes);
   if (!opened.ok) throw new Error(JSON.stringify(opened.error));
   const doc: BoardDocument = opened.document;
-  const editor = createBoardEditor({ board: () => doc.getSnapshot(), apply: (command: BoardCommand) => doc.apply(command), brush: () => null, pickTile: () => false, preferences: () => ({}) as never });
+  const editor = createBoardEditor({ board: () => doc.getSnapshot(), apply: (command: BoardCommand) => doc.apply(command), brush: () => null, pickTile: () => false, preferences: () => DEFAULT_EDITOR_PREFERENCES });
   let ui: ShadeUi = { tool: "draw", brush: { r: 64, g: 32, b: 16 }, showShading: true, showLighting: true, ...initial };
   const messages: (string | null)[] = [];
   const root = document.createElement("div");
   document.body.append(root);
   const draw = async (): Promise<void> => {
     await act(() => render(createElement(BoardCanvas, {
-      editor, state: editor.getState(), board: doc.getSnapshot(), picture: null, stamp: null,
+      editor, state: editor.getState(), board: doc.getSnapshot(), picture: null, stamp: null, preferences: DEFAULT_EDITOR_PREFERENCES,
       shade: { ui, onUi: (next) => { ui = next; }, submit: async (command) => (await doc.apply(command)).ok, onMessage: (text) => { messages.push(text); }, disabled: false },
     }), root));
   };

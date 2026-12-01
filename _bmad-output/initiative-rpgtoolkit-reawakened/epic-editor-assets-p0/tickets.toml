@@ -210,6 +210,19 @@ refine = true
 references = ["Evidence: https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3192"]
 
 [[entry]]
+id = 21
+tracker_id = "#3762"
+type = "bug"
+title = "Apply board overlay preferences in both editors"
+description = "Live vector numbering and guide colours must follow the existing preferences without touching any board data. Share the browser preference model to also fix stale changes (#3771)."
+verify = "Change real user preferences while an authored board is open in both hosts; see the new canvas guides, keep typed and selected cues, and prove no document edit or file write occurred."
+covers = ["CAP-15"]
+after = [10, 11]
+hitl = false
+risk = "low"
+references = ["docs/editor-features.md", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3771"]
+
+[[entry]]
 id = 19
 tracker_id = "#3764"
 type = "story"
