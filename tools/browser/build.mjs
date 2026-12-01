@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
 import { bundleOptions } from "./bundle-options.mjs";
 import { copyEditorStatics, editorBundles, editorWebDist, runnerBundles, runnerEntries } from "./bundles.mjs";
 import { writeClosingManifest } from "../closing/manifest.mjs";
@@ -32,9 +33,6 @@ copyEditorStatics(root);
 for (const bundle of editorBundles(root)) {
   await build(bundle.options);
   console.log(`built ${bundle.label}`);
-}
-if (readFileSync(join(editorWebDist, "audio-worklet.js"), "utf8").includes("AGFzbQ")) {
-  throw new Error("tools/browser/editor-web/dist/audio-worklet.js contains a WebAssembly module; the browser editor forbids instantiation");
 }
 
 // The editor is a separate installable app. Its worker owns only its exact static shell, not player caches or projects.
@@ -62,14 +60,12 @@ await build({
 });
 console.log("built tools/browser/editor-web/service-worker.js");
 
-// No browser artefact may contain a WebAssembly module: the page's strict `script-src 'self'` forbids instantiation, and
-// the only dependency that ships one (the Vorbis decoder) is aliased to a stub (#1325,
-// `docs/spec/engine/runners.md#csp-and-banks`). A bundle that starts carrying `AGFzbQ` again would violate the policy at
-// runtime, so the build says so here rather than in a browser console.
-for (const entry of entries) {
-  const bundled = readFileSync(hostBuildOutput(root, "browser", entry.out), "utf8");
-  if (bundled.includes("AGFzbQ")) throw new Error(`apps/browser/${entry.out} contains a WebAssembly module; the browser player forbids instantiation`);
-}
+assertOnlyBundledDecoderWasm([
+  ...["player.js", "audio.js", "decode.js", "video.js", "audio-worklet.js", "decode-worker.js"].map((file) =>
+    hostBuildOutput(root, "browser", file),
+  ),
+  join(editorWebDist, "audio-worklet.js"),
+]);
 
 // The browser page owns its bundled-asset manifest. Desktop and mobile emit their own host-specific copies from the same
 // source folders, so building one host can never overwrite another host's index.

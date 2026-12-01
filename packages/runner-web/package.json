@@ -13,6 +13,10 @@
       "types": "./dist/diagnostics-mode.d.ts",
       "default": "./dist/diagnostics-mode.js"
     },
+    "./testing": {
+      "types": "./test/wasm-provenance-runtime.d.ts",
+      "default": "./test/wasm-provenance-runtime.js"
+    },
     "./live-session": {
       "types": "./dist/live-session.d.ts",
       "default": "./dist/live-session.js"

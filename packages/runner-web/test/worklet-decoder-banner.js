@@ -1,8 +1,10 @@
 // Test-only prefix, evaluated in the same AudioWorklet global as the shipped processor.
 const probeInstantiate = WebAssembly.instantiate;
+let probeSource = "";
 let probeRelease;
 let probeReject;
 WebAssembly.instantiate = (...args) => new Promise((resolve, reject) => {
+  probeSource = new Error("decoder instantiation source").stack ?? "";
   probeRelease = () => probeInstantiate(...args).then(resolve, reject);
   probeReject = () => reject(new Error("worklet-decoder-probe-failure"));
 });
@@ -21,7 +23,8 @@ registerProcessor("decoder-probe-control", class extends AudioWorkletProcessor {
         this.port.postMessage({ kind: "released" });
       } else if (data.kind === "finish") {
         probeRelease().then(() => this.port.postMessage({ kind: "decoded" }));
-      } else if (data.kind === "reject") probeReject();
+      } else if (data.kind === "source") this.port.postMessage({ kind: "source", stack: probeSource });
+      else if (data.kind === "reject") probeReject();
     };
   }
   process() { return true; }

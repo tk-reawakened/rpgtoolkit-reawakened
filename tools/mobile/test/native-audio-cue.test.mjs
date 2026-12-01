@@ -1,0 +1,252 @@
+import { deepEqual, match, throws } from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { test } from "node:test";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, isRawWasmControlResponse, isRawWasmResponse, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture } from "../native-audio-proof.mjs";
+import { mobileWorkletProofPrefix } from "../worklet-proof-observer.mjs";
+
+const BANK = "a".repeat(64);
+const MIDI = "b".repeat(64);
+const ASSET = "media/test.mid";
+const expected = { expectedBankSha256: BANK, expectedMidiSha256: MIDI, expectedMidiAsset: ASSET };
+
+const records = ({ bankSha = BANK, bankBytesSha256 = bankSha, midiSha256 = MIDI, readyAfterLoad = true, processorId = 1, applied = true, includeAcknowledgement = true } = {}) => {
+  const playOrder = readyAfterLoad ? 5 : 2.5;
+  const events = [
+    { processorId, seq: 1, direction: "out", kind: "setBank", bankSha, bankBytesSha256, bankId: "fixture", atEpochMs: 10 },
+    { processorId, seq: 2, direction: "in", kind: "bank.accepted", requestOrder: 1, bankId: "fixture", applied, atEpochMs: 15 },
+    { processorId, seq: 3, direction: "out", kind: "load", asset: ASSET, midiSha256, voice: 1, track: "music", atEpochMs: 20 },
+    { processorId, seq: 4, direction: "in", kind: "ready", voice: 1, activeBankOrder: 1, atEpochMs: 30 },
+    { processorId, seq: playOrder, direction: "out", kind: "play", voice: 1, cue: 3, loop: true, activeBankOrder: 1, atEpochMs: 40 },
+  ];
+  if (includeAcknowledgement) events.push({ processorId, seq: 6, direction: "in", kind: "play.acknowledged", requestOrder: playOrder, voice: 1, activeBankOrder: 1, atEpochMs: 45 });
+  return events;
+};
+
+test("selects the exact fixture cue under the expected SF3 bank", () => {
+  deepEqual(selectExactCue(records(), expected), {
+    processorId: 1,
+    midiAsset: ASSET,
+    midiSha256: MIDI,
+    voice: 1,
+    track: "music",
+    loop: true,
+    bankId: "fixture",
+    bankSha256: BANK,
+    bankBytesSha256: BANK,
+    bankRequestOrder: 1,
+    bankAcceptedOrder: 2,
+    midiLoadOrder: 3,
+    workletReadyOrder: 4,
+    playOrder: 5,
+    playedAtEpochMs: 40,
+    playAcknowledgementOrder: 6,
+    acknowledgedAtEpochMs: 45,
+  });
+});
+
+test("rejects a cue sent while a different bank is active", () => {
+  throws(() => selectExactCue(records({ bankSha: "c".repeat(64) }), expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("rejects a sender's claimed digest when received bank bytes differ", () => {
+  throws(() => selectExactCue(records({ bankBytesSha256: "c".repeat(64) }), expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("rejects a bank acknowledgement that left the previous bank installed", () => {
+  throws(() => selectExactCue(records({ applied: false }), expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("rejects readiness against a superseding bank and play after a bank swap", () => {
+  const exact = records();
+  const superseding = { ...exact[0], seq: 4.5, bankId: "sf2", bankSha: "c".repeat(64), bankBytesSha256: "c".repeat(64) };
+  throws(() => selectExactCue([...exact, superseding], expected), /did not send the exact fixture MIDI cue/);
+  const wrongReady = exact.map((event) => event.kind === "ready" ? { ...event, activeBankOrder: null } : event);
+  throws(() => selectExactCue(wrongReady, expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("rejects a cue whose MIDI bytes are not the fixture", () => {
+  throws(() => selectExactCue(records({ midiSha256: "d".repeat(64) }), expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("requires the worklet to report the voice ready before the play is released", () => {
+  throws(() => selectExactCue(records({ readyAfterLoad: false }), expected), /did not send the exact fixture MIDI cue/);
+});
+test("requires an observed worklet acknowledgement for the selected cue play", () => {
+  throws(() => selectExactCue(records({ includeAcknowledgement: false }), expected), /did not send the exact fixture MIDI cue/);
+});
+
+
+test("does not borrow another processor's matching load", () => {
+  const mixed = [
+    ...records({ processorId: 1 }).slice(0, 2),
+    ...records({ processorId: 2 }).slice(2),
+  ];
+  throws(() => selectExactCue(mixed, expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("matches the shipped worklet recorded as a root-relative URL", () => {
+  deepEqual(selectShippedWorkletLoads([
+    { url: "/apps/mobile/audio-worklet.js", error: null },
+    { url: "https://localhost/apps/mobile/audio-worklet.js", error: null },
+    { url: "/apps/browser/audio-worklet.js", error: null },
+    { url: "blob:https://localhost/abc", error: "AbortError" },
+    { url: "::not a url::", error: null },
+  ]), [
+    { url: "/apps/mobile/audio-worklet.js", error: null },
+    { url: "https://localhost/apps/mobile/audio-worklet.js", error: null },
+  ]);
+});
+
+const window = (overrides = {}) => ({
+  frames: 48_128,
+  nonzeroSamples: 3_934,
+  peakNormalized: 0.01416015625,
+  rmsNormalized: 0.0020203011024942205,
+  ...overrides,
+});
+
+test("accepts a quiet but non-silent cue against an exactly silent muted window", () => {
+  deepEqual(classifyCueCapture({ positive: window(), muted: window({ nonzeroSamples: 0, peakNormalized: 0, rmsNormalized: 0 }) }), { ok: true });
+});
+
+test("rejects a silent positive window even when the muted window is silent", () => {
+  const verdict = classifyCueCapture({ positive: window({ nonzeroSamples: 0, peakNormalized: 0, rmsNormalized: 0 }), muted: window({ nonzeroSamples: 0, peakNormalized: 0, rmsNormalized: 0 }) });
+  deepEqual(verdict.ok, false);
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /positive window silent/);
+});
+
+test("rejects a positive peak below one 16-bit step", () => {
+  const verdict = classifyCueCapture({ positive: window({ peakNormalized: 1 / 65536 }), muted: window({ nonzeroSamples: 0, peakNormalized: 0, rmsNormalized: 0 }) });
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /below one 16-bit step/);
+});
+
+test("rejects a muted window that still carries audio", () => {
+  const verdict = classifyCueCapture({ positive: window(), muted: window({ nonzeroSamples: 2 }) });
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /muted window not silent/);
+});
+
+test("rejects a window shorter than one second of frames", () => {
+  const verdict = classifyCueCapture({ positive: window({ frames: 12_000 }), muted: window({ nonzeroSamples: 0, peakNormalized: 0, rmsNormalized: 0 }) });
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /positive window too short/);
+});
+
+const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const prefix = mobileWorkletProofPrefix();
+const production = Buffer.from("registerProcessor('tkr-pcm-processor', class extends AudioWorkletProcessor { process(){return true;} });\n");
+const instrumented = Buffer.concat([prefix, production]);
+const manifestFor = () => ({
+  schema: 1,
+  artifact: "instrumented-test-only",
+  member: "assets/public/apps/mobile/audio-worklet.js",
+  prefixBytes: prefix.length,
+  unmodifiedSha256: sha(production),
+  recoveredSha256: sha(production),
+  instrumentedSha256: sha(instrumented),
+});
+
+test("accepts a proof-only prefix that strips back to the production worklet", () => {
+  const verdict = verifyInstrumentedWorklet(instrumented, manifestFor());
+  deepEqual(verdict.ok, true);
+  deepEqual(verdict.recoveredSha256, sha(production));
+});
+
+test("rejects packaged bytes that are not the recorded instrumented artifact", () => {
+  const verdict = verifyInstrumentedWorklet(Buffer.concat([prefix, production, Buffer.from("//x")]), manifestFor());
+  deepEqual(verdict.ok, false);
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /not the recorded instrumented artifact/);
+});
+
+test("rejects a prefix that does not strip back to the exact production worklet", () => {
+  const manifest = { ...manifestFor(), unmodifiedSha256: sha(Buffer.from("other")) };
+  const verdict = verifyInstrumentedWorklet(instrumented, manifest);
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /did not recover the production worklet/);
+});
+
+test("rejects an unusable prefix length", () => {
+  const verdict = verifyInstrumentedWorklet(instrumented, { ...manifestFor(), prefixBytes: instrumented.length });
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /prefix is unusable/);
+});
+
+test("rejects a forged observer prefix even when the supplied digests match", () => {
+  const changed = Buffer.from(instrumented);
+  changed[0] ^= 1;
+  const verdict = verifyInstrumentedWorklet(changed, { ...manifestFor(), instrumentedSha256: sha(changed) });
+  match(verdict.reason, /does not start with the checked-in provenance probe/);
+});
+
+test("requires the pinned worklet decoder and refuses unidentifiable or foreign Wasm", () => {
+  const approved = readFileSync(new URL("../../../packages/runner-web/test/approved-decoder-wasm.sha256", import.meta.url), "utf8").trim();
+  const use = { source: "https://localhost/apps/mobile/audio-worklet.js", sha256: approved, unknownBytes: false };
+  deepEqual(assertMobileWorkletDecoderUses([use]), [use]);
+  throws(() => assertMobileWorkletDecoderUses([{ ...use, unknownBytes: true, sha256: null }]), /does not match the approved decoder/);
+  throws(() => assertMobileWorkletDecoderUses([{ ...use, sha256: "f".repeat(64) }]), /does not match the approved decoder/);
+  throws(() => assertMobileWorkletDecoderUses([{ ...use, negativeControl: true }]), /did not instantiate Wasm/);
+});
+test("routes unknown page and worklet controls through their runtime validators", () => {
+  const pageUnknown = { source: "https://localhost/apps/browser/decode-worker.js", sha256: null, unknownBytes: true, negativeControl: true };
+  const workletUnknown = { source: "https://localhost/apps/mobile/audio-worklet.js", sha256: null, unknownBytes: true, negativeControl: true };
+  const pageResult = requireUnknownWasmControlRejected("page", [pageUnknown], assertMobilePageDecoderUses);
+  const workletResult = requireUnknownWasmControlRejected("worklet", [workletUnknown], assertMobileWorkletDecoderUses);
+  deepEqual(pageResult[0].rejected, true);
+  match(pageResult[0].rejection, /mobile page Wasm provenance does not match the approved decoder/);
+  deepEqual(workletResult[0].rejected, true);
+  match(workletResult[0].rejection, /mobile AudioWorklet Wasm provenance does not match the approved decoder/);
+  throws(() => requireUnknownWasmControlRejected("page", [{ ...pageUnknown, unknownBytes: false }], assertMobilePageDecoderUses),
+    /was not observed exactly once/);
+});
+
+test("exempts only the exact raw-Wasm control URL including its query", () => {
+  const controlUrl = "https://localhost/__tkr_mobile_raw_wasm_control__?run=proof";
+  deepEqual(isRawWasmControlResponse(controlUrl, controlUrl), true);
+  deepEqual(isRawWasmControlResponse("https://localhost/__tkr_mobile_raw_wasm_control__?run=other", controlUrl), false);
+});
+
+test("detects raw Wasm responses by magic or MIME without treating bundled JS as a download", () => {
+  deepEqual(isRawWasmResponse("application/octet-stream", Uint8Array.of(0, 0x61, 0x73, 0x6d, 1)), true);
+  deepEqual(isRawWasmResponse("Application/Wasm; charset=binary", new Uint8Array()), true);
+  deepEqual(isRawWasmResponse("text/javascript", Buffer.from("const bundled = 'AGFzbQ';")), false);
+});
+test("verifies the actual APK public package path and rejects mismatched packaged metadata", () => {
+  const root = mkdtempSync(join(tmpdir(), "mobile-apk-fixture-"));
+  const packageFile = "demo.tpk";
+  const packageBytes = Buffer.from("fixture package bytes");
+  const fixture = {
+    package: {
+      file: packageFile,
+      sha256: sha(packageBytes),
+      gameId: "fixture-game",
+    },
+  };
+  const writeApk = (apkPath, gameId) => {
+    const memberDirectory = join(root, "assets", "public", "public");
+    mkdirSync(memberDirectory, { recursive: true });
+    writeFileSync(join(memberDirectory, packageFile), packageBytes);
+    writeFileSync(join(memberDirectory, `${packageFile}.json`), JSON.stringify({
+      file: packageFile,
+      sha256: sha(packageBytes),
+      size: packageBytes.length,
+      gameId,
+    }));
+    execFileSync("zip", ["-qr", apkPath, "assets"], { cwd: root });
+  };
+  try {
+    const validApk = join(root, "valid.apk");
+    writeApk(validApk, "fixture-game");
+    deepEqual(verifyMobileApkFixture(validApk, fixture), {
+      packageMember: "assets/public/public/demo.tpk",
+      descriptorMember: "assets/public/public/demo.tpk.json",
+      packageSha256: sha(packageBytes),
+      packageSize: packageBytes.length,
+      gameId: "fixture-game",
+    });
+    const mismatchedApk = join(root, "mismatched.apk");
+    writeApk(mismatchedApk, "other-game");
+    throws(() => verifyMobileApkFixture(mismatchedApk, fixture), /does not match independent metadata/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
