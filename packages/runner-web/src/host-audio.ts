@@ -127,15 +127,19 @@ export function prepareHostDecodedAudio(decoded: DecodedAudio, playback: AudioPl
   let endFrame = decoded.length;
   if (mp3Audio !== null) {
     const mp3OutputFrame = (sourceFrame: number): number => Math.round(sourceFrame * outputRateHz / sourceRate);
-    const fullLengthDelta = Math.abs(decoded.length - mp3OutputFrame(encodedFrames));
-    const reducedLengthDelta = Math.abs(decoded.length - mp3OutputFrame(encodedFrames - MP3_DECODER_DELAY_SAMPLES));
+    const probeOneFrame = mp3Audio.frameCount === 1;
+    const suppliedFrames = probeOneFrame ? encodedFrames * 2 : encodedFrames;
+    const fullLengthDelta = Math.abs(decoded.length - mp3OutputFrame(suppliedFrames));
+    const reducedLengthDelta = Math.abs(decoded.length - mp3OutputFrame(suppliedFrames - MP3_DECODER_DELAY_SAMPLES));
     if (!Number.isSafeInteger(decoded.length) || Math.min(fullLengthDelta, reducedLengthDelta) > 1) {
-      throw new HostAudioDecodeError("format.unsupported", `host decoder returned ${decoded.length} frames for ${encodedFrames} MPEG audio samples at ${sourceRate} Hz`);
+      throw new HostAudioDecodeError("format.unsupported", `host decoder returned ${decoded.length} frames for ${suppliedFrames} MPEG samples at ${sourceRate} Hz`);
     }
+    const removedDecoderDelay = reducedLengthDelta < fullLengthDelta ? MP3_DECODER_DELAY_SAMPLES : 0;
     if (mp3Audio.hasEncoderTrim) {
-      const removedDecoderDelay = reducedLengthDelta < fullLengthDelta ? MP3_DECODER_DELAY_SAMPLES : 0;
       leadingFrame = mp3OutputFrame(leadingDelayFrames + MP3_DECODER_DELAY_SAMPLES - removedDecoderDelay);
-      const trailingTrim = Math.max(0, trailingPaddingFrames - MP3_DECODER_DELAY_SAMPLES);
+    }
+    if (mp3Audio.hasEncoderTrim || probeOneFrame) {
+      const trailingTrim = mp3Audio.hasEncoderTrim ? Math.max(0, trailingPaddingFrames - MP3_DECODER_DELAY_SAMPLES) : 0;
       endFrame = Math.min(decoded.length, mp3OutputFrame(encodedFrames - removedDecoderDelay - trailingTrim));
     }
   } else if (lengthTicks !== null) {
@@ -181,7 +185,16 @@ export async function decodeHostAudio(context: BaseAudioContext, bytes: Uint8Arr
   try {
     const span = info.mp3Audio;
     const audioBytes = span === null ? bytes : bytes.subarray(span.startByte, span.endByte);
-    const audio = await context.decodeAudioData(new Uint8Array(audioBytes).buffer);
+    let input: Uint8Array<ArrayBuffer>;
+    if (span?.frameCount === 1) {
+      // Some demuxers require two consecutive MPEG headers. The copy is never played.
+      input = new Uint8Array(audioBytes.length * 2);
+      input.set(audioBytes);
+      input.set(audioBytes, audioBytes.length);
+    } else {
+      input = new Uint8Array(audioBytes);
+    }
+    const audio = await context.decodeAudioData(input.buffer);
     return prepareHostDecodedAudio(audio, info, context.sampleRate);
   } catch (error) {
     if (error instanceof HostAudioDecodeError) throw error;

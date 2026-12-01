@@ -265,7 +265,7 @@ test("MP3 host decode receives only MPEG audio frames after a recognized metadat
     const playback = decodeAudioPlaybackInfo(bytes);
     if (playback === null || !playback.ok) throw new Error("expected MP3 metadata");
     equal(playback.value.encodedFrames, 11_520);
-    deepEqual(playback.value.mp3Audio, { startByte: 586, endByte: bytes.length - 128, hasEncoderTrim: frames !== vbri });
+    deepEqual(playback.value.mp3Audio, { startByte: 586, endByte: bytes.length - 128, frameCount: 10, hasEncoderTrim: frames !== vbri });
     let calls = 0;
     const context = {
       sampleRate: 32_000,
@@ -361,4 +361,37 @@ test("MP3 trim rounds a fractional source boundary to the nearest mixer frame", 
   right[2_144] = -0.25;
   const prepared = prepareHostDecodedAudio(decoded([left, right], 48_000), playback.value, 48_000);
   deepEqual([...prepared.prepared.samples.subarray(0, 2)], [0.25, -0.25]);
+});
+
+test("a normalized single untagged MPEG frame uses a probe copy but does not play its samples", async () => {
+  const bytes = mp3Frames(2);
+  bytes.set([0x49, 0x6e, 0x66, 0x6f], 36);
+  bytes[576 + 100] = 0x43;
+  const authored = bytes.subarray(576);
+  const context = {
+    sampleRate: 32_000,
+    decodeAudioData(input: ArrayBuffer) {
+      const received = new Uint8Array(input);
+      equal(received.length, authored.length * 2);
+      deepEqual(received.subarray(0, authored.length), authored);
+      deepEqual(received.subarray(authored.length), authored);
+      // The host already removed 529 decoder-delay samples, leaving 623 original samples and the probe.
+      const left = new Float32Array(2 * 1_152 - 529);
+      const right = new Float32Array(left.length);
+      left[0] = 0.25;
+      right[0] = -0.25;
+      left[622] = 0.5;
+      right[622] = -0.5;
+      left.fill(-0.75, 623);
+      right.fill(0.75, 623);
+      return Promise.resolve(decoded([left, right], 32_000));
+    },
+  } as BaseAudioContext;
+  const result = await decodeHostAudio(context, bytes, "media/single.mp3" as AssetKey);
+  if (result === null) throw new Error("expected normalized MP3 playback");
+  equal(result.lengthTicks, 2);
+  const { samples } = result.prepared;
+  deepEqual([...samples.subarray(0, 2)], [0.25, -0.25]);
+  deepEqual([...samples.subarray(622 * 2, 623 * 2)], [0.5, -0.5]);
+  ok(samples.subarray(623 * 2).every((sample) => sample === 0));
 });

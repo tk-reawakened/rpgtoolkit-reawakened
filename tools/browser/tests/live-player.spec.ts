@@ -1570,7 +1570,7 @@ test("make-package live player renders named host music with exact trim, tick le
   }
 });
 
-test("native-rate Chromium MP3 playback is independent of Xing counts", async ({ page }) => {
+test("native-rate Chromium MP3 preserves samples across Xing counts and a one-frame stream", async ({ page }) => {
   const original = readFileSync(resolve(root, "tools/browser/fixtures/host-audio/host-mp3.mp3"));
   const metadata = decodeAudioPlaybackInfo(original);
   if (metadata === null || !metadata.ok || metadata.value.mp3Audio === null) throw new Error("fixture has no MP3 information frame");
@@ -1591,14 +1591,40 @@ test("native-rate Chromium MP3 playback is independent of Xing counts", async ({
   }
 
   const sampleRate = 48_000;
-  const [left, right] = await page.evaluate(async ({ bytes, rate }) => {
+  const decodeReference = async (source: Uint8Array) => page.evaluate(async ({ bytes, rate }) => {
     const context = new OfflineAudioContext(2, 1, rate);
     const result = await context.decodeAudioData(Uint8Array.from(bytes).buffer);
     return Array.from({ length: result.numberOfChannels }, (_, channel) => Array.from(result.getChannelData(channel)));
-  }, { bytes: [...original], rate: sampleRate });
+  }, { bytes: [...source], rate: sampleRate });
+  const [left, right] = await decodeReference(original);
   if (left === undefined || right === undefined) throw new Error("fixture did not decode as stereo");
   expect(left.length).toBe(24_000);
   const expected = left.flatMap((sample, frame) => [sample, right[frame]!]);
+  const cases = variants.map((variant) => ({ variant, expected, lengthTicks: 30, audibleFrames: 24_000 }));
+
+  // Two independently authored 48 kHz stereo MPEG-1 frames (FFmpeg/libmp3lame, 64 kbit/s, no bit reservoir).
+  // The oracle uses the distinct next frame, not a copy of the frame under test.
+  const pair = Buffer.from(
+    "//tUBAADARoJSsMb8Qok4OhQY/0TRGgpNIz3RjCYA2T0n2hOAAaAAJt2Fhy/gBKbsGWopvnMZfbHACoDBwEKnTc4Am5ivgJSKQAgZR4eYCiApGDJOKh2UYGwYEkAKiwdjIChUEDASXwg740DBEAAJ3vIu6j9s0X8a0Jrf2Jt2VxykZjwSAFYzkw9S9q0wb2AAEB4CANhABpCTAikMYEyfRt0gHIQufH4kQR0o7L/R//p/2///SmIKaimhcYAAAAA"
+    + "//tUBAADAPAK0iMcYYwhINk2M9oThIwrNIz3JjCtg6Ox7eDOTQAToGq7sLnZQj20gQtMRTkzUCAGloKS0enzvwtVSAABALlolAAo9GBIrYbUoCSNLnSWVEENGN///////9P0ggAAsXCnchd7OEVzECPF82+Qg6EHc91AEKoM11/n9jWNNLbWsAAAKigViEahlylMTABAQMFq0g8RQRgcBK30dcIRSZH/ItT6//+/+vX//9SYgpqKaFxgAAAAAAAA",
+    "base64",
+  );
+  const frameBytes = 192;
+  expect(pair.length).toBe(frameBytes * 2);
+  const single = Buffer.alloc(frameBytes * 2);
+  pair.copy(single, 0, 0, 4);
+  single.write("Info", 36);
+  single.write("LAME3.100", 44);
+  single.writeUIntBE(112 << 12, 65, 3); // Encoder delay 112, padding zero.
+  pair.copy(single, frameBytes, 0, frameBytes);
+  const [singleLeft, singleRight] = await decodeReference(pair);
+  if (singleLeft === undefined || singleRight === undefined) throw new Error("one-frame reference did not decode as stereo");
+  expect(singleLeft.length).toBe(2_304);
+  const expectedSingle = singleLeft.slice(641, 1_152).flatMap((sample, frame) => [sample, singleRight[641 + frame]!]);
+  expect(expectedSingle[0]).not.toBe(0);
+  expect(expectedSingle.at(-1)).not.toBe(0);
+  expectedSingle.push(...new Array<number>((800 - 511) * 2).fill(0));
+  cases.push({ variant: { name: "single-mpeg-frame", bytes: single }, expected: expectedSingle, lengthTicks: 1, audibleFrames: 511 });
   await page.addInitScript((rate) => {
     const NativeAudioContext = window.AudioContext;
     window.AudioContext = class extends NativeAudioContext {
@@ -1611,7 +1637,7 @@ test("native-rate Chromium MP3 playback is independent of Xing counts", async ({
   const asset = "media/host-mp3.mp3";
   try {
     await installHostAudioProbe(page, tapAsset);
-    for (const variant of variants) {
+    for (const { variant, expected: reference, lengthTicks, audibleFrames } of cases) {
       const fixture = makeHostAudioPackage("host-mp3.mp3", variant);
       try {
         await servePackage(page, fixture);
@@ -1622,10 +1648,11 @@ test("native-rate Chromium MP3 playback is independent of Xing counts", async ({
         if (prepared === undefined) throw new Error(`no prepared MP3 for ${variant.name}`);
         expect(prepared.outputRateHz, variant.name).toBe(sampleRate);
         expect(prepared.channels, variant.name).toBe(2);
-        expect(prepared.lengthTicks, variant.name).toBe(30);
-        expect(prepared.samples.slice(0, 2), variant.name).toEqual(expected.slice(0, 2));
-        expect(prepared.samples.slice(-2), variant.name).toEqual(expected.slice(-2));
-        expect(maximumPcmError(prepared.samples, expected), variant.name).toBe(0);
+        expect(prepared.lengthTicks, variant.name).toBe(lengthTicks);
+        const last = audibleFrames * 2;
+        expect(prepared.samples.slice(0, 2), variant.name).toEqual(reference.slice(0, 2));
+        expect(prepared.samples.slice(last - 2, last), variant.name).toEqual(reference.slice(last - 2, last));
+        expect(maximumPcmError(prepared.samples, reference), variant.name).toBe(0);
       } finally {
         fixture.cleanup();
       }

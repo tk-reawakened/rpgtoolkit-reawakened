@@ -44,6 +44,7 @@ export type Mp3PlaybackInfo = {
   readonly mp3Audio: {
     readonly startByte: number;
     readonly endByte: number;
+    readonly frameCount: number;
     readonly hasEncoderTrim: boolean;
   } | null;
 };
@@ -127,7 +128,7 @@ export function decodeMp3PlaybackInfo(bytes: Uint8Array): Result<Mp3PlaybackInfo
       encodedFrames: audioFrames * first.samples,
       leadingDelayFrames: trimDelay,
       trailingPaddingFrames: trimPadding,
-      mp3Audio: xingFrame || vbriFrame ? { startByte: start + first.bytes, endByte: end, hasEncoderTrim } : null,
+      mp3Audio: xingFrame || vbriFrame ? { startByte: start + first.bytes, endByte: end, frameCount: audioFrames, hasEncoderTrim } : null,
     },
     warnings: [],
   };
