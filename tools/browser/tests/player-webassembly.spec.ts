@@ -901,6 +901,103 @@ test("the production player clears a visible audio failure when a valid SF2 sess
   expect(recovered.reportHidden, "the replacement session does not retain the prior session's visible failure").toBe(true);
   expect(recovered.reportText, "the replacement session clears the stale audio error text").not.toMatch(/audio:.*decoder/i);
 });
+test("the browser in-document QuitGame restart clears only the prior session audio warning", async ({ page }) => {
+  test.setTimeout(120_000);
+  const fixture = audioFixture("sf2", true);
+  servePackage(fixture);
+  const context = page.context();
+
+  const exerciseRestart = async (target: Page, saveError: boolean): Promise<void> => {
+    if (saveError) {
+      await target.addInitScript(() => {
+        Object.defineProperty(indexedDB, "open", {
+          configurable: true,
+          value: () => { throw new Error("test IndexedDB unavailable"); },
+        });
+      });
+    }
+    await target.goto(`/packages/runner-web/app/index.html?package=fixtures/packages/${fixture.name}`);
+    await target.waitForFunction(() => window.__session !== undefined && (window.__live?.tick ?? 0) >= 30, undefined, { timeout: 60_000 });
+    const report = target.locator("#report");
+    if (saveError) await expect(report).toContainText(/saves unavailable/i);
+    await target.evaluate(() => {
+      const session = window.__session;
+      if (session === undefined) throw new Error("the in-document restart has a live session");
+      session.audioError = () => "test-only prior-session audio warning";
+      const host = window as Window & {
+        __beforeRestartSession?: object;
+        __restartReportTransitions?: {
+          readonly text: string;
+          readonly audioError: string | null;
+          readonly reportError: string | null;
+        }[];
+      };
+      host.__beforeRestartSession = session;
+      host.__restartReportTransitions = [];
+      const output = document.querySelector<HTMLElement>("#report");
+      if (output === null) throw new Error("the browser report is present");
+      new MutationObserver(() => host.__restartReportTransitions?.push({
+        text: output.textContent ?? "",
+        audioError: output.dataset["audioErrorText"] ?? null,
+        reportError: output.dataset["reportErrorText"] ?? null,
+      })).observe(output, { attributes: true, childList: true, characterData: true, subtree: true });
+    });
+    await expect(report).toBeVisible();
+    await expect(report).toContainText("test-only prior-session audio warning");
+    if (saveError) await expect(report).toContainText(/saves unavailable/i);
+
+    await target.keyboard.press("Enter");
+    await target.waitForFunction(() => {
+      const host = window as Window & { __beforeRestartSession?: object };
+      return window.__session !== undefined && window.__session !== host.__beforeRestartSession && (window.__live?.tick ?? 0) > 0;
+    }, undefined, { timeout: 60_000 });
+    const after = await target.evaluate(() => {
+      const host = window as Window & {
+        __restartReportTransitions?: {
+          readonly text: string;
+          readonly audioError: string | null;
+          readonly reportError: string | null;
+        }[];
+      };
+      const output = document.querySelector<HTMLElement>("#report");
+      if (output === null) throw new Error("the browser report is present after restart");
+      return {
+        hidden: output.hidden,
+        text: output.textContent ?? "",
+        audioError: output.dataset["audioErrorText"] ?? null,
+        reportError: output.dataset["reportErrorText"] ?? null,
+        transitions: host.__restartReportTransitions ?? [],
+      };
+    });
+    const restartTransition = after.transitions.find((transition) => transition.text.includes("restarting game…"));
+    expect(restartTransition, "the real in-document QuitGame path presents its restart state").toBeDefined();
+    expect(restartTransition?.audioError, "restart clears the prior session's audio warning before launching its replacement")
+      .toBeNull();
+    if (saveError) {
+      expect(restartTransition?.reportError, "restart preserves the independent save warning").toMatch(/saves unavailable/i);
+      await expect(report).toBeVisible();
+      await expect(report).toContainText(/saves unavailable/i);
+      expect(after.hidden).toBe(false);
+      expect(after.text).not.toMatch(/audio:|restarting game…/i);
+      expect(after.audioError).toBeNull();
+      expect(after.reportError).toMatch(/saves unavailable/i);
+    } else {
+      expect(after.hidden, "the first healthy replacement frame hides a report containing only the restart message").toBe(true);
+      expect(after.text).toBe("");
+      expect(after.audioError).toBeNull();
+      expect(after.reportError).toBeNull();
+    }
+  };
+
+  await exerciseRestart(page, false);
+  await page.close();
+  const saveErrorPage = await context.newPage();
+  try {
+    await exerciseRestart(saveErrorPage, true);
+  } finally {
+    await saveErrorPage.close();
+  }
+});
 test("mobile decoder warnings are session-owned across diagnostics and clear before a fresh restart warning", async ({ page }) => {
   test.setTimeout(120_000);
   const sf3 = audioFixture("sf3", true);

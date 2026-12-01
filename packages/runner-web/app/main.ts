@@ -387,6 +387,9 @@ async function bootInteractive(
     delete window.__session;
     delete window.__live;
     delete window.__report;
+    delete report.dataset["audioErrorText"];
+    lastDiagnosticText = null;
+    report.dataset["restartText"] = "true";
     report.textContent = "restarting game…";
     if (cleanup !== null) cleanup();
     else session.close();
@@ -781,6 +784,8 @@ function startLiveLoop(
           onLive?.(live);
           // The report text is diagnostics: with the mode off it is neither written nor hashed for.
           const audioError = session.audioError();
+          const restarting = report.dataset["restartText"] === "true";
+          if (restarting) delete report.dataset["restartText"];
           if (!diagnosticsMode.on()) {
             if (audioError !== null) showAudioFailure(report, audioError);
             else {
@@ -791,6 +796,7 @@ function startLiveLoop(
                 report.textContent = persistentErrors;
                 report.hidden = false;
               } else if (
+                restarting ||
                 (previousAudioErrorText !== undefined && report.textContent === previousAudioErrorText)
                 || (lastDiagnosticText !== null && report.textContent === lastDiagnosticText)
               ) {
@@ -803,7 +809,7 @@ function startLiveLoop(
           }
           live.stateHash;
           const reportNow = performance.now();
-          if (reportNow - lastReportTextAt < LIVE_REPORT_INTERVAL_MS) return;
+          if (reportNow - lastReportTextAt < LIVE_REPORT_INTERVAL_MS && !restarting) return;
           lastReportTextAt = reportNow;
           const diagnosticText = [
             `live ${location.search.includes("package=") ? "package" : "game"} — tick ${live.tick}`,
