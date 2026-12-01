@@ -1,4 +1,5 @@
-import type { BoardInspectorAction, BoardInspectorResult, BoardInspectorState } from "@tk-reawakened/editor-ui";
+import { BOARD_GUIDE_GROUPS, sameStoredValue } from "@tk-reawakened/editor-model";
+import type { BoardCanvasBookmark, BoardInspectorAction, BoardInspectorResult, BoardInspectorState } from "@tk-reawakened/editor-ui";
 import type { BridgeMessage, EditorHostRequest } from "./document-bridge.ts";
 
 export type BoardCanvasRequest =
@@ -32,11 +33,23 @@ const integer = (value: unknown): value is number => typeof value === "number" &
 const object = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const selection = (value: unknown): boolean => object(value) && family(value.kind) && integer(value.index);
 const indices = (value: unknown): boolean => Array.isArray(value) && value.every(integer);
+const guides = (value: unknown): boolean => Array.isArray(value) && value.every((entry: unknown) => BOARD_GUIDE_GROUPS.some(({ id }) => id === entry));
+
+export function isBoardBookmark(value: unknown): value is BoardCanvasBookmark {
+  return object(value) && isInspectorState({
+    ...value, objectMode: value.mode === "tiles" ? "vectors" : value.mode, pointSelection: [], busy: false,
+  }) && indices(value.hidden) && guides(value.hiddenGuides)
+    && Array.isArray(value.hiddenObjectTypes) && value.hiddenObjectTypes.every((entry: unknown) => entry === "program" || integer(entry))
+    && typeof value.x === "number" && Number.isFinite(value.x) && typeof value.y === "number" && Number.isFinite(value.y)
+    && integer(value.zoomIndex) && typeof value.tool === "string"
+    && ["draw", "select", "flood", "erase", "rectangle", "dropper", "scroll", "zoom"].includes(value.tool);
+}
 
 export function isInspectorState(value: unknown): value is BoardInspectorState {
   return object(value) && (value.mode === "tiles" || family(value.mode))
     && family(value.objectMode)
     && (value.selection === null || selection(value.selection)) && indices(value.pointSelection)
+    && guides(value.lockedGuides)
     && integer(value.layer) && typeof value.busy === "boolean" && typeof value.settings === "boolean" && integer(value.revision);
 }
 
@@ -56,5 +69,6 @@ export function isInspectorAction(value: unknown): value is BoardInspectorAction
 
 export function sameInspectorTarget(a: BoardInspectorState, b: BoardInspectorState): boolean {
   return a.revision === b.revision && a.mode === b.mode && a.settings === b.settings
+    && sameStoredValue(a.lockedGuides, b.lockedGuides)
     && a.selection?.kind === b.selection?.kind && a.selection?.index === b.selection?.index;
 }

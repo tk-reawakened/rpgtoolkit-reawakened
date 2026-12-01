@@ -46,10 +46,10 @@ Select what is on the map without changing it: name it in a scene outline, show 
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Pin post-30.1 main, reconcile #1720/#1721 and #1850–#1852 and note existing provider capabilities with source anchors.
-- [ ] Add shared candidate selection and outline navigation. Update the current mode/layer as a view choice when appropriate; never dirty the file just by selecting.
-- [ ] Use the existing shape editor and coordinate conversions for precise geometry. Add named overlays, distinct locking, and on-demand vertex/source detail with real keyboard and contrast paths.
-- [ ] Prove the layer, undo/save, overlap and view restoration matrix in browser and actual VS Code. Use existing linked document and run/test paths.
+- [x] Pin post-30.1 main, reconcile #1720/#1721 and #1850–#1852 and note existing provider capabilities with source anchors.
+- [x] Add shared candidate selection and outline navigation. Update the current mode/layer as a view choice when appropriate; never dirty the file just by selecting.
+- [x] Use the existing shape editor and coordinate conversions for precise geometry. Add named overlays, distinct locking, and on-demand vertex/source detail with real keyboard and contrast paths.
+- [x] Prove the layer, undo/save, overlap and view restoration matrix in browser and actual VS Code. Use existing linked document and run/test paths.
 
 **Acceptance:**
 - The same selected object is visible in canvas, outline and inspector. Pointer and keyboard can select every overlapping eligible object without mutating or renumbering anything.
@@ -59,11 +59,19 @@ Select what is on the map without changing it: name it in a scene outline, show 
 ## Implementation Notes
 
 - Provider preflight at `4c6e2de96`: #1720, #1721, and #1850–#1852 are closed. The existing board hit test chooses one active-mode candidate; native tile/asset geometry already owns precise shape editing. Recheck both on the 30.1 merge revision.
+- 30.1 merged at `ea5919aa9` and #2974 is closed. #1358, #1720/#1721 and #1850–#1852 are closed at implementation preflight; #1359 and the later #1722/#1734 providers remain open. [Board vectors](../../../docs/spec/formats/board.md) remain board-owned. [Native tiles](../../../docs/spec/formats/native-tile.md#geometry-and-program-activation) and [asset packs](../../../docs/spec/formats/native-asset-pack.md#fields) keep their owning geometry editors, reached from the existing native-scene source controls.
+- Compared the Brookvale concept with the browser and VS Code editor. Keep the map central, put the Scene outline beside it when there is room, and collapse the outline by name in a narrow pane. Keep the project tree and the inspector separate, using VS Code’s own inspector placement. Avoid carrying over demo-only names and controls that have no stored record.
 
 ## Plan Change Log
 
 ## Review Triage Log
 
+- [#3804](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3804): reject a vector move or type change into a locked group and make a rejected drag leave no pending preview.
+- [#3805](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3805): use registered guide commands in both views; preserve keyboard focus when Reveal removes its own button; keep advanced and exact-edit controls reachable.
+
 ## Verification
 
-- Focused `board-object-controller.test.ts`, relevant board tools/command tests and the UI command allow-list. Browser and real VS Code board-object proof for pointer/keyboard, outline/overlay visibility, linked return and shared Save/Undo; proof files and exact commands recorded with the implementation.
+- `pnpm exec tsc -b`, browser and VS Code proof type checks, scoped ESLint, and 145 focused board model/UI and command allow-list tests passed. The lock regression and the three selection paths have focused coverage.
+- Browser: `TKR_BROWSER_SUITE=editor-web pnpm exec playwright test editor-board-objects.spec.ts --workers=1`. The scene outline journey checks pixel and byte round-trips for top-down closed geometry and both isometric layouts with an open wall, cross-family choices, keyboard reveal and cancel, split-view isolation and linked return. Captured wide dark and narrow forced-colors panes.
+- Packaged VS Code Web: `TKR_VSCODE_BOARD_OUTLINE_PROOF=1 node tools/editor-vscode-test/run.mjs --extension extensions/editor --workspace docs/spec/examples/game --game Main/example.gam`. The same shapes and view-local states passed with the native inspector and native tab groups. Captured light wide and narrow panes.
+- The browser clipboard and native-geometry journeys passed. Those existing providers continue to own reusable artwork and collision geometry.

@@ -141,7 +141,7 @@ export {
   type ToolBoard,
   type ToolOutcome,
 } from "./board-tools.ts";
-export type { BoardObjectKind, BoardObjectSelection } from "./board-objects.ts";
+export { BOARD_GUIDE_GROUPS, boardObjectGuide, boardObjectLabel, lockedBoardGuideEdit, type BoardGuideGroup, type BoardObjectKind, type BoardObjectSelection } from "./board-objects.ts";
 export { objectPoints, rectangleObjectPoints, tileBasePoint, translatedObject } from "./board-object-tools.ts";
 export type { BoardObjectBounds } from "./board-preview.ts";
 export {
@@ -159,6 +159,7 @@ export {
 } from "./board-editor.ts";
 export { BOARD_VIEW_COMMANDS, type BoardViewCommandContext, type BoardViewMode, type BoardViewTool } from "./board-view-commands.ts";
 export { BOARD_INSPECTOR_DOCK_COMMANDS, BOARD_INSPECTOR_OBJECT_COMMANDS, BOARD_SETTINGS_COMMANDS } from "./board-inspector-commands.ts";
+export { BOARD_OUTLINE_COMMANDS, type BoardOutlineCommandContext } from "./board-outline-commands.ts";
 export {
   characterSpriteCodec,
   createSpriteDocument,

@@ -215,7 +215,7 @@ for (const [name, system] of LAYOUTS) {
 
   test(`${name}: hiding a layer asks for a picture without it, never hides the current layer, and edits nothing`, async () => {
     const s = await setup(system, { layers: 3 });
-    const boxes = [...s.el.querySelectorAll<HTMLInputElement>('.tkr-board-visibility input[type="checkbox"]')];
+    const boxes = [...s.el.querySelectorAll<HTMLInputElement>('.tkr-board-layers-disclosure input[type="checkbox"]')];
     equal(boxes.length, 4, "three layers and the background");
     equal(boxes[0]?.disabled, true, "the current layer's box is disabled");
     equal(boxes[3]?.disabled, true, "a board with no background image has no background to show");

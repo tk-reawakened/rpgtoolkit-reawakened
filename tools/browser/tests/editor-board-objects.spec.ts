@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { BinaryReader, readBoard } from "@tk-reawakened/core";
 import { boardObjectsProofFiles, OBJECTS_BOARD, OBJECTS_ITEM, runBoardObjectsProof } from "@tk-reawakened/editor-vscode-test/board-objects-proof";
+import { boardOutlineProofFiles, OUTLINE_BOARD, runBoardOutlineProof, runSplitBoardOutlineProof } from "@tk-reawakened/editor-vscode-test/board-outline-proof";
 
 const SECOND_BOARD = "Game/Example/Boards/second-objects-proof.brd";
 
@@ -34,18 +35,10 @@ async function openFile(page: Page, path: string, inSplit = false): Promise<void
   else await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
-test("board objects render, edit, visit definitions and survive browser save and document recreation", async ({ page }, testInfo) => {
-  // Paced OPFS, real canvas, Monaco and document recreation prove host behavior that a sub-second unit cannot.
-  test.setTimeout(120_000);
-  page.setDefaultTimeout(10_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  const objectFiles = boardObjectsProofFiles();
+async function openBoardFixture(page: Page, authored: readonly { readonly path: string; readonly bytes: Uint8Array }[]): Promise<void> {
   const files = [
     { path: "Main/example.gam", bytes: [...readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url))] },
-    ...objectFiles.map((file) => ({ path: file.path, bytes: [...file.bytes] })),
-    { path: SECOND_BOARD, bytes: [...objectFiles.find((file) => file.path === OBJECTS_BOARD)!.bytes] },
+    ...authored.map((file) => ({ path: file.path, bytes: [...file.bytes] })),
   ];
   await page.addInitScript(async ({ files, name }) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true });
@@ -62,6 +55,17 @@ test("board objects render, edit, visit definitions and survive browser save and
   await page.goto("/tools/browser/editor-web/index.html");
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
+}
+
+test("board objects render, edit, visit definitions and survive browser save and document recreation", async ({ page }, testInfo) => {
+  // Paced OPFS, real canvas, Monaco and document recreation prove host behavior that a sub-second unit cannot.
+  test.setTimeout(120_000);
+  page.setDefaultTimeout(10_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const contents = boardObjectsProofFiles();
+  await openBoardFixture(page, [...contents, { path: SECOND_BOARD, bytes: contents.find((file) => file.path === OBJECTS_BOARD)!.bytes }]);
   const pane = () => page.locator(".tkr-editor-pane:not([hidden])");
   const board = () => pane().locator(".tkr-board");
   const inspector = () => page.locator(".tkr-board-inspector:visible");
@@ -291,5 +295,121 @@ test("board objects render, edit, visit definitions and survive browser save and
   if (!persisted.ok) throw new Error(persisted.error.message);
   expect(persisted.value.properties.backgroundMusic).toBe("split-only.mid");
 
+  expect(errors).toEqual([]);
+});
+
+test("the board scene outline, canvas and inspector share one keyboard-accessible selection", async ({ page }, testInfo) => {
+  // The same byte-checked journey runs against a real canvas and against the packaged VS Code editor.
+  test.setTimeout(65_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await openBoardFixture(page, boardOutlineProofFiles());
+  const board = () => page.locator(".tkr-editor-pane:not([hidden]) .tkr-board");
+  const open = async (path: string): Promise<Locator> => {
+    await openFile(page, path);
+    await expect(board()).toHaveAttribute("data-board-path", path);
+    return board();
+  };
+  await runBoardOutlineProof({
+    page,
+    read: (path) => read(page, path),
+    openBoard: open,
+    inspector: () => page.locator(".tkr-board-inspector:visible"),
+    expectProgram: async (path) => {
+      await expect(page.getByRole("tab", { name: path, exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator(".tkr-editor-pane:not([hidden]) .monaco-editor")).toBeVisible();
+    },
+    returnToBoard: async () => {
+      await page.getByRole("button", { name: "Return to board", exact: true }).click();
+      await expect(board()).toHaveAttribute("data-board-path", OUTLINE_BOARD);
+      return board();
+    },
+    save: async (editor) => {
+      await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+      await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
+    },
+    undo: (editor) => editor.locator(".tkr-board-undo").click(),
+    redo: (editor) => editor.locator(".tkr-board-redo").click(),
+    reopenBoard: async (path) => {
+      await page.getByRole("button", { name: `Close ${path}`, exact: true }).click();
+      await expect(page.getByRole("tab", { name: path, exact: true })).toHaveCount(0);
+      return open(path);
+    },
+    settle: () => page.waitForTimeout(80),
+  }, expect);
+  const summary = board().getByText("Scene outline", { exact: true });
+  if (!await summary.evaluate((element) => element.closest("details")?.open === true)) await summary.click();
+  await summary.scrollIntoViewIfNeeded();
+  const stageLayout = () => board().locator(".tkr-board-stage").evaluate((stage) => {
+    const outline = stage.querySelector(".tkr-board-outline")!.getBoundingClientRect();
+    const picture = stage.querySelector(".tkr-board-picture")!.getBoundingClientRect();
+    return { beside: outline.right <= picture.left, stacked: outline.bottom <= picture.top, clipped: stage.scrollWidth > stage.clientWidth + 1 };
+  });
+  await expect.poll(stageLayout).toEqual({ beside: true, stacked: false, clipped: false });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: testInfo.outputPath("board-outline-wide.png"), animations: "disabled" });
+  await page.setViewportSize({ width: 740, height: 850 });
+  await page.emulateMedia({ colorScheme: "light", forcedColors: "active" });
+  await page.getByRole("button", { name: "Collapse left sidebar", exact: true }).click();
+  await page.getByRole("button", { name: "Hide Board Inspector", exact: true }).click();
+  await expect(summary).toBeVisible();
+  await expect(board().locator("canvas.tkr-board-canvas")).toBeVisible();
+  await expect.poll(stageLayout).toEqual({ beside: false, stacked: true, clipped: false });
+  await summary.press("Enter");
+  await expect(summary).toBeFocused();
+  await expect(board().getByRole("button", { name: "Wall 2", exact: true })).toBeHidden();
+  await summary.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("board-outline-narrow-contrast.png"), animations: "disabled" });
+  await summary.press("Enter");
+  await expect(board().getByRole("button", { name: "Wall 2", exact: true })).toBeVisible();
+  await board().getByRole("button", { name: "Inspector", exact: true }).click();
+  await page.getByRole("button", { name: "Expand left sidebar", exact: true }).click();
+
+  await page.emulateMedia({ colorScheme: "dark", forcedColors: "none" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('[data-command="browser.splitView"]').click();
+  const primary = page.locator(".tkr-editor-slot-primary .tkr-editor-pane:not([hidden]) .tkr-board");
+  const duplicate = page.locator(".tkr-editor-slot-split .tkr-board");
+  const walls = (pane: Locator) => pane.getByRole("button", { name: "Lock Walls edits", exact: true });
+  await duplicate.locator('[data-board-mode="vectors"]').click();
+  await expect(page.locator(".tkr-editor-slot-split")).toHaveAttribute("data-active-editor-pane", "true");
+  const duplicateOutline = duplicate.getByText("Scene outline", { exact: true });
+  if (!await duplicateOutline.evaluate((element) => element.closest("details")?.open === true)) await duplicateOutline.click();
+  await page.locator(".tkr-board-inspector:visible").getByLabel("Stored slot", { exact: true }).focus();
+  await page.keyboard.press("ControlOrMeta+Shift+p");
+  const palette = page.getByRole("dialog", { name: "Command palette", exact: true });
+  await palette.getByRole("combobox", { name: "Search commands and files" }).fill(">Lock/Unlock Walls edits");
+  await palette.getByRole("button", { name: /Lock\/Unlock Walls edits/ }).click();
+  await expect(walls(duplicate)).toHaveAttribute("aria-pressed", "true");
+  await expect(walls(primary)).toHaveAttribute("aria-pressed", "false");
+  await runSplitBoardOutlineProof({
+    first: primary,
+    second: duplicate,
+    read: (path) => read(page, path),
+    focus: async (view) => {
+      await view.locator("canvas.tkr-board-canvas").focus();
+      return page.locator(".tkr-board-inspector:visible");
+    },
+    save: async (view) => {
+      await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+      await expect(view.locator(".tkr-board-state")).toHaveText("All changes saved");
+    },
+    expectProgram: async (path) => {
+      await expect(page.getByRole("tab", { name: path, exact: true })).toHaveAttribute("aria-selected", "true");
+    },
+    returnToSecond: async () => {
+      await page.getByRole("button", { name: "Return to board", exact: true }).click();
+      await expect(page.locator(".tkr-editor-slot-split")).toHaveAttribute("data-active-editor-pane", "true");
+      if (!await primary.isVisible()) await page.getByRole("tab", { name: OUTLINE_BOARD, exact: true }).click();
+      return [primary, duplicate] as const;
+    },
+    revealFromPalette: async (button) => {
+      await button.focus();
+      await page.keyboard.press("ControlOrMeta+Shift+p");
+      await palette.getByRole("combobox", { name: "Search commands and files" }).fill(">Reveal Selected Layer");
+      await palette.getByRole("button", { name: /Reveal Selected Layer/ }).click();
+    },
+  }, expect);
   expect(errors).toEqual([]);
 });

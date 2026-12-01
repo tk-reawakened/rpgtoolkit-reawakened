@@ -8,7 +8,7 @@
   "packages/editor-ui/src/battle-background-view.tsx": 3,
   "packages/editor-ui/src/battle-data-form.tsx": 7,
   "packages/editor-ui/src/board-lighting-view.tsx": 13,
-  "packages/editor-ui/src/board-objects-view.tsx": 12,
+  "packages/editor-ui/src/board-objects-view.tsx": 8,
   "packages/editor-ui/src/board-properties-view.tsx": 4,
   "packages/editor-ui/src/board-view.tsx": 4,
   "packages/editor-ui/src/character-authoring-view.tsx": 5,

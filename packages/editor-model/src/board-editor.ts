@@ -35,7 +35,7 @@ import {
   type ToolBoard,
   type ToolOutcome,
 } from "./board-tools.ts";
-import type { BoardObjectKind, BoardObjectSelection } from "./board-objects.ts";
+import { boardObjectGuide, lockedBoardGuideEdit, type BoardGuideGroup, type BoardObjectKind, type BoardObjectSelection } from "./board-objects.ts";
 import {
   defaultBoardObject,
   nearestObjectPoint,
@@ -142,7 +142,13 @@ export interface BoardEditorState {
   readonly pointSelection: readonly number[];
   /** The objects selected as a whole (Select all), indices of the mode's family; empty when only `objectSelection` is selected. */
   readonly objectGroup: readonly number[];
+  /** Outline visibility and locks are local view state, independent of runtime behavior. */
+  readonly hiddenGuides: readonly BoardGuideGroup[];
+  readonly lockedGuides: readonly BoardGuideGroup[];
+  /** Existing advanced per-type filter, independent of named guide visibility. */
   readonly hiddenObjectTypes: readonly (number | "program")[];
+  /** Hit candidates awaiting an explicit choice; empty means there is no open overlap chooser. */
+  readonly overlap: readonly BoardObjectSelection[];
   /** The current layer, counted from 0. It is always visible. */
   readonly layer: number;
   /** The layers that are hidden, counted from 0. */
@@ -179,6 +185,11 @@ export interface BoardEditor {
   setTool(tool: BoardTool): void;
   setMode(mode: "tiles" | BoardObjectKind): void;
   selectObject(index: number | null): void;
+  selectTarget(target: BoardObjectSelection): void;
+  chooseOverlap(target: BoardObjectSelection): void;
+  dismissOverlap(): void;
+  setGuideVisible(group: BoardGuideGroup, visible: boolean): void;
+  setGuideLocked(group: BoardGuideGroup, locked: boolean): void;
   selectPoints(indices: readonly number[]): void;
   setObjectTypeVisible(type: number | "program", visible: boolean): void;
   createObject(): Promise<boolean>;
@@ -263,6 +274,9 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     pointSelection: [],
     objectGroup: [],
     hiddenObjectTypes: [],
+    hiddenGuides: [],
+    lockedGuides: [],
+    overlap: [],
     layer: 0,
     hidden: [],
     showBackground: true,
@@ -278,7 +292,29 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
   };
   // Legacy slots are positions, not IDs. Remember the family that gave the selected position meaning.
   let selectionFamily: readonly BoardObject[] | null = null;
+  let overlapBoard: Record<BoardObjectKind, readonly BoardObject[]> | null = null;
+  let pendingOverlapCandidates: BoardObjectSelection[] | null = null;
+  let pendingOverlapDrag: { readonly target: BoardObjectSelection; readonly pointSelection: readonly number[]; readonly objectGroup: readonly number[]; readonly anchor: Pixel } | null = null;
+  let pendingOverlapMoved = false;
 
+  const saveOverlapBoard = (): void => {
+    const board = options.board();
+    overlapBoard = { vectors: board.vectors, programs: board.programs, sprites: board.sprites, images: board.images };
+  };
+  const overlapBoardIsCurrent = (): boolean => {
+    if (overlapBoard === null) return false;
+    const board = options.board();
+    return (["vectors", "programs", "sprites", "images"] as const).every((kind) => {
+      const current = board[kind], previous = overlapBoard![kind];
+      return current === previous || (current.length === previous.length && current.every((record, index) => sameStoredValue(record, previous[index])));
+    });
+  };
+  const clearOverlap = (): void => {
+    overlapBoard = null;
+    pendingOverlapCandidates = null;
+    pendingOverlapDrag = null;
+    pendingOverlapMoved = false;
+  };
   const publish = (patch: Partial<BoardEditorState>): void => {
     // Choosing another object (or none) ends a group of selected objects unless the same change names the group.
     state = { ...state, ...("objectSelection" in patch && !("objectGroup" in patch) ? { objectGroup: [] } : {}), ...patch };
@@ -289,7 +325,37 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
   };
   const info = (text: string): void => publish({ message: { kind: "info", text } });
   const error = (text: string): void => publish({ message: { kind: "error", text } });
+  const openOverlap = (candidates: readonly BoardObjectSelection[]): void => {
+    pendingOverlapCandidates = null;
+    pendingOverlapMoved = false;
+    if (!overlapBoardIsCurrent()) {
+      clearOverlap();
+      publish({ overlap: [], pending: null, message: { kind: "info", text: "The board changed while choosing an overlapping object. Choose it again." } });
+      return;
+    }
+    publish({ overlap: [...candidates], pending: null });
+  };
   const viewportTo = (viewport: Viewport): void => publish({ viewport: clampViewport(options.board(), viewport) });
+  const promoteOverlapDrag = (pixel: Pixel, modifiers: Modifiers): boolean => {
+    const staged = pendingOverlapDrag;
+    if (staged === null || Math.hypot(pixel.x - staged.anchor.x, pixel.y - staged.anchor.y) <= 4 / zoomOf(state.viewport)) return false;
+    const object = options.board()[staged.target.kind][staged.target.index];
+    if (!overlapBoardIsCurrent() || object === undefined) {
+      clearOverlap();
+      publish({ overlap: [], pending: null, message: { kind: "info", text: "The board changed before the drag began. Select the object again." } });
+      return false;
+    }
+    if (guideLocked(staged.target.kind, object)) {
+      clearOverlap();
+      refuseLockedEdit(boardObjectGuide(staged.target.kind, object));
+      return false;
+    }
+    clearOverlap();
+    publish({ mode: staged.target.kind, objectSelection: staged.target, pointSelection: staged.pointSelection, objectGroup: staged.objectGroup,
+      pending: { kind: "object-move", anchor: staged.anchor, delta: { x: 0, y: 0 } }, message: null });
+    moveObjectGesture(pixel, modifiers);
+    return true;
+  };
 
   /** Apply a finished gesture as one edit. Answers whether the document changed. */
   /** Apply one tile edit, publishing what happened; a no-op (the stored board already shows it) is information, not an error. */
@@ -439,8 +505,20 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
   };
   const objectFields = (kind: BoardObjectKind, records: readonly BoardObject[]): SetBoardFieldsCommand["fields"] =>
     ({ [kind]: records }) as SetBoardFieldsCommand["fields"];
+  const guideLocked = (kind: BoardObjectKind, object: BoardObject): boolean => state.lockedGuides.includes(boardObjectGuide(kind, object));
+  const refuseLockedEdit = (guide: BoardGuideGroup): false => {
+    publish({ pending: null, message: { kind: "error", text: `This ${guide} guide is locked in this view. Unlock it before editing, moving, removing, or reshaping it.` } });
+    return false;
+  };
   const commitObjects = async (fields: SetBoardFieldsCommand["fields"], selection = state.objectSelection, group: readonly number[] = [], precondition?: BoardPrecondition): Promise<boolean> => {
     if (state.busy) return false;
+    const board = options.board();
+    for (const kind of ["vectors", "programs", "sprites", "images"] as const) {
+      const nextRecords = fields[kind] as readonly BoardObject[] | undefined;
+      if (nextRecords === undefined) continue;
+      const lockedGuide = lockedBoardGuideEdit(kind, board[kind], nextRecords, state.lockedGuides);
+      if (lockedGuide !== null) return refuseLockedEdit(lockedGuide);
+    }
     publish({ busy: true, message: null });
     try {
       const result = await options.apply({ type: "set-board-fields", ...(precondition === undefined ? {} : { precondition }), fields });
@@ -449,6 +527,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
         return false;
       }
       const kept = selection !== null && selection.kind === state.objectSelection?.kind && selection.index === state.objectSelection.index;
+      clearOverlap();
       publish({ pending: null, objectSelection: selection, objectGroup: group, pointSelection: kept ? state.pointSelection : [], message: null });
       return true;
     } catch (thrown) {
@@ -471,6 +550,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
   const polygonMode = (): boolean => state.mode === "vectors" || state.mode === "programs";
   const objectVisible = (kind: BoardObjectKind, object: BoardObject): boolean =>
     object.layer === state.layer + 1 && !state.hidden.includes(object.layer - 1)
+    && !state.hiddenGuides.includes(boardObjectGuide(kind, object))
     && !(kind === "vectors" && "type" in object && state.hiddenObjectTypes.includes(object.type))
     && !(kind === "programs" && state.hiddenObjectTypes.includes("program"));
   const hitObject = (pixel: Pixel): number | null => {
@@ -483,6 +563,23 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       if (distance <= best) { best = distance; found = index; }
     });
     return found;
+  };
+  const hitObjects = (pixel: Pixel): BoardObjectSelection[] => {
+    const board = options.board();
+    const tolerance = 16 / zoomOf(state.viewport);
+    const zOrder: Record<BoardObjectKind, number> = { sprites: 0, images: 1, vectors: 2, programs: 3 };
+    const hits: { readonly target: BoardObjectSelection; readonly distance: number; readonly y: number }[] = [];
+    for (const kind of ["vectors", "programs", "images", "sprites"] as const) {
+      board[kind].forEach((object, index) => {
+        if (!objectVisible(kind, object)) return;
+        const distance = objectHitDistance(object, pixel, options.objectBounds?.(kind, index) ?? undefined);
+        if (distance <= tolerance) hits.push({ target: { kind, index }, distance, y: "y" in object ? object.y : 0 });
+      });
+    }
+    hits.sort((a, b) => zOrder[b.target.kind] - zOrder[a.target.kind]
+      || (a.target.kind === "sprites" && b.target.kind === "sprites" ? b.y - a.y : 0)
+      || b.target.index - a.target.index || a.distance - b.distance);
+    return hits.map(({ target }) => target);
   };
   const snappedPlacement = (pixel: Pixel, modifiers: Modifiers): Pixel => {
     const board = options.board();
@@ -550,6 +647,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       return;
     }
     if (button !== 0) return;
+    lastPixel = pixel;
     const pending = state.pending;
     if (state.tool === "rectangle" && polygonMode()) {
       const at = snapObjectPoint(options.board(), pixel, modifiers.ctrl === true);
@@ -598,11 +696,45 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       void appendObject(state.mode, snappedPlacement(pixel, modifiers), []);
       return;
     }
-    const index = hitObject(pixel);
+    let index = hitObject(pixel);
+    if (state.tool === "select") {
+      const candidates = hitObjects(pixel);
+      clearOverlap();
+      if (candidates.length > 1 && !(modifiers.shift === true && index !== null)) {
+        if (keyboard) {
+          saveOverlapBoard();
+          openOverlap(candidates);
+          return;
+        }
+        saveOverlapBoard();
+        pendingOverlapMoved = false;
+        pendingOverlapCandidates = candidates;
+        pendingOverlapDrag = null;
+        if (index !== null) {
+          const target = { kind: state.mode, index };
+          const object = options.board()[state.mode][index]!;
+          const same = state.objectSelection?.kind === state.mode && state.objectSelection.index === index;
+          const vertex = "points" in object ? nearestObjectPoint(object.points, pixel, 16 / zoomOf(state.viewport)) : null;
+          const pointSelection = vertex === null ? [] : same && state.pointSelection.includes(vertex) ? state.pointSelection : [vertex];
+          if (modifiers.shift !== true) pendingOverlapDrag = {
+            target, pointSelection, objectGroup: same && state.objectGroup.includes(index) ? state.objectGroup : [], anchor: pixel,
+          };
+        }
+        return;
+      }
+      if (candidates.length === 1) {
+        const target = candidates[0]!;
+        if (target.kind !== state.mode) {
+          editor.selectTarget(target);
+          return;
+        }
+        index = target.index;
+      }
+    }
     const object = index === null ? selectedObject() : options.board()[state.mode][index]!;
     if (index === null) {
-      if (object !== null && "points" in object) publish({ pending: { kind: "object-box", anchor: pixel, current: pixel } });
-      else publish({ objectSelection: null, pointSelection: [], pending: null });
+      if (object !== null && "points" in object) publish({ overlap: [], pending: { kind: "object-box", anchor: pixel, current: pixel } });
+      else publish({ overlap: [], objectSelection: null, pointSelection: [], pending: null });
       return;
     }
     const same = state.objectSelection?.kind === state.mode && state.objectSelection.index === index;
@@ -615,8 +747,11 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
         indices = previous.includes(vertex) ? previous.filter((at) => at !== vertex) : [...previous, vertex];
       }
     }
-    publish({ objectSelection: { kind: state.mode, index }, pointSelection: indices,
-      pending: modifiers.shift === true ? null : { kind: "object-move", anchor: pixel, delta: { x: 0, y: 0 } }, message: null });
+    const lockedGuide = object === null ? null : boardObjectGuide(state.mode as BoardObjectKind, object);
+    const locked = lockedGuide !== null && state.lockedGuides.includes(lockedGuide);
+    publish({ overlap: [], objectSelection: { kind: state.mode, index }, pointSelection: indices,
+      pending: modifiers.shift === true || locked ? null : { kind: "object-move", anchor: pixel, delta: { x: 0, y: 0 } },
+      message: lockedGuide === null || !locked ? null : { kind: "error", text: `This ${lockedGuide} guide is locked in this view. Unlock it before editing, moving, removing, or reshaping it.` } });
   };
 
   // Board clipboard (T-28): the system clipboard holds one versioned JSON document; nothing here keeps a private copy.
@@ -668,7 +803,15 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     const kind = state.mode;
     const selected = state.objectSelection;
     const indices = state.objectGroup.length > 0 ? state.objectGroup : selected === null ? [] : [selected.index];
-    if (indices.length === 0) return { ok: false, message: `Select a whole ${singular(kind)} first (the Select tool, or Select all).` };
+    if (indices.length === 0) return { ok: false, message: `Select a whole ${singular(kind)} first.` };
+    if (verb === "cut" && state.lockedGuides.length > 0) {
+      for (const index of indices) {
+        const object = board[kind][index];
+        if (object !== undefined && guideLocked(kind, object)) {
+          return { ok: false, message: `This ${boardObjectGuide(kind, object)} guide is locked in this view. Unlock it before cutting it.` };
+        }
+      }
+    }
     const primary = selectedObject();
     if (primary !== null && "points" in primary && state.pointSelection.length > 0 && state.pointSelection.length < primary.points.length) {
       return { ok: false, message: `Only some of a ${singular(kind)}'s points are selected, and a partial set of points cannot be ${verb}. Select all of its points or none of them. Nothing was changed.` };
@@ -832,10 +975,12 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       const viewport = clampViewport(board, state.viewport);
       const grouped = objectSelection === null ? [] : state.objectGroup.filter((index) => board[objectSelection.kind][index] !== undefined);
       const objectGroup = grouped.length === state.objectGroup.length ? state.objectGroup : grouped;
+      const overlap = overlapBoardIsCurrent() ? state.overlap : [];
+      if (overlap.length === 0) clearOverlap();
       const same = layer === state.layer && hidden.length === state.hidden.length && cursor === state.cursor && selection === state.selection
         && objectSelection === state.objectSelection && pointSelection === state.pointSelection && objectGroup === state.objectGroup
-        && viewport.x === state.viewport.x && viewport.y === state.viewport.y;
-      if (!same) publish({ layer, hidden, cursor, selection, objectSelection, objectGroup, pointSelection, viewport,
+        && overlap === state.overlap && viewport.x === state.viewport.x && viewport.y === state.viewport.y;
+      if (!same) publish({ layer, hidden, cursor, selection, objectSelection, objectGroup, pointSelection, overlap, viewport,
         ...(selected !== null && objectSelection === null && isObjectGesture(state.pending) ? { pending: null } : {}) });
     },
     setTool(tool) {
@@ -844,17 +989,51 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
         return info("Flood fill, Erase and Dropper are tile tools. Use point actions or the object inspector in this mode.");
       }
       lastPixel = null;
-      publish({ tool, pending: null, message: null });
+      clearOverlap();
+      publish({ tool, overlap: [], pending: null, message: null });
     },
     setMode(mode) {
       if (state.busy || mode === state.mode) return;
       const tool = state.tool === "scroll" || state.tool === "zoom" || state.tool === "select" ? state.tool : "draw";
-      publish({ mode, tool, pending: null, selection: null, objectSelection: null, pointSelection: [], message: null });
+      clearOverlap();
+      publish({ mode, tool, pending: null, overlap: [], selection: null, objectSelection: null, pointSelection: [], message: null });
     },
     selectObject(index) {
       if (state.mode === "tiles" || state.busy) return;
       if (index !== null && (!Number.isInteger(index) || options.board()[state.mode][index] === undefined)) return;
-      publish({ objectSelection: index === null ? null : { kind: state.mode, index }, pointSelection: [], pending: null, message: null });
+      clearOverlap();
+      publish({ overlap: [], objectSelection: index === null ? null : { kind: state.mode, index }, pointSelection: [], pending: null, message: null });
+    },
+    selectTarget(target) {
+      const object = Number.isInteger(target.index) ? options.board()[target.kind][target.index] : undefined;
+      if (state.busy || object === undefined) return;
+      clearOverlap();
+      publish({ mode: target.kind, tool: "select", overlap: [], objectSelection: target, pointSelection: [], pending: null, message: null });
+    },
+    chooseOverlap(target) {
+      if (!state.overlap.some((candidate) => candidate.kind === target.kind && candidate.index === target.index)) return;
+      if (!overlapBoardIsCurrent()) {
+        clearOverlap();
+        publish({ overlap: [], pending: null, message: { kind: "info", text: "The board changed while choosing an overlapping object. Choose it again." } });
+        return;
+      }
+      editor.selectTarget(target);
+    },
+    dismissOverlap() {
+      if (state.overlap.length === 0) return;
+      clearOverlap();
+      publish({ overlap: [], pending: null });
+    },
+    setGuideVisible(group, visible) {
+      const hiddenGuides = visible ? state.hiddenGuides.filter((entry) => entry !== group)
+        : state.hiddenGuides.includes(group) ? state.hiddenGuides : [...state.hiddenGuides, group];
+      clearOverlap();
+      publish({ hiddenGuides, overlap: [], pending: null });
+    },
+    setGuideLocked(group, locked) {
+      const lockedGuides = locked ? state.lockedGuides.includes(group) ? state.lockedGuides : [...state.lockedGuides, group]
+        : state.lockedGuides.filter((entry) => entry !== group);
+      publish({ lockedGuides });
     },
     selectPoints(indices) {
       const object = selectedObject();
@@ -1039,7 +1218,13 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       const cell = pixelToCell(options.board(), pixel.x, pixel.y);
       const hover = state.hover;
       const hoverChanged = (cell === null) !== (hover === null) || (cell !== null && hover !== null && key(cell) !== key(hover));
-      const pending = state.pending;
+      let pending = state.pending;
+      if (pendingOverlapDrag !== null && pending === null) {
+        promoteOverlapDrag(pixel, modifiers);
+        pending = state.pending;
+      }
+      if (pendingOverlapCandidates !== null && pending === null && lastPixel !== null
+        && Math.hypot(pixel.x - lastPixel.x, pixel.y - lastPixel.y) > 4 / zoomOf(state.viewport)) pendingOverlapMoved = true;
       if (isObjectGesture(pending)) {
         moveObjectGesture(pixel, modifiers);
         if (hoverChanged) publish({ hover: cell });
@@ -1070,16 +1255,29 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       }
     },
     async pointerUp(screen, modifiers) {
+      const pixel = screenToBoard(state.viewport, screen.x, screen.y);
+      promoteOverlapDrag(pixel, modifiers);
       if (isObjectGesture(state.pending)) {
-        await finishObjectGesture(screenToBoard(state.viewport, screen.x, screen.y), modifiers);
+        await finishObjectGesture(pixel, modifiers);
         return;
       }
       const pending = state.pending;
+      if (pending === null && pendingOverlapCandidates !== null) {
+        const candidates = pendingOverlapCandidates;
+        const moved = pendingOverlapMoved || (lastPixel !== null
+          && Math.hypot(pixel.x - lastPixel.x, pixel.y - lastPixel.y) > 4 / zoomOf(state.viewport));
+        if (moved) {
+          clearOverlap();
+          publish({ overlap: [], pending: null });
+        } else {
+          openOverlap(candidates);
+        }
+        return;
+      }
       if (pending === null || pending.kind === "pan") {
         if (pending !== null) publish({ pending: null });
         return;
       }
-      const pixel = screenToBoard(state.viewport, screen.x, screen.y);
       const at = pixelToCell(options.board(), pixel.x, pixel.y);
       const board = options.board();
       const layer = state.layer;
@@ -1114,7 +1312,10 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       lastPixel = null;
       strokeVisits = [];
       strokeShifts = [];
-      if (state.pending !== null) publish({ pending: null });
+      if (pendingOverlapCandidates !== null) {
+        clearOverlap();
+        publish({ pending: null, overlap: [] });
+      } else if (state.pending !== null) publish({ pending: null });
     },
     moveCursor(dx, dy) {
       const board = options.board();
@@ -1165,7 +1366,11 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     },
     cancel() {
       lastPixel = null;
-      if (state.pending !== null) publish({ pending: null, message: null });
+      if (state.overlap.length > 0) return editor.dismissOverlap();
+      if (pendingOverlapCandidates !== null) {
+        clearOverlap();
+        publish({ pending: null, overlap: [], message: null });
+      } else if (state.pending !== null) publish({ pending: null, message: null });
       else if (state.selection !== null) publish({ selection: null, message: null });
       else if (state.objectSelection !== null) publish({ objectSelection: null, pointSelection: [], message: null });
     },

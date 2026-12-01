@@ -66,10 +66,11 @@ export function BoardInspector(props: BoardInspectorProps) {
         open={state.settings} onOpen={(open) => { void invoke({ type: "settings", open }); }}
         onChooseStart={() => { void invoke({ type: "pick-start" }); }}
         onSetStart={async (column, row, layer) => (await invoke({ type: "set-start", column, row, layer })).ok} />
-      {state.mode === "tiles" && !state.settings ? <p class="tkr-board-inspector-hint">Layer {state.layer + 1}. Choose an object mode to inspect a placed object.</p> : null}
+      {state.mode === "tiles" && !state.settings ? <p class="tkr-board-inspector-hint">Layer {state.layer + 1}. Choose an object in the scene outline to inspect it here.</p> : null}
       <div hidden={state.mode === "tiles" || state.settings}>
         <BoardObjectsView doc={doc} snapshot={snapshot} mode={state.objectMode} selection={state.selection}
           pointSelection={state.pointSelection} disabled={disabled || state.mode === "tiles" || state.settings} pendingEdits={pendingEdits} onEdited={onEdited}
+          lockedGuides={state.lockedGuides}
           {...(isLive === undefined ? {} : { isLive })}
           {...(objectNavigation === undefined ? {} : { navigation: objectNavigation })}
           onSelect={(index) => { void invoke({ type: "select", index }); }}

@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import type { BoardDocumentSnapshot } from "@tk-reawakened/editor-model";
+import { lockedBoardGuideEdit, type BoardDocumentSnapshot } from "@tk-reawakened/editor-model";
 import type { BoardInspectorState } from "@tk-reawakened/editor-ui";
 import { isInspectorAction, isInspectorState, sameInspectorTarget, type BoardCanvasMessage, type BoardCanvasRequest, type BoardShelfMessage, type BoardShelfPayload, type BoardShelfRequest } from "./board-inspector-wire.ts";
 import type { GameDocument } from "./custom-editor.ts";
@@ -8,6 +8,7 @@ import { handleEditorHostRequest, isEditorHostRequest, type BridgeMessage } from
 export const BOARD_INSPECTOR_VIEW = "tkr.boardInspector";
 const CLOSED = "The original board view has closed. Nothing was changed.";
 const CHANGED = "The original board or selection changed. Nothing was changed.";
+const LOCKED = "This object's guide is locked in the originating view. Nothing was changed.";
 
 interface BoardRoute {
   readonly id: number;
@@ -63,6 +64,18 @@ export function registerBoardInspector(context: vscode.ExtensionContext, html: (
     if (routes.get(route.id) !== route) return CLOSED;
     if (!inCurrentProject(route) || (route.document.model.getSnapshot() as BoardDocumentSnapshot).revision !== revision) return CHANGED;
     return null;
+  };
+  const lockedObjectEdit = (route: BoardRoute, before: BoardDocumentSnapshot, command: unknown): boolean => {
+    const state = route.state;
+    if (state === null || state.lockedGuides.length === 0
+      || typeof command !== "object" || command === null || !("type" in command) || command.type !== "set-board-fields"
+      || !("fields" in command) || typeof command.fields !== "object" || command.fields === null) return false;
+    const fields = command.fields as Record<string, unknown>;
+    for (const kind of ["vectors", "programs", "sprites", "images"] as const) {
+      const next = fields[kind];
+      if (Array.isArray(next) && lockedBoardGuideEdit(kind, before[kind], next as BoardDocumentSnapshot[typeof kind], state.lockedGuides) !== null) return true;
+    }
+    return false;
   };
   const reveal = (): void => { void vscode.commands.executeCommand(`${BOARD_INSPECTOR_VIEW}.focus`); };
   const rejectAction = (view: number, requestId: number, message: string, to: string): void => {
@@ -125,10 +138,14 @@ export function registerBoardInspector(context: vscode.ExtensionContext, html: (
           (message) => { void packet(route, message, from); });
           participants.set(route, () => { unsubscribe(); detach(); });
         }
-      } else if (request.type === "edit" && (!inCurrentProject(route) || request.expectedRevision !== before.revision)) {
-        packet(route, { type: "edit-result", requestId: request.requestId, snapshot: before,
-          result: { ok: false, rejection: { reason: "invalid", message: CHANGED } } }, from);
-        return;
+      } else if (request.type === "edit") {
+        const refusal = !inCurrentProject(route) || request.expectedRevision !== before.revision
+          ? CHANGED : lockedObjectEdit(route, before, request.command) ? LOCKED : null;
+        if (refusal !== null) {
+          packet(route, { type: "edit-result", requestId: request.requestId, snapshot: before,
+            result: { ok: false, rejection: { reason: "invalid", message: refusal } } }, from);
+          return;
+        }
       } else if (request.type === "set-initial-board") {
         const refusal = () => from === session ? ensureOrigin(route, before.revision) : CLOSED;
         const problem = refusal();
@@ -138,7 +155,7 @@ export function registerBoardInspector(context: vscode.ExtensionContext, html: (
             if (!outcome.ok && route !== active) post({ type: "board-shelf-notice", message: outcome.message }, from);
           });
         return;
-      } else if (request.type !== "edit" && request.type !== "save" && request.type !== "pick-asset"
+      } else if (request.type !== "save" && request.type !== "pick-asset"
         && request.type !== "visit-reference" && request.type !== "return-visit" && request.type !== "settled") return;
       void handleEditorHostRequest(document, request, (reply) => {
         if (from !== session) return; // A recreated shelf reuses its local request counters.

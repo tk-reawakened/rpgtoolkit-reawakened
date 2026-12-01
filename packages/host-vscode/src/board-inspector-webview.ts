@@ -1,5 +1,5 @@
-import { type BoardViewDocument, type BoardCanvasBookmark, type BoardInspectorAction, type BoardInspectorResult, type BoardInspectorState, type BoardWorkspacePort, showBoardInspector } from "@tk-reawakened/editor-ui";
-import { isInspectorState, type BoardCanvasMessage, type BoardCanvasRequest, type BoardShelfMessage, type BoardShelfRequest } from "./board-inspector-wire.ts";
+import { type BoardViewDocument, type BoardInspectorAction, type BoardInspectorResult, type BoardInspectorState, type BoardWorkspacePort, showBoardInspector } from "@tk-reawakened/editor-ui";
+import { isBoardBookmark, type BoardCanvasMessage, type BoardCanvasRequest, type BoardShelfMessage, type BoardShelfRequest } from "./board-inspector-wire.ts";
 import { RemoteDocument, type EditorHostRequest, type VscodeApi } from "./document-bridge.ts";
 
 export type EditorPageApi = Omit<VscodeApi, "postMessage"> & {
@@ -25,13 +25,7 @@ export function boardCanvasPort(api: EditorPageApi): BoardWorkspacePort {
     loadBookmark: () => {
       const saved = api.getState();
       if (typeof saved !== "object" || saved === null || !("boardCanvas" in saved)) return null;
-      const bookmark = saved.boardCanvas;
-      if (typeof bookmark !== "object" || bookmark === null) return null;
-      const value = bookmark as BoardCanvasBookmark;
-      if (!isInspectorState({ ...value, objectMode: value.mode === "tiles" ? "vectors" : value.mode, pointSelection: [], busy: false })
-        || ![value.x, value.y].every(Number.isFinite) || !Number.isInteger(value.zoomIndex)
-        || !["draw", "select", "flood", "erase", "rectangle", "dropper", "scroll", "zoom"].includes(value.tool)) return null;
-      return value;
+      return isBoardBookmark(saved.boardCanvas) ? saved.boardCanvas : null;
     },
     storeBookmark: (bookmark) => api.setState({ boardCanvas: bookmark }),
   };

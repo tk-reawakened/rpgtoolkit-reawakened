@@ -7,6 +7,7 @@ export interface BoardInspectorState {
   readonly objectMode: BoardObjectKind;
   readonly selection: BoardObjectSelection | null;
   readonly pointSelection: readonly number[];
+  readonly lockedGuides: BoardEditorState["lockedGuides"];
   readonly layer: number;
   readonly busy: boolean;
   readonly settings: boolean;
@@ -37,6 +38,10 @@ export interface BoardCanvasBookmark {
   readonly tool: BoardEditorState["tool"];
   readonly layer: number;
   readonly x: number;
+  readonly hidden: BoardEditorState["hidden"];
+  readonly hiddenObjectTypes: BoardEditorState["hiddenObjectTypes"];
+  readonly hiddenGuides: BoardEditorState["hiddenGuides"];
+  readonly lockedGuides: BoardEditorState["lockedGuides"];
   readonly y: number;
   readonly zoomIndex: number;
   readonly selection: BoardObjectSelection | null;
