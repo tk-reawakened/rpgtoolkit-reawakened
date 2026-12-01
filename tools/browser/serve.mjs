@@ -5,10 +5,13 @@
 // Only these roots are served — `apps/`, `fixtures/`, `golden/`, `media/`, `tools/` — so the server cannot be talked into
 // reading anything else. A game folder comes back as one JSON payload (`/api/game`), which is the whole-package load the
 // tracer proves; the streaming modes of D-4 are entry 9.9's.
+//
+// `dev.mjs` (#3744) reuses `handleRequest`, `servedFile` and `pageHeaders`; run directly, this file only listens.
 
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 
 // `docs` and `packages/core/test/fixtures` carry the examples and authored oracles the golden scenes replay; nothing
 // else outside these roots is reachable.
@@ -24,7 +27,7 @@ const TYPES = {
 };
 
 const root = resolve(process.cwd());
-const port = Number(process.argv[process.argv.indexOf("--port") + 1]) || (process.argv.includes("--port") ? 4173 : 4173);
+const port = () => Number(process.argv[process.argv.indexOf("--port") + 1]) || (process.argv.includes("--port") ? 4173 : 4173);
 
 function inside(relative) {
   const resolved = resolve(root, relative);
@@ -62,7 +65,31 @@ function parseRange(header, size) {
   return { start, end: Math.min(end, size - 1) };
 }
 
-createServer((request, response) => {
+/** The file a request path names, as `{ relative, full }`, or null when it is outside the served roots or missing. */
+export function servedFile(pathname) {
+  const relative = normalize(decodeURIComponent(pathname)).replaceAll("\\", "/").replace(/^\/+/, "");
+  if (relative === "" || !allowed(relative)) return null;
+  const full = inside(relative);
+  if (full === null || !existsSync(full) || !statSync(full).isFile()) return null;
+  return { relative, full };
+}
+
+/** The headers a served file carries besides its type and length. */
+export function pageHeaders(relative) {
+  const extraHeaders = {};
+  if (relative.toLowerCase() === "tools/browser/editor-web/index.html") {
+    // `frame-ancestors` is ignored in meta-delivered CSP; keep this page's framing restriction in a response header.
+    extraHeaders["content-security-policy"] = "frame-ancestors 'none'";
+    extraHeaders["x-frame-options"] = "DENY";
+  }
+  if (relative === "apps/service-worker.js") {
+    // Keep the registered script URL stable so existing PWA installs can update to this build.
+    extraHeaders["service-worker-allowed"] = "/packages/runner-web/app/";
+  }
+  return extraHeaders;
+}
+
+export function handleRequest(request, response) {
   const url = new URL(request.url ?? "/", "http://localhost");
   if (url.pathname === "/health") {
     response.writeHead(200, { "content-type": "text/plain" }).end("ok");
@@ -85,29 +112,16 @@ createServer((request, response) => {
     response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ files }));
     return;
   }
-  const relative = normalize(decodeURIComponent(url.pathname)).replaceAll("\\", "/").replace(/^\/+/, "");
-  if (relative === "" || !allowed(relative)) {
+  const served = servedFile(url.pathname);
+  if (served === null) {
     response.writeHead(404).end("not found");
     return;
   }
-  const full = inside(relative);
-  if (full === null || !existsSync(full) || !statSync(full).isFile()) {
-    response.writeHead(404).end("not found");
-    return;
-  }
+  const { relative, full } = served;
   const type = TYPES[extname(full)] ?? "application/octet-stream";
   const size = statSync(full).size;
   const header = request.headers.range;
-  const extraHeaders = {};
-  if (relative.toLowerCase() === "tools/browser/editor-web/index.html") {
-    // `frame-ancestors` is ignored in meta-delivered CSP; keep this page's framing restriction in a response header.
-    extraHeaders["content-security-policy"] = "frame-ancestors 'none'";
-    extraHeaders["x-frame-options"] = "DENY";
-  }
-  if (relative === "apps/service-worker.js") {
-    // Keep the registered script URL stable so existing PWA installs can update to this build.
-    extraHeaders["service-worker-allowed"] = "/packages/runner-web/app/";
-  }
+  const extraHeaders = pageHeaders(relative);
   if (header === undefined || request.headers["if-range"] !== undefined) {
     // No validators (ETag / Last-Modified) are issued, so a conditional If-Range can never match: serve the whole file.
     response.writeHead(200, { "content-type": type, "content-length": size, "accept-ranges": "bytes", ...extraHeaders });
@@ -128,6 +142,11 @@ createServer((request, response) => {
     ...extraHeaders,
   });
   createReadStream(full, { start: range.start, end: range.end }).pipe(response);
-}).listen(port, "127.0.0.1", () => {
-  console.log(`browser host on http://127.0.0.1:${port}/packages/runner-web/app/index.html`);
-});
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const listenPort = port();
+  createServer(handleRequest).listen(listenPort, "127.0.0.1", () => {
+    console.log(`browser host on http://127.0.0.1:${listenPort}/packages/runner-web/app/index.html`);
+  });
+}
