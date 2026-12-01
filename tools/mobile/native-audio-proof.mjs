@@ -23,7 +23,7 @@ function readApkMember(apkPath, member) {
   return execFileSync("unzip", ["-p", apkPath, member.replaceAll("[", "[[]").replaceAll("*", "[*]").replaceAll("?", "[?]")], { maxBuffer: 32 * 1024 * 1024 });
 }
 export function verifyMobileApkFixture(apkPath, fixture) {
-  const packageMember = `assets/public/${fixture.package.file}`;
+  const packageMember = `assets/public/public/${fixture.package.file}`;
   const descriptorMember = `${packageMember}.json`;
   const packageBytes = readApkMember(apkPath, packageMember);
   const descriptor = JSON.parse(readApkMember(apkPath, descriptorMember).toString("utf8"));
@@ -124,6 +124,13 @@ export async function installMobileWasmProvenance(page, {
   const responseReadFailures = [];
   const scans = [];
   const context = page.context();
+  const rawWasmControlPath = "/__tkr_mobile_raw_wasm_control__";
+  let rawWasmControlDetected = false;
+  const rawWasmControlRoute = (route) => route.fulfill({
+    status: 200,
+    headers: { "content-type": "application/wasm" },
+    body: Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]),
+  });
   await context.addInitScript(installWasmProvenance, "page");
   await context.addInitScript(() => {
     const OriginalAudioContext = window.AudioContext;
@@ -148,6 +155,7 @@ export async function installMobileWasmProvenance(page, {
     window.__tkrMobileReleaseFixtureCue = null;
     window.__tkrMobileOutputGates = [];
     window.__tkrMobileAudioNodeAttempts = [];
+    window.__tkrMobileNegativeControlMode = false;
     window.AudioWorkletNode = class extends NativeNode {
       constructor(context, name, options) {
         try {
@@ -235,7 +243,8 @@ export async function installMobileWasmProvenance(page, {
               if (payload.data instanceof Uint8Array && payload.data.length <= 4096) entry.bytes = Array.from(payload.data);
             }
             const stored = record(entry);
-            if (payload?.kind === "play" && fixtureVoice !== null && payload.voice === fixtureVoice) {
+            if (payload?.kind === "play" && window.__tkrMobileNegativeControlMode !== true
+              && fixtureVoice !== null && payload.voice === fixtureVoice) {
               const firstHeld = heldPlay === null;
               if (!firstHeld) throw new Error("fixture MIDI cue play was posted more than once before capture");
               heldPlay = { message, transfer, record: stored };
@@ -254,7 +263,8 @@ export async function installMobileWasmProvenance(page, {
               return;
             }
           }
-          if (payload?.kind === "load" && normalize(payload.asset) === fixtureMidiKey) {
+          if (payload?.kind === "load" && window.__tkrMobileNegativeControlMode !== true
+            && normalize(payload.asset) === fixtureMidiKey) {
             fixtureVoice = payload.voice;
             window.__tkrMobileFixtureCueVoice = payload.voice;
           }
@@ -267,23 +277,41 @@ export async function installMobileWasmProvenance(page, {
     scans.push((async () => {
       try {
         const body = await response.body();
-        if (isRawWasmResponse(response.headers()["content-type"] ?? "", body)) rawWasmResponses.push(response.url());
+        if (isRawWasmResponse(response.headers()["content-type"] ?? "", body)) {
+          if (new URL(response.url()).pathname === rawWasmControlPath) rawWasmControlDetected = true;
+          else rawWasmResponses.push(response.url());
+        }
       } catch (error) {
         responseReadFailures.push(`${response.url()}: ${String(error)}`);
       }
     })());
   };
   context.on("response", onResponse);
+  await context.route(`**${rawWasmControlPath}`, rawWasmControlRoute);
   await page.reload();
   return {
     async collect() {
       await page.waitForTimeout(100);
+      const rawWasmControl = await page.evaluate(async (path) => {
+        const response = await fetch(path);
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        return {
+          ok: response.ok,
+          contentType: response.headers.get("content-type") ?? "",
+          hasWasmMagic: bytes.length >= 4 && bytes[0] === 0 && bytes[1] === 97 && bytes[2] === 115 && bytes[3] === 109,
+        };
+      }, rawWasmControlPath);
       await Promise.all(scans);
+      if (!rawWasmControl.ok || !rawWasmControl.contentType.includes("application/wasm") || !rawWasmControl.hasWasmMagic
+        || !rawWasmControlDetected) {
+        throw new Error(`Android response observer did not detect the raw-Wasm download control: ${JSON.stringify({ rawWasmControl, rawWasmControlDetected })}`);
+      }
       if (responseReadFailures.length > 0) throw new Error(`runtime response scan failed closed: ${JSON.stringify(responseReadFailures)}`);
       if (rawWasmResponses.length > 0) throw new Error(`runtime Wasm download response detected: ${JSON.stringify(rawWasmResponses)}`);
-      const observed = await page.evaluate(async () => {
+      const observed = await page.evaluate(async ({ expectedBankSha256, expectedMidiAsset }) => {
         const provenance = window.__tkrWasmProvenance;
         if (provenance === undefined) throw new Error("page Wasm provenance hook did not install");
+        provenance.probeUnknown();
         await provenance.flush();
         const hash = async (bytes) => {
           const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -331,12 +359,80 @@ export async function installMobileWasmProvenance(page, {
         let workletUses;
         try {
           const audio = await request("audio-events", (data) => data?.kind === "audio-events");
-          if (audio.overflow) throw new Error("worklet audio observer overflowed");
-          records = await Promise.all(audio.events.map(async ({ bankBytes, midiBytes, ...entry }) => ({
+          if (audio.overflow) throw new Error("worklet audio observer overflowed before negative controls");
+          const bankEvent = audio.events.find((event) => event.direction === "out" && event.kind === "setBank"
+            && event.bankSha === expectedBankSha256 && event.bankBytes instanceof Uint8Array);
+          const midiEvent = audio.events.find((event) => event.direction === "out" && event.kind === "load"
+            && String(event.asset).replaceAll("\\", "/").toLowerCase() === expectedMidiAsset
+            && event.midiBytes instanceof Uint8Array);
+          if (bankEvent === undefined || midiEvent === undefined) {
+            throw new Error("the live worklet did not expose the exact bank and MIDI bytes needed for negative controls");
+          }
+          window.__tkrMobileNegativeControlMode = true;
+          const controlNode = new AudioWorkletNode(audioContext, "tkr-pcm-processor");
+          const controlMute = audioContext.createGain();
+          controlMute.gain.value = 0;
+          controlNode.connect(controlMute);
+          controlMute.connect(audioContext.destination);
+          controlNode.port.start();
+          const awaitControlMessage = (matches, label) => new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              controlNode.port.removeEventListener("message", handler);
+              reject(new Error(`mobile ${label} control response timed out`));
+            }, 10_000);
+            const handler = ({ data }) => {
+              if (!matches(data)) return;
+              clearTimeout(timer);
+              controlNode.port.removeEventListener("message", handler);
+              resolve(data);
+            };
+            controlNode.port.addEventListener("message", handler);
+          });
+          const sendControlMessage = async (message, matches, label) => {
+            const response = awaitControlMessage(matches, label);
+            controlNode.port.postMessage({ kind: "message", message });
+            await response;
+          };
+          const wrongBankSha = expectedBankSha256 === "0".repeat(64) ? "1".repeat(64) : "0".repeat(64);
+          const wrongBankId = "tkr-mobile-negative-wrong-bank";
+          const cueControlBankId = "tkr-mobile-negative-wrong-cue";
+          const controlBank = (id, bankSha) => ({
+            kind: "setBank",
+            bankKind: "soundfont",
+            bank: { source: "user", id, sha256: null },
+            bankBytes: bankEvent.bankBytes,
+            bankSha,
+          });
+          await sendControlMessage(controlBank(wrongBankId, wrongBankSha),
+            (data) => data?.kind === "bank.accepted" && data.bank?.id === wrongBankId, "wrong-bank");
+          const wrongBankVoice = 9871;
+          await sendControlMessage({
+            kind: "load", voice: wrongBankVoice, track: "music", asset: expectedMidiAsset, data: midiEvent.midiBytes,
+          }, (data) => data?.kind === "ready" && data.voice === wrongBankVoice, "wrong-bank MIDI");
+          await sendControlMessage({
+            kind: "play", voice: wrongBankVoice, cue: 1, loop: false, volume: 100, positionTicks: 0,
+          }, (data) => data?.kind === "tkr.proof.play-ack" && data.voice === wrongBankVoice, "wrong-bank play");
+          await sendControlMessage(controlBank(cueControlBankId, expectedBankSha256),
+            (data) => data?.kind === "bank.accepted" && data.bank?.id === cueControlBankId, "wrong-cue bank");
+          const wrongCueVoice = 9872;
+          await sendControlMessage({
+            kind: "load", voice: wrongCueVoice, track: "music", asset: "media/wrong-cue.mid", data: midiEvent.midiBytes,
+          }, (data) => data?.kind === "ready" && data.voice === wrongCueVoice, "wrong-cue MIDI");
+          await sendControlMessage({
+            kind: "play", voice: wrongCueVoice, cue: 2, loop: false, volume: 100, positionTicks: 0,
+          }, (data) => data?.kind === "tkr.proof.play-ack" && data.voice === wrongCueVoice, "wrong-cue play");
+          controlNode.port.close();
+          controlNode.disconnect();
+          controlMute.disconnect();
+          window.__tkrMobileNegativeControlMode = false;
+          const finalAudio = await request("audio-events", (data) => data?.kind === "audio-events");
+          if (finalAudio.overflow) throw new Error("worklet audio observer overflowed during negative controls");
+          records = await Promise.all(finalAudio.events.map(async ({ bankBytes, midiBytes, ...entry }) => ({
             ...entry,
             bankBytesSha256: bankBytes instanceof Uint8Array ? await hash(bankBytes) : null,
             midiSha256: midiBytes instanceof Uint8Array ? await hash(midiBytes) : null,
           })));
+          await request("unknown", (data) => data === "unknown-complete");
           const rawWorkletUses = await request("sources", Array.isArray);
           workletUses = await Promise.all(rawWorkletUses.map(async (use) => {
             const bytes = use.bytes instanceof Uint8Array ? use.bytes : null;
@@ -364,7 +460,7 @@ export async function installMobileWasmProvenance(page, {
           workletUses,
           workletLoads: (provenance.workletLoads ?? []).map((load) => ({ url: String(load.url), error: load.error === null ? null : String(load.error) })),
         };
-      });
+      }, { expectedBankSha256, expectedMidiAsset: midiAssetKey });
       const workletLoads = selectShippedWorkletLoads(observed.workletLoads);
       if (observed.processors < 1) {
         throw new Error(`the shipped page created no production PCM worklet: ${JSON.stringify({
@@ -376,12 +472,42 @@ export async function installMobileWasmProvenance(page, {
       if (workletLoads.length !== 1 || workletLoads[0].error !== null) {
         throw new Error(`expected a successful load of the exact shipped mobile worklet: ${JSON.stringify(workletLoads)}`);
       }
+      const pageUnknownWasmControls = observed.pageUses.filter((use) => use.negativeControl && use.unknownBytes);
+      if (pageUnknownWasmControls.length !== 1) {
+        throw new Error(`the page observation-boundary unknown-Wasm control did not fail closed: ${JSON.stringify(pageUnknownWasmControls)}`);
+      }
       const pageRuntimeUses = observed.pageUses.filter((use) => !use.negativeControl);
       const unknownPageUses = pageRuntimeUses.filter((use) => use.unknownBytes || use.sha256 === null);
       if (unknownPageUses.length > 0) throw new Error(`unknown page Wasm source failed closed: ${JSON.stringify(unknownPageUses)}`);
       if (pageRuntimeUses.some((use) => use.sha256 !== approvedDecoderHash)) {
         throw new Error(`page runtime Wasm differed from approved decoder: ${JSON.stringify(pageRuntimeUses)}`);
       }
+      const workletUnknownWasmControls = observed.workletUses.filter((use) => use.negativeControl && use.unknownBytes);
+      if (workletUnknownWasmControls.length !== 1) {
+        throw new Error(`the worklet observation-boundary unknown-Wasm control did not fail closed: ${JSON.stringify(workletUnknownWasmControls)}`);
+      }
+      const negativeBankMarker = observed.records.find((record) => record.direction === "out"
+        && record.kind === "setBank" && record.bankId === "tkr-mobile-negative-wrong-bank");
+      const negativeCueMarker = observed.records.find((record) => record.direction === "out"
+        && record.kind === "setBank" && record.bankId === "tkr-mobile-negative-wrong-cue");
+      if (negativeBankMarker === undefined || negativeCueMarker === undefined
+        || negativeBankMarker.processorId !== negativeCueMarker.processorId) {
+        throw new Error("the live worklet did not report both isolated cue-negative-control bank requests");
+      }
+      const rejectedByCueSelector = (marker, endOrder = Infinity) => {
+        const trace = observed.records.filter((record) => record.processorId === marker.processorId
+          && record.seq >= marker.seq && record.seq < endOrder);
+        try {
+          selectExactCue(trace, { expectedBankSha256, expectedMidiSha256, expectedMidiAsset: midiAssetKey });
+        } catch (error) {
+          return { processorId: marker.processorId, rejected: true, reason: String(error) };
+        }
+        throw new Error(`live cue selector accepted a negative control: ${marker.bankId}`);
+      };
+      const cueNegativeControls = {
+        wrongBank: rejectedByCueSelector(negativeBankMarker, negativeCueMarker.seq),
+        wrongCue: rejectedByCueSelector(negativeCueMarker),
+      };
       const cue = selectExactCue(observed.records, {
         expectedBankSha256,
         expectedMidiSha256,
@@ -406,6 +532,10 @@ export async function installMobileWasmProvenance(page, {
           apkSha256,
           ...apkPair,
         },
+        pageUnknownWasmControls,
+        workletUnknownWasmControls,
+        rawWasmDownloadControl: { path: rawWasmControlPath, ...rawWasmControl, observedByResponseScanner: rawWasmControlDetected },
+        cueNegativeControls,
         pageRuntimeUses,
         workletRuntimeUses,
         audioEvents: { plays, controls },
@@ -419,6 +549,7 @@ export async function installMobileWasmProvenance(page, {
     },
     async dispose() {
       context.off("response", onResponse);
+      await context.unroute(`**${rawWasmControlPath}`, rawWasmControlRoute);
     },
   };
 }

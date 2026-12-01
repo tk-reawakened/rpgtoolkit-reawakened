@@ -1,8 +1,11 @@
 import { deepEqual, match, throws } from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { assertMobileWorkletDecoderUses, classifyCueCapture, isRawWasmResponse, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet } from "../native-audio-proof.mjs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { assertMobileWorkletDecoderUses, classifyCueCapture, isRawWasmResponse, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture } from "../native-audio-proof.mjs";
 import { mobileWorkletProofPrefix } from "../worklet-proof-observer.mjs";
 
 const BANK = "a".repeat(64);
@@ -188,4 +191,44 @@ test("detects raw Wasm responses by magic or MIME without treating bundled JS as
   deepEqual(isRawWasmResponse("application/octet-stream", Uint8Array.of(0, 0x61, 0x73, 0x6d, 1)), true);
   deepEqual(isRawWasmResponse("Application/Wasm; charset=binary", new Uint8Array()), true);
   deepEqual(isRawWasmResponse("text/javascript", Buffer.from("const bundled = 'AGFzbQ';")), false);
+});
+test("verifies the actual APK public package path and rejects mismatched packaged metadata", () => {
+  const root = mkdtempSync(join(tmpdir(), "mobile-apk-fixture-"));
+  const packageFile = "demo.tpk";
+  const packageBytes = Buffer.from("fixture package bytes");
+  const fixture = {
+    package: {
+      file: packageFile,
+      sha256: sha(packageBytes),
+      gameId: "fixture-game",
+    },
+  };
+  const writeApk = (apkPath, gameId) => {
+    const memberDirectory = join(root, "assets", "public", "public");
+    mkdirSync(memberDirectory, { recursive: true });
+    writeFileSync(join(memberDirectory, packageFile), packageBytes);
+    writeFileSync(join(memberDirectory, `${packageFile}.json`), JSON.stringify({
+      file: packageFile,
+      sha256: sha(packageBytes),
+      size: packageBytes.length,
+      gameId,
+    }));
+    execFileSync("zip", ["-qr", apkPath, "assets"], { cwd: root });
+  };
+  try {
+    const validApk = join(root, "valid.apk");
+    writeApk(validApk, "fixture-game");
+    deepEqual(verifyMobileApkFixture(validApk, fixture), {
+      packageMember: "assets/public/public/demo.tpk",
+      descriptorMember: "assets/public/public/demo.tpk.json",
+      packageSha256: sha(packageBytes),
+      packageSize: packageBytes.length,
+      gameId: "fixture-game",
+    });
+    const mismatchedApk = join(root, "mismatched.apk");
+    writeApk(mismatchedApk, "other-game");
+    throws(() => verifyMobileApkFixture(mismatchedApk, fixture), /does not match independent metadata/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

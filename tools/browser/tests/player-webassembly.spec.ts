@@ -35,6 +35,15 @@ const expectedForeignWasmSha256 = createHash("sha256").update(Buffer.from([0, 97
 const WORKLET_PROVENANCE_FLAG = "__tkr_test_audio_worklet_provenance";
 const provenanceBanner = (realm: "worker" | "worklet"): string =>
   `(${installWasmProvenance.toString()})(${JSON.stringify(realm)});`;
+function optInProductionWorkletProvenance(flag: string): void {
+  const prototype = AudioWorklet.prototype;
+  const addModule = prototype.addModule;
+  prototype.addModule = function (scriptURL, options): Promise<void> {
+    const url = new URL(String(scriptURL), location.href);
+    if (url.pathname === "/apps/browser/audio-worklet.js") url.searchParams.set(flag, "1");
+    return addModule.call(this, url.href, options);
+  };
+}
 
 type WasmUse = {
   readonly operation: string;
@@ -438,7 +447,9 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
   test.setTimeout(120_000);
   const fixture = audioFixture("sf3");
   servePackage(fixture);
-  await page.context().addInitScript(installWasmProvenance, "page");
+  await page.context().addInitScript({
+    content: `${provenanceBanner("page")}\n(${optInProductionWorkletProvenance.toString()})(${JSON.stringify(WORKLET_PROVENANCE_FLAG)});`,
+  });
   await page.context().addInitScript(installProductionAudioProbe);
   await instrumentProductionDecodeWorker(page);
 
@@ -570,11 +581,12 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
     expect(sharedWorkers, "no uninstrumented SharedWorker may execute Wasm").toEqual([]);
     expect(workerChildren, "decode workers may not spawn uninstrumented child realms").toEqual([]);
     const productionWorkletUrl = new URL(workletUrl);
+    productionWorkletUrl.searchParams.set(WORKLET_PROVENANCE_FLAG, "1");
     const isSuccessfulProductionWorkletLoad = (load: { readonly url: string; readonly error: string | null }): boolean =>
       new URL(load.url, page.url()).href === productionWorkletUrl.href && load.error === null;
     expect(workletLoads.some(isSuccessfulProductionWorkletLoad)
       && workletLoads.every(isSuccessfulProductionWorkletLoad),
-    `the shipped player loads only the exact production AudioWorklet URI: ${evidence}`).toBe(true);
+    `the shipped player loads only the exact production AudioWorklet URI with test provenance opt-in: ${evidence}`).toBe(true);
     const textPlainProbe = await page.evaluate(async () => {
       const response = await fetch("/test-raw-wasm-probe.txt");
       const bytes = new Uint8Array(await response.arrayBuffer());

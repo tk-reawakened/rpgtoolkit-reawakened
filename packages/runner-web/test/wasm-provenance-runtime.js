@@ -295,6 +295,14 @@ export function installWasmProvenance(realm) {
           } finally {
             negativeControl = false;
           }
+        } else if (data === "unknown") {
+          negativeControl = true;
+          try {
+            new WebAssembly.Instance(new OriginalModule(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])), {});
+            this.port.postMessage("unknown-complete");
+          } finally {
+            negativeControl = false;
+          }
         } else if (data === "sources") {
           this.port.postMessage(uses.map((use) => ({ ...use, bytes: use.bytes?.slice() ?? null })));
         }
