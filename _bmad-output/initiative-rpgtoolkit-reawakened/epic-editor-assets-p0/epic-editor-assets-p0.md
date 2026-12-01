@@ -5,6 +5,7 @@ parent: initiative-rpgtoolkit-reawakened
 covers: ["CAP-15"]
 assignee: ""
 risk: medium
+status: done
 tracker_id: "#1358"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1358"
 ---
@@ -63,3 +64,16 @@ Retained P0 tools of editor-features section 11. Item behavior T-55 is owned by 
 - Decision (amended 2026-11-21): the scene editor edits `.tkrscn` and builds the `.brd` the game plays. Story 12.16 supplies explicit reviewed import, not a second writer. Previously shipped legacy board tools remain during the transition; the author can preview and play legacy boards without importing. See [ADR 0019](../../../docs/adr/0019-tkr-authoring-formats.md#native-scene-authoring).
 - Waits on native-data-contracts because: 12.15 to 12.17 need the scene, tileset and asset-pack readers and writers (27.13, 27.14) and 12.16 needs the text-authority proof (27.6). No other story of this epic waits on epic 27.
 - T-ID mapping, added 2026-11-11: 12.15 to 12.17 have no T-ID. They are not Toolkit 3 features; their sources are ADR 0019 and `docs/spec/formats/tkr-authoring.md`.
+
+## Closure evidence
+
+Audited at `cdc94a5b766e1028c37d1200d90f3563e0145b24`, with no open GitHub sub-issues.
+
+| Done when | Evidence |
+| --- | --- |
+| Fresh game in both hosts | [#3333](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3333) and [#3775](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3775): independent Chromium and VS Code Web projects edit and reopen the retained assets, including bitmap stamps and reviewed native scene builds. Item behavior is explicit fixture data. |
+| Board tools, object modes, undo and snapping | [#2538](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/2538), [#3021](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3021), [#3085](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3085) and [#3774](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3774): shared board tools and real-host navigation, coordinate, undo and guide checks. |
+| Retained formats round-trip | The closed asset-editor plans record their supported-format and reopen proofs. [#3775](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3775) exercises saved assets and unchanged same-version bytes in the two creator lanes; [#3766](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3766) independently verifies non-default item behavior and residue byte preservation. |
+| Reviewed package plays | [#2318](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/2318) delivers the archive and install descriptor. [#3775](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3775) verifies and plays the exact download in isolation with real input. |
+
+This closes the retained P0 scope only. Full item behavior remains in Epic 29, Desktop editor-host acceptance in Epic 15, and the separate open generated-board view refresh issue is #3773. The closure removes the Epic 12 gate on 30.1 and 30.2, not the Epic 13 gate on the later Epic 30 stories.
