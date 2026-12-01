@@ -1,6 +1,8 @@
-import type { ApplyResult, ConflictChoice, TilesetArtCommand, TilesetArtSnapshot } from "@tk-reawakened/editor-model";
+import { TILESET_ART_COMMANDS, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ConflictChoice, type TilesetArtCommand, type TilesetArtSnapshot, type TilesetArtTool } from "@tk-reawakened/editor-model";
+import { DOS_PALETTE, isoSourceOffset } from "@tk-reawakened/core";
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 
@@ -24,8 +26,11 @@ interface Gesture {
   readonly pointerId: number;
   readonly tile: number;
   readonly baseTiles: TilesetArtSnapshot["tiles"];
+  readonly tool: TilesetArtTool;
   readonly rgba: readonly [number, number, number, number];
   readonly changes: Set<number>;
+  readonly startX: number;
+  readonly startY: number;
   lastX: number;
   lastY: number;
   lastClientX: number;
@@ -103,8 +108,13 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
   const [tile, setTile] = useState(0);
   const [cursor, setCursor] = useState({ x: 0, y: 0 });
   const [color, setColor] = useState("#000000");
-  const [erase, setErase] = useState(false);
+  const [tool, setTool] = useState<TilesetArtTool>("pencil");
+  const [paletteChoice, setPaletteChoice] = useState("custom");
+  const [bankIndex, setBankIndex] = useState(0);
+  const [colorBank, setColorBank] = useState(["#000000", "#ffffff", "#aa0000", "#00aa00", "#0000aa", "#aaaa00", "#aa00aa", "transparent"]);
+  const [shapeAnchor, setShapeAnchor] = useState<readonly [number, number] | null>(null);
   const [previewVersion, setPreviewVersion] = useState(0);
+  const [showGrid, setShowGrid] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [savePending, setSavePending] = useState(false);
   const [resolving, setResolving] = useState(false);
@@ -112,6 +122,8 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
   const [conflictDismissed, setConflictDismissed] = useState(false);
   const gesture = useRef<Gesture | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const oneToOne = useRef<HTMLCanvasElement>(null);
+  const isoPreview = useRef<HTMLCanvasElement>(null);
   const [canvasIssue, setCanvasIssue] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [editNotice, setEditNotice] = useState<string | null>(null);
@@ -141,6 +153,12 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
       if (target?.hasPointerCapture(current.pointerId)) target.releasePointerCapture(current.pointerId);
       setPreviewVersion((version) => version + 1);
     }
+    setShapeAnchor(null);
+  };
+  const chooseTool = (next: TilesetArtTool): void => {
+    cancelGesture();
+    setShapeAnchor(null);
+    setTool(next);
   };
 
   useLayoutEffect(() => {
@@ -239,6 +257,34 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
           data[offset + 3] = preview.rgba[3];
         }
       }
+      const oneToOneCanvas = oneToOne.current;
+      if (oneToOneCanvas !== null) {
+        oneToOneCanvas.width = active.width;
+        oneToOneCanvas.height = active.height;
+        const context = oneToOneCanvas.getContext("2d");
+        if (context !== null) context.putImageData(cache.imageData, 0, 0);
+      }
+      const isoCanvas = isoPreview.current;
+      if (isoCanvas !== null) {
+        isoCanvas.width = 64;
+        isoCanvas.height = 32;
+        const context = isoCanvas.getContext("2d");
+        if (context !== null) {
+          const projected = new ImageData(64, 32);
+          for (let y = 0; y < 32; y += 1) {
+            for (let x = 0; x < 64; x += 1) {
+              const source = isoSourceOffset(x, y);
+              if (source === null) continue;
+              const sourceX = Math.min(active.width - 1, Math.floor(source[0] * active.width / 32));
+              const sourceY = Math.min(active.height - 1, Math.floor(source[1] * active.height / 32));
+              const from = (sourceY * active.width + sourceX) * 4;
+              const to = (y * 64 + x) * 4;
+              for (let channel = 0; channel < 4; channel += 1) projected.data[to + channel] = cache.imageData.data[from + channel] ?? 0;
+            }
+          }
+          context.putImageData(projected, 0, 0);
+        }
+      }
       cache.sourceContext.putImageData(cache.imageData, 0, 0);
       cache.renderedTiles = tiles;
       cache.renderedTile = selectedTile;
@@ -253,12 +299,29 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
     const cursorSize = CANVAS_SIZE / active.width;
     cache.targetContext.lineWidth = 3;
     cache.targetContext.strokeStyle = "#ffffff";
+    if (showGrid) {
+      const cellSize = CANVAS_SIZE / active.width;
+      cache.targetContext.beginPath();
+      for (let x = 0; x <= active.width; x += 1) {
+        const edge = x * cellSize + 0.5;
+        cache.targetContext.moveTo(edge, 0);
+        cache.targetContext.lineTo(edge, CANVAS_SIZE);
+      }
+      for (let y = 0; y <= active.height; y += 1) {
+        const edge = y * cellSize + 0.5;
+        cache.targetContext.moveTo(0, edge);
+        cache.targetContext.lineTo(CANVAS_SIZE, edge);
+      }
+      cache.targetContext.strokeStyle = "rgba(0, 0, 0, 0.4)";
+      cache.targetContext.lineWidth = 1;
+      cache.targetContext.stroke();
+    }
     cache.targetContext.strokeRect(cursorX + 1.5, cursorY + 1.5, cursorSize - 3, cursorSize - 3);
     cache.targetContext.lineWidth = 1;
     cache.targetContext.strokeStyle = "#000000";
     cache.targetContext.strokeRect(cursorX + 1.5, cursorY + 1.5, cursorSize - 3, cursorSize - 3);
     setCanvasIssue(null);
-  }, [active, cursor, previewVersion, selectedTile, snapshot.conflict, snapshot.readOnly, tiles]);
+  }, [active, cursor, previewVersion, selectedTile, showGrid, snapshot.conflict, snapshot.readOnly, tiles]);
 
   const submit = (changes: readonly Pixel[]): void => {
     if (changes.length === 0 || selectedTile < 0 || !canPaint || active === undefined) return;
@@ -309,13 +372,41 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
 
   const stage = (current: Gesture, x: number, y: number): void => {
     const width = active?.width ?? 32;
-    interpolate(current.lastX, current.lastY, x, y, (px, py) => {
-      current.changes.add(pixelKey(px, py, width));
-    });
+    const height = active?.height ?? 32;
+    current.changes.clear();
+    const points = current.tool === "pencil" || current.tool === "eraser"
+      ? (() => {
+        const painted: [number, number][] = [];
+        interpolate(current.lastX, current.lastY, x, y, (px, py) => painted.push([px, py]));
+        return painted;
+      })()
+      : tilesetArtGesturePixels(current.tool, [current.startX, current.startY], [x, y], width, height);
+    for (const [px, py] of points) current.changes.add(pixelKey(px, py, width));
     current.lastX = x;
     current.lastY = y;
     setCursor({ x, y });
     setPreviewVersion((version) => version + 1);
+  };
+  const applyAt = (x: number, y: number): void => {
+    if (active === undefined) return;
+    if (tool === "dropper") {
+      const sample = tilesetArtSample(active, x, y);
+      if (sample === null) return;
+      if (sample[3] === 0) {
+        setColorBank((current) => current.map((entry, index) => index === bankIndex ? "transparent" : entry));
+        chooseTool("eraser");
+      } else {
+        const next = `#${sample.slice(0, 3).map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+        setColor(next);
+        setColorBank((current) => current.map((entry, index) => index === bankIndex ? next : entry));
+        setPaletteChoice("custom");
+        chooseTool("pencil");
+      }
+      return;
+    }
+    const rgba = brushRgba(color, tool === "eraser");
+    if (tool === "fill") submit(tilesetArtFill(active, x, y, rgba));
+    else if (tool === "replace") submit(tilesetArtReplace(active, x, y, rgba));
   };
 
   const resolve = (choice: ConflictChoice): void => {
@@ -336,10 +427,24 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
       }
     }).catch((error: unknown) => setResolveError(error instanceof Error ? error.message : String(error))).finally(() => setResolving(false));
   };
+  const clear = (): void => {
+    if (active === undefined) return;
+    submit(Array.from({ length: active.width * active.height }, (_, key) => ({
+      x: key % active.width,
+      y: Math.floor(key / active.width),
+      rgba: [0, 0, 0, 0] as const,
+    })));
+  };
 
+  const commands = useEditorCommands(TILESET_ART_COMMANDS, {
+    selected: tool,
+    enabled: canPaint,
+    select: chooseTool,
+    clear,
+  });
 
   return (
-    <section class="tkr-tileset-art" aria-label="Tileset artwork">
+    <CommandScope as="section" commands={commands} class="tkr-tileset-art" aria-label="Tileset artwork">
       <h2 class="tkr-tileset-art-heading">Tile artwork</h2>
       {readOnly ? <p class="tkr-tileset-art-note" role="note">Read only: {snapshot.readOnly?.message}</p> : null}
       {conflict === null ? null : (
@@ -366,9 +471,56 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
         }}>
           {tiles.map((_, index) => <option key={index} value={String(index)}>{index + 1}</option>)}
         </select>
+        <label for={`${ids}-bank`}>Palette bank</label>
+        <select id={`${ids}-bank`} aria-label="Palette bank" value={String(bankIndex)} disabled={!canPaint} onChange={(event) => {
+          const index = Number(event.currentTarget.value);
+          setBankIndex(index);
+          const selected = colorBank[index] ?? "#000000";
+          if (selected === "transparent") chooseTool("eraser");
+          else { setColor(selected); chooseTool("pencil"); }
+        }}>
+          {colorBank.map((entry, index) => <option key={index} value={String(index)}>{index + 1}: {entry === "transparent" ? "transparent" : entry}</option>)}
+        </select>
         <label for={`${ids}-color`}>Brush color</label>
-        <input id={`${ids}-color`} aria-label="Brush color" type="color" value={color} disabled={!canPaint} onInput={(event) => setColor(event.currentTarget.value)} onChange={(event) => setColor(event.currentTarget.value)} />
-        <button type="button" aria-pressed={erase} disabled={!canPaint} onClick={() => { cancelGesture(); setErase((value) => !value); }}>Transparent eraser</button>
+        <input id={`${ids}-color`} aria-label="Brush color" type="color" value={color} disabled={!canPaint} onInput={(event) => { const next = event.currentTarget.value; setPaletteChoice("custom"); setColor(next); setColorBank((current) => current.map((entry, index) => index === bankIndex ? next : entry)); }} onChange={(event) => { const next = event.currentTarget.value; setPaletteChoice("custom"); setColor(next); setColorBank((current) => current.map((entry, index) => index === bankIndex ? next : entry)); }} />
+        <label for={`${ids}-dos`}>DOS 16 palette</label>
+        <select id={`${ids}-dos`} aria-label="DOS 16 palette" value={paletteChoice} disabled={!canPaint} onChange={(event) => {
+          const selected = event.currentTarget.value;
+          setPaletteChoice(selected);
+          if (selected === "transparent") {
+            setColorBank((current) => current.map((entry, slot) => slot === bankIndex ? "transparent" : entry));
+            chooseTool("eraser");
+            return;
+          }
+          const index = Number(selected);
+          const offset = index * 3;
+          const next = `#${Array.from(DOS_PALETTE.slice(offset, offset + 3), (channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+          setColor(next);
+          setColorBank((current) => current.map((entry, slot) => slot === bankIndex ? next : entry));
+          chooseTool("pencil");
+        }}>
+          <option value="custom">Custom RGB</option>
+          <option value="transparent">Transparent</option>
+          {Array.from({ length: 16 }, (_, index) => <option key={index} value={String(index)}>{index}: DOS color</option>)}
+        </select>
+        <CommandButton command="tilesetArt.selectPencil" aria-pressed={tool === "pencil"} />
+        <CommandButton command="tilesetArt.selectEraser" aria-pressed={tool === "eraser"} />
+        <CommandButton command="tilesetArt.selectDropper" aria-pressed={tool === "dropper"} />
+        <CommandButton command="tilesetArt.selectFill" aria-pressed={tool === "fill"} />
+        <CommandButton command="tilesetArt.selectReplace" aria-pressed={tool === "replace"} />
+        <CommandButton command="tilesetArt.selectLine" aria-pressed={tool === "line"} />
+        <CommandButton command="tilesetArt.selectRectangle" aria-pressed={tool === "rectangle"} />
+        <CommandButton command="tilesetArt.selectFilledRectangle" aria-pressed={tool === "rectangle-filled"} />
+        <CommandButton command="tilesetArt.selectEllipse" aria-pressed={tool === "ellipse"} />
+        <CommandButton command="tilesetArt.selectFilledEllipse" aria-pressed={tool === "ellipse-filled"} />
+        <label><input type="checkbox" checked={showGrid} onChange={(event) => setShowGrid(event.currentTarget.checked)} /> Pixel grid</label>
+        {active === undefined ? null : <>
+          <label for={`${ids}-x`}>Pixel X</label>
+          <input id={`${ids}-x`} aria-label="Pixel X" type="number" min="0" max={String(active.width - 1)} value={String(cursor.x)} onInput={(event) => setCursor((current) => ({ ...current, x: Math.max(0, Math.min(active.width - 1, event.currentTarget.valueAsNumber || 0)) }))} />
+          <label for={`${ids}-y`}>Pixel Y</label>
+          <input id={`${ids}-y`} aria-label="Pixel Y" type="number" min="0" max={String(active.height - 1)} value={String(cursor.y)} onInput={(event) => setCursor((current) => ({ ...current, y: Math.max(0, Math.min(active.height - 1, event.currentTarget.valueAsNumber || 0)) }))} />
+        </>}
+        <CommandButton command="tilesetArt.clear" />
       </div> : <p class="tkr-tileset-art-empty" role="status">This tileset contains no tiles.</p>}
       {active === undefined ? null : <div class="tkr-tileset-art-canvas-wrap">
         <canvas
@@ -383,7 +535,14 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
             if (!canPaint || event.button !== 0 || active === undefined || gesture.current !== null) return;
             event.currentTarget.focus({ preventScroll: true });
             const point = coordinateAt(event.clientX, event.clientY, active.width, active.height);
-            const current: Gesture = { pointerId: event.pointerId, tile: selectedTile, baseTiles: tiles, rgba: brushRgba(color, erase), changes: new Set(), lastX: point.x, lastY: point.y, lastClientX: event.clientX, lastClientY: event.clientY };
+            if (tool === "fill" || tool === "replace" || tool === "dropper") {
+              setCursor(point);
+              applyAt(point.x, point.y);
+              return;
+            }
+            const shaped = tool === "line" || tool === "rectangle" || tool === "rectangle-filled" || tool === "ellipse" || tool === "ellipse-filled";
+            const start = shaped && shapeAnchor !== null ? shapeAnchor : [point.x, point.y] as const;
+            const current: Gesture = { pointerId: event.pointerId, tile: selectedTile, baseTiles: tiles, tool, rgba: brushRgba(color, tool === "eraser"), changes: new Set(), startX: start[0], startY: start[1], lastX: point.x, lastY: point.y, lastClientX: event.clientX, lastClientY: event.clientY };
             gesture.current = current;
             event.currentTarget.setPointerCapture(event.pointerId);
             stage(current, point.x, point.y);
@@ -409,26 +568,37 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
               cancelGesture();
               return;
             }
-            // Commit exactly the previewed pixels; layout/scroll changes alone must not invent a release segment.
             const changes: Pixel[] = Array.from(current.changes, (key) => ({
               x: key % active.width,
               y: Math.floor(key / active.width),
               rgba: current.rgba,
             }));
+            const shaped = current.tool === "line" || current.tool === "rectangle" || current.tool === "rectangle-filled" || current.tool === "ellipse" || current.tool === "ellipse-filled";
+            const shapeMoved = current.lastX !== current.startX || current.lastY !== current.startY;
             gesture.current = null;
             setPreviewVersion((version) => version + 1);
             if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+            if (shaped && !shapeMoved && shapeAnchor === null) {
+              setShapeAnchor([current.startX, current.startY]);
+              return;
+            }
+            if (shaped) setShapeAnchor(null);
             submit(changes);
           }}
           onPointerCancel={cancelGesture}
           onLostPointerCapture={cancelGesture}
           onBlur={cancelGesture}
           onKeyDown={(event) => {
-            if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || active === undefined) return;
-            if (event.key === "Escape") {
-              if (gesture.current !== null) { event.preventDefault(); cancelGesture(); }
+            if (active === undefined) return;
+            if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+              if (gesture.current !== null || shapeAnchor !== null) {
+                event.preventDefault();
+                cancelGesture();
+                setShapeAnchor(null);
+              }
               return;
             }
+            if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
             const next = event.key === "ArrowLeft" ? { x: Math.max(0, cursor.x - 1), y: cursor.y }
               : event.key === "ArrowRight" ? { x: Math.min(active.width - 1, cursor.x + 1), y: cursor.y }
               : event.key === "ArrowUp" ? { x: cursor.x, y: Math.max(0, cursor.y - 1) }
@@ -441,11 +611,33 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
             }
             if ((event.key === " " || event.key === "Enter") && canPaint && !event.repeat) {
               event.preventDefault();
-              submit([{ x: cursor.x, y: cursor.y, rgba: brushRgba(color, erase) }]);
+              if (tool === "fill" || tool === "replace" || tool === "dropper") applyAt(cursor.x, cursor.y);
+              else if (tool === "line" || tool === "rectangle" || tool === "rectangle-filled" || tool === "ellipse" || tool === "ellipse-filled") {
+                if (shapeAnchor === null) setShapeAnchor([cursor.x, cursor.y]);
+                else {
+                  const rgba = brushRgba(color, false);
+                  const changes: Pixel[] = tilesetArtGesturePixels(tool, shapeAnchor, [cursor.x, cursor.y], active.width, active.height)
+                    .map(([x, y]) => ({ x, y, rgba }));
+                  setShapeAnchor(null);
+                  submit(changes);
+                }
+              } else {
+                submit([{ x: cursor.x, y: cursor.y, rgba: brushRgba(color, tool === "eraser") }]);
+              }
             }
           }}
         />
-        <p id={`${ids}-instructions`} class="tkr-tileset-art-instructions">{active.width} × {active.height} pixels, enlarged for editing. Arrows move the cursor; Space or Enter paints; Escape cancels a stroke.</p>
+        <div class="tkr-tileset-art-previews">
+          <div role="group" aria-label="1:1 preview">
+            <p>1:1 preview</p>
+            <canvas ref={oneToOne} aria-label="Tile at 1:1 pixel size" role="img" />
+          </div>
+          <div role="group" aria-label="Isometric preview">
+            <p>Isometric preview</p>
+            <canvas ref={isoPreview} aria-label="Isometric tile preview" role="img" />
+          </div>
+        </div>
+        <p id={`${ids}-instructions`} class="tkr-tileset-art-instructions">{active.width} × {active.height} pixels, enlarged for editing. Arrows move the cursor; Space or Enter activates the selected tool; shape tools use two clicks/presses. Escape cancels.</p>
       </div>}
       {canvasIssue === null ? null : <p class="tkr-tileset-art-error" role="alert">Pixel canvas unavailable: {canvasIssue}</p>}
       {editNotice === null ? null : <p class="tkr-tileset-art-error" role="alert">{editNotice}</p>}
@@ -458,6 +650,6 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
         }).catch((error: unknown) => setSaveError(error instanceof Error ? error.message : String(error))).finally(() => setSavePending(false));
       }}>Save</button>
       {saveError === null ? null : <p class="tkr-tileset-art-error" role="alert">{saveError}</p>}
-    </section>
+    </CommandScope>
   );
 }

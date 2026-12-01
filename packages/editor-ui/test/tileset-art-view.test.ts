@@ -146,3 +146,29 @@ test("a source visit selects its one-based tile in the view only, leaving pixels
     equal(select.value, "1", "a tile past the set selects its last tile");
   } finally { await act(() => handle?.dispose()); el.remove(); }
 });
+
+test("the drawing tool commands are shared with the workbench and clear one tile as one document edit", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  await act(() => { handle = mount(el, { document: doc, services: host }); });
+  const commands = createCommandRegistry();
+  const disconnect = connectEditorCommands(el, commands);
+  try {
+    const ids = commands.getCommands().map(({ id }) => id);
+    for (const id of ["tilesetArt.selectPencil", "tilesetArt.selectFill", "tilesetArt.selectLine", "tilesetArt.clear"]) ok(ids.includes(id), `${id} is registered in the shared workbench`);
+    ok(paint(doc, 220).ok);
+    const editCount = doc.getSnapshot().edits.length;
+    await act(() => { ok(commands.execute("tilesetArt.clear")); });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const pixels = doc.getSnapshot().tiles[0]?.pixels;
+    ok(pixels !== undefined);
+    for (let alpha = 3; alpha < pixels.length; alpha += 4) equal(pixels[alpha], 0);
+    equal(doc.getSnapshot().edits.length, editCount + 1);
+  } finally { disconnect(); await act(() => handle?.dispose()); el.remove(); }
+});

@@ -37,6 +37,15 @@ export {
   type TilesetArtTile,
   type TilesetPixelChange,
 } from "./tileset-art-document.ts";
+export { TILESET_ART_COMMANDS, type TilesetArtCommandContext } from "./tileset-art-commands.ts";
+export {
+  tilesetArtFill,
+  tilesetArtGesturePixels,
+  tilesetArtReplace,
+  tilesetArtSample,
+  type PixelRgba,
+  type TilesetArtTool,
+} from "./tileset-art-tools.ts";
 export {
   DEFAULT_NEW_PROJECT,
   MAIN_FOLDER,
