@@ -293,6 +293,145 @@ test("connectSinkToGraph falls back to ScriptProcessorNode when AudioWorklet is 
   } finally {
     console.warn = originalWarn;
   }
+
+});
+
+test("ScriptProcessor fallback waits to report a blocked decoder until compressed SF3 is selected", async () => {
+  const events: SinkEvent[] = [];
+  let rejectDecoder!: (reason: unknown) => void;
+  const decoderReady = new Promise<void>((_resolve, reject) => { rejectDecoder = reject; });
+  const made = new PcmSink({
+    readAsset: (asset) => asset === `media/${MIDI}` ? wav(MIDI) : null,
+    readBank: () => bundledBank(),
+    outputRateHz: 8_000,
+    onEvent: (event) => events.push(event),
+  });
+  const graph = await connectSinkToGraph(fakeContext({ audioWorklet: undefined }), made, { decoderReady });
+  const goodBank = { source: "user", id: "good.sf2", sha256: null } as const;
+  graph.send({ kind: "setBank", bankKind: "soundfont", bank: goodBank });
+  graph.send({ kind: "load", voice: 7, track: "music", asset: `media/${MIDI}` as AssetKey, data: wav(MIDI) });
+  graph.send({ kind: "play", voice: 7, cue: 12, loop: false, volume: 100, positionTicks: 0 });
+  const left = new Float32Array(8_192);
+  made.render(left, new Float32Array(left.length), left.length);
+  ok(PcmSink.energy(left, left.length) > 0, "the uncompressed SF2 still renders audible MIDI");
+  equal(events.some((event) => event.kind === "error" && event.code === "audio.decoder-unavailable"), false,
+    "an SF2-only session does not warn about the compressed-sample decoder");
+
+  rejectDecoder(new Error("WebAssembly blocked by CSP"));
+  await decoderReady.catch(() => undefined);
+  equal(events.some((event) => event.kind === "error" && event.code === "audio.decoder-unavailable"), false,
+    "decoder failure is not reported unless a compressed bank is actually selected");
+  graph.disconnect();
+});
+test("ScriptProcessor fallback installs the pending SF3 before readiness-interleaved MIDI dispatch", async () => {
+  const events: SinkEvent[] = [];
+  const sf3 = new Uint8Array(readFileSync(join(here, "..", "..", "synth", "test", "fixtures", "test-minimal.sf3")));
+  let resolveDecoder!: () => void;
+  const decoderReady = new Promise<void>((resolve) => { resolveDecoder = resolve; });
+  const previousBank = { source: "user", id: "previous.sf2", sha256: null } as const;
+  const pendingBank = { source: "user", id: "pending.sf3", sha256: null } as const;
+  const made = new PcmSink({
+    readAsset: (asset) => asset === `media/${MIDI}` ? wav(MIDI) : null,
+    readBank: (bank) => bank.id === pendingBank.id ? sf3 : bundledBank(),
+    outputRateHz: 8_000,
+    onEvent: (event) => events.push(event),
+  });
+  const graph = await connectSinkToGraph(fakeContext({ audioWorklet: undefined }), made, { decoderReady });
+  graph.send({ kind: "setBank", bankKind: "soundfont", bank: previousBank });
+  graph.send({ kind: "setBank", bankKind: "soundfont", bank: pendingBank });
+  let midiBankAtDispatch: unknown = null;
+  const interleavedMidi = decoderReady.then(() => {
+    graph.send({ kind: "load", voice: 12, track: "music", asset: `media/${MIDI}` as AssetKey, data: wav(MIDI) });
+    midiBankAtDispatch = made.currentBank;
+  });
+  resolveDecoder();
+  await interleavedMidi;
+  equal(midiBankAtDispatch, pendingBank, "MIDI queued between decoder readiness reactions sees the installed SF3");
+  equal(made.currentBank, pendingBank, "the selected SF3 remains installed after the interleaved MIDI load");
+  equal(events.some((event) => event.kind === "ready" && event.voice === 12), true,
+    "the interleaved MIDI voice opens against the resolved bank");
+  graph.disconnect();
+});
+
+test("ScriptProcessor fallback gates only pending-bank MIDI and honors immediate controls and replacement SF2", async () => {
+  const events: SinkEvent[] = [];
+  const sf3 = new Uint8Array(readFileSync(join(here, "..", "..", "synth", "test", "fixtures", "test-minimal.sf3")));
+  let resolveDecoder!: () => void;
+  const decoderReady = new Promise<void>((resolve) => { resolveDecoder = resolve; });
+  const firstBank = { source: "user", id: "first.sf2", sha256: null } as const;
+  const pendingBank = { source: "user", id: "pending.sf3", sha256: null } as const;
+  const replacementBank = { source: "user", id: "replacement.sf2", sha256: null } as const;
+  const made = new PcmSink({
+    readAsset: (asset) => asset === `media/${MIDI}` ? wav(MIDI) : asset === `media/${MONO}` ? wav(MONO) : null,
+    readBank: (bank) => bank.id === pendingBank.id ? sf3 : bundledBank(),
+    outputRateHz: 8_000,
+    onEvent: (event) => events.push(event),
+  });
+  const graph = await connectSinkToGraph(fakeContext({ audioWorklet: undefined }), made, { decoderReady });
+  graph.send({ kind: "setBank", bankKind: "soundfont", bank: firstBank });
+  graph.send({ kind: "setBank", bankKind: "soundfont", bank: pendingBank });
+  graph.send({ kind: "load", voice: 7, track: "music", asset: `media/${MIDI}` as AssetKey, data: wav(MIDI) });
+  graph.send({ kind: "load", voice: 9, track: "music", asset: `media/${MIDI}` as AssetKey, data: wav(MIDI) });
+  equal(events.some((event) => event.kind === "ready" && event.voice === 9), false,
+    "MIDI waits for the pending compressed bank");
+  graph.send({ kind: "stop", voice: 7 });
+
+  graph.send({ kind: "load", voice: 8, track: "sfx", asset: `media/${MONO}` as AssetKey, data: wav(MONO) });
+  graph.send({ kind: "play", voice: 8, cue: 13, loop: true, volume: 100, positionTicks: 0 });
+  const left = new Float32Array(800);
+  const right = new Float32Array(left.length);
+  made.render(left, right, left.length);
+  ok(PcmSink.energy(left, left.length) > 0, "unrelated WAV playback is not blocked while the decoder is pending");
+  graph.send({ kind: "setVolume", scope: "bus", voice: null, bus: "sfx", volume: 0 });
+  made.render(left, right, left.length);
+  equal(PcmSink.energy(left, left.length), 0, "global mute applies immediately");
+  graph.send({ kind: "setVolume", scope: "bus", voice: null, bus: "sfx", volume: 100 });
+  made.render(left, right, left.length);
+  ok(PcmSink.energy(left, left.length) > 0, "global unmute applies immediately");
+
+  graph.send({ kind: "setBank", bankKind: "soundfont", bank: replacementBank });
+  equal(made.currentBank, replacementBank, "replacement SF2 supersedes the pending SF3 immediately");
+  deepEqual(events.filter((event) => event.kind === "ready").map((event) => event.voice).sort(), [8, 9],
+    "replacement bank flushes queued MIDI but the stopped pending voice stays cancelled");
+  resolveDecoder();
+  await decoderReady;
+  await Promise.resolve();
+  equal(made.currentBank, replacementBank, "late decoder readiness cannot restore the superseded SF3");
+  graph.disconnect();
+});
+
+test("ScriptProcessor fallback reports blocked SF3 selection, retains the previous SF2, and keeps playing", async () => {
+  const events: SinkEvent[] = [];
+  const sf3 = new Uint8Array(readFileSync(join(here, "..", "..", "synth", "test", "fixtures", "test-minimal.sf3")));
+  const goodBank = { source: "user", id: "good.sf2", sha256: null } as const;
+  const compressedBank = { source: "user", id: "compressed.sf3", sha256: null } as const;
+  const made = new PcmSink({
+    readAsset: (asset) => asset === `media/${MIDI}` ? wav(MIDI) : null,
+    readBank: (bank) => bank.id === goodBank.id ? bundledBank() : sf3,
+    outputRateHz: 8_000,
+    onEvent: (event) => events.push(event),
+  });
+  const graph = await connectSinkToGraph(fakeContext({ audioWorklet: undefined }), made, {
+    decoderReady: Promise.reject(new Error("WebAssembly blocked by CSP")),
+  });
+  graph.send({ kind: "setBank", bankKind: "soundfont", bank: goodBank });
+  const previousBytes = made.currentBankBytes;
+  const previousSha = made.currentBankSha;
+  graph.send({ kind: "setBank", bankKind: "soundfont", bank: compressedBank });
+  const failure = events.find((event): event is Extract<SinkEvent, { kind: "error" }> =>
+    event.kind === "error" && event.code === "audio.decoder-unavailable");
+  ok(failure !== undefined, "the selected compressed bank reports the blocked decoder");
+  ok(failure.detail.includes("WebAssembly blocked by CSP"));
+  equal(made.currentBank, goodBank, "an unavailable SF3 selection does not replace the selected SF2");
+  equal(made.currentBankBytes, previousBytes);
+  equal(made.currentBankSha, previousSha);
+
+  graph.send({ kind: "load", voice: 7, track: "music", asset: `media/${MIDI}` as AssetKey, data: wav(MIDI) });
+  graph.send({ kind: "play", voice: 7, cue: 12, loop: false, volume: 100, positionTicks: 0 });
+  const left = new Float32Array(8_192);
+  made.render(left, new Float32Array(left.length), left.length);
+  ok(PcmSink.energy(left, left.length) > 0, "the retained SF2 still renders audible MIDI");
+  graph.disconnect();
 });
 
 test("connectSinkToGraph loads the worklet and forwards setBank with the resolved bytes", async () => {
