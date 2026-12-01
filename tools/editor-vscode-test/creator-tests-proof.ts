@@ -54,7 +54,7 @@ export async function runVscodeCreatorTestsProof(
   if (directives.get("default-src") !== "'none'"
     || !/^'nonce-[a-f0-9]{36}'$/.test(directives.get("script-src") ?? "")
     || /\b(?:unsafe-eval|wasm-unsafe-eval|unsafe-inline)\b/i.test(policy ?? "")) {
-    throw new Error(`The saved-tests webview CSP is missing its nonce-only script policy or allows unsafe execution: ${policy}`);
+    throw new Error(`The saved-tests webview CSP must allow only its nonce, not WebAssembly, script origins, or JavaScript eval: ${policy}`);
   }
   await tests.getByRole("spinbutton", { name: "Seed" }).fill(String(seed));
   await tests.getByRole("textbox", { name: "Case name contains" }).fill(CREATOR_TEST_CASE_NAME);

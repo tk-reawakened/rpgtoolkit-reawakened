@@ -582,6 +582,10 @@ jobs:
         with:
           path: .vscode-test-web
           key: vscode-web-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm fixtures:fetch
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      - run: pnpm make-package fixtures/legacy/demo --closing-plan golden/closing/plan.json --game demo --out fixtures/packages/demo.tpk --title Demo
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - name: Debug adapter in VS Code for the Web
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
         run: pnpm vscode-web:test
@@ -818,7 +822,9 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm make-package fixtures/legacy/demo --closing-plan golden/closing/plan.json --game demo --out fixtures/packages/demo.tpk --title Demo
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      - run: pnpm mobile:build
+      - run: node tools/mobile/sf3-proof-package.mjs --out artifacts/mobile-sf3-proof
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      - run: MOBILE_PROOF_PACKAGE=artifacts/mobile-sf3-proof/demo.tpk pnpm mobile:build
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - name: Add Android platform
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
@@ -832,11 +838,44 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
         working-directory: packages/runner-mobile/android
         run: node ../../../tools/mobile/gradle-build.mjs --attempts 3 --delays 10000,30000
+      - name: Build the proof-only provenance APK inputs
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+        run: |
+          MOBILE_PROVENANCE_INSTRUMENT=1 MOBILE_PROOF_PACKAGE=artifacts/mobile-sf3-proof/demo.tpk pnpm mobile:build
+          cd packages/runner-mobile && npx cap sync android
+      - name: Assemble the proof-only provenance APK
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+        working-directory: packages/runner-mobile/android
+        run: node ../../../tools/mobile/gradle-build.mjs --attempts 3 --delays 10000,30000 --out "$GITHUB_WORKSPACE/artifacts/mobile-apk-instrumented"
+      - uses: actions/upload-artifact@v6
+        if: always() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false')
+        with:
+          name: mobile-apk-instrumented
+          path: artifacts/mobile-apk-instrumented/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Assemble native audio capture companion
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+        run: packages/runner-mobile/android/gradlew -p tools/mobile/audio-capture-android :app:assembleDebug --no-daemon --console=plain --info
       - uses: actions/upload-artifact@v6
         if: always() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false')
         with:
           name: mobile-apk
           path: artifacts/mobile-build/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v6
+        if: always() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false')
+        with:
+          name: mobile-audio-capture-apk
+          path: tools/mobile/audio-capture-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v6
+        if: always() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false')
+        with:
+          name: mobile-sf3-fixture-metadata
+          path: artifacts/mobile-sf3-proof/proof.json
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@v6
@@ -904,12 +943,30 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm build
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      - name: Download the debug APK
+      - name: Download the proof-only provenance APK
+        uses: actions/download-artifact@v8
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+        with:
+          name: mobile-apk-instrumented
+          path: packages/runner-mobile/android/app/build/outputs/apk/debug
+      - name: Download the uninstrumented APK for build parity
         uses: actions/download-artifact@v8
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
         with:
           name: mobile-apk
-          path: packages/runner-mobile/android/app/build/outputs/apk/debug
+          path: artifacts/mobile-apk-parity
+      - name: Download the audio capture companion APK
+        uses: actions/download-artifact@v8
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+        with:
+          name: mobile-audio-capture-apk
+          path: tools/mobile/audio-capture-android/app/build/outputs/apk/debug
+      - name: Download SF3 fixture metadata
+        uses: actions/download-artifact@v8
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+        with:
+          name: mobile-sf3-fixture-metadata
+          path: artifacts/mobile-sf3-proof
       - name: Install Playwright Android driver
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
         run: pnpm exec playwright install android
@@ -956,14 +1013,17 @@ jobs:
           CI: "true"
           # Preserve Playwright API diagnostics if capture or interaction stalls (#1621, #1668).
           DEBUG: "pw:api"
+          MOBILE_AUDIO_CAPTURE_APK: tools/mobile/audio-capture-android/app/build/outputs/apk/debug/app-debug.apk
+          MOBILE_AUDIO_FIXTURE_MANIFEST: artifacts/mobile-sf3-proof/proof.json
+          MOBILE_APK_PARITY: artifacts/mobile-apk-parity/app-debug.apk
         with:
           api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          # Keep userdata bounded on hosted runners; the demo APK still runs the full proof.
+          # Keep userdata bounded on hosted runners; the test APK carries an SF3 playback fixture.
           disk-size: 2048M
-          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -gpu swiftshader_indirect
+          emulator-options: -no-window -no-boot-anim -camera-back none -gpu swiftshader_indirect
           disable-animations: true
           # The start marker distinguishes "the advisory lane never started" from "it started and wrote no verdict".
           script: |

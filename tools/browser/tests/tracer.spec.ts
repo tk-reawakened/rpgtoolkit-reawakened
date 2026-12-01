@@ -57,18 +57,16 @@ test("demo tracer reports the committed tick-120 hashes and presents its capture
   expect(seconds, "boot cost, for the record").toBeLessThan(30);
 });
 
-test("the browser probes VP9+Opus and no WebAssembly on the default player path", async ({ page }) => {
-  await page.goto("/packages/runner-web/app/index.html?game=demo");
-  const probes = await page.evaluate(() => {
+test("the demo tracer reports Opus and VP9 browser capabilities without asserting playback", async ({ page }) => {
+  await page.goto("/packages/runner-web/app/index.html?game=demo&tracer=1");
+  const capabilities = await page.evaluate(() => {
+    const audio = document.createElement("audio");
     const video = document.createElement("video");
     return {
+      opus: audio.canPlayType('audio/ogg; codecs="opus"'),
       vp9: video.canPlayType('video/webm; codecs="vp9"'),
-      opus: video.canPlayType('audio/webm; codecs="opus"'),
-      wasm: typeof WebAssembly,
-      wasmUsed: (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).some((entry) => entry.name.endsWith(".wasm")),
     };
   });
-  expect(probes.vp9).not.toBe("");
-  expect(probes.opus).not.toBe("");
-  expect(probes.wasmUsed).toBe(false);
+  expect(capabilities.opus, "the tracer checks Opus decoder capability only").not.toBe("");
+  expect(capabilities.vp9).not.toBe("");
 });

@@ -12,10 +12,11 @@ import { createReadStream, existsSync, readdirSync, readFileSync, statSync } fro
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { installWasmProvenance } from "@tk-reawakened/runner-web/testing";
 
-// `docs` and `packages/core/test/fixtures` carry the examples and authored oracles the golden scenes replay; nothing
-// else outside these roots is reachable.
-const ROOTS = ["apps", "docs", "fixtures", "golden", "media", "stock", "tools", "packages/core/test/fixtures", "packages/runner-mobile/app", "packages/runner-web/app"];
+// `docs`, `packages/core/test/fixtures`, and `packages/synth/test/fixtures` carry examples, audio oracles and the SF3
+// decoder probe bank; nothing else outside these roots is reachable.
+const ROOTS = ["apps", "docs", "fixtures", "golden", "media", "stock", "tools", "packages/core/test/fixtures", "packages/synth/test/fixtures", "packages/runner-mobile/app", "packages/runner-web/app"];
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -27,7 +28,12 @@ const TYPES = {
 };
 
 const root = resolve(process.cwd());
-const port = () => Number(process.argv[process.argv.indexOf("--port") + 1]) || (process.argv.includes("--port") ? 4173 : 4173);
+const port = Number(process.argv[process.argv.indexOf("--port") + 1]) || 4173;
+// Playwright opts in only on the exact production AudioWorklet request; ordinary browser serving is uninstrumented.
+const WORKLET_PROVENANCE_FLAG = "__tkr_test_audio_worklet_provenance";
+const workletProvenanceBanner = process.argv.includes("--test-audio-worklet-provenance")
+  ? Buffer.from(`(${installWasmProvenance.toString()})("worklet");\n`)
+  : null;
 
 function inside(relative) {
   const resolved = resolve(root, relative);
@@ -91,6 +97,14 @@ export function pageHeaders(relative) {
 
 export function handleRequest(request, response) {
   const url = new URL(request.url ?? "/", "http://localhost");
+  const hasWorkletProvenanceFlag = url.searchParams.has(WORKLET_PROVENANCE_FLAG);
+  if (hasWorkletProvenanceFlag && (workletProvenanceBanner === null
+    || url.pathname !== "/apps/browser/audio-worklet.js"
+    || url.searchParams.get(WORKLET_PROVENANCE_FLAG) !== "1"
+    || url.searchParams.size !== 1)) {
+    response.writeHead(400).end("test provenance is only valid on the exact AudioWorklet asset");
+    return;
+  }
   if (url.pathname === "/health") {
     response.writeHead(200, { "content-type": "text/plain" }).end("ok");
     return;
@@ -119,13 +133,18 @@ export function handleRequest(request, response) {
   }
   const { relative, full } = served;
   const type = TYPES[extname(full)] ?? "application/octet-stream";
-  const size = statSync(full).size;
+  const instrumentedWorklet = relative === "apps/browser/audio-worklet.js" && hasWorkletProvenanceFlag && workletProvenanceBanner !== null;
+  const servedBytes = instrumentedWorklet
+    ? Buffer.concat([workletProvenanceBanner, Buffer.from("\n"), readFileSync(full)])
+    : null;
+  const size = servedBytes?.byteLength ?? statSync(full).size;
   const header = request.headers.range;
   const extraHeaders = pageHeaders(relative);
   if (header === undefined || request.headers["if-range"] !== undefined) {
     // No validators (ETag / Last-Modified) are issued, so a conditional If-Range can never match: serve the whole file.
     response.writeHead(200, { "content-type": type, "content-length": size, "accept-ranges": "bytes", ...extraHeaders });
-    createReadStream(full).pipe(response);
+    if (servedBytes === null) createReadStream(full).pipe(response);
+    else response.end(servedBytes);
     return;
   }
   const range = parseRange(header, size);
@@ -141,12 +160,12 @@ export function handleRequest(request, response) {
     "accept-ranges": "bytes",
     ...extraHeaders,
   });
-  createReadStream(full, { start: range.start, end: range.end }).pipe(response);
+  if (servedBytes === null) createReadStream(full, { start: range.start, end: range.end }).pipe(response);
+  else response.end(servedBytes.subarray(range.start, range.end + 1));
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const listenPort = port();
-  createServer(handleRequest).listen(listenPort, "127.0.0.1", () => {
-    console.log(`browser host on http://127.0.0.1:${listenPort}/packages/runner-web/app/index.html`);
+  createServer(handleRequest).listen(port, "127.0.0.1", () => {
+    console.log(`browser host on http://127.0.0.1:${port}/packages/runner-web/app/index.html`);
   });
 }
