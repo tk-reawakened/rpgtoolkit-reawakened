@@ -125,6 +125,7 @@ export async function installMobileWasmProvenance(page, {
   const scans = [];
   const context = page.context();
   const rawWasmControlPath = "/__tkr_mobile_raw_wasm_control__";
+  const rawWasmControlUrl = new URL(rawWasmControlPath, page.url()).href;
   let rawWasmControlDetected = false;
   const rawWasmControlRoute = (route) => route.fulfill({
     status: 200,
@@ -287,7 +288,7 @@ export async function installMobileWasmProvenance(page, {
     })());
   };
   context.on("response", onResponse);
-  await context.route(`**${rawWasmControlPath}`, rawWasmControlRoute);
+  await context.route(rawWasmControlUrl, rawWasmControlRoute);
   await page.reload();
   return {
     async collect() {
@@ -534,7 +535,7 @@ export async function installMobileWasmProvenance(page, {
         },
         pageUnknownWasmControls,
         workletUnknownWasmControls,
-        rawWasmDownloadControl: { path: rawWasmControlPath, ...rawWasmControl, observedByResponseScanner: rawWasmControlDetected },
+        rawWasmDownloadControl: { path: rawWasmControlPath, url: rawWasmControlUrl, ...rawWasmControl, observedByResponseScanner: rawWasmControlDetected },
         cueNegativeControls,
         pageRuntimeUses,
         workletRuntimeUses,
@@ -549,7 +550,7 @@ export async function installMobileWasmProvenance(page, {
     },
     async dispose() {
       context.off("response", onResponse);
-      await context.unroute(`**${rawWasmControlPath}`, rawWasmControlRoute);
+      await context.unroute(rawWasmControlUrl, rawWasmControlRoute);
     },
   };
 }
