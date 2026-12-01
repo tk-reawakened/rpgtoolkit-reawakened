@@ -13,7 +13,10 @@ export const COMPRESSED_AUDIO_FIXTURES = [
 ];
 
 export const COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS = 30;
-export const COMPRESSED_AUDIO_LOOP_SECONDS = 2.25;
+export const COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT = 4;
+export const COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS = 2;
+export const COMPRESSED_AUDIO_LOOP_SECONDS = COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS / 60
+  * COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT + COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS;
 export const COMPRESSED_AUDIO_START_DELAY_SECONDS = 12;
 export const INVALID_AUDIO_ASSET = "Media/mobile-invalid-audio.ogg";
 export const INVALID_AUDIO_BYTES = Buffer.from("not-an-ogg-audio-stream\n", "utf8");
@@ -65,11 +68,12 @@ export function addCompressedAudioProofAssets(files, root) {
     sequence: {
       initialDelaySeconds: COMPRESSED_AUDIO_START_DELAY_SECONDS,
       perFixtureSeconds: COMPRESSED_AUDIO_LOOP_SECONDS,
+      cueStartLatencyMarginSeconds: COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS,
       interFixtureDelaySeconds: 0.1,
       invalidControlSeconds: 0.5,
       fixtureCount: fixtureRows.length,
       expectedLengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
-      requiredRepeatCount: 4,
+      requiredRepeatCount: COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT,
     },
   };
 }

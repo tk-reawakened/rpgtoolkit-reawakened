@@ -1,6 +1,9 @@
 import {
+  COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS,
   COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
   COMPRESSED_AUDIO_FIXTURES,
+  COMPRESSED_AUDIO_LOOP_SECONDS,
+  COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT,
   INVALID_AUDIO_ASSET,
 } from "./compressed-audio-proof-package.mjs";
 
@@ -42,8 +45,12 @@ export function validateCompressedAudioFixtureManifest(compressedAudio) {
   const sequence = compressedAudio.sequence;
   requireCondition(sequence?.fixtureCount === expectedFormats.size
     && sequence.expectedLengthTicks === COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS
-    && sequence.requiredRepeatCount >= 4,
-  "compressed-audio sequence does not cover four full periods for every fixture");
+    && sequence.requiredRepeatCount === COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT
+    && sequence.cueStartLatencyMarginSeconds === COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS
+    && sequence.perFixtureSeconds === COMPRESSED_AUDIO_LOOP_SECONDS
+    && sequence.perFixtureSeconds >= (sequence.expectedLengthTicks / 60) * sequence.requiredRepeatCount
+      + sequence.cueStartLatencyMarginSeconds,
+  "compressed-audio sequence does not reserve four full periods plus bounded cue-start latency");
   requireCondition(compressedAudio.scriptPath === "Prg/mobile-compressed-audio-proof.prg",
     "compressed-audio proof script path changed unexpectedly");
   return { fixtures: [...byFormat.values()], invalid, sequence };
@@ -94,18 +101,21 @@ export function validateCompressedAudioProof({
     const lengthFrames = Math.floor((expected.expectedLengthTicks * ready.outputRateHz + 30) / 60);
     requireCondition(ready.periodFrames === lengthFrames,
       `${expected.format} prepared PCM duration is not the header-derived tick length: ${ready.periodFrames} != ${lengthFrames}`);
-    requireCondition(play.voice === ready.voice && play.loop === true && play.positionTicks === 0,
-      `${expected.format} playback was not the looping prepared voice from tick zero`);
+    requireCondition(play.voice === ready.voice && play.track === "music" && play.loop === true
+      && Number.isSafeInteger(play.cue) && play.cue > 0
+      && Number.isSafeInteger(play.positionTicks) && play.positionTicks >= 0 && play.positionTicks < ready.lengthTicks,
+    `${expected.format} playback cue was not the prepared looping voice at a valid cue-time position`);
     requireCondition(capture.voice === ready.voice && capture.track === play.track && capture.loop === true
-      && capture.lengthTicks === expected.expectedLengthTicks,
+      && capture.lengthTicks === expected.expectedLengthTicks && capture.startFrame === play.currentFrame,
     `${expected.format} output capture is not bound to the prepared looping cue`);
     requireCondition(capture.periodFrames === lengthFrames && capture.sampleRate === ready.outputRateHz
       && capture.targetFrames === lengthFrames * manifest.sequence.requiredRepeatCount
       && capture.capturedFrames === capture.targetFrames && capture.complete === true,
     `${expected.format} did not capture the bounded full-period loop window: ${JSON.stringify(capture)}`);
     requireCondition(Number.isSafeInteger(capture.startFrame) && Number.isSafeInteger(capture.firstOutputFrame)
-      && Number.isSafeInteger(capture.stopFrame) && capture.stopFrame - capture.startFrame >= capture.targetFrames,
-    `${expected.format} loop output did not remain active for four header-derived periods`);
+      && Number.isSafeInteger(capture.stopFrame) && capture.firstOutputFrame === capture.startFrame
+      && capture.stopFrame - capture.startFrame >= capture.targetFrames,
+    `${expected.format} loop output did not remain active for four header-derived periods from its selected cue`);
     requireCondition(Number.isFinite(capture.outputPeak) && capture.outputPeak > 0.001,
       `${expected.format} loop output was silent or below the non-silence threshold`);
     requireCondition(Number.isFinite(capture.repeatMaxError) && capture.repeatMaxError <= 0.00001,
@@ -121,6 +131,8 @@ export function validateCompressedAudioProof({
       sampleRateHz: ready.outputRateHz,
       periodFrames: ready.periodFrames,
       loop: play.loop,
+      cueId: play.cue,
+      startPositionTicks: play.positionTicks,
       observedOutputFrames: capture.capturedFrames,
       observedLoopSeconds: capture.periodFrames / capture.sampleRate,
       outputPeak: capture.outputPeak,

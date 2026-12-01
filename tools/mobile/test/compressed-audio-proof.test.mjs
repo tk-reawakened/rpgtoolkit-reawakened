@@ -6,8 +6,11 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   addCompressedAudioProofAssets,
-  COMPRESSED_AUDIO_FIXTURES,
+  COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS,
   COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
+  COMPRESSED_AUDIO_FIXTURES,
+  COMPRESSED_AUDIO_LOOP_SECONDS,
+  COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT,
   INVALID_AUDIO_ASSET,
   INVALID_AUDIO_BYTES,
 } from "../compressed-audio-proof-package.mjs";
@@ -26,7 +29,13 @@ const compressedAudio = {
   })),
   invalid: { asset: INVALID_AUDIO_ASSET, sha256: sha("f"), size: INVALID_AUDIO_BYTES.length },
   scriptPath: "Prg/mobile-compressed-audio-proof.prg",
-  sequence: { fixtureCount: COMPRESSED_AUDIO_FIXTURES.length, expectedLengthTicks: 30, requiredRepeatCount: 4 },
+  sequence: {
+    fixtureCount: COMPRESSED_AUDIO_FIXTURES.length,
+    expectedLengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
+    requiredRepeatCount: COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT,
+    cueStartLatencyMarginSeconds: COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS,
+    perFixtureSeconds: COMPRESSED_AUDIO_LOOP_SECONDS,
+  },
 };
 
 function observedProof() {
@@ -36,12 +45,13 @@ function observedProof() {
   for (const [index, fixture] of compressedAudio.fixtures.entries()) {
     const voice = index + 1;
     records.push({ direction: "out", kind: "prepared", asset: fixture.asset.toLowerCase(), voice,
-      lengthTicks: 30, periodFrames, outputRateHz: 48_000, sampleRate: 48_000, track: "music" });
+      lengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS, periodFrames, outputRateHz: 48_000, sampleRate: 48_000, track: "music" });
     records.push({ direction: "out", kind: "play", asset: fixture.asset.toLowerCase(), voice,
-      loop: true, positionTicks: 0, track: "music" });
-    loopCaptures.push({ asset: fixture.asset.toLowerCase(), voice, track: "music", loop: true, lengthTicks: 30,
+      cue: voice, loop: true, positionTicks: 27, currentFrame: 100, track: "music" });
+    loopCaptures.push({ asset: fixture.asset.toLowerCase(), voice, track: "music", loop: true,
+      lengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
       sampleRate: 48_000, outputRateHz: 48_000, periodFrames, targetFrames: 96_000, capturedFrames: 96_000,
-      startFrame: 100, firstOutputFrame: 128, stopFrame: 100_200, complete: true, outputPeak: 0.25, repeatMaxError: 0 });
+      startFrame: 100, firstOutputFrame: 100, stopFrame: 100_200, complete: true, outputPeak: 0.25, repeatMaxError: 0 });
   }
   return {
     compressedAudio,
@@ -62,6 +72,7 @@ test("compressed-audio mobile proof validates all actual-format identities and f
   assert.equal(proof.platform, "Android 16 API 36 x86_64");
   assert.equal(proof.fixtures.length, 7);
   assert.deepEqual(proof.fixtures.map(({ format }) => format), COMPRESSED_AUDIO_FIXTURES.map(({ format }) => format));
+  assert.equal(proof.fixtures[0].startPositionTicks, 27);
   assert.equal(proof.fixtures[0].observedLoopSeconds, 0.5);
   assert.equal(proof.unsupportedControl.prepared, false);
   assert.equal(proof.unsupportedControl.played, false);
@@ -82,6 +93,9 @@ test("mobile proof package records the exact authored fixture bytes and bounded 
   const script = new TextDecoder().decode(files.get(metadata.scriptPath));
   assert.equal((script.match(/mediaPlay\(/g) ?? []).length, COMPRESSED_AUDIO_FIXTURES.length + 1);
   assert.ok(script.includes("threadSleep(getThreadId(), 12)"));
+  assert.ok(script.includes(`threadSleep(getThreadId(), ${COMPRESSED_AUDIO_LOOP_SECONDS})`));
+  assert.ok(COMPRESSED_AUDIO_LOOP_SECONDS >= (COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS / 60)
+    * COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT + COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS);
   assert.ok(script.includes("loop: true"));
   assert.ok(script.includes("Media/mobile-invalid-audio.ogg"));
 });
@@ -108,6 +122,20 @@ test("compressed-audio mobile proof rejects non-header-derived durations and inc
   const shortLoop = observedProof();
   shortLoop.loopCaptures[0].capturedFrames -= 128;
   assert.throws(() => validateCompressedAudioProof(shortLoop), /full-period loop window/);
+});
+
+test("compressed-audio proof preserves a late valid cue position and rejects invalid or misbound starts", () => {
+  const latePreparedStart = observedProof();
+  assert.equal(latePreparedStart.records[1].positionTicks, 27);
+  assert.equal(validateCompressedAudioProof(latePreparedStart).fixtures[0].startPositionTicks, 27);
+
+  const outOfRange = observedProof();
+  outOfRange.records[1].positionTicks = COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS;
+  assert.throws(() => validateCompressedAudioProof(outOfRange), /valid cue-time position/);
+
+  const misboundCapture = observedProof();
+  misboundCapture.loopCaptures[0].startFrame += 128;
+  assert.throws(() => validateCompressedAudioProof(misboundCapture), /not bound to the prepared looping cue/);
 });
 
 test("compressed-audio mobile proof rejects silence, repeat drift, and missing unsupported control", () => {
