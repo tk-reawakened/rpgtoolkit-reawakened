@@ -909,6 +909,8 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   await expect(mirror).toBeVisible();
   await mirrorRoot.getByLabel("Tile", { exact: true }).selectOption({ label: "2" });
   const canvas = surface(main);
+  await expect(canvas).toBeVisible();
+  await expect(canvas).toHaveAttribute("aria-disabled", "false");
   await main.getByLabel("Brush color").fill("#20b0e0");
 
   // One asymmetric pixel, undone and redone through the shared document history both views read.
@@ -916,6 +918,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   expect(tile2Before).not.toEqual(blue);
   expect(original).not.toEqual(blue);
   await beginStroke(page, canvas, 3, 7);
+  await expect(canvas).toBeFocused();
   await page.mouse.up();
   for (const view of [canvas, mirror]) {
     await expectPixel(page, view, 3, 7, blue);

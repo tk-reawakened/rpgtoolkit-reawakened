@@ -38,13 +38,12 @@ import {
     type BoardViewTool,
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, ClipboardService, DocumentEdited, ImageExportService } from "@tk-reawakened/platform-services";
-import { createPortal } from "preact/compat";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import { BoardCanvas } from "./board-canvas.tsx";
 import { BoardLightingView, INITIAL_SHADE_UI, type ShadeUi } from "./board-lighting-view.tsx";
 import { useBoardSubmit } from "./use-board-submit.ts";
-import { BoardInspector } from "./board-inspector.tsx";
+import { LocalBoardInspector } from "./board-inspector.tsx";
 import { BoardObjectsView, type BoardObjectsNavigation } from "./board-objects-view.tsx";
 import { BoardPropertiesView, type BoardPropertiesNavigation } from "./board-properties-view.tsx";
 import type { BoardWorkspacePort } from "./board-workspace-port.ts";
@@ -1169,8 +1168,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           {...(objectNavigation === undefined ? {} : { navigation: objectNavigation })} />
       </div> : null}
       </div>
-      {workspace?.kind === "local" ? createPortal(
-        <BoardInspector doc={doc} state={inspector.projection} run={inspector.run} isLive={inspector.isLive}
+      {workspace?.kind === "local" ? (
+        <LocalBoardInspector shelf={workspace.inspector} doc={doc} state={inspector.projection} run={inspector.run} isLive={inspector.isLive}
           onEdited={onEdited} pendingEdits={pendingEdits} commands={commands} onKeyDown={onBoardKeyDown}
           reportNotice={(message) => {
             if (workspace.inspector.isConnected && workspace.inspector.closest("[hidden]") === null) return false;
@@ -1179,8 +1178,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           }}
           {...(navigation === undefined ? {} : { navigation })}
           {...(objectNavigation === undefined ? {} : { objectNavigation })}
-          {...(audition === undefined ? {} : { audition })} />,
-        workspace.inspector,
+          {...(audition === undefined ? {} : { audition })} />
       ) : null}
     </CommandScope>
   );

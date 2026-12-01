@@ -30,7 +30,7 @@ function Dock({ target, hide, notice }: DockProps) {
 
 /** Mount only the collapsible chrome; the active board supplies its own, independently retained inspector DOM. */
 export interface BoardInspectorDock {
-  setTarget(next: HTMLElement | null): void;
+  setTarget(next: HTMLElement | null, boardVisible: boolean): void;
   reportNotice(message: string): boolean;
   reveal(): void;
   dispose(): void;
@@ -38,12 +38,13 @@ export interface BoardInspectorDock {
 
 export function mountBoardInspectorDock(element: HTMLElement): BoardInspectorDock {
   let target: HTMLElement | null = null;
+  let boardVisible = false;
   let previousFocus: HTMLElement | null = null;
   let notice: string | null = null;
   let opened = false;
   let hasShown = false;
   const display = (): void => {
-    element.hidden = !opened;
+    element.hidden = !opened || !boardVisible;
     render(<Dock target={target} hide={hide} notice={notice} />, element);
   };
   const hide = (): void => {
@@ -63,14 +64,15 @@ export function mountBoardInspectorDock(element: HTMLElement): BoardInspectorDoc
   };
   display();
   return {
-    setTarget(next: HTMLElement | null): void {
-      if (next === target) return;
+    setTarget(next: HTMLElement | null, visible: boolean): void {
+      if (next === target && visible === boardVisible) return;
       target = next;
+      boardVisible = visible;
       if (next !== null && !hasShown) { opened = true; hasShown = true; }
       display();
     },
     reportNotice(message: string): boolean {
-      if (!opened || !element.isConnected) return false;
+      if (element.hidden || !element.isConnected) return false;
       notice = message;
       display();
       element.scrollTop = 0;

@@ -464,7 +464,10 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       ? { viewKey: splitEntry.viewKey, document: splitEntry.document }
       : { viewKey: views.get(tabs.getSnapshot().active ?? "")?.viewKey ?? `browser-tab:${tabs.getSnapshot().active ?? "none"}`, document: primary };
     activeBoardViewKey = active.document?.kind === "board" ? active.viewKey : null;
-    boardInspectorDock?.setTarget(activeBoardViewKey === null ? null : boardInspectorElements.get(activeBoardViewKey) ?? null);
+    boardInspectorDock?.setTarget(
+      activeBoardViewKey === null ? null : boardInspectorElements.get(activeBoardViewKey) ?? null,
+      primary?.kind === "board" || splitEntry !== null,
+    );
     options.onActiveBoardView?.(active);
   };
 

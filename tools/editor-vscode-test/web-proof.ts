@@ -3172,13 +3172,20 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
   const splitFrames = await visibleNativeBoards(page, 2);
   const leftBoard = splitFrames[0]!.locator(".tkr-board");
   const rightBoard = splitFrames[1]!.locator(".tkr-board");
-  const leftSelection = leftBoard.getByRole("button", { name: "Column 2, row 3: empty", exact: true });
-  const rightSelection = rightBoard.getByRole("button", { name: "Column 6, row 3: empty", exact: true });
+  // Select by grid coordinates, not by tile contents: this fixture's board state can evolve independently of this proof.
+  const cellAt = (board: Locator, column: number, row: number): Locator =>
+    board.locator(`[role="grid"] [role="row"][aria-rowindex="${row}"] [role="gridcell"][aria-colindex="${column}"] > button`);
+  const leftSelection = cellAt(leftBoard, 2, 3);
+  const rightSelection = cellAt(rightBoard, 6, 3);
+  const sharedBytes = await readBacking(PROPERTIES_BOARD);
+  await expect(leftSelection).toHaveCount(1);
+  await expect(rightSelection).toHaveCount(1);
   await leftSelection.click();
   await rightSelection.click();
   await expect(leftSelection).toHaveAttribute("tabindex", "0");
   await expect(rightSelection).toHaveAttribute("tabindex", "0");
-  const sharedBytes = await readBacking(PROPERTIES_BOARD);
+  // Cursor movement is view state and must not alter the persisted board.
+  await expect.poll(() => readBacking(PROPERTIES_BOARD)).toEqual(sharedBytes);
   const parsedShared = readBoard(new BinaryReader(sharedBytes));
   if (!parsedShared.ok) throw new Error(parsedShared.error.message);
   const splitShelf = await showVscodeBoardInspector(page, expect);

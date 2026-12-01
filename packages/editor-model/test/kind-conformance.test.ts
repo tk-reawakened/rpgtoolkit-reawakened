@@ -225,7 +225,15 @@ for (const entry of CASES) {
     ok(doc.undo(applied.editId).ok);
     const after = doc.getSnapshot();
     equal(after.dirty, false);
-    deepEqual({ ...after, edits: [] }, { ...before, edits: [], canRedo: after.canRedo });
+    if ("revision" in before && "revision" in after) {
+      const { revision: previousRevision, ...previous } = before;
+      const { revision: undoRevision, ...restored } = after;
+      ok(typeof undoRevision === "number" && typeof previousRevision === "number" && undoRevision > previousRevision,
+        "Undo restores the data, not the revision used to reject an in-flight stale board edit");
+      deepEqual({ ...restored, edits: [] }, { ...previous, edits: [], canRedo: after.canRedo });
+    } else {
+      deepEqual({ ...after, edits: [] }, { ...before, edits: [], canRedo: after.canRedo });
+    }
     deepEqual(doc.serialize(), entry.bytes);
   });
 

@@ -1,6 +1,7 @@
 import type { CommandRegistry, PendingEdits } from "@tk-reawakened/editor-model";
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
-import { useState } from "preact/hooks";
+import { render } from "preact";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { AuditionPanel } from "./board-audition.ts";
 import { BoardObjectsView, type BoardObjectsNavigation } from "./board-objects-view.tsx";
 import { BoardPropertiesView, type BoardPropertiesNavigation } from "./board-properties-view.tsx";
@@ -22,6 +23,13 @@ export interface BoardInspectorProps {
   readonly audition?: AuditionPanel;
   readonly onKeyDown?: (event: KeyboardEvent) => false | void;
   readonly commands?: CommandRegistry;
+}
+
+/** The browser owns the shelf element separately from the canvas's DOM. */
+export function LocalBoardInspector({ shelf, ...props }: BoardInspectorProps & { readonly shelf: HTMLElement }) {
+  useLayoutEffect(() => () => render(null, shelf), [shelf]);
+  useLayoutEffect(() => { render(<BoardInspector {...props} />, shelf); });
+  return null;
 }
 
 /** A shelf over the originating canvas and its one document, not a miniature board editor. */

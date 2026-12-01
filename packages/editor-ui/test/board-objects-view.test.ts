@@ -377,11 +377,7 @@ test("invalidated asset picker reports a workbench-visible refusal without dirty
   let notice: string | null = null;
   const navigation: Navigation = {
     open: async () => null,
-    pickAsset: async () => {
-      const deferred = Promise.withResolvers<string | null>();
-      complete = deferred.resolve;
-      return deferred.promise;
-    },
+    pickAsset: () => new Promise<string | null>((resolve) => { complete = resolve; }),
     reportNotice: (message) => { notice = message; },
   };
   await act(() => s.renderView("images", 0, navigation));

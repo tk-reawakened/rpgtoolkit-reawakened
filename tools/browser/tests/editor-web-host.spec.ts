@@ -1031,8 +1031,10 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await properties.getByRole("button", { name: "Apply player start" }).click();
   await expect(properties.getByRole("status").filter({ hasText: "Player start marker" })).toHaveText(/column 2, row 2, layer 1/);
   await properties.getByRole("button", { name: "Set as initial board" }).click();
-  const confirm = board.getByRole("dialog", { name: "Set initial board" });
-  await confirm.getByRole("button", { name: "Set initial board" }).click();
+  const shelf = page.locator(".tkr-board-inspector:visible");
+  const confirm = shelf.getByRole("dialog", { name: "Set initial board" });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Set initial board", exact: true }).click();
   await expect(properties.getByRole("alert")).toHaveText("Initial board changed in the main game file. Save that file separately.");
 
   const save = page.getByRole("button", { name: "Save active editor", exact: true });

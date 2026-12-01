@@ -196,8 +196,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await page.getByRole("button", { name: `Close ${OBJECTS_BOARD}`, exact: true }).click();
   await expect(page.getByRole("tab", { name: SECOND_BOARD, exact: true })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: OBJECTS_BOARD, exact: true })).toHaveCount(0);
-  await expect(page.getByRole("complementary", { name: "Board inspector", exact: true }).getByRole("status")).toHaveText("Focus a board to inspect it.");
-  await expect(inspector().getByLabel("Stored slot", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Board inspector", exact: true })).toBeHidden();
   await openFile(page, OBJECTS_BOARD);
 
   await runBoardObjectsProof({
@@ -271,6 +270,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await expect(page.getByRole("tab", { name: OBJECTS_BOARD, exact: true })).toHaveCount(0);
   await expect(onlySplit.locator('[data-command="board.modeSprites"]')).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("tab", { name: OBJECTS_ITEM, exact: true }).click();
+  await expect(page.getByRole("complementary", { name: "Board inspector", exact: true }).getByRole("status")).toHaveText("Focus a board to inspect it.");
   await onlySplit.locator('[data-command="board.showSettings"]').click();
   const music = inspector().getByLabel("Background music", { exact: true });
   await music.fill("split-only.mid");
