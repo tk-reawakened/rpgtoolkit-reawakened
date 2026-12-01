@@ -1045,7 +1045,13 @@ async function markWorkletCaptureGeneration(page, acknowledgement, generation, a
         reject(new Error(`selected worklet acknowledged the wrong capture context/state: ${JSON.stringify(data)}`));
         return;
       }
-      resolve({ generation, active, nodeIdentity: data.nodeIdentity, acknowledgedAtEpochMs: Date.now() });
+      if (!Number.isSafeInteger(data.currentFrame) || !Number.isInteger(data.sampleRate) || data.sampleRate <= 0
+        || !Number.isFinite(data.clockEpochMs)) {
+        reject(new Error(`selected worklet capture clock is unknown: ${JSON.stringify(data)}`));
+        return;
+      }
+      resolve({ generation, active, nodeIdentity: data.nodeIdentity, currentFrame: data.currentFrame,
+        sampleRate: data.sampleRate, clockEpochMs: data.clockEpochMs, acknowledgedAtEpochMs: Date.now() });
     };
     node.port.addEventListener("message", receive);
     node.port.start();
@@ -1058,12 +1064,38 @@ export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, ove
   const end = start + capture.durationMs;
   const generation = capture.windowGeneration;
   const tagged = quanta.filter((quantum) => quantum.captureGeneration === generation);
-  const matching = tagged.filter((quantum) => quantum.nodeIdentity === nodeIdentity
-    && Number.isFinite(quantum.atEpochMs) && quantum.atEpochMs >= start && quantum.atEpochMs < end);
-  const frames = matching.reduce((total, quantum) => total + (Number.isInteger(quantum.frames) ? quantum.frames : 0), 0);
-  const expectedFrames = Math.round(capture.sampleRate * capture.durationMs / 1_000);
+  const clockKnown = tagged.length > 0 && tagged.every((quantum) => Number.isSafeInteger(quantum.currentFrame)
+    && Number.isInteger(quantum.sampleRate) && quantum.sampleRate > 0 && Number.isFinite(quantum.clockEpochMs)
+    && Number.isInteger(quantum.frames) && quantum.frames > 0);
+  const workletSampleRate = clockKnown ? tagged[0].sampleRate : null;
+  const clockConsistent = clockKnown && tagged.every((quantum) => quantum.sampleRate === workletSampleRate);
+  const frameClockConsistent = clockConsistent && tagged.every((quantum, index) => {
+    if (index === 0) return true;
+    const previous = tagged[index - 1];
+    const frameDelta = quantum.currentFrame - previous.currentFrame;
+    const wallFrameDelta = (quantum.clockEpochMs - previous.clockEpochMs) * workletSampleRate / 1_000;
+    return quantum.seq === previous.seq + 1 && frameDelta === previous.frames && wallFrameDelta >= 0
+      && Math.abs(wallFrameDelta - frameDelta) <= workletSampleRate * 3 / 1_000;
+  });
+  const frameClockGuardMs = 1;
+  const intervals = clockKnown ? tagged.map((quantum) => {
+    const captureStartFrame = quantum.currentFrame
+      + Math.ceil((start - quantum.clockEpochMs + frameClockGuardMs) * quantum.sampleRate / 1_000);
+    const captureEndFrame = quantum.currentFrame
+      + Math.floor((end - quantum.clockEpochMs - frameClockGuardMs) * quantum.sampleRate / 1_000);
+    const quantumEndFrame = quantum.currentFrame + quantum.frames;
+    const overlaps = quantum.currentFrame < captureEndFrame && quantumEndFrame > captureStartFrame;
+    return { quantum, overlaps, contained: quantum.currentFrame >= captureStartFrame && quantumEndFrame <= captureEndFrame };
+  }) : [];
+  const matching = intervals.filter(({ quantum, contained }) => quantum.nodeIdentity === nodeIdentity && contained)
+    .map(({ quantum }) => quantum);
+  const partialBoundaryQuantumCount = intervals.filter(({ quantum, overlaps, contained }) =>
+    quantum.nodeIdentity === nodeIdentity && overlaps && !contained).length;
+  const frames = matching.reduce((total, quantum) => total + quantum.frames, 0);
+  const expectedFrames = frameClockConsistent ? Math.round(workletSampleRate * capture.durationMs / 1_000) : 0;
   const coverage = expectedFrames > 0 ? frames / expectedFrames : 0;
-  const nativeFrameCoverage = expectedFrames > 0 ? capture.frames / expectedFrames : 0;
+  const nativeExpectedFrames = Math.round(capture.sampleRate * capture.durationMs / 1_000);
+  const nativeFrameCoverage = nativeExpectedFrames > 0 ? capture.frames / nativeExpectedFrames : 0;
   const sequenceComplete = matching.length > 0 && matching.every((quantum, index) => Number.isInteger(quantum.seq)
     && (index === 0 || quantum.seq === matching[index - 1].seq + 1));
   const valid = Number.isInteger(generation) && generation > 0 && typeof nodeIdentity === "string"
@@ -1073,19 +1105,19 @@ export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, ove
     && Number.isInteger(overwrites) && overwrites === 0
     && nativeFrameCoverage >= 0.95 && nativeFrameCoverage <= 1.05
     && tagged.length > 0 && tagged.every((quantum) => quantum.nodeIdentity === nodeIdentity)
-    && matching.length > 0 && sequenceComplete && coverage >= 0.95 && coverage <= 1.05
-    && matching.every((quantum) => Number.isInteger(quantum.frames) && quantum.frames > 0
-      && Number.isInteger(quantum.channels) && quantum.channels > 0
+    && frameClockConsistent && matching.length > 0 && sequenceComplete && coverage >= 0.95 && coverage <= 1.05
+    && matching.every((quantum) => Number.isInteger(quantum.channels) && quantum.channels > 0
       && Number.isFinite(quantum.peak) && quantum.peak >= 0);
   const reason = !Number.isInteger(overwrites) ? "worklet quantum overwrite count is missing or malformed"
     : overwrites !== 0 ? "worklet quantum ring overflowed"
-    : tagged.length === 0 ? "no worklet quanta carry the native capture generation"
-      : tagged.some((quantum) => quantum.nodeIdentity !== nodeIdentity) ? "capture generation appeared on a different worklet/context"
-        : matching.length === 0 ? "no selected-worklet quanta fall inside the native capture window"
-          : !sequenceComplete ? "selected-worklet quantum sequence is incomplete"
-            : nativeFrameCoverage < 0.95 || nativeFrameCoverage > 1.05 || coverage < 0.95 || coverage > 1.05
-              ? "selected-worklet frame coverage does not match native capture duration"
-              : !valid ? "worklet capture evidence is incomplete or malformed" : null;
+      : tagged.length === 0 ? "no worklet quanta carry the native capture generation"
+        : tagged.some((quantum) => quantum.nodeIdentity !== nodeIdentity) ? "capture generation appeared on a different worklet/context"
+          : !clockKnown || !frameClockConsistent ? "selected worklet audio clock is unknown or inconsistent"
+            : matching.length === 0 ? "no complete selected-worklet quantum falls inside the native capture window"
+              : !sequenceComplete ? "selected-worklet quantum sequence is incomplete"
+                : nativeFrameCoverage < 0.95 || nativeFrameCoverage > 1.05 || coverage < 0.95 || coverage > 1.05
+                  ? "selected-worklet frame coverage does not match native capture duration"
+                  : !valid ? "worklet capture evidence is incomplete or malformed" : null;
   return {
     valid,
     reason,
@@ -1093,14 +1125,17 @@ export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, ove
     nodeIdentity,
     startedAtEpochMs: start,
     endedAtEpochMs: end,
+    frameClockGuardMs,
+    workletSampleRate,
     expectedFrames,
     frames,
     frameCoverage: coverage,
+    partialBoundaryQuantumCount,
     quantumCount: matching.length,
     peak: matching.length === 0 ? null : matching.reduce((peak, quantum) => Math.max(peak, quantum.peak), 0),
     nonzeroQuanta: matching.filter((quantum) => quantum.peak > 0).length,
-    firstQuantumAtEpochMs: matching.length === 0 ? null : matching[0].atEpochMs,
-    lastQuantumAtEpochMs: matching.length === 0 ? null : matching.at(-1).atEpochMs,
+    firstQuantumFrame: matching.length === 0 ? null : matching[0].currentFrame,
+    lastQuantumEndFrame: matching.length === 0 ? null : matching.at(-1).currentFrame + matching.at(-1).frames,
     overwriteCount: overwrites,
     taggedQuantumCount: tagged.length,
   };
@@ -1269,6 +1304,7 @@ export function hasAlignedRenderedCapture(nativeAudio) {
     && entry.windowGeneration === selected?.windowGeneration);
   const worklet = nativeAudio.workletOutputWindows?.find((entry) => entry.attempt === selected?.attempt
     && entry.windowGeneration === selected?.windowGeneration);
+  const mutedRoute = nativeAudio.mutedOutputRoute;
   return sameAttempt !== undefined
     && sameAttempt.capture === nativeAudio.capture
     && sameAttempt.capture.windowGeneration === selected.windowGeneration
@@ -1278,9 +1314,11 @@ export function hasAlignedRenderedCapture(nativeAudio) {
     && worklet?.peak > 0.0001
     && worklet?.nonzeroQuanta > 0
     && worklet?.frames >= worklet.expectedFrames * 0.85
-    && sameAttempt.capture.nonzeroSamples > 0;
+    && sameAttempt.capture.nonzeroSamples > 0
+    && mutedRoute?.nodeIdentity === sameAttempt.rendered?.cueNodeIdentity
+    && mutedRoute.connectedToDestination === true
+    && mutedRoute.connectionGeneration === sameAttempt.rendered?.connectionGeneration;
 }
-
 
 export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, playerAppLabel, captureApk, enterBoard, evidenceFile }) {
   adb("install", "-r", captureApk);

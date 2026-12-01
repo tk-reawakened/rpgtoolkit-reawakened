@@ -79,7 +79,8 @@ export function observeWorkletAudio() {
               audioCaptureWindows.set(event.data.generation, { audioQuanta: [], overwriteCount: 0 });
             }
             this.__tkrProofCaptureGeneration = event.data.active ? event.data.generation : null;
-            send({ kind: "tkr.proof.capture-window-ack", generation: event.data.generation, active: event.data.active, nodeIdentity });
+            send({ kind: "tkr.proof.capture-window-ack", generation: event.data.generation, active: event.data.active, nodeIdentity,
+              currentFrame: globalThis.currentFrame, sampleRate: globalThis.sampleRate, clockEpochMs: Date.now() });
             return;
           }
           let playRequest = null;
@@ -124,8 +125,14 @@ export function observeWorkletAudio() {
         };
       }
       process(inputs, outputs, parameters) {
+        if (name !== "tkr-pcm-processor" || typeof this.__tkrProofNodeIdentity !== "string") {
+          return super.process(inputs, outputs, parameters);
+        }
+        const currentFrame = globalThis.currentFrame;
+        const sampleRate = globalThis.sampleRate;
+        // Pair the render-start frame with wall time before processing; atEpochMs below remains diagnostic only.
+        const clockEpochMs = Date.now();
         const result = super.process(inputs, outputs, parameters);
-        if (name !== "tkr-pcm-processor" || typeof this.__tkrProofNodeIdentity !== "string") return result;
         const channels = outputs?.[0] ?? [];
         let peak = 0;
         let frames = 0;
@@ -137,8 +144,9 @@ export function observeWorkletAudio() {
           }
         }
         const quantum = { seq: (this.__tkrProofQuantumSequence = (this.__tkrProofQuantumSequence ?? 0) + 1),
-          atEpochMs: Date.now(), nodeIdentity: this.__tkrProofNodeIdentity,
-          captureGeneration: this.__tkrProofCaptureGeneration ?? null, peak, frames, channels: channels.length };
+          atEpochMs: Date.now(), currentFrame, sampleRate, clockEpochMs,
+          nodeIdentity: this.__tkrProofNodeIdentity, captureGeneration: this.__tkrProofCaptureGeneration ?? null,
+          peak, frames, channels: channels.length };
         if (audioQuanta.length < audioQuantumCapacity) audioQuanta.push(quantum);
         else {
           audioQuanta[nextAudioQuantum] = quantum;
