@@ -239,7 +239,20 @@ export async function installMobileWasmProvenance(page, {
         }
         const audioContext = window.__tkrMobileAudioContext;
         if (audioContext === undefined) throw new Error("the mobile player's AudioContext was not observed");
-        const probe = new AudioWorkletNode(audioContext, "tkr-wasm-source-probe");
+        let probe;
+        try {
+          probe = new AudioWorkletNode(audioContext, "tkr-wasm-source-probe");
+        } catch (probeError) {
+          return {
+            session: { timeOrigin: performance.timeOrigin, tick: window.__mobile?.tick ?? -1, board: window.__mobile?.board ?? null },
+            processors: window.__tkrMobileWorkletProcessors ?? 0,
+            records,
+            pageUses,
+            workletUses: [],
+            probeError: String(probeError),
+            workletLoads: (provenance.workletLoads ?? []).map((load) => ({ url: String(load.url), error: load.error === null ? null : String(load.error) })),
+          };
+        }
         const mute = audioContext.createGain();
         mute.gain.value = 0;
         probe.connect(mute);
@@ -309,7 +322,11 @@ export async function installMobileWasmProvenance(page, {
         .map(({ processorId, seq, voice, kind, atEpochMs }) => ({ processorId, order: seq, voice, kind, atEpochMs }));
       const workletRuntimeUses = observed.workletUses.filter((use) => !use.negativeControl);
       if (workletRuntimeUses.length === 0) {
-        throw new Error(`the SF3 session did not instantiate Wasm inside the mobile AudioWorklet: ${JSON.stringify({ interception, workletLoads })}`);
+        throw new Error(`the SF3 session did not instantiate Wasm inside the mobile AudioWorklet: ${JSON.stringify({
+          probeError: observed.probeError ?? null,
+          interception,
+          workletLoads,
+        })}`);
       }
       if (workletRuntimeUses.some((use) => use.unknownBytes || use.sha256 !== approvedDecoderHash || !use.source.includes("audio-worklet.js"))) {
         throw new Error(`mobile AudioWorklet Wasm provenance does not match the approved decoder: ${JSON.stringify(workletRuntimeUses)}`);
