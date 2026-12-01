@@ -379,3 +379,16 @@ after = [10]
 hitl = false
 risk = "medium"
 references = ["Bug details and base/PR CI evidence: https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3719", "Related but distinct native Save All/Close issues: #3385 and #3477"]
+
+[[entry]]
+id = 32
+tracker_id = "#3742"
+type = "story"
+title = "VS Code .tkrart as a full custom editor so failed checkpoints refuse every save"
+description = "VS Code's onWillSaveTextDocument cannot veto a save, so Ctrl+S, Save All and auto save on a .tkrart overwrite the previous revision even when its saved-revision checkpoint or link check fails; only the editor's own Save button can refuse. Move the VS Code .tkrart editor to an extension-owned CustomDocument whose save can fail, after the owner amends ADR 0022 D2's text-authority rule for it."
+verify = "In VS Code Web with checkpoint writes refused or a linked dependency path, every save route leaves the file unchanged and dirty with a truthful message; undo, backup, conflict and history restore still pass; both artwork proofs run in CI; ADR 0022 and docs/spec match."
+covers = ["CAP-16"]
+after = [22]
+hitl = true
+risk = "high"
+references = ["Issue and evidence: https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3742", "Text-authority rule to amend first: docs/adr/0022-shared-editor-authoring-contracts.md (D2)"]
