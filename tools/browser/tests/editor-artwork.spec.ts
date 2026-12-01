@@ -355,6 +355,74 @@ test("actual browser art gestures stay private until accepted, share history, an
   await assertCleanSurface(page, errors, testInfo);
 });
 
+test("actual browser drawing keeps freehand segments, shape anchors and transparent brush settings", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  const folder = await setup(page);
+  const main = primary(page);
+  const canvas = surface(main);
+  await main.getByLabel("Brush color").fill("#20b0e0");
+  await beginStroke(page, canvas, 3, 7, 5, 9);
+  const bounds = await canvas.boundingBox();
+  if (bounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.move(bounds.x + 8.5 * bounds.width / 32, bounds.y + 9.5 * bounds.height / 32);
+  await page.mouse.up();
+  for (const [x, y] of [[3, 7], [4, 8], [5, 9], [6, 9], [7, 9], [8, 9]]) {
+    await expectPixel(page, canvas, x, y, blue);
+  }
+
+  await main.getByRole("button", { name: "Line", exact: true }).click();
+  const oneToOne = main.getByRole("img", { name: "Tile at 1:1 pixel size" });
+  await beginStroke(page, canvas, 10, 10);
+  await page.mouse.up();
+  const previewBounds = await canvas.boundingBox();
+  if (previewBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.move(previewBounds.x + 14.5 * previewBounds.width / 32, previewBounds.y + 10.5 * previewBounds.height / 32);
+  await expectPixel(page, oneToOne, 12, 10, blue);
+
+  const pixelX = main.getByLabel("Pixel X");
+  await pixelX.fill("0.5");
+  await expect(pixelX).toHaveValue("1");
+  await pixelX.fill("14");
+  await canvas.focus();
+  await page.keyboard.press("Space");
+  await expectPixel(page, canvas, 12, 10, blue);
+
+  const target = await canvas.evaluate((surface) => {
+    if (!(surface instanceof HTMLCanvasElement)) throw new Error("The actual pixel surface is not a canvas");
+    const context = surface.getContext("2d", { willReadFrequently: true });
+    if (context === null) throw new Error("The actual editor canvas has no 2D context");
+    const data = context.getImageData(0, 0, surface.width, surface.height).data;
+    for (let y = 0; y < 32; y += 1) {
+      for (let x = 0; x < 32; x += 1) {
+        const sx = Math.floor((x + 0.5) * surface.width / 32);
+        const sy = Math.floor((y + 0.5) * surface.height / 32);
+        if ((data[(sy * surface.width + sx) * 4 + 3] ?? 0) !== 0) return { x, y };
+      }
+    }
+    return null;
+  });
+  if (target === null) throw new Error("The fixture needs at least one opaque tile pixel");
+  await main.getByRole("button", { name: "Flood Fill", exact: true }).click();
+  await main.getByLabel("DOS 16 palette").selectOption("transparent");
+  await expect(main.getByRole("button", { name: "Flood Fill", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const clickBounds = await canvas.boundingBox();
+  if (clickBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.click(clickBounds.x + (target.x + 0.5) * clickBounds.width / 32, clickBounds.y + (target.y + 0.5) * clickBounds.height / 32);
+  await expectPixel(page, canvas, target.x, target.y, [0, 0, 0, 0]);
+
+  await main.getByLabel("DOS 16 palette").selectOption("custom");
+  await expect(main.getByLabel("Brush color")).toHaveValue(/#[0-9a-f]{6}/i);
+  await main.getByRole("button", { name: "Pencil", exact: true }).click();
+  const repaintBounds = await canvas.boundingBox();
+  if (repaintBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.click(repaintBounds.x + (target.x + 0.5) * repaintBounds.width / 32, repaintBounds.y + (target.y + 0.5) * repaintBounds.height / 32);
+  await expectPixel(page, canvas, target.x, target.y, blue);
+  await saveArtwork(page);
+  const saved = await savedArtwork(page, folder);
+  expect(saved).not.toEqual(artBytes);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
 test("actual browser art survives exclusive-lock failure, offline saving and reviewed external-file choices", async ({ page }, testInfo) => {
   // These are real browser file-system and input transitions, including a smaller third-party TST; no file port is mocked.
   const errors = observeErrors(page);

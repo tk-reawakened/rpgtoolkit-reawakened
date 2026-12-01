@@ -21,6 +21,7 @@ function filledRectangle(rect: Rect): PixelPoint[] {
 
 /** Returns the inclusive, clipped pixels for a drawing preview or accepted gesture. */
 export function tilesetArtGesturePixels(tool: TilesetArtTool, start: PixelPoint, end: PixelPoint, width: number, height: number): PixelPoint[] {
+  if (![start[0], start[1], end[0], end[1], width, height].every(Number.isInteger) || width <= 0 || height <= 0) return [];
   let points: readonly PixelPoint[];
   if (tool === "line") points = linePixels(start[0], start[1], end[0], end[1]);
   else if (tool === "rectangle") points = rectOutlinePixels(box(start, end));
