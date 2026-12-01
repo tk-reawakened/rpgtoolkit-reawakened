@@ -3,7 +3,7 @@ title: 'Board shading and lighting'
 type: 'feature'
 ticket: '12'
 created: '2026-11-22'
-status: 'in-review'
+status: 'done'
 baseline_revision: 'eccc276c1d127c91b8202c07d8f285f11c49b2d4'
 route: 'full'
 route_source: 'auto'
@@ -132,8 +132,8 @@ The owner merged [#3359](https://github.com/tk-reawakened/rpgtoolkit-reawakened/
 
 | Acceptance clause | Observed evidence |
 |---|---|
-| A board with both light and shade saves, reopens and renders in the runner | `board-preview.test.ts` checks the editor preview equals the engine's `viewbrd` for a board with shade and a light, and that each can be hidden. |
-| Cancellation and supported undo preserve the editable light before an explicit bake | Undo after Convert preserves the light, and the real Chromium proof reads saved bytes back. **Cancellation is not implemented**: Convert submits immediately, so this clause remains open in #3578. |
-| Per-node colour, cast layer and explicit conversion | Implemented in `board-lights.ts` and `board-shade-tools.ts`, with a "Lights and shading" panel and canvas commands; the golden changes for the corrected engine rules are explained in the PR. |
+| A board with both light and shade saves, reopens and renders in the runner | Chromium paints shade, stores a known light node, checks the saved `.brd`, and closes and reopens it in the editor. The focused `board-preview.test.ts` case independently compares a board with both effects to the real engine's `viewbrd` output. |
+| Cancellation and supported undo preserve the editable light before an explicit bake | [#3583](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3583), merged at `9f2008fe95e95fdb70d2c3a3ab9ac838135f0519`, delivered the missing cancel step (#3578). Chromium checks Cancel and Escape, byte-identical saved data, a refused save, and one Undo restoring the exact light. |
+| Per-node colour, cast layer and explicit conversion | The existing board model and registered lighting and shading tools own these actions; no new engine behaviour is claimed. |
 
-The independent audit found this story is **not** ready to close. The runner golden independently proves light-plus-shade rendering, and Convert plus Undo works, but the approved plan requires cancelling a bake while preserving the editable light, and the shipped Convert submits immediately with no preview or cancel path. The Chromium proof moves the light through the numeric field, not by dragging. This remains in review, and [#3578](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3578) tracks the missing bake step. The engine's deferred white/black swap remains [#3358](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3358), which is not part of this story's acceptance.
+Reconciliation: the earlier audit was correct before #3583. The real reopen proof is now part of `editor-board-lighting.spec.ts` (#3873). The separate renderer issue [#3358](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3358) is not part of this story's acceptance.

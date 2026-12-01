@@ -78,7 +78,7 @@ const onPage = (box: { x: number; y: number; width: number; height: number }, ce
   return { x: box.x + (screen.x * box.width) / VIEW.width, y: box.y + (screen.y * box.height) / VIEW.height };
 };
 
-test("production browser workbench: paint shading and move a light on the real canvas, convert it, undo, save and reopen the bytes", async ({ page }) => {
+test("production browser workbench: paint shading, move and bake a light, undo, save and reopen the board", async ({ page }) => {
   const folder = await installFolder(page);
   await page.goto(EDITOR_URL);
   await page.getByRole("button", { name: "Open project folder" }).click();
@@ -154,6 +154,15 @@ test("production browser workbench: paint shading and move a light on the real c
     expect(lit.value.lights[0]?.nodes[1]).toEqual({ x: 96, y: 128 });
     expect(lit.value.shadeLayers).toHaveLength(1);
   }
+
+  await page.getByRole("button", { name: "Close Boards/glow.brd", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Board", exact: true })).toHaveCount(0);
+  const boards = page.getByRole("treeitem", { name: /^Boards, folder/ });
+  if (!await boards.isVisible()) await page.getByRole("button", { name: "Files", exact: true }).click();
+  if (await boards.getAttribute("aria-expanded") !== "true") await boards.dblclick();
+  await page.getByRole("treeitem", { name: /^glow\.brd,/ }).dblclick();
+  await expect(centreX).toHaveValue("96");
+  await expect(state(page)).toHaveText("All changes saved");
 });
 
 test("production browser workbench: Convert reviews before baking, Cancel changes no byte, Apply is one undo, and a failed save keeps the conversion", async ({ page }) => {
