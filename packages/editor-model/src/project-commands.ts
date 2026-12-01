@@ -1,0 +1,259 @@
+import { defineCommands } from "./command-definitions.ts";
+import type { LayoutModel } from "./layout.ts";
+
+/**
+ * The workbench frame's commands (story 11.30, ADR 0038 as amended 2026-12-01). They are available wherever the editor
+ * has focus: the navigator's Game / Files switch, the New menu, the project menu, and the navigator's refresh and
+ * collapse. An action the host does not offer is disabled with the reason, never hidden from the palette. The New
+ * commands use ADR 0039's `file.new.<kind>` identifiers (proposed; the owner chose its direction on 2026-11-16).
+ */
+export interface ProjectCommandContext {
+  readonly layout: LayoutModel;
+  readonly newBoard?: () => void;
+  readonly newAnimation?: () => void;
+  readonly newProgram?: () => void;
+  readonly newFont?: () => void;
+  readonly recovery?: () => void;
+  readonly packageGame: () => void;
+  readonly refreshFiles: () => void;
+  readonly collapseFolders: () => void;
+}
+
+const offered = (action: (() => void) | undefined, what: string): true | string =>
+  action !== undefined || `This editor cannot ${what} here`;
+const hasPanel = (layout: LayoutModel, id: string): boolean => layout.getPanels().some((panel) => panel.id === id);
+
+export const PROJECT_COMMANDS = defineCommands<ProjectCommandContext>([
+  {
+    id: "view.show.game",
+    label: "Show Game in Navigator",
+    description: "Lists the game's boards, characters, items and other parts by what they are, in the left navigator. The Files list is put away and keeps its open folders and selection.",
+    category: "View",
+    enabled: (project) => hasPanel(project.layout, "game") || "This workbench has no Game list",
+    run: (project) => project.layout.show("game"),
+  },
+  {
+    id: "view.show.files",
+    label: "Show Files in Navigator",
+    description: "Lists the project's folders and files as they are on disk, in the left navigator. The Game list is put away and keeps its open groups.",
+    category: "View",
+    enabled: (project) => hasPanel(project.layout, "files") || "This workbench has no Files list",
+    run: (project) => project.layout.show("files"),
+  },
+  {
+    id: "file.new.board",
+    label: "New Board…",
+    description: "Makes a new board for the game. Asks for its name, size and tile layout first, then saves it in the project's Boards folder and opens it.",
+    category: "File",
+    icon: "plus",
+    enabled: (project) => offered(project.newBoard, "create boards"),
+    run: (project) => project.newBoard?.(),
+  },
+  {
+    id: "file.new.animation",
+    label: "New Animation…",
+    description: "Makes a new animation. Asks for its name and frames first, then saves it in the project and opens it.",
+    category: "File",
+    enabled: (project) => offered(project.newAnimation, "create animations"),
+    run: (project) => project.newAnimation?.(),
+  },
+  {
+    id: "file.new.program",
+    label: "New Program…",
+    description: "Makes a new RPGCode program. Asks for its name, then saves an empty program in the project's Prg folder and opens it.",
+    category: "File",
+    enabled: (project) => offered(project.newProgram, "create programs"),
+    run: (project) => project.newProgram?.(),
+  },
+  {
+    id: "file.new.font",
+    label: "New Font…",
+    description: "Makes a new bitmap font. Asks for its name, then saves it in the project's Font folder and opens it.",
+    category: "File",
+    enabled: (project) => offered(project.newFont, "create fonts"),
+    run: (project) => project.newFont?.(),
+  },
+  {
+    id: "project.packageGame",
+    label: "Package Game…",
+    description: "Prepares the game for players: checks it, lists every file that will be included, then lets you download the package, its install descriptor and a setup ZIP. Open documents are saved first; nothing in the project is changed.",
+    category: "File",
+    run: (project) => project.packageGame(),
+  },
+  {
+    id: "project.recovery",
+    label: "Project Recovery…",
+    description: "Finds work the editor kept after an unexpected close and lets you review it before anything is put back. Nothing is changed until you choose.",
+    category: "File",
+    enabled: (project) => offered(project.recovery, "recover work"),
+    run: (project) => project.recovery?.(),
+  },
+  {
+    id: "navigator.refresh",
+    label: "Refresh Project Files",
+    description: "Reads the project's folders again, so files added or removed by another program appear. Nothing is written.",
+    category: "View",
+    icon: "refresh",
+    run: (project) => project.refreshFiles(),
+  },
+  {
+    id: "navigator.collapseFolders",
+    label: "Collapse All Folders",
+    description: "Closes every open folder in the Files list. Nothing is changed on disk.",
+    category: "View",
+    icon: "collapse",
+    run: (project) => project.collapseFolders(),
+  },
+]);
+
+/** The selected file or folder in the Files list, as its commands see it. */
+export interface FilesSelection {
+  readonly path: string;
+  readonly kind: "file" | "directory";
+  readonly expanded: boolean;
+}
+
+/** The Files list's commands, which act on its selected row (story 11.30). */
+export interface FilesCommandContext {
+  readonly selection: FilesSelection | null;
+  readonly busy: boolean;
+  readonly renaming: boolean;
+  readonly canImportBoard: boolean;
+  readonly open: () => void;
+  readonly rename: () => void;
+  readonly remove: () => void;
+  readonly importBoardAsScene: () => void;
+  readonly confirmRename: () => void;
+  readonly cancelRename: () => void;
+}
+
+const NEEDS_SELECTION = "Select a file or folder in the Files list first";
+const ready = (files: FilesCommandContext): true | string =>
+  files.selection === null ? NEEDS_SELECTION : files.busy ? "The Files list is still working" : true;
+
+export const FILES_COMMANDS = defineCommands<FilesCommandContext>([
+  {
+    id: "files.open",
+    label: "Open Selected File",
+    description: "Opens the selected file in its editor, or in another application when the editor has none for it. A selected folder opens or closes instead.",
+    category: "File",
+    keys: "Enter",
+    enabled: ready,
+    run: (files) => files.open(),
+  },
+  {
+    id: "files.rename",
+    label: "Rename Selected File…",
+    description: "Renames the selected file or folder on disk. Asks for the new name first; an existing name is refused and nothing is changed.",
+    category: "Edit",
+    keys: "F2",
+    enabled: ready,
+    run: (files) => files.rename(),
+  },
+  {
+    id: "files.delete",
+    label: "Delete Selected File…",
+    description: "Deletes the selected file or folder from the project. Asks you to confirm first; a file open with unsaved changes is refused.",
+    category: "Edit",
+    keys: "Delete",
+    enabled: ready,
+    run: (files) => files.remove(),
+  },
+  {
+    id: "files.importBoardAsScene",
+    label: "Import Board as Scene…",
+    description: "Makes an editable native scene from the selected Toolkit 3 board, saved beside it with the same name, then opens it. The board itself is not changed.",
+    category: "File",
+    enabled: (files) => !files.canImportBoard ? "This editor cannot import boards here"
+      : files.selection === null || files.selection.kind !== "file" || !/\.brd$/i.test(files.selection.path) ? "Select a .brd board in the Files list first"
+      : files.busy ? "The Files list is still working" : true,
+    run: (files) => files.importBoardAsScene(),
+  },
+  {
+    id: "files.confirmRename",
+    label: "Confirm Rename",
+    description: "Renames the file to the name typed in the Files list. An existing name is refused and nothing is changed.",
+    category: "Edit",
+    enabled: (files) => !files.renaming ? "No rename is in progress" : files.busy ? "The Files list is still working" : true,
+    run: (files) => files.confirmRename(),
+  },
+  {
+    id: "files.cancelRename",
+    label: "Cancel Rename",
+    description: "Stops renaming without changing the file.",
+    category: "Edit",
+    enabled: (files) => files.renaming || "No rename is in progress",
+    run: (files) => files.cancelRename(),
+  },
+]);
+
+/** The Package Game flow's steps (story 11.30). Each download needs the reviewed inventory first. */
+export interface PackageCommandContext {
+  readonly busy: boolean;
+  readonly canPrepare: true | string;
+  readonly prepared: boolean;
+  readonly inventoryReviewed: boolean;
+  readonly setupBuilt: boolean;
+  readonly setupReviewed: boolean;
+  readonly prepare: () => void;
+  readonly close: () => void;
+  readonly downloadPackage: () => void;
+  readonly downloadDescriptor: () => void;
+  readonly buildSetup: () => void;
+  readonly downloadSetup: () => void;
+}
+
+const reviewed = (pkg: PackageCommandContext): true | string =>
+  pkg.busy ? "The package is still being worked on" : !pkg.prepared ? "Prepare the package first" : !pkg.inventoryReviewed ? "Review the included and excluded files first" : true;
+
+export const PACKAGE_COMMANDS = defineCommands<PackageCommandContext>([
+  {
+    id: "package.prepare",
+    label: "Prepare Package",
+    description: "Saves open documents, checks the game and lists the files the package will include. Nothing is downloaded or written to the project.",
+    category: "File",
+    enabled: (pkg) => pkg.busy ? "The package is still being worked on" : pkg.canPrepare,
+    run: (pkg) => pkg.prepare(),
+  },
+  {
+    id: "package.close",
+    label: "Close Package Game",
+    description: "Closes the Package Game steps. Anything already downloaded stays where your browser saved it.",
+    category: "File",
+    enabled: (pkg) => !pkg.busy || "The package is still being worked on",
+    run: (pkg) => pkg.close(),
+  },
+  {
+    id: "package.downloadPackage",
+    label: "Download Game Package",
+    description: "Downloads the prepared .tpk game package through the browser's normal download.",
+    category: "File",
+    enabled: reviewed,
+    run: (pkg) => pkg.downloadPackage(),
+  },
+  {
+    id: "package.downloadDescriptor",
+    label: "Download Install Descriptor",
+    description: "Downloads the prepared package's install descriptor, which records its SHA-256 hash.",
+    category: "File",
+    enabled: reviewed,
+    run: (pkg) => pkg.downloadDescriptor(),
+  },
+  {
+    id: "package.buildSetup",
+    label: "Build Setup ZIP for Review",
+    description: "Builds an unsigned setup ZIP holding the package, its descriptor and install instructions, and lists its contents for review. Nothing is downloaded yet.",
+    category: "File",
+    enabled: reviewed,
+    run: (pkg) => pkg.buildSetup(),
+  },
+  {
+    id: "package.downloadSetup",
+    label: "Download Setup ZIP",
+    description: "Downloads the reviewed setup ZIP through the browser's normal download.",
+    category: "File",
+    enabled: (pkg) => pkg.busy ? "The package is still being worked on" : !pkg.setupBuilt ? "Build the setup ZIP first"
+      : !pkg.setupReviewed ? "Review the setup ZIP contents first" : true,
+    run: (pkg) => pkg.downloadSetup(),
+  },
+]);

@@ -1,0 +1,56 @@
+// Grouped panels (story 11.30): the Game / Files navigator shares one place in the left dock. At most one member is shown,
+// they share a side and a size, and the identifiers stay separate so saved layouts and commands still name each panel.
+import { deepEqual, equal } from "node:assert/strict";
+import { test } from "node:test";
+import { createLayoutModel, DEFAULT_WORKBENCH_PANELS, type PanelDefinition } from "../src/index.ts";
+
+const shown = (layout: ReturnType<typeof createLayoutModel>): string[] => layout.getPanels().filter((panel) => panel.visible).map((panel) => panel.id);
+
+test("the default navigator shows Game, with Files beside it in the same group", () => {
+  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  deepEqual(shown(layout), ["game", "tests", "tileset"]);
+  deepEqual(layout.getPanels().filter((panel) => panel.group === "navigator").map((panel) => panel.id), ["game", "files"]);
+});
+
+test("showing or toggling one member hides the other; hiding the shown one leaves the navigator folded", () => {
+  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  layout.show("files");
+  deepEqual(shown(layout), ["files", "tests", "tileset"]);
+  layout.toggle("game");
+  deepEqual(shown(layout), ["game", "tests", "tileset"]);
+  layout.hide("game");
+  deepEqual(shown(layout), ["tests", "tileset"]);
+  layout.toggle("files");
+  deepEqual(shown(layout), ["files", "tests", "tileset"]);
+});
+
+test("members share a side and a size", () => {
+  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  layout.resize("game", 64);
+  layout.move("game", "right");
+  const [game, files] = ["game", "files"].map((id) => layout.getPanels().find((panel) => panel.id === id)!);
+  equal(game!.size, 304);
+  equal(files!.size, 304);
+  equal(files!.side, "right");
+});
+
+test("a layout saved before grouping, with both shown, restores with only the first member shown", () => {
+  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  layout.restore({ panels: [{ id: "files", side: "left", visible: true, size: 320 }, { id: "game", side: "left", visible: true, size: 240 }] });
+  deepEqual(shown(layout).filter((id) => id === "game" || id === "files"), ["game"]);
+  equal(layout.getPanels().find((panel) => panel.id === "files")!.size, 240, "the group follows the member that stays shown");
+  layout.restore({ panels: [{ id: "game", side: "left", visible: false, size: 240 }, { id: "files", side: "left", visible: true, size: 240 }] });
+  deepEqual(shown(layout).filter((id) => id === "game" || id === "files"), ["files"], "a saved Files choice is kept");
+});
+
+test("ungrouped panels are unaffected", () => {
+  const panels: PanelDefinition[] = [
+    { id: "a", title: "A", side: "left", visible: true, size: 160, minSize: 128, maxSize: 480 },
+    { id: "b", title: "B", side: "left", visible: true, size: 160, minSize: 128, maxSize: 480 },
+  ];
+  const layout = createLayoutModel(panels);
+  layout.toggle("a");
+  deepEqual(shown(layout), ["b"]);
+  layout.resize("b", 32);
+  equal(layout.getPanels().find((panel) => panel.id === "a")!.size, 160);
+});

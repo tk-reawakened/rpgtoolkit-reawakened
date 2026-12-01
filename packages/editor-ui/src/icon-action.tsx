@@ -17,6 +17,9 @@ const PATHS = {
   plus: "M5 12h14 M12 5v14",
   grid: "M3 3h18v18H3Z M9 3v18 M15 3v18 M3 9h18 M3 15h18",
   save: "M4 3h13l4 4v14H3V3Z M7 3v7h10V3 M7 21v-7h10v7",
+  refresh: "M20 12a8 8 0 1 1-2.3-5.6 M20 4v5h-5",
+  collapse: "M7 4l5 5 5-5 M7 20l5-5 5 5",
+  menu: "M4 6h16 M4 12h16 M4 18h16",
 } as const;
 
 /** The icon names this set can draw. */
@@ -31,6 +34,11 @@ type IconActionProps = JSX.IntrinsicElements["button"] & {
   readonly icon: keyof typeof PATHS;
   readonly label: string;
   readonly shortcut?: string;
+}
+
+/** Just the drawing of an icon, for a control that is not an `IconAction`. */
+export function IconGlyph({ icon }: { readonly icon: IconName }) {
+  return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d={PATHS[icon]} /></svg>;
 }
 
 export function IconAction({ icon, label, shortcut, ...props }: IconActionProps) {

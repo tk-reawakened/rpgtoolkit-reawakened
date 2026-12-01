@@ -109,12 +109,15 @@ async function openWorkbench(page: Page, extra: readonly { readonly path: string
 }
 
 async function openFile(page: Page, folderName: string, fileName: string): Promise<void> {
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const folder = page.getByRole("treeitem", { name: new RegExp(`^${folderName}, folder`) });
   await expect(folder).toBeVisible();
   if ((await folder.getAttribute("aria-expanded")) !== "true") await folder.dblclick();
   await page.getByRole("treeitem", { name: new RegExp(`^${fileName.replace(".", "\\.")},`) }).dblclick();
 }
 async function openProjectFile(page: Page, path: string): Promise<void> {
+  // The file tree is in the navigator's Files view (story 11.30); showing it again changes nothing.
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const parts = path.split("/");
   const folders = parts.slice(0, -1);
   for (const name of folders) {

@@ -67,6 +67,7 @@ async function openProgram(page: Page): Promise<void> {
   await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   await page.getByRole("treeitem", { name: "Prg, folder, closed", exact: true }).press("ArrowRight");
   await page.getByRole("treeitem", { name: /^intro\.prg, program editor/ }).dblclick();
   await expect(page.getByRole("tab", { name: PROGRAM, exact: true })).toBeVisible();
@@ -418,6 +419,7 @@ test("visual events edit, save, and run the same program in the real player", as
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
   for (const folder of ["Game", "Example", "Prg"]) {
+    await page.getByRole("button", { name: "Files", exact: true }).click();
     const row = page.getByRole("treeitem", { name: `${folder}, folder, closed`, exact: true });
     await expect(row).toBeVisible();
     await row.press("ArrowRight");
@@ -579,6 +581,7 @@ test("structured visual events: every category, pointer, keyboard and numeric pl
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
   for (const folder of ["Game", "Example", "Prg"]) {
+    await page.getByRole("button", { name: "Files", exact: true }).click();
     const row = page.getByRole("treeitem", { name: `${folder}, folder, closed`, exact: true });
     await expect(row).toBeVisible();
     await row.press("ArrowRight");

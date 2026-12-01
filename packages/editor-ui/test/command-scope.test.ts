@@ -176,3 +176,43 @@ test("the workbench lists a focused scope's declared commands once, follows focu
   await act(() => { void captured.run(); });
   equal(count(shelf), "1", "a command captured before the focus change does not act");
 });
+
+test("nested editor panels and History previews do not take Save from the active document", async () => {
+  host = document.createElement("div");
+  host.innerHTML = `
+    <button role="tab">Second board</button>
+    <div class="tkr-editor-slot">
+      <div data-tkr-editor="First board">
+        <button data-editor-save>Save</button>
+        <section data-tkr-editor="Related editor"><input aria-label="Related field"></section>
+      </div>
+      <div data-tkr-editor="Second board" hidden><button data-editor-save>Save</button></div>
+    </div>
+    <aside>
+      <div data-tkr-editor="Saved preview"><button disabled data-editor-save>Save</button><button>Inspect preview</button></div>
+    </aside>`;
+  document.body.append(host);
+  const first = host.querySelector<HTMLElement>('[data-tkr-editor="First board"]')!;
+  const second = host.querySelector<HTMLElement>('[data-tkr-editor="Second board"]')!;
+  const saved: string[] = [];
+  first.querySelector("button")!.addEventListener("click", () => { saved.push("first"); });
+  second.querySelector("button")!.addEventListener("click", () => { saved.push("second"); });
+  const registry = createCommandRegistry();
+  dispose = connectEditorCommands(host, registry);
+  first.querySelector("input")!.focus();
+  registry.execute("file.save");
+  equal(saved.join(","), "first", "Save still belongs to the outer editor when working in its nested panel");
+  host.querySelector<HTMLButtonElement>("aside button:not(:disabled)")!.focus();
+  const firstSave = registry.getCommands().find((command) => command.id === "file.save")!;
+  registry.execute("file.save");
+  equal(saved.join(","), "first,first", "an external preview also leaves the active document's Save available");
+
+  await act(() => {
+    first.hidden = true;
+    second.hidden = false;
+    host.querySelector<HTMLButtonElement>('[role="tab"]')!.focus();
+  });
+  await firstSave.run();
+  registry.execute("file.save");
+  equal(saved.join(","), "first,first,second", "Save follows the active tab, never the visible preview or an old command");
+});
