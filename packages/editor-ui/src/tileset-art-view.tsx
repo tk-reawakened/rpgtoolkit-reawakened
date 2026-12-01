@@ -133,7 +133,6 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
   const [colorBank, setColorBank] = useState(["#000000", "#ffffff", "#aa0000", "#00aa00", "#0000aa", "#aaaa00", "#aa00aa", "transparent"]);
   const [shapeAnchor, setShapeAnchor] = useState<readonly [number, number] | null>(null);
   const [previewVersion, setPreviewVersion] = useState(0);
-  const [scrollAmount, setScrollAmount] = useState(1);
   const [scrollAmountInput, setScrollAmountInput] = useState("1");
   const [showGrid, setShowGrid] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -197,7 +196,6 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
       return current.x === x && current.y === y ? current : { x, y };
     });
     setRefusal(null);
-    setScrollAmount((current) => Math.max(1, Math.min(current, active?.width ?? 1)));
     setScrollAmountInput((current) => {
       const amount = Number(current);
       return current === "" || !Number.isFinite(amount)
@@ -637,7 +635,6 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
             const value = event.currentTarget.valueAsNumber;
             if (Number.isFinite(value)) {
               const next = Math.max(1, Math.min(active?.width ?? 1, Math.round(value)));
-              setScrollAmount(next);
               setScrollAmountInput(String(next));
             }
           }} />
