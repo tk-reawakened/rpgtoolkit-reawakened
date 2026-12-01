@@ -566,11 +566,21 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
           <input id={`${ids}-x`} aria-label="Pixel X" type="number" min="0" max={String(active.width - 1)} step="1" value={String(cursor.x)} onInput={(event) => {
             const value = event.currentTarget.valueAsNumber;
             if (Number.isFinite(value)) setCursor((current) => ({ ...current, x: Math.max(0, Math.min(active.width - 1, Math.round(value))) }));
+          }} onKeyDown={(event) => {
+            if (event.key === "Escape" && shapeAnchor !== null) {
+              event.preventDefault();
+              setShapeAnchor(null);
+            }
           }} />
           <label for={`${ids}-y`}>Pixel Y</label>
           <input id={`${ids}-y`} aria-label="Pixel Y" type="number" min="0" max={String(active.height - 1)} step="1" value={String(cursor.y)} onInput={(event) => {
             const value = event.currentTarget.valueAsNumber;
             if (Number.isFinite(value)) setCursor((current) => ({ ...current, y: Math.max(0, Math.min(active.height - 1, Math.round(value))) }));
+          }} onKeyDown={(event) => {
+            if (event.key === "Escape" && shapeAnchor !== null) {
+              event.preventDefault();
+              setShapeAnchor(null);
+            }
           }} />
         </>}
         <CommandButton command="tilesetArt.clear" />
@@ -628,8 +638,6 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
               cancelGesture();
               return;
             }
-            const point = coordinateAt(event.clientX, event.clientY, active.width, active.height);
-            if (current.lastX !== point.x || current.lastY !== point.y) stage(current, point.x, point.y);
             const changes: Pixel[] = Array.from(current.changes, (key) => ({
               x: key % active.width,
               y: Math.floor(key / active.width),

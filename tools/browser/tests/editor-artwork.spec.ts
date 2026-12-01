@@ -372,6 +372,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
 
   await main.getByRole("button", { name: "Line", exact: true }).click();
   const oneToOne = main.getByRole("img", { name: "Tile at 1:1 pixel size" });
+  const previewBeforeShape = await canvasPixel(page, oneToOne, 12, 10);
   await beginStroke(page, canvas, 10, 10);
   await page.mouse.up();
   const previewBounds = await canvas.boundingBox();
@@ -383,9 +384,27 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await pixelX.fill("0.5");
   await expect(pixelX).toHaveValue("1");
   await pixelX.fill("14");
+  await expectPixel(page, oneToOne, 12, 10, blue);
+  await pixelX.press("Escape");
+  await expectPixel(page, oneToOne, 12, 10, previewBeforeShape);
+
+  await pixelX.fill("10");
+  await canvas.focus();
+  await page.keyboard.press("Space");
+  await pixelX.fill("14");
+  await expectPixel(page, oneToOne, 12, 10, blue);
   await canvas.focus();
   await page.keyboard.press("Space");
   await expectPixel(page, canvas, 12, 10, blue);
+
+  const drawingPixels: PixelChange[] = [
+    { x: 3, y: 7, rgba: blue }, { x: 4, y: 8, rgba: blue }, { x: 5, y: 9, rgba: blue },
+    { x: 6, y: 9, rgba: blue }, { x: 7, y: 9, rgba: blue }, { x: 8, y: 9, rgba: blue },
+    { x: 10, y: 10, rgba: blue }, { x: 11, y: 10, rgba: blue }, { x: 12, y: 10, rgba: blue },
+    { x: 13, y: 10, rgba: blue }, { x: 14, y: 10, rgba: blue },
+  ];
+  await saveArtwork(page);
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(changed(artBytes, drawingPixels));
 
   const target = await canvas.evaluate((surface) => {
     if (!(surface instanceof HTMLCanvasElement)) throw new Error("The actual pixel surface is not a canvas");
