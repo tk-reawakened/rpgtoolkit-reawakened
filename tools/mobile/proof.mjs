@@ -23,7 +23,7 @@ import { launchAndConnect as retryAttach } from "./proof-retry.mjs";
 import { probeScreenshotStages } from "./proof-telemetry.mjs";
 import { scheduleEmulatorCleanup } from "./proof-cleanup.mjs";
 import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./proof-tap.mjs";
-import { installMobileWasmProvenance, runAndroidAudioCapture } from "./native-audio-proof.mjs";
+import { classifyCueCapture, installMobileWasmProvenance, runAndroidAudioCapture } from "./native-audio-proof.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
@@ -571,15 +571,12 @@ async function main() {
             captureEnd,
           })}`);
         }
-        const positive = proof.nativeAudio.capture;
-        if (positive.frames < 24_000 || positive.nonzeroSamples < 4_800
-          || positive.peakNormalized <= 0 || positive.rmsNormalized <= 0) {
-          throw new Error(`isolated SF3 cue was silent or too short: ${JSON.stringify(positive)}`);
-        }
+        const verdict = classifyCueCapture({
+          positive: proof.nativeAudio.capture,
+          muted: proof.nativeAudio.mutedControlCapture,
+        });
+        if (!verdict.ok) throw new Error(`native SF3 cue capture did not prove audible output: ${verdict.reason}`);
         const muted = proof.nativeAudio.mutedControlCapture;
-        if (muted === undefined || muted.nonzeroSamples !== 0 || muted.peakNormalized !== 0 || muted.rmsNormalized !== 0) {
-          throw new Error(`native muted-cue negative control did not prove silent output: ${JSON.stringify(muted)}`);
-        }
         if (!proof.wasmProvenance.cuePlayback.loop) throw new Error("isolated SF3 cue must remain looped through the muted negative-control window");
         const mutedEnd = muted.startedAtEpochMs + muted.durationMs;
         const cue = proof.wasmProvenance.cuePlayback;

@@ -275,6 +275,27 @@ export async function installMobileWasmProvenance(page, {
 }
 
 /**
+ * Decide whether the native capture proved the isolated SF3 cue. The meaningful contract is a non-silent
+ * positive window contrasted with an exactly silent muted window; a sample-count density floor would only
+ * encode how busy one bank happens to be, so it is not used.
+ */
+export function classifyCueCapture({ positive, muted, minFrames = 24_000 }) {
+  if (!(positive.frames >= minFrames)) return { ok: false, reason: `positive window too short: ${JSON.stringify(positive)}` };
+  if (!(positive.nonzeroSamples > 0) || !(positive.peakNormalized > 0) || !(positive.rmsNormalized > 0)) {
+    return { ok: false, reason: `positive window silent: ${JSON.stringify(positive)}` };
+  }
+  if (!(positive.peakNormalized >= 1 / 32768)) {
+    return { ok: false, reason: `positive window below one 16-bit step: ${JSON.stringify(positive)}` };
+  }
+  if (muted === undefined || muted === null) return { ok: false, reason: "muted control missing" };
+  if (!(muted.frames >= minFrames)) return { ok: false, reason: `muted window too short: ${JSON.stringify(muted)}` };
+  if (muted.nonzeroSamples !== 0 || muted.peakNormalized !== 0 || muted.rmsNormalized !== 0) {
+    return { ok: false, reason: `muted window not silent: ${JSON.stringify(muted)}` };
+  }
+  return { ok: true };
+}
+
+/**
  * The shipped page calls `AudioWorklet.addModule` with a root-relative URL, so provenance records that
  * relative string. Resolve every recorded URL against the page origin before matching the packaged module.
  */
