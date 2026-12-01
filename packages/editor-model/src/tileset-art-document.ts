@@ -11,6 +11,7 @@ import {
   type ReadOnlyReason,
   type Rejection,
 } from "./binary-document.ts";
+import { tilesetArtSourcePixelIndex, type TilesetArtTransformOperation } from "./tileset-art-tools.ts";
 import type { DocumentIdentity } from "./identity.ts";
 
 export interface TilesetArtTile {
@@ -33,9 +34,18 @@ export interface PaintTilesetPixelsCommand {
   readonly changes: readonly TilesetPixelChange[];
 }
 
-export type TilesetArtCommand = PaintTilesetPixelsCommand;
+export interface TransformTilesetPixelsCommand {
+  readonly type: "transform-tileset-pixels";
+  /** Zero-based tile index. */
+  readonly tile: number;
+  readonly operation: TilesetArtTransformOperation;
+}
+
+export type TilesetArtCommand = PaintTilesetPixelsCommand | TransformTilesetPixelsCommand;
 
 export interface TilesetArtFields {
+  /** Internal content revision for guarding delayed edits; never persisted in the tileset file. */
+  readonly revision: number;
   readonly tiles: readonly TilesetArtTile[];
 }
 
@@ -73,10 +83,11 @@ function tileView(model: Tileset, tileIndex: number): TilesetArtTile | undefined
   return view;
 }
 
-function fields(model: Tileset): TilesetArtFields {
+function fields(model: Tileset, revision = 0): TilesetArtFields {
   const cached = derivedFields.get(model);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined && cached.revision === revision) return cached;
   const result: TilesetArtFields = {
+    revision,
     tiles: model.tiles.map((_, index) => {
       const view = tileView(model, index);
       if (view === undefined) throw new Error(`Could not expand tileset tile ${index}.`);
@@ -143,7 +154,88 @@ function paint(model: Tileset, command: PaintTilesetPixelsCommand): Tileset {
   return { ...model, tiles };
 }
 
-function refuse(next: Tileset, command: PaintTilesetPixelsCommand, previous: Tileset): Rejection | null {
+function transformStoredPixels(model: Tileset, command: TransformTilesetPixelsCommand): Tileset {
+  if (!Number.isInteger(command.tile) || command.tile < 0 || command.tile >= model.tiles.length) return model;
+  const { size, bytesPerPixel } = model.detail;
+  const original = model.tiles[command.tile]!.pixels;
+  let pixels: Uint8Array | undefined;
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const targetOffset = (x * size + y) * bytesPerPixel;
+      const sourceIndex = tilesetArtSourcePixelIndex(size, x, y, command.operation);
+      if (sourceIndex === null) {
+        if (bytesPerPixel === 1) {
+          if (original[targetOffset] !== 255) {
+            pixels ??= original.slice();
+            pixels[targetOffset] = 255;
+          }
+        } else if (original[targetOffset] !== 0 || original[targetOffset + 1] !== 1 || original[targetOffset + 2] !== 2) {
+          pixels ??= original.slice();
+          pixels[targetOffset] = 0;
+          pixels[targetOffset + 1] = 1;
+          pixels[targetOffset + 2] = 2;
+        }
+        continue;
+      }
+      const sourceX = sourceIndex % size;
+      const sourceY = Math.floor(sourceIndex / size);
+      const sourceOffset = (sourceX * size + sourceY) * bytesPerPixel;
+      let different = false;
+      for (let channel = 0; channel < bytesPerPixel; channel += 1) {
+        if (original[targetOffset + channel] !== original[sourceOffset + channel]) {
+          different = true;
+          break;
+        }
+      }
+      if (different) {
+        pixels ??= original.slice();
+        for (let channel = 0; channel < bytesPerPixel; channel += 1) pixels[targetOffset + channel] = original[sourceOffset + channel]!;
+      }
+    }
+  }
+  if (pixels === undefined) return model;
+  const tiles = model.tiles.slice();
+  tiles[command.tile] = { pixels };
+  return { ...model, tiles };
+}
+
+function applyCommand(model: Tileset, command: TilesetArtCommand): Tileset {
+  return command.type === "paint-tileset-pixels" ? paint(model, command) : transformStoredPixels(model, command);
+}
+
+function transformName(operation: TilesetArtTransformOperation): string {
+  if (operation.type === "scroll") return `Wrap-scroll ${operation.direction}`;
+  const labels: Record<typeof operation.transform, string> = {
+    "rotate-90-clockwise": "Rotate 90° clockwise",
+    "rotate-180": "Rotate 180°",
+    "rotate-90-counterclockwise": "Rotate 90° counterclockwise",
+    "mirror-horizontal": "Mirror horizontally",
+    "flip-vertical": "Flip vertically",
+    "cut-upper-left": "Cut upper-left corner",
+    "cut-upper-right": "Cut upper-right corner",
+    "cut-lower-left": "Cut lower-left corner",
+    "cut-lower-right": "Cut lower-right corner",
+    "skew-right-wrap": "Skew right (wrap)",
+    "skew-left-wrap": "Skew left (wrap)",
+    "skew-right-broken": "Skew right (broken)",
+    "skew-left-broken": "Skew left (broken)",
+  };
+  return labels[operation.transform];
+}
+
+function refuse(next: Tileset, command: TilesetArtCommand, previous: Tileset): Rejection | null {
+  if (command.type === "transform-tileset-pixels") {
+    if (!Number.isInteger(command.tile) || command.tile < 0 || command.tile >= previous.tiles.length) {
+      return { reason: "invalid", message: `Tile index ${command.tile} is outside the tileset.` };
+    }
+    return next === previous
+      ? { reason: "invalid", message: "The transform does not change any stored pixel bytes.", unchanged: true }
+      : null;
+  }
+  return refusePaint(next, command, previous);
+}
+
+function refusePaint(next: Tileset, command: PaintTilesetPixelsCommand, previous: Tileset): Rejection | null {
   const tile = previous.tiles[command.tile];
   const size = previous.detail.size;
   // Bounds are checked for the complete gesture before any colour representability refusal.
@@ -190,8 +282,25 @@ function readOnlyReason(model: Tileset, bytes: Uint8Array): ReadOnlyReason | nul
 }
 
 function isCommand(value: unknown): value is TilesetArtCommand {
-  if (typeof value !== "object" || value === null || !("type" in value) || value.type !== "paint-tileset-pixels"
-    || !("tile" in value) || typeof value.tile !== "number" || !Number.isInteger(value.tile)
+  if (typeof value !== "object" || value === null || !("type" in value)) return false;
+  if (value.type === "transform-tileset-pixels") {
+    if (!("tile" in value) || typeof value.tile !== "number" || !Number.isInteger(value.tile)
+      || !("operation" in value) || typeof value.operation !== "object" || value.operation === null
+      || !("type" in value.operation)) return false;
+    const operation = value.operation;
+    if (operation.type === "transform" && "transform" in operation && typeof operation.transform === "string") {
+      return [
+        "rotate-90-clockwise", "rotate-180", "rotate-90-counterclockwise", "mirror-horizontal", "flip-vertical",
+        "cut-upper-left", "cut-upper-right", "cut-lower-left", "cut-lower-right", "skew-right-wrap", "skew-left-wrap",
+        "skew-right-broken", "skew-left-broken",
+      ].includes(operation.transform);
+    }
+    return operation.type === "scroll" && "direction" in operation && typeof operation.direction === "string"
+      && ["north", "south", "east", "west"].includes(operation.direction)
+      && "amount" in operation && typeof operation.amount === "number" && Number.isInteger(operation.amount)
+      && operation.amount > 0 && operation.amount <= 32;
+  }
+  if (value.type !== "paint-tileset-pixels" || !("tile" in value) || typeof value.tile !== "number" || !Number.isInteger(value.tile)
     || !("changes" in value) || !Array.isArray(value.changes) || value.changes.length === 0 || value.changes.length > 1024) return false;
   for (let i = 0; i < value.changes.length; i += 1) {
     if (!(i in value.changes)) return false;
@@ -225,9 +334,13 @@ export const tilesetArtCodec: DocumentCodec<Tileset, TilesetArtCommand, TilesetA
   write: writeTileset,
   readOnlyReason,
   isCommand,
-  apply: paint,
-  label: (command) => `Paint ${command.changes.length} pixel${command.changes.length === 1 ? "" : "s"} on tile ${command.tile + 1}`,
-  refuse,
+  apply: (model, command) => isCommand(command) ? applyCommand(model, command) : model,
+  refuse: (next, command, previous) => isCommand(command)
+    ? refuse(next, command, previous)
+    : { reason: "invalid", message: "The tileset artwork command is malformed." },
+  label: (command) => command.type === "paint-tileset-pixels"
+    ? `Paint ${command.changes.length} pixel${command.changes.length === 1 ? "" : "s"} on tile ${command.tile + 1}`
+    : `${transformName(command.operation)} on tile ${command.tile + 1}`,
   summary: (model) => `${model.tiles.length} ${model.tiles.length === 1 ? "tile" : "tiles"}, detail ${model.detail.code}`,
   fields,
 };

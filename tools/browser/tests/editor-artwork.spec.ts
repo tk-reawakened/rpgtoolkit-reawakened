@@ -359,6 +359,116 @@ test("actual browser art gestures stay private until accepted, share history, an
   await assertCleanSurface(page, errors, testInfo);
 });
 
+test("actual browser rotates a tile through the shared action and undoes it as one edit", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  await setup(page);
+  const main = primary(page);
+  const canvas = surface(main);
+  await expect(canvas).toBeVisible();
+  await main.getByLabel("Brush color").fill("#ff00ff");
+  await beginStroke(page, canvas, 2, 4);
+  await page.mouse.up();
+  const marker = await canvasPixel(page, canvas, 2, 4);
+  const rotatedBefore = await canvasPixel(page, canvas, 27, 2);
+  expect(rotatedBefore).not.toEqual(marker);
+
+  const rotate = main.getByRole("button", { name: "Rotate 90° Clockwise", exact: true });
+  await rotate.focus();
+  await page.keyboard.press("Enter");
+  await expect(rotate).toBeFocused();
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectPixel(page, canvas, 2, 4, marker);
+  await expectPixel(page, canvas, 27, 2, rotatedBefore);
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectPixel(page, canvas, 2, 4, tilePixel(artBytes, 0, 2, 4));
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await main.getByLabel("Brush color").fill("#ff00ff");
+  await beginStroke(page, canvas, 2, 4);
+  await page.mouse.up();
+  const clearTile = main.locator('[data-command="tilesetArt.clear"]');
+  await clearTile.focus();
+  await page.keyboard.press("Enter");
+  await expect(clearTile).toBeFocused();
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectPixel(page, canvas, 2, 4, marker);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("actual browser queues distinct transforms activated during a pending edit", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  await setup(page);
+  const main = primary(page);
+  const canvas = surface(main);
+  await main.getByLabel("Brush color").fill("#ff00ff");
+  await beginStroke(page, canvas, 2, 4);
+  await page.mouse.up();
+  const marker = await canvasPixel(page, canvas, 2, 4);
+  await page.evaluate(() => {
+    const rotate = document.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
+    const mirror = document.querySelector<HTMLButtonElement>('[data-command="tilesetArt.mirrorHorizontal"]');
+    if (rotate === null || mirror === null) throw new Error("Transform buttons are missing");
+    rotate.click();
+    mirror.click();
+  });
+  await expectPixel(page, canvas, 4, 2, marker);
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectPixel(page, canvas, 27, 2, marker);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectPixel(page, canvas, 2, 4, marker);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("actual browser wrap-scroll rejects a blank amount and a full-period scroll is a quiet no-op", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  await setup(page);
+  const main = primary(page);
+  const amount = main.getByLabel("Wrap-scroll pixels");
+  const scrollEast = main.getByRole("button", { name: "Wrap-scroll East", exact: true });
+  await amount.fill("7");
+  await amount.fill("0");
+  await expect(scrollEast).toBeDisabled();
+  await amount.fill("1.5");
+  await expect(scrollEast).toBeDisabled();
+  await amount.fill("");
+  await expect(scrollEast).toBeDisabled();
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expect(main.getByRole("alert")).toHaveCount(0);
+  await amount.fill("32");
+  await expect(scrollEast).toBeEnabled();
+  await scrollEast.click();
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expect(main.getByRole("alert")).toHaveCount(0);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("actual browser application menu stays within the available space below its trigger", async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 720, height: 480 });
+  const trigger = page.getByRole("button", { name: "Application menu" });
+  await trigger.click();
+  const popup = page.locator(".tkr-app-menu-popup");
+  await expect(popup).toBeVisible();
+  const triggerBox = await trigger.boundingBox();
+  const popupBox = await popup.boundingBox();
+  const anchorBottom = await popup.getAttribute("data-anchor-bottom");
+  if (triggerBox === null || popupBox === null || anchorBottom === null) throw new Error("Application menu geometry is unavailable");
+  expect(Number.parseFloat(anchorBottom)).toBeCloseTo(triggerBox.y + triggerBox.height);
+  const maxBlockSize = await popup.evaluate((element) => Number.parseFloat(getComputedStyle(element).maxBlockSize));
+  expect(maxBlockSize).toBeCloseTo(Math.max(0, 480 - Number.parseFloat(anchorBottom) - 16));
+  expect(popupBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
+  expect(popupBox.y + popupBox.height).toBeLessThanOrEqual(480);
+});
+
 test("actual browser drawing keeps freehand segments, shape anchors and transparent brush settings", async ({ page }, testInfo) => {
   const errors = observeErrors(page);
   const folder = await setup(page);

@@ -29,6 +29,7 @@ export {
   openTilesetArtDocument,
   tilesetArtCodec,
   type PaintTilesetPixelsCommand,
+  type TransformTilesetPixelsCommand,
   type TilesetArtCommand,
   type TilesetArtDocument,
   type TilesetArtFields,
@@ -43,8 +44,13 @@ export {
   tilesetArtGesturePixels,
   tilesetArtReplace,
   tilesetArtSample,
+  tilesetArtScroll,
+  tilesetArtTransform,
   type PixelRgba,
+  type TilesetArtScrollDirection,
   type TilesetArtTool,
+  type TilesetArtTransform,
+  type TilesetArtTransformOperation,
 } from "./tileset-art-tools.ts";
 export {
   DEFAULT_NEW_PROJECT,

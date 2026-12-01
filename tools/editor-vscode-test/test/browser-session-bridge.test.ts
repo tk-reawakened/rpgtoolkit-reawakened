@@ -1,10 +1,11 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { tilesetDetail, writeTileset } from "@tk-reawakened/core";
 import { createBrowserSession, type BrowserState, type BrowserStatePatch } from "@tk-reawakened/editor-ui/browser-session";
-import { createDocumentIdentity, createBoardDocument, createEditTracker } from "@tk-reawakened/editor-model";
+import { createDocumentIdentity, createBoardDocument, createEditTracker, createTilesetArtDocument, type TilesetArtSnapshot } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { RemoteDocument, isEditorHostRequest, type EditorHostRequest } from "@tk-reawakened/host-vscode/testing";
+import { RemoteDocument, handleEditorHostRequest, isEditorHostRequest, type BridgedDocument, type BridgeMessage, type EditorHostRequest } from "@tk-reawakened/host-vscode/testing";
 
 const selection = {
   kind: "tiles" as const,
@@ -118,4 +119,51 @@ test("a webview answers the extension host's settle request only after every edi
   remote.receive({ type: "settle", requestId: "settle-2" });
   for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
   deepEqual(sent().map((message) => message.type === "settled" ? message.requestId : message.type), ["settle-1", "settle-2"]);
+});
+test("a tileset art bridge rejects a transform sent from a stale clean-reload snapshot", async () => {
+  const detail = tilesetDetail(3);
+  ok(detail);
+  const makeBytes = (seed: number): Uint8Array => {
+    const pixels = new Uint8Array(detail.size * detail.size * detail.bytesPerPixel);
+    for (let index = 0; index < pixels.length; index += 1) pixels[index] = (index + seed) % 254;
+    const written = writeTileset({ version: 20, detail, tiles: [{ pixels }], residue: new Uint8Array() });
+    ok(written.ok);
+    return written.value;
+  };
+  const path = "Tiles/stale-art.tst";
+  const identity = createDocumentIdentity("memory-project", path);
+  const initialBytes = makeBytes(1);
+  const replacementBytes = makeBytes(73);
+  const storage = createMemoryPlatformServices({ files: { [path]: initialBytes } });
+  const opened = createTilesetArtDocument(storage.fs, identity, initialBytes);
+  ok(opened.ok);
+  const document = opened.document;
+  const outbound: EditorHostRequest[] = [];
+  const remote = new RemoteDocument("tileset", document.getSnapshot(), { selection: null, path: null, scrollTop: 0, autotileMarks: [] }, {
+    postMessage: (message) => { outbound.push(message); },
+    getState: () => undefined,
+    setState: () => undefined,
+  });
+  const initialRevision = (remote.getSnapshot() as TilesetArtSnapshot).revision;
+  ok((await storage.fs.writeProject(identity.projectId, path, replacementBytes)).ok);
+  equal(await document.checkExternal(), "reloaded");
+  ok(document.getSnapshot().revision !== initialRevision);
+  equal((remote.getSnapshot() as TilesetArtSnapshot).revision, initialRevision, "the webview has not received the reload snapshot yet");
+
+  const command = { type: "transform-tileset-pixels", tile: 0, operation: { type: "transform", transform: "rotate-90-clockwise" } } as const;
+  const pending = remote.apply(command, { expectedRevision: (remote.getSnapshot() as TilesetArtSnapshot).revision });
+  const request = outbound[0];
+  ok(isEditorHostRequest(request));
+  if (request.type !== "edit") throw new Error("the artwork transform did not cross the bridge as an edit request");
+  equal(request.expectedRevision, initialRevision, "the existing edit request carries the snapshot generation");
+
+  const replies: BridgeMessage[] = [];
+  const hostDocument = { model: document, didEdit: () => undefined } as unknown as BridgedDocument;
+  await handleEditorHostRequest(hostDocument, request, (message) => { replies.push(message); });
+  const reply = replies[0];
+  if (reply?.type !== "edit-result") throw new Error("the host did not return an edit result");
+  remote.receive(reply);
+  const result = await pending;
+  ok(!result.ok, "the host refuses the stale generation");
+  deepEqual(document.serialize(), replacementBytes, "the external replacement is not overwritten");
 });

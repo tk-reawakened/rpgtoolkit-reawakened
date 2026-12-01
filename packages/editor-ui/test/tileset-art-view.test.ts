@@ -1,11 +1,12 @@
 import { connectEditorCommands } from "../dist/editor-commands.js";
 import { createCommandRegistry } from "@tk-reawakened/editor-model";
+import { tilesetDetail, writeTileset } from "@tk-reawakened/core";
 // Component fault-injection regression for #2578, not actual-host admission evidence. The real shared model and TST codec
 // own edits and conflict resolution; only the view's save I/O port is decorated to reject.
 import { after, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createDocumentIdentity, createTilesetArtDocument, type TilesetArtDocument } from "@tk-reawakened/editor-model";
+import { createDocumentIdentity, createPendingEdits, createTilesetArtDocument, type TilesetArtCommand, type TilesetArtDocument } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { mount as mountEditor, TilesetArtViewDocument, ViewHandle } from "../src/mount.ts";
 import { exampleTileset } from "./fixtures.ts";
@@ -24,14 +25,19 @@ before(async () => {
 });
 after(() => GlobalRegistrator.unregister());
 
-function realViewDocument(doc: TilesetArtDocument, save: () => Promise<never>): TilesetArtViewDocument {
+function realViewDocument(
+  doc: TilesetArtDocument,
+  save: TilesetArtViewDocument["save"],
+  apply: TilesetArtViewDocument["apply"] = (command, options) => doc.apply(command, options),
+  getSnapshot: TilesetArtViewDocument["getSnapshot"] = () => doc.getSnapshot(),
+): TilesetArtViewDocument {
   // Explicit forwarding is intentional: spreading a private-field model instance breaks its methods' receiver.
   return {
     kind: doc.kind,
     identity: doc.identity,
-    getSnapshot: () => doc.getSnapshot(),
+    getSnapshot,
     subscribe: (listener) => doc.subscribe(listener),
-    apply: (command) => doc.apply(command),
+    apply,
     save,
     resolveConflict: (choice) => doc.resolveConflict(choice),
   };
@@ -42,6 +48,48 @@ const paint = (doc: TilesetArtDocument, red: number) => doc.apply({
   tile: 0,
   changes: [{ x: 0, y: 0, rgba: [red, 255 - red, 0, 255] }],
 });
+
+function installTestCanvas(): () => void {
+  const contextDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext");
+  const imageDataDescriptor = Object.getOwnPropertyDescriptor(globalThis, "ImageData");
+  const context = {
+    clearRect: () => undefined,
+    drawImage: () => undefined,
+    putImageData: () => undefined,
+    strokeRect: () => undefined,
+    beginPath: () => undefined,
+    moveTo: () => undefined,
+    lineTo: () => undefined,
+    stroke: () => undefined,
+  } as unknown as CanvasRenderingContext2D;
+  Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+    configurable: true,
+    writable: true,
+    value: () => context,
+  });
+  if (typeof globalThis.ImageData === "undefined") {
+    Object.defineProperty(globalThis, "ImageData", {
+      configurable: true,
+      writable: true,
+      value: class {
+        readonly data: Uint8ClampedArray;
+        readonly width: number;
+        readonly height: number;
+        constructor(width: number, height: number) {
+          this.width = width;
+          this.height = height;
+          this.data = new Uint8ClampedArray(width * height * 4);
+        }
+      },
+    });
+  }
+  return () => {
+    if (contextDescriptor === undefined) Reflect.deleteProperty(HTMLCanvasElement.prototype, "getContext");
+    else Object.defineProperty(HTMLCanvasElement.prototype, "getContext", contextDescriptor);
+    if (imageDataDescriptor === undefined) Reflect.deleteProperty(globalThis, "ImageData");
+    else Object.defineProperty(globalThis, "ImageData", imageDataDescriptor);
+  };
+}
 
 test("keep-local reports a rejected auto-save after the real conflict clears", async () => {
   const initialBytes = exampleTileset();
@@ -147,7 +195,7 @@ test("a source visit selects its one-based tile in the view only, leaving pixels
   } finally { await act(() => handle?.dispose()); el.remove(); }
 });
 
-test("the drawing tool commands are shared with the workbench", async () => {
+test("the drawing and transform actions are shared with the workbench", async () => {
   const initial = exampleTileset();
   const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
   const opened = createTilesetArtDocument(host.fs, identity, initial);
@@ -163,10 +211,393 @@ test("the drawing tool commands are shared with the workbench", async () => {
   const commands = createCommandRegistry();
   const disconnect = connectEditorCommands(el, commands);
   try {
-    const clearButton = view.querySelector<HTMLButtonElement>('[data-command="tilesetArt.clear"]');
-    ok(clearButton !== null);
-    await act(() => clearButton.focus());
+    ok(view.querySelector('[data-command="tilesetArt.rotateClockwise"]') !== null);
     const ids = commands.getCommands().map(({ id }) => id);
-    for (const id of ["tilesetArt.selectPencil", "tilesetArt.selectFill", "tilesetArt.selectLine", "tilesetArt.clear"]) ok(ids.includes(id), `${id} is registered in the shared workbench`);
+    for (const id of ["tilesetArt.selectPencil", "tilesetArt.selectFill", "tilesetArt.selectLine", "tilesetArt.rotateClockwise", "tilesetArt.scrollEast", "tilesetArt.clear"]) {
+      ok(ids.includes(id), `${id} is registered in the shared workbench`);
+    }
   } finally { disconnect(); await act(() => handle?.dispose()); el.remove(); }
+
+});
+
+test("tileset transforms stay pending through acknowledgements and respect the host save lock", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  const pendingEdits = createPendingEdits();
+  let release!: () => void;
+  const acknowledgment = new Promise<void>((resolve) => { release = resolve; });
+  const decorated = realViewDocument(doc, () => doc.save(), async (command: TilesetArtCommand) => {
+    await acknowledgment;
+    return doc.apply(command);
+  });
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  const restoreCanvas = installTestCanvas();
+  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  try {
+    const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
+    const mirror = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.mirrorHorizontal"]');
+    ok(rotate && mirror && !rotate.disabled && !mirror.disabled, "canvas supports editing in this host");
+    await act(() => {
+      rotate.click();
+      mirror.click();
+    });
+    const settled = pendingEdits.settle("explicit");
+    let didSettle = false;
+    void settled.then(() => { didSettle = true; });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    equal(didSettle, false, "host settlement waits for queued commands to reach the document");
+    await act(() => { pendingEdits.lock(true); });
+    ok(rotate.disabled && mirror.disabled, "the host save lock blocks new artwork actions");
+    release();
+    const outcome = await settled;
+    ok(outcome.ok);
+    equal(doc.getSnapshot().edits.length, 2, "both already accepted transforms reach the document while locked");
+  } finally {
+    pendingEdits.lock(false);
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
+});
+test("tileset view inherits a save lock already held by the host", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const pendingEdits = createPendingEdits();
+  pendingEdits.lock(true);
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  const restoreCanvas = installTestCanvas();
+  try {
+    await act(() => { handle = mount(el, { document: opened.document, services: host, pendingEdits }); });
+    const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
+    ok(rotate?.disabled, "a newly mounted view receives the host's active save lock before use");
+  } finally {
+    pendingEdits.lock(false);
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
+});
+
+test("queued artwork commands refuse after an external conflict arrives", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  const external = createTilesetArtDocument(host.fs, identity, initial);
+  ok(external.ok);
+  ok(paint(external.document, 0).ok);
+  const pendingEdits = createPendingEdits();
+  let release!: () => void;
+  const acknowledgment = new Promise<void>((resolve) => { release = resolve; });
+  let first = true;
+  const decorated = realViewDocument(doc, () => doc.save(), async (command: TilesetArtCommand) => {
+    const result = doc.apply(command);
+    if (first) {
+      first = false;
+      await acknowledgment;
+    }
+    return result;
+  });
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  const restoreCanvas = installTestCanvas();
+  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  try {
+    const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
+    const mirror = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.mirrorHorizontal"]');
+    const scrollEast = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.scrollEast"]');
+    ok(rotate && mirror && scrollEast);
+    await act(() => { rotate.click(); mirror.click(); scrollEast.click(); });
+    ok((await host.fs.writeProject(identity.projectId, PATH, external.document.serialize())).ok);
+    equal(await doc.checkExternal(), "conflict");
+    const settlement = pendingEdits.settle("explicit");
+    release();
+    const outcome = await settlement;
+    ok(outcome.ok);
+    equal(doc.getSnapshot().edits.length, 1, "the queued operation is not applied over the new conflict");
+    ok([...el.querySelectorAll('[role="alert"]')].some((node) => node.textContent?.includes("queued artwork command was not applied")), "the refused queued operation is visible");
+  } finally {
+    release();
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
+});
+
+test("transform completion does not steal focus after the user moves away", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const pendingEdits = createPendingEdits();
+  let release!: () => void;
+  const acknowledgment = new Promise<void>((resolve) => { release = resolve; });
+  const decorated = realViewDocument(opened.document, () => opened.document.save(), async (command: TilesetArtCommand) => {
+    await acknowledgment;
+    return opened.document.apply(command);
+  });
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  const restoreCanvas = installTestCanvas();
+  const other = document.createElement("button");
+  other.type = "button";
+  other.textContent = "Host action";
+  document.body.append(other);
+  const originalBodyTabIndex = document.body.getAttribute("tabindex");
+  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  try {
+    const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
+    ok(rotate);
+    rotate.focus();
+    await act(() => rotate.click());
+    other.focus();
+    equal(document.activeElement, other, "the other control receives focus while the transform is pending");
+    document.body.tabIndex = -1;
+    document.body.focus();
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    release();
+    const settled = await pendingEdits.settle("explicit");
+    ok(settled.ok);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    equal(document.activeElement, document.body, "the completed transform leaves focus where the user moved it");
+  } finally {
+    release();
+    if (originalBodyTabIndex === null) document.body.removeAttribute("tabindex");
+    else document.body.setAttribute("tabindex", originalBodyTabIndex);
+    other.remove();
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
+});
+test("pending focus stops waiting after a document conflict disables the action", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const pendingEdits = createPendingEdits();
+  const external = createTilesetArtDocument(host.fs, identity, initial);
+  ok(external.ok);
+  ok(paint(external.document, 0).ok);
+  let release!: () => void;
+  const acknowledgment = new Promise<void>((resolve) => { release = resolve; });
+  let first = true;
+  const decorated = realViewDocument(opened.document, () => opened.document.save(), async (command: TilesetArtCommand) => {
+    const result = opened.document.apply(command);
+    if (first) {
+      first = false;
+      await acknowledgment;
+    }
+    return result;
+  });
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  const restoreCanvas = installTestCanvas();
+  const originalRequestAnimationFrame = globalThis.requestAnimationFrame;
+  let scheduled = 0;
+  globalThis.requestAnimationFrame = (callback) => {
+    scheduled += 1;
+    return originalRequestAnimationFrame(callback);
+  };
+  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  try {
+    const clear = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.clear"]');
+    ok(clear);
+    clear.focus();
+    await act(() => clear.click());
+    ok((await host.fs.writeProject(identity.projectId, PATH, external.document.serialize())).ok);
+    equal(await opened.document.checkExternal(), "conflict");
+    release();
+    ok((await pendingEdits.settle("explicit")).ok);
+    const waitForFrames = (): Promise<void> => new Promise((resolve) => originalRequestAnimationFrame(() => originalRequestAnimationFrame(() => resolve())));
+    await waitForFrames();
+    const afterRestore = scheduled;
+    await waitForFrames();
+    equal(scheduled, afterRestore, "a permanently disabled focus target does not schedule another animation frame");
+  } finally {
+    release();
+    globalThis.requestAnimationFrame = originalRequestAnimationFrame;
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
+});
+test("queued transform refuses a clean reload after an unchanged transform", async () => {
+  const detail = tilesetDetail(2);
+  ok(detail);
+  const blank = writeTileset({
+    version: 20,
+    detail,
+    tiles: [{ pixels: new Uint8Array(detail.size * detail.size * detail.bytesPerPixel) }],
+    residue: new Uint8Array(),
+  });
+  ok(blank.ok);
+  const host = createMemoryPlatformServices({ files: { [PATH]: blank.value } });
+  const opened = createTilesetArtDocument(host.fs, identity, blank.value);
+  ok(opened.ok);
+  const doc = opened.document;
+  const pendingEdits = createPendingEdits();
+  let visibleSnapshot = doc.getSnapshot();
+  let release!: () => void;
+  const acknowledgment = new Promise<void>((resolve) => { release = resolve; });
+  let first = true;
+  const decorated = realViewDocument(doc, () => doc.save(), async (command: TilesetArtCommand, options) => {
+    const result = doc.apply(command, options);
+    if (first) {
+      first = false;
+      visibleSnapshot = doc.getSnapshot();
+      await acknowledgment;
+    }
+    return result;
+  }, () => visibleSnapshot);
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  const restoreCanvas = installTestCanvas();
+  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  try {
+    const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
+    const mirror = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.mirrorHorizontal"]');
+    ok(rotate && mirror);
+    await act(() => { rotate.click(); mirror.click(); });
+    ok((await host.fs.writeProject(identity.projectId, PATH, exampleTileset())).ok);
+    equal(await doc.checkExternal(), "reloaded", "the unchanged first transform leaves the document clean");
+    ok(visibleSnapshot.revision !== doc.getSnapshot().revision, "the webview still holds its pre-reload snapshot");
+    release();
+    ok((await pendingEdits.settle("explicit")).ok);
+    equal(doc.getSnapshot().dirty, false);
+    deepEqual(doc.serialize(), exampleTileset(), "the queued transform does not overwrite the replacement tileset");
+    ok([...el.querySelectorAll('[role="alert"]')].some((node) => node.textContent?.includes("changed while this edit was open")), "the authoritative model rejects the stale remote revision");
+  } finally {
+    release();
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
+});
+test("save preserves accepted pixels while an active stroke preview stays private", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  ok(paint(doc, 255).ok);
+  const acceptedBytes = doc.serialize();
+  const pendingEdits = createPendingEdits();
+  let resolveSave!: () => void;
+  let saves = 0;
+  const decorated = realViewDocument(doc, async () => {
+    saves += 1;
+    const result = await doc.save();
+    resolveSave();
+    return result;
+  });
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  const restoreCanvas = installTestCanvas();
+  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  try {
+    const canvas = el.querySelector<HTMLCanvasElement>('canvas[aria-label="Pixel canvas"]');
+    const save = el.querySelector<HTMLButtonElement>('button[data-editor-save="true"]');
+    ok(canvas && save && !save.disabled);
+    Object.defineProperties(canvas, {
+      getBoundingClientRect: { value: () => new DOMRect(0, 0, 32, 32) },
+      setPointerCapture: { value: () => undefined },
+      hasPointerCapture: { value: () => true },
+      releasePointerCapture: { value: () => undefined },
+    });
+    await act(() => {
+      canvas.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, button: 0, clientX: 0, clientY: 0, bubbles: true }));
+    });
+    const firstSaveFinished = new Promise<void>((resolve) => { resolveSave = resolve; });
+    await act(async () => {
+      save.click();
+      await firstSaveFinished;
+    });
+    equal(saves, 1, "save completes without waiting for the active pointer");
+    equal(doc.getSnapshot().dirty, false);
+    deepEqual(doc.serialize(), acceptedBytes, "the private stroke is not applied to the document by save");
+    const savedWhileHeld = await host.fs.readProject(identity.projectId, PATH);
+    ok(savedWhileHeld.ok);
+    deepEqual(savedWhileHeld.value, acceptedBytes, "save writes only previously accepted pixels");
+
+    await act(async () => {
+      canvas.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, button: 0, clientX: 0, clientY: 0, bubbles: true }));
+      ok((await pendingEdits.settle("explicit")).ok);
+    });
+    equal(doc.getSnapshot().dirty, true, "pointerup commits the stroke separately");
+    deepEqual(doc.getSnapshot().tiles[0]?.pixels.slice(0, 4), [0, 0, 0, 255]);
+    const savedBeforeSecondSave = await host.fs.readProject(identity.projectId, PATH);
+    ok(savedBeforeSecondSave.ok);
+    deepEqual(savedBeforeSecondSave.value, acceptedBytes, "the separately committed stroke remains unsaved");
+
+    const committedBytes = doc.serialize();
+    const secondSaveFinished = new Promise<void>((resolve) => { resolveSave = resolve; });
+    await act(async () => {
+      save.click();
+      await secondSaveFinished;
+    });
+    equal(saves, 2);
+    equal(doc.getSnapshot().dirty, false);
+    const savedAfterPointerUp = await host.fs.readProject(identity.projectId, PATH);
+    ok(savedAfterPointerUp.ok);
+    deepEqual(savedAfterPointerUp.value, committedBytes, "a later save persists the pointerup-committed stroke");
+  } finally {
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
+});
+test("wrap-scroll amount clamps to the reloaded tile dimensions", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  await act(() => { handle = mount(el, { document: doc, services: host }); });
+  try {
+    const amount = el.querySelector<HTMLInputElement>('input[aria-label="Wrap-scroll pixels"]');
+    ok(amount);
+    await act(() => {
+      amount.value = "17";
+      amount.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    equal(amount.value, "17");
+
+    const detail = tilesetDetail(2);
+    ok(detail);
+    const encoded = writeTileset({
+      version: 20,
+      detail,
+      tiles: [{ pixels: new Uint8Array(detail.size * detail.size * detail.bytesPerPixel) }],
+      residue: new Uint8Array(),
+    });
+    ok(encoded.ok);
+    ok((await host.fs.writeProject(identity.projectId, PATH, encoded.value)).ok);
+    await act(async () => { equal(await doc.checkExternal(), "reloaded"); });
+
+    equal(doc.getSnapshot().tiles[0]?.width, 16);
+    equal(amount.max, "16");
+    equal(amount.value, "16");
+  } finally {
+    await act(() => handle?.dispose());
+    el.remove();
+  }
 });

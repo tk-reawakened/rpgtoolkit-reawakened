@@ -1,4 +1,4 @@
-import { TILESET_ART_COMMANDS, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ConflictChoice, type TilesetArtCommand, type TilesetArtSnapshot, type TilesetArtTool } from "@tk-reawakened/editor-model";
+import { TILESET_ART_COMMANDS, createEditTracker, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ConflictChoice, type PendingEdits, type TilesetArtCommand, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform } from "@tk-reawakened/editor-model";
 import { DOS_PALETTE, isoSourceOffset } from "@tk-reawakened/core";
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -15,6 +15,7 @@ const DOS_COLOR_LABELS = Array.from({ length: 16 }, (_, index) => {
 export interface TilesetArtViewProps {
   readonly doc: ViewDocument<TilesetArtSnapshot, TilesetArtCommand>;
   readonly capabilities: Capabilities;
+  readonly pendingEdits: PendingEdits;
   readonly onEdited: (event: DocumentEdited) => void;
   /** Navigation only: bind the one-based tile selector; `null` retires it on disposal. */
   readonly onRevealReady?: (reveal: ((tile: number) => void) | null) => void;
@@ -52,6 +53,17 @@ interface RenderCache {
   renderedTile: number;
   renderedPreviewVersion: number;
   renderedPreviewAllowed: boolean;
+}
+interface PendingFocus {
+  readonly target: HTMLElement;
+  cancelled: boolean;
+  readonly onFocusIn: (event: FocusEvent) => void;
+  readonly onPointerDown: (event: PointerEvent) => void;
+}
+
+function releasePendingFocus(pending: PendingFocus): void {
+  document.removeEventListener("focusin", pending.onFocusIn, true);
+  document.removeEventListener("pointerdown", pending.onPointerDown, true);
 }
 
 function brushRgba(color: string, transparent: boolean): readonly [number, number, number, number] {
@@ -101,6 +113,8 @@ function interpolate(x0: number, y0: number, x1: number, y1: number, visit: (x: 
   }
 }
 
+
+/** Render equality used to retain view objects across cloned snapshots; delayed edit guards use the model revision. */
 function sameTiles(left: TilesetArtSnapshot["tiles"], right: TilesetArtSnapshot["tiles"]): boolean {
   if (left === right) return true;
   if (left.length !== right.length) return false;
@@ -117,7 +131,7 @@ function sameTiles(left: TilesetArtSnapshot["tiles"], right: TilesetArtSnapshot[
 }
 
 /** A tileset pixel editor whose only editable authority is the host's tileset document. */
-export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: TilesetArtViewProps) {
+export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRevealReady }: TilesetArtViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -133,13 +147,46 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
   const [colorBank, setColorBank] = useState(["#000000", "#ffffff", "#aa0000", "#00aa00", "#0000aa", "#aaaa00", "#aa00aa", "transparent"]);
   const [shapeAnchor, setShapeAnchor] = useState<readonly [number, number] | null>(null);
   const [previewVersion, setPreviewVersion] = useState(0);
+  const [scrollAmountInput, setScrollAmountInput] = useState("1");
   const [showGrid, setShowGrid] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [savePending, setSavePending] = useState(false);
+  const [applyPending, setApplyPending] = useState(false);
+  const [pendingEditsLocked, setPendingEditsLocked] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [conflictDismissed, setConflictDismissed] = useState(false);
   const gesture = useRef<Gesture | null>(null);
+  const applyPendingRef = useRef(false);
+  const savePendingRef = useRef(false);
+  const submitted = useRef(createEditTracker());
+  const mountedRef = useRef(false);
+  const pendingEditsLockedRef = useRef(false);
+  const currentDocumentRef = useRef(doc);
+  currentDocumentRef.current = doc;
+  const pendingCommandsRef = useRef<{
+    readonly document: typeof doc;
+    readonly command: TilesetArtCommand;
+    readonly finish: () => void;
+  }[]>([]);
+  const pendingCommandBaselineRef = useRef<{ readonly document: typeof doc; readonly revision: number } | null>(null);
+  const applyCommandRef = useRef<(command: TilesetArtCommand, finish?: () => void) => void>(() => undefined);
+  const pendingFocusRef = useRef<PendingFocus | null>(null);
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    const unregister = pendingEdits.register({
+      busy: () => submitted.current.busy(),
+      idle: () => submitted.current.idle(),
+      lock: (locked) => {
+        pendingEditsLockedRef.current = locked;
+        setPendingEditsLocked(locked);
+      },
+    });
+    return () => {
+      mountedRef.current = false;
+      unregister();
+    };
+  }, [pendingEdits]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const oneToOne = useRef<HTMLCanvasElement>(null);
   const isoPreview = useRef<HTMLCanvasElement>(null);
@@ -162,7 +209,12 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
   const selectedTile = hasTiles ? Math.min(tile, tiles.length - 1) : -1;
   const active = selectedTile < 0 ? undefined : tiles[selectedTile];
   const readOnly = snapshot.readOnly !== null;
-  const canPaint = hasTiles && !readOnly && snapshot.conflict === null && canvasIssue === null;
+  const canTransform = hasTiles && !readOnly && snapshot.conflict === null && canvasIssue === null;
+  const canStartEdit = canTransform && !pendingEditsLocked && !savePending;
+  const canPaint = canStartEdit && !applyPending;
+  const scrollAmountValue = Number(scrollAmountInput);
+  const scrollAmountValid = active !== undefined && scrollAmountInput !== ""
+    && Number.isInteger(scrollAmountValue) && scrollAmountValue > 0 && scrollAmountValue <= active.width;
 
   const cancelGesture = (clearAnchor = true): void => {
     const current = gesture.current;
@@ -189,8 +241,47 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
       return current.x === x && current.y === y ? current : { x, y };
     });
     setRefusal(null);
-  }, [doc, tiles, snapshot.conflict, snapshot.readOnly]);
-
+    setScrollAmountInput((current) => {
+      const amount = Number(current);
+      return current === "" || !Number.isInteger(amount) || amount < 1
+        ? current
+        : String(Math.min(active?.width ?? 1, amount));
+    });
+  }, [doc, tiles, selectedTile, snapshot.conflict, snapshot.readOnly]);
+  useLayoutEffect(() => {
+    if (applyPending) return;
+    const pending = pendingFocusRef.current;
+    if (pending === null) return;
+    let frame = 0;
+    const clear = (): void => {
+      releasePendingFocus(pending);
+      if (pendingFocusRef.current === pending) pendingFocusRef.current = null;
+    };
+    const restore = (): void => {
+      if (pending.cancelled || !pending.target.isConnected) {
+        clear();
+        return;
+      }
+      const active = document.activeElement;
+      if (active !== document.body && active !== pending.target) {
+        pending.cancelled = true;
+        clear();
+        return;
+      }
+      if (pending.target.matches(":disabled")) {
+        if (!canTransform || (!pendingEditsLocked && !savePending)) {
+          clear();
+          return;
+        }
+        frame = requestAnimationFrame(restore);
+        return;
+      }
+      pending.target.focus();
+      clear();
+    };
+    frame = requestAnimationFrame(restore);
+    return () => cancelAnimationFrame(frame);
+  }, [applyPending, canTransform, pendingEditsLocked, savePending]);
   useEffect(() => {
     const onWindowBlur = (): void => cancelGesture(false);
     window.addEventListener("blur", onWindowBlur);
@@ -198,9 +289,13 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
       window.removeEventListener("blur", onWindowBlur);
       cancelGesture();
       renderCache.current = null;
+      const pendingFocus = pendingFocusRef.current;
+      if (pendingFocus !== null) {
+        releasePendingFocus(pendingFocus);
+        pendingFocusRef.current = null;
+      }
     };
   }, []);
-
   useEffect(() => {
     if (snapshot.conflict === null) setConflictDismissed(false);
   }, [snapshot.conflict]);
@@ -357,40 +452,181 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
     setCanvasIssue(null);
   }, [active, color, cursor, previewVersion, selectedTile, shapeAnchor, showGrid, snapshot.conflict, snapshot.readOnly, tiles, tool, transparentBrush]);
 
-  const submit = (changes: readonly Pixel[], baseline: TilesetArtSnapshot["tiles"][number] | undefined = active): void => {
-    if (changes.length === 0 || selectedTile < 0 || !canPaint || baseline === undefined) return;
+  const drainPendingCommands = (): void => {
+    let next: (typeof pendingCommandsRef.current)[number] | undefined;
+    while (next === undefined && pendingCommandsRef.current.length > 0) {
+      const candidate = pendingCommandsRef.current.shift()!;
+      if (candidate.document === currentDocumentRef.current) next = candidate;
+      else candidate.finish();
+    }
+    if (next === undefined) {
+      if (!applyPendingRef.current) pendingCommandBaselineRef.current = null;
+      return;
+    }
+    queueMicrotask(() => {
+      if (next.document !== currentDocumentRef.current) {
+        next.finish();
+        drainPendingCommands();
+        return;
+      }
+      applyCommandRef.current(next.command, next.finish);
+    });
+  };
+  const applyCommand = (command: TilesetArtCommand, finishPending?: () => void): void => {
+    if (finishPending === undefined && (!canTransform || pendingEditsLockedRef.current || savePendingRef.current)) return;
+    if (pendingCommandBaselineRef.current?.document !== doc) {
+      pendingCommandBaselineRef.current = { document: doc, revision: doc.getSnapshot().revision };
+    }
+    const finish = finishPending ?? submitted.current.begin();
+    if (finishPending !== undefined) {
+      if (doc !== currentDocumentRef.current) {
+        finish();
+        drainPendingCommands();
+        return;
+      }
+      const current = doc.getSnapshot();
+      if (current.conflict !== null || current.readOnly !== null || current.tiles.length === 0 || canvasIssue !== null) {
+        setRefusal("The tileset is no longer editable; the queued artwork command was not applied.");
+        finish();
+        drainPendingCommands();
+        return;
+      }
+      const baseline = pendingCommandBaselineRef.current;
+      if (baseline !== null && baseline.revision !== current.revision) {
+        setRefusal("The tileset changed while artwork commands were waiting; the queued artwork command was not applied.");
+        finish();
+        drainPendingCommands();
+        return;
+      }
+    }
+    if (applyPendingRef.current) {
+      pendingCommandsRef.current.push({ document: doc, command, finish });
+      return;
+    }
+    if (mountedRef.current && pendingFocusRef.current === null && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+      const target = document.activeElement;
+      const pending: PendingFocus = {
+        target,
+        cancelled: false,
+        onFocusIn: (event) => {
+          if (event.target !== target && event.target !== document.body) pending.cancelled = true;
+        },
+        onPointerDown: (event) => {
+          if (!(event.target instanceof Node) || !target.contains(event.target)) pending.cancelled = true;
+        },
+      };
+      pendingFocusRef.current = pending;
+      document.addEventListener("focusin", pending.onFocusIn, true);
+      document.addEventListener("pointerdown", pending.onPointerDown, true);
+    }
+    applyPendingRef.current = true;
+    setApplyPending(true);
+    void Promise.resolve().then(() => {
+      const baseline = pendingCommandBaselineRef.current;
+      if (baseline?.document !== doc || baseline.revision !== doc.getSnapshot().revision) {
+        setRefusal("The tileset changed while artwork commands were waiting; the queued artwork command was not applied.");
+        return null;
+      }
+      return doc.apply(command, { expectedRevision: baseline.revision });
+    }).then((result) => {
+      if (result === null) return;
+      if (!result.ok) {
+        if (result.rejection.unchanged === true) setRefusal(null);
+        else setRefusal(result.rejection.message);
+        return;
+      }
+      pendingCommandBaselineRef.current = { document: doc, revision: doc.getSnapshot().revision };
+      setRefusal(null);
+      setEditNotice(null);
+      try {
+        const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
+        onEdited({
+          document: doc.identity.key,
+          editId: result.editId,
+          label: edit?.label ?? (command.type === "paint-tileset-pixels" ? "Paint tileset pixels" : "Transform tileset pixels"),
+        });
+      } catch (error) {
+        setEditNotice(`The document accepted this edit, but the host could not be notified: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }).catch((error: unknown) => {
+      setRefusal(error instanceof Error ? error.message : String(error));
+    }).finally(() => {
+      finish();
+      applyPendingRef.current = false;
+      setApplyPending(false);
+      drainPendingCommands();
+    });
+  };
+  applyCommandRef.current = applyCommand;
+  const save = async (): Promise<void> => {
+    if (savePendingRef.current) return;
+    savePendingRef.current = true;
+    setSavePending(true);
+    try {
+      const settled = await pendingEdits.settle("explicit");
+      if (!settled.ok) {
+        setSaveError(settled.message);
+        return;
+      }
+      const result = await doc.save();
+      setSaveError(result.ok ? null : result.failure.message);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : String(error));
+    } finally {
+      savePendingRef.current = false;
+      setSavePending(false);
+    }
+  };
+  const resolve = (choice: ConflictChoice): void => {
+    setResolving(true);
+    setResolveError(null);
+    void Promise.resolve().then(async () => {
+      const settled = await pendingEdits.settle("explicit");
+      if (!settled.ok) {
+        setResolveError(settled.message);
+        return null;
+      }
+      return doc.resolveConflict(choice);
+    }).then(async (result) => {
+      if (result === null) return;
+      if (!result.ok) {
+        setResolveError(result.message);
+        return;
+      }
+      if (choice === "keep-local" && capabilities.has("conflictAutoSave")) {
+        try {
+          const saved = await doc.save();
+          setSaveError(saved.ok ? null : saved.failure.message);
+        } catch (error) {
+          setSaveError(error instanceof Error ? error.message : String(error));
+        }
+      }
+    }).catch((error: unknown) => setResolveError(error instanceof Error ? error.message : String(error))).finally(() => setResolving(false));
+  };
+
+  const submit = (
+    changes: readonly Pixel[],
+    baseline: TilesetArtSnapshot["tiles"][number] | undefined = active,
+    finishPending?: () => void,
+  ): void => {
+    if (changes.length === 0 || selectedTile < 0 || baseline === undefined || (finishPending === undefined ? !canPaint : !canTransform)) {
+      finishPending?.();
+      return;
+    }
     const effective = changes.filter(({ x, y, rgba }) => {
       const offset = (y * baseline.width + x) * 4;
       return baseline.pixels[offset + 3] !== rgba[3]
         || (rgba[3] !== 0 && (baseline.pixels[offset] !== rgba[0] || baseline.pixels[offset + 1] !== rgba[1] || baseline.pixels[offset + 2] !== rgba[2]));
     });
-    if (effective.length === 0) return;
-    const command: TilesetArtCommand = {
+    if (effective.length === 0) {
+      finishPending?.();
+      return;
+    }
+    applyCommand({
       type: "paint-tileset-pixels",
       tile: selectedTile,
       changes: effective,
-    };
-    const finish = (result: ApplyResult): void => {
-      if (!result.ok) {
-        setRefusal(result.rejection.message);
-        return;
-      }
-      setRefusal(null);
-      setEditNotice(null);
-      try {
-        const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
-        onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? "Paint tileset pixels" });
-      } catch (error) {
-        setEditNotice(`The document accepted this edit, but the host could not be notified: ${error instanceof Error ? error.message : String(error)}`);
-      }
-    };
-    try {
-      void Promise.resolve(doc.apply(command)).then(finish).catch((error: unknown) => {
-        setRefusal(error instanceof Error ? error.message : String(error));
-      });
-    } catch (error) {
-      setRefusal(error instanceof Error ? error.message : String(error));
-    }
+    }, finishPending);
   };
   const conflict = snapshot.conflict;
   const saveDisabled = readOnly || savePending || snapshot.saving || conflict !== null || !snapshot.dirty;
@@ -445,24 +681,6 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
     submit(tool === "fill" ? tilesetArtFill(currentTile, x, y, rgba) : tilesetArtReplace(currentTile, x, y, rgba), currentTile);
   };
 
-  const resolve = (choice: ConflictChoice): void => {
-    setResolving(true);
-    setResolveError(null);
-    void Promise.resolve().then(() => doc.resolveConflict(choice)).then(async (result) => {
-      if (!result.ok) {
-        setResolveError(result.message);
-        return;
-      }
-      if (choice === "keep-local" && capabilities.has("conflictAutoSave")) {
-        try {
-          const saved = await doc.save();
-          setSaveError(saved.ok ? null : saved.failure.message);
-        } catch (error) {
-          setSaveError(error instanceof Error ? error.message : String(error));
-        }
-      }
-    }).catch((error: unknown) => setResolveError(error instanceof Error ? error.message : String(error))).finally(() => setResolving(false));
-  };
   const clear = (): void => {
     cancelGesture();
     if (active === undefined) return;
@@ -473,13 +691,29 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
     })));
   };
 
+  const transform = (operation: TilesetArtTransform): void => {
+    cancelGesture();
+    setShapeAnchor(null);
+    applyCommand({ type: "transform-tileset-pixels", tile: selectedTile, operation: { type: "transform", transform: operation } });
+  };
+  const scroll = (direction: TilesetArtScrollDirection): void => {
+    if (!scrollAmountValid) return;
+    cancelGesture();
+    setShapeAnchor(null);
+    const currentTile = doc.getSnapshot().tiles[selectedTile];
+    if (currentTile === undefined) return;
+    applyCommand({ type: "transform-tileset-pixels", tile: selectedTile, operation: { type: "scroll", direction, amount: scrollAmountValue } });
+  };
   const commands = useEditorCommands(TILESET_ART_COMMANDS, {
     selected: tool,
     enabled: canPaint,
+    transformEnabled: canStartEdit,
+    scrollEnabled: scrollAmountValid,
     select: chooseTool,
     clear,
+    transform,
+    scroll,
   });
-
   return (
     <CommandScope as="section" commands={commands} class="tkr-tileset-art" aria-label="Tileset artwork" onKeyDown={(event) => {
       if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey && shapeAnchor !== null) {
@@ -575,6 +809,30 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
         <CommandButton command="tilesetArt.selectFilledRectangle" aria-pressed={tool === "rectangle-filled"} />
         <CommandButton command="tilesetArt.selectEllipse" aria-pressed={tool === "ellipse"} />
         <CommandButton command="tilesetArt.selectFilledEllipse" aria-pressed={tool === "ellipse-filled"} />
+        <fieldset class="tkr-tileset-art-transforms">
+          <legend>Pixel transforms</legend>
+          <CommandButton command="tilesetArt.rotateClockwise" />
+          <CommandButton command="tilesetArt.rotate180" />
+          <CommandButton command="tilesetArt.rotateCounterclockwise" />
+          <CommandButton command="tilesetArt.mirrorHorizontal" />
+          <CommandButton command="tilesetArt.flipVertical" />
+          <CommandButton command="tilesetArt.cutUpperLeft" />
+          <CommandButton command="tilesetArt.cutUpperRight" />
+          <CommandButton command="tilesetArt.cutLowerLeft" />
+          <CommandButton command="tilesetArt.cutLowerRight" />
+          <CommandButton command="tilesetArt.skewRightWrap" />
+          <CommandButton command="tilesetArt.skewLeftWrap" />
+          <CommandButton command="tilesetArt.skewRightBroken" />
+          <CommandButton command="tilesetArt.skewLeftBroken" />
+          <label for={`${ids}-scroll-amount`}>Wrap-scroll pixels</label>
+          <input id={`${ids}-scroll-amount`} aria-label="Wrap-scroll pixels" type="number" min="1" max={String(active?.width ?? 1)} step="1" value={scrollAmountInput} disabled={!canPaint} onInput={(event) => {
+            setScrollAmountInput(event.currentTarget.value);
+          }} />
+          <CommandButton command="tilesetArt.scrollNorth" />
+          <CommandButton command="tilesetArt.scrollSouth" />
+          <CommandButton command="tilesetArt.scrollEast" />
+          <CommandButton command="tilesetArt.scrollWest" />
+        </fieldset>
         <label><input type="checkbox" checked={showGrid} onChange={(event) => setShowGrid(event.currentTarget.checked)} /> Pixel grid</label>
         {active === undefined ? null : <>
           <label for={`${ids}-x`}>Pixel X</label>
@@ -635,7 +893,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
               return;
             }
             if (current.pointerId !== event.pointerId) return;
-            if (!canPaint || active === undefined || current.baseTiles !== tiles) {
+            if (!canTransform || active === undefined || current.tile !== selectedTile || current.baseTiles !== tiles) {
               cancelGesture();
               return;
             }
@@ -649,7 +907,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
           onPointerUp={(event) => {
             const current = gesture.current;
             if (current === null || current.pointerId !== event.pointerId) return;
-            if (!canPaint || active === undefined || current.baseTiles !== tiles) {
+            if (!canTransform || active === undefined || current.tile !== selectedTile || current.baseTiles !== tiles) {
               cancelGesture();
               return;
             }
@@ -668,7 +926,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
               return;
             }
             if (shaped) setShapeAnchor(null);
-            submit(changes);
+            submit(changes, active, submitted.current.begin());
           }}
           onPointerCancel={() => cancelGesture(false)}
           onLostPointerCapture={() => { if (gesture.current !== null) cancelGesture(false); }}
@@ -735,12 +993,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
       {editNotice === null ? null : <p class="tkr-tileset-art-error" role="alert">{editNotice}</p>}
       {refusal === null ? null : <p class="tkr-tileset-art-error" role="alert">The paint command was refused or failed: {refusal}</p>}
       <p class="tkr-tileset-art-state" role="status">{snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}</p>
-      <button type="button" data-editor-save="true" disabled={saveDisabled} onClick={() => {
-        setSavePending(true);
-        void doc.save().then((result) => {
-          setSaveError(result.ok ? null : result.failure.message);
-        }).catch((error: unknown) => setSaveError(error instanceof Error ? error.message : String(error))).finally(() => setSavePending(false));
-      }}>Save</button>
+      <button type="button" data-editor-save="true" disabled={saveDisabled} onClick={() => { void save(); }}>Save</button>
       {saveError === null ? null : <p class="tkr-tileset-art-error" role="alert">{saveError}</p>}
     </CommandScope>
   );
