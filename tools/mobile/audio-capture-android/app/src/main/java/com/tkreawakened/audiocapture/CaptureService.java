@@ -48,6 +48,9 @@ public final class CaptureService extends Service {
     private MediaProjection projection;
     private int targetSdkVersion = -1;
     private int windowGeneration = 0;
+    private volatile long readCalls = 0;
+    private volatile long zeroReads = 0;
+    private volatile int recordingState = -1;
     private Thread captureThread;
 
     @Override
@@ -142,6 +145,7 @@ public final class CaptureService extends Service {
                 throw new IllegalStateException("AudioRecord did not initialize");
             }
             recorder.startRecording();
+            recordingState = recorder.getRecordingState();
             writeReport("recording", targetPackage, targetUid, sampleCount, nonzeroSamples, sumSquares, peak, 0, startedAt, null);
             short[] buffer = new short[Math.max(1024, minBuffer / 2)];
             long deadline = startedElapsed + MAX_CAPTURE_MS;
@@ -151,6 +155,8 @@ public final class CaptureService extends Service {
                     recorder.stop();
                     recorder.startRecording();
                     sampleCount = 0;
+                    readCalls = 0;
+                    zeroReads = 0;
                     nonzeroSamples = 0;
                     sumSquares = 0;
                     peak = 0;
@@ -162,6 +168,8 @@ public final class CaptureService extends Service {
                             sumSquares, peak, 0, startedAt, null);
                 }
                 int read = recorder.read(buffer, 0, buffer.length, AudioRecord.READ_NON_BLOCKING);
+                readCalls += 1;
+                if (read == 0) zeroReads += 1;
                 if (read < 0) throw new IllegalStateException("AudioRecord.read failed with code " + read);
                 for (int index = 0; index < read; index++) {
                     int value = buffer[index];
@@ -220,7 +228,10 @@ public final class CaptureService extends Service {
                     .put("peakNormalized", peak / 32768.0)
                     .put("rmsNormalized", rms)
                     .put("durationMs", durationMs)
-                    .put("startedAtEpochMs", startedAt);
+                    .put("startedAtEpochMs", startedAt)
+                    .put("recordingState", recordingState)
+                    .put("readCalls", readCalls)
+                    .put("zeroReads", zeroReads);
             if (error != null) report.put("error", error);
             AtomicFile file = new AtomicFile(new File(getFilesDir(), "capture.json"));
             FileOutputStream stream = file.startWrite();
