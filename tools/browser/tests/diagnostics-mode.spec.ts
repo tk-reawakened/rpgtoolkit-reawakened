@@ -68,6 +68,29 @@ test("diagnostics preserve geometry, capture frame hashes, and invalidate pendin
   expect(readers.current).toBe(readers.actual);
 });
 
+test("a live-session audio failure stays visible when diagnostics are off", async ({ page }) => {
+  await page.goto("/packages/runner-web/app/index.html?package=fixtures/packages/demo.tpk");
+  await expect.poll(() => page.evaluate(() => (window as unknown as Probe).__live?.tick ?? 0), {
+    timeout: 60_000, intervals: [100, 250, 500],
+  }).toBeGreaterThan(30);
+  await expect(page.locator("#report")).toBeHidden();
+  await page.evaluate(() => {
+    const session = (window as unknown as Probe).__session;
+    Object.defineProperty(session, "audioError", {
+      configurable: true,
+      value: () => "SF3 bank cannot load: bundled WebAssembly decoder unavailable",
+    });
+  });
+  await expect(page.locator("#report")).toBeVisible();
+  await expect(page.locator("#report")).toContainText("audio: SF3 bank cannot load");
+
+  await page.keyboard.press("F3");
+  await expect(page.locator("#report")).toContainText("audio: SF3 bank cannot load");
+  await page.keyboard.press("F3");
+  await expect(page.locator("#report")).toBeVisible();
+  await expect(page.locator("#report")).toContainText("audio: SF3 bank cannot load");
+});
+
 // Exercise the generated template in Chromium; this is a layout proof, not a VS Code host launch.
 test("VS Code's generated diagnostics report overlays the unchanged game viewport", async ({ page }) => {
   const html = createVscodePlayerHtml("https://example.invalid", "https://example.invalid/player.js", "test-nonce");

@@ -208,9 +208,10 @@ test("a program edits and saves in Monaco with colouring, bookmarks, call tips, 
   // The page's policy is the one ADR 0029 accepted: strict scripts, inline styles and own fonts for Monaco, nothing else.
   const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
   expect(policy).toContain("script-src 'self'");
+  expect(policy).toContain("'wasm-unsafe-eval'");
   expect(policy).toContain("style-src 'self' 'unsafe-inline'");
   expect(policy).toContain("font-src 'self'");
-  expect(policy).not.toContain("unsafe-eval");
+  expect(policy).not.toMatch(/(?:^|[;\s])'unsafe-eval'(?:[;\s]|$)/);
   expect(policy).not.toMatch(/script-src[^;]*unsafe-inline/);
 
   // Live colouring: the comment, the keyword and the string take the preference colours once the server's tokens arrive.
