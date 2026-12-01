@@ -76,6 +76,20 @@ risk = "high"
 references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/docs/1359-artwork-story-refinement/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-persistent-editable-artwork-documents-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md"]
 
 [[entry]]
+id = 32
+tracker_id = "#3858"
+type = "story"
+title = "Provide safe create-only publication for browser native artwork PNGs"
+description = "Let the browser editor publish a complete native artwork PNG without replacing an existing file in the project, preserving saved-revision recovery and publishing the artwork source last."
+verify = "On the supported host, save and reopen artwork with a new payload, and have a separate writer create the destination after preflight; an identical PNG can be reused only after verification, while different bytes stay untouched and the old manifest and local edit survive."
+covers = ["CAP-16"]
+after = [22]
+hitl = false
+risk = "high"
+references = ["Native artwork save and recovery: docs/spec/formats/native-artwork-source.md#save-failure-recovery-and-generated-freshness", "Existing loss-prevention contract: docs/adr/0022-shared-editor-authoring-contracts.md#d12--history-and-checkpoint-groups"]
+notes = ["Open question: which supported host operation can publish into the actual project without replacement? Verify browser API semantics before choosing an adapter; getFileHandle(create: true) is not exclusive creation.", "Keep ordinary browser folder writes fail-closed if no supported no-replace operation exists; changes to project storage or host scope require owner approval. VS Code native pixel writes (#3742) and effect UI (#1728) stay out of this ticket.", "Independent review must check the no-replace guarantee, not just test a fake filesystem."]
+
+[[entry]]
 id = 3
 tracker_id = "#1728"
 type = "story"
@@ -83,7 +97,7 @@ title = "Complete pixel tile artwork editor"
 description = "Complete every T-36 drawing, palette, transformation, image-import, layering, shading and effect operation in our browser-led editor, retaining legacy append/overwrite modes and the persistent source supplied by 22."
 verify = "Independent expected results cover every T-36 operation, keyboard/numeric access, transparent and isometric pixels, preview/cancel and undo, with preserved editable layers on reopen and saved legacy tiles rendered by the runner."
 covers = ["CAP-16"]
-after = [1, 2, 22]
+after = [1, 2, 22, 32]
 hitl = false
 risk = "high"
 references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/docs/1359-artwork-story-refinement/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-complete-pixel-tile-artwork-editor-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md"]
