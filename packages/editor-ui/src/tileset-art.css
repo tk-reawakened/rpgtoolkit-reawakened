@@ -338,3 +338,24 @@
 .tkr-tileset-art input {
   font: inherit;
 }
+.tkr-tile-destination {
+  display: grid;
+  gap: var(--tkr-space-2);
+  margin-block-start: var(--tkr-space-3);
+}
+
+.tkr-tile-destination h3,
+.tkr-tile-destination p {
+  margin: 0;
+}
+
+.tkr-tile-destination label {
+  display: grid;
+  align-content: start;
+  gap: var(--tkr-space-1);
+}
+
+.tkr-tile-destination input {
+  max-inline-size: 16rem;
+  font: inherit;
+}

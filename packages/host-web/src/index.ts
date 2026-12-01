@@ -1,6 +1,7 @@
 import { checkpointArtworkSourceRevision } from "./artwork-source-checkpoint.ts";
 import { webCheckpointEnvironment } from "./checkpoints.ts";
 import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileBitmap, resolveDocumentPath, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
+import { createTileDestinationService, type TileDestinationService, type TilesetArtDocument } from "@tk-reawakened/editor-model";
 import type { AudioOutputApi, Capability, ClipboardService, DialogService, ImageExportService, LanguageService, OutsideFile, PackageExportService, PlatformResult, PlatformServices, ProjectHandle } from "@tk-reawakened/platform-services";
 import { audioOutputFromApi, bindProjectFileSystem, clipboardFromApi, platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createBrowserSession, mount, type AnimationViewDocument, type ArtworkSourceViewDocument, type AuditionPanel, type BattleBackgroundViewDocument, type BoardPreferencesSource, type BoardViewDocument, type BrowserSession, type NativeClipViewDocument, type NativeGeometryViewDocument, type NativeSkinViewDocument, type ProgramPreferencesSource, type ProgramViewDocument, type SourceVisit, type SpecialMoveViewDocument, type SpriteViewDocument, type StatusEffectViewDocument, type TextSurfaceFactory, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "@tk-reawakened/editor-ui";
@@ -591,6 +592,31 @@ export function mountDocumentView(
   let mounted: ViewHandle | null = null;
   let notice: HTMLElement | null = null;
   let disposed = false;
+  let destinationAuthority: { readonly projectFolder: string; readonly service: TileDestinationService } | undefined;
+  const tileDestination: TileDestinationService | undefined = document.kind === "tileset" && project.services.capabilities.has("folderWrite")
+    && document.getSnapshot().readOnly === null && project.workspace.documents().includes(document)
+    ? async (request) => {
+      const layout = resolveLayout === undefined ? browserLayout : await resolveLayout();
+      if (destinationAuthority?.projectFolder !== layout.projectFolder) {
+        const destinationRefusal = (path: string): string | null => {
+          const key = createDocumentIdentity(project.project.id, path).key;
+          return project.workspace.documents().some((open) => open.identity.key === key)
+            ? `Close ${path} before saving a tile into it.` : null;
+        };
+        destinationAuthority = {
+          projectFolder: layout.projectFolder,
+          service: createTileDestinationService({
+            checkpoint: webCheckpointEnvironment(project),
+            layout,
+            source: document as unknown as TilesetArtDocument,
+            isCurrent: () => !disposed && project.workspace.documents().includes(document),
+            destinationRefusal,
+          }),
+        };
+      }
+      return destinationAuthority.service(request);
+    }
+    : undefined;
   let sourceRequest: { readonly line: number; readonly column: number } | null = null;
   const revealSource = (line: number, column: number): void => {
     if (disposed) return;
@@ -628,6 +654,7 @@ export function mountDocumentView(
       ...(audition === undefined ? {} : { audition }),
       ...(boardWorkspace === undefined ? {} : { boardWorkspace }),
       ...(document.kind === "tileset" && pickOutside !== undefined ? { pickTileImage } : {}),
+      ...(tileDestination === undefined ? {} : { tileDestination }),
     });
     if (sourceRequest !== null && mounted.revealSource !== undefined) {
       const request = sourceRequest;

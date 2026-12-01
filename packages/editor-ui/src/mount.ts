@@ -26,6 +26,7 @@ import {
   type ProjectLayout,
   type TilesetArtCommand,
   type TilesetArtSnapshot,
+  type TileDestinationService,
   projectLayoutForDocumentPath,
 } from "@tk-reawakened/editor-model";
 import { NativeClipView, type NativeClipViewDocument } from "./native-clip-view.tsx";
@@ -159,6 +160,7 @@ export interface ViewContext {
   /** The board's background-music audition and the palette commands that drive it, owned by the host that mounts the board's document view. */
   readonly audition?: AuditionPanel;
   /** Choose a still image outside the project for import into one legacy tile. */
+  readonly tileDestination?: TileDestinationService;
   readonly pickTileImage?: () => Promise<PlatformResult<OutsideFile | null>>;
 }
 /** The handle a host keeps to a mounted view. */
@@ -274,6 +276,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
           handler(request);
         }
       },
+      ...(ctx.tileDestination === undefined ? {} : { tileDestination: ctx.tileDestination }),
       ...(ctx.pickTileImage === undefined ? {} : { pickTileImage: ctx.pickTileImage }),
     });
   } else if (isTileBitmapView(document)) {

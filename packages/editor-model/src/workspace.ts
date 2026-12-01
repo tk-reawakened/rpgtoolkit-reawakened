@@ -9,6 +9,7 @@ import { createCheckpointGroups, type CheckpointGroup, type CheckpointGroups, ty
 import { DEFAULT_HISTORY_POLICY } from "./history-policy.ts";
 import { openHistoryPreview, type HistoryPreviewOpen } from "./history-support.ts";
 import { connectTerrainSceneSave } from "./terrain-scene-save.ts";
+import { withTilesetProjectWriteLock } from "./project-path-write-lock.ts";
 
 /**
  * The documents a host has open in one project, and the lifecycle around them that ADR 0022 D3 promises in every host:
@@ -321,13 +322,15 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     if (kind === null) {
       return { ok: false, error: { kind: "unsupported", document: identity.path, message: `${identity.path} is not a file type the editor opens.` } };
     }
-    const reading = kind.open(documentStorage, identity).then((opened): WorkspaceOpenResult => {
+    const readAndRegister = () => kind.open(documentStorage, identity).then((opened): WorkspaceOpenResult => {
       opening.delete(identity.key);
       if (!opened.ok || disposed) return opened;
       register(opened.document);
       startWatching();
       return opened;
     });
+    // A tile destination write and its editor cannot both claim the same saved baseline.
+    const reading = kind.id === "tileset" ? withTilesetProjectWriteLock(projectId, readAndRegister) : readAndRegister();
     opening.set(identity.key, reading);
     return reading;
   };
@@ -732,73 +735,72 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       if (target === "" || target.startsWith("/") || target.split("/").some((part) => part === "" || part === "." || part === "..")) {
         return failed(requested, `${requested} is not a path inside the project.`);
       }
-      const resolved = await resolveDocumentPath(fs, target);
-      if (!resolved.ok) return failed(target, resolved.kind === "case-conflict" ? resolved.message : `Could not check ${target}: ${resolved.error.message}`);
-      const identity = createDocumentIdentity(projectId, resolved.path);
-      if (identity.key === document.identity.key) {
-        // The destination lookup and any question above took time: the author may have typed since the settlement at the
-        // top, so settle again immediately before this save, with nothing awaited in between.
-        const settled = await pendingEditsOf(document).settle("explicit");
-        if (!settled.ok) return failed(source, settled.message);
-        const saved = await document.save();
-        return saved.ok ? { ok: true, document } : failed(source, saved.failure.message);
-      }
-      if (documents.has(identity.key) || opening.has(identity.key) || savingAs.has(identity.key)) {
-        return failed(resolved.path, `${resolved.path} is open, opening, or being saved; choose another destination.`);
-      }
-      let finishCopy!: () => void;
-      const copying = new Promise<void>((resolve) => { finishCopy = resolve; });
-      savingAs.set(identity.key, copying);
-      try {
-        // The destination and any collision are settled before anything is written (D3.4). A main file is not named by
-        // any other document, so Save As has no references to update.
-        if (resolved.exists) {
-          const stat = await fs.stat(resolved.path);
-          if (stat.ok && stat.value.kind === "directory") return failed(resolved.path, `${resolved.path} is a folder.`);
-          const answer = await dialogs.ask({
-            message: `${resolved.path} already exists. Replace it?`,
-            detail: `Its content is replaced by ${source}'s.`,
-            choices: [
-              { id: "replace", label: "Replace" },
-              { id: "cancel", label: "Cancel" },
-            ],
-            cancel: "cancel",
-          });
-          if (answer === "cancel") return { ok: false, reason: "cancelled" };
+      const copy = async (): Promise<SaveAsOutcome> => {
+        const resolved = await resolveDocumentPath(fs, target);
+        if (!resolved.ok) return failed(target, resolved.kind === "case-conflict" ? resolved.message : `Could not check ${target}: ${resolved.error.message}`);
+        const identity = createDocumentIdentity(projectId, resolved.path);
+        if (identity.key === document.identity.key) {
+          // The destination lookup took time: settle any new work immediately before saving the same document.
+          const settled = await pendingEditsOf(document).settle("explicit");
+          if (!settled.ok) return failed(source, settled.message);
+          const saved = await document.save();
+          return saved.ok ? { ok: true, document } : failed(source, saved.failure.message);
         }
-        // A destination lookup or replace confirmation can leave time for new field edits. Validate them before
-        // taking the copied revision or touching the destination, not just when deciding whether to close the source.
-        const settled = await pendingEditsOf(document).settle("explicit");
-        if (!settled.ok) return failed(resolved.path, settled.message);
-        const copied = document.getSnapshot();
-        const written = await document.saveAs(documentStorage, identity);
-        if (!written.ok) return failed(resolved.path, written.failure.message);
-        // Read the copy without registering it. A failed Save As must not strand an invisible open destination.
-        const reopened = await (kindById(document.kind)?.open(documentStorage, identity) ?? Promise.resolve<ReopenFailure>(UNKNOWN_KIND));
-        if (!reopened.ok) {
-          return failed(resolved.path, `${resolved.path} was written but could not be opened: ${reopened.error.document}: ${reopened.error.error.message}`);
+        if (documents.has(identity.key) || opening.has(identity.key) || savingAs.has(identity.key)) {
+          return failed(resolved.path, `${resolved.path} is open, opening, or being saved; choose another destination.`);
         }
-        // Text typed into a field during the write is in neither the copy nor the model's revision: replacing the source
-        // would drop it, so it stays open with that text. This look comes last of the asynchronous steps, and the revision
-        // is compared after it, because settling can hand over an edit the view had accepted while the copy was written.
-        const late = await pendingEditsOf(document).settle("guard");
-        if (!late.ok) return failed(resolved.path, `${resolved.path} was written, but ${source} ${late.kind === "held" ? "still holds text typed during Save As" : "could not hand over its latest edits"} and remains open: ${late.message.replace(/\.+$/, "")}.`);
-        // A source edit made during the write, the read or the settlement is not in the copy: keep the source open with its work.
-        if (!sameRevision(document.getSnapshot(), copied)) {
-          return failed(resolved.path, `${resolved.path} was written, but ${source} changed during Save As and remains open with its work.`);
+        let finishCopy!: () => void;
+        const copying = new Promise<void>((resolve) => { finishCopy = resolve; });
+        savingAs.set(identity.key, copying);
+        try {
+          // The destination and any collision are settled before anything is written (D3.4). A main file is not named by
+          // any other document, so Save As has no references to update.
+          if (resolved.exists) {
+            const stat = await fs.stat(resolved.path);
+            if (stat.ok && stat.value.kind === "directory") return failed(resolved.path, `${resolved.path} is a folder.`);
+            const answer = await dialogs.ask({
+              message: `${resolved.path} already exists. Replace it?`,
+              detail: `Its content is replaced by ${source}'s.`,
+              choices: [
+                { id: "replace", label: "Replace" },
+                { id: "cancel", label: "Cancel" },
+              ],
+              cancel: "cancel",
+            });
+            if (answer === "cancel") return { ok: false, reason: "cancelled" };
+          }
+          // A lookup or confirmation can leave time for new field edits. Settle them before copying.
+          const settled = await pendingEditsOf(document).settle("explicit");
+          if (!settled.ok) return failed(resolved.path, settled.message);
+          const copied = document.getSnapshot();
+          const written = await document.saveAs(documentStorage, identity);
+          if (!written.ok) return failed(resolved.path, written.failure.message);
+          // Read the copy without registering it. A failed Save As must not strand an invisible open destination.
+          const reopened = await (kindById(document.kind)?.open(documentStorage, identity) ?? Promise.resolve<ReopenFailure>(UNKNOWN_KIND));
+          if (!reopened.ok) {
+            return failed(resolved.path, `${resolved.path} was written but could not be opened: ${reopened.error.document}: ${reopened.error.error.message}`);
+          }
+          // Text typed into a field during the write is in neither the copy nor the model's revision: replacing the source
+          // would drop it, so it stays open with that text. Settling can hand over a new accepted edit, so compare after it.
+          const late = await pendingEditsOf(document).settle("guard");
+          if (!late.ok) return failed(resolved.path, `${resolved.path} was written, but ${source} ${late.kind === "held" ? "still holds text typed during Save As" : "could not hand over its latest edits"} and remains open: ${late.message.replace(/\.+$/, "")}.`);
+          if (!sameRevision(document.getSnapshot(), copied)) {
+            return failed(resolved.path, `${resolved.path} was written, but ${source} changed during Save As and remains open with its work.`);
+          }
+          if (disposed || documents.has(identity.key) || opening.has(identity.key)) {
+            return failed(resolved.path, `${resolved.path} was written but is already open or opening; ${source} remains open.`);
+          }
+          register(reopened.document);
+          startWatching();
+          // Other views still own the source. Otherwise this view replaces it with the newly opened copy (D1.3).
+          if ((views.get(document)?.size ?? 0) <= 1) release(document);
+          return { ok: true, document: reopened.document };
+        } finally {
+          savingAs.delete(identity.key);
+          finishCopy();
         }
-        if (disposed || documents.has(identity.key) || opening.has(identity.key)) {
-          return failed(resolved.path, `${resolved.path} was written but is already open or opening; ${source} remains open.`);
-        }
-        register(reopened.document);
-        startWatching();
-        // Other views still own the source. Otherwise this view replaces it with the newly opened copy (D1.3).
-        if ((views.get(document)?.size ?? 0) <= 1) release(document);
-        return { ok: true, document: reopened.document };
-      } finally {
-        savingAs.delete(identity.key);
-        finishCopy();
-      }
+      };
+      return kindForPath(target)?.id === "tileset" ? withTilesetProjectWriteLock(projectId, copy) : copy();
     },
     dispose() {
       disposed = true;

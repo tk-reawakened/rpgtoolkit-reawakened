@@ -40,6 +40,8 @@ export {
   type TilesetPixelChange,
 } from "./tileset-art-document.ts";
 export { cropTilesetImport, decodeTilesetImport } from "./tileset-art-import.ts";
+export { createTileDestinationService, isTileDestinationRequest, type TileDestinationRequest, type TileDestinationReview, type TileDestinationService } from "./tileset-art-destination.ts";
+export { withTilesetProjectWriteLock } from "./project-path-write-lock.ts";
 export { TILESET_ART_COMMANDS, type TilesetArtCommandContext } from "./tileset-art-commands.ts";
 export {
   tilesetArtFill,

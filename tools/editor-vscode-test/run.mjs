@@ -682,8 +682,8 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
       console.log("VS Code artwork source TextDocument routing, source-and-payload checkpoint restore, save/reopen, and refused-write evidence proof passed");
     } else if (tileEffectsProof) {
       const { runVscodeTileEffectsProof } = await import("./art-proof.ts");
-      await runVscodeTileEffectsProof(page, expect, workbenchUrl, artPath, readBacking);
-      console.log("VS Code tile effect preview, save boundary and one-step undo proof passed");
+      await runVscodeTileEffectsProof(page, expect, workbenchUrl, artPath, readBacking, readBackingIfPresent);
+      console.log("VS Code tile effect preview, save boundary, one-step undo and reviewed tile destination proof passed");
     } else if (nativeArtworkCheckpointRefusalProof) {
       await runVscodeNativeArtworkCheckpointRefusalProof(page, expect, workbenchUrl, {
         readBacking, readBackingIfPresent, writeBacking, withBackingWriteRefused, withCheckpointWriteRefused, withOutsideSymlink,

@@ -272,7 +272,13 @@ The shared still-image decoder imports PNG, Windows BMP, the first GIF frame, an
 
 The preview shows the image's alpha. Choose **Replace tile** to keep the current slot number, or **Append tile** to put the crop after the last existing slot. Appending into an empty `.tst` creates tile 1 at that file's stored size. The editor shows the exact slot before you apply, never renumbers existing tiles, and refuses a set that already contains 32,767 tiles.
 
-Apply stages one undoable edit; Save writes it through the normal tileset editor. A crop with partial alpha, a color that the tile's palette cannot store, or opaque RGB (0, 1, 2) in a true-color tileset is refused rather than converted. Cancel and stale destination revisions do not write any tile pixels. Choosing another file is a separate destination choice.
+For **Replace tile** and **Append tile**, Apply stages one undoable edit; Save writes it through the normal tileset editor. A crop with partial alpha, a color that the tile's palette cannot store, or opaque RGB (0, 1, 2) in a true-color tileset is refused rather than converted. Cancel and stale destination revisions do not write any tile pixels. To save the crop without changing the opened tileset, choose [**Another tileset**](#save-a-tile-into-another-legacy-tileset).
+
+### Save a tile into another legacy tileset
+
+Use **Save Tile to Tileset** to copy the selected tile's accepted pixels, or choose **Another tileset** in image import to save the reviewed crop. Enter a `.tst` filename in the current game's `Tiles` folder and choose **Review destination**. Use the next slot to append or enter an existing slot to overwrite it. A new file starts at tile 1 in true color at the source tile's stored size. An existing file keeps its size, palette and all slots other than the one you replace. The editor does not scale pixels, convert alpha, or write to an open destination.
+
+Cancel leaves both files unchanged. Save checks the source and destination again; if either changed since review, review the current files rather than overwriting the newer work. It keeps a recovery checkpoint before replacing the destination. Like a normal project save, this coordinates with other editor views but cannot lock files against other applications. The source file and source history are unchanged. Use the destination's recovery history to restore an overwritten slot.
 
 **T-37 Tile grabber (image → tiles).** Load an image and overlay a 32×32 (or isometric) grid. Click or drag to select tiles. Right-click moves the grid origin. There is a vertical half-tile grid offset (useful for iso). Pick a transparent colour from the image. Options: ignore blank tiles, ignore partial edge tiles (iso), grid and selection colours. **Batch grab** the selection or the whole image into a tileset at 32×32, isometric, or legacy 16×16 (which is pixel-doubled when used). Edge tiles are padded with transparency.
 

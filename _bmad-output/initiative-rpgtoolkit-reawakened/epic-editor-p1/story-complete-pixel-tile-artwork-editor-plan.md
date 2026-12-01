@@ -59,7 +59,9 @@ Prerequisites: 1, 2, 22. Apply the epic Notes, format specs, AD-18/19/20/22/29 a
 - [x] Document effect parameters, alpha and palette refusal, source-layer ownership and the single-tile import format/crop rules before code.
 - [x] Prove legacy effects with independent pixel fixtures, stale split previews, one-step Apply/Undo and exact saved bytes in Chromium and packaged VS Code Web (#3815).
 - [x] Prove supported import, named refusal and overwrite of only the selected legacy slot using actual saved bytes in Chromium (#3817).
-- [ ] Prove append, new and existing alternate legacy destinations and native source-layer preservation using actual saved bytes.
+- [x] Prove append to the opened set, including an empty 16×16 set, from actual saved bytes; Undo restores original bytes and slot count (#3821).
+- [ ] Prove new and existing alternate legacy destinations, including recovery and stale review refusal.
+- [ ] Prove native editable-layer preservation in the browser; see the VS Code deferral above.
 - [ ] Render edited legacy tiles through the runner; reconcile permanent isometric conversion, destination writes and broader native-layer acceptance before closing this story.
 
 ## Review Triage Log

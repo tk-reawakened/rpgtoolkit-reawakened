@@ -56,7 +56,7 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
   if (event.data.type === "initialize") {
     mountedView?.dispose();
     const readOnly = event.data.readOnly === true;
-    const remote = new RemoteDocument(event.data.kind, event.data.snapshot, event.data.browserState, api, event.data.boardPreferences, event.data.initialBoardPath, !readOnly, event.data.saveLocks);
+    const remote = new RemoteDocument(event.data.kind, event.data.snapshot, event.data.browserState, api, event.data.boardPreferences, event.data.initialBoardPath, !readOnly, event.data.saveLocks, event.data.tileDestinationAvailable);
     remoteDocument = remote;
     const fs = {
       readProject: (projectId: string, path: string) => remote.readProject(projectId, path),
@@ -113,6 +113,7 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
         boardPreferences: remote.boardPreferences,
         pendingEdits: remote.pendingEdits,
         ...(remote.pickTileImage === undefined ? {} : { pickTileImage: remote.pickTileImage }),
+        ...(remote.tileDestination === undefined ? {} : { tileDestination: remote.tileDestination }),
         ...(boardWorkspace === undefined ? {} : { boardWorkspace }),
         // A refresh (the editor becoming active, the assets changing) re-resolves the document's owning game folders.
         resolveLayout: () => layoutForDocument(remote),
