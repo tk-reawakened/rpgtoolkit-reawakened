@@ -63,17 +63,17 @@ if (process.env.MOBILE_PROVENANCE_INSTRUMENT === "1") {
   const { writeFileSync: writeNow } = await import("node:fs");
   const workletPath = join(mobile, "dist", "apps", "mobile", "audio-worklet.js");
   const unmodified = readFileSync(workletPath);
-  const { installWasmProvenance } = await import("@tk-reawakened/runner-web/testing");
-  const prefix = `(${installWasmProvenance.toString()})("worklet");\n`;
-  const instrumented = Buffer.concat([Buffer.from(prefix, "utf8"), unmodified]);
+  const { mobileWorkletProofPrefix } = await import("./worklet-proof-observer.mjs");
+  const prefix = mobileWorkletProofPrefix();
+  const instrumented = Buffer.concat([prefix, unmodified]);
   const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-  const recovered = instrumented.subarray(Buffer.byteLength(prefix, "utf8"));
+  const recovered = instrumented.subarray(prefix.length);
   const manifest = {
     schema: 1,
     artifact: "instrumented-test-only",
     note: "The running worklet in this APK is the production worklet plus a provenance prefix; it is not byte-identical to the shipped worklet.",
     member: "assets/public/apps/mobile/audio-worklet.js",
-    prefixBytes: Buffer.byteLength(prefix, "utf8"),
+    prefixBytes: prefix.length,
     unmodifiedSha256: sha256(unmodified),
     instrumentedSha256: sha256(instrumented),
     recoveredSha256: sha256(recovered),

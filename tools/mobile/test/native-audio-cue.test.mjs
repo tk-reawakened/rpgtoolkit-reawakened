@@ -1,18 +1,21 @@
-import { deepEqual, throws } from "node:assert/strict";
+import { deepEqual, match, throws } from "node:assert/strict";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
-import { classifyCueCapture, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet } from "../native-audio-proof.mjs";
+import { readFileSync } from "node:fs";
+import { assertMobileWorkletDecoderUses, classifyCueCapture, isRawWasmResponse, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet } from "../native-audio-proof.mjs";
+import { mobileWorkletProofPrefix } from "../worklet-proof-observer.mjs";
 
 const BANK = "a".repeat(64);
 const MIDI = "b".repeat(64);
 const ASSET = "media/test.mid";
 const expected = { expectedBankSha256: BANK, expectedMidiSha256: MIDI, expectedMidiAsset: ASSET };
 
-const records = ({ bankSha = BANK, midiSha256 = MIDI, readyAfterLoad = true, processorId = 1 } = {}) => [
-  { processorId, seq: 1, direction: "out", kind: "setBank", bankSha, atEpochMs: 10 },
-  { processorId, seq: 2, direction: "out", kind: "load", asset: ASSET, midiSha256, voice: 1, track: "music", atEpochMs: 20 },
-  { processorId, seq: 3, direction: "in", kind: "ready", voice: 1, lengthTicks: 120, atEpochMs: 30 },
-  { processorId, seq: readyAfterLoad ? 5 : 1, direction: "out", kind: "play", voice: 1, cue: 3, loop: true, atEpochMs: 40 },
+const records = ({ bankSha = BANK, bankBytesSha256 = bankSha, midiSha256 = MIDI, readyAfterLoad = true, processorId = 1, applied = true } = {}) => [
+  { processorId, seq: 1, direction: "out", kind: "setBank", bankSha, bankBytesSha256, bankId: "fixture", atEpochMs: 10 },
+  { processorId, seq: 2, direction: "in", kind: "bank.accepted", requestOrder: 1, bankId: "fixture", applied, atEpochMs: 15 },
+  { processorId, seq: 3, direction: "out", kind: "load", asset: ASSET, midiSha256, voice: 1, track: "music", atEpochMs: 20 },
+  { processorId, seq: 4, direction: "in", kind: "ready", voice: 1, activeBankOrder: 1, atEpochMs: 30 },
+  { processorId, seq: readyAfterLoad ? 5 : 2.5, direction: "out", kind: "play", voice: 1, cue: 3, loop: true, activeBankOrder: 1, atEpochMs: 40 },
 ];
 
 test("selects the exact fixture cue under the expected SF3 bank", () => {
@@ -23,12 +26,12 @@ test("selects the exact fixture cue under the expected SF3 bank", () => {
     voice: 1,
     track: "music",
     loop: true,
-    bankId: null,
+    bankId: "fixture",
     bankSha256: BANK,
     bankBytesSha256: BANK,
-    bankAcceptedOrder: null,
-    midiLoadOrder: 2,
-    workletReadyOrder: 3,
+    bankAcceptedOrder: 2,
+    midiLoadOrder: 3,
+    workletReadyOrder: 4,
     playOrder: 5,
     playedAtEpochMs: 40,
   });
@@ -36,6 +39,22 @@ test("selects the exact fixture cue under the expected SF3 bank", () => {
 
 test("rejects a cue sent while a different bank is active", () => {
   throws(() => selectExactCue(records({ bankSha: "c".repeat(64) }), expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("rejects a sender's claimed digest when received bank bytes differ", () => {
+  throws(() => selectExactCue(records({ bankBytesSha256: "c".repeat(64) }), expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("rejects a bank acknowledgement that left the previous bank installed", () => {
+  throws(() => selectExactCue(records({ applied: false }), expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("rejects readiness against a superseding bank and play after a bank swap", () => {
+  const exact = records();
+  const superseding = { ...exact[0], seq: 4.5, bankId: "sf2", bankSha: "c".repeat(64), bankBytesSha256: "c".repeat(64) };
+  throws(() => selectExactCue([...exact, superseding], expected), /did not send the exact fixture MIDI cue/);
+  const wrongReady = exact.map((event) => event.kind === "ready" ? { ...event, activeBankOrder: null } : event);
+  throws(() => selectExactCue(wrongReady, expected), /did not send the exact fixture MIDI cue/);
 });
 
 test("rejects a cue whose MIDI bytes are not the fixture", () => {
@@ -101,12 +120,16 @@ test("rejects a window shorter than one second of frames", () => {
 });
 
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const prefix = Buffer.from('(function provenance(){})("worklet");\n');
+const prefix = mobileWorkletProofPrefix();
 const production = Buffer.from("registerProcessor('tkr-pcm-processor', class extends AudioWorkletProcessor { process(){return true;} });\n");
 const instrumented = Buffer.concat([prefix, production]);
 const manifestFor = () => ({
+  schema: 1,
+  artifact: "instrumented-test-only",
+  member: "assets/public/apps/mobile/audio-worklet.js",
   prefixBytes: prefix.length,
   unmodifiedSha256: sha(production),
+  recoveredSha256: sha(production),
   instrumentedSha256: sha(instrumented),
 });
 
@@ -131,4 +154,26 @@ test("rejects a prefix that does not strip back to the exact production worklet"
 test("rejects an unusable prefix length", () => {
   const verdict = verifyInstrumentedWorklet(instrumented, { ...manifestFor(), prefixBytes: instrumented.length });
   throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /prefix is unusable/);
+});
+
+test("rejects a forged observer prefix even when the supplied digests match", () => {
+  const changed = Buffer.from(instrumented);
+  changed[0] ^= 1;
+  const verdict = verifyInstrumentedWorklet(changed, { ...manifestFor(), instrumentedSha256: sha(changed) });
+  match(verdict.reason, /does not start with the checked-in provenance probe/);
+});
+
+test("requires the pinned worklet decoder and refuses unidentifiable or foreign Wasm", () => {
+  const approved = readFileSync(new URL("../../../packages/runner-web/test/approved-decoder-wasm.sha256", import.meta.url), "utf8").trim();
+  const use = { source: "https://localhost/apps/mobile/audio-worklet.js", sha256: approved, unknownBytes: false };
+  deepEqual(assertMobileWorkletDecoderUses([use]), [use]);
+  throws(() => assertMobileWorkletDecoderUses([{ ...use, unknownBytes: true, sha256: null }]), /does not match the approved decoder/);
+  throws(() => assertMobileWorkletDecoderUses([{ ...use, sha256: "f".repeat(64) }]), /does not match the approved decoder/);
+  throws(() => assertMobileWorkletDecoderUses([{ ...use, negativeControl: true }]), /did not instantiate Wasm/);
+});
+
+test("detects raw Wasm responses by magic or MIME without treating bundled JS as a download", () => {
+  deepEqual(isRawWasmResponse("application/octet-stream", Uint8Array.of(0, 0x61, 0x73, 0x6d, 1)), true);
+  deepEqual(isRawWasmResponse("Application/Wasm; charset=binary", new Uint8Array()), true);
+  deepEqual(isRawWasmResponse("text/javascript", Buffer.from("const bundled = 'AGFzbQ';")), false);
 });

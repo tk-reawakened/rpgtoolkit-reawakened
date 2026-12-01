@@ -23,7 +23,7 @@ import { launchAndConnect as retryAttach } from "./proof-retry.mjs";
 import { probeScreenshotStages } from "./proof-telemetry.mjs";
 import { scheduleEmulatorCleanup } from "./proof-cleanup.mjs";
 import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./proof-tap.mjs";
-import { classifyCueCapture, installMobileWasmProvenance, provenanceManifestFromApk, runAndroidAudioCapture, workletDigestFromApk } from "./native-audio-proof.mjs";
+import { classifyCueCapture, installMobileWasmProvenance, runAndroidAudioCapture, verifyMobileApkPair } from "./native-audio-proof.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
@@ -542,18 +542,11 @@ async function main() {
     } else {
       if (proof.sf3Fixture === null) throw new Error("native SF3 playback proof requires generated fixture metadata");
       const parityApk = process.env.MOBILE_APK_PARITY;
-      const packagedManifest = provenanceManifestFromApk(apk);
-      if (parityApk !== undefined && existsSync(parityApk)) {
-        if (packagedManifest === null) throw new Error("an instrumented APK was expected but carries no provenance manifest");
-        const parityDigest = workletDigestFromApk(parityApk);
-        const expectedUnmodified = packagedManifest.unmodifiedSha256;
-        if (parityDigest !== expectedUnmodified) {
-          throw new Error(`uninstrumented APK worklet does not match the recorded production digest: ${parityDigest} != ${expectedUnmodified}`);
-        }
-        proof.buildParity = { apk: parityApk, workletSha256: parityDigest };
-      }
+      if (!parityApk) throw new Error("native SF3 playback proof requires MOBILE_APK_PARITY pointing to the uninstrumented APK");
+      const apkPair = verifyMobileApkPair(apk, resolve(root, parityApk));
+      proof.buildParity = apkPair;
       const wasmProof = await installMobileWasmProvenance(page, {
-        apkPath: apk,
+        apkPair,
         apkSha256: proof.apkSha256,
         expectedBankSha256: proof.sf3Fixture.soundFont.sha256,
         expectedMidiSha256: proof.sf3Fixture.midi.sha256,
@@ -579,16 +572,14 @@ async function main() {
           })}`);
         }
         const cueAt = proof.wasmProvenance.cuePlayback.playedAtEpochMs;
-        const captureStart = proof.nativeAudio.capture.startedAtEpochMs;
-        const captureEnd = captureStart + proof.nativeAudio.capture.durationMs;
-        const loopedBeforeWindow = proof.wasmProvenance.cuePlayback.loop === true;
-        if (!Number.isFinite(cueAt) || cueAt > captureEnd || (cueAt < captureStart && !loopedBeforeWindow)) {
+        const windows = proof.nativeAudio.positiveWindows;
+        const captureStart = Math.min(...windows.map(({ capture }) => capture.startedAtEpochMs), cueAt);
+        if (!Number.isFinite(cueAt) || !proof.wasmProvenance.cuePlayback.loop || windows.length === 0
+          || windows.some(({ capture }) => cueAt > capture.startedAtEpochMs + capture.durationMs)) {
           throw new Error(`native output capture did not overlap the exact SF3 fixture MIDI cue: ${JSON.stringify({
             cueAt,
             captureStart,
-            captureEnd,
-            loopedBeforeWindow,
-            windows: proof.nativeAudio.positiveWindows,
+            windows,
           })}`);
         }
         const verdict = classifyCueCapture({
@@ -624,10 +615,11 @@ async function main() {
         if ([...active].some((voice) => voice !== targetVoice)) {
           throw new Error(`another MIDI voice was active at the start of the isolated SF3 cue window: ${JSON.stringify([...active])}`);
         }
-        if (relevant.controls.some((control) => control.processorId === cue.processorId && control.voice === cue.voice
-          && ["stop", "pause", "ended"].includes(control.kind)
-          && control.atEpochMs >= captureStart && control.atEpochMs <= mutedEnd)) {
-          throw new Error("the exact SF3 fixture cue stopped before the muted-cue negative control completed");
+        if (relevant.controls.some((control) => control.processorId === cue.processorId
+          && (["setBank", "decoder.error"].includes(control.kind)
+            || (control.voice === cue.voice && ["stop", "pause", "ended", "setLoop"].includes(control.kind)))
+          && control.order > cue.playOrder && control.atEpochMs <= mutedEnd)) {
+          throw new Error("the exact SF3 fixture cue or its bank changed before the muted-cue negative control completed");
         }
       } finally {
         await wasmProof.dispose();
