@@ -525,6 +525,102 @@ test("actual browser previews tile effects privately, refuses stale pixels and u
   await assertCleanSurface(page, errors, testInfo);
 });
 
+test("actual browser reviews one file crop and overwrites only the named legacy tile", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  const imageBackground: Rgba = [17, 57, 99, 255];
+  const imagePixel = (x: number, y: number): Rgba => x === 2 && y === 1 ? pink
+    : x === 33 && y === 32 ? blue : x === 12 && y === 18 ? [0, 0, 0, 0] : imageBackground;
+  const bytes = proofPng(34, 33, imagePixel);
+  // Substitute only the OS image chooser; none of the crop, command, history,
+  // byte encoding or project filesystem paths are substituted.
+  await page.addInitScript((image) => {
+    let choice = 0;
+    Object.defineProperty(window, "showOpenFilePicker", { configurable: true, value: async () => {
+      choice += 1;
+      if (choice === 1) throw new DOMException("User cancelled", "AbortError");
+      if (choice === 2) return [{ getFile: async () => new File([new Uint8Array([0, 0, 1, 0, 1, 0])], "old-art.ico") }];
+      if (choice === 3) return [{ name: "missing-art.png", getFile: async () => { throw new DOMException("Removed", "NotFoundError"); } }];
+      return [{ getFile: async () => new File([new Uint8Array(image)], "reference.DAT") }];
+    } });
+  }, bytes);
+  const folder = await setup(page);
+  const main = primary(page);
+  const canvas = surface(main);
+  const launcher = main.getByRole("button", { name: "Import Tile Image", exact: true });
+  const crop = main.getByRole("img", { name: "Tile image crop", exact: true });
+  const tileSelect = main.getByLabel("Tile", { exact: true });
+  await tileSelect.selectOption({ label: "2" });
+  await launcher.press("Enter");
+  await expect(launcher).toBeFocused();
+  await expect(crop).toHaveCount(0);
+  await launcher.press("Enter");
+  await expect(main.getByRole("alert").filter({ hasText: "old-art.ico" })).toBeVisible();
+  await expect(crop).toHaveCount(0);
+  await launcher.press("Enter");
+  await expect(main.getByRole("alert").filter({ hasText: "Could not read missing-art.png." })).toBeVisible();
+  await expect(crop).toHaveCount(0);
+  await launcher.press("Enter");
+  const x = main.getByLabel("Crop X", { exact: true });
+  const y = main.getByLabel("Crop Y", { exact: true });
+  const apply = main.getByRole("button", { name: "Replace Tile 2", exact: true });
+  await expect(x).toBeFocused();
+  await tileSelect.selectOption({ label: "1" });
+  await expect(apply).toBeDisabled();
+  await expect(main.getByText("The tile or document changed.", { exact: false })).toBeVisible();
+  await main.getByRole("region", { name: "Tile image import" }).getByRole("button", { name: "Cancel", exact: true }).click();
+  await tileSelect.selectOption({ label: "2" });
+  await launcher.press("Enter");
+  await expect(x).toBeFocused();
+  await expect(main.getByText("reference.DAT", { exact: false })).toBeVisible();
+  await x.fill("3");
+  await expect(apply).toBeDisabled();
+  await x.fill("2");
+  await y.fill("1");
+  await expectPixel(page, crop, 0, 0, pink);
+  await expectPixel(page, crop, 31, 31, blue);
+  await expectPixel(page, crop, 10, 17, [0, 0, 0, 0]);
+  await expectPixel(page, canvas, 0, 0, tilePixel(artBytes, 1, 0, 0));
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(artBytes);
+  await page.screenshot({ path: testInfo.outputPath("tile-import-preview.png"), animations: "disabled" });
+  await apply.press("Enter");
+  await expect(crop).toHaveCount(0);
+  await expectPixel(page, canvas, 0, 0, pink);
+  const expected = changed(artBytes, Array.from({ length: 1024 }, (_, index) => {
+    const x = index % 32, y = Math.floor(index / 32);
+    return { x, y, rgba: imagePixel(x + 2, y + 1) };
+  }), 1);
+  await saveArtwork(page);
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(expected);
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectPixel(page, canvas, 0, 0, tilePixel(artBytes, 1, 0, 0));
+  await saveArtwork(page);
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(artBytes);
+  expect(await storedBytes(page, folder, "Tiles/other.tst")).toEqual(otherBytes);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("actual browser imports a pixel into an editable tileset session copy", async ({ page }) => {
+  const bytes = proofPng(32, 32, () => pink);
+  await page.addInitScript((image) => {
+    Object.defineProperty(window, "showOpenFilePicker", { configurable: true, value: async () => [{
+      name: "art.png", getFile: async () => new File([new Uint8Array(image)], "art.png"),
+    }] });
+  }, bytes);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await page.getByLabel("Open .gam session copy").setInputFiles({
+    name: "standalone.tst", mimeType: "application/octet-stream", buffer: Buffer.from(artBytes),
+  });
+  const main = primary(page);
+  const canvas = surface(main);
+  await expect(page.locator("#host-status")).toContainText("standalone.tst as a session copy");
+  await main.getByRole("button", { name: "Import Tile Image", exact: true }).press("Enter");
+  await expectPixel(page, main.getByRole("img", { name: "Tile image crop" }), 0, 0, pink);
+  await main.getByRole("button", { name: "Replace Tile 1", exact: true }).press("Enter");
+  await expectPixel(page, canvas, 0, 0, pink);
+  await expect(page.getByRole("tab", { name: "standalone.tst, unsaved changes" })).toBeVisible();
+});
+
 test("actual browser queues distinct transforms activated during a pending edit", async ({ page }, testInfo) => {
   const errors = observeErrors(page);
   await setup(page);
@@ -865,13 +961,22 @@ function pngChunk(type: string, data: Uint8Array): Buffer {
 }
 
 function onePixelPng(rgba: Rgba): number[] {
+  return proofPng(1, 1, () => rgba);
+}
+
+function proofPng(width: number, height: number, pixelAt: (x: number, y: number) => Rgba): number[] {
   const header = Buffer.alloc(13);
-  header.writeUInt32BE(1, 0); header.writeUInt32BE(1, 4);
+  header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4);
   header[8] = 8; header[9] = 6; header[10] = 0; header[11] = 0; header[12] = 0;
+  const stride = 1 + width * 4;
+  const scanlines = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) scanlines.set(pixelAt(x, y), y * stride + 1 + x * 4);
+  }
   return Array.from(Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     pngChunk("IHDR", header),
-    pngChunk("IDAT", deflateSync(Buffer.from([0, ...rgba]))),
+    pngChunk("IDAT", deflateSync(scanlines)),
     pngChunk("IEND", Buffer.alloc(0)),
   ]));
 }

@@ -112,6 +112,7 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
         },
         boardPreferences: remote.boardPreferences,
         pendingEdits: remote.pendingEdits,
+        ...(remote.pickTileImage === undefined ? {} : { pickTileImage: remote.pickTileImage }),
         ...(boardWorkspace === undefined ? {} : { boardWorkspace }),
         // A refresh (the editor becoming active, the assets changing) re-resolves the document's owning game folders.
         resolveLayout: () => layoutForDocument(remote),

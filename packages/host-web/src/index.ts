@@ -1,7 +1,7 @@
 import { checkpointArtworkSourceRevision } from "./artwork-source-checkpoint.ts";
 import { webCheckpointEnvironment } from "./checkpoints.ts";
 import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileBitmap, resolveDocumentPath, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
-import type { AudioOutputApi, Capability, ClipboardService, DialogService, ImageExportService, LanguageService, PackageExportService, PlatformResult, PlatformServices, ProjectHandle } from "@tk-reawakened/platform-services";
+import type { AudioOutputApi, Capability, ClipboardService, DialogService, ImageExportService, LanguageService, OutsideFile, PackageExportService, PlatformResult, PlatformServices, ProjectHandle } from "@tk-reawakened/platform-services";
 import { audioOutputFromApi, bindProjectFileSystem, clipboardFromApi, platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createBrowserSession, mount, type AnimationViewDocument, type ArtworkSourceViewDocument, type AuditionPanel, type BattleBackgroundViewDocument, type BoardPreferencesSource, type BoardViewDocument, type BrowserSession, type NativeClipViewDocument, type NativeGeometryViewDocument, type NativeSkinViewDocument, type ProgramPreferencesSource, type ProgramViewDocument, type SourceVisit, type SpecialMoveViewDocument, type SpriteViewDocument, type StatusEffectViewDocument, type TextSurfaceFactory, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { canPickFile, createPageDialogs, pickOutsideFile } from "./dialogs.ts";
@@ -576,6 +576,17 @@ export function mountDocumentView(
   resolveLayout?: () => Promise<ProjectLayout>,
   boardWorkspace?: ViewContext["boardWorkspace"],
 ): DocumentView {
+  const dialogs = project.services.dialogs;
+  // A session copy can read the selected image without enabling asset copies into project folders.
+  const pickOutside = dialogs.pickFile;
+  const pickTileImage = async (): Promise<PlatformResult<OutsideFile | null>> => {
+    if (pickOutside === undefined) return platformError("unavailable", "This host cannot choose an image from outside the project.");
+    try {
+      return platformOk(await pickOutside.call(dialogs, { title: "Choose tile image", extensions: [] }));
+    } catch (error) {
+      return platformError("io-error", error instanceof Error ? error.message : "Could not choose or read the tile image.");
+    }
+  };
   const browserLayout = projectLayout;
   let mounted: ViewHandle | null = null;
   let notice: HTMLElement | null = null;
@@ -616,6 +627,7 @@ export function mountDocumentView(
       ...(navigation === undefined ? {} : { navigation }),
       ...(audition === undefined ? {} : { audition }),
       ...(boardWorkspace === undefined ? {} : { boardWorkspace }),
+      ...(document.kind === "tileset" && pickOutside !== undefined ? { pickTileImage } : {}),
     });
     if (sourceRequest !== null && mounted.revealSource !== undefined) {
       const request = sourceRequest;
