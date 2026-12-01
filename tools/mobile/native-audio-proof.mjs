@@ -137,6 +137,8 @@ export async function installMobileWasmProvenance(page, {
   const context = page.context();
   const rawWasmControlPath = "/apps/mobile/raw-wasm-control.wasm?run=proof";
   const rawWasmControlUrl = new URL(rawWasmControlPath, page.url()).href;
+  const rawWasmNegativeControlPath = "/apps/mobile/raw-wasm-control.wasm?run=unexpected";
+  const rawWasmNegativeControlUrl = new URL(rawWasmNegativeControlPath, page.url()).href;
   let rawWasmControlDetected = false;
   await context.addInitScript(installWasmProvenance, "page");
   await context.addInitScript(() => {
@@ -284,10 +286,14 @@ export async function installMobileWasmProvenance(page, {
     scans.push((async () => {
       try {
         const body = await response.body();
-        if (isRawWasmResponse(response.headers()["content-type"] ?? "", body)) {
-          if (isRawWasmControlResponse(response.url(), rawWasmControlUrl)) rawWasmControlDetected = true;
-          else rawWasmResponses.push(response.url());
-        }
+        const classification = classifyRawWasmResponse(
+          response.url(),
+          rawWasmControlUrl,
+          response.headers()["content-type"] ?? "",
+          body,
+        );
+        if (classification === "control") rawWasmControlDetected = true;
+        else if (classification === "unexpected") rawWasmResponses.push(response.url());
       } catch (error) {
         responseReadFailures.push(`${response.url()}: ${String(error)}`);
       }
@@ -313,7 +319,40 @@ export async function installMobileWasmProvenance(page, {
         throw new Error(`Android response observer did not detect the exact raw-Wasm control response: ${JSON.stringify({ expectedUrl: rawWasmControlUrl, rawWasmControl, rawWasmControlDetected })}`);
       }
       if (responseReadFailures.length > 0) throw new Error(`runtime response scan failed closed: ${JSON.stringify(responseReadFailures)}`);
-      if (rawWasmResponses.length > 0) throw new Error(`runtime Wasm download response detected: ${JSON.stringify(rawWasmResponses)}`);
+      requireNoUnexpectedRawWasmResponses(rawWasmResponses);
+      const rawWasmNegativeControl = await page.evaluate(async (path) => {
+        const response = await fetch(path);
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        return {
+          ok: response.ok,
+          contentType: response.headers.get("content-type") ?? "",
+          url: response.url,
+          hasWasmMagic: bytes.length >= 4 && bytes[0] === 0 && bytes[1] === 97 && bytes[2] === 115 && bytes[3] === 109,
+        };
+      }, rawWasmNegativeControlPath);
+      await Promise.all(scans);
+      const negativeControlResponses = rawWasmResponses.splice(0);
+      let negativeControlRejection = null;
+      try {
+        requireNoUnexpectedRawWasmResponses(negativeControlResponses);
+      } catch (error) {
+        negativeControlRejection = String(error);
+      }
+      if (!rawWasmNegativeControl.ok
+        || rawWasmNegativeControl.url !== rawWasmNegativeControlUrl
+        || !rawWasmNegativeControl.contentType.includes("application/wasm")
+        || !rawWasmNegativeControl.hasWasmMagic
+        || negativeControlResponses.length !== 1
+        || negativeControlResponses[0] !== rawWasmNegativeControlUrl
+        || negativeControlRejection === null) {
+        throw new Error(`Android response observer did not reject the same raw-Wasm asset with a different query: ${JSON.stringify({
+          expectedUrl: rawWasmNegativeControlUrl,
+          rawWasmNegativeControl,
+          negativeControlResponses,
+          negativeControlRejection,
+        })}`);
+      }
+      if (responseReadFailures.length > 0) throw new Error(`runtime response scan failed closed: ${JSON.stringify(responseReadFailures)}`);
       const observed = await page.evaluate(async ({ expectedBankSha256, expectedMidiSha256, expectedMidiAsset, alternateBankBytes, alternateMidiBytes }) => {
         const provenance = window.__tkrWasmProvenance;
         if (provenance === undefined) throw new Error("page Wasm provenance hook did not install");
@@ -472,6 +511,9 @@ export async function installMobileWasmProvenance(page, {
         alternateBankBytes: alternateProofBankBytes,
         alternateMidiBytes: alternateProofMidiBytes,
       });
+      await Promise.all(scans);
+      if (responseReadFailures.length > 0) throw new Error(`runtime response scan failed closed: ${JSON.stringify(responseReadFailures)}`);
+      requireNoUnexpectedRawWasmResponses(rawWasmResponses);
       const workletLoads = selectShippedWorkletLoads(observed.workletLoads);
       if (observed.processors < 1) {
         throw new Error(`the shipped page created no production PCM worklet: ${JSON.stringify({
@@ -555,6 +597,14 @@ export async function installMobileWasmProvenance(page, {
         pageUnknownWasmControls,
         workletUnknownWasmControls,
         rawWasmDownloadControl: { path: rawWasmControlPath, url: rawWasmControlUrl, ...rawWasmControl, observedByResponseScanner: rawWasmControlDetected },
+        rawWasmNegativeControl: {
+          path: rawWasmNegativeControlPath,
+          url: rawWasmNegativeControlUrl,
+          ...rawWasmNegativeControl,
+          observedResponseUrls: negativeControlResponses,
+          rejectedByRuntimeVerdict: negativeControlRejection !== null,
+          rejection: negativeControlRejection,
+        },
         cueNegativeControls,
         pageRuntimeUses,
         workletRuntimeUses,
@@ -579,6 +629,13 @@ export function isRawWasmResponse(contentType, body) {
 }
 export function isRawWasmControlResponse(responseUrl, controlUrl) {
   return responseUrl === controlUrl;
+}
+export function classifyRawWasmResponse(responseUrl, controlUrl, contentType, body) {
+  if (!isRawWasmResponse(contentType, body)) return "not-wasm";
+  return isRawWasmControlResponse(responseUrl, controlUrl) ? "control" : "unexpected";
+}
+export function requireNoUnexpectedRawWasmResponses(responses) {
+  if (responses.length > 0) throw new Error(`runtime Wasm download response detected: ${JSON.stringify(responses)}`);
 }
 
 export function requireUnknownWasmControlRejected(label, uses, validate) {

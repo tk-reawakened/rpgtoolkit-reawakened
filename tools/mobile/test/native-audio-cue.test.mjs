@@ -1,11 +1,12 @@
 import { deepEqual, match, throws } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, isRawWasmControlResponse, isRawWasmResponse, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
+import { fileURLToPath } from "node:url";
+import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, classifyRawWasmResponse, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
 import { mobileWorkletProofPrefix } from "../worklet-proof-observer.mjs";
 
 const BANK = "a".repeat(64);
@@ -199,10 +200,15 @@ test("routes unknown page and worklet controls through their runtime validators"
     /was not observed exactly once/);
 });
 
-test("exempts only the exact raw-Wasm control URL including its query", () => {
-  const controlUrl = "https://localhost/__tkr_mobile_raw_wasm_control__?run=proof";
-  deepEqual(isRawWasmControlResponse(controlUrl, controlUrl), true);
-  deepEqual(isRawWasmControlResponse("https://localhost/__tkr_mobile_raw_wasm_control__?run=other", controlUrl), false);
+test("only the exact raw-Wasm control URL is exempt from the runtime download verdict", () => {
+  const controlUrl = "https://localhost/apps/mobile/raw-wasm-control.wasm?run=proof";
+  const unexpectedUrl = "https://localhost/apps/mobile/raw-wasm-control.wasm?run=unexpected";
+  const wasm = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0);
+  deepEqual(classifyRawWasmResponse(controlUrl, controlUrl, "application/wasm", wasm), "control");
+  const classification = classifyRawWasmResponse(unexpectedUrl, controlUrl, "application/wasm", wasm);
+  deepEqual(classification, "unexpected");
+  deepEqual(isRawWasmControlResponse(unexpectedUrl, controlUrl), false);
+  throws(() => requireNoUnexpectedRawWasmResponses([unexpectedUrl]), /runtime Wasm download response detected/);
 });
 
 test("detects raw Wasm responses by magic or MIME without treating bundled JS as a download", () => {
@@ -297,5 +303,42 @@ test("allows only the exact proof-only raw-Wasm asset in the instrumented APK pa
     throws(() => verifyMobileApkPair(proofApk, contaminatedBaselineApk, fixture), /proof-only raw-Wasm control/);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+test("ordinary mobile build removes raw-Wasm proof files from a reused dist directory", () => {
+  const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
+  const buildScript = fileURLToPath(new URL("../build.mjs", import.meta.url));
+  const appDist = join(repoRoot, "packages", "runner-mobile", "dist", "apps", "mobile");
+  const publicDist = join(repoRoot, "packages", "runner-mobile", "dist", "public");
+  const rawWasm = join(appDist, "raw-wasm-control.wasm");
+  const manifest = join(appDist, "audio-worklet.provenance.json");
+  const packageTarget = join(publicDist, "demo.tpk");
+  const descriptorTarget = `${packageTarget}.json`;
+  const previousPackage = existsSync(packageTarget) ? readFileSync(packageTarget) : null;
+  const previousDescriptor = existsSync(descriptorTarget) ? readFileSync(descriptorTarget) : null;
+  const fixtureDirectory = mkdtempSync(join(tmpdir(), "mobile-build-proof-cleanup-"));
+  const proofPackage = join(fixtureDirectory, "demo.tpk");
+  writeFileSync(proofPackage, Buffer.from("small proof build fixture"));
+  writeFileSync(`${proofPackage}.json`, JSON.stringify({ file: "demo.tpk" }));
+  const runBuild = (instrumented) => {
+    const env = { ...process.env, MOBILE_PROOF_PACKAGE: proofPackage };
+    if (instrumented) env.MOBILE_PROVENANCE_INSTRUMENT = "1";
+    else delete env.MOBILE_PROVENANCE_INSTRUMENT;
+    execFileSync(process.execPath, [buildScript], { cwd: repoRoot, env, stdio: "pipe" });
+  };
+  try {
+    runBuild(true);
+    deepEqual(readFileSync(rawWasm), Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]));
+    match(readFileSync(manifest, "utf8"), /"artifact": "instrumented-test-only"/);
+    runBuild(false);
+    deepEqual(existsSync(rawWasm), false);
+    deepEqual(existsSync(manifest), false);
+  } finally {
+    mkdirSync(publicDist, { recursive: true });
+    if (previousPackage === null) rmSync(packageTarget, { force: true });
+    else writeFileSync(packageTarget, previousPackage);
+    if (previousDescriptor === null) rmSync(descriptorTarget, { force: true });
+    else writeFileSync(descriptorTarget, previousDescriptor);
+    rmSync(fixtureDirectory, { recursive: true, force: true });
   }
 });
