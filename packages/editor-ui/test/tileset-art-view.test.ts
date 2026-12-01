@@ -196,6 +196,43 @@ test("a source visit selects its one-based tile in the view only, leaving pixels
   } finally { await act(() => handle?.dispose()); el.remove(); }
 });
 
+test("undoing an append does not select a different tile later appended to the freed slot", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  const el = document.createElement("div");
+  document.body.append(el);
+  const restore = installTestCanvas();
+  let handle: ViewHandle | undefined;
+  try {
+    await act(() => { handle = mount(el, { document: doc, services: host }); });
+    const count = doc.getSnapshot().tiles.length;
+    const size = doc.getSnapshot().tileSize;
+    const rgba = new Array<number>(size * size * 4).fill(0);
+    let removeAppend: () => void = () => { throw new Error("The append was not accepted"); };
+    await act(() => {
+      const appended = doc.apply({ type: "append-tileset-tile", size, rgba });
+      ok(appended.ok);
+      removeAppend = () => { ok(doc.undo(appended.editId).ok); };
+    });
+    await act(() => handle?.revealTile?.(count + 1));
+    const select = el.querySelector<HTMLSelectElement>('select[aria-label="Tile"]');
+    ok(select);
+    equal(select.value, String(count));
+    await act(removeAppend);
+    equal(select.value, String(count - 1));
+    rgba.splice(0, 4, 255, 0, 0, 255);
+    await act(() => { ok(doc.apply({ type: "append-tileset-tile", size, rgba }).ok); });
+    equal(select.value, String(count - 1));
+  } finally {
+    await act(() => handle?.dispose());
+    el.remove();
+    restore();
+  }
+});
+
 test("the drawing and transform actions are shared with the workbench", async () => {
   const initial = exampleTileset();
   const host = createMemoryPlatformServices({ files: { [PATH]: initial } });

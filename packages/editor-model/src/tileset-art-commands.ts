@@ -13,6 +13,7 @@ export interface TilesetArtCommandContext {
   readonly previewOpen: boolean;
   readonly openEffects: () => void;
   readonly imageImportAvailable: boolean;
+  readonly imageImportEnabled: boolean;
   readonly openImageImport: () => void;
 }
 
@@ -59,8 +60,8 @@ export const TILESET_ART_COMMANDS = defineCommands<TilesetArtCommandContext>([
   { id: "tilesetArt.scrollWest", label: "Wrap-scroll West", description: "Move this tile's pixels west by the selected amount, wrapping at the edge.", category: "Edit", enabled: enabledScroll, run: (context) => context.scroll("west") },
   { id: "tilesetArt.clear", label: "Clear Tile", description: "Make every pixel on this tile transparent as one undoable edit.", category: "Edit", keys: "Ctrl+Shift+Backspace", enabled: (context) => context.enabled || "The tileset cannot be edited now", run: (context) => context.clear() },
   { id: "tilesetArt.openEffects", label: "Open Tile Effects", description: "Preview adjustments and effects on this tile without changing its saved pixels.", category: "Edit", enabled: (context) => context.previewOpen ? "An artwork preview is already open" : context.enabled || "The tileset cannot be edited now", run: (context) => context.openEffects() },
-  { id: "tilesetArt.importImage", label: "Import Tile Image", description: "Choose an image, review a tile-sized crop, then replace the selected tile.", category: "Edit",
-    enabled: (context) => !context.imageImportAvailable ? "This host cannot choose an outside image" : context.previewOpen ? "An artwork preview or file picker is already open" : context.enabled || "The tileset cannot be edited now",
+  { id: "tilesetArt.importImage", label: "Import Tile Image", description: "Choose an image and review a tile-sized crop to replace a slot or append a tile.", category: "Edit",
+    enabled: (context) => !context.imageImportAvailable ? "This host cannot choose an outside image" : context.previewOpen ? "An artwork preview or file picker is already open" : context.imageImportEnabled || "The tileset cannot be edited now",
     run: (context) => context.openImageImport() },
 ]);
 
