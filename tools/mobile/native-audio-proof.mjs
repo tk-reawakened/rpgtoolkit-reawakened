@@ -299,7 +299,6 @@ export async function installMobileWasmProvenance(page, {
             return connectionGeneration;
           },
         };
-        gateEntry.tap = tap;
         window.__tkrMobileOutputTaps.set(nodeIdentity, tap);
         const nativeConnect = this.connect.bind(this);
         const nativeDisconnect = this.disconnect.bind(this);
