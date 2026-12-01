@@ -1789,7 +1789,12 @@ export async function runVscodeWebProof(
   const lifecycleEvents = () => host.readHostEvents().slice(lifecycleStart);
   await openGame(page, gamePath, expect);
   await expect(page.getByRole("tab", { selected: true }).filter({ hasText: gamePath.split("/").at(-1)! })).toHaveCount(1);
-  expect(lifecycleEvents(), JSON.stringify(lifecycleEvents())).toContainEqual({ kind: "open", value: `/${gamePath}` });
+  // The tab can be selected before the extension worker opens its underlying document.
+  await expect.poll(lifecycleEvents, {
+    message: `Open File must hand ${gamePath} to the Toolkit editor`,
+    intervals: [100, 250, 500, 1000],
+    timeout: 10_000,
+  }).toContainEqual({ kind: "open", value: `/${gamePath}` });
   const openUriEvent = () => openedDocumentUri(lifecycleEvents(), gamePath);
   await expect.poll(openUriEvent).toBeDefined();
   const openedUri = openUriEvent()!;
