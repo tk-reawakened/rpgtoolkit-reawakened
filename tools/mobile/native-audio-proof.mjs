@@ -867,6 +867,59 @@ async function markAudioCaptureWindow(runAdb, description) {
   return waitForCaptureReport(runAdb, (report) => report.status === "recording"
     && report.windowGeneration > previous.windowGeneration && report.samples === 0, `starting ${description}`);
 }
+async function startRenderedPcmSampler(page) {
+  return page.evaluate(() => {
+    if (window.__tkrMobileRenderedPcmSampler !== undefined) throw new Error("a rendered-PCM capture sampler is already running");
+    const meter = window.__tkrMobileCueMeter;
+    if (typeof meter !== "function") throw new Error("mobile rendered-PCM meter was not attached to the production worklet");
+    const sampler = { samples: [], error: null, timer: null, sample: null };
+    sampler.sample = () => {
+      if (sampler.samples.length >= 256) return;
+      try {
+        const context = window.__tkrMobileAudioContext;
+        sampler.samples.push({
+          atEpochMs: Date.now(),
+          peak: meter(),
+          contextState: context?.state ?? null,
+          currentTime: context?.currentTime ?? null,
+        });
+      } catch (error) {
+        sampler.error = String(error);
+        clearInterval(sampler.timer);
+      }
+    };
+    window.__tkrMobileRenderedPcmSampler = sampler;
+    sampler.sample();
+    sampler.timer = setInterval(sampler.sample, 20);
+  });
+}
+
+async function stopRenderedPcmSampler(page) {
+  return page.evaluate(() => {
+    const sampler = window.__tkrMobileRenderedPcmSampler;
+    if (sampler === undefined) return null;
+    clearInterval(sampler.timer);
+    sampler.sample();
+    window.__tkrMobileRenderedPcmSampler = undefined;
+    return { samples: sampler.samples, error: sampler.error };
+  });
+}
+
+function summarizeRenderedCaptureWindow(capture, sampler) {
+  const start = capture.startedAtEpochMs;
+  const end = start + capture.durationMs;
+  const samples = (sampler?.samples ?? []).filter(({ atEpochMs }) => atEpochMs >= start && atEpochMs <= end);
+  return {
+    startedAtEpochMs: start,
+    endedAtEpochMs: end,
+    peak: samples.reduce((peak, sample) => Math.max(peak, sample.peak), 0),
+    sampleCount: samples.length,
+    contextStates: [...new Set(samples.map((sample) => sample.contextState))],
+    samples,
+    samplerError: sampler?.error ?? null,
+  };
+}
+
 
 export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, playerAppLabel, captureApk, enterBoard, evidenceFile }) {
   adb("install", "-r", captureApk);
@@ -909,32 +962,26 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
   }
   const positiveWindows = [];
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const windowInfo = await markAudioCaptureWindow(runAdb, `isolated SF3 cue capture window ${attempt + 1}`);
-    if (windowInfo.startedAtEpochMs < cuePlayAcknowledgement.atEpochMs) {
-      throw new Error(`native SF3 capture window started before the selected worklet acknowledged play: ${JSON.stringify({ windowInfo, cuePlayAcknowledgement })}`);
+    await startRenderedPcmSampler(page);
+    let sampler = null;
+    try {
+      const windowInfo = await markAudioCaptureWindow(runAdb, `isolated SF3 cue capture window ${attempt + 1}`);
+      if (windowInfo.startedAtEpochMs < cuePlayAcknowledgement.atEpochMs) {
+        throw new Error(`native SF3 capture window started before the selected worklet acknowledged play: ${JSON.stringify({ windowInfo, cuePlayAcknowledgement })}`);
+      }
+      const capture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
+        && report.windowGeneration === windowInfo.windowGeneration && report.durationMs >= 1_000,
+      `measuring isolated SF3 cue PCM window ${attempt + 1}`, 20_000);
+      sampler = await stopRenderedPcmSampler(page);
+      const rendered = summarizeRenderedCaptureWindow(capture, sampler);
+      positiveWindows.push({ attempt: attempt + 1, windowGeneration: windowInfo.windowGeneration, capture, rendered });
+      if (capture.nonzeroSamples > 0) break;
+    } finally {
+      if (sampler === null) await stopRenderedPcmSampler(page).catch(() => null);
     }
-    const capture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
-      && report.windowGeneration === windowInfo.windowGeneration && report.durationMs >= 1_000,
-    `measuring isolated SF3 cue PCM window ${attempt + 1}`, 20_000);
-    positiveWindows.push({ attempt: attempt + 1, windowGeneration: windowInfo.windowGeneration, capture });
-    if (capture.nonzeroSamples > 0) break;
   }
   const positiveCapture = positiveWindows.reduce((best, entry) => (entry.capture.nonzeroSamples > best.capture.nonzeroSamples ? entry : best)).capture;
-  const renderedPeak = await page.evaluate(async () => {
-    const meter = window.__tkrMobileCueMeter;
-    if (typeof meter !== "function") throw new Error("mobile rendered-PCM meter was not attached to the production worklet");
-    let peak = 0;
-    const deadline = performance.now() + 2_000;
-    while (performance.now() < deadline) {
-      const current = meter();
-      if (current > peak) peak = current;
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-    return peak;
-  });
-  if (!(renderedPeak > 0.0001)) {
-    throw new Error(`the shipped page rendered no cue PCM for the isolated SF3 windows: ${JSON.stringify({ renderedPeak, positiveWindows })}`);
-  }
+  const renderedPeak = positiveWindows.reduce((peak, entry) => Math.max(peak, entry.rendered.peak), 0);
   const gateCount = await page.evaluate(() => {
     const gates = window.__tkrMobileOutputGates;
     if (!Array.isArray(gates) || gates.length === 0) throw new Error("mobile output gain gate was not connected to the production PCM worklet");

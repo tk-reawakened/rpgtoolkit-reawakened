@@ -1,4 +1,4 @@
-import { deepEqual, match, throws } from "node:assert/strict";
+import { deepEqual, equal, match, throws } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, classifyRawWasmResponse, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
+import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, classifyRawWasmResponse, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, runAndroidAudioCapture, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
 import { mobileWorkletProofPrefix } from "../worklet-proof-observer.mjs";
 
 const BANK = "a".repeat(64);
@@ -387,4 +387,116 @@ test("a failed proof mobile build leaves workspace outputs untouched and cleans 
     rmSync(isolatedRoot, { recursive: true, force: true });
   }
   deepEqual(existsSync(isolatedRoot), false, "the temporary build root is removed after failure");
+});
+test("rendered page PCM is measured only inside the positive native capture window", async () => {
+  const originalWindow = globalThis.window;
+  const originalDocument = globalThis.document;
+  const report = {
+    status: "recording",
+    windowGeneration: 0,
+    samples: 0,
+    nonzeroSamples: 0,
+    durationMs: 0,
+    startedAtEpochMs: Date.now(),
+    targetPackage: "com.tkreawakened.player",
+    targetUid: 42,
+    targetSdkVersion: 36,
+  };
+  let reportReads = 0;
+  const window = {
+    __mobile: { tick: 1, board: "title", error: null },
+    __tkrMobilePendingCuePlay: true,
+    __tkrMobilePendingCueVoice: 1,
+    __tkrMobileAudioContext: { state: "running", currentTime: 4 },
+    __tkrMobileOutputGates: [{ context: { currentTime: 4 }, gain: { setValueAtTime() {} } }],
+    __tkrMobileRenderedPcmSampler: undefined,
+    testRenderedPeak: 0.9,
+  };
+  window.__tkrMobileCueMeter = () => window.testRenderedPeak;
+  window.__tkrMobileReleaseFixtureCue = () => {
+    window.__tkrMobileFixtureCuePlayAcknowledgement = {
+      voice: 1,
+      requestOrder: 3,
+      atEpochMs: Date.now(),
+    };
+  };
+  const page = {
+    async waitForFunction(predicate, argument) {
+      if (!predicate(argument)) throw new Error("fake mobile page predicate did not pass");
+    },
+    async evaluate(callback, argument) {
+      return callback(argument);
+    },
+  };
+  const adb = () => ({ status: 0, stdout: "", stderr: "" });
+  const runAdb = (...args) => {
+    if (args[1] === "uiautomator") return { status: 0, stdout: "", stderr: "" };
+    if (args[1] === "cat" && args[2] === "/sdcard/tkr-audio-consent.xml") {
+      return {
+        status: 0,
+        stdout: '<hierarchy><node package="com.android.systemui" text="Start now" bounds="[0,0][100,100]"/></hierarchy>',
+        stderr: "",
+      };
+    }
+    if (args.includes("com.tkreawakened.audiocapture.MARK")) {
+      report.windowGeneration += 1;
+      report.samples = 0;
+      report.nonzeroSamples = 0;
+      report.durationMs = 0;
+      report.startedAtEpochMs = Date.now() + 50;
+      reportReads = 0;
+      if (report.windowGeneration === 1) window.testRenderedPeak = 0.5;
+      return { status: 0, stdout: "", stderr: "" };
+    }
+    if (args.includes("com.tkreawakened.audiocapture.STOP")) {
+      report.status = "complete";
+      report.samples = 48_128;
+      return { status: 0, stdout: "", stderr: "" };
+    }
+    if (args.includes("files/capture.json")) {
+      if (report.status === "recording" && report.windowGeneration > 0) {
+        reportReads += 1;
+        const readyRead = report.windowGeneration === 1 ? 3 : 2;
+        if (reportReads >= readyRead) {
+          report.durationMs = 1_000;
+          report.samples = 48_128;
+          report.nonzeroSamples = report.windowGeneration === 1 ? 12 : 0;
+          report.peakNormalized = report.windowGeneration === 1 ? 0.02 : 0;
+          report.rmsNormalized = report.windowGeneration === 1 ? 0.003 : 0;
+        }
+      }
+      return { status: 0, stdout: JSON.stringify(report), stderr: "" };
+    }
+    return { status: 0, stdout: "", stderr: "" };
+  };
+  globalThis.window = window;
+  globalThis.document = {
+    visibilityState: "visible",
+    querySelector: () => ({ textContent: "" }),
+  };
+  try {
+    const result = await runAndroidAudioCapture({
+      adb,
+      runAdb,
+      page,
+      playerAppId: "com.tkreawakened.player",
+      playerAppLabel: "Player",
+      captureApk: "/tmp/capture.apk",
+      enterBoard: async () => {
+        window.__mobile.board = "demo";
+        window.__mobile.tick = 4;
+        return { board: "demo" };
+      },
+    });
+    equal(result.renderedCuePeak, 0.5, "the pre-window 0.9 peak must not contribute");
+    equal(result.positiveWindows[0].rendered.sampleCount > 0, true);
+    equal(result.positiveWindows[0].rendered.contextStates[0], "running");
+    equal(result.mutedControlCapture.nonzeroSamples, 0);
+    equal(result.outputGateCount, 1);
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+    if (originalDocument === undefined) delete globalThis.document;
+    else globalThis.document = originalDocument;
+  }
 });
