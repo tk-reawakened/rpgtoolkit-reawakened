@@ -104,6 +104,30 @@ test("appending converts reviewed RGBA row-major pixels to exact legacy bytes an
 
 });
 
+test("append history captures the crop and never joins another edit's gesture", () => {
+  const doc = open(bytesOf(2, []));
+  const rgba = new Array<number>(16 * 16 * 4).fill(0);
+  rgba.splice(0, 4, 90, 80, 70, 255);
+  const options = { coalesce: "same-tool" };
+  const command = append(16, rgba);
+  const first = doc.apply(command, options);
+  ok(first.ok);
+
+  rgba[3] = 127;
+  const invalid = doc.apply(command, options);
+  ok(!invalid.ok);
+  equal(invalid.rejection.message, "TST pixels cannot represent partial alpha.");
+
+  rgba.splice(0, 4, 12, 34, 56, 255);
+  const second = doc.apply(command, options);
+  ok(second.ok);
+  ok(doc.undo(second.editId).ok);
+  deepEqual(doc.getSnapshot().tiles.map((tile) => tile.pixels.slice(0, 4)), [[90, 80, 70, 255]]);
+  rgba.fill(0);
+  ok(doc.redo(second.editId).ok);
+  deepEqual(doc.getSnapshot().tiles.map((tile) => tile.pixels.slice(0, 4)), [[90, 80, 70, 255], [12, 34, 56, 255]]);
+});
+
 test("append refusals leave the tileset and history unchanged", () => {
   const mismatchBytes = bytesOf(1, []);
   const mismatchDoc = open(mismatchBytes);

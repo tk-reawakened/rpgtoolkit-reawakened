@@ -240,6 +240,11 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const stalePreview = previewOrigin !== null && (previewOrigin.document !== doc || previewOrigin.revision !== snapshot.revision
     || previewOrigin.tile !== selectedTile || !(previewOrigin.kind === "image" ? importable : canTransform));
   useLayoutEffect(() => {
+    // When Undo removes a tile, an append from another view must not resurrect its selection.
+    const last = Math.max(0, tiles.length - 1);
+    setTile((current) => Math.min(current, last));
+  }, [tiles.length]);
+  useLayoutEffect(() => {
     const kind = restorePreviewFocus.current;
     if (previewOrigin !== null || kind === null || applyPending || pickingImage) return;
     // The command registry republishes the now-enabled launcher after this render.

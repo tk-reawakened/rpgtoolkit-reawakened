@@ -397,6 +397,9 @@ export const tilesetArtCodec: DocumentCodec<Tileset, TilesetArtCommand, TilesetA
   write: writeTileset,
   readOnlyReason,
   isCommand,
+  captureStandalone: (command) => command.type === "append-tileset-tile"
+    ? Object.freeze({ type: command.type, size: command.size, rgba: Object.freeze(command.rgba.slice()) })
+    : null,
   apply: (model, command) => isCommand(command) ? applyCommand(model, command) : model,
   refuse: (next, command, previous) => isCommand(command)
     ? refuse(next, command, previous)
