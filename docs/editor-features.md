@@ -274,6 +274,12 @@ The preview shows the image's alpha. Choose **Replace tile** to keep the current
 
 Apply stages one undoable edit; Save writes it through the normal tileset editor. A crop with partial alpha, a color that the tile's palette cannot store, or opaque RGB (0, 1, 2) in a true-color tileset is refused rather than converted. Cancel and stale destination revisions do not write any tile pixels. Choosing another file is a separate destination choice.
 
+### Save a tile into another legacy tileset
+
+Use **Save Tile to Tileset** to copy the selected tile's accepted pixels to a different `.tst` in the same project. Review the destination filename and choose **Append tile** or a numbered slot to overwrite. A new file starts at tile 1 in true color at the source tile's stored size. An existing file keeps its size, palette and all slots other than the one you replace. The editor does not scale pixels, convert alpha, or write to an open destination.
+
+Cancel leaves both files unchanged. If the source revision or the destination changes after review, reopen the review rather than writing over the new work. Save creates a recovery checkpoint before writing the destination; the source tile, source file and source history are not changed. Use the destination's recovery history to restore an overwritten slot.
+
 **T-37 Tile grabber (image → tiles).** Load an image and overlay a 32×32 (or isometric) grid. Click or drag to select tiles. Right-click moves the grid origin. There is a vertical half-tile grid offset (useful for iso). Pick a transparent colour from the image. Options: ignore blank tiles, ignore partial edge tiles (iso), grid and selection colours. **Batch grab** the selection or the whole image into a tileset at 32×32, isometric, or legacy 16×16 (which is pixel-doubled when used). Edge tiles are padded with transparency.
 
 **T-38 Tileset editor.**
