@@ -2,7 +2,10 @@
 type: feature
 title: "Complete pixel tile artwork editor"
 ticket: 3
-status: draft
+baseline_revision: 3ee59ddb7966165e40e0f8b43c95841085c8e79d
+route: full
+route_source: pinned
+status: in-progress
 risk: high
 ---
 
@@ -23,5 +26,35 @@ Independent expected pixels exercise every listed T-36 operation, keyboard/numer
 ## Dependencies and decisions
 
 Prerequisites: 1, 2, 22. Apply the epic Notes, format specs, AD-18/19/20/22/29 and ADR 0031; T-36 maps to CAP-16. Preserve same-version legacy data and residue, use existing document/history services and the shared browser, and keep host I/O behind platform-services.
+
+## Remaining delivery and acceptance
+
+
+<frozen-after-approval reason="Owner-approved effect storage">
+
+- Keep editable result pixels and opacity in existing native artwork layers. Preserve the original raster as a hidden editable layer; do not introduce persisted effect operators or parameters. In the edited layer, replace only the chosen frame's cel. Preserve unrelated frames, layers and region identities.
+
+</frozen-after-approval>
+- Drawing and previews landed in #3778; stored transforms and wrap-scroll landed in #3792. Keep their accepted-gesture boundary: Save during a held pointer preview writes only the already accepted pixels; release commits the stroke separately. Permanent isometric conversion is tracked in a separate worktree; do not duplicate it.
+- **Effects:** Given a saved tile, when a creator chooses another tile as an overlay or adjusts RGB shade, grayscale, blur, directional motion blur, cast shadow, texture dither or patterned transparency, show the candidate beside the pixel canvas before Apply. Parameter changes and Cancel leave document bytes/history alone. Apply changes the selected pixels as one document edit; Undo restores the exact old pixels. Blockers for a cast shadow are selectable by pixel coordinates with keyboard/numeric access. The accepted raster result and the preview must match for the same settings.
+- **Import and saving:** Given a supported image, review its pixels before replacing the current tile or using an explicit append/overwrite target. Treat undecodable inputs, formats the editor does not import, and colors or alpha the selected target cannot represent as named refusals, without changing accepted pixels or unrelated slots. Keep the original image untouched. Multi-tile extraction belongs to 13.4, not to this tool.
+- **Shared artwork:** A successful native-source effect must not flatten other layers, replace the original file, or change existing region references. Use the approved `.tkrart` storage and history. 13.23 consumes the same raster operation service on a sheet selection, not a separate set of algorithms.
+
+## Code Map
+
+- `packages/editor-model/src/tileset-art-tools.ts` contains reusable DOM-free drawing/remap operations. Add a pure effect operation service for an RGBA rectangle; keep target-format validation at the document boundary.
+- `packages/editor-model/src/tileset-art-document.ts` owns stored TST pixels and same-version writes. Reuse its normalized RGBA edit and revision check rather than add a second history or palette conversion.
+- `packages/editor-ui/src/tileset-art-view.tsx` already renders the enlarged canvas, 1:1 and isometric previews and acquires the originating revision. `packages/editor-model/src/tileset-art-commands.ts` registers actions for the focused editor. Extend those routes with an explicit preview and Apply/Cancel beside the canvas, in the compact style of the connected editor.
+- Implement [the preview and tile effect rules](../../../docs/editor-features.md#preview-tile-effects-before-applying) from the docs-first commit. [Native artwork source](../../../docs/spec/formats/native-artwork-source.md#stamp-path-identity-and-records) is a closed format; keep its exact fields.
+- In the Stonework mock, both Sheet and Tile focus keep the artwork central. Tile focus keeps the sheet overview beside it and puts selection details in a narrow inspector. Keep effect controls in a compact contextual panel; do not replace the canvas or turn all parameters into permanent toolbar buttons.
+- `packages/editor-model/src/artwork-source-document.ts` accepts only source record properties today; `packages/native-data/src/artwork-source.ts` preserves cel references. Native pixel effects need a real cel/payload write path that obeys the existing immutable PNG and checkpoint contract, not another branch of the TST codec. Account for the VS Code native-save limitation already tracked in #3742.
+- Reuse `DialogService.pickFile` in `packages/platform-services/src/services.ts` and the byte-signature decoder in `packages/core/src/formats/image/index.ts`. The shared decoder supports PNG, BMP, GIF first frame, and supported JPEG variants. ICO is an editor import capability, not an engine format; WMF and any other unimplemented formats need an explicit limitation. Keep one-tile import separate from #1729's grid extraction.
+
+## Remaining proof
+
+- [ ] Document effect parameters, alpha and palette refusal, source-layer ownership and the import format/crop matrix before code.
+- [ ] Prove each effect with independent pixel fixtures, including transparent edges, directional movement, stable texture replay and one-step Apply/Undo; test stale previews between two views and Save before and after Apply.
+- [ ] Prove supported import and named refusal, existing source/layer preservation, and chosen legacy slot or new destination using actual saved bytes.
+- [ ] Verify the connected workflow in Chromium and packaged VS Code Web; reopen native layers and render the edited legacy tile through the runner. Reconcile the independent permanent-iso slice and close #1728 only after the complete acceptance map is green.
 
 **Internal snapshot concurrency note.** Tileset-art snapshots expose the `BinaryDocument` generation internally; delayed view edits send it through the existing `expectedRevision` option for authoritative host validation. This revision travels only in editor snapshots and never enters `.tst` bytes or paint/transform command payloads.
