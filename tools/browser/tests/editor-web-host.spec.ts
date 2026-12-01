@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { BinaryReader, createEmptyMainFile, decodeBoard, readPreVectorBoard, writeMainFile } from "@tk-reawakened/core";
+import { BinaryReader, createEmptyMainFile, decodeBoard, readMainFile, readPreVectorBoard, writeMainFile } from "@tk-reawakened/core";
 interface ProofWindow extends Window {
   __tkrCspViolations?: string[];
   __tkrTestFolder?: FileSystemDirectoryHandle;
@@ -60,6 +60,76 @@ test("browser host mounts the shared settings view and keeps CSP quiet while edi
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrCspViolations ?? [])).toEqual([]);
 });
+
+test("Files focus keeps header and keyboard Save on the active document", async ({ page }) => {
+  await installFolderPicker(page, [
+    { path: "Main/example.gam", bytes: validMain },
+    { path: "Chrs/ada.tem", bytes: validCharacter },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await waitForFolderPicker(page);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  const title = page.getByLabel("Game title");
+  await expect(title).toBeVisible();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  const filesRow = page.getByRole("treeitem", { name: /^Chrs, folder/ });
+  const savedTitle = async (): Promise<string> => {
+    const bytes = await page.evaluate(async () => {
+      const root = (window as ProofWindow).__tkrTestFolder!;
+      const main = await root.getDirectoryHandle("Main");
+      const file = await (await main.getFileHandle("example.gam")).getFile();
+      return Array.from(new Uint8Array(await file.arrayBuffer()));
+    });
+    const parsed = readMainFile(new BinaryReader(Uint8Array.from(bytes)));
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    return parsed.value.gameTitle;
+  };
+  const edits = [
+    { value: "Saved from the header", save: () => page.getByRole("button", { name: "Save active editor", exact: true }).click() },
+    { value: "Saved from Files focus", save: () => page.keyboard.press("ControlOrMeta+s") },
+  ];
+  for (const { value, save } of edits) {
+    await title.fill(value);
+    await page.getByRole("button", { name: "Apply changes" }).click();
+    await filesRow.focus();
+    await expect(filesRow).toBeFocused();
+    await save();
+    await expect.poll(savedTitle).toBe(value);
+  }
+  await expect(page.getByRole("tab", { name: "Chrs/ada.tem", exact: true })).toHaveCount(0);
+});
+
+test("Files Enter opens a tree row but activates the focused rename or menu button", async ({ page }) => {
+  const characterPath = "Chrs/ada.tem";
+  await installFolderPicker(page, [
+    { path: "Main/example.gam", bytes: validMain },
+    { path: characterPath, bytes: validCharacter },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await waitForFolderPicker(page);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  await page.getByRole("treeitem", { name: "Chrs, folder, closed", exact: true }).press("ArrowRight");
+  const row = page.getByRole("treeitem", { name: /^ada\.tem, character editor/ });
+  const characterTab = page.getByRole("tab", { name: characterPath, exact: true });
+
+  await row.press("F2");
+  const rename = page.getByRole("group", { name: `Rename ${characterPath}` });
+  await rename.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+  await expect(rename).toHaveCount(0);
+  await expect(characterTab).toHaveCount(0);
+
+  await row.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete Selected File…" }).press("Enter");
+  const confirm = page.getByRole("dialog");
+  await expect(confirm).toContainText(`Delete ${characterPath}?`);
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(characterTab).toHaveCount(0);
+  await row.press("Enter");
+  await expect(characterTab).toBeVisible();
+});
+
 test("browser workbench opens, edits, saves, and reopens character and item sprite documents", async ({ page }) => {
   const characterPath = "Chrs/ada.tem";
   const itemPath = "Item/chest.itm";

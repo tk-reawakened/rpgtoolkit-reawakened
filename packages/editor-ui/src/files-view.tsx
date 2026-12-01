@@ -158,7 +158,8 @@ export function FilesView({ tree, onOpened, onImportBoard }: FilesViewProps) {
   };
 
   return (
-    <CommandScope commands={commands} as="section" class="tkr-files" aria-label="Files">
+    <CommandScope commands={commands} as="section" class="tkr-files" aria-label="Files"
+      onKeyDown={(event) => event.target instanceof Node && list.current?.contains(event.target) ? undefined : false}>
       {importMessage.length === 0 ? null : <p class="tkr-files-import-status" role="alert">{importMessage}</p>}
       {renaming === null ? null : (
         <div class="tkr-files-rename-row" role="group" aria-label={`Rename ${renaming}`}>

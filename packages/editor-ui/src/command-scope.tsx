@@ -98,7 +98,8 @@ export function dispatchCommandKeys(registry: CommandRegistry, event: KeyboardEv
 }
 
 type ScopeProps = Omit<JSX.IntrinsicElements["div"], "ref" | "onKeyDown"> & {
-  readonly onKeyDown?: (event: KeyboardEvent) => void;
+  /** Return false when this key belongs to a control outside the view's shortcut surface. */
+  readonly onKeyDown?: (event: KeyboardEvent) => void | false;
   readonly commands: CommandRegistry;
   /** The element the scope renders, so it can be the view's own root rather than an extra wrapper. */
   readonly as?: keyof JSX.IntrinsicElements;
@@ -115,8 +116,7 @@ export function CommandScope({ commands, as = "div", children, onKeyDown, ...res
     return () => { scopes.delete(target); };
   }, [commands]);
   const keyDown = (event: KeyboardEvent): void => {
-    onKeyDown?.(event);
-    dispatchCommandKeys(commands, event);
+    if (onKeyDown?.(event) !== false) dispatchCommandKeys(commands, event);
   };
   const parent = useContext(ScopeContext);
   const chain = useMemo(() => ({ registry: commands, parent }), [commands, parent]);

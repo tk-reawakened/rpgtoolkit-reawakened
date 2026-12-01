@@ -37,6 +37,7 @@ function nameOf(element: HTMLElement): string {
  */
 export function connectEditorCommands(scope: HTMLElement, registry: CommandRegistry): () => void {
   let active: HTMLElement | null = null;
+  let activeDocument: HTMLElement | null = null;
   let unregister = (): void => {};
   let previous: { element: HTMLElement; label: string; disabled: boolean; shortcut: string | null; commandId: string | null }[] = [];
   let sequence = 0;
@@ -53,9 +54,10 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
 
   const refresh = (): void => {
     if (disposed) return;
-    if (active === null || !scope.contains(active) || !available(active)) {
-      active = Array.from(scope.querySelectorAll<HTMLElement>(`.tkr-editor-slot ${SURFACE}`)).find(available) ?? null;
+    if (activeDocument === null || !scope.contains(activeDocument) || !available(activeDocument)) {
+      activeDocument = Array.from(scope.querySelectorAll<HTMLElement>(`.tkr-editor-slot ${SURFACE}`)).find(available) ?? null;
     }
+    if (active === null || !scope.contains(active) || !available(active)) active = activeDocument;
     const root = active;
     const title = root?.getAttribute("data-tkr-editor") ?? "Editor";
     const surface = root !== null && root.matches(SURFACE);
@@ -79,8 +81,13 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
     for (const local of registries) if (!watched.has(local)) watched.set(local, local.subscribe(refresh));
     const declaredSignature = declared.map(({ command }) =>
       `${command.id}\u0000${command.label}\u0000${command.disabled === true ? command.disabledReason ?? "" : "\u0001"}`).join("\u0002");
-    const next = root === null || !surface ? [] : Array.from(root.querySelectorAll<HTMLElement>(CONTROLS))
-      .filter((element) => element.closest(SURFACE) === root
+    const controls = surface ? Array.from(root.querySelectorAll<HTMLElement>(CONTROLS)) : [];
+    // Auxiliary scopes own their focused commands, not the document's Save action.
+    if (activeDocument !== null && activeDocument !== root) {
+      for (const control of activeDocument.querySelectorAll<HTMLElement>("[data-editor-save]")) controls.push(control);
+    }
+    const next = controls
+      .filter((element) => element.closest(SURFACE) === (element.hasAttribute("data-editor-save") ? activeDocument : root)
         && !element.hasAttribute(COMMAND_CONTROL_ATTRIBUTE)
         && element.closest('[role=grid], [role=listbox], [role=tree], [data-editor-commands="exclude"]') === null
         && (element.hasAttribute("data-editor-save") || available(element)))
@@ -107,6 +114,7 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
       const { element } = entry;
       if (!ids.has(element)) ids.set(element, ++sequence);
       const save = element.hasAttribute("data-editor-save");
+      const owner = save ? activeDocument : root;
       const field = element instanceof HTMLSelectElement || (element instanceof HTMLInputElement && element.type === "color");
       return {
         id: save ? "file.save" : entry.commandId ?? `editor.action.${ids.get(element)}`,
@@ -115,9 +123,10 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
         disabled: entry.disabled,
         ...(save ? { shortcut: "Ctrl+S" } : entry.shortcut === null ? {} : { shortcut: entry.shortcut }),
         run: () => {
-          // Commands captured before a focus/tab/state change can never act on a background document.
-          if (disposed || active !== root || root === null || !scope.contains(root) || !root.contains(element) || !(save ? available(root) : available(element)) || disabled(element)) return;
-          for (let parent = element.parentElement; parent !== null && parent !== root; parent = parent.parentElement) {
+          // A captured Save follows the document, while other adapted actions require their scope to retain focus.
+          if (disposed || (save ? activeDocument : active) !== owner || owner === null || !scope.contains(owner)
+              || !owner.contains(element) || !(save ? available(owner) : available(element)) || disabled(element)) return;
+          for (let parent = element.parentElement; parent !== null && parent !== owner; parent = parent.parentElement) {
             if (parent instanceof HTMLDetailsElement) parent.open = true;
           }
           if (!save) element.focus();
@@ -131,8 +140,21 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
   };
   const onFocus = (event: Event): void => {
     const root = event.target instanceof Element ? rootOf(event.target) : null;
-    if (root !== null) { active = root; refresh(); }
-    else if (event.target instanceof Element && event.target.closest('[role="tab"]')) { active = null; refresh(); }
+    if (root !== null) {
+      active = root;
+      const slot = root.closest(".tkr-editor-slot");
+      if (slot !== null && root.matches(SURFACE)) {
+        // A nested editor (for example, a script's test fixtures) may have commands but owns no tab Save.
+        activeDocument = root;
+        for (let parent = root.parentElement; parent !== null && parent !== slot; parent = parent.parentElement) {
+          if (parent.matches(SURFACE)) activeDocument = parent;
+        }
+      }
+      refresh();
+    } else if (event.target instanceof Element && event.target.closest('[role="tab"]')) {
+      active = null;
+      refresh();
+    }
   };
   scope.addEventListener("focusin", onFocus);
   scope.addEventListener("pointerdown", onFocus);
