@@ -131,7 +131,8 @@ for (const system of SYSTEMS) {
     await page.getByRole("button", { name: "Open project folder" }).click();
 
     // The board is made through the workbench's own dialog.
-    await page.getByRole("button", { name: "New board…" }).click();
+    await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New Board…" }).click();
     const dialog = page.getByRole("dialog", { name: "New board" });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel("Name", { exact: true }).fill("meadow");
@@ -331,7 +332,8 @@ test("focused editor palette, shared Save and keyboard result visibility", async
   await installFolder(page, [{ path: "Game/example.gam", bytes: validMain }, { path: "Tiles/village.tst", bytes: tileset }]);
   await page.goto(EDITOR_URL);
   await page.getByRole("button", { name: "Open project folder" }).click();
-  await page.getByRole("button", { name: "New board…" }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New Board…" }).click();
   const dialog = page.getByRole("dialog", { name: "New board" });
   await dialog.getByLabel("Name", { exact: true }).fill("commands");
   await dialog.getByLabel("Width in tiles").fill("8");
@@ -384,7 +386,8 @@ test("production browser board export downloads the current view and full board 
   const folder = await installFolder(page, [{ path: "Game/example.gam", bytes: validMain }, { path: "Tiles/village.tst", bytes: tileset }]);
   await page.goto(EDITOR_URL);
   await page.getByRole("button", { name: "Open project folder" }).click();
-  await page.getByRole("button", { name: "New board…" }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New Board…" }).click();
   const create = page.getByRole("dialog", { name: "New board" });
   await create.getByLabel("Name", { exact: true }).fill("export-proof");
   await create.getByLabel("Width in tiles").fill("8");

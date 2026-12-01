@@ -75,6 +75,10 @@ async function listFolder(page: Page, folder: string, path: string): Promise<rea
 }
 
 async function openFile(page: Page, path: string): Promise<void> {
+
+  // The file tree is in the navigator's Files view (story 11.30); showing it again changes nothing.
+
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const tab = page.getByRole("tab", { name: new RegExp(`^${path.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
   if (await tab.count()) {
     await tab.click();
@@ -159,17 +163,20 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await writeProjectFile(page, folder, "Tiles/village.tst", tileset);
   await writeProjectFile(page, folder, "Bitmap/hero.gif", gif);
   await writeProjectFile(page, folder, ITEM, item);
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByRole("button", { name: "Refresh Project Files", exact: true }).click();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   await page.getByRole("treeitem", { name: /^Tiles, folder/ }).dblclick();
   await expect(page.getByRole("treeitem", { name: /^village\.tst,/ })).toBeVisible();
 
   // Animation: a cancelled creation writes nothing; the accepted one builds frames from a sorted image.
-  await page.getByRole("button", { name: "New animation…", exact: true }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+      await page.getByRole("menuitem", { name: "New Animation…" }).click();
   const animationDialog = page.getByRole("dialog");
   await animationDialog.getByRole("textbox").fill(ANIMATION);
   await animationDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(await readProjectFile(page, folder, ANIMATION)).toBeNull();
-  await page.getByRole("button", { name: "New animation…", exact: true }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+      await page.getByRole("menuitem", { name: "New Animation…" }).click();
   await page.getByRole("dialog").getByRole("textbox").fill(ANIMATION);
   await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
   const animationEditor = page.getByRole("main", { name: "Animation editor" });
@@ -276,7 +283,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
 
   // Cancelling the new-board dialog writes no board.
   const boardsBefore = await listFolder(page, folder, "Boards");
-  await page.getByRole("button", { name: "New board…" }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New Board…" }).click();
   const newBoard = page.getByRole("dialog", { name: "New board" });
   await newBoard.getByLabel("Name", { exact: true }).fill("discarded");
   await newBoard.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -284,7 +292,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   expect(await listFolder(page, folder, "Boards")).toEqual(boardsBefore);
 
   // A width of 0 is refused in place: the inline problem is the one message shown, and nothing is written.
-  await page.getByRole("button", { name: "New board…" }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New Board…" }).click();
   const zeroWidth = page.getByRole("dialog", { name: "New board" });
   await zeroWidth.getByLabel("Name", { exact: true }).fill("zero");
   await zeroWidth.getByLabel("Width in tiles").fill("0");
@@ -296,7 +305,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   expect(await listFolder(page, folder, "Boards")).toEqual(boardsBefore);
 
   // A second board is made, imported once as a native scene, and edited natively; its first save replaces the board.
-  await page.getByRole("button", { name: "New board…" }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New Board…" }).click();
   const boardDialog = page.getByRole("dialog", { name: "New board" });
   await boardDialog.getByLabel("Name", { exact: true }).fill("field");
   await boardDialog.getByLabel("Width in tiles").fill("8");
@@ -371,7 +381,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(page.getByRole("region", { name: "character sprite graphics" }).getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
 
   // Export review: closing the reviewed panel releases nothing; accepting yields the archive and its descriptor.
-  await page.getByRole("button", { name: "Package game…", exact: true }).click();
+  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("menuitem", { name: "Package Game…" }).click();
   const packagePanel = page.getByRole("group", { name: "Package game" });
   await packagePanel.getByLabel("Release version").fill("1.0.0");
   await packagePanel.getByRole("button", { name: "Prepare package", exact: true }).click();
@@ -380,7 +391,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(packagePanel).toHaveCount(0);
   expect(downloads, "closing the review released no archive").toBe(0);
 
-  await page.getByRole("button", { name: "Package game…", exact: true }).click();
+  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("menuitem", { name: "Package Game…" }).click();
   const acceptedPanel = page.getByRole("group", { name: "Package game" });
   await acceptedPanel.getByLabel("Release version").fill("1.0.0");
   await acceptedPanel.getByRole("button", { name: "Prepare package", exact: true }).click();

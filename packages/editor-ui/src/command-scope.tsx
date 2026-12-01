@@ -7,9 +7,8 @@ import {
   type WorkbenchCommand,
 } from "@tk-reawakened/editor-model";
 import { createContext, h, type ComponentChildren, type JSX } from "preact";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { IconAction, isIconName } from "./icon-action.tsx";
-import { useDocumentSnapshot } from "./use-document.ts";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { IconAction, IconGlyph, isIconName } from "./icon-action.tsx";
 
 /**
  * The editor command toolkit (ADR 0038 as amended 2026-12-01; story 11.31, #3746).
@@ -36,7 +35,17 @@ export function commandScopeRegistry(element: Element): CommandRegistry | undefi
   return scopes.get(element);
 }
 
-const ScopeContext = createContext<CommandRegistry | null>(null);
+/** The commands a control can reach: its nearest scope or provider first, then the ones around it. */
+interface ScopeChain { readonly registry: CommandRegistry; readonly parent: ScopeChain | null }
+const ScopeContext = createContext<ScopeChain | null>(null);
+
+function findCommand(chain: ScopeChain | null, id: string): { readonly registry: CommandRegistry; readonly command: WorkbenchCommand } | null {
+  for (let link = chain; link !== null; link = link.parent) {
+    const command = link.registry.getCommands().find((candidate) => candidate.id === id);
+    if (command !== undefined) return { registry: link.registry, command };
+  }
+  return null;
+}
 
 function signatureOf(commands: readonly WorkbenchCommand[]): string {
   return commands.map((command) => `${command.id}\u0000${command.label}\u0000${command.disabled === true ? command.disabledReason ?? "" : "\u0001"}`).join("\u0002");
@@ -109,18 +118,47 @@ export function CommandScope({ commands, as = "div", children, onKeyDown, ...res
     onKeyDown?.(event);
     dispatchCommandKeys(commands, event);
   };
-  return <ScopeContext.Provider value={commands}>
+  const parent = useContext(ScopeContext);
+  const chain = useMemo(() => ({ registry: commands, parent }), [commands, parent]);
+  return <ScopeContext.Provider value={chain}>
     {h(as, { ...rest, ref: element, [COMMAND_SCOPE_ATTRIBUTE]: "", onKeyDown: keyDown } as Record<string, unknown>, children)}
   </ScopeContext.Provider>;
 }
 
+/**
+ * Commands for the controls inside, with no element, focus scope or keys of their own: for commands that are available
+ * everywhere in the workbench, such as the project menu's. The workbench lists them in its palette separately.
+ */
+export function CommandProvider({ commands, children }: { readonly commands: CommandRegistry; readonly children?: ComponentChildren }) {
+  const parent = useContext(ScopeContext);
+  const chain = useMemo(() => ({ registry: commands, parent }), [commands, parent]);
+  return <ScopeContext.Provider value={chain}>{children}</ScopeContext.Provider>;
+}
+
+/** Re-render when any registry in the chain publishes. */
+function useChainSnapshot(chain: ScopeChain | null): void {
+  const [, setVersion] = useState(0);
+  useLayoutEffect(() => {
+    const stops: (() => void)[] = [];
+    for (let link = chain; link !== null; link = link.parent) stops.push(link.registry.subscribe(() => setVersion((version) => version + 1)));
+    return () => { for (const stop of stops) stop(); };
+  }, [chain]);
+}
+
+/** Whether a control here could reach a command: for a view that shows a control only where its command exists. */
+export function useCommandAvailable(id: string): boolean {
+  const chain = useContext(ScopeContext);
+  useChainSnapshot(chain);
+  return findCommand(chain, id) !== null;
+}
+
 function useScopeCommand(id: string): { readonly registry: CommandRegistry; readonly command: WorkbenchCommand } {
-  const registry = useContext(ScopeContext);
-  if (registry === null) throw new Error(`Command control "${id}" is not inside a CommandScope.`);
-  useDocumentSnapshot(registry);
-  const command = registry.getCommands().find((candidate) => candidate.id === id);
-  if (command === undefined) throw new Error(`Command "${id}" is not defined in this scope.`);
-  return { registry, command };
+  const chain = useContext(ScopeContext);
+  if (chain === null) throw new Error(`Command control "${id}" is not inside a CommandScope.`);
+  useChainSnapshot(chain);
+  const found = findCommand(chain, id);
+  if (found === null) throw new Error(`Command "${id}" is not defined in this scope.`);
+  return found;
 }
 
 function tooltipOf(command: WorkbenchCommand): string | undefined {
@@ -186,6 +224,47 @@ export function CommandMenu({ commands: ids, label, onClose, context = false }: 
   return <div ref={menu} role="menu" aria-label={label} class={context ? "tkr-command-menu tkr-command-context-menu" : "tkr-command-menu"} onKeyDown={onKeyDown}>
     {ids.map((id) => <CommandMenuItem key={id} command={id} onRan={onClose} />)}
   </div>;
+}
+
+/**
+ * A button that opens a dropdown menu of commands, such as a New menu or a project menu. Opening the menu is not itself
+ * an action; each item is a command. Escape, running an item or a click elsewhere closes it and hands focus back.
+ */
+export function CommandMenuButton({ commands: ids, label, children, class: className, icon }: {
+  readonly commands: readonly string[];
+  /** The menu's name, and the button's accessible name when it shows an icon. */
+  readonly label: string;
+  /** Visible button content; defaults to the label. */
+  readonly children?: ComponentChildren;
+  readonly class?: string;
+  /** Show this icon from the editor icon set instead of text. */
+  readonly icon?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (event: MouseEvent): void => {
+      if (event.target instanceof Node && wrap.current !== null && !wrap.current.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", outside);
+    return () => document.removeEventListener("mousedown", outside);
+  }, [open]);
+  const close = (): void => {
+    setOpen(false);
+    queueMicrotask(() => button.current?.focus());
+  };
+  const iconName = icon !== undefined && isIconName(icon) ? icon : null;
+  return <span ref={wrap} class={className === undefined ? "tkr-command-menu-button" : `tkr-command-menu-button ${className}`}>
+    <button ref={button} type="button" aria-haspopup="menu" aria-expanded={open} aria-label={label}
+      title={iconName === null ? undefined : label}
+      onClick={() => setOpen((current) => !current)}
+      onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); setOpen(true); } }}>
+      {iconName === null ? children ?? label : <IconGlyph icon={iconName} />}
+    </button>
+    {open ? <CommandMenu commands={ids} label={label} onClose={close} context /> : null}
+  </span>;
 }
 
 /**

@@ -1,9 +1,11 @@
-import type { AnyDocument, CommandRegistry, DocumentWorkspace, Launcher, LayoutModel, PackageArtifact, ProjectLayout, ProjectTree, Tabs, TreeOpenResult, TreeRow, WorkbenchCommand } from "@tk-reawakened/editor-model";
+import { PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type Tabs, type TreeOpenResult, type TreeRow, type WorkbenchCommand } from "@tk-reawakened/editor-model";
 import type { FileSystemService, RunHandle } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ViewHandle } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
-import { FilesView, type PackageActionOutcome } from "./files-view.tsx";
+import { CommandButton, CommandMenuButton, CommandProvider, useEditorCommands } from "./command-scope.tsx";
+import { FilesView } from "./files-view.tsx";
+import { PackageGameView, type PackageActionOutcome } from "./package-game-view.tsx";
 import { GameView } from "./game-view.tsx";
 import { TabStrip } from "./tab-strip.tsx";
 import { RunControl, type RunSetupMemory } from "./run-control.tsx";
@@ -32,6 +34,8 @@ export interface ShellProps {
   /** Resolve the active document's main game file for run controls. */
   readonly mainForPath?: (path: string | null) => string | null;
   readonly fs: Pick<FileSystemService, "list" | "read">;
+  /** The open project's name, shown on the header's project menu (story 11.30). */
+  readonly projectName?: string;
   /** Optional document workspace for Undo/Redo/SaveAll/Revert commands in the application menu and command palette. */
   readonly workspace?: DocumentWorkspace;
   /** Optional shared command registry for the application menu and command palette (#2703). */
@@ -90,8 +94,43 @@ function EditorSlot({ onElement }: { readonly onElement: (element: HTMLElement |
   return <div ref={element} class="tkr-editor-slot" />;
 }
 
-/** The browser and desktop shell (T-01, T-02, T-03): the workbench with the Files and Game panels, and the document tabs. */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, fs, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onNewBoard, onNewAnimation, onRecovery, onNewProgram, onNewFont, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
+/**
+ * Package Game as a modal dialog. It stays mounted after its first opening, so closing and reopening keeps what was typed
+ * (the release version); each opening lists the main files again. Escape or Close closes it, and focus returns where it
+ * was.
+ */
+function PackageDialog(props: { readonly open: boolean; readonly opened: number; readonly fs: Pick<FileSystemService, "list">; readonly onPackage: ShellProps["onPackage"]; readonly onDownload: ShellProps["onDownload"]; readonly onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const invoker = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    if (element === null) return;
+    if (props.open && !element.open) {
+      invoker.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (typeof element.showModal === "function") element.showModal();
+      else element.setAttribute("open", "");
+    } else if (!props.open && element.open) {
+      if (typeof element.close === "function") element.close();
+      else element.removeAttribute("open");
+      if (invoker.current !== null && invoker.current.isConnected) invoker.current.focus();
+    }
+  }, [props.open]);
+  return <dialog ref={dialog} class="tkr-package-dialog" aria-label="Package game" onCancel={(event) => { event.preventDefault(); props.onClose(); }}>
+    <PackageGameView opened={props.opened} fs={props.fs} onPackage={props.onPackage} onDownload={props.onDownload} onClose={props.onClose} />
+  </dialog>;
+}
+
+/** The New menu's commands, in the navigator header (story 11.30). */
+const NEW_MENU = ["file.new.board", "file.new.animation", "file.new.program", "file.new.font"] as const;
+/** The header project menu's commands (story 11.30). */
+const PROJECT_MENU = ["project.packageGame", "project.recovery"] as const;
+
+/**
+ * The browser and desktop shell (T-01, T-02, T-03; story 11.30): a header with the project menu, palette and Run; one
+ * navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so the
+ * New menu, the project menu and the palette all run the same commands.
+ */
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, fs, projectName, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onNewBoard, onNewAnimation, onRecovery, onNewProgram, onNewFont, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const active = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
@@ -103,23 +142,46 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const runMain = activeMain ?? main ?? null;
   const [returnMessage, setReturnMessage] = useState<string | null>(null);
   const historyPanel = (workspace as ShellWorkspace | undefined)?.historyPanel;
+  const [packageOpen, setPackageOpen] = useState(false);
+  // Counts openings: the dialog mounts on the first and lists the main files again on each.
+  const [packageOpenings, setPackageOpenings] = useState(0);
+  const projectCommands = useEditorCommands<ProjectCommandContext>(PROJECT_COMMANDS, {
+    layout,
+    ...(onNewBoard === undefined ? {} : { newBoard: onNewBoard }),
+    ...(onNewAnimation === undefined ? {} : { newAnimation: onNewAnimation }),
+    ...(onNewProgram === undefined ? {} : { newProgram: onNewProgram }),
+    ...(onNewFont === undefined ? {} : { newFont: onNewFont }),
+    ...(onRecovery === undefined ? {} : { recovery: onRecovery }),
+    packageGame: () => { setPackageOpen(true); setPackageOpenings((count) => count + 1); },
+    refreshFiles: () => { void tree.refresh(); },
+    collapseFolders: () => tree.collapseAll(),
+  });
+  const paletteSources = contextCommands === undefined ? [projectCommands] : [projectCommands, contextCommands];
   return (
+    <CommandProvider commands={projectCommands}>
     <Workbench
       layout={layout}
       tabs={<TabStrip tabs={tabs} />}
+      groupActions={{
+        navigator: <>
+          <CommandMenuButton commands={NEW_MENU} label="New" icon="plus" class="tkr-navigator-new" />
+          <CommandButton command="navigator.refresh" display="icon" />
+          <CommandButton command="navigator.collapseFolders" display="icon" />
+        </>,
+      }}
       headerBar={
         <>
+        <CommandMenuButton commands={PROJECT_MENU} label={`${projectName ?? "Project"} project menu`} class="tkr-project-menu">{projectName ?? "Project"}</CommandMenuButton>
         <WorkbenchCommandBar
           layout={layout}
           tabs={tabs}
           {...(workspace === undefined ? {} : { workspace })}
           {...(commands === undefined ? {} : { commands })}
           {...(extraCommands === undefined ? {} : { extraCommands })}
-          {...(contextCommands === undefined ? {} : { contextCommands })}
+          contextCommands={paletteSources}
           fs={fs}
           projectLayout={projectLayout}
           onOpenPath={onOpenPath}
-          {...(onNewBoard === undefined ? {} : { onNewBoard })}
           {...(onOpenPreferences === undefined ? {} : { onOpenPreferences })}
           version={[version, tabsSnapshot.tabs.length]}
         />
@@ -140,7 +202,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
         </>
       }
       panels={{
-        files: <FilesView tree={tree} fs={fs} onOpened={onOpened} onPackage={onPackage} onDownload={onDownload} {...(onImportBoard === undefined ? {} : { onImportBoard })} {...(onNewBoard === undefined ? {} : { onNewBoard })} {...(onNewAnimation === undefined ? {} : { onNewAnimation })} {...(onRecovery === undefined ? {} : { onRecovery })} {...(onNewProgram === undefined ? {} : { onNewProgram })} {...(onNewFont === undefined ? {} : { onNewFont })} />,
+        files: <FilesView tree={tree} onOpened={onOpened} {...(onImportBoard === undefined ? {} : { onImportBoard })} />,
         game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} />,
         ...(activeBrowser === undefined ? {} : { tileset: activeDocHasEmbeddedBrowser ? null : <TilesetBrowser context={activeBrowser} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
@@ -148,7 +210,9 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       }}
     >
       {returnMessage === null ? null : <p class="tkr-visit-message" role="status">{returnMessage}</p>}
+      {packageOpenings === 0 ? null : <PackageDialog open={packageOpen} opened={packageOpenings} fs={fs} onPackage={onPackage} onDownload={onDownload} onClose={() => setPackageOpen(false)} />}
       <EditorSlot onElement={onEditorElement} />
     </Workbench>
+    </CommandProvider>
   );
 }

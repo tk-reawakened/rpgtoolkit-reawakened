@@ -34,13 +34,15 @@ export interface CommandPaletteProps {
   readonly onOpenPreferences?: () => void;
   readonly onOpenProject?: () => void;
   readonly extraCommands?: readonly WorkbenchCommand[];
-  readonly contextCommands?: CommandRegistry;
+  /** Registries whose commands are always listed, such as the shell's project commands and the host's help commands. */
+  readonly contextCommands?: CommandRegistry | readonly CommandRegistry[];
   readonly version?: unknown;
 }
 
 let palettesMade = 0;
 
 const EMPTY_COMMANDS: readonly WorkbenchCommand[] = [];
+const EMPTY_SOURCES: readonly CommandRegistry[] = [];
 
 function triggerHostButton(selector: string): boolean {
   if (typeof document === "undefined") return false;
@@ -300,20 +302,26 @@ export function WorkbenchCommandBar({
   const registry = externalRegistry ?? defaultRegistry;
   useDocumentSnapshot(registry);
   useLayoutEffect(bindKeyboard, [paletteOpen, menuOpen, registry]);
+  const contextSources: readonly CommandRegistry[] = contextCommands === undefined ? EMPTY_SOURCES
+    : "getCommands" in contextCommands ? [contextCommands as CommandRegistry] : contextCommands as readonly CommandRegistry[];
+  const contextKey = contextSources.length;
   useLayoutEffect(() => {
-    if (contextCommands === undefined) return;
-    let unregister = (): void => {};
-    const update = (): void => {
-      unregister();
-      unregister = registry.registerMany(contextCommands.getCommands().map((command) => ({
-        ...command,
-        run: () => { contextCommands.execute(command.id); },
-      })));
-    };
-    const unsubscribe = contextCommands.subscribe(update);
-    update();
-    return () => { unsubscribe(); unregister(); };
-  }, [registry, contextCommands]);
+    const stops = contextSources.map((source) => {
+      let unregister = (): void => {};
+      const update = (): void => {
+        unregister();
+        unregister = registry.registerMany(source.getCommands().map((command) => ({
+          ...command,
+          run: () => { source.execute(command.id); },
+        })));
+      };
+      const unsubscribe = source.subscribe(update);
+      update();
+      return () => { unsubscribe(); unregister(); };
+    });
+    return () => { for (const stop of stops) stop(); };
+    // The sources are compared one by one, so a new array holding the same registries does not register them again.
+  }, [registry, contextKey, ...contextSources]);
   useEffect(() => {
     const workbench = menuWrapRef.current?.closest<HTMLElement>(".tkr-workbench");
     const scope = workbench?.closest<HTMLElement>(".tkr-web-shell") ?? workbench;
@@ -355,6 +363,10 @@ export function WorkbenchCommandBar({
       <IconAction icon="save" label="Save active editor" shortcut="Control+S" class="tkr-workbench-save"
         disabled={registry.getCommands().find((command) => command.id === "file.save")?.disabled !== false}
         onClick={() => registry.execute("file.save")} />
+      {/* Save All runs the registry's command, like the palette and the File menu (story 11.30). */}
+      <button type="button" class="tkr-workbench-save-all" title="Save every open document"
+        disabled={registry.getCommands().find((command) => command.id === "file.saveAll")?.disabled === true}
+        onClick={() => registry.execute("file.saveAll")}>Save All</button>
       <div ref={menuWrapRef} class="tkr-app-menu-wrap">
         <button
           ref={menuButtonRef}

@@ -46,6 +46,7 @@ async function read(page: Page, path: string): Promise<Uint8Array | null> {
   return bytes === null ? null : new Uint8Array(bytes);
 }
 async function openAnimation(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const folder = page.getByRole("treeitem", { name: /^Misc, folder/ });
   if (await folder.getAttribute("aria-expanded") !== "true") await folder.dblclick();
   await page.getByRole("treeitem", { name: /^host-proof\.anm,/ }).dblclick();
@@ -62,12 +63,14 @@ test("animation creation and multi-frame recovery survive both native storage re
   await runAnimationAuthoringProof({
     save: async () => { await page.getByRole("button", { name: "Save active editor", exact: true }).click(); },
     create: async () => {
-      await page.getByRole("button", { name: "New animation…", exact: true }).click();
+      await page.getByRole("button", { name: "New", exact: true }).click();
+      await page.getByRole("menuitem", { name: "New Animation…" }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("textbox").fill(ANIMATION_PROOF_PATH);
       await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
       expect(await read(page, ANIMATION_PROOF_PATH)).toBeNull();
-      await page.getByRole("button", { name: "New animation…", exact: true }).click();
+      await page.getByRole("button", { name: "New", exact: true }).click();
+      await page.getByRole("menuitem", { name: "New Animation…" }).click();
       await page.getByRole("dialog").getByRole("textbox").fill(ANIMATION_PROOF_PATH);
       await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
       await expect(editor()).toBeVisible(); return editor();
@@ -85,7 +88,8 @@ test("animation creation and multi-frame recovery survive both native storage re
       await expect(page.getByLabel("Game title")).toBeVisible();
     },
     restore: async (reason) => {
-      await page.getByRole("button", { name: "Project recovery…", exact: true }).click();
+      await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("menuitem", { name: "Project Recovery…" }).click();
       const dialog = page.getByRole("dialog");
       const group = dialog.getByRole("article").filter({ hasText: "Bitmap/proof-first.tbm" }).filter({ has: page.getByRole("heading", { name: new RegExp(`^${reason} —`) }) }).last();
       await group.getByRole("button", { name: "Restore group", exact: true }).click();

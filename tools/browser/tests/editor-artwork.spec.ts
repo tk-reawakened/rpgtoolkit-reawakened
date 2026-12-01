@@ -122,6 +122,10 @@ async function beginStroke(page: Page, canvas: Locator, x: number, y: number, en
 }
 
 async function openFile(page: Page, path: string): Promise<void> {
+
+  // The file tree is in the navigator's Files view (story 11.30); showing it again changes nothing.
+
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const parts = path.split("/");
   for (const folder of parts.slice(0, -1)) {
     const row = page.getByRole("treeitem", { name: new RegExp(`^${folder}, folder, (?:closed|open)$`) });
@@ -608,7 +612,8 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   const damagedPath = [...fixture.payloads.keys()][0]!;
   await writeProjectFile(page, folder, damagedPath, [1, 2, 3]);
   await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
-  await page.getByRole("button", { name: "Project recovery…", exact: true }).click();
+  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("menuitem", { name: "Project Recovery…" }).click();
   const recovery = page.getByRole("dialog");
   const groupArticle = recovery.getByRole("article", { name: `Recovery ${priorToSaveAll.id}` });
   await groupArticle.getByRole("button", { name: "Restore group", exact: true }).click();

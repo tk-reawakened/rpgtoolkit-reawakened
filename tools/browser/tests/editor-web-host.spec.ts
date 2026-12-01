@@ -51,7 +51,7 @@ test("browser host mounts the shared settings view and keeps CSP quiet while edi
   await page.locator("#open-session").setInputFiles("docs/spec/examples/game/Main/example.gam");
   const title = page.getByLabel("Game title");
   await expect(title).toBeVisible();
-  await expect(page.getByText(/session copy; changes stay in memory/)).toBeVisible();
+  await expect(page.getByText(/as a session copy; changes stay in memory/)).toBeVisible();
   const nextTitle = `Browser host proof ${Date.now()}`;
   await title.fill(nextTitle);
   await page.getByRole("button", { name: "Apply changes" }).click();
@@ -73,6 +73,7 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
 
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   await page.getByRole("treeitem", { name: "Chrs, folder, closed", exact: true }).press("ArrowRight");
   const character = page.getByRole("treeitem", { name: /ada\.tem, character editor/ });
   await character.dblclick();
@@ -156,6 +157,7 @@ outputBinding: {target: Tiles/roles.tst, detail: 1, slots: [{slot: 1, tile: Tile
   await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   await page.getByRole("treeitem", { name: "Boards, folder, closed", exact: true }).press("ArrowRight");
   await page.getByRole("treeitem", { name: /roles-proof\.tkrscn/ }).dblclick();
   const retry = page.getByRole("button", { name: "Retry loading terrain assets", exact: true });
@@ -270,17 +272,20 @@ test("browser workbench opens registered assets and packages a project through t
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
 
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const boards = page.getByRole("treeitem", { name: "Boards, folder, closed", exact: true });
   await boards.press("ArrowRight");
   const board = page.getByRole("treeitem", { name: "village.brd, board editor", exact: true });
   await board.dblclick();
   await expect(page.getByRole("tab", { name: "Boards/village.brd", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Package game…", exact: true }).click();
+  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("menuitem", { name: "Package Game…" }).click();
   const packagePanel = page.getByRole("group", { name: "Package game" });
   await page.getByLabel("Release version").fill("1.0.0");
   await packagePanel.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("button", { name: "Package game…", exact: true }).click();
+  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("menuitem", { name: "Package Game…" }).click();
   await expect(page.getByLabel("Release version")).toHaveValue("1.0.0");
   await page.getByRole("button", { name: "Prepare package", exact: true }).click();
   const packageStatus = page.locator(".tkr-files-package-status");
@@ -377,6 +382,7 @@ test("browser Save As replaces its sole source tab, then reopening the source re
   await expect(page.getByRole("tab", { name: "Main/example.gam", exact: true })).toHaveCount(0);
   await expect(title).toHaveValue("Saved as a copy");
 
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const main = page.getByRole("treeitem", { name: "Main, folder, closed", exact: true });
   await main.press("ArrowRight");
   await page.getByRole("treeitem").filter({ hasText: "example.gam" }).dblclick();
@@ -441,7 +447,7 @@ test("opening another session replaces only the old view and a failed open prese
   const confirmation = page.getByRole("dialog");
   await expect(confirmation).toContainText("Save the changes to example.gam before closing it?");
   await confirmation.getByRole("button", { name: "Don't save", exact: true }).click();
-  await expect(page.locator("#host-status")).toContainText("main_minor4.gam (session copy; changes stay in memory)");
+  await expect(page.locator("#host-status")).toContainText("main_minor4.gam as a session copy; changes stay in memory");
   await expect(page.getByRole("tab", { name: "example.gam", exact: true })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "main_minor4.gam", exact: true })).toBeVisible();
   await expect(title).toHaveCount(1);
@@ -920,7 +926,8 @@ test("browser workbench creates a new project in the chosen folder, copies only 
     expect(createHash("sha256").update(contents).digest("hex")).toBe(actualHash);
     expect([...contents]).toEqual([...bytes]);
   }
-  await page.getByRole("button", { name: "New board…" }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New Board…" }).click();
   const newBoard = page.getByRole("dialog", { name: "New board" });
   await newBoard.getByLabel("Name", { exact: true }).fill("Meadow");
   await newBoard.getByLabel("Layers", { exact: true }).fill("2");
@@ -978,6 +985,7 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   const authored = await readFiles();
   expect(authored.board.length).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Close Boards/Meadow.brd" }).click();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const boardsFolder = page.getByRole("treeitem", { name: /^Boards,/ });
   if (await boardsFolder.getAttribute("aria-expanded") === "false") await boardsFolder.press("ArrowRight");
   await page.getByRole("treeitem", { name: /^Meadow\.brd,/ }).press("Enter");
@@ -1041,6 +1049,7 @@ test("browser board upgrade rechecks changed game ownership and refuses a siblin
   await expect(page.getByLabel("Game title")).toBeVisible();
 
   for (const name of ["Game", "A", "Boards", "Region"]) {
+    await page.getByRole("button", { name: "Files", exact: true }).click();
     const folder = page.getByRole("treeitem", { name: `${name}, folder, closed`, exact: true });
     await folder.press("ArrowRight");
   }
@@ -1114,6 +1123,7 @@ test("browser board upgrade rechecks changed game ownership and refuses a siblin
   await page.getByRole("button", { name: "Open selected game" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
   for (const name of ["Game", "A", "Boards", "Region"]) {
+    await page.getByRole("button", { name: "Files", exact: true }).click();
     await page.getByRole("treeitem", { name: `${name}, folder, closed`, exact: true }).press("ArrowRight");
   }
   await page.getByRole("treeitem", { name: "Old.brd, board editor", exact: true }).dblclick();
@@ -1136,6 +1146,7 @@ test("browser board upgrade preserves loose Boards ownership while a declared ga
   await waitForFolderPicker(page);
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   await page.getByRole("treeitem", { name: "Boards, folder, closed", exact: true }).press("ArrowRight");
   await page.getByRole("treeitem", { name: "Old.brd, board editor", exact: true }).dblclick();
   await expect(page.getByRole("tab", { name: source, exact: true })).toBeVisible();
@@ -1190,6 +1201,7 @@ test("browser board upgrade uses live Main inventory after the originally select
   await page.getByRole("button", { name: "Open selected game" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
   for (const name of ["Game", "A", "Boards", "Initial"]) {
+    await page.getByRole("button", { name: "Files", exact: true }).click();
     await page.getByRole("treeitem", { name: `${name}, folder, closed`, exact: true }).press("ArrowRight");
   }
   await page.getByRole("treeitem", { name: "Before.brd, board editor", exact: true }).dblclick();
@@ -1420,6 +1432,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
   for (const name of ["Game", "Example", "Boards"]) {
+    await page.getByRole("button", { name: "Files", exact: true }).click();
     await page.getByRole("treeitem", { name: `${name}, folder, closed`, exact: true }).press("ArrowRight");
   }
 

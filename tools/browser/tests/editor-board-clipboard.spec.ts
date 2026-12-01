@@ -69,7 +69,8 @@ async function newBoard(page: Page): Promise<string> {
   const folder = await installFolder(page);
   await page.goto(EDITOR_URL);
   await page.getByRole("button", { name: "Open project folder" }).click();
-  await page.getByRole("button", { name: "New board…" }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New Board…" }).click();
   const dialog = page.getByRole("dialog", { name: "New board" });
   await dialog.getByLabel("Name", { exact: true }).fill("clip");
   await dialog.getByLabel("Layout").selectOption("2d");

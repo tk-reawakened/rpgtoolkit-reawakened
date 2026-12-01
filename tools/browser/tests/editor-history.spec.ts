@@ -85,6 +85,7 @@ test("history is kept in the project, previews a saved version read-only, restor
 
   await page.goto("/tools/browser/editor-web/index.html");
   await page.getByRole("button", { name: "Open project folder" }).click();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const mainFolder = page.getByRole("treeitem", { name: /^Main,/ });
   await mainFolder.dblclick();
   const gameFile = page.getByRole("treeitem", { name: /^one\.gam/ });
