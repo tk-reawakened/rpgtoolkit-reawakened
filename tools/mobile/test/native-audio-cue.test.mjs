@@ -123,7 +123,7 @@ test("correlates complete generated worklet frames to the exact native capture w
     frames: 128,
     channels: 2,
   }));
-  const summary = summarizeWorkletQuantumOutput(quanta, "ctx-a:node-1", capture);
+  const summary = summarizeWorkletQuantumOutput(quanta, "ctx-a:node-1", capture, 0);
   equal(summary.valid, true);
   equal(summary.windowGeneration, 7);
   equal(summary.quantumCount, 375);
@@ -132,13 +132,15 @@ test("correlates complete generated worklet frames to the exact native capture w
   equal(summary.frameCoverage, 1);
   equal(summary.peak, 0.25);
   equal(summary.nonzeroQuanta, 1);
-  equal(summarizeWorkletQuantumOutput([], "ctx-a:node-1", capture).valid, false);
+  equal(summarizeWorkletQuantumOutput([], "ctx-a:node-1", capture, 0).valid, false);
+  equal(summarizeWorkletQuantumOutput(quanta, "ctx-a:node-1", capture).reason,
+    "worklet quantum overwrite count is missing or malformed");
   equal(summarizeWorkletQuantumOutput(quanta, "ctx-a:node-1", capture, 1).reason, "worklet quantum ring overflowed");
   equal(summarizeWorkletQuantumOutput(quanta.map((quantum) => ({ ...quantum, captureGeneration: 8 })),
-    "ctx-a:node-1", capture).valid, false);
+    "ctx-a:node-1", capture, 0).valid, false);
   equal(summarizeWorkletQuantumOutput(quanta.map((quantum) => ({ ...quantum, nodeIdentity: "ctx-b:node-1" })),
-    "ctx-a:node-1", capture).reason, "capture generation appeared on a different worklet/context");
-  equal(summarizeWorkletQuantumOutput(quanta.slice(0, 100), "ctx-a:node-1", capture).reason,
+    "ctx-a:node-1", capture, 0).reason, "capture generation appeared on a different worklet/context");
+  equal(summarizeWorkletQuantumOutput(quanta.slice(0, 100), "ctx-a:node-1", capture, 0).reason,
     "selected-worklet frame coverage does not match native capture duration");
 });
 test("accepts only worklet output bound to the selected native generation and cue processor", () => {
