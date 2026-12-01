@@ -91,6 +91,8 @@ test("T-36 transform and scroll actions are stable shared commands", () => {
   const rotate = TILESET_ART_COMMANDS.definitions.find(({ id }) => id === "tilesetArt.rotateClockwise");
   const scrollEast = TILESET_ART_COMMANDS.definitions.find(({ id }) => id === "tilesetArt.scrollEast");
   if (clear === undefined || rotate === undefined || scrollEast === undefined) throw new Error("Tile action command is missing");
+  const canScroll = scrollEast.enabled;
+  if (canScroll === undefined) throw new Error("Scroll action has no enabled guard");
   const context = {
     enabled: true,
     transformEnabled: true,
@@ -101,8 +103,8 @@ test("T-36 transform and scroll actions are stable shared commands", () => {
     transform: (operation: string) => { transform = operation; },
     scroll: () => undefined,
   };
-  equal(scrollEast.enabled({ ...context, scrollEnabled: false }), "Enter a whole wrap-scroll amount between 1 and the tile width");
-  equal(scrollEast.enabled({ ...context, transformEnabled: false }), "The tileset cannot be edited now");
+  equal(canScroll({ ...context, scrollEnabled: false }), "Enter a whole wrap-scroll amount between 1 and the tile width");
+  equal(canScroll({ ...context, transformEnabled: false }), "The tileset cannot be edited now");
   clear.run(context);
   rotate.run(context);
   equal(clears, 1);
