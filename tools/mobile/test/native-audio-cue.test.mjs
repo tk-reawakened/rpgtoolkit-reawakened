@@ -134,6 +134,9 @@ test("maps complete worklet frame intervals into the exact native window and rej
   equal(summary.expectedFrames, 48_000);
   equal(summary.frameCoverage, 45_952 / 48_000);
   equal(summary.partialBoundaryQuantumCount, 2);
+  equal(Math.abs(summary.frameClockDriftRatio - 1) < 0.01, true);
+  equal(summary.frameSequenceGapCount, 0);
+  equal(summary.frameClockDiscontinuityCount, 0);
   equal(summary.peak, 0.25);
   equal(summary.nonzeroQuanta, 1);
   equal(summarizeWorkletQuantumOutput([], "ctx-a:node-1", capture, 0).valid, false);
@@ -148,10 +151,11 @@ test("maps complete worklet frame intervals into the exact native window and rej
     "selected-worklet frame coverage does not match native capture duration");
   const unknownClock = quanta.map(({ currentFrame, ...quantum }) => quantum);
   equal(summarizeWorkletQuantumOutput(unknownClock, "ctx-a:node-1", capture, 0).reason,
-    "selected worklet audio clock is unknown or inconsistent");
+    "selected worklet frame clock data is missing or malformed");
   const clockJump = quanta.map((quantum, index) => index === 100 ? { ...quantum, clockEpochMs: quantum.clockEpochMs + 100 } : quantum);
-  equal(summarizeWorkletQuantumOutput(clockJump, "ctx-a:node-1", capture, 0).reason,
-    "selected worklet audio clock is unknown or inconsistent");
+  const clockJumpSummary = summarizeWorkletQuantumOutput(clockJump, "ctx-a:node-1", capture, 0);
+  equal(clockJumpSummary.reason, "selected worklet clock has discontinuities");
+  equal(clockJumpSummary.frameClockDiscontinuityCount > 0, true);
 });
 test("maps 44.1 kHz worklet frames using the worklet rate rather than native recorder rate", () => {
   const capture = { windowGeneration: 9, startedAtEpochMs: 1_000, durationMs: 1_000, sampleRate: 48_000, frames: 48_000 };

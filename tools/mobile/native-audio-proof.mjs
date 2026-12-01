@@ -1075,16 +1075,24 @@ export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, ove
   const wallClockDurationMs = clockKnown
     ? tagged.at(-1).clockEpochMs - tagged[0].clockEpochMs + tagged.at(-1).frames * 1_000 / workletSampleRate : 0;
   const frameClockDriftRatio = frameClockDurationMs > 0 ? wallClockDurationMs / frameClockDurationMs : 0;
-  const frameClockConsistent = clockConsistent && frameClockDriftRatio >= 0.9 && frameClockDriftRatio <= 1.1
-    && tagged.every((quantum, index) => {
-      if (index === 0) return true;
+  let frameSequenceGapCount = 0;
+  let frameClockDiscontinuityCount = 0;
+  let maxFrameClockDeltaErrorMs = 0;
+  if (clockConsistent) {
+    for (let index = 1; index < tagged.length; index += 1) {
+      const quantum = tagged[index];
       const previous = tagged[index - 1];
       const frameDelta = quantum.currentFrame - previous.currentFrame;
       const wallDeltaMs = quantum.clockEpochMs - previous.clockEpochMs;
       const frameDeltaMs = previous.frames * 1_000 / workletSampleRate;
-      return quantum.seq === previous.seq + 1 && frameDelta === previous.frames && wallDeltaMs >= 0
-        && Math.abs(wallDeltaMs - frameDeltaMs) <= frameClockToleranceMs;
-    });
+      const deltaErrorMs = Math.abs(wallDeltaMs - frameDeltaMs);
+      if (quantum.seq !== previous.seq + 1 || frameDelta !== previous.frames) frameSequenceGapCount += 1;
+      if (wallDeltaMs < 0 || deltaErrorMs > frameClockToleranceMs) frameClockDiscontinuityCount += 1;
+      maxFrameClockDeltaErrorMs = Math.max(maxFrameClockDeltaErrorMs, deltaErrorMs);
+    }
+  }
+  const frameClockConsistent = clockConsistent && frameClockDriftRatio >= 0.9 && frameClockDriftRatio <= 1.1
+    && frameSequenceGapCount === 0 && frameClockDiscontinuityCount === 0;
   const frameClockGuardMs = frameClockToleranceMs;
   const intervals = clockKnown ? tagged.map((quantum) => {
     const captureStartFrame = quantum.currentFrame
@@ -1120,7 +1128,12 @@ export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, ove
     : overwrites !== 0 ? "worklet quantum ring overflowed"
       : tagged.length === 0 ? "no worklet quanta carry the native capture generation"
         : tagged.some((quantum) => quantum.nodeIdentity !== nodeIdentity) ? "capture generation appeared on a different worklet/context"
-          : !clockKnown || !frameClockConsistent ? "selected worklet audio clock is unknown or inconsistent"
+          : !clockKnown ? "selected worklet frame clock data is missing or malformed"
+            : !clockConsistent ? "selected worklet sample rate is inconsistent"
+              : frameSequenceGapCount > 0 ? "selected worklet frame sequence has gaps"
+                : frameClockDiscontinuityCount > 0 ? "selected worklet clock has discontinuities"
+                  : frameClockDriftRatio < 0.9 || frameClockDriftRatio > 1.1
+                    ? "selected worklet clock drift is outside the accepted range"
             : matching.length === 0 ? "no complete selected-worklet quantum falls inside the native capture window"
               : !sequenceComplete ? "selected-worklet quantum sequence is incomplete"
                 : nativeFrameCoverage < 0.95 || nativeFrameCoverage > 1.05 || coverage < 0.95 || coverage > 1.05
@@ -1138,6 +1151,9 @@ export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, ove
     workletSampleRate,
     expectedFrames,
     frames,
+    frameSequenceGapCount,
+    frameClockDiscontinuityCount,
+    maxFrameClockDeltaErrorMs,
     frameCoverage: coverage,
     partialBoundaryQuantumCount,
     quantumCount: matching.length,
