@@ -1187,10 +1187,11 @@ so waits and loops land on the same tick on every device. Technically:
    source samples converted to output frames, rounded up
    ([ISO/IEC 11172-3](https://www.iso.org/standard/22412.html)).
    When the MP3 decoder receives only the MPEG audio frames because a
-   recognized information frame was excluded, use the physical MPEG audio
-   sample count instead of the tick bound. The host output MUST match the full
-   audio sample count or that count minus 529 decoder-delay samples, each
-   scaled to the output rate with one output frame of rounding tolerance.
+   recognized information frame was excluded, use the MPEG sample count
+   supplied to the decoder instead of the tick bound, including the probe copy
+   for a one-frame stream described below. The host output MUST match that
+   count or that count minus 529 decoder-delay samples, each scaled to the
+   output rate with one output frame of rounding tolerance.
    Unknown-length assets (`lengthTicks: null`) have no header-derived frame
    bound.
 
@@ -1262,12 +1263,17 @@ they do not fall back to duration-only acceptance.
    decoder (`decodeAudioData` in the browser, Electron and Capacitor runners) at
    the mixer's output rate. It passes the original bytes unchanged except when
    an MP3 has a validated first Xing/Info or VBRI information frame. For that
-   MP3, pass only the unchanged MPEG audio bytes after the information frame
+   MP3, pass the unchanged MPEG audio bytes after the information frame
    and before any trailing ID3 tag; neither the information frame nor ID3
    metadata is passed to the host. This keeps host behavior independent of
    whether optional Xing counts were supplied or whether the host would
-   recognize the frame. Ordinary MP3 files, including an unrecognized
-   information marker, still pass their original bytes.
+   recognize the frame. If this leaves only one MPEG audio frame, append an
+   exact copy of that frame for decoders that require two MPEG frame headers
+   to recognize a stream. The copy is for decoder probing only: limit the
+   playable PCM to the first frame before fitting to ticks, accounting for
+   decoder delay already removed or any applicable trim. Ordinary MP3 files,
+   including an unrecognized information marker, still pass their original
+   bytes.
    The runner removes the applicable leading delay, then truncates or pads
    with silence to `lengthTicks` and plays through the same prepared PCM
    voice as WAV.
