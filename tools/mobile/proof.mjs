@@ -496,6 +496,7 @@ async function main() {
     proof.sf3Fixture = metadata;
   }
   installApk(apk);
+  proof.apkSha256 = createHash("sha256").update(readFileSync(apk)).digest("hex");
   if (process.env.CI === "true") {
     const cleared = adb("shell", "pm", "clear", appId);
     if (cleared !== "Success") throw new Error(`could not clear Android app data for a fresh CI proof: ${cleared}`);

@@ -794,6 +794,8 @@ export async function installMobileWasmProvenance(page, {
         workletOutputQuantumOverwrites: observed.workletAudioQuantumOverwrites,
         workletOutputCaptureWindows: observed.workletAudioCaptureWindows,
         audioEvents: { plays, controls },
+        records: observed.records,
+        workletAudioLoopCaptures: observed.workletAudioLoopCaptures,
         cuePlayback: cue,
       };
       return {
