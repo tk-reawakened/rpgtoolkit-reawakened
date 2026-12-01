@@ -846,7 +846,7 @@ jobs:
       - name: Assemble the proof-only provenance APK
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
         working-directory: packages/runner-mobile/android
-        run: node ../../../tools/mobile/gradle-build.mjs --attempts 3 --delays 10000,30000 --out artifacts/mobile-apk-instrumented
+        run: node ../../../tools/mobile/gradle-build.mjs --attempts 3 --delays 10000,30000 --out "$GITHUB_WORKSPACE/artifacts/mobile-apk-instrumented"
       - uses: actions/upload-artifact@v6
         if: always() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false')
         with:
