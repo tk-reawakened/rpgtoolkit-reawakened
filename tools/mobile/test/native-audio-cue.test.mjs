@@ -439,6 +439,47 @@ test("worklet observer reports each node's shared identity on that node's port",
   equal(readyEvents[1].nodeIdentity, "context-b:node-1");
   equal(readyEvents[1].voice, 2);
 });
+
+test("worklet gate diagnostics trace selected-port control, render barrier, and acknowledgement", () => {
+  const registrations = new Map();
+  const sandbox = {
+    currentFrame: 256,
+    sampleRate: 48_000,
+    registerProcessor(name, Processor) {
+      registrations.set(name, Processor);
+    },
+  };
+  runInNewContext(`(${observeWorkletAudio.toString()})()`, sandbox);
+  class NativeProcessor {
+    constructor() {
+      this.sink = { currentBank: null, currentBankBytes: null };
+      this.port = { sent: [], onmessage() {}, postMessage(message) { this.sent.push(message); } };
+    }
+    process() {
+      return true;
+    }
+  }
+  sandbox.registerProcessor("tkr-pcm-processor", NativeProcessor);
+  const processor = new (registrations.get("tkr-pcm-processor"))();
+  processor.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-a:node-1" } });
+  processor.port.onmessage({ data: { kind: "tkr.proof.gate-phase", phaseId: "open-before", gain: 1,
+    targetFrame: 256, drainFrames: 128 } });
+  const control = processor.port.sent.find((message) => message.kind === "tkr.proof.gate-phase-received");
+  deepEqual({ nodeIdentity: control.nodeIdentity, phaseId: control.phaseId, currentFrame: control.currentFrame,
+    controlReceiveCount: control.controlReceiveCount, processCallCount: control.processCallCount },
+  { nodeIdentity: "context-a:node-1", phaseId: "open-before", currentFrame: 256, controlReceiveCount: 1, processCallCount: 0 });
+  sandbox.currentFrame = 256;
+  processor.process([], [[new Float32Array(128)]], {});
+  const progress = processor.port.sent.find((message) => message.kind === "tkr.proof.gate-phase-progress");
+  const acknowledgementSent = processor.port.sent.find((message) => message.kind === "tkr.proof.gate-phase-ack-sent");
+  const acknowledgement = processor.port.sent.find((message) => message.kind === "tkr.proof.gate-phase-ack");
+  deepEqual({ nodeIdentity: progress.nodeIdentity, firstRenderedFrame: progress.firstRenderedFrame,
+    lastRenderedFrame: progress.lastRenderedFrame, processCallCount: progress.processCallCount },
+  { nodeIdentity: "context-a:node-1", firstRenderedFrame: 256, lastRenderedFrame: 384, processCallCount: 1 });
+  equal(acknowledgementSent.acknowledgementSendCount, 1);
+  equal(acknowledgement.nodeIdentity, "context-a:node-1");
+  equal(acknowledgement.observedFrame, 384);
+});
 test("requires the pinned worklet decoder and refuses unidentifiable or foreign Wasm", () => {
   const approved = readFileSync(new URL("../../../packages/runner-web/test/approved-decoder-wasm.sha256", import.meta.url), "utf8").trim();
   const use = { source: "https://localhost/apps/mobile/audio-worklet.js", sha256: approved, unknownBytes: false };

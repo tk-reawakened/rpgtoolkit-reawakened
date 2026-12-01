@@ -42,6 +42,9 @@ export function observeWorkletAudio() {
         }
         const processorId = ++processorCount;
         let nodeIdentity = null;
+        const gateDiagnostics = { controlReceiveCount: 0, processCallCount: 0, barrierRenderCount: 0, acknowledgementSendCount: 0 };
+        this.__tkrProofGateDiagnostics = gateDiagnostics;
+        this.__tkrProofPhaseBarrier = null;
         const requests = new WeakMap();
         let clearRequest = null;
         let applied = null;
@@ -91,8 +94,13 @@ export function observeWorkletAudio() {
                 reason: "previous gate phase is still pending" });
               return;
             }
+            gateDiagnostics.controlReceiveCount += 1;
+            send({ kind: "tkr.proof.gate-phase-received", phaseId: event.data.phaseId, nodeIdentity,
+              currentFrame: globalThis.currentFrame, sampleRate: globalThis.sampleRate,
+              controlReceiveCount: gateDiagnostics.controlReceiveCount, processCallCount: gateDiagnostics.processCallCount });
             this.__tkrProofPhaseBarrier = { phaseId: event.data.phaseId, targetFrame: event.data.targetFrame,
-              drainFrames: event.data.drainFrames, gain: event.data.gain };
+              drainFrames: event.data.drainFrames, gain: event.data.gain, renderedQuanta: 0,
+              firstRenderedFrame: null, lastRenderedFrame: null };
             return;
           }
           let playRequest = null;
@@ -144,9 +152,11 @@ export function observeWorkletAudio() {
         if (name !== "tkr-pcm-processor" || typeof this.__tkrProofNodeIdentity !== "string") {
           return super.process(inputs, outputs, parameters);
         }
+        const gateDiagnostics = this.__tkrProofGateDiagnostics;
         const currentFrame = globalThis.currentFrame;
         const sampleRate = globalThis.sampleRate;
         const result = super.process(inputs, outputs, parameters);
+        gateDiagnostics.processCallCount += 1;
         const channels = outputs?.[0] ?? [];
         let peak = 0;
         let frames = 0;
@@ -172,12 +182,27 @@ export function observeWorkletAudio() {
           if (capture.audioQuanta.length < audioQuantumCapacity) capture.audioQuanta.push(quantum);
           else capture.overwriteCount += 1;
         }
-        if (this.__tkrProofPhaseBarrier != null
-          && endFrame >= this.__tkrProofPhaseBarrier.targetFrame + this.__tkrProofPhaseBarrier.drainFrames) {
-          const barrier = this.__tkrProofPhaseBarrier;
-          this.__tkrProofPhaseBarrier = null;
-          this.port.postMessage({ kind: "tkr.proof.gate-phase-ack", phaseId: barrier.phaseId, gain: barrier.gain, nodeIdentity,
-            targetFrame: barrier.targetFrame, drainFrames: barrier.drainFrames, observedFrame: endFrame, sampleRate });
+        const barrier = this.__tkrProofPhaseBarrier;
+        if (barrier !== null) {
+          barrier.renderedQuanta += 1;
+          barrier.firstRenderedFrame ??= currentFrame;
+          barrier.lastRenderedFrame = endFrame;
+          gateDiagnostics.barrierRenderCount += 1;
+          if (barrier.renderedQuanta === 1) {
+            this.port.postMessage({ kind: "tkr.proof.gate-phase-progress", phaseId: barrier.phaseId, nodeIdentity: this.__tkrProofNodeIdentity,
+              firstRenderedFrame: barrier.firstRenderedFrame, lastRenderedFrame: barrier.lastRenderedFrame,
+              renderedQuanta: barrier.renderedQuanta, processCallCount: gateDiagnostics.processCallCount });
+          }
+          if (endFrame >= barrier.targetFrame + barrier.drainFrames) {
+            this.__tkrProofPhaseBarrier = null;
+            gateDiagnostics.acknowledgementSendCount += 1;
+            this.port.postMessage({ kind: "tkr.proof.gate-phase-ack-sent", phaseId: barrier.phaseId, nodeIdentity: this.__tkrProofNodeIdentity,
+              observedFrame: endFrame, renderedQuanta: barrier.renderedQuanta,
+              barrierRenderCount: gateDiagnostics.barrierRenderCount,
+              acknowledgementSendCount: gateDiagnostics.acknowledgementSendCount });
+            this.port.postMessage({ kind: "tkr.proof.gate-phase-ack", phaseId: barrier.phaseId, gain: barrier.gain, nodeIdentity: this.__tkrProofNodeIdentity,
+              targetFrame: barrier.targetFrame, drainFrames: barrier.drainFrames, observedFrame: endFrame, sampleRate });
+          }
         }
         return result;
       }

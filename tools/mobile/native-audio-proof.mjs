@@ -249,6 +249,17 @@ export async function installMobileWasmProvenance(page, {
             lengthTicks: data.lengthTicks ?? null,
             bankSha: data.bankSha ?? null,
             code: data.code ?? null,
+            phaseId: data.phaseId ?? null,
+            currentFrame: data.currentFrame ?? null,
+            sampleRate: data.sampleRate ?? null,
+            processCallCount: data.processCallCount ?? null,
+            controlReceiveCount: data.controlReceiveCount ?? null,
+            firstRenderedFrame: data.firstRenderedFrame ?? null,
+            lastRenderedFrame: data.lastRenderedFrame ?? null,
+            renderedQuanta: data.renderedQuanta ?? null,
+            observedFrame: data.observedFrame ?? null,
+            barrierRenderCount: data.barrierRenderCount ?? null,
+            acknowledgementSendCount: data.acknowledgementSendCount ?? null,
           });
           if (data.kind === "tkr.proof.play-ack" && data.voice === window.__tkrMobileFixtureCueVoice
             && data.nodeIdentity === nodeIdentity) {
@@ -1112,29 +1123,81 @@ async function setSelectedOutputGate(page, acknowledgement, phaseId, gain, drain
     const node = entry.node;
     const sampleRate = context.sampleRate;
     const targetFrame = Math.ceil(context.currentTime * sampleRate) + 128;
-    const timer = setTimeout(() => {
-      node.port.removeEventListener("message", receive);
-      reject(new Error(`selected worklet did not drain the ${phaseId} output gate transition`));
-    }, 10_000);
-    const receive = ({ data }) => {
-      if (data?.kind === "tkr.proof.gate-phase-error" && data.phaseId === phaseId) {
-        clearTimeout(timer);
-        node.port.removeEventListener("message", receive);
-        reject(new Error(`selected worklet rejected ${phaseId} gate transition: ${data.reason}`));
-        return;
-      }
-      if (data?.kind !== "tkr.proof.gate-phase-ack" || data.phaseId !== phaseId) return;
+    const diagnostics = { controlReceiveCount: 0, renderProgressCount: 0, acknowledgementSendCount: 0,
+      acknowledgementReceiveCount: 0, wrongNodeCount: 0, lastWorkletMessage: null };
+    const recentTrace = () => (window.__tkrMobileOutputRecords ?? [])
+      .filter((record) => record.nodeIdentity === acknowledgement.nodeIdentity
+        && record.seq > (acknowledgement.seq ?? 0))
+      .slice(-12)
+      .map(({ direction, kind, seq, phaseId, currentFrame, processCallCount, firstRenderedFrame,
+        lastRenderedFrame, renderedQuanta, observedFrame }) => ({
+        direction, kind, seq, phaseId, currentFrame, processCallCount, firstRenderedFrame,
+        lastRenderedFrame, renderedQuanta, observedFrame,
+      }));
+    const failureDetails = () => ({
+      phaseId, gain, nodeIdentity: acknowledgement.nodeIdentity, processorId: acknowledgement.processorId,
+      contextState: context.state ?? null, contextCurrentTime: context.currentTime ?? null,
+      contextSampleRate: context.sampleRate ?? null, contextCount: window.__tkrMobileAudioContexts?.size ?? null,
+      connectedToDestination: tap.connectedToDestination, connectionGeneration: tap.connectionGeneration,
+      targetFrame, drainFrames, ...diagnostics, recentTrace: recentTrace(),
+    });
+    const fail = (message) => {
       clearTimeout(timer);
       node.port.removeEventListener("message", receive);
-      if (data.nodeIdentity !== acknowledgement.nodeIdentity || data.gain !== gain
-        || data.targetFrame !== targetFrame || data.drainFrames !== drainFrames
-        || data.sampleRate !== sampleRate || data.observedFrame < targetFrame + drainFrames) {
-        reject(new Error(`selected worklet gate-phase acknowledgement is inconsistent: ${JSON.stringify(data)}`));
+      reject(new Error(`${message}: ${JSON.stringify(failureDetails())}`));
+    };
+    const timer = setTimeout(() => fail(`selected worklet did not drain the ${phaseId} output gate transition`), 10_000);
+    const receive = ({ data }) => {
+      if (data?.phaseId !== phaseId) return;
+      diagnostics.lastWorkletMessage = data.kind;
+      if (data.nodeIdentity !== acknowledgement.nodeIdentity) {
+        diagnostics.wrongNodeCount += 1;
+        fail("gate-phase diagnostic came from an unexpected worklet node");
         return;
       }
+      if (data.kind === "tkr.proof.gate-phase-received") {
+        diagnostics.controlReceiveCount += 1;
+        diagnostics.workletCurrentFrame = data.currentFrame ?? null;
+        diagnostics.workletProcessCallCountAtControl = data.processCallCount ?? null;
+        diagnostics.workletControlReceiveCount = data.controlReceiveCount ?? null;
+        diagnostics.workletSampleRate = data.sampleRate ?? null;
+        return;
+      }
+      if (data.kind === "tkr.proof.gate-phase-progress") {
+        diagnostics.renderProgressCount += 1;
+        diagnostics.firstRenderedFrame = data.firstRenderedFrame ?? null;
+        diagnostics.lastRenderedFrame = data.lastRenderedFrame ?? null;
+        diagnostics.renderedQuanta = data.renderedQuanta ?? null;
+        diagnostics.workletProcessCallCountAtProgress = data.processCallCount ?? null;
+        return;
+      }
+      if (data.kind === "tkr.proof.gate-phase-ack-sent") {
+        diagnostics.acknowledgementSendCount += 1;
+        diagnostics.acknowledgementSentFrame = data.observedFrame ?? null;
+        diagnostics.renderedQuantaAtSend = data.renderedQuanta ?? null;
+        diagnostics.workletAcknowledgementSendCount = data.acknowledgementSendCount ?? null;
+        return;
+      }
+      if (data.kind === "tkr.proof.gate-phase-error") {
+        fail(`selected worklet rejected ${phaseId} gate transition: ${data.reason}`);
+        return;
+      }
+      if (data.kind !== "tkr.proof.gate-phase-ack") return;
+      diagnostics.acknowledgementReceiveCount += 1;
+      if (diagnostics.controlReceiveCount !== 1 || diagnostics.workletControlReceiveCount !== 1
+        || diagnostics.renderProgressCount < 1 || diagnostics.acknowledgementSendCount !== 1
+        || diagnostics.workletAcknowledgementSendCount !== 1 || diagnostics.acknowledgementReceiveCount !== 1
+        || data.gain !== gain || data.targetFrame !== targetFrame || data.drainFrames !== drainFrames
+        || data.sampleRate !== sampleRate || data.observedFrame < targetFrame + drainFrames) {
+        fail("selected worklet gate-phase acknowledgement is inconsistent");
+        return;
+      }
+      clearTimeout(timer);
+      node.port.removeEventListener("message", receive);
       resolve({ phaseId, gain, nodeIdentity: data.nodeIdentity, contextId: entry.contextId,
         processorId: acknowledgement.processorId, connectionGeneration: tap.connectionGeneration,
-        targetFrame, observedFrame: data.observedFrame, sampleRate, drainFrames });
+        targetFrame, observedFrame: data.observedFrame, sampleRate, drainFrames,
+        gateDiagnostics: { ...diagnostics } });
     };
     node.port.addEventListener("message", receive);
     node.port.start();
