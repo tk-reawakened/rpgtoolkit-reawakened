@@ -1889,6 +1889,7 @@ fieldset.tkr-web-project-controls {
   gap: 0.5rem;
   padding: 0.625rem 0.875rem;
   min-inline-size: 0;
+  container: board-stage / inline-size;
 }
 
 .tkr-board-file-actions,
@@ -1975,6 +1976,19 @@ fieldset.tkr-web-project-controls {
 }
 
 /* Central Board Canvas Stage */
+.tkr-board-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--tkr-space-2);
+}
+
+@container board-stage (min-width: 45rem) {
+  .tkr-board-stage:has(> .tkr-board-scene-controls details[open]) {
+    grid-template-columns: minmax(11rem, 13rem) minmax(0, 1fr);
+  }
+}
+
 .tkr-board-picture {
   display: flex;
   flex-direction: column;
@@ -1982,6 +1996,7 @@ fieldset.tkr-web-project-controls {
   justify-content: center;
   gap: 0.5rem;
   padding: 0.875rem;
+  min-inline-size: 0;
   min-block-size: 220px;
   background-color: var(--tkr-bg-stage);
   background-image:

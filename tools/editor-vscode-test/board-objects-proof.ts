@@ -136,7 +136,12 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
     return canvas().evaluate((element, region) =>
       [...(element as HTMLCanvasElement).getContext("2d")!.getImageData(...region).data], [screen.x, screen.y, width, height] as const);
   };
+  const showGuideFilters = async () => {
+    const summary = editor.getByText("Advanced guide filters", { exact: true });
+    if (!await summary.evaluate((element) => element.closest("details")?.open === true)) await summary.click();
+  };
   await mode("vectors"); await slot("");
+  await showGuideFilters();
   await editor.getByRole("checkbox", { name: "Programs", exact: true }).uncheck();
   await expect.poll(async () => {
     const [r, g, b] = await patch(91, 63, 1, 1);
@@ -162,6 +167,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   await slot(1);
   expect(await patch(91, 64, 1, 1)).toEqual([0, 183, 255, 255]);
   await mode("programs"); await slot("");
+  await showGuideFilters();
   await editor.getByRole("checkbox", { name: "Programs", exact: true }).check();
   await expect.poll(async () => {
     const [r, g] = await patch(91, 63, 1, 1);
@@ -187,6 +193,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   await mode("tiles"); await mode("vectors");
   await inspector().getByRole("button", { name: "Return to draft", exact: true }).click();
   await expect(inspector().getByLabel("Handle", { exact: true })).toHaveValue("pending vector handle");
+  await inspector().getByText("Vertices (board pixels)", { exact: true }).click();
   await inspector().getByLabel("Point 1 X", { exact: true }).fill("72"); await apply();
   await host.undo(editor); await host.settle();
   await expect(inspector().getByLabel("Handle", { exact: true })).toHaveValue("object-vector");
@@ -280,6 +287,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
     await host.page.mouse.click(at.x, at.y); await host.settle();
   }
   await canvas().press("Control+Enter"); await host.settle();
+  await inspector().getByText("Inline RPGCode source", { exact: true }).click();
   await inspector().getByLabel("Inline RPGCode", { exact: true }).fill("end()"); await apply();
   await mode("sprites");
   const spriteCreation = (await canvasCoordinates())(176, 64);
