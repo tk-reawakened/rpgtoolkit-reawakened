@@ -1269,14 +1269,18 @@ they do not fall back to duration-only acceptance.
    negative signed initial PCM position. Zero or positive Vorbis position and
    positive Opus origin do not authorize dropping leading decoded samples.
    The final granule records end trim separately.
-   For a possibly retained MP3 information frame, remove its remaining samples
-   along with any remaining recorded leading delay before fitting to ticks.
+   For a possibly retained MP3 information frame, remove the information-frame
+   sample count along with any remaining recorded leading delay before fitting
+   to ticks.
    Select the nearest decoded sample count among the lengths with and without
    the information frame, with the recorded leading delay kept or removed,
    and with the recorded leading delay plus the 529-sample decoder delay
-   removed. Each length considers trailing padding kept or removed. Resolve
-   equal distances by removing fewer leading samples. In particular, a host
-   that has already discarded the information frame does not cause a further
+   removed. For a host that applied encoder and decoder delay, the 529 samples
+   affect the expected decoded length but do not reduce the information-frame
+   trim: a host such as FFmpeg applies that discard both when it skips the
+   information frame and when it retains it. Each length considers trailing
+   padding kept or removed. Resolve equal distances by removing fewer leading
+   samples. A host that has already discarded the information frame causes no
    information-frame trim.
    Decoded samples may differ slightly between hosts; lengths, cues, loops and state
    do not. The headless runner plays these formats as length-only silent
