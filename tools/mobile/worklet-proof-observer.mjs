@@ -54,6 +54,12 @@ export function observeWorkletAudio() {
             send({ kind: "tkr.proof.node-identity-ack", nodeIdentity });
             return;
           }
+          if (event.data?.kind === "tkr.proof.capture-window" && Number.isInteger(event.data.generation)
+            && event.data.generation > 0 && typeof event.data.active === "boolean") {
+            this.__tkrProofCaptureGeneration = event.data.active ? event.data.generation : null;
+            send({ kind: "tkr.proof.capture-window-ack", generation: event.data.generation, active: event.data.active, nodeIdentity });
+            return;
+          }
           let playRequest = null;
           if (event.data?.kind === "message") {
             const message = event.data.message;
@@ -108,7 +114,8 @@ export function observeWorkletAudio() {
             if (magnitude > peak) peak = magnitude;
           }
         }
-        const quantum = { seq: ++audioQuantumSequence, atEpochMs: Date.now(), nodeIdentity: this.__tkrProofNodeIdentity, peak, frames, channels: channels.length };
+        const quantum = { seq: ++audioQuantumSequence, atEpochMs: Date.now(), nodeIdentity: this.__tkrProofNodeIdentity,
+          captureGeneration: this.__tkrProofCaptureGeneration ?? null, peak, frames, channels: channels.length };
         if (audioQuanta.length < audioQuantumCapacity) audioQuanta.push(quantum);
         else {
           audioQuanta[nextAudioQuantum] = quantum;

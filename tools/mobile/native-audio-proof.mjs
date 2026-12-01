@@ -1000,6 +1000,86 @@ async function markAudioCaptureWindow(runAdb, description) {
   return waitForCaptureReport(runAdb, (report) => report.status === "recording"
     && report.windowGeneration > previous.windowGeneration && report.samples === 0, `starting ${description}`);
 }
+async function markWorkletCaptureGeneration(page, acknowledgement, generation, active) {
+  return page.evaluate(({ acknowledgement, generation, active }) => new Promise((resolve, reject) => {
+    const entry = window.__tkrMobileAudioNodes?.get(acknowledgement.nodeIdentity);
+    const node = entry?.node;
+    if (entry?.nodeIdentity !== acknowledgement.nodeIdentity
+      || entry?.processorId !== acknowledgement.processorId || node === undefined) {
+      reject(new Error(`selected cue processor/context is unavailable for native capture generation ${generation}`));
+      return;
+    }
+    const timer = setTimeout(() => {
+      node.port.removeEventListener("message", receive);
+      reject(new Error(`selected worklet did not acknowledge native capture generation ${generation}`));
+    }, 10_000);
+    const receive = ({ data }) => {
+      if (data?.kind !== "tkr.proof.capture-window-ack" || data.generation !== generation) return;
+      clearTimeout(timer);
+      node.port.removeEventListener("message", receive);
+      if (data.nodeIdentity !== acknowledgement.nodeIdentity || data.active !== active) {
+        reject(new Error(`selected worklet acknowledged the wrong capture context/state: ${JSON.stringify(data)}`));
+        return;
+      }
+      resolve({ generation, active, nodeIdentity: data.nodeIdentity, acknowledgedAtEpochMs: Date.now() });
+    };
+    node.port.addEventListener("message", receive);
+    node.port.start();
+    node.port.postMessage({ kind: "tkr.proof.capture-window", generation, active });
+  }), { acknowledgement, generation, active });
+}
+
+export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, overwrites = 0) {
+  const start = capture.startedAtEpochMs;
+  const end = start + capture.durationMs;
+  const generation = capture.windowGeneration;
+  const tagged = quanta.filter((quantum) => quantum.captureGeneration === generation);
+  const matching = tagged.filter((quantum) => quantum.nodeIdentity === nodeIdentity
+    && Number.isFinite(quantum.atEpochMs) && quantum.atEpochMs >= start && quantum.atEpochMs < end);
+  const frames = matching.reduce((total, quantum) => total + (Number.isInteger(quantum.frames) ? quantum.frames : 0), 0);
+  const expectedFrames = Math.round(capture.sampleRate * capture.durationMs / 1_000);
+  const coverage = expectedFrames > 0 ? frames / expectedFrames : 0;
+  const nativeFrameCoverage = expectedFrames > 0 ? capture.frames / expectedFrames : 0;
+  const sequenceComplete = matching.length > 0 && matching.every((quantum, index) => Number.isInteger(quantum.seq)
+    && (index === 0 || quantum.seq === matching[index - 1].seq + 1));
+  const valid = Number.isInteger(generation) && generation > 0 && typeof nodeIdentity === "string"
+    && Number.isFinite(start) && Number.isFinite(end) && end > start
+    && Number.isInteger(capture.sampleRate) && capture.sampleRate > 0
+    && Number.isInteger(capture.frames) && capture.frames > 0
+    && Number.isInteger(overwrites) && overwrites === 0
+    && nativeFrameCoverage >= 0.85 && nativeFrameCoverage <= 1.15
+    && tagged.length > 0 && tagged.every((quantum) => quantum.nodeIdentity === nodeIdentity)
+    && matching.length > 0 && sequenceComplete && coverage >= 0.85 && coverage <= 1.15
+    && matching.every((quantum) => Number.isInteger(quantum.frames) && quantum.frames > 0
+      && Number.isInteger(quantum.channels) && quantum.channels > 0
+      && Number.isFinite(quantum.peak) && quantum.peak >= 0);
+  const reason = overwrites !== 0 ? "worklet quantum ring overflowed"
+    : tagged.length === 0 ? "no worklet quanta carry the native capture generation"
+      : tagged.some((quantum) => quantum.nodeIdentity !== nodeIdentity) ? "capture generation appeared on a different worklet/context"
+        : matching.length === 0 ? "no selected-worklet quanta fall inside the native capture window"
+          : !sequenceComplete ? "selected-worklet quantum sequence is incomplete"
+            : nativeFrameCoverage < 0.85 || nativeFrameCoverage > 1.15 || coverage < 0.85 || coverage > 1.15
+              ? "selected-worklet frame coverage does not match native capture duration"
+              : !valid ? "worklet capture evidence is incomplete or malformed" : null;
+  return {
+    valid,
+    reason,
+    windowGeneration: generation,
+    nodeIdentity,
+    startedAtEpochMs: start,
+    endedAtEpochMs: end,
+    expectedFrames,
+    frames,
+    frameCoverage: coverage,
+    quantumCount: matching.length,
+    peak: matching.length === 0 ? null : matching.reduce((peak, quantum) => Math.max(peak, quantum.peak), 0),
+    nonzeroQuanta: matching.filter((quantum) => quantum.peak > 0).length,
+    firstQuantumAtEpochMs: matching.length === 0 ? null : matching[0].atEpochMs,
+    lastQuantumAtEpochMs: matching.length === 0 ? null : matching.at(-1).atEpochMs,
+    overwriteCount: overwrites,
+    taggedQuantumCount: tagged.length,
+  };
+}
 async function startRenderedPcmSampler(page, selectedCueAcknowledgement) {
   return page.evaluate((acknowledgement) => {
     if (window.__tkrMobileRenderedPcmSampler !== undefined) throw new Error("a rendered-PCM capture sampler is already running");
@@ -1157,43 +1237,23 @@ function summarizeRenderedCaptureWindow(capture, sampler) {
   };
 }
 
-/**
- * Summarize bounded, test-only measurements taken from the selected worklet node's process output.
- * A null peak means no matching measurements; a zero peak means observed silence.
- */
-export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture) {
-  const start = capture.startedAtEpochMs;
-  const end = start + capture.durationMs;
-  const matching = quanta.filter((quantum) => quantum.nodeIdentity === nodeIdentity
-    && Number.isFinite(quantum.atEpochMs) && quantum.atEpochMs >= start && quantum.atEpochMs < end);
-  return {
-    windowGeneration: capture.windowGeneration,
-    nodeIdentity,
-    startedAtEpochMs: start,
-    endedAtEpochMs: end,
-    quantumCount: matching.length,
-    frames: matching.reduce((total, quantum) => total + quantum.frames, 0),
-    peak: matching.length === 0 ? null : matching.reduce((peak, quantum) => Math.max(peak, quantum.peak), 0),
-    nonzeroQuanta: matching.filter((quantum) => quantum.peak > 0).length,
-    firstQuantumAtEpochMs: matching.length === 0 ? null : Math.min(...matching.map((quantum) => quantum.atEpochMs)),
-    lastQuantumAtEpochMs: matching.length === 0 ? null : Math.max(...matching.map((quantum) => quantum.atEpochMs)),
-  };
-}
 
 export function hasAlignedRenderedCapture(nativeAudio) {
   const selected = nativeAudio.selectedPositiveWindow;
   const sameAttempt = nativeAudio.positiveWindows?.find((entry) => entry.attempt === selected?.attempt
     && entry.windowGeneration === selected?.windowGeneration);
+  const worklet = nativeAudio.workletOutputWindows?.find((entry) => entry.attempt === selected?.attempt
+    && entry.windowGeneration === selected?.windowGeneration);
   return sameAttempt !== undefined
     && sameAttempt.capture === nativeAudio.capture
     && sameAttempt.capture.windowGeneration === selected.windowGeneration
-    && sameAttempt.rendered.windowGeneration === selected.windowGeneration
-    && nativeAudio.renderedCueWindowGeneration === selected.windowGeneration
-    && sameAttempt.rendered.peak === nativeAudio.renderedCuePeak
-    && sameAttempt.capture.nonzeroSamples > 0
-    && sameAttempt.rendered.peak > 0.0001
-    && sameAttempt.rendered.sampleCount > 0
-    && sameAttempt.rendered.contextClock.valid;
+    && worklet?.windowGeneration === selected.windowGeneration
+    && worklet?.valid === true
+    && worklet?.nodeIdentity === nativeAudio.cuePlayAcknowledgement?.nodeIdentity
+    && worklet?.peak > 0.0001
+    && worklet?.nonzeroQuanta > 0
+    && worklet?.frames >= worklet.expectedFrames * 0.85
+    && sameAttempt.capture.nonzeroSamples > 0;
 }
 
 
@@ -1245,25 +1305,38 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
       throw new Error(`native SF3 capture window started before the selected worklet acknowledged play: ${JSON.stringify({ windowInfo, cuePlayAcknowledgement })}`);
     }
     let sampler = null;
+    let generationActive = false;
+    let generationStarted;
+    let generationStopped;
     try {
+      generationStarted = await markWorkletCaptureGeneration(page, cuePlayAcknowledgement, windowInfo.windowGeneration, true);
+      generationActive = true;
       await startRenderedPcmSampler(page, cuePlayAcknowledgement);
       const capture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
         && report.windowGeneration === windowInfo.windowGeneration && report.durationMs >= 1_000,
       `measuring isolated SF3 cue PCM window ${attempt + 1}`, 20_000);
+      generationStopped = await markWorkletCaptureGeneration(page, cuePlayAcknowledgement, windowInfo.windowGeneration, false);
+      generationActive = false;
       sampler = await stopRenderedPcmSampler(page);
       const rendered = summarizeRenderedCaptureWindow(capture, sampler);
-      positiveWindows.push({ attempt: attempt + 1, windowGeneration: windowInfo.windowGeneration, capture, rendered });
-      if (capture.nonzeroSamples > 0 && rendered.peak > 0.0001 && rendered.sampleCount > 0 && rendered.contextClock.valid) break;
+      positiveWindows.push({
+        attempt: attempt + 1,
+        windowGeneration: windowInfo.windowGeneration,
+        capture,
+        rendered,
+        workletGenerationMarkers: { started: generationStarted, stopped: generationStopped },
+      });
     } finally {
+      if (generationActive) await markWorkletCaptureGeneration(page, cuePlayAcknowledgement, windowInfo.windowGeneration, false).catch(() => null);
       if (sampler === null) await stopRenderedPcmSampler(page).catch(() => null);
     }
   }
   const pairedWindows = positiveWindows.filter((entry) => entry.capture.nonzeroSamples > 0
     && entry.rendered.peak > 0.0001 && entry.rendered.sampleCount > 0 && entry.rendered.contextClock.valid);
-  const selectedPositiveWindow = (pairedWindows.length > 0 ? pairedWindows : positiveWindows)
-    .reduce((best, entry) => entry.capture.nonzeroSamples > best.capture.nonzeroSamples
-      || (entry.capture.nonzeroSamples === best.capture.nonzeroSamples && entry.rendered.peak > best.rendered.peak)
-      ? entry : best);
+  const candidates = pairedWindows.length > 0 ? pairedWindows : positiveWindows;
+  const selectedPositiveWindow = candidates.reduce((best, entry) => entry.capture.nonzeroSamples > best.capture.nonzeroSamples
+    || (entry.capture.nonzeroSamples === best.capture.nonzeroSamples && entry.rendered.peak > best.rendered.peak)
+    ? entry : best);
   const positiveCapture = selectedPositiveWindow.capture;
   const renderedPeak = selectedPositiveWindow.rendered.peak;
   const gateCount = await page.evaluate(() => {

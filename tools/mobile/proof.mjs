@@ -581,8 +581,27 @@ async function main() {
             proof.wasmProvenance.workletOutputQuanta ?? [],
             cue.nodeIdentity,
             capture,
+            proof.wasmProvenance.workletAudioQuantumOverwrites ?? 0,
           ),
         }));
+        const verifiedWorkletWindows = proof.nativeAudio.workletOutputWindows.filter((entry) => entry.valid
+          && entry.peak > 0.0001 && entry.nonzeroQuanta > 0
+          && windows.find((window) => window.attempt === entry.attempt
+            && window.windowGeneration === entry.windowGeneration)?.capture.nonzeroSamples > 0);
+        const selectedWorkletWindow = verifiedWorkletWindows.reduce((best, entry) => best === undefined
+          || windows.find((window) => window.attempt === entry.attempt).capture.nonzeroSamples
+            > windows.find((window) => window.attempt === best.attempt).capture.nonzeroSamples ? entry : best, undefined);
+        if (selectedWorkletWindow !== undefined) {
+          const selectedEntry = windows.find((window) => window.attempt === selectedWorkletWindow.attempt
+            && window.windowGeneration === selectedWorkletWindow.windowGeneration);
+          proof.nativeAudio.selectedPositiveWindow = {
+            attempt: selectedEntry.attempt,
+            windowGeneration: selectedEntry.windowGeneration,
+          };
+          proof.nativeAudio.capture = selectedEntry.capture;
+          proof.nativeAudio.renderedCuePeak = selectedWorkletWindow.peak;
+          proof.nativeAudio.renderedCueWindowGeneration = selectedWorkletWindow.windowGeneration;
+        }
         const captureStart = Math.min(...windows.map(({ capture }) => capture.startedAtEpochMs));
         if (!Number.isFinite(cueAt) || !Number.isFinite(cueAcknowledgement?.atEpochMs)
           || cueAcknowledgement.voice !== cue.voice || cueAcknowledgement.requestOrder !== cue.playOrder
@@ -638,14 +657,12 @@ async function main() {
         const sameAttempt = windows.find((entry) => entry.attempt === selectedWindow?.attempt
           && entry.windowGeneration === selectedWindow?.windowGeneration);
         if (!hasAlignedRenderedCapture(proof.nativeAudio)) {
-          throw new Error(`native and rendered PCM did not both pass in the same analyser-complete SF3 capture attempt: ${JSON.stringify({
+          throw new Error(`native capture and selected-worklet PCM did not both pass in the same generated SF3 capture window: ${JSON.stringify({
             cue,
             selectedWindow,
             sameAttempt,
             nativeCapture: proof.nativeAudio.capture,
-            renderedCuePeak: proof.nativeAudio.renderedCuePeak,
-            renderedCueWindowGeneration: proof.nativeAudio.renderedCueWindowGeneration,
-            positiveWindows: windows,
+            workletOutputWindows: proof.nativeAudio.workletOutputWindows,
             mutedControlCapture: muted,
           })}`);
         }
