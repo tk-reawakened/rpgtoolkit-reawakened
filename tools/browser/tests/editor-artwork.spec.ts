@@ -1304,6 +1304,31 @@ test("browser native effects refuse a new PNG safely when create-only publicatio
   await assertCleanSurface(page, errors, testInfo);
 });
 
+test("a refused native effect returns keyboard focus to its open preview", async ({ page }) => {
+  const fixture = artworkCheckpointFixture();
+  const extraLayers = Array.from({ length: 126 }, (_, i) => `  - {id: extra-${i}, name: Extra ${i}, visible: false, opacity: 255}`).join("\n");
+  const source = fixture.source.replace("regions:\n", `${extraLayers}\nregions:\n`);
+  const files = fixture.files.map((file) => file.path === fixture.path ? { path: file.path, bytes: Array.from(new TextEncoder().encode(source)) } : file);
+  await installProject(page, files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, fixture.path);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  await editor.getByRole("button", { name: "Preview effect" }).click();
+  const panel = editor.getByRole("region", { name: "Tile effects" });
+  const selector = panel.getByRole("combobox", { name: "Effect", exact: true });
+  await selector.selectOption("grayscale");
+  const apply = panel.getByRole("button", { name: "Apply Tile Effect" });
+  await expect(apply).toBeEnabled();
+  await apply.focus();
+  await apply.press("Enter");
+  await expect(editor.getByText(/artwork layer limit was reached/)).toBeVisible();
+  await expect.poll(() => panel.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});
+
 test("browser artwork save refuses visibly when the saved-revision checkpoint cannot be written", async ({ page }) => {
   const fixture = artworkCheckpointFixture();
   const folder = await installProject(page, [

@@ -126,7 +126,14 @@ export function ArtworkCelEditor({ doc, snapshot, pixels, pendingEdits, onEdited
       setLoaded(null); setMessage("Effect applied. Save to publish the edited pixels.");
       if (restore) queueMicrotask(() => launcher.current?.querySelector("button")?.focus());
     } catch (error) { setMessage(messageOf(error)); }
-    finally { if (!retained) lease?.discard(); setBusy(false); finish(); }
+    finally {
+      if (!retained) lease?.discard();
+      setBusy(false);
+      finish();
+      if (!retained && ownedFocus && document.activeElement === document.body) {
+        queueMicrotask(() => { if (document.activeElement === document.body) previewRoot.current?.querySelector("select")?.focus(); });
+      }
+    }
   };
   return <CommandScope commands={commands} as="section" class="tkr-native-cel" aria-label="Artwork cel effects" onKeyDown={(event) => {
     if (event.key === "Escape" && loaded !== null && !busy && !event.ctrlKey && !event.metaKey && !event.altKey) {
