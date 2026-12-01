@@ -35,7 +35,25 @@ function frame(bytes: Uint8Array, at: number, target?: Frame): boolean {
   return true;
 }
 export function detectMp3(header: Uint8Array): boolean { return ascii(header,0,"ID3") || frame(header,0); }
+export type Mp3PlaybackInfo = {
+  readonly info: AudioInfo;
+  readonly encodedFrames: number;
+  readonly leadingDelayFrames: number;
+  readonly trailingPaddingFrames: number;
+  /** Validated MPEG audio payload after excluding a recognized first metadata frame. */
+  readonly mp3Audio: {
+    readonly startByte: number;
+    readonly endByte: number;
+    readonly frameCount: number;
+    readonly hasEncoderTrim: boolean;
+  } | null;
+};
 export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
+  const result = decodeMp3PlaybackInfo(bytes);
+  if (!result.ok) return result;
+  return { ok: true, value: result.value.info, warnings: result.warnings };
+}
+export function decodeMp3PlaybackInfo(bytes: Uint8Array): Result<Mp3PlaybackInfo> {
   let start=0;
   if (ascii(bytes,0,"ID3")) {
     if(bytes.length<10) return audioError(0,"truncated ID3v2 header");
@@ -61,6 +79,7 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
   }
   let end=bytes.length, offset=start, first:Frame|null=null, count=0, xingFrame=false, vbriFrame=false, xingCount:number|null=null, trimDelay=0,trimPadding=0;
   const scratch: Frame = {version:1,rate:0,channels:0,bytes:0,samples:0,side:0,crc:0};
+  let hasEncoderTrim = false;
   while(offset+4<=end){
     if(!frame(bytes,offset,scratch)){if(offset+128===end&&ascii(bytes,offset,"TAG")){end=offset;break;}if(offset===start)return audioError(offset,"expected an MPEG Layer III frame");return audioError(offset,"invalid MPEG Layer III frame sequence");}
     if(first&&(scratch.version!==first.version||scratch.rate!==first.rate||scratch.channels!==first.channels)) return audioError(offset,"MPEG version, sample rate and channels must stay constant");
@@ -77,6 +96,7 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
         if(p>offset+scratch.bytes)return audioError(p,"truncated Xing optional fields");
         if (ascii(bytes,p,"LAME") || ascii(bytes,p,"Lavf") || ascii(bytes,p,"Lavc")) {
           if (p+36>offset+scratch.bytes)return audioError(p,"truncated Xing encoder information record");
+          hasEncoderTrim = true;
           trimDelay=((bytes[p+21]??0)<<4)|((bytes[p+22]??0)>>4);
           trimPadding=(((bytes[p+22]??0)&15)<<8)|(bytes[p+23]??0);
         }
@@ -101,6 +121,16 @@ export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
   if(samples<=0n)return audioError(start,"MP3 has no playable sample frames");
   const ticks=(120n*samples+BigInt(first.rate))/(2n*BigInt(first.rate));
   if(ticks>BigInt(Number.MAX_SAFE_INTEGER))return audioError(start,"MP3 tick length exceeds the exact integer range");
-  return {ok:true,value:{format:AUDIO_MP3_ID,lengthTicks:Number(ticks>1n?ticks:1n),sampleRateHz:first.rate,channels:first.channels,bank:null},warnings:[]};
+  return {
+    ok: true,
+    value: {
+      info: { format: AUDIO_MP3_ID, lengthTicks: Number(ticks > 1n ? ticks : 1n), sampleRateHz: first.rate, channels: first.channels, bank: null },
+      encodedFrames: audioFrames * first.samples,
+      leadingDelayFrames: trimDelay,
+      trailingPaddingFrames: trimPadding,
+      mp3Audio: xingFrame || vbriFrame ? { startByte: start + first.bytes, endByte: end, frameCount: audioFrames, hasEncoderTrim } : null,
+    },
+    warnings: [],
+  };
 }
 export const MP3_DECODER:AssetDecoder<AudioInfo>={id:AUDIO_MP3_ID,section:AUDIO_COMPRESSED_SECTION,extensions:["mp3"],detect:detectMp3,decode:(bytes)=>decodeMp3(bytes)};

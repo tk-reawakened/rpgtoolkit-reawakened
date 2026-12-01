@@ -5,9 +5,13 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { electronBinary } from "../../desktop/electron-binary.mjs";
 import { deriveGameId, derivePackageIdentity, writeDistributionPackage } from "@tk-reawakened/core";
 import { prepareGameSetup } from "@tk-reawakened/editor-model";
+import { decodeAuthoredHostAudioReference, HOST_AUDIO_FORMATS, HOST_AUDIO_LOSSY_MAX_ERROR, HOST_AUDIO_MP3_MAX_ERROR, HOST_AUDIO_REFERENCE_TICKS, HOST_AUDIO_RESAMPLING_MAX_ERROR, makeHostAudioPackage, maximumPcmError, shiftPcmFrames } from "./host-audio-package.ts";
+import { advanceHostAudioSession, findOutputCaptureGaps, installHostAudioProbe, readHostAudioProbe, type HostAudioProbe, type LiveHostAudioResult } from "./host-audio-probe.ts";
+import { runMatchingHeadlessPackage } from "./host-audio-headless.ts";
+import { createWorkletTapAsset } from "./host-audio-worklet-tap.ts";
+import { electronBinary } from "../../desktop/electron-binary.mjs";
 
 /**
  * Entry 9.10's two acceptance limbs that need a real host:
@@ -29,7 +33,7 @@ type Frame = {
 
 type ParityFrame = Frame & { readonly tick: number; readonly stateHash: string; readonly drawHash: string; readonly error?: string };
 
-type LiveState = { readonly tick: number; readonly stateHash: string; readonly board: string | null; readonly error?: string };
+type LiveState = { readonly tick: number; readonly stateHash: string; readonly board: string | null; readonly error?: string; readonly diagnostics?: readonly { code: string; file: string; line: number; message: string }[] };
 
 declare global {
   interface Window {
@@ -187,6 +191,246 @@ test("a cold start with nothing configured lists the installed games and opens t
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
+test("host output capture rejects timestamp gaps and reordered blocks", () => {
+  const sampleRateHz = 44_100;
+  const frames = 256;
+  const blocks = [
+    { firstSample: 0, inputTimeSeconds: 1, frames },
+    { firstSample: 256, inputTimeSeconds: 1 + frames / sampleRateHz, frames },
+    { firstSample: 512, inputTimeSeconds: 1 + (frames * 2) / sampleRateHz, frames },
+  ];
+  expect(findOutputCaptureGaps(blocks, sampleRateHz)).toEqual([]);
+  expect(findOutputCaptureGaps([
+    blocks[0]!,
+    blocks[1]!,
+    { ...blocks[2]!, inputTimeSeconds: blocks[2]!.inputTimeSeconds + frames / sampleRateHz },
+  ], sampleRateHz)).toMatchObject([{ blockIndex: 2, expectedFirstSample: 512, actualFirstSample: 512, expectedTimeFrames: 256, actualTimeFrames: 512 }]);
+  expect(findOutputCaptureGaps([
+    blocks[0]!,
+    { ...blocks[1]!, inputTimeSeconds: blocks[0]!.inputTimeSeconds - frames / sampleRateHz },
+    blocks[2]!,
+  ], sampleRateHz)).not.toEqual([]);
+});
+
+function electronOutputMatchesNamedVoice(probe: HostAudioProbe, asset: string): boolean {
+  const prepared = probe.prepared.find((entry) => entry.asset === asset);
+  if (prepared === undefined || prepared.channels < 1 || prepared.channels > 2 || probe.hostPlayTimeSeconds === null) return false;
+  const play = probe.plays.find((entry) => entry.voice === prepared.voice);
+  if (play === undefined) return false;
+  const playControl = probe.workletPlayControls.find((entry) =>
+    entry.voice === prepared.voice && entry.positionTicks === play.positionTicks);
+  const period = prepared.samples.length / prepared.channels;
+  const firstBlock = probe.outputBlocks[0];
+  if (playControl === undefined || !Number.isInteger(period) || period < 512
+    || firstBlock === undefined || firstBlock.firstSample !== 0
+    || probe.outputSamples.length < period * 2) return false;
+
+  const captureGaps = findOutputCaptureGaps(probe.outputBlocks, probe.sampleRateHz);
+  if (captureGaps.length !== 0) {
+    console.error("Electron timestamped AudioWorklet capture has gaps", captureGaps);
+    return false;
+  }
+
+  const framesAfterPlay = new Int32Array(probe.outputSamples.length).fill(-1);
+  let capturedFrames = 0;
+  let lastElapsedFrame = -1;
+  for (let blockIndex = 0; blockIndex < probe.outputBlocks.length; blockIndex += 1) {
+    const block = probe.outputBlocks[blockIndex];
+    if (block === undefined) continue;
+    const blockFrame = Math.round(block.inputTimeSeconds * probe.sampleRateHz);
+    const elapsed = blockFrame - playControl.currentFrame;
+    const next = probe.outputBlocks[blockIndex + 1];
+    const end = Math.min(probe.outputSamples.length, next?.firstSample ?? probe.outputSamples.length);
+    for (let sampleIndex = block.firstSample; sampleIndex < end; sampleIndex += 1) {
+      const frame = elapsed + sampleIndex - block.firstSample;
+      framesAfterPlay[sampleIndex] = frame;
+      if (frame >= 0) {
+        capturedFrames += 1;
+        lastElapsedFrame = Math.max(lastElapsedFrame, frame);
+      }
+    }
+  }
+  if (capturedFrames < period * 2 || lastElapsedFrame + 1 < period * 2) {
+    console.error("Electron timestamp coverage failed", {
+      capturedFrames,
+      period,
+      lastElapsedFrame,
+      captureStartedFrame: probe.workletCaptureStartedFrame,
+      playFrame: playControl.currentFrame,
+      blocks: probe.outputBlocks.length,
+    });
+    return false;
+  }
+
+  const initialFrame = Math.floor(play.positionTicks * probe.sampleRateHz / 60) % period;
+
+  const previousByPhase = new Float32Array(period * prepared.channels);
+  const seenPhase = new Uint8Array(period);
+  let maximumSampleError = 0;
+  let maximumRepeatError = 0;
+  for (let sampleIndex = 0; sampleIndex < probe.outputSamples.length; sampleIndex += 1) {
+    const elapsed = framesAfterPlay[sampleIndex] ?? -1;
+    if (elapsed < 0) continue;
+    const phase = (initialFrame + elapsed) % period;
+    for (let channel = 0; channel < prepared.channels; channel += 1) {
+      const expected = prepared.samples[phase * prepared.channels + channel] ?? 0;
+      const output = channel === 0 ? probe.outputSamples : probe.outputSamplesRight;
+      const actual = output[sampleIndex] ?? 0;
+      maximumSampleError = Math.max(maximumSampleError, Math.abs(actual - expected));
+      const phaseIndex = phase * prepared.channels + channel;
+      if (seenPhase[phase] !== 0) {
+        maximumRepeatError = Math.max(maximumRepeatError, Math.abs(actual - (previousByPhase[phaseIndex] ?? 0)));
+      } else {
+        previousByPhase[phaseIndex] = actual;
+      }
+    }
+    seenPhase[phase] = 1;
+  }
+  const matches = maximumSampleError <= 0.001 && maximumRepeatError <= 0.00001;
+  if (!matches) console.error("Electron timestamp PCM mismatch", {
+    maximumSampleError,
+    maximumRepeatError,
+    initialFrame,
+    playFrame: playControl.currentFrame,
+    captureStartedFrame: probe.workletCaptureStartedFrame,
+    outputPeak: probe.outputSamples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0),
+  });
+  return matches;
+}
+test("make-package Electron player renders named host music through its real worklet loop", async () => {
+  test.setTimeout(360_000);
+  const tapAsset = createWorkletTapAsset("desktop");
+  const parityMismatches: string[] = [];
+  try {
+    for (const format of HOST_AUDIO_FORMATS) {
+    const fixture = makeHostAudioPackage(format);
+    const dataDir = mkdtempSync(join(tmpdir(), "tkr-host-audio-electron-"));
+    try {
+      const player = await launchPlayer("packages/runner-desktop/app/player.html", dataDir, fixture.packagePath);
+      try {
+        const window = await player.firstWindow();
+        await installHostAudioProbe(window, tapAsset);
+        await window.reload();
+        const live = await advanceHostAudioSession(window, 95);
+        expect(live.tick, format).toBe(95);
+        expect(live.board, format).toBe("boards/start.brd");
+        const headless = runMatchingHeadlessPackage({
+          name: fixture.name,
+          packageBytes: fixture.packageBytes,
+          viewSize: live.viewSize,
+          hostFeatures: live.hostFeatures,
+          displayGeometry: live.displayGeometry,
+        }, root, 95);
+        expect(live.gameId, `${format} package identity`).toBe(headless.gameId);
+        if (JSON.stringify(live.checkpoints) !== JSON.stringify(headless.checkpoints)) {
+          parityMismatches.push(`${format} live/headless checkpoints: live=${JSON.stringify(live.checkpoints)} headless=${JSON.stringify(headless.checkpoints)}`);
+        }
+        const asset = `media/${format}`;
+        const playCue = headless.audioCues.find((cue) => cue.kind === "media.play" && cue.asset === asset);
+        expect(playCue, `${format} headless play cue`).toBeDefined();
+        expect(playCue?.loop, format).toBe(true);
+        expect(playCue?.positionTicks, format).toBe(0);
+        await window.waitForFunction((key) => window.__hostAudioProbe?.prepared.some((entry) => entry.asset === key) === true, asset, { polling: 100, timeout: 30_000 });
+        await window.waitForFunction((key) => {
+          const session = (window as unknown as { __session?: { audioState(): { readonly open: readonly { readonly asset: string }[] } } }).__session;
+          return session?.audioState().open.some((voice) => voice.asset === key) === true;
+        }, asset, { polling: 100, timeout: 30_000 });
+        const audio = await window.evaluate(() => (window as unknown as { __session: { audioState(): LiveHostAudioResult["audio"] } }).__session.audioState());
+        const liveVoice = audio.open.find((voice) => voice.asset === asset);
+        expect(liveVoice, `${format} live named voice`).toBeDefined();
+        const scheduled = audio.scheduled.find((entry) => entry.voice === liveVoice?.id);
+        const expectedPositionTicks = (live.tick - (playCue?.tick ?? live.tick) + (playCue?.positionTicks ?? 0)) % 30;
+        expect(scheduled, `${format} exact scheduled trim position and loop length`).toMatchObject({
+          track: playCue?.track,
+          positionTicks: expectedPositionTicks,
+          loop: true,
+          lengthTicks: 30,
+        });
+        const probe = await readHostAudioProbe(window);
+        if (JSON.stringify(probe.audioCues) !== JSON.stringify(headless.audioCues)) {
+          parityMismatches.push(`${format} live/headless audio cues: live=${JSON.stringify(probe.audioCues)} headless=${JSON.stringify(headless.audioCues)}`);
+        }
+        const prepared = probe.prepared.find((entry) => entry.asset === asset);
+        expect(prepared, `${format} named voice has prepared PCM`).toBeDefined();
+        if (prepared === undefined) throw new Error(`${asset} was not prepared`);
+        expect(prepared.lengthTicks, format).toBe(HOST_AUDIO_REFERENCE_TICKS);
+        expect(prepared.outputRateHz, format).toBe(probe.sampleRateHz);
+        const reference = await decodeAuthoredHostAudioReference(window);
+        expect(reference.frames, `${format} authored PCM source has the declared tick duration`).toBe(Math.floor(reference.rate * HOST_AUDIO_REFERENCE_TICKS / 60));
+        expect(probe.sampleRateHz, format).toBe(reference.rate);
+        expect(prepared.channels, format).toBe(reference.channels);
+        expect(prepared.samples.length, format).toBe(reference.samples.length);
+        const trimAndTickError = maximumPcmError(prepared.samples, reference.samples);
+        const pcmTolerance = format.endsWith(".mp3") ? HOST_AUDIO_MP3_MAX_ERROR
+          : format.endsWith(".ogg") ? HOST_AUDIO_LOSSY_MAX_ERROR : HOST_AUDIO_RESAMPLING_MAX_ERROR;
+        expect(trimAndTickError, `${format} prepared PCM keeps the authored frame-zero boundary and exact tick length`).toBeLessThanOrEqual(pcmTolerance);
+        for (const shift of format.endsWith(".mp3") ? [-1, 1] : [1]) {
+          const wrongFirstSample = shiftPcmFrames(prepared.samples, prepared.channels, shift);
+          expect(maximumPcmError(wrongFirstSample, reference.samples), `${format} a ${shift}-frame wrong-leading-trim mutation is rejected`).toBeGreaterThan(pcmTolerance);
+        }
+        const outputProbe = await readHostAudioProbe(window);
+        expect(outputProbe.workletAssetPath, `${format} exact packaged worklet identity`).toBe(tapAsset.productionPath);
+        expect(outputProbe.workletAssetSha256, `${format} exact packaged AudioWorklet bytes`).toBe(tapAsset.productionSha256);
+        expect(outputProbe.workletTapAssetPath, `${format} same-origin test-only instrumented worklet`).toBe(tapAsset.testPath);
+        expect(outputProbe.workletTapAssetSha256, `${format} exact test tap bytes`).toBe(tapAsset.testSha256);
+        expect(outputProbe.workletCaptureComplete, `${format} exact requested two-loop window was captured`).toBe(true);
+        expect(outputProbe.workletCaptureDone, `${format} bounded worklet capture reached a terminal result`).toBe(true);
+        expect(outputProbe.workletOutputConnected, `${format} selected Electron worklet port reaches destination`).toBe(true);
+        expect(outputProbe.workletCaptureStartedFrame, `${format} capture start reached Electron worklet`).not.toBeNull();
+        expect(outputProbe.workletCaptureProcessCalls, `${format} Electron worklet processed captured quanta`).toBeGreaterThan(0);
+        expect(outputProbe.workletOutputChannelCount, `${format} Electron worklet emitted stereo output`).toBeGreaterThanOrEqual(2);
+        expect(findOutputCaptureGaps(outputProbe.outputBlocks, outputProbe.sampleRateHz), `${format} Electron capture has no gap or reordered blocks`).toEqual([]);
+        if (scheduled === undefined) throw new Error(`${asset} was not scheduled`);
+        const playControl = outputProbe.workletPlayControls.find((entry) =>
+          entry.voice === prepared.voice && entry.positionTicks === scheduled.positionTicks);
+        if (playControl === undefined) throw new Error(`${asset} play did not reach the Electron worklet`);
+        const captureFrame = outputProbe.workletCaptureStartedFrame;
+        expect(playControl.currentFrame, `${format} Electron play follows capture start`).toBeGreaterThanOrEqual(captureFrame!);
+        expect(playControl.currentFrame - Math.round((outputProbe.hostPlayTimeSeconds ?? 0) * probe.sampleRateHz), `${format} Electron play follows host cue send`).toBeGreaterThanOrEqual(0);
+        expect(outputProbe.workletCaptureOverflow, `${format} bounded worklet capture did not overflow`).toBe(false);
+        expect(outputProbe.outputSamples.length, `${format} two complete output loops`).toBeGreaterThanOrEqual(prepared.samples.length / prepared.channels * 2);
+        const matches = electronOutputMatchesNamedVoice(outputProbe, asset);
+        if (!matches) {
+          console.error("Electron audio voices", JSON.stringify({
+            open: audio.open,
+            scheduled: audio.scheduled,
+            plays: outputProbe.plays,
+            audioCues: outputProbe.audioCues,
+            sampleRateHz: outputProbe.sampleRateHz,
+            hostPlayTimeSeconds: outputProbe.hostPlayTimeSeconds,
+            outputCount: outputProbe.outputSamples.length,
+            outputBlocks: outputProbe.outputBlocks.length,
+            outputHead: outputProbe.outputSamples.slice(0, 12),
+            prepared: outputProbe.prepared.map(({ asset: key, voice, lengthTicks, channels, samples }) => ({ asset: key, voice, lengthTicks, channels, sampleCount: samples.length })),
+          }));
+        }
+        if (format === HOST_AUDIO_FORMATS[0]) {
+          const silence = { ...outputProbe, outputSamples: new Array<number>(outputProbe.outputSamples.length).fill(0) };
+          expect(electronOutputMatchesNamedVoice(silence, asset), "silence cannot satisfy the named-voice output proof").toBe(false);
+          const shiftedSamples = new Array<number>(prepared.samples.length).fill(0);
+          const shift = Math.floor(probe.sampleRateHz * 6 / 60) * prepared.channels;
+          for (let index = 0; index < shiftedSamples.length - shift; index += 1) shiftedSamples[index] = prepared.samples[index + shift] ?? 0;
+          const wronglyTrimmed = {
+            ...outputProbe,
+            prepared: outputProbe.prepared.map((entry) => entry.asset === asset ? { ...entry, samples: shiftedSamples } : entry),
+          };
+          expect(electronOutputMatchesNamedVoice(wronglyTrimmed, asset), "six ticks of incorrect leading trim cannot satisfy the output proof").toBe(false);
+        }
+        expect(matches, `${format} prepared PCM reaches the worklet and loops at the exact named-voice period`).toBe(true);
+      } finally {
+        await player.close();
+      }
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+      fixture.cleanup();
+    }
+  }
+    expect(parityMismatches, "raw same-package Electron/headless checkpoint and audio-cue parity").toEqual([]);
+  } finally {
+    tapAsset.cleanup();
+  }
+});
+
 test("a clean setup recipient installs, plays, and removes through the player UI without deleting saves", async () => {
   test.setTimeout(240_000);
   const sourceRoot = join(root, "docs/spec/examples/game");

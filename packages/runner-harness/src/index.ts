@@ -1,4 +1,5 @@
 export { createNullAudio, type AudioSink, type NullAudio } from "./audio.ts";
+export { createInteractiveRuntime, interactiveMenuBinding, INTERACTIVE_INPUT_BINDINGS, type InteractiveRuntime } from "./interactive-runtime.ts";
 export { summariseCensus, type ExecutionCensus, type CatalogueRow } from "./execution-census.ts";
 export { runLog, type ReportObservation, type ReportObserver, type TickObservation, type TickObserver } from "./driver.ts";
 export { compareGolden, formatGolden, parseGolden, parseRun, type ActiveRun, type LegacyRun, type Golden, type Run, type TickRecord } from "./golden.ts";

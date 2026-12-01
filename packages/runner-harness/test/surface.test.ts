@@ -57,6 +57,9 @@ test("runner-harness public surface matches the pinned export list with no doubl
     "createMemoryBlobHost",
     "runSaveLoadFixture",
     "runSaveLoadLaunch",
+    "INTERACTIVE_INPUT_BINDINGS",
+    "createInteractiveRuntime",
+    "interactiveMenuBinding",
   ].sort();
 
   deepEqual(actualExports, pinnedExports);

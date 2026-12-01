@@ -28,6 +28,7 @@ import {
   AUDIO_WAV_ID,
   createAssetIndex,
   decodeAudioInfo,
+  decodeAudioPlaybackInfo,
   decodeFlac,
   decodeMidi,
   decodeMp3,
@@ -547,6 +548,19 @@ test("compressed decoders report hand-counted samples and are selected by the re
     equal(unwrap(decoder.decode(bytes, RESOLVER)).lengthTicks, ticks);
     equal(decodeAudioInfo(AUDIO_PLUGIN.decoders ?? [], bytes, key as AssetKey, RESOLVER)?.format, id);
   }
+  const opusMetadata = decodeAudioPlaybackInfo(ogg("opus"));
+  if (opusMetadata === null || !opusMetadata.ok) throw new Error("expected Opus playback metadata");
+  equal(opusMetadata.value.leadingDelayFrames, 312);
+  equal(opusMetadata.value.trailingPaddingFrames, 0);
+  equal(opusMetadata.value.encodedFrames, 48_000);
+  deepEqual(Object.keys(opusMetadata.value.info).sort(), ["bank", "channels", "format", "lengthTicks", "sampleRateHz"]);
+
+  const gaplessMp3 = decodeAudioPlaybackInfo(mp3(2, [529, 30]));
+  if (gaplessMp3 === null || !gaplessMp3.ok) throw new Error("expected MP3 playback metadata");
+  equal(gaplessMp3.value.leadingDelayFrames, 529);
+  equal(gaplessMp3.value.trailingPaddingFrames, 30);
+  equal(gaplessMp3.value.encodedFrames, 2_304);
+  equal(gaplessMp3.value.info.lengthTicks, unwrap(decodeMp3(mp3(2, [529, 30]))).lengthTicks);
   const fixedBlockFlac = flac(48000, 2, 96000);
   equal((fixedBlockFlac[8]! << 8) | fixedBlockFlac[9]!, 65535);
   equal((fixedBlockFlac[10]! << 8) | fixedBlockFlac[11]!, 65535);
@@ -1007,6 +1021,14 @@ test("Opus code-2 packet lengths and MPEG emphasis reject reserved or truncated 
   equal(unwrap(decodeOpus(stream([2, 0]))).lengthTicks, 1);
   equal(unwrap(decodeOpus(stream([2, 1, 0xaa, 0xbb]))).lengthTicks, 1);
   equal(unwrap(decodeOpus(stream([2, 252, 0, ...new Array<number>(252).fill(0xaa), 0xbb]))).lengthTicks, 1);
+  const positiveOrigin = decodeAudioPlaybackInfo(Uint8Array.from([
+    ...oggPage(2, 0n, 9, 0, opusHead),
+    ...oggPage(0, 0n, 9, 1, opusTags),
+    ...oggPage(0, 484n, 9, 2, [0]),
+    ...oggPage(4, 964n, 9, 3, [0]),
+  ]));
+  ok(positiveOrigin?.ok);
+  deepEqual([positiveOrigin.value.encodedFrames, positiveOrigin.value.leadingDelayFrames, positiveOrigin.value.trailingPaddingFrames], [960, 312, 0]);
 
   for (const emphasis of [0, 1, 3]) {
     const bytes = mp3(1);
@@ -1033,6 +1055,13 @@ test("Vorbis packet-1 page granule agrees with the packet-2 derived origin", () 
   ]);
   equal(unwrap(decodeVorbis(stream(0n, 32n, 64n))).lengthTicks, 1);
   equal(unwrap(decodeVorbis(stream(0n, 16n, 48n))).lengthTicks, 1);
+  const negativeOrigin = decodeAudioPlaybackInfo(stream(0n, 16n, 48n));
+  ok(negativeOrigin?.ok);
+  deepEqual([negativeOrigin.value.encodedFrames, negativeOrigin.value.leadingDelayFrames, negativeOrigin.value.trailingPaddingFrames], [64, 16, 0]);
+  const positiveOrigin = decodeAudioPlaybackInfo(stream(4n, 36n, 68n));
+  ok(positiveOrigin?.ok);
+  equal(positiveOrigin.value.leadingDelayFrames, 0);
+  equal(positiveOrigin.value.encodedFrames, 64);
   equal(unwrap(decodeVorbis(stream(4n, 36n, 68n))).lengthTicks, 1);
   assertTyped(failure(decodeVorbis(stream(1n, 16n, 48n))));
   assertTyped(failure(decodeVorbis(stream(0n, 36n, 68n))));
