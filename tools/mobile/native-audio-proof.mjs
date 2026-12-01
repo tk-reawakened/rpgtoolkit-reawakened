@@ -1069,15 +1069,18 @@ export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, ove
     && Number.isInteger(quantum.frames) && quantum.frames > 0);
   const workletSampleRate = clockKnown ? tagged[0].sampleRate : null;
   const clockConsistent = clockKnown && tagged.every((quantum) => quantum.sampleRate === workletSampleRate);
+  const frameClockToleranceMs = 10;
   const frameClockConsistent = clockConsistent && tagged.every((quantum, index) => {
     if (index === 0) return true;
+    const first = tagged[0];
     const previous = tagged[index - 1];
     const frameDelta = quantum.currentFrame - previous.currentFrame;
-    const wallFrameDelta = (quantum.clockEpochMs - previous.clockEpochMs) * workletSampleRate / 1_000;
-    return quantum.seq === previous.seq + 1 && frameDelta === previous.frames && wallFrameDelta >= 0
-      && Math.abs(wallFrameDelta - frameDelta) <= workletSampleRate * 3 / 1_000;
+    const wallElapsedMs = quantum.clockEpochMs - first.clockEpochMs;
+    const frameElapsedMs = (quantum.currentFrame - first.currentFrame) * 1_000 / workletSampleRate;
+    return quantum.seq === previous.seq + 1 && frameDelta === previous.frames && wallElapsedMs >= 0
+      && Math.abs(wallElapsedMs - frameElapsedMs) <= frameClockToleranceMs;
   });
-  const frameClockGuardMs = 1;
+  const frameClockGuardMs = frameClockToleranceMs;
   const intervals = clockKnown ? tagged.map((quantum) => {
     const captureStartFrame = quantum.currentFrame
       + Math.ceil((start - quantum.clockEpochMs + frameClockGuardMs) * quantum.sampleRate / 1_000);
