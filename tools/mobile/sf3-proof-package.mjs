@@ -1,3 +1,4 @@
+import { createCausalSf3ProofMidi } from "./sf3-proof-midi.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -42,7 +43,7 @@ if (!board.ok) throw new Error(`demo start board parses: ${board.error.message}`
 
 const bankPath = "Media/test-minimal.sf3";
 const bankBytes = new Uint8Array(readFileSync(join(root, "packages", "synth", "test", "fixtures", "test-minimal.sf3")));
-const midiBytes = new Uint8Array(readFileSync(join(root, "packages", "core", "test", "fixtures", "audio", "files", "midi0-480-default-tempo.mid")));
+const midiBytes = createCausalSf3ProofMidi();
 const writtenMain = writeMainFile({
   ...main.value,
   audioSettings: {

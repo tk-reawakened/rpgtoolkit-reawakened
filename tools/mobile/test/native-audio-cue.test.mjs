@@ -9,11 +9,57 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCausalCueCapture, classifyRawWasmResponse, installMobileWasmProvenance, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, setSelectedOutputGate, summarizeWorkletPhase, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
 import { mobileWorkletProofPrefix, observeWorkletAudio } from "../worklet-proof-observer.mjs";
+import { createCausalSf3ProofMidi } from "../sf3-proof-midi.mjs";
 
 const BANK = "a".repeat(64);
 const MIDI = "b".repeat(64);
 const ASSET = "media/test.mid";
 const expected = { expectedBankSha256: BANK, expectedMidiSha256: MIDI, expectedMidiAsset: ASSET };
+
+test("SF3 native proof cue repeats authored notes every 125 ms across a two-second loop", () => {
+  const midi = createCausalSf3ProofMidi();
+  equal(Buffer.from(midi.subarray(0, 4)).toString("ascii"), "MThd");
+  equal(midi[12] * 256 + midi[13], 480);
+  const trackLength = midi[18] * 0x1000000 + midi[19] * 0x10000 + midi[20] * 0x100 + midi[21];
+  const trackEnd = 22 + trackLength;
+  let offset = 22;
+  let tick = 0;
+  const noteOns = [];
+  const noteOffs = [];
+  const readVlq = () => {
+    let value = 0;
+    let byte;
+    do {
+      byte = midi[offset++];
+      value = (value << 7) | (byte & 0x7f);
+    } while ((byte & 0x80) !== 0);
+    return value;
+  };
+  while (offset < trackEnd) {
+    tick += readVlq();
+    const status = midi[offset++];
+    if (status === 0xff) {
+      const type = midi[offset++];
+      const length = readVlq();
+      offset += length;
+      if (type === 0x2f) break;
+      continue;
+    }
+    if (status === 0xc0 || status === 0xd0) {
+      offset += 1;
+      continue;
+    }
+    const note = midi[offset++];
+    const velocity = midi[offset++];
+    if (status === 0x90 && velocity > 0) noteOns.push({ tick, note });
+    else if (status === 0x80 || (status === 0x90 && velocity === 0)) noteOffs.push({ tick, note });
+  }
+  equal(trackEnd, midi.length);
+  equal(noteOns.length, 16);
+  equal(noteOffs.length, 16);
+  deepEqual(noteOns.map(({ tick: noteTick }) => noteTick), Array.from({ length: 16 }, (_, index) => index * 120));
+  deepEqual(noteOffs.map(({ tick: noteTick }) => noteTick), Array.from({ length: 16 }, (_, index) => (index + 1) * 120));
+});
 
 const records = ({ bankSha = BANK, bankBytesSha256 = bankSha, midiSha256 = MIDI, readyAfterLoad = true, processorId = 1, nodeIdentity = "context-a:node-1", applied = true, includeAcknowledgement = true } = {}) => {
   const playOrder = readyAfterLoad ? 5 : 2.5;

@@ -42,6 +42,7 @@ public final class CaptureService extends Service {
     private static final int CHANNEL_MASK = AudioFormat.CHANNEL_IN_STEREO;
     private static final int CHANNEL_COUNT = 2;
     private static final long MAX_CAPTURE_MS = 120_000;
+    private static final int MAX_NONZERO_BLOCK_TIMINGS = 64;
     private final AtomicBoolean stopRequested = new AtomicBoolean(false);
     private final AtomicBoolean markRequested = new AtomicBoolean(false);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -51,6 +52,13 @@ public final class CaptureService extends Service {
     private volatile long readCalls = 0;
     private volatile long zeroReads = 0;
     private volatile int recordingState = -1;
+    private final long[] nonzeroBlockFirstSampleOffsets = new long[MAX_NONZERO_BLOCK_TIMINGS];
+    private final long[] nonzeroBlockLastSampleOffsets = new long[MAX_NONZERO_BLOCK_TIMINGS];
+    private final long[] nonzeroBlockElapsedMs = new long[MAX_NONZERO_BLOCK_TIMINGS];
+    private final long[] nonzeroBlockReadSamples = new long[MAX_NONZERO_BLOCK_TIMINGS];
+    private final long[] nonzeroBlockSampleCounts = new long[MAX_NONZERO_BLOCK_TIMINGS];
+    private int nonzeroBlockTimingCount = 0;
+    private boolean nonzeroBlockTimingTruncated = false;
     private Thread captureThread;
 
     @Override
@@ -123,6 +131,8 @@ public final class CaptureService extends Service {
         String errorText = null;
         long startedAt = System.currentTimeMillis();
         long startedElapsed = SystemClock.elapsedRealtime();
+        nonzeroBlockTimingCount = 0;
+        nonzeroBlockTimingTruncated = false;
         try {
             int minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_MASK, AudioFormat.ENCODING_PCM_16BIT);
             if (minBuffer <= 0) throw new IllegalStateException("AudioRecord returned invalid buffer size " + minBuffer);
@@ -162,6 +172,8 @@ public final class CaptureService extends Service {
                     zeroReads = 0;
                     readBlocks = 0;
                     nonzeroBlocks = 0;
+                    nonzeroBlockTimingCount = 0;
+                    nonzeroBlockTimingTruncated = false;
                     nonzeroSamples = 0;
                     sumSquares = 0;
                     peak = 0;
@@ -177,11 +189,15 @@ public final class CaptureService extends Service {
                 if (read == 0) zeroReads += 1;
                 if (read < 0) throw new IllegalStateException("AudioRecord.read failed with code " + read);
                 long blockNonzeroSamples = 0;
+                long blockFirstNonzeroSampleOffset = -1;
+                long blockLastNonzeroSampleOffset = -1;
                 for (int index = 0; index < read; index++) {
                     int value = buffer[index];
                     int absolute = Math.abs(value);
                     if (absolute > peak) peak = absolute;
                     if (value != 0) {
+                        if (blockNonzeroSamples == 0) blockFirstNonzeroSampleOffset = sampleCount + index;
+                        blockLastNonzeroSampleOffset = sampleCount + index;
                         nonzeroSamples += 1;
                         blockNonzeroSamples += 1;
                     }
@@ -193,6 +209,18 @@ public final class CaptureService extends Service {
                 }
                 sampleCount += read;
                 long now = SystemClock.elapsedRealtime();
+                if (blockNonzeroSamples > 0) {
+                    if (nonzeroBlockTimingCount < MAX_NONZERO_BLOCK_TIMINGS) {
+                        int timingIndex = nonzeroBlockTimingCount++;
+                        nonzeroBlockFirstSampleOffsets[timingIndex] = blockFirstNonzeroSampleOffset;
+                        nonzeroBlockLastSampleOffsets[timingIndex] = blockLastNonzeroSampleOffset;
+                        nonzeroBlockElapsedMs[timingIndex] = now - startedElapsed;
+                        nonzeroBlockReadSamples[timingIndex] = read;
+                        nonzeroBlockSampleCounts[timingIndex] = blockNonzeroSamples;
+                    } else {
+                        nonzeroBlockTimingTruncated = true;
+                    }
+                }
                 if (now - lastReport >= 1_000) {
                     writeReport("recording", targetPackage, targetUid, sampleCount, nonzeroSamples, sumSquares, peak,
                             readBlocks, nonzeroBlocks, now - startedElapsed, startedAt, null);
@@ -249,6 +277,17 @@ public final class CaptureService extends Service {
                     .put("zeroReads", zeroReads)
                     .put("readBlocks", blocks)
                     .put("nonzeroBlocks", nonzeroBlocks);
+            org.json.JSONArray nonzeroBlockTimings = new org.json.JSONArray();
+            for (int index = 0; index < nonzeroBlockTimingCount; index++) {
+                nonzeroBlockTimings.put(new JSONObject()
+                        .put("firstNonzeroSampleOffset", nonzeroBlockFirstSampleOffsets[index])
+                        .put("lastNonzeroSampleOffset", nonzeroBlockLastSampleOffsets[index])
+                        .put("elapsedMsAtRead", nonzeroBlockElapsedMs[index])
+                        .put("readSampleCount", nonzeroBlockReadSamples[index])
+                        .put("nonzeroSampleCount", nonzeroBlockSampleCounts[index]));
+            }
+            report.put("nonzeroBlockTimings", nonzeroBlockTimings)
+                    .put("nonzeroBlockTimingTruncated", nonzeroBlockTimingTruncated);
             if (error != null) report.put("error", error);
             AtomicFile file = new AtomicFile(new File(getFilesDir(), "capture.json"));
             FileOutputStream stream = file.startWrite();
