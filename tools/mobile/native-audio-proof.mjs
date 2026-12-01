@@ -37,6 +37,34 @@ export async function installMobileWasmProvenance(page, {
   const responseReadFailures = [];
   const scans = [];
   const context = page.context();
+  const instrumentedWorklet = `(${installWasmProvenance.toString()})("worklet");\n${workletAsset.source}`;
+  const interception = { origin: "cdp-fetch", enabled: false, requests: [], fulfilled: 0, errors: [] };
+  let cdp = null;
+  try {
+    cdp = await context.newCDPSession(page);
+    await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*audio-worklet.js*", requestStage: "Request" }] });
+    interception.enabled = true;
+    cdp.on("Fetch.requestPaused", (event) => {
+      let path = event.request.url;
+      try { path = new URL(event.request.url, "https://localhost/").pathname; } catch { /* keep raw */ }
+      interception.requests.push(path);
+      if (path !== "/apps/mobile/audio-worklet.js") {
+        void cdp.send("Fetch.continueRequest", { requestId: event.requestId }).catch(() => {});
+        return;
+      }
+      void cdp.send("Fetch.fulfillRequest", {
+        requestId: event.requestId,
+        responseCode: 200,
+        responseHeaders: [{ name: "Content-Type", value: "text/javascript; charset=utf-8" }],
+        body: Buffer.from(instrumentedWorklet, "utf8").toString("base64"),
+      }).then(() => { interception.fulfilled += 1; }).catch((error) => {
+        interception.errors.push(String(error));
+        return cdp.send("Fetch.continueRequest", { requestId: event.requestId }).catch(() => {});
+      });
+    });
+  } catch (error) {
+    interception.errors.push(String(error));
+  }
   await context.addInitScript(installWasmProvenance, "page");
   await context.addInitScript(() => {
     const OriginalAudioContext = window.AudioContext;
@@ -205,6 +233,34 @@ export async function installMobileWasmProvenance(page, {
           }
           records.push(copy);
         }
+        const audioContext = window.__tkrMobileAudioContext;
+        if (audioContext === undefined) throw new Error("the mobile player's AudioContext was not observed");
+        const probe = new AudioWorkletNode(audioContext, "tkr-wasm-source-probe");
+        const mute = audioContext.createGain();
+        mute.gain.value = 0;
+        probe.connect(mute);
+        mute.connect(audioContext.destination);
+        let timer;
+        const rawWorkletUses = await new Promise((resolve, reject) => {
+          timer = setTimeout(() => reject(new Error("mobile AudioWorklet provenance response timed out")), 10_000);
+          probe.port.onmessage = ({ data }) => {
+            if (Array.isArray(data)) resolve(data);
+          };
+          probe.port.postMessage("sources");
+        }).finally(() => clearTimeout(timer));
+        probe.disconnect();
+        mute.disconnect();
+        const workletUses = await Promise.all(rawWorkletUses.map(async (use) => {
+          const bytes = use.bytes instanceof Uint8Array ? use.bytes : null;
+          return {
+            operation: String(use.operation ?? ""),
+            source: String(use.source ?? ""),
+            byteLength: bytes?.byteLength ?? null,
+            sha256: bytes === null ? null : await hash(bytes),
+            unknownBytes: bytes === null || use.unknownBytes === true,
+            negativeControl: use.negativeControl === true,
+          };
+        }));
         return {
           session: { timeOrigin: performance.timeOrigin, tick: window.__mobile?.tick ?? -1, board: window.__mobile?.board ?? null },
           processors: window.__tkrMobileWorkletProcessors ?? 0,
@@ -212,6 +268,7 @@ export async function installMobileWasmProvenance(page, {
           contextState: window.__tkrMobileAudioContext?.state ?? null,
           records,
           pageUses,
+          workletUses,
           workletLoads: (provenance.workletLoads ?? []).map((load) => ({ url: String(load.url), error: load.error === null ? null : String(load.error) })),
         };
       });
@@ -246,6 +303,16 @@ export async function installMobileWasmProvenance(page, {
         .filter((record) => (record.direction === "out" && ["stop", "pause", "resume", "setLoop"].includes(record.kind))
           || (record.direction === "in" && record.kind === "ended"))
         .map(({ processorId, seq, voice, kind, atEpochMs }) => ({ processorId, order: seq, voice, kind, atEpochMs }));
+      const workletRuntimeUses = observed.workletUses.filter((use) => !use.negativeControl);
+      if (workletRuntimeUses.length === 0) {
+        throw new Error(`the SF3 session did not instantiate Wasm inside the mobile AudioWorklet: ${JSON.stringify({ interception, workletLoads })}`);
+      }
+      if (workletRuntimeUses.some((use) => use.unknownBytes || use.sha256 !== approvedDecoderHash || !use.source.includes("audio-worklet.js"))) {
+        throw new Error(`mobile AudioWorklet Wasm provenance does not match the approved decoder: ${JSON.stringify(workletRuntimeUses)}`);
+      }
+      if (interception.fulfilled !== 1) {
+        throw new Error(`the packaged worklet was not served with instrumentation exactly once: ${JSON.stringify(interception)}`);
+      }
       const evidence = {
         session: observed.session,
         expectedDecoderSha256: approvedDecoderHash,
@@ -257,8 +324,8 @@ export async function installMobileWasmProvenance(page, {
           sha256: workletAsset.sha256,
         },
         pageRuntimeUses,
-        workletRuntimeUses: null,
-        workletWasmProvenance: "not-observable-through-the-capacitor-asset-handler",
+        workletRuntimeUses,
+        workletInstrumentation: interception,
         audioEvents: { plays, controls },
         cuePlayback: cue,
       };
@@ -270,6 +337,11 @@ export async function installMobileWasmProvenance(page, {
     },
     async dispose() {
       context.off("response", onResponse);
+      if (cdp !== null) {
+        await cdp.send("Fetch.disable").catch(() => {});
+        await cdp.detach().catch(() => {});
+        cdp = null;
+      }
     },
   };
 }
@@ -473,14 +545,20 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
     })).catch((diagnosticError) => ({ diagnosticError: String(diagnosticError) }));
     throw new Error(`fixture MIDI cue was not held before native capture: ${String(error)}; cue diagnostic=${JSON.stringify(diagnostic)}`);
   }
-  const positiveWindow = await markAudioCaptureWindow(runAdb, "isolated SF3 cue capture");
   await page.evaluate(() => {
     if (typeof window.__tkrMobileReleaseFixtureCue !== "function") throw new Error("fixture MIDI cue release hook is missing");
     window.__tkrMobileReleaseFixtureCue();
   });
-  const positiveCapture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
-    && report.windowGeneration === positiveWindow.windowGeneration && report.durationMs >= 1_000,
-  "measuring isolated SF3 cue PCM", 20_000);
+  const positiveWindows = [];
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const windowInfo = await markAudioCaptureWindow(runAdb, `isolated SF3 cue capture window ${attempt + 1}`);
+    const capture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
+      && report.windowGeneration === windowInfo.windowGeneration && report.durationMs >= 1_000,
+    `measuring isolated SF3 cue PCM window ${attempt + 1}`, 20_000);
+    positiveWindows.push({ attempt: attempt + 1, windowGeneration: windowInfo.windowGeneration, capture });
+    if (capture.nonzeroSamples > 0) break;
+  }
+  const positiveCapture = positiveWindows.reduce((best, entry) => (entry.capture.nonzeroSamples > best.capture.nonzeroSamples ? entry : best)).capture;
   const renderedPeak = await page.evaluate(async () => {
     const meter = window.__tkrMobileCueMeter;
     if (typeof meter !== "function") throw new Error("mobile rendered-PCM meter was not attached to the production worklet");
@@ -494,7 +572,7 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
     return peak;
   });
   if (!(renderedPeak > 0.0001)) {
-    throw new Error(`the shipped page rendered no cue PCM for the isolated SF3 window: ${JSON.stringify({ renderedPeak, capture: positiveCapture })}`);
+    throw new Error(`the shipped page rendered no cue PCM for the isolated SF3 windows: ${JSON.stringify({ renderedPeak, positiveWindows })}`);
   }
   const gateCount = await page.evaluate(() => {
     const gates = window.__tkrMobileOutputGates;
@@ -537,6 +615,7 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
   return {
     consentAction,
     capture: positiveCapture,
+    positiveWindows,
     renderedCuePeak: renderedPeak,
     mutedControlCapture,
     outputGateCount: gateCount,

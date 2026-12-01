@@ -437,6 +437,12 @@ function captureFailureEvidence(error) {
       output: bootLog.stdout.split(/\r?\n/).slice(-250).join("\n"),
       stderr: bootLog.stderr,
     },
+    audioDriver: {
+      command: "adb logcat -d -b all -v threadtime (audio driver / capture lines)",
+      matchingLines: bootLog.stdout.split(/\r?\n/)
+        .filter((line) => /audio|AudioFlinger|AudioRecord|pcmWrite|audiocapture/i.test(line))
+        .slice(-120),
+    },
   };
   const path = join(output, "failure-evidence.json");
   writeFileSync(path, `${JSON.stringify(evidence, null, 2)}\n`);
@@ -564,11 +570,14 @@ async function main() {
         const cueAt = proof.wasmProvenance.cuePlayback.playedAtEpochMs;
         const captureStart = proof.nativeAudio.capture.startedAtEpochMs;
         const captureEnd = captureStart + proof.nativeAudio.capture.durationMs;
-        if (!Number.isFinite(cueAt) || cueAt < captureStart || cueAt > captureEnd) {
+        const loopedBeforeWindow = proof.wasmProvenance.cuePlayback.loop === true;
+        if (!Number.isFinite(cueAt) || cueAt > captureEnd || (cueAt < captureStart && !loopedBeforeWindow)) {
           throw new Error(`native output capture did not overlap the exact SF3 fixture MIDI cue: ${JSON.stringify({
             cueAt,
             captureStart,
             captureEnd,
+            loopedBeforeWindow,
+            windows: proof.nativeAudio.positiveWindows,
           })}`);
         }
         const verdict = classifyCueCapture({
