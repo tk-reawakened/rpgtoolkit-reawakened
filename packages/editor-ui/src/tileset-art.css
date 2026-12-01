@@ -140,6 +140,10 @@
   min-inline-size: 5.5rem;
 }
 
+.tkr-tileset-art-controls input[type="number"] {
+  inline-size: 4rem;
+}
+
 .tkr-tileset-art-controls input[type="color"] {
   inline-size: 2.25rem;
   block-size: 1.75rem;
@@ -186,6 +190,42 @@
 .tkr-tileset-art-canvas:focus-visible {
   outline: 2px solid var(--tkr-focus-ring);
   outline-offset: 2px;
+}
+
+.tkr-tileset-art-previews {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 1rem;
+  inline-size: 100%;
+}
+
+.tkr-tileset-art-previews [role="group"] {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+
+.tkr-tileset-art-previews p {
+  margin: 0;
+  font-size: var(--tkr-text-xs);
+  color: var(--tkr-fg-muted);
+}
+
+.tkr-tileset-art-previews canvas {
+  display: block;
+  image-rendering: pixelated;
+  background-color: Canvas;
+  background-image:
+    linear-gradient(45deg, color-mix(in srgb, CanvasText 12%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, CanvasText 12%, transparent) 75%),
+    linear-gradient(45deg, color-mix(in srgb, CanvasText 12%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, CanvasText 12%, transparent) 75%);
+  background-position: 0 0, 8px 8px;
+  background-size: 16px 16px;
+}
+
+.tkr-tileset-art-previews canvas[aria-label="Isometric tile preview"] {
+  inline-size: 128px;
+  block-size: 64px;
 }
 
 .tkr-tileset-art-instructions,

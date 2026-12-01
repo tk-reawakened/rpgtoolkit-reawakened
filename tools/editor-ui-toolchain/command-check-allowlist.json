@@ -38,7 +38,7 @@
   "packages/editor-ui/src/terrain-scene-view.tsx": 6,
   "packages/editor-ui/src/tests-view.tsx": 1,
   "packages/editor-ui/src/tile-bitmap-view.tsx": 9,
-  "packages/editor-ui/src/tileset-art-view.tsx": 6,
+  "packages/editor-ui/src/tileset-art-view.tsx": 5,
   "packages/editor-ui/src/tileset-browser.tsx": 7,
   "packages/editor-ui/src/visual-event-pane.tsx": 9,
   "packages/editor-ui/src/visual-fixture-view.tsx": 1,

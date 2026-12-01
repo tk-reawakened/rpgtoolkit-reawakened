@@ -146,3 +146,27 @@ test("a source visit selects its one-based tile in the view only, leaving pixels
     equal(select.value, "1", "a tile past the set selects its last tile");
   } finally { await act(() => handle?.dispose()); el.remove(); }
 });
+
+test("the drawing tool commands are shared with the workbench", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  const el = document.createElement("div");
+  el.className = "tkr-editor-slot";
+  const view = document.createElement("div");
+  el.append(view);
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  await act(() => { handle = mount(view, { document: doc, services: host }); });
+  const commands = createCommandRegistry();
+  const disconnect = connectEditorCommands(el, commands);
+  try {
+    const clearButton = view.querySelector<HTMLButtonElement>('[data-command="tilesetArt.clear"]');
+    ok(clearButton !== null);
+    await act(() => clearButton.focus());
+    const ids = commands.getCommands().map(({ id }) => id);
+    for (const id of ["tilesetArt.selectPencil", "tilesetArt.selectFill", "tilesetArt.selectLine", "tilesetArt.clear"]) ok(ids.includes(id), `${id} is registered in the shared workbench`);
+  } finally { disconnect(); await act(() => handle?.dispose()); el.remove(); }
+});
