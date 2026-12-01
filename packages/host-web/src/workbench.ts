@@ -320,14 +320,14 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }
     return ownerForPathSync(path);
   };
-  const contextualBrowserSession: BrowserSession = {
-    getSnapshot: () => sessionForActiveGame().getSnapshot(),
-    update: (update) => sessionForActiveGame().update(update),
+  const primaryBrowserSession: BrowserSession = {
+    getSnapshot: () => sessionForPrimaryGame().getSnapshot(),
+    update: (update) => sessionForPrimaryGame().update(update),
     subscribe(listener) {
-      let current = sessionForActiveGame();
+      let current = sessionForPrimaryGame();
       let unsubscribeSession = current.subscribe(listener);
       const refresh = (): void => {
-        const next = sessionForActiveGame();
+        const next = sessionForPrimaryGame();
         if (next === current) return;
         unsubscribeSession();
         current = next;
@@ -335,21 +335,16 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         listener([]);
       };
       const unsubscribeTabs = tabs.subscribe(refresh);
-      const unsubscribeSplit = splitState.subscribe(refresh);
       return () => {
         unsubscribeTabs();
-        unsubscribeSplit();
         unsubscribeSession();
       };
     },
   };
-  function sessionForActiveGame(): BrowserSession {
-    const document = activeDocument();
+  function sessionForPrimaryGame(): BrowserSession {
+    const document = primaryDocument();
     if (document === null) return project.browserSessionForGame(main);
-    const { key, path } = document.identity;
-    if (document.kind === "battle-background") return project.browserSessionForGame(shellOwnerForPath(path).mainPath);
-    const owner = ownersByDocument.get(key) ?? fallbackOwnerForPath(path);
-    return project.browserSessionForGame(owner.mainPath ?? main);
+    return project.browserSessionForGame(shellOwnerForPath(document.identity.path).mainPath);
   }
   const backgroundTarget = (document: BattleBackgroundDocument, controls: AuditionControls, layout: ProjectLayout): BattleBackgroundAuditionTarget => ({
     controls,
@@ -1296,7 +1291,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       },
       set: (name) => { void services.settings.set("user", RUN_SETUP_SETTING, name); },
     },
-    browser: { session: contextualBrowserSession, fs: services.fs, layout: projectLayout, openSource },
+    browser: { session: primaryBrowserSession, fs: services.fs, layout: projectLayout, openSource },
     onReturnFromVisit: async () => {
       const returned = await visits.returnFromVisit();
       if (!returned.ok) return returned.message;
