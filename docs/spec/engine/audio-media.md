@@ -1284,9 +1284,10 @@ they do not fall back to duration-only acceptance.
    `max(0, trailingPaddingFrames - 529)` audio samples: the 529 leading
    decoder samples already advance the trim by that amount. A recorded padding
    smaller than 529 cannot recover audio outside the original MPEG frames;
-   any shortfall is filled with tail silence to the tick length. Without a
-   validated encoder trim record, do not infer an additional leading or
-   trailing trim. No source asset is changed.
+   any shortfall is filled with tail silence to the tick length. Convert the
+   source start and end boundaries to the nearest output frame before fitting.
+   Without a validated encoder trim record, do not infer an additional
+   leading or trailing trim. No source asset is changed.
    Decoded samples may differ slightly between hosts; lengths, cues, loops and state
    do not. The headless runner plays these formats as length-only silent
    sources. A host that cannot decode a file reports `format.unsupported` and
