@@ -44,6 +44,8 @@ export interface TransformTilesetPixelsCommand {
 export type TilesetArtCommand = PaintTilesetPixelsCommand | TransformTilesetPixelsCommand;
 
 export interface TilesetArtFields {
+  /** Internal content revision for guarding delayed edits; never persisted in the tileset file. */
+  readonly revision: number;
   readonly tiles: readonly TilesetArtTile[];
 }
 
@@ -81,10 +83,11 @@ function tileView(model: Tileset, tileIndex: number): TilesetArtTile | undefined
   return view;
 }
 
-function fields(model: Tileset): TilesetArtFields {
+function fields(model: Tileset, revision = 0): TilesetArtFields {
   const cached = derivedFields.get(model);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined && cached.revision === revision) return cached;
   const result: TilesetArtFields = {
+    revision,
     tiles: model.tiles.map((_, index) => {
       const view = tileView(model, index);
       if (view === undefined) throw new Error(`Could not expand tileset tile ${index}.`);

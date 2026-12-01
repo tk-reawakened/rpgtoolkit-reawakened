@@ -114,6 +114,8 @@ function interpolate(x0: number, y0: number, x1: number, y1: number, visit: (x: 
   }
 }
 
+
+/** Render equality used to retain view objects across cloned snapshots; delayed edit guards use the model revision. */
 function sameTiles(left: TilesetArtSnapshot["tiles"], right: TilesetArtSnapshot["tiles"]): boolean {
   if (left === right) return true;
   if (left.length !== right.length) return false;
@@ -168,7 +170,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     readonly command: TilesetArtCommand;
     readonly finish: () => void;
   }[]>([]);
-  const pendingCommandBaselineRef = useRef<{ readonly document: typeof doc; readonly tiles: TilesetArtSnapshot["tiles"] } | null>(null);
+  const pendingCommandBaselineRef = useRef<{ readonly document: typeof doc; readonly revision: number } | null>(null);
   const applyCommandRef = useRef<(command: TilesetArtCommand, finish?: () => void) => void>(() => undefined);
   const pendingFocusRef = useRef<PendingFocus | null>(null);
   useLayoutEffect(() => {
@@ -475,7 +477,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const applyCommand = (command: TilesetArtCommand, finishPending?: () => void): void => {
     if (finishPending === undefined && (!canTransform || pendingEditsLockedRef.current || savePendingRef.current)) return;
     if (pendingCommandBaselineRef.current?.document !== doc) {
-      pendingCommandBaselineRef.current = { document: doc, tiles: doc.getSnapshot().tiles };
+      pendingCommandBaselineRef.current = { document: doc, revision: doc.getSnapshot().revision };
     }
     const finish = finishPending ?? submitted.current.begin();
     if (finishPending !== undefined) {
@@ -492,7 +494,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         return;
       }
       const baseline = pendingCommandBaselineRef.current;
-      if (baseline !== null && !sameTiles(baseline.tiles, current.tiles)) {
+      if (baseline !== null && baseline.revision !== current.revision) {
         setRefusal("The tileset changed while artwork commands were waiting; the queued artwork command was not applied.");
         finish();
         drainPendingCommands();
@@ -523,11 +525,11 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     setApplyPending(true);
     void Promise.resolve().then(() => {
       const baseline = pendingCommandBaselineRef.current;
-      if (baseline?.document !== doc || !sameTiles(baseline.tiles, doc.getSnapshot().tiles)) {
+      if (baseline?.document !== doc || baseline.revision !== doc.getSnapshot().revision) {
         setRefusal("The tileset changed while artwork commands were waiting; the queued artwork command was not applied.");
         return null;
       }
-      return doc.apply(command);
+      return doc.apply(command, { expectedRevision: baseline.revision });
     }).then((result) => {
       if (result === null) return;
       if (!result.ok) {
@@ -535,7 +537,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         else setRefusal(result.rejection.message);
         return;
       }
-      pendingCommandBaselineRef.current = { document: doc, tiles: doc.getSnapshot().tiles };
+      pendingCommandBaselineRef.current = { document: doc, revision: doc.getSnapshot().revision };
       setRefusal(null);
       setEditNotice(null);
       try {

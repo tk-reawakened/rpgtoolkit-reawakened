@@ -23,3 +23,5 @@ Independent expected pixels exercise every listed T-36 operation, keyboard/numer
 ## Dependencies and decisions
 
 Prerequisites: 1, 2, 22. Apply the epic Notes, format specs, AD-18/19/20/22/29 and ADR 0031; T-36 maps to CAP-16. Preserve same-version legacy data and residue, use existing document/history services and the shared browser, and keep host I/O behind platform-services.
+
+**Internal snapshot concurrency note.** Tileset-art snapshots expose the `BinaryDocument` generation internally; delayed view edits send it through the existing `expectedRevision` option for authoritative host validation. This revision travels only in editor snapshots and never enters `.tst` bytes or paint/transform command payloads.

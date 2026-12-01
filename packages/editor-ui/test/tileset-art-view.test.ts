@@ -28,13 +28,14 @@ after(() => GlobalRegistrator.unregister());
 function realViewDocument(
   doc: TilesetArtDocument,
   save: TilesetArtViewDocument["save"],
-  apply: TilesetArtViewDocument["apply"] = (command) => doc.apply(command),
+  apply: TilesetArtViewDocument["apply"] = (command, options) => doc.apply(command, options),
+  getSnapshot: TilesetArtViewDocument["getSnapshot"] = () => doc.getSnapshot(),
 ): TilesetArtViewDocument {
   // Explicit forwarding is intentional: spreading a private-field model instance breaks its methods' receiver.
   return {
     kind: doc.kind,
     identity: doc.identity,
-    getSnapshot: () => doc.getSnapshot(),
+    getSnapshot,
     subscribe: (listener) => doc.subscribe(listener),
     apply,
     save,
@@ -449,17 +450,19 @@ test("queued transform refuses a clean reload after an unchanged transform", asy
   ok(opened.ok);
   const doc = opened.document;
   const pendingEdits = createPendingEdits();
+  let visibleSnapshot = doc.getSnapshot();
   let release!: () => void;
   const acknowledgment = new Promise<void>((resolve) => { release = resolve; });
   let first = true;
-  const decorated = realViewDocument(doc, () => doc.save(), async (command: TilesetArtCommand) => {
-    const result = doc.apply(command);
+  const decorated = realViewDocument(doc, () => doc.save(), async (command: TilesetArtCommand, options) => {
+    const result = doc.apply(command, options);
     if (first) {
       first = false;
+      visibleSnapshot = doc.getSnapshot();
       await acknowledgment;
     }
     return result;
-  });
+  }, () => visibleSnapshot);
   const el = document.createElement("div");
   document.body.append(el);
   let handle: ViewHandle | undefined;
@@ -472,11 +475,12 @@ test("queued transform refuses a clean reload after an unchanged transform", asy
     await act(() => { rotate.click(); mirror.click(); });
     ok((await host.fs.writeProject(identity.projectId, PATH, exampleTileset())).ok);
     equal(await doc.checkExternal(), "reloaded", "the unchanged first transform leaves the document clean");
+    ok(visibleSnapshot.revision !== doc.getSnapshot().revision, "the webview still holds its pre-reload snapshot");
     release();
     ok((await pendingEdits.settle("explicit")).ok);
     equal(doc.getSnapshot().dirty, false);
     deepEqual(doc.serialize(), exampleTileset(), "the queued transform does not overwrite the replacement tileset");
-    ok([...el.querySelectorAll('[role="alert"]')].some((node) => node.textContent?.includes("queued artwork command was not applied")));
+    ok([...el.querySelectorAll('[role="alert"]')].some((node) => node.textContent?.includes("changed while this edit was open")), "the authoritative model rejects the stale remote revision");
   } finally {
     release();
     await act(() => handle?.dispose());
