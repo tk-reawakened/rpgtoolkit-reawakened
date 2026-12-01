@@ -19,6 +19,14 @@ const PATHS = {
   save: "M4 3h13l4 4v14H3V3Z M7 3v7h10V3 M7 21v-7h10v7",
 } as const;
 
+/** The icon names this set can draw. */
+export type IconName = keyof typeof PATHS;
+
+/** Whether a command's icon name is one this set can draw. */
+export function isIconName(name: string): name is IconName {
+  return Object.hasOwn(PATHS, name);
+}
+
 type IconActionProps = JSX.IntrinsicElements["button"] & {
   readonly icon: keyof typeof PATHS;
   readonly label: string;

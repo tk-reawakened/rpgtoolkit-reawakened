@@ -1,6 +1,8 @@
 import type { CommandRegistry, WorkbenchCommand } from "@tk-reawakened/editor-model";
+import { COMMAND_CONTROL_ATTRIBUTE, COMMAND_SCOPE_ATTRIBUTE, commandScopeRegistry } from "./command-scope.tsx";
 
 const SURFACE = "[data-tkr-editor]";
+const SCOPE = `[${COMMAND_SCOPE_ATTRIBUTE}]`;
 const CONTROLS = "button, select, input[type=checkbox], input[type=radio], input[type=color], summary";
 
 function available(element: HTMLElement): boolean {
@@ -24,8 +26,13 @@ function nameOf(element: HTMLElement): string {
 }
 
 /**
- * Adapt the focused editor's accessible controls to commands, preserving their single action handler.
- * Data cells and asset choices are not commands. A field command reveals/focuses its native picker.
+ * List the focused editor's commands in the workbench registry.
+ *
+ * Declared commands (ADR 0038 amendment, story 11.31) come from the `CommandScope` elements of the focused editor, or
+ * from a focused scope outside any editor tab, such as the history panel. Until every editor is converted, the focused
+ * editor's other accessible controls are also adapted to commands that click them (#2936); a control drawn from a
+ * declared command is skipped, so nothing is listed twice. Data cells and asset choices are not commands. A field
+ * command reveals/focuses its native picker.
  * docs/editor-features.md#focused-editor-actions
  */
 export function connectEditorCommands(scope: HTMLElement, registry: CommandRegistry): () => void {
@@ -36,6 +43,13 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
   let initialized = false;
   const ids = new WeakMap<HTMLElement, number>();
   let disposed = false;
+  let previousDeclared = "";
+  const watched = new Map<CommandRegistry, () => void>();
+  // The editor tab, or a command scope outside any tab, that a focused element belongs to.
+  const rootOf = (element: Element): HTMLElement | null => {
+    const root = element.closest<HTMLElement>(SURFACE) ?? element.closest<HTMLElement>(SCOPE);
+    return root !== null && scope.contains(root) ? root : null;
+  };
 
   const refresh = (): void => {
     if (disposed) return;
@@ -44,21 +58,52 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
     }
     const root = active;
     const title = root?.getAttribute("data-tkr-editor") ?? "Editor";
-    const next = root === null ? [] : Array.from(root.querySelectorAll<HTMLElement>(CONTROLS))
+    const surface = root !== null && root.matches(SURFACE);
+    // Declared commands of this root's scopes: the root itself when it is a scope, and the scopes inside it that no
+    // nested editor tab owns.
+    const scopeElements = root === null ? [] : [root, ...Array.from(root.querySelectorAll<HTMLElement>(SCOPE))]
+      .filter((element) => element.matches(SCOPE) && element.closest(SURFACE) === (surface ? root : null));
+    const declared: { readonly element: HTMLElement; readonly registry: CommandRegistry; readonly command: WorkbenchCommand }[] = [];
+    const declaredIds = new Set<string>();
+    for (const element of scopeElements) {
+      const local = commandScopeRegistry(element);
+      if (local === undefined) continue;
+      for (const command of local.getCommands()) {
+        if (declaredIds.has(command.id)) continue;
+        declaredIds.add(command.id);
+        declared.push({ element, registry: local, command });
+      }
+    }
+    const registries = new Set(declared.map((entry) => entry.registry));
+    for (const [local, stop] of watched) if (!registries.has(local)) { stop(); watched.delete(local); }
+    for (const local of registries) if (!watched.has(local)) watched.set(local, local.subscribe(refresh));
+    const declaredSignature = declared.map(({ command }) =>
+      `${command.id}\u0000${command.label}\u0000${command.disabled === true ? command.disabledReason ?? "" : "\u0001"}`).join("\u0002");
+    const next = root === null || !surface ? [] : Array.from(root.querySelectorAll<HTMLElement>(CONTROLS))
       .filter((element) => element.closest(SURFACE) === root
+        && !element.hasAttribute(COMMAND_CONTROL_ATTRIBUTE)
         && element.closest('[role=grid], [role=listbox], [role=tree], [data-editor-commands="exclude"]') === null
         && (element.hasAttribute("data-editor-save") || available(element)))
       .map((element) => ({ element, label: nameOf(element), disabled: disabled(element), shortcut: element.getAttribute("aria-keyshortcuts"), commandId: element.getAttribute("data-editor-command-id") }))
       .filter((entry) => entry.label !== "");
-    if (initialized && next.length === previous.length && next.every((entry, i) => {
+    if (initialized && declaredSignature === previousDeclared && next.length === previous.length && next.every((entry, i) => {
       const old = previous[i]!;
       return entry.element === old.element && entry.label === old.label && entry.disabled === old.disabled
         && entry.shortcut === old.shortcut && entry.commandId === old.commandId;
     })) return;
     initialized = true;
     previous = next;
+    previousDeclared = declaredSignature;
     unregister();
-    const commands = next.map((entry): WorkbenchCommand => {
+    const declaredCommands = declared.map(({ element, registry: local, command }): WorkbenchCommand => ({
+      ...command,
+      // Commands captured before a focus/tab change can never act on a scope that is no longer the focused one.
+      run: () => {
+        if (disposed || active !== root || root === null || !scope.contains(element) || !root.contains(element)) return;
+        local.execute(command.id);
+      },
+    }));
+    const adapted = next.filter((entry) => !declaredIds.has(entry.commandId ?? "")).map((entry): WorkbenchCommand => {
       const { element } = entry;
       if (!ids.has(element)) ids.set(element, ++sequence);
       const save = element.hasAttribute("data-editor-save");
@@ -80,23 +125,26 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
         },
       };
     });
+    const commands = [...declaredCommands, ...adapted];
     if (!commands.some((command) => command.id === "file.save")) commands.push({ id: "file.save", category: "File", label: "Save Active Document", shortcut: "Ctrl+S", disabled: true, run: () => {} });
     unregister = registry.registerMany(commands);
   };
   const onFocus = (event: Event): void => {
-    const root = event.target instanceof Element ? event.target.closest<HTMLElement>(SURFACE) : null;
-    if (root !== null && scope.contains(root)) { active = root; refresh(); }
+    const root = event.target instanceof Element ? rootOf(event.target) : null;
+    if (root !== null) { active = root; refresh(); }
     else if (event.target instanceof Element && event.target.closest('[role="tab"]')) { active = null; refresh(); }
   };
   scope.addEventListener("focusin", onFocus);
   scope.addEventListener("pointerdown", onFocus);
   const observer = new MutationObserver(refresh);
   observer.observe(scope, { subtree: true, childList: true, characterData: true, attributes: true,
-    attributeFilter: ["disabled", "hidden", "inert", "aria-disabled", "aria-hidden", "aria-label", "aria-labelledby", "aria-keyshortcuts", "class", "style", "data-tkr-editor", "data-editor-command-id"] });
+    attributeFilter: ["disabled", "hidden", "inert", "aria-disabled", "aria-hidden", "aria-label", "aria-labelledby", "aria-keyshortcuts", "class", "style", "data-tkr-editor", "data-editor-command-id", COMMAND_SCOPE_ATTRIBUTE, COMMAND_CONTROL_ATTRIBUTE] });
   refresh();
   return () => {
     disposed = true;
     observer.disconnect();
+    for (const stop of watched.values()) stop();
+    watched.clear();
     scope.removeEventListener("focusin", onFocus);
     scope.removeEventListener("pointerdown", onFocus);
     unregister();

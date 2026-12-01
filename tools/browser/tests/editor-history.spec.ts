@@ -138,4 +138,18 @@ test("history is kept in the project, previews a saved version read-only, restor
   await expect(title).toHaveValue("Second saved");
   // The model title changes before the async restore reaches storage; only the real saved-byte hash proves completion.
   await expect.poll(() => projectHash(page, folder, true), { timeout: 30_000, intervals: [100, 250, 500, 1_000] }).toBe(latestSave!.sha256);
+
+  // The panel's actions are declared commands (story 11.31, ADR 0038 amendment): while the panel has focus, the palette
+  // lists them by their own names, says why one is unavailable, and runs them.
+  await panel.getByRole("button", { name: "Document", exact: true }).focus();
+  await page.keyboard.press("Control+Shift+P");
+  const search = page.getByRole("combobox", { name: "Search commands and files" });
+  await search.fill(">Cancel History Restore");
+  const cancel = page.locator(".tkr-command-palette-option").filter({ hasText: "Cancel History Restore or Delete" });
+  await expect(cancel).toBeDisabled();
+  await expect(cancel.locator(".tkr-command-palette-reason")).toHaveText("Nothing is waiting for confirmation");
+  await search.fill(">Show Project History");
+  await search.press("Enter");
+  await expect(panel.getByRole("button", { name: "Project", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(rows.filter({ hasText: "Main/one.gam" }).first()).toBeVisible();
 });

@@ -1,0 +1,222 @@
+import {
+  bindCommands,
+  createCommandRegistry,
+  matchesKeys,
+  type CommandRegistry,
+  type CommandSet,
+  type WorkbenchCommand,
+} from "@tk-reawakened/editor-model";
+import { createContext, h, type ComponentChildren, type JSX } from "preact";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { IconAction, isIconName } from "./icon-action.tsx";
+import { useDocumentSnapshot } from "./use-document.ts";
+
+/**
+ * The editor command toolkit (ADR 0038 as amended 2026-12-01; story 11.31, #3746).
+ *
+ *   const commands = useEditorCommands(historyCommands, context);
+ *   <CommandScope commands={commands} as="section" class="tkr-history">
+ *     <CommandButton command="history.restoreSelected" />
+ *   </CommandScope>
+ *
+ * Each editor keeps its own small registry, so its buttons and shortcuts work in every host, including a VS Code webview
+ * with no workbench palette. The browser workbench finds the focused scope through `commandScopeRegistry` and lists its
+ * commands in the palette (`editor-commands.ts`).
+ */
+
+/** Marks the element of a command scope, so the workbench can find the focused one. */
+export const COMMAND_SCOPE_ATTRIBUTE = "data-tkr-command-scope";
+/** Marks a control drawn from a command, so the DOM-reading adapter does not register it a second time. */
+export const COMMAND_CONTROL_ATTRIBUTE = "data-command";
+
+const scopes = new WeakMap<Element, CommandRegistry>();
+
+/** The registry of a mounted command scope element, if it is one. */
+export function commandScopeRegistry(element: Element): CommandRegistry | undefined {
+  return scopes.get(element);
+}
+
+const ScopeContext = createContext<CommandRegistry | null>(null);
+
+function signatureOf(commands: readonly WorkbenchCommand[]): string {
+  return commands.map((command) => `${command.id}\u0000${command.label}\u0000${command.disabled === true ? command.disabledReason ?? "" : "\u0001"}`).join("\u0002");
+}
+
+/**
+ * Bind an editor's command set to its current state and return the editor's registry. `enabled` is re-evaluated after
+ * every render, and the registry publishes only when a label or enabled state changed. Commands always read the latest
+ * `context` when they run.
+ */
+export function useEditorCommands<Context>(set: CommandSet<Context>, context: Context): CommandRegistry {
+  const contextRef = useRef(context);
+  contextRef.current = context;
+  const state = useRef<{ set: CommandSet<Context>; signature: string; unregister: () => void } | null>(null);
+  const [registry] = useState(() => {
+    // Registered during the first render so the scope's controls find their commands immediately.
+    const created = createCommandRegistry();
+    const bound = bindCommands(set, () => contextRef.current);
+    state.current = { set, signature: signatureOf(bound), unregister: created.registerMany(bound) };
+    return created;
+  });
+  useLayoutEffect(() => {
+    const current = state.current!;
+    const bound = bindCommands(set, () => contextRef.current);
+    const signature = signatureOf(bound);
+    if (current.set === set && current.signature === signature) return;
+    // A different set drops the old ids first; the same set replaces its commands in place.
+    if (current.set !== set) current.unregister();
+    state.current = { set, signature, unregister: registry.registerMany(bound) };
+  });
+  return registry;
+}
+
+const TEXT_ENTRY = "textarea, select, [contenteditable=''], [contenteditable='true'], .monaco-editor, "
+  + "input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color])";
+
+/**
+ * Run the command whose `keys` match a key press inside a scope. A text field, a code editor or an open dialog keeps
+ * its keys, and a key already handled (or being composed) is left alone. Returns whether a command ran.
+ */
+export function dispatchCommandKeys(registry: CommandRegistry, event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || event.isComposing) return false;
+  const target = event.target instanceof Element ? event.target : null;
+  if (target !== null && (target.closest(TEXT_ENTRY) !== null || target.closest("dialog[open]") !== null)) return false;
+  const command = registry.getCommands().find((candidate) => candidate.keys !== undefined && matchesKeys(candidate.keys, event));
+  if (command === undefined || command.disabled === true) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  return registry.execute(command.id);
+}
+
+type ScopeProps = Omit<JSX.IntrinsicElements["div"], "ref" | "onKeyDown"> & {
+  readonly onKeyDown?: (event: KeyboardEvent) => void;
+  readonly commands: CommandRegistry;
+  /** The element the scope renders, so it can be the view's own root rather than an extra wrapper. */
+  readonly as?: keyof JSX.IntrinsicElements;
+  readonly children?: ComponentChildren;
+};
+
+/** The element that owns an editor's commands: it provides them to its controls, dispatches their keys, and is how the workbench finds them. */
+export function CommandScope({ commands, as = "div", children, onKeyDown, ...rest }: ScopeProps) {
+  const element = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const target = element.current;
+    if (target === null) return undefined;
+    scopes.set(target, commands);
+    return () => { scopes.delete(target); };
+  }, [commands]);
+  const keyDown = (event: KeyboardEvent): void => {
+    onKeyDown?.(event);
+    dispatchCommandKeys(commands, event);
+  };
+  return <ScopeContext.Provider value={commands}>
+    {h(as, { ...rest, ref: element, [COMMAND_SCOPE_ATTRIBUTE]: "", onKeyDown: keyDown } as Record<string, unknown>, children)}
+  </ScopeContext.Provider>;
+}
+
+function useScopeCommand(id: string): { readonly registry: CommandRegistry; readonly command: WorkbenchCommand } {
+  const registry = useContext(ScopeContext);
+  if (registry === null) throw new Error(`Command control "${id}" is not inside a CommandScope.`);
+  useDocumentSnapshot(registry);
+  const command = registry.getCommands().find((candidate) => candidate.id === id);
+  if (command === undefined) throw new Error(`Command "${id}" is not defined in this scope.`);
+  return { registry, command };
+}
+
+function tooltipOf(command: WorkbenchCommand): string | undefined {
+  if (command.disabled === true && command.disabledReason !== undefined) return command.disabledReason;
+  return command.shortcut === undefined ? undefined : `${command.label} (${command.shortcut})`;
+}
+
+type ButtonProps = Omit<JSX.IntrinsicElements["button"], "onClick" | "disabled" | "type" | "ref"> & {
+  readonly command: string;
+  /** `icon` shows the command's icon with its label as the name and tooltip; without a known icon it shows text. */
+  readonly display?: "text" | "icon";
+  /** Text for this place in the view, such as a confirmation step; the palette keeps the command's label. */
+  readonly children?: ComponentChildren;
+};
+
+/** A button drawn from a command: label, icon, tooltip, shortcut and enabled state all come from its definition. */
+export function CommandButton({ command: id, display = "text", children, ...rest }: ButtonProps) {
+  const { registry, command } = useScopeCommand(id);
+  const run = (): void => { registry.execute(id); };
+  const shared = { [COMMAND_CONTROL_ATTRIBUTE]: id, disabled: command.disabled === true } as const;
+  if (display === "icon" && command.icon !== undefined && isIconName(command.icon)) {
+    return <IconAction {...rest} {...shared} icon={command.icon} label={command.label} {...(command.keys === undefined ? {} : { shortcut: command.keys })} onClick={run} />;
+  }
+  return <button {...rest} {...shared} type="button" aria-keyshortcuts={command.keys} title={tooltipOf(command)} onClick={run}>
+    {children ?? command.label}
+  </button>;
+}
+
+/** A menu item drawn from a command, for a `CommandMenu` or any `role="menu"` container. */
+export function CommandMenuItem({ command: id, onRan }: { readonly command: string; readonly onRan?: () => void }) {
+  const { registry, command } = useScopeCommand(id);
+  return <button type="button" role="menuitem" class="tkr-command-menu-item" {...{ [COMMAND_CONTROL_ATTRIBUTE]: id }}
+    disabled={command.disabled === true} aria-keyshortcuts={command.keys} title={tooltipOf(command)}
+    onClick={() => { if (registry.execute(id)) onRan?.(); }}>
+    <span>{command.label}</span>
+    {command.shortcut === undefined ? null : <kbd class="tkr-command-kbd">{command.shortcut}</kbd>}
+  </button>;
+}
+
+/**
+ * A menu of commands, used as a dropdown or a right-click menu. Arrow keys move between items, Home and End jump, and
+ * Escape or running an item closes it and hands focus back.
+ */
+export function CommandMenu({ commands: ids, label, onClose, context = false }: {
+  readonly commands: readonly string[];
+  readonly label: string;
+  readonly onClose: () => void;
+  /** A right-click menu, anchored to its element by the stylesheet (inline positions are forbidden by the CSP). */
+  readonly context?: boolean;
+}) {
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => { menu.current?.querySelector<HTMLButtonElement>("[role=menuitem]:not(:disabled)")?.focus(); }, []);
+  const onKeyDown = (event: KeyboardEvent): void => {
+    const items = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]:not(:disabled)") ?? []);
+    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    const move = (to: number): void => { event.preventDefault(); items[(to + items.length) % items.length]?.focus(); };
+    if (event.key === "ArrowDown") move(index + 1);
+    else if (event.key === "ArrowUp") move(index - 1);
+    else if (event.key === "Home") move(0);
+    else if (event.key === "End") move(items.length - 1);
+    else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); }
+  };
+  return <div ref={menu} role="menu" aria-label={label} class={context ? "tkr-command-menu tkr-command-context-menu" : "tkr-command-menu"} onKeyDown={onKeyDown}>
+    {ids.map((id) => <CommandMenuItem key={id} command={id} onRan={onClose} />)}
+  </div>;
+}
+
+/**
+ * A right-click menu for an element: spread `onContextMenu` on it and render `menu` (null while closed) inside a
+ * positioned container next to it. The menu opens for a right click or the context-menu key, anchored to the element
+ * rather than the pointer (the strict CSP forbids inline positions), and closes on Escape, on running an item or on a
+ * click elsewhere, handing focus back to the element.
+ */
+export function useCommandContextMenu(ids: readonly string[], label: string): {
+  readonly onContextMenu: (event: MouseEvent) => void;
+  readonly menu: JSX.Element | null;
+} {
+  const [invoker, setInvoker] = useState<HTMLElement | null | undefined>(undefined);
+  const close = (): void => {
+    const target = invoker ?? null;
+    setInvoker(undefined);
+    if (target !== null && target.isConnected) queueMicrotask(() => target.focus());
+  };
+  useEffect(() => {
+    if (invoker === undefined) return undefined;
+    const outside = (event: MouseEvent): void => {
+      if (event.target instanceof Element && event.target.closest(".tkr-command-context-menu") === null) setInvoker(undefined);
+    };
+    document.addEventListener("mousedown", outside);
+    return () => document.removeEventListener("mousedown", outside);
+  }, [invoker]);
+  return {
+    onContextMenu: (event) => {
+      event.preventDefault();
+      setInvoker(event.currentTarget instanceof HTMLElement ? event.currentTarget : null);
+    },
+    menu: invoker === undefined ? null : <CommandMenu commands={ids} label={label} onClose={close} context />,
+  };
+}

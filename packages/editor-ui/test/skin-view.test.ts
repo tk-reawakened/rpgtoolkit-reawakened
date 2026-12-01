@@ -21,9 +21,13 @@ async function untilChosen(root: HTMLElement): Promise<void> {
   await settleUntil(() => !(root.textContent ?? "").includes("Choosing image…"));
 }
 
-/** Flush every pending turn of the view's reads; the memory host answers on the task queue, not only microtasks. */
+/**
+ * Flush every pending turn of the view's reads; the memory host answers on the task queue, not only microtasks, and Web
+ * Crypto answers on a later event-loop turn still, which under load can be well past a hundred turns (#3749). The bound
+ * counts turns, not time, and is reached only when the state never arrives.
+ */
 async function settleUntil(done: () => boolean): Promise<void> {
-  for (let turn = 0; turn < 100 && !done(); turn += 1) {
+  for (let turn = 0; turn < 20_000 && !done(); turn += 1) {
     await act(async () => { await new Promise<void>((resolve) => { setImmediate(resolve); }); });
   }
   ok(done(), "the skin view did not settle");
