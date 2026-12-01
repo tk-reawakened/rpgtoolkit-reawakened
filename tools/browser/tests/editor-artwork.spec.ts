@@ -576,14 +576,16 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   await page.getByRole("button", { name: "Save active editor" }).click();
   await expect(editor.getByRole("status")).toHaveText("Artwork source saved.");
   await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(afterNormalSave)));
+  await expect(editor).not.toContainText(/\b(?:current|fresh(?:ness)?|up[-\s]to[-\s]date)\b/i);
 
   await firstLayer.getByLabel("Opacity").fill("200");
   await firstLayer.getByLabel("Opacity").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: "Save All Open Documents", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: `Saved ${fixture.path}.` })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: `Saved ${fixture.path}.` })).toHaveText(`Saved ${fixture.path}.`);
   const afterSaveAll = afterNormalSave.replace("opacity: 255}", "opacity: 200}");
   await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(afterSaveAll)));
+  await expect(editor).not.toContainText(/\b(?:current|fresh(?:ness)?|up[-\s]to[-\s]date)\b/i);
 
   const digestInitial = createHash("sha256").update(new TextEncoder().encode(fixture.source)).digest("hex");
   const digestAfterNormalSave = createHash("sha256").update(new TextEncoder().encode(afterNormalSave)).digest("hex");

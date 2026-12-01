@@ -182,7 +182,23 @@ export function createNativeArtworkSourceTextEditorProvider(
           let refused: string | null = null;
           try {
             refused = saveGate === undefined ? null : await saveGate.prepare(document);
-            if (refused === null) saved = await vscode.workspace.save(document.uri);
+            if (refused === null) {
+              let saveEventObserved = false;
+              const saveEvent = vscode.workspace.onDidSaveTextDocument((savedDocument) => {
+                if (savedDocument.uri.toString() === document.uri.toString()) saveEventObserved = true;
+              });
+              try {
+                saved = await vscode.workspace.save(document.uri);
+                // An undefined result can mean either refusal or a completed retry; confirm a real save event and persisted text.
+                if (saved === undefined && saveEventObserved && !document.isDirty) {
+                  const savedText = new TextDecoder("utf-8", { fatal: true }).decode(await vscode.workspace.fs.readFile(document.uri)).replace(/\r\n?/g, "\n");
+                  const currentText = document.getText().replace(/\r\n?/g, "\n");
+                  if (saveEventObserved && !document.isDirty && savedText === currentText) saved = document.uri;
+                }
+              } finally {
+                saveEvent.dispose();
+              }
+            }
           }
           catch (error) { saveError = error instanceof Error ? error.message : String(error); }
           finally {

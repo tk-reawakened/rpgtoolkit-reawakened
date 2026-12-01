@@ -64,7 +64,8 @@ verify = "Save and reopen a layered animated source with recipes, then edit one 
 notes = [
   "Evidence pinned to 11289cd97c79f75823ff4460ac6b8c7f635682fb: native-data 14/14 and editor-model test typecheck passed; the scoped Browser acceptance tests passed 2/2; both opt-in VS Code Web artwork proofs passed.",
   "The VS Code proof captures and restores an explicit saved-revision checkpoint (not unsaved hot exit), restores the nested source/payload closure after later edits, preserves a later-created file absent from the snapshot, keeps a missing-source reference, and proves actual EACCES save refusal leaves the local edit available.",
-  "The Browser proof verifies prior saved source/payload recovery after payload corruption, preserves unrelated Notes/keep.txt, and verifies checkpoint-write refusal. Both source views explicitly avoid authoring generated outputs; the artwork snapshot has no output-freshness state.",
+  "The real VS Code retry regression for #3757 proves the initial EACCES refusal remains visible and the retry reports success only with a save event, clean document, and matching persisted text; this does not claim output freshness.",
+  "The Browser proof verifies prior saved source/payload recovery after payload corruption, preserves unrelated Notes/keep.txt, and verifies checkpoint-write refusal. After persisted source edits, both editor views are asserted free of current/fresh/up-to-date claims; the Browser Save All status must exactly identify the saved path. The artwork snapshot has no output-freshness state.",
   "No Hash importer was introduced or used; this story makes no output-freshness claim."
 ]
 covers = ["CAP-16"]
