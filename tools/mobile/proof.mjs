@@ -23,7 +23,7 @@ import { launchAndConnect as retryAttach } from "./proof-retry.mjs";
 import { probeScreenshotStages } from "./proof-telemetry.mjs";
 import { scheduleEmulatorCleanup } from "./proof-cleanup.mjs";
 import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./proof-tap.mjs";
-import { classifyCueCapture, installMobileWasmProvenance, runAndroidAudioCapture, verifyMobileApkPair } from "./native-audio-proof.mjs";
+import { classifyCueCapture, hasAlignedRenderedCapture, installMobileWasmProvenance, runAndroidAudioCapture, verifyMobileApkPair } from "./native-audio-proof.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
@@ -625,10 +625,17 @@ async function main() {
           && control.order > cue.playOrder && control.atEpochMs <= mutedEnd)) {
           throw new Error("the exact SF3 fixture cue or its bank changed before the muted-cue negative control completed");
         }
-        if (!(proof.nativeAudio.renderedCuePeak > 0.0001)) {
-          throw new Error(`the page analyser observed no PCM during the exact isolated SF3 capture window: ${JSON.stringify({
+        const selectedWindow = proof.nativeAudio.selectedPositiveWindow;
+        const sameAttempt = windows.find((entry) => entry.attempt === selectedWindow?.attempt
+          && entry.windowGeneration === selectedWindow?.windowGeneration);
+        if (!hasAlignedRenderedCapture(proof.nativeAudio)) {
+          throw new Error(`native and rendered PCM did not both pass in the same analyser-complete SF3 capture attempt: ${JSON.stringify({
             cue,
+            selectedWindow,
+            sameAttempt,
+            nativeCapture: proof.nativeAudio.capture,
             renderedCuePeak: proof.nativeAudio.renderedCuePeak,
+            renderedCueWindowGeneration: proof.nativeAudio.renderedCueWindowGeneration,
             positiveWindows: windows,
             mutedControlCapture: muted,
           })}`);

@@ -209,6 +209,7 @@ export async function installMobileWasmProvenance(page, {
         window.__tkrMobileOutputGates.push(gate);
         const analyser = context.createAnalyser();
         analyser.fftSize = 2048;
+        window.__tkrMobileCueAnalyser = analyser;
         const meterSink = context.createGain();
         meterSink.gain.value = 0;
         analyser.connect(meterSink);
@@ -871,18 +872,40 @@ async function startRenderedPcmSampler(page) {
   return page.evaluate(() => {
     if (window.__tkrMobileRenderedPcmSampler !== undefined) throw new Error("a rendered-PCM capture sampler is already running");
     const meter = window.__tkrMobileCueMeter;
+    const analyser = window.__tkrMobileCueAnalyser;
+    const context = window.__tkrMobileAudioContext;
     if (typeof meter !== "function") throw new Error("mobile rendered-PCM meter was not attached to the production worklet");
-    const sampler = { samples: [], error: null, timer: null, sample: null };
+    if (!Number.isInteger(analyser?.fftSize) || analyser.fftSize <= 0
+      || !Number.isFinite(context?.sampleRate) || context.sampleRate <= 0) {
+      throw new Error("mobile rendered-PCM analyser window could not be identified");
+    }
+    const sampler = {
+      samples: [],
+      nextSampleIndex: 0,
+      bufferDurationMs: analyser.fftSize / context.sampleRate * 1_000,
+      sampleRate: context.sampleRate,
+      fftSize: analyser.fftSize,
+      error: null,
+      timer: null,
+      sample: null,
+    };
     sampler.sample = () => {
-      if (sampler.samples.length >= 256) return;
+      const context = window.__tkrMobileAudioContext;
       try {
-        const context = window.__tkrMobileAudioContext;
-        sampler.samples.push({
-          atEpochMs: Date.now(),
-          peak: meter(),
+        const atEpochMs = Date.now();
+        const peak = meter();
+        const currentTime = context?.currentTime ?? null;
+        const entry = {
+          atEpochMs,
+          peak,
           contextState: context?.state ?? null,
-          currentTime: context?.currentTime ?? null,
-        });
+          currentTime,
+        };
+        if (sampler.samples.length < 256) sampler.samples.push(entry);
+        else {
+          sampler.samples[sampler.nextSampleIndex] = entry;
+          sampler.nextSampleIndex = (sampler.nextSampleIndex + 1) % 256;
+        }
       } catch (error) {
         sampler.error = String(error);
         clearInterval(sampler.timer);
@@ -901,23 +924,63 @@ async function stopRenderedPcmSampler(page) {
     clearInterval(sampler.timer);
     sampler.sample();
     window.__tkrMobileRenderedPcmSampler = undefined;
-    return { samples: sampler.samples, error: sampler.error };
+    const samples = sampler.samples.length < 256
+      ? sampler.samples.slice()
+      : [...sampler.samples.slice(sampler.nextSampleIndex), ...sampler.samples.slice(0, sampler.nextSampleIndex)];
+    return {
+      samples,
+      bufferDurationMs: sampler.bufferDurationMs,
+      sampleRate: sampler.sampleRate,
+      fftSize: sampler.fftSize,
+      error: sampler.error,
+    };
   });
 }
 
 function summarizeRenderedCaptureWindow(capture, sampler) {
   const start = capture.startedAtEpochMs;
   const end = start + capture.durationMs;
-  const samples = (sampler?.samples ?? []).filter(({ atEpochMs }) => atEpochMs >= start && atEpochMs <= end);
+  const windowSamples = (sampler?.samples ?? []).filter(({ atEpochMs }) => atEpochMs >= start && atEpochMs <= end);
+  const bufferDurationMs = sampler?.bufferDurationMs ?? Number.POSITIVE_INFINITY;
+  const completeSamples = windowSamples.filter(({ atEpochMs, contextState, currentTime }) => atEpochMs >= start + bufferDurationMs
+    && contextState === "running" && Number.isFinite(currentTime));
+  const first = completeSamples[0];
+  const last = completeSamples.at(-1);
+  const wallElapsedMs = first === undefined || last === undefined ? 0 : last.atEpochMs - first.atEpochMs;
+  const contextElapsedMs = first === undefined || last === undefined ? 0 : (last.currentTime - first.currentTime) * 1_000;
+  const contextClockValid = completeSamples.length >= 2 && contextElapsedMs >= bufferDurationMs
+    && Math.abs(contextElapsedMs - wallElapsedMs) <= Math.max(100, wallElapsedMs * 0.2);
   return {
+    windowGeneration: capture.windowGeneration,
     startedAtEpochMs: start,
     endedAtEpochMs: end,
-    peak: samples.reduce((peak, sample) => Math.max(peak, sample.peak), 0),
-    sampleCount: samples.length,
-    contextStates: [...new Set(samples.map((sample) => sample.contextState))],
-    samples,
+    peak: contextClockValid ? completeSamples.reduce((peak, sample) => Math.max(peak, sample.peak), 0) : 0,
+    analyserSampleRate: sampler?.sampleRate ?? null,
+    analyserFftSize: sampler?.fftSize ?? null,
+    bufferDurationMs,
+    sampleCount: contextClockValid ? completeSamples.length : 0,
+    windowSampleCount: windowSamples.length,
+    contextClock: { valid: contextClockValid, wallElapsedMs, contextElapsedMs },
+    contextStates: [...new Set(windowSamples.map((sample) => sample.contextState))],
+    samples: windowSamples,
     samplerError: sampler?.error ?? null,
   };
+}
+
+export function hasAlignedRenderedCapture(nativeAudio) {
+  const selected = nativeAudio.selectedPositiveWindow;
+  const sameAttempt = nativeAudio.positiveWindows?.find((entry) => entry.attempt === selected?.attempt
+    && entry.windowGeneration === selected?.windowGeneration);
+  return sameAttempt !== undefined
+    && sameAttempt.capture === nativeAudio.capture
+    && sameAttempt.capture.windowGeneration === selected.windowGeneration
+    && sameAttempt.rendered.windowGeneration === selected.windowGeneration
+    && nativeAudio.renderedCueWindowGeneration === selected.windowGeneration
+    && sameAttempt.rendered.peak === nativeAudio.renderedCuePeak
+    && sameAttempt.capture.nonzeroSamples > 0
+    && sameAttempt.rendered.peak > 0.0001
+    && sameAttempt.rendered.sampleCount > 0
+    && sameAttempt.rendered.contextClock.valid;
 }
 
 
@@ -962,13 +1025,13 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
   }
   const positiveWindows = [];
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    await startRenderedPcmSampler(page);
+    const windowInfo = await markAudioCaptureWindow(runAdb, `isolated SF3 cue capture window ${attempt + 1}`);
+    if (windowInfo.startedAtEpochMs < cuePlayAcknowledgement.atEpochMs) {
+      throw new Error(`native SF3 capture window started before the selected worklet acknowledged play: ${JSON.stringify({ windowInfo, cuePlayAcknowledgement })}`);
+    }
     let sampler = null;
     try {
-      const windowInfo = await markAudioCaptureWindow(runAdb, `isolated SF3 cue capture window ${attempt + 1}`);
-      if (windowInfo.startedAtEpochMs < cuePlayAcknowledgement.atEpochMs) {
-        throw new Error(`native SF3 capture window started before the selected worklet acknowledged play: ${JSON.stringify({ windowInfo, cuePlayAcknowledgement })}`);
-      }
+      await startRenderedPcmSampler(page);
       const capture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
         && report.windowGeneration === windowInfo.windowGeneration && report.durationMs >= 1_000,
       `measuring isolated SF3 cue PCM window ${attempt + 1}`, 20_000);
@@ -980,8 +1043,14 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
       if (sampler === null) await stopRenderedPcmSampler(page).catch(() => null);
     }
   }
-  const positiveCapture = positiveWindows.reduce((best, entry) => (entry.capture.nonzeroSamples > best.capture.nonzeroSamples ? entry : best)).capture;
-  const renderedPeak = positiveWindows.reduce((peak, entry) => Math.max(peak, entry.rendered.peak), 0);
+  const pairedWindows = positiveWindows.filter((entry) => entry.capture.nonzeroSamples > 0
+    && entry.rendered.peak > 0.0001 && entry.rendered.sampleCount > 0 && entry.rendered.contextClock.valid);
+  const selectedPositiveWindow = (pairedWindows.length > 0 ? pairedWindows : positiveWindows)
+    .reduce((best, entry) => entry.capture.nonzeroSamples > best.capture.nonzeroSamples
+      || (entry.capture.nonzeroSamples === best.capture.nonzeroSamples && entry.rendered.peak > best.rendered.peak)
+      ? entry : best);
+  const positiveCapture = selectedPositiveWindow.capture;
+  const renderedPeak = selectedPositiveWindow.rendered.peak;
   const gateCount = await page.evaluate(() => {
     const gates = window.__tkrMobileOutputGates;
     if (!Array.isArray(gates) || gates.length === 0) throw new Error("mobile output gain gate was not connected to the production PCM worklet");
@@ -1023,9 +1092,14 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
   return {
     consentAction,
     capture: positiveCapture,
+    selectedPositiveWindow: {
+      attempt: selectedPositiveWindow.attempt,
+      windowGeneration: selectedPositiveWindow.windowGeneration,
+    },
     positiveWindows,
     cuePlayAcknowledgement,
     renderedCuePeak: renderedPeak,
+    renderedCueWindowGeneration: selectedPositiveWindow.rendered.windowGeneration,
     mutedControlCapture,
     outputGateCount: gateCount,
     sameSession: { before, after, boardEntry: board },
