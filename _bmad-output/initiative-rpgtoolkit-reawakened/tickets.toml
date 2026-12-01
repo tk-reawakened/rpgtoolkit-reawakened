@@ -173,7 +173,7 @@ tracker_id = "#1361"
 slug = "epic-desktop-shell"
 title = "Standalone editor in a desktop shell"
 covers = ["CAP-18"]
-after = [{ epic = 9, needs = "the independent player application (9.10) for editor/player release isolation acceptance" }, { epic = 11, needs = "shared editor documents, lifecycle, workspace, settings, language and run/test services" }, { epic = 12, needs = "the board editor for native editor-specific measurements, not a shell-choice spike" }, { epic = 13, needs = "persistent artwork source documents (13.22), for native artwork publication (15.11) only" }]
+after = [{ epic = 9, needs = "the independent player application (9.10) for editor/player release isolation acceptance" }, { epic = 11, needs = "shared editor documents, lifecycle, workspace, settings, language and run/test services" }, { epic = 12, needs = "the board editor for native editor-specific measurements, not a shell-choice spike" }, { epic = 13, needs = "persistent artwork source documents (13.22) and deferred journey evidence (13.19), for native artwork publication (15.11) only" }]
 
 [[epic]]
 id = 17

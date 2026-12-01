@@ -47,7 +47,9 @@ context: ['{project-root}/docs/guardrails.md', '{project-root}/docs/spec/formats
 - [ ] Record the selected provider and its supported storage behavior in the contract before implementation.
 - [ ] Prove the provider on its real storage surface with a competing writer after the last absence check. Check exact bytes and no partial payload at the final path.
 - [ ] Wire the verified provider through the existing artwork save and recovery boundary, without treating ordinary browser folder writes as capable.
-- [ ] In the supported editor, edit, save, close, reopen, and check exact PNG bytes and preserved artwork. Repeat with a late conflicting file and verify unchanged persisted source, unchanged external bytes and available dirty work.
+- [ ] Apply an effect to one frame in the desktop editor, save, close, and reopen. Check exact output PNG bytes and changed cel, a hidden editable original in that frame only, unaffected layers and frames, and unchanged region identities.
+- [ ] Repeat with late competing files. Reuse only verified identical bytes; for different bytes verify unchanged persisted source, unchanged external bytes and available dirty work.
+- [ ] Revisit the 13.19 acceptance list and exercise its deferred new-PNG save/reopen steps on the supported desktop host. Record actual results per journey rather than counting web or VS Code existing-payload checks.
 
 ## Implementation Notes
 
@@ -61,5 +63,5 @@ A disposable macOS probe staged and flushed a file, then published it with same-
 
 ## Verification
 
-- Existing BMAD store validation and scoped resolver must agree on 13.32.
+- Existing BMAD store validation and scoped resolver must agree on 15.11.
 - After implementation, run the affected host adapter tests and real editor save/reopen and refusal checks. The external writer must be independent of the save adapter.
