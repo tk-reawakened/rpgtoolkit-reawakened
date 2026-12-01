@@ -9,6 +9,7 @@ const HOST_DECODE_FORMATS: Record<string, true> = {
 };
 const HEADER_BYTES = 64;
 const TICKS_PER_SECOND = 60;
+const MP3_DECODER_DELAY_SAMPLES = 529;
 
 type DecodedAudio = Pick<AudioBuffer, "numberOfChannels" | "length" | "sampleRate" | "getChannelData">;
 
@@ -88,9 +89,37 @@ export function isHostDecodedAudio(bytes: Uint8Array, key: AssetKey): boolean {
   return candidateDecoder(bytes, key) !== null;
 }
 
+/** Compare host lengths before rounding to the playback tick duration. */
+function retainedLeadingSamples(decodedLength: number, playback: AudioPlaybackInfo, outputFrames: (samples: number) => number): number {
+  const { encodedFrames, leadingDelayFrames, trailingPaddingFrames, retainedInfoFrameSamples } = playback;
+  if (encodedFrames <= 0) return 0;
+  const distance = (sourceFrames: number): number => sourceFrames < 0 ? Number.POSITIVE_INFINITY : Math.min(
+    Math.abs(decodedLength - outputFrames(sourceFrames)),
+    Math.abs(decodedLength - outputFrames(sourceFrames - trailingPaddingFrames)),
+  );
+  let nearestDistance = distance(encodedFrames - leadingDelayFrames);
+  let trim = 0;
+  const consider = (sourceFrames: number, leadingSamples: number): void => {
+    const delta = distance(sourceFrames);
+    if (delta < nearestDistance || (delta === nearestDistance && leadingSamples < trim)) {
+      nearestDistance = delta;
+      trim = leadingSamples;
+    }
+  };
+  if (leadingDelayFrames > 0) consider(encodedFrames, leadingDelayFrames);
+  if (retainedInfoFrameSamples > 0) {
+    consider(encodedFrames - leadingDelayFrames - MP3_DECODER_DELAY_SAMPLES, 0);
+    const includingInfo = encodedFrames + retainedInfoFrameSamples;
+    consider(includingInfo, retainedInfoFrameSamples + leadingDelayFrames);
+    consider(includingInfo - leadingDelayFrames, retainedInfoFrameSamples);
+    consider(includingInfo - leadingDelayFrames - MP3_DECODER_DELAY_SAMPLES, Math.max(0, retainedInfoFrameSamples - MP3_DECODER_DELAY_SAMPLES));
+  }
+  return trim;
+}
+
 /**
- * Apply codec-recorded delay only when the host buffer's frame count proves that delay survived decoding, then fit the
- * resulting samples to the header's 60 Hz duration. Short buffers receive tail silence; excess tail is discarded.
+ * Remove recorded leading samples only when the decoded frame count supports it, then fit the samples to the header's
+ * 60 Hz duration. Short buffers receive tail silence; excess tail is discarded.
  */
 export function prepareHostDecodedAudio(decoded: DecodedAudio, playback: AudioPlaybackInfo, outputRateHz: number): HostDecodedAudio {
   const { info } = playback;
@@ -110,13 +139,12 @@ export function prepareHostDecodedAudio(decoded: DecodedAudio, playback: AudioPl
   }
   const sourceRate = info.sampleRateHz ?? outputRateHz;
   const outputFrames = (sourceFrames: number): number => Math.floor(sourceFrames * outputRateHz / sourceRate);
-  const encodedFrames = playback.encodedFrames;
   const delayFrames = playback.leadingDelayFrames;
   const paddingFrames = playback.trailingPaddingFrames;
   if (lengthTicks !== null) {
     const toleranceFrames = Math.ceil(outputRateHz / TICKS_PER_SECOND);
     const trimFrames = Math.ceil((delayFrames + paddingFrames) * outputRateHz / sourceRate);
-    const decoderDelayFrames = info.format === "audio.mp3" ? 529 : 0;
+    const decoderDelayFrames = info.format === "audio.mp3" ? MP3_DECODER_DELAY_SAMPLES : 0;
     const decoderDelay = Math.ceil(decoderDelayFrames * outputRateHz / sourceRate);
     const minimumFrames = Math.max(0, expectedFrames - toleranceFrames - decoderDelay);
     const retainedInfoFrames = Math.ceil(playback.retainedInfoFrameSamples * outputRateHz / sourceRate);
@@ -131,15 +159,7 @@ export function prepareHostDecodedAudio(decoded: DecodedAudio, playback: AudioPl
   if (expectedFrames * channels > 0x7fff_ffff) {
     throw new HostAudioDecodeError("format.unsupported", "decoded audio exceeds the host PCM allocation limit");
   }
-  const withDelay = encodedFrames > 0
-    ? Math.min(Math.abs(decoded.length - outputFrames(encodedFrames)), Math.abs(decoded.length - outputFrames(encodedFrames - paddingFrames)))
-    : Number.POSITIVE_INFINITY;
-  const withoutDelay = encodedFrames > 0
-    ? Math.min(Math.abs(decoded.length - outputFrames(encodedFrames - delayFrames)), Math.abs(decoded.length - outputFrames(encodedFrames - delayFrames - paddingFrames)))
-    : Number.POSITIVE_INFINITY;
-  const leadingDelay = delayFrames > 0 && withDelay < withoutDelay
-    ? Math.min(outputFrames(delayFrames), decoded.length)
-    : 0;
+  const leadingDelay = Math.min(outputFrames(retainedLeadingSamples(decoded.length, playback, outputFrames)), decoded.length);
   const samples = new Float32Array(expectedFrames * channels);
   const frames = Math.min(expectedFrames, Math.max(0, decoded.length - leadingDelay));
   const left = decoded.getChannelData(0);

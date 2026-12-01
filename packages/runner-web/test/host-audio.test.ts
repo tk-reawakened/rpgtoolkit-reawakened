@@ -266,7 +266,7 @@ test("host decode accepts the MP3 decoder delay without weakening the shortfall 
   );
 });
 
-test("host decode accepts a retained MP3 Info frame without allowing oversized output", () => {
+test("host decode strips only a retained MP3 Info frame and rejects oversized output", () => {
   const bytes = mp3Frames(11);
   bytes.set([0x49, 0x6e, 0x66, 0x6f], 36); // "Info" with no optional counts
   const playbackInfo = decodeAudioPlaybackInfo(bytes);
@@ -278,10 +278,26 @@ test("host decode accepts a retained MP3 Info frame without allowing oversized o
 
   const outputRate = 48_000;
   const channelData = (frames: number): AudioBuffer => decoded([new Float32Array(frames), new Float32Array(frames)], outputRate);
-  // A host may return all eleven MPEG frames, including the Info frame.
-  const prepared = prepareHostDecodedAudio(channelData(19_008), value, outputRate);
-  equal(prepared.lengthTicks, 22);
-  equal(prepared.prepared.samples.length, 17_600 * 2);
+  const musicFrames = 17_280;
+  const fitFrames = 17_600;
+  // Full Info, Info partly consumed by the 529-sample decoder discard, and no Info.
+  for (const infoFrames of [1_728, 934, 0]) {
+    const left = new Float32Array(infoFrames + musicFrames);
+    const right = new Float32Array(left.length);
+    left.fill(-0.75, 0, infoFrames);
+    right.fill(0.75, 0, infoFrames);
+    left[infoFrames] = 0.25;
+    right[infoFrames] = 0.5;
+    left[left.length - 1] = -0.5;
+    right[right.length - 1] = -0.25;
+    const prepared = prepareHostDecodedAudio(decoded([left, right], outputRate), value, outputRate);
+    const { samples } = prepared.prepared;
+    equal(prepared.lengthTicks, 22);
+    equal(samples.length, fitFrames * 2);
+    deepEqual([...samples.subarray(0, 2)], [0.25, 0.5], `first music frame with ${infoFrames} retained Info output frames`);
+    deepEqual([...samples.subarray((musicFrames - 1) * 2, musicFrames * 2)], [-0.5, -0.25], `last music frame with ${infoFrames} retained Info output frames`);
+    ok(samples.subarray(musicFrames * 2).every((sample) => sample === 0), "only the rounded tick tail is padded");
+  }
   // 22 ticks + one tick of rounding + one retained MPEG frame = 20,128 frames.
   equal(prepareHostDecodedAudio(channelData(20_128), value, outputRate).lengthTicks, 22);
   throws(
