@@ -2,7 +2,7 @@
 
 # Clean-room extraction questions — permanent 2D-to-ISO conversion
 
-**Status:** Owner-approved on 2026-12-01; questions answered and reviewed in [facts-round-19.md](facts-round-19.md). The approved scope is only the numbered questions below; do not broaden it.
+**Status:** Owner-approved on 2026-12-01; the original extraction passed independent review, and the corrected coordinate was later reviewed source-free. Q4 now links the retained mask in the existing tile spec; this clarification requires exact-head review. The approved scope remains only the numbered questions below; do not broaden it.
 
 **Scope:** The permanent T-36 conversion only. The owner has approved legacy-compatible paired-pixel averaging and requires the Reawakened compositor and preview projection to remain unchanged. Questions ask for observable pixel behavior, not implementation structure.
 
