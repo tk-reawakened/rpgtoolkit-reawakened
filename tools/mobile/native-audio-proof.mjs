@@ -146,6 +146,7 @@ export async function installMobileWasmProvenance(page, {
     if (typeof OriginalAudioContext !== "function") throw new Error("AudioContext is unavailable for mobile provenance instrumentation");
     window.__tkrMobileAudioContextSequence = 0;
     window.__tkrMobileAudioContexts = new Map();
+    window.__tkrMobileAudioWorkletLoads = [];
     window.__tkrMobileAudioNodes = new Map();
     window.AudioContext = class extends OriginalAudioContext {
       constructor(...args) {
@@ -154,6 +155,25 @@ export async function installMobileWasmProvenance(page, {
         this.__tkrMobileProofContextId = contextId;
         window.__tkrMobileAudioContext = this;
         window.__tkrMobileAudioContexts.set(contextId, this);
+        const audioWorklet = this.audioWorklet;
+        if (audioWorklet !== undefined && typeof audioWorklet.addModule === "function") {
+          const nativeAddModule = audioWorklet.addModule.bind(audioWorklet);
+          audioWorklet.addModule = (scriptURL, options) => {
+            const load = { contextId, url: String(scriptURL), error: null };
+            window.__tkrMobileAudioWorkletLoads.push(load);
+            let result;
+            try {
+              result = nativeAddModule(scriptURL, options);
+            } catch (error) {
+              load.error = String(error);
+              throw error;
+            }
+            return result.catch((error) => {
+              load.error = String(error);
+              throw error;
+            });
+          };
+        }
       }
     };
   });
@@ -475,12 +495,13 @@ export async function installMobileWasmProvenance(page, {
         } catch (probeError) {
           return {
             session: { timeOrigin: performance.timeOrigin, tick: window.__mobile?.tick ?? -1, board: window.__mobile?.board ?? null },
+            selectedContextId: selectedAudioNode.contextId,
             processors: window.__tkrMobileWorkletProcessors ?? 0,
             records,
             pageUses,
             workletUses: [],
             probeError: String(probeError),
-            workletLoads: (provenance.workletLoads ?? []).map((load) => ({ url: String(load.url), error: load.error === null ? null : String(load.error) })),
+            workletLoads: window.__tkrMobileAudioWorkletLoads.map(({ contextId, url, error }) => ({ contextId, url, error })),
           };
         }
         const mute = audioContext.createGain();
@@ -498,6 +519,8 @@ export async function installMobileWasmProvenance(page, {
           probe.port.postMessage(command);
         });
         let workletUses;
+        let workletAudioQuanta = [];
+        let workletAudioQuantumOverwrites = 0;
         try {
           const audio = await request("audio-events", (data) => data?.kind === "audio-events");
           if (audio.overflow) throw new Error("worklet audio observer overflowed before negative controls");
@@ -568,6 +591,8 @@ export async function installMobileWasmProvenance(page, {
           controlMute.disconnect();
           window.__tkrMobileNegativeControlMode = false;
           const finalAudio = await request("audio-events", (data) => data?.kind === "audio-events");
+          workletAudioQuanta = finalAudio.audioQuanta ?? [];
+          workletAudioQuantumOverwrites = finalAudio.audioQuantumOverwrites ?? 0;
           if (finalAudio.overflow) throw new Error("worklet audio observer overflowed during negative controls");
           records = await Promise.all(finalAudio.events.map(async ({ bankBytes, midiBytes, ...entry }) => ({
             ...entry,
@@ -594,13 +619,16 @@ export async function installMobileWasmProvenance(page, {
         }
         return {
           session: { timeOrigin: performance.timeOrigin, tick: window.__mobile?.tick ?? -1, board: window.__mobile?.board ?? null },
+          selectedContextId: selectedAudioNode.contextId,
           processors: window.__tkrMobileWorkletProcessors ?? 0,
           nodeAttempts: window.__tkrMobileAudioNodeAttempts ?? [],
           contextState: audioContext.state,
           records,
           pageUses,
           workletUses,
-          workletLoads: (provenance.workletLoads ?? []).map((load) => ({ url: String(load.url), error: load.error === null ? null : String(load.error) })),
+          workletLoads: window.__tkrMobileAudioWorkletLoads.map(({ contextId, url, error }) => ({ contextId, url, error })),
+          workletAudioQuanta,
+          workletAudioQuantumOverwrites,
         };
       }, {
         expectedBankSha256,
@@ -613,7 +641,7 @@ export async function installMobileWasmProvenance(page, {
       await Promise.all(scans);
       if (responseReadFailures.length > 0) throw new Error(`runtime response scan failed closed: ${JSON.stringify(responseReadFailures)}`);
       requireNoUnexpectedRawWasmResponses(rawWasmResponses);
-      const workletLoads = selectShippedWorkletLoads(observed.workletLoads);
+      const workletLoads = selectShippedWorkletLoads(observed.workletLoads, observed.selectedContextId);
       if (observed.processors < 1) {
         throw new Error(`the shipped page created no production PCM worklet: ${JSON.stringify({
           nodeAttempts: observed.nodeAttempts,
@@ -707,6 +735,8 @@ export async function installMobileWasmProvenance(page, {
         cueNegativeControls,
         pageRuntimeUses,
         workletRuntimeUses,
+        workletOutputQuanta: observed.workletAudioQuanta.filter((quantum) => quantum.nodeIdentity === selectedNodeIdentity),
+        workletOutputQuantumOverwrites: observed.workletAudioQuantumOverwrites,
         audioEvents: { plays, controls },
         cuePlayback: cue,
       };
@@ -797,8 +827,10 @@ export function classifyCueCapture({ positive, muted, minFrames = 24_000 }) {
  * The shipped page calls `AudioWorklet.addModule` with a root-relative URL, so provenance records that
  * relative string. Resolve every recorded URL against the page origin before matching the packaged module.
  */
-export function selectShippedWorkletLoads(loads) {
+export function selectShippedWorkletLoads(loads, contextId) {
+  if (!Number.isInteger(contextId)) return [];
   return loads.filter((load) => {
+    if (load.contextId !== contextId) return false;
     try {
       return new URL(String(load.url), "https://localhost/").pathname === "/apps/mobile/audio-worklet.js";
     } catch {
@@ -1104,7 +1136,7 @@ function summarizeRenderedCaptureWindow(capture, sampler) {
     windowGeneration: capture.windowGeneration,
     startedAtEpochMs: start,
     endedAtEpochMs: end,
-    peak: contextClockValid ? completeSamples.reduce((peak, sample) => Math.max(peak, sample.peak), 0) : 0,
+    peak: completeSamples.length === 0 ? null : completeSamples.reduce((peak, sample) => Math.max(peak, sample.peak), 0),
     analyserSampleRate: sampler?.sampleRate ?? null,
     analyserFftSize: sampler?.fftSize ?? null,
     bufferDurationMs,
@@ -1122,6 +1154,29 @@ function summarizeRenderedCaptureWindow(capture, sampler) {
     contextStates: [...new Set(windowSamples.map((sample) => sample.contextState))],
     samples: windowSamples,
     samplerError: sampler?.error ?? null,
+  };
+}
+
+/**
+ * Summarize bounded, test-only measurements taken from the selected worklet node's process output.
+ * A null peak means no matching measurements; a zero peak means observed silence.
+ */
+export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture) {
+  const start = capture.startedAtEpochMs;
+  const end = start + capture.durationMs;
+  const matching = quanta.filter((quantum) => quantum.nodeIdentity === nodeIdentity
+    && Number.isFinite(quantum.atEpochMs) && quantum.atEpochMs >= start && quantum.atEpochMs < end);
+  return {
+    windowGeneration: capture.windowGeneration,
+    nodeIdentity,
+    startedAtEpochMs: start,
+    endedAtEpochMs: end,
+    quantumCount: matching.length,
+    frames: matching.reduce((total, quantum) => total + quantum.frames, 0),
+    peak: matching.length === 0 ? null : matching.reduce((peak, quantum) => Math.max(peak, quantum.peak), 0),
+    nonzeroQuanta: matching.filter((quantum) => quantum.peak > 0).length,
+    firstQuantumAtEpochMs: matching.length === 0 ? null : Math.min(...matching.map((quantum) => quantum.atEpochMs)),
+    lastQuantumAtEpochMs: matching.length === 0 ? null : Math.max(...matching.map((quantum) => quantum.atEpochMs)),
   };
 }
 

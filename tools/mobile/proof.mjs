@@ -23,7 +23,7 @@ import { launchAndConnect as retryAttach } from "./proof-retry.mjs";
 import { probeScreenshotStages } from "./proof-telemetry.mjs";
 import { scheduleEmulatorCleanup } from "./proof-cleanup.mjs";
 import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./proof-tap.mjs";
-import { classifyCueCapture, hasAlignedRenderedCapture, installMobileWasmProvenance, runAndroidAudioCapture, verifyMobileApkPair } from "./native-audio-proof.mjs";
+import { classifyCueCapture, hasAlignedRenderedCapture, installMobileWasmProvenance, runAndroidAudioCapture, summarizeWorkletQuantumOutput, verifyMobileApkPair } from "./native-audio-proof.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
@@ -575,6 +575,14 @@ async function main() {
         const cueAt = cue.playedAtEpochMs;
         const cueAcknowledgement = proof.nativeAudio.cuePlayAcknowledgement;
         const windows = proof.nativeAudio.positiveWindows;
+        proof.nativeAudio.workletOutputWindows = windows.map(({ attempt, capture }) => ({
+          attempt,
+          ...summarizeWorkletQuantumOutput(
+            proof.wasmProvenance.workletOutputQuanta ?? [],
+            cue.nodeIdentity,
+            capture,
+          ),
+        }));
         const captureStart = Math.min(...windows.map(({ capture }) => capture.startedAtEpochMs));
         if (!Number.isFinite(cueAt) || !Number.isFinite(cueAcknowledgement?.atEpochMs)
           || cueAcknowledgement.voice !== cue.voice || cueAcknowledgement.requestOrder !== cue.playOrder
