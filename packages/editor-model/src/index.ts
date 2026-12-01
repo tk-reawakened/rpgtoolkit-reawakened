@@ -636,6 +636,18 @@ export {
   type WorkbenchCommand,
   type WorkbenchCommandSourceOptions,
 } from "./commands.ts";
+export {
+  bindCommands,
+  defineCommands,
+  isCommandSet,
+  matchesKeys,
+  parseKeys,
+  type CommandDefinition,
+  type CommandSet,
+  type KeyChord,
+  type KeyPress,
+} from "./command-definitions.ts";
+export { HISTORY_COMMANDS, type HistoryCommandContext } from "./history-commands.ts";
 export { createTabs, type TabsSnapshot, type TabState, type TabView, type Tabs } from "./tabs.ts";
 export {
   prepareGamePackage,

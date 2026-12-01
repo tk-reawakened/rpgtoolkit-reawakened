@@ -395,6 +395,7 @@ export function WorkbenchCommandBar({
                   role="menuitem"
                   class="tkr-app-menu-item"
                   disabled={item.disabled}
+                  title={item.disabled === true ? item.disabledReason ?? item.description : item.description}
                   onClick={() => runCommand(item)}
                 >
                   <span>{item.label}</span>
@@ -474,11 +475,14 @@ export function WorkbenchCommandBar({
                       type="button"
                       class={index === clampedIndex ? "tkr-command-palette-option tkr-command-palette-option-active" : "tkr-command-palette-option"}
                       disabled={item.disabled}
+                      title={item.description}
                       onMouseEnter={() => setSelectedIndex(index)}
                       onClick={() => runCommand(item)}
                     >
                       <span class="tkr-command-palette-category">{item.category}</span>
                       <span class="tkr-command-palette-label">{item.label}</span>
+                      {item.disabled === true && item.disabledReason !== undefined
+                        ? <span class="tkr-command-palette-reason">{item.disabledReason}</span> : null}
                       {item.shortcut === undefined ? null : <kbd class="tkr-command-kbd">{item.shortcut}</kbd>}
                     </button>
                   </li>

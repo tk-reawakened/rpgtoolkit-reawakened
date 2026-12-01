@@ -8,6 +8,18 @@ export { createTerrainSceneAssets, type MutableTerrainSceneAssets, type TerrainS
 export type { AssetPickerViewProps } from "./asset-picker-view.tsx";
 export { EmptyExplorerView, type EmptyExplorerRecentProject, type EmptyExplorerViewProps } from "./empty-explorer-view.tsx";
 export { WorkbenchCommandBar, type CommandPaletteProps } from "./command-palette.tsx";
+export {
+  COMMAND_CONTROL_ATTRIBUTE,
+  COMMAND_SCOPE_ATTRIBUTE,
+  CommandButton,
+  CommandMenu,
+  CommandMenuItem,
+  CommandScope,
+  commandScopeRegistry,
+  dispatchCommandKeys,
+  useCommandContextMenu,
+  useEditorCommands,
+} from "./command-scope.tsx";
 export type { NewBoardViewProps } from "./new-board-view.tsx";
 export type { ScriptWorkflowViewProps } from "./script-workflow-view.tsx";
 export { diffBlocks, type DiffBlock } from "./script-workflow-diff.ts";

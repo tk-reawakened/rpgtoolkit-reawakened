@@ -608,6 +608,51 @@ fieldset.tkr-web-project-controls {
   border-radius: 3px;
 }
 
+/* Command menus drawn from declared commands (story 11.31). */
+.tkr-command-menu {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 12rem;
+  padding: 0.25rem;
+  background: var(--tkr-bg-surface);
+  border: 1px solid var(--tkr-border-subtle);
+  border-radius: var(--tkr-radius-sm);
+}
+
+/* Anchored to its element's positioned container: the strict CSP forbids inline coordinates. */
+.tkr-command-context-menu {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  z-index: 20;
+}
+
+.tkr-command-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  inline-size: 100%;
+  min-block-size: 1.75rem;
+  padding: 0.25rem 0.625rem;
+  font-size: var(--tkr-text-sm);
+  background: transparent;
+  border: 0;
+  border-radius: var(--tkr-radius-sm);
+  text-align: start;
+}
+
+.tkr-command-menu-item:hover:not(:disabled),
+.tkr-command-menu-item:focus-visible {
+  background: var(--tkr-accent-subtle);
+  color: var(--tkr-accent-subtle-fg);
+}
+
+.tkr-command-palette-reason {
+  font-size: var(--tkr-text-xs);
+  color: var(--tkr-fg-muted);
+}
+
 /* Command Palette Modal Overlay */
 .tkr-command-palette-overlay {
   position: fixed;
