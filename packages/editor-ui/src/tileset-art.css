@@ -169,6 +169,61 @@
   border-radius: var(--tkr-radius-md);
 }
 
+.tkr-tileset-art-effect-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--tkr-space-3);
+}
+
+.tkr-tileset-art-effect-layout > .tkr-tileset-art-canvas-wrap {
+  flex: 3 1 18rem;
+}
+
+.tkr-tileset-art-effect-panel {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+  padding: var(--tkr-space-3);
+  background: var(--tkr-bg-panel);
+  border: 1px solid var(--tkr-border-subtle);
+  border-radius: var(--tkr-radius-md);
+}
+
+.tkr-tileset-art-effect-panel h2 {
+  margin: 0 0 var(--tkr-space-2);
+  font-size: 1rem;
+}
+
+.tkr-tileset-art-effect-panel figure {
+  margin: var(--tkr-space-3) 0 0;
+}
+
+.tkr-tileset-art-effect-panel small {
+  flex-basis: 100%;
+  color: var(--tkr-fg-muted);
+}
+
+.tkr-tileset-art-effect-panel fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tkr-space-2);
+  min-inline-size: 0;
+}
+
+.tkr-tileset-art-effect-panel label {
+  display: grid;
+  align-content: start;
+  gap: var(--tkr-space-1);
+}
+
+.tkr-tileset-art-effect-panel canvas {
+  display: block;
+  inline-size: min(100%, 8rem);
+  block-size: auto;
+  image-rendering: pixelated;
+  border: 1px solid var(--tkr-border-strong);
+}
+
 .tkr-tileset-art-canvas {
   display: block;
   inline-size: min(100%, 420px);
@@ -178,13 +233,17 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  box-shadow: var(--tkr-shadow-stage);
+}
+
+.tkr-tileset-art-canvas,
+.tkr-tileset-art-effect-panel canvas {
   background-color: Canvas;
   background-image:
     linear-gradient(45deg, color-mix(in srgb, CanvasText 12%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, CanvasText 12%, transparent) 75%),
     linear-gradient(45deg, color-mix(in srgb, CanvasText 12%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, CanvasText 12%, transparent) 75%);
   background-position: 0 0, 8px 8px;
   background-size: 16px 16px;
-  box-shadow: var(--tkr-shadow-stage);
 }
 
 .tkr-tileset-art-canvas:focus-visible {

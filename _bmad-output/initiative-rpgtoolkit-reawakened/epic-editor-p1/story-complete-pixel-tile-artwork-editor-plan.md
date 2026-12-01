@@ -5,7 +5,10 @@ ticket: 3
 baseline_revision: 3ee59ddb7966165e40e0f8b43c95841085c8e79d
 route: full
 route_source: pinned
-status: in-progress
+review: quick
+review_source: pinned
+lenses_ran: [arithmetic, host]
+status: in-review
 risk: high
 ---
 
@@ -56,5 +59,18 @@ Prerequisites: 1, 2, 22. Apply the epic Notes, format specs, AD-18/19/20/22/29 a
 - [ ] Prove each effect with independent pixel fixtures, including transparent edges, directional movement, stable texture replay and one-step Apply/Undo; test stale previews between two views and Save before and after Apply.
 - [ ] Prove supported import and named refusal, existing source/layer preservation, and chosen legacy slot or new destination using actual saved bytes.
 - [ ] Verify the connected workflow in Chromium and packaged VS Code Web; reopen native layers and render the edited legacy tile through the runner. Reconcile the independent permanent-iso slice and close #1728 only after the complete acceptance map is green.
+
+## Review Triage Log
+
+| Finding | Verdict / route | Evidence |
+| --- | --- | --- |
+| Keyboard focus after Escape | Medium / patched in this slice | Chromium could not refocus the launcher before the command registry enabled it. #3811 tracks the regression, now covered after Cancel and Apply. |
+| Rounding a one-pixel line at 30° | Medium / patched in this slice | The 30° sine approximation dropped the positive half below the tie. Independent shadow and motion fixtures compare the exact diagonal pixels. #3812. |
+| Transparent-over-transparent overlay | Medium / patched in this slice | Source-over specifies zero RGB at zero effective alpha; the preview raster kept an old key. The fixture checks raw RGBA, not just how the canvas looks. #3812. |
+| Motion blur weighted samples by alpha | Medium / patched in this slice | Only square blur weights alpha. The motion fixture distinguishes a simple average of all painted samples from alpha weighting. #3812. |
+| Pattern and partial-alpha proof gaps | Medium / patched in this slice | Check both pattern-repeat axes and real TST persistence for a patterned erase and partial-alpha refusal, not only grayscale. |
+| Save or blocker buttons lose keyboard focus | Medium / patched in this slice | Save locks Apply only; preview controls keep focus. Add and the last Remove return to the coordinate field. Chromium uses a real page Escape after Save. #3813. |
+| Preview falls below the artwork at usable inspector width | Medium / patched in this slice | Reduced canvas basis keeps the preview beside the artwork in the standard-width workbench; a genuinely small split can still stack. #3814. |
+| A solid stage background hides erased pixels | Medium / patched in this slice | The preview shares the pixel canvas checkerboard, so transparent output is distinguishable from opaque artwork. #3814. |
 
 **Internal snapshot concurrency note.** Tileset-art snapshots expose the `BinaryDocument` generation internally; delayed view edits send it through the existing `expectedRevision` option for authoritative host validation. This revision travels only in editor snapshots and never enters `.tst` bytes or paint/transform command payloads.
