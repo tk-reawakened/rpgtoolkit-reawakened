@@ -563,7 +563,7 @@ async function main() {
           enterBoard,
           evidenceFile: join(output, "media-projection-consent-hierarchy.xml"),
         });
-        proof.wasmProvenance = await wasmProof.collect();
+        proof.wasmProvenance = await wasmProof.collect(proof.nativeAudio.cuePlayAcknowledgement.nodeIdentity);
         if (proof.wasmProvenance.session.timeOrigin !== proof.nativeAudio.sameSession.after.timeOrigin
           || proof.wasmProvenance.session.board !== proof.nativeAudio.sameSession.after.board) {
           throw new Error(`decoder provenance and native output capture came from different WebView sessions: ${JSON.stringify({
@@ -578,7 +578,7 @@ async function main() {
         const captureStart = Math.min(...windows.map(({ capture }) => capture.startedAtEpochMs));
         if (!Number.isFinite(cueAt) || !Number.isFinite(cueAcknowledgement?.atEpochMs)
           || cueAcknowledgement.voice !== cue.voice || cueAcknowledgement.requestOrder !== cue.playOrder
-          || cueAcknowledgement.processorId !== cue.processorId
+          || cueAcknowledgement.nodeIdentity !== cue.nodeIdentity
           || cueAcknowledgement.atEpochMs < cueAt || !cue.loop || windows.length === 0
           || windows.some(({ capture }) => capture.startedAtEpochMs < cueAcknowledgement.atEpochMs)) {
           throw new Error(`native output capture did not start after acknowledgement of the exact SF3 fixture MIDI cue: ${JSON.stringify({
@@ -598,12 +598,12 @@ async function main() {
         const mutedEnd = muted.startedAtEpochMs + muted.durationMs;
         const relevant = proof.wasmProvenance.audioEvents;
         if (relevant.plays.some((play) => play.playedAtEpochMs >= captureStart && play.playedAtEpochMs <= mutedEnd
-          && (play.processorId !== cue.processorId || play.voice !== cue.voice))) {
+          && (play.nodeIdentity !== cue.nodeIdentity || play.voice !== cue.voice))) {
           throw new Error(`another MIDI voice overlapped the isolated SF3 cue and muted-control windows: ${JSON.stringify(relevant.plays)}`);
         }
         if (relevant.controls.some((control) => control.kind === "resume"
           && control.atEpochMs >= captureStart && control.atEpochMs <= mutedEnd
-          && (control.processorId !== cue.processorId || control.voice !== cue.voice))) {
+          && (control.nodeIdentity !== cue.nodeIdentity || control.voice !== cue.voice))) {
           throw new Error(`another MIDI voice resumed during the SF3 capture or muted-control window: ${JSON.stringify(relevant.controls)}`);
         }
         const active = new Set();
@@ -612,15 +612,15 @@ async function main() {
           ...relevant.controls,
         ].filter((event) => event.atEpochMs <= captureStart).sort((left, right) => left.atEpochMs - right.atEpochMs);
         for (const event of beforeWindow) {
-          const key = `${event.processorId}:${event.voice}`;
+          const key = `${event.nodeIdentity}:${event.voice}`;
           if (event.kind === "play" || event.kind === "resume") active.add(key);
           else if (["stop", "pause", "ended"].includes(event.kind)) active.delete(key);
         }
-        const targetVoice = `${cue.processorId}:${cue.voice}`;
+        const targetVoice = `${cue.nodeIdentity}:${cue.voice}`;
         if ([...active].some((voice) => voice !== targetVoice)) {
           throw new Error(`another MIDI voice was active at the start of the isolated SF3 cue window: ${JSON.stringify([...active])}`);
         }
-        if (relevant.controls.some((control) => control.processorId === cue.processorId
+        if (relevant.controls.some((control) => control.nodeIdentity === cue.nodeIdentity
           && (["setBank", "decoder.error"].includes(control.kind)
             || (control.voice === cue.voice && ["stop", "pause", "ended", "setLoop"].includes(control.kind)))
           && control.order > cue.playOrder && control.atEpochMs <= mutedEnd)) {
