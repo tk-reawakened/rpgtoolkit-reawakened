@@ -25,6 +25,7 @@ import { scheduleEmulatorCleanup } from "./proof-cleanup.mjs";
 import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./proof-tap.mjs";
 import { observePageLifecycle } from "./proof-lifecycle.mjs";
 import { classifyCausalCueCapture, installMobileWasmProvenance, runAndroidAudioCapture, summarizeWorkletPhase, verifyMobileApkPair } from "./native-audio-proof.mjs";
+import { validateCompressedAudioFixtureManifest, validateCompressedAudioProof } from "./compressed-audio-proof.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
@@ -39,6 +40,8 @@ const proof = {
   schema: 1,
   platform: "Android (device details not yet available)",
   apk,
+  deviceModel: null,
+  webView: null,
   apkSha256: null,
   readings: {},
   screenshots: {},
@@ -48,6 +51,7 @@ const proof = {
   nativeAudio: null,
   wasmProvenance: null,
   sf3Fixture: null,
+  compressedAudio: null,
   browserLifecycleBeforeProvenanceCollection: null,
   browserLifecycleAfterProvenanceCollection: null,
 };
@@ -78,6 +82,12 @@ function runAdb(...args) {
 
 function adb(...args) {
   return adbWithTimeout(ADB_COMMAND_TIMEOUT_MS, ...args);
+}
+function readWebViewIdentity(output) {
+  const match = output.match(/Current WebView package(?: \(name,\s*version\))?:\s*\(?([A-Za-z0-9_.]+),?\s*([0-9][^\s)]*)\)?/i)
+    ?? output.match(/Current WebView package is ([A-Za-z0-9_.]+),?\s*version\s+([0-9][^\s)]+)/i);
+  if (match === null) throw new Error(`Android WebView provider/version is unavailable: ${output.slice(0, 2_000)}`);
+  return { package: match[1], version: match[2], updateService: output.trim() };
 }
 
 function attachAdb(deadline, ...args) {
@@ -465,7 +475,8 @@ async function main() {
   process.env.ANDROID_SERIAL = serial;
   proof.deviceSerial = serial;
   proof.platform = `Android ${adb("shell", "getprop", "ro.build.version.release")} API ${adb("shell", "getprop", "ro.build.version.sdk")} ${adb("shell", "getprop", "ro.product.cpu.abi")}`;
-  proof.apkSha256 = createHash("sha256").update(readFileSync(apk)).digest("hex");
+  proof.deviceModel = adb("shell", "getprop", "ro.product.model");
+  proof.webView = readWebViewIdentity(adb("shell", "dumpsys", "webviewupdate"));
   const fixtureManifestPath = process.env.MOBILE_AUDIO_FIXTURE_MANIFEST;
   if (fixtureManifestPath === undefined && process.env.CI === "true") {
     throw new Error("CI mobile proof requires MOBILE_AUDIO_FIXTURE_MANIFEST from the APK build");
@@ -481,6 +492,7 @@ async function main() {
       || !/^[a-f0-9]{64}$/.test(metadata.midi?.sha256 ?? "")) {
       throw new Error(`invalid SF3 mobile fixture metadata: ${JSON.stringify(metadata)}`);
     }
+    validateCompressedAudioFixtureManifest(metadata.compressedAudio);
     proof.sf3Fixture = metadata;
   }
   installApk(apk);
@@ -575,7 +587,24 @@ async function main() {
         });
         proof.browserLifecycleBeforeProvenanceCollection = pageLifecycleObserver?.snapshot() ?? null;
         try {
+          if (!proof.platform.includes("API 36")) {
+            throw new Error(`compressed-audio proof requires Android API 36, observed ${proof.platform}`);
+          }
+          await page.waitForFunction(() => document.querySelector("#live-status")?.textContent.includes("format.unsupported") === true,
+            null, { timeout: 45_000 });
+          const invalidAudioWarning = await page.evaluate(() => document.querySelector("#live-status")?.textContent ?? "");
           proof.wasmProvenance = await wasmProof.collect(proof.nativeAudio.cuePlayAcknowledgement.nodeIdentity);
+          proof.compressedAudio = validateCompressedAudioProof({
+            compressedAudio: proof.sf3Fixture.compressedAudio,
+            packageSha256: proof.sf3Fixture.package.sha256,
+            apkSha256: proof.apkSha256,
+            platform: proof.platform,
+            deviceModel: proof.deviceModel,
+            webView: proof.webView,
+            records: proof.wasmProvenance.records,
+            loopCaptures: proof.wasmProvenance.workletAudioLoopCaptures,
+            invalidAudioWarning,
+          });
         } catch (error) {
           proof.browserLifecycleAfterProvenanceCollection = pageLifecycleObserver?.snapshot() ?? null;
           throw error;

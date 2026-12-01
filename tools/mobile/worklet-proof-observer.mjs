@@ -5,6 +5,10 @@ export function observeWorkletAudio() {
   const events = [];
   const audioQuanta = [];
   const audioCaptureWindows = new Map();
+  const hostAudioVoices = new Map();
+  const hostAudioLoopCaptures = [];
+  const activeHostAudioCaptures = new Map();
+  const audioAssetByVoice = new Map();
   const audioQuantumCapacity = 4096;
   let nextAudioQuantum = 0;
   let audioQuantumOverwrites = 0;
@@ -35,6 +39,25 @@ export function observeWorkletAudio() {
                 audioCaptureWindows: Object.fromEntries([...audioCaptureWindows].map(([generation, capture]) => [
                   String(generation), { audioQuanta: capture.audioQuanta, overwriteCount: capture.overwriteCount },
                 ])),
+                hostAudioLoopCaptures: hostAudioLoopCaptures.map((capture) => ({
+                  voice: capture.voice,
+                  asset: capture.asset,
+                  track: capture.track,
+                  loop: capture.loop,
+                  lengthTicks: capture.lengthTicks,
+                  sampleRate: capture.sampleRate,
+                  outputRateHz: capture.outputRateHz,
+                  channels: capture.samples.length,
+                  periodFrames: capture.periodFrames,
+                  targetFrames: capture.targetFrames,
+                  capturedFrames: capture.capturedFrames,
+                  startFrame: capture.startFrame,
+                  firstOutputFrame: capture.firstOutputFrame,
+                  stopFrame: capture.stopFrame,
+                  complete: capture.complete,
+                  outputPeak: capture.outputPeak,
+                  repeatMaxError: capture.repeatMaxError,
+                })),
               });
             } else receive.call(this.port, event);
           };
@@ -113,17 +136,83 @@ export function observeWorkletAudio() {
               if (message.bank === null) clearRequest = order;
               else requests.set(message.bank, { order, bytes: message.bankBytes });
             } else if (message.kind === "load") {
+              const asset = String(message.asset ?? "").replaceAll("\\", "/").toLowerCase();
+              if (Number.isInteger(message.voice)) audioAssetByVoice.set(message.voice, asset);
               record({ direction: "out", kind: "load", asset: message.asset, voice: message.voice,
-                track: message.track, midiBytes: bytes(message.data) });
+                track: message.track, currentFrame: globalThis.currentFrame, sampleRate: globalThis.sampleRate,
+                midiBytes: bytes(message.data) });
             } else if (["play", "stop", "pause", "resume", "setLoop"].includes(message.kind)) {
+              const prepared = hostAudioVoices.get(message.voice);
+              const voiceAsset = prepared?.asset ?? audioAssetByVoice.get(message.voice) ?? null;
               const order = record({ direction: "out", kind: message.kind, voice: message.voice, track: message.track,
-                cue: message.cue ?? null, loop: message.loop ?? null, activeBankOrder: activeBankOrder() });
-              if (message.kind === "play") playRequest = { order, voice: message.voice ?? null };
+                asset: voiceAsset, cue: message.cue ?? null, loop: message.loop ?? null,
+                positionTicks: message.positionTicks ?? null, lengthTicks: prepared?.lengthTicks ?? null,
+                currentFrame: globalThis.currentFrame, sampleRate: globalThis.sampleRate,
+                activeBankOrder: activeBankOrder() });
+              if (message.kind === "play") {
+                playRequest = { order, voice: message.voice ?? null };
+                if (prepared !== undefined && message.loop === true) {
+                  const targetFrames = prepared.periodFrames * 4;
+                  if (Number.isSafeInteger(targetFrames) && targetFrames > 0 && targetFrames <= 131_072
+                    && hostAudioLoopCaptures.length < 16) {
+                    const capture = {
+                      voice: message.voice,
+                      asset: prepared.asset,
+                      track: message.track,
+                      loop: true,
+                      lengthTicks: prepared.lengthTicks,
+                      sampleRate: globalThis.sampleRate,
+                      outputRateHz: prepared.outputRateHz,
+                      periodFrames: prepared.periodFrames,
+                      targetFrames,
+                      capturedFrames: 0,
+                      startFrame: globalThis.currentFrame,
+                      firstOutputFrame: null,
+                      stopFrame: null,
+                      complete: false,
+                      outputPeak: 0,
+                      repeatMaxError: null,
+                      samples: Array.from({ length: prepared.channels }, () => new Float32Array(targetFrames)),
+                    };
+                    hostAudioLoopCaptures.push(capture);
+                    activeHostAudioCaptures.set(message.voice, capture);
+                  }
+                }
+              } else if (message.kind === "stop") {
+                const capture = activeHostAudioCaptures.get(message.voice);
+                if (capture !== undefined) {
+                  capture.stopFrame = globalThis.currentFrame;
+                  activeHostAudioCaptures.delete(message.voice);
+                }
+              }
             }
           } else if (event.data?.kind === "prepared") {
             const message = event.data.message;
-            record({ direction: "out", kind: "prepared", voice: message?.voice ?? null,
-              asset: message?.asset ?? null, track: message?.track ?? null, midiBytes: bytes(message?.data) });
+            const prepared = event.data.prepared;
+            const voice = message?.voice;
+            const asset = String(message?.asset ?? "").replaceAll("\\", "/").toLowerCase();
+            if (Number.isInteger(voice) && asset.startsWith("media/host-")
+              && Number.isInteger(event.data.lengthTicks) && Number.isInteger(prepared?.channels)
+              && prepared?.samples instanceof Float32Array && Number.isInteger(prepared.outputRateHz)
+              && prepared.samples.length % prepared.channels === 0) {
+              const info = {
+                asset,
+                track: message.track,
+                lengthTicks: event.data.lengthTicks,
+                outputRateHz: prepared.outputRateHz,
+                channels: prepared.channels,
+                periodFrames: prepared.samples.length / prepared.channels,
+              };
+              hostAudioVoices.set(voice, info);
+              audioAssetByVoice.set(voice, asset);
+              record({ direction: "out", kind: "prepared", voice, asset, track: info.track,
+                lengthTicks: info.lengthTicks, outputRateHz: info.outputRateHz, channels: info.channels,
+                periodFrames: info.periodFrames, sampleRate: globalThis.sampleRate, currentFrame: globalThis.currentFrame });
+            } else {
+              record({ direction: "out", kind: "prepared", voice: message?.voice ?? null,
+                asset: message?.asset ?? null, track: message?.track ?? null,
+                midiBytes: bytes(message?.data), lengthTicks: event.data.lengthTicks ?? null });
+            }
           }
           const handled = receive.call(this.port, event);
           if (playRequest !== null && playRequest.order !== null) {
@@ -144,7 +233,11 @@ export function observeWorkletAudio() {
             record({ direction: "in", kind: message.kind, requestOrder: pending?.order ?? clearRequest,
               bankId: message.bank?.id ?? null, applied: installed });
           } else if (["ready", "ended", "error", "decoder.error"].includes(message.kind)) {
-            record({ direction: "in", kind: message.kind, voice: message.voice ?? null, activeBankOrder: activeBankOrder() });
+            const asset = audioAssetByVoice.get(message.voice) ?? null;
+            record({ direction: "in", kind: message.kind, voice: message.voice ?? null, asset,
+              code: message.code ?? null, detail: message.detail ?? null, lengthTicks: message.lengthTicks ?? null,
+              currentFrame: globalThis.currentFrame, sampleRate: globalThis.sampleRate, activeBankOrder: activeBankOrder() });
+            if (["ended", "error"].includes(message.kind)) activeHostAudioCaptures.delete(message.voice);
           }
           return send(message, ...transfer);
         };
@@ -166,6 +259,37 @@ export function observeWorkletAudio() {
           for (const sample of channel) {
             const magnitude = sample < 0 ? -sample : sample;
             if (magnitude > peak) peak = magnitude;
+          }
+        }
+        for (const capture of activeHostAudioCaptures.values()) {
+          const count = Math.min(frames, capture.targetFrames - capture.capturedFrames);
+          if (count <= 0) continue;
+          capture.firstOutputFrame ??= currentFrame;
+          for (let channelIndex = 0; channelIndex < capture.samples.length; channelIndex += 1) {
+            const input = channels[channelIndex] ?? channels[0];
+            const target = capture.samples[channelIndex];
+            if (input === undefined || target === undefined) continue;
+            for (let frame = 0; frame < count; frame += 1) target[capture.capturedFrames + frame] = input[frame] ?? 0;
+          }
+          capture.capturedFrames += count;
+          if (capture.capturedFrames === capture.targetFrames) {
+            const period = capture.periodFrames;
+            let peak = 0;
+            let maximumError = 0;
+            for (const channel of capture.samples) {
+              for (let frame = period; frame < 3 * period; frame += 1) {
+                const magnitude = Math.abs(channel[frame] ?? 0);
+                if (magnitude > peak) peak = magnitude;
+              }
+              for (let frame = 0; frame < period; frame += 1) {
+                maximumError = Math.max(maximumError,
+                  Math.abs((channel[period + frame] ?? 0) - (channel[2 * period + frame] ?? 0)),
+                  Math.abs((channel[2 * period + frame] ?? 0) - (channel[3 * period + frame] ?? 0)));
+              }
+            }
+            capture.outputPeak = peak;
+            capture.repeatMaxError = maximumError;
+            capture.complete = true;
           }
         }
         const endFrame = currentFrame + frames;

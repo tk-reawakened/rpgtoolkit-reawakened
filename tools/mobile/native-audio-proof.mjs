@@ -551,6 +551,7 @@ export async function installMobileWasmProvenance(page, {
         let workletAudioQuanta = [];
         let workletAudioQuantumOverwrites;
         let workletAudioCaptureWindows;
+        let workletAudioLoopCaptures = [];
         try {
           const audio = await request("audio-events", (data) => data?.kind === "audio-events");
           if (audio.overflow) throw new Error("worklet audio observer overflowed before negative controls");
@@ -622,6 +623,7 @@ export async function installMobileWasmProvenance(page, {
           window.__tkrMobileNegativeControlMode = false;
           const finalAudio = await request("audio-events", (data) => data?.kind === "audio-events");
           workletAudioQuanta = finalAudio.audioQuanta ?? [];
+          workletAudioLoopCaptures = finalAudio.hostAudioLoopCaptures ?? [];
           workletAudioQuantumOverwrites = finalAudio.audioQuantumOverwrites;
           const selectedCapturePort = selectedAudioNode.node.port;
           workletAudioCaptureWindows = await new Promise((resolve, reject) => {
@@ -679,6 +681,7 @@ export async function installMobileWasmProvenance(page, {
           workletUses,
           workletLoads: window.__tkrMobileAudioWorkletLoads.map(({ contextId, url, error }) => ({ contextId, url, error })),
           workletAudioQuanta,
+          workletAudioLoopCaptures,
           workletAudioQuantumOverwrites,
           workletAudioCaptureWindows,
         };

@@ -1,4 +1,5 @@
 import { createCausalSf3ProofMidi } from "./sf3-proof-midi.mjs";
+import { addCompressedAudioProofAssets } from "./compressed-audio-proof-package.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -44,6 +45,7 @@ if (!board.ok) throw new Error(`demo start board parses: ${board.error.message}`
 const bankPath = "Media/test-minimal.sf3";
 const bankBytes = new Uint8Array(readFileSync(join(root, "packages", "synth", "test", "fixtures", "test-minimal.sf3")));
 const midiBytes = createCausalSf3ProofMidi();
+const compressedAudio = addCompressedAudioProofAssets(files, root);
 const writtenMain = writeMainFile({
   ...main.value,
   audioSettings: {
@@ -55,7 +57,7 @@ const writtenMain = writeMainFile({
 if (!writtenMain.ok) throw new Error(`SF3 audio settings serialize: ${writtenMain.error.message}`);
 const writtenBoard = writeBoard({
   ...board.value,
-  properties: { ...board.value.properties, backgroundMusic: "test.mid" },
+  properties: { ...board.value.properties, backgroundMusic: "test.mid", enterPrg: compressedAudio.scriptPath },
 });
 if (!writtenBoard.ok) throw new Error(`SF3 test music cue serializes: ${writtenBoard.error.message}`);
 files.set(mainPath, writtenMain.value);
@@ -87,6 +89,7 @@ const evidence = {
   package: { file: "demo.tpk", sha256: packageSha256, size: packed.value.length, gameId },
   soundFont: { file: bankPath, sha256: bankSha256, size: bankBytes.length },
   midi: { file: "Media/test.mid", sha256: midiSha256, size: midiBytes.length },
+  compressedAudio,
 };
 writeFileSync(packagePath, packed.value);
 writeFileSync(descriptorPath, `${JSON.stringify(descriptor, null, 2)}\n`);
