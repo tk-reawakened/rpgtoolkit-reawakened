@@ -225,6 +225,7 @@ export async function runVscodeNativeArtworkSourceProof(
   await expect(await layerName()).toHaveValue("Ink");
   const initialView = await editor();
   await expect(initialView.getByText(/2 cel\(s\).*1 recipe input\(s\)/)).toBeVisible();
+  await expect(initialView.getByText(/generated outputs are not authored by this view/i)).toBeVisible();
   await applyLayerName("Saved Ink");
   await command("Undo");
   await expect(await layerName()).toHaveValue("Ink");

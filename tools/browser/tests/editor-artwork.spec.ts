@@ -567,6 +567,7 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   await page.getByRole("button", { name: "Open project folder" }).click();
   await openFile(page, fixture.path);
   const editor = page.getByRole("main", { name: "Native artwork source" });
+  await expect(editor.getByText("Source records are editable here. Pixel drawing, recipes and generated outputs are not authored by this view.", { exact: true })).toBeVisible();
   await expect(editor.getByRole("heading", { name: "Frames (2)" })).toBeVisible();
   const firstLayer = editor.getByRole("region", { name: "Artwork layers" }).getByRole("listitem").first();
   await firstLayer.getByLabel("Name").fill("Ink revised");
