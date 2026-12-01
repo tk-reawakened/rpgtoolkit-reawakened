@@ -23,6 +23,7 @@ import { launchAndConnect as retryAttach } from "./proof-retry.mjs";
 import { probeScreenshotStages } from "./proof-telemetry.mjs";
 import { scheduleEmulatorCleanup } from "./proof-cleanup.mjs";
 import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./proof-tap.mjs";
+import { observePageLifecycle } from "./proof-lifecycle.mjs";
 import { classifyCueCapture, hasAlignedRenderedCapture, installMobileWasmProvenance, runAndroidAudioCapture, summarizeWorkletQuantumOutput, verifyMobileApkPair } from "./native-audio-proof.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -47,7 +48,10 @@ const proof = {
   nativeAudio: null,
   wasmProvenance: null,
   sf3Fixture: null,
+  browserLifecycleBeforeProvenanceCollection: null,
+  browserLifecycleAfterProvenanceCollection: null,
 };
+let pageLifecycleObserver = null;
 // Attach gets its own bounded deadline (see #1057): exponential backoff covers emulator/boot
 // jitter and devtools ECONNRESET, while board-entry assertions below remain strict and unretried.
 const ATTACH_TIMEOUT_MS = 180_000;
@@ -419,6 +423,11 @@ function captureFailureEvidence(error) {
     error: error instanceof Error ? error.stack ?? error.message : String(error),
     apk: { path: apk, exists: apkExists, sizeBytes: apkExists ? statSync(apk).size : null },
     screenshotTelemetry: proof.screenshotTelemetry ?? null,
+    browserLifecycle: pageLifecycleObserver?.snapshot() ?? null,
+    browserLifecycleSnapshots: {
+      beforeProvenanceCollection: proof.browserLifecycleBeforeProvenanceCollection,
+      afterProvenanceCollection: proof.browserLifecycleAfterProvenanceCollection,
+    },
     androidLogcat: {
       command: "adb logcat -d -v threadtime -s chromium:* ActivityManager:* AndroidRuntime:*",
       exitCode: logcat.status,
@@ -533,6 +542,7 @@ async function main() {
       page = reconnected.page;
       return page;
     });
+    pageLifecycleObserver = observePageLifecycle(page, device);
     const captureApkPath = process.env.MOBILE_AUDIO_CAPTURE_APK === undefined
       ? (process.env.CI === "true" ? captureApk : null)
       : resolve(root, process.env.MOBILE_AUDIO_CAPTURE_APK);
@@ -563,7 +573,14 @@ async function main() {
           enterBoard,
           evidenceFile: join(output, "media-projection-consent-hierarchy.xml"),
         });
-        proof.wasmProvenance = await wasmProof.collect(proof.nativeAudio.cuePlayAcknowledgement.nodeIdentity);
+        proof.browserLifecycleBeforeProvenanceCollection = pageLifecycleObserver?.snapshot() ?? null;
+        try {
+          proof.wasmProvenance = await wasmProof.collect(proof.nativeAudio.cuePlayAcknowledgement.nodeIdentity);
+        } catch (error) {
+          proof.browserLifecycleAfterProvenanceCollection = pageLifecycleObserver?.snapshot() ?? null;
+          throw error;
+        }
+        proof.browserLifecycleAfterProvenanceCollection = pageLifecycleObserver?.snapshot() ?? null;
         if (proof.wasmProvenance.session.timeOrigin !== proof.nativeAudio.sameSession.after.timeOrigin
           || proof.wasmProvenance.session.board !== proof.nativeAudio.sameSession.after.board) {
           throw new Error(`decoder provenance and native output capture came from different WebView sessions: ${JSON.stringify({
