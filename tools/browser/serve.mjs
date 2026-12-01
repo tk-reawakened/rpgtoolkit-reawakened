@@ -28,7 +28,7 @@ const TYPES = {
 };
 
 const root = resolve(process.cwd());
-const port = Number(process.argv[process.argv.indexOf("--port") + 1]) || (process.argv.includes("--port") ? 4173 : 4173);
+const port = Number(process.argv[process.argv.indexOf("--port") + 1]) || 4173;
 // Playwright opts in only on the exact production AudioWorklet request; ordinary browser serving is uninstrumented.
 const WORKLET_PROVENANCE_FLAG = "__tkr_test_audio_worklet_provenance";
 const workletProvenanceBanner = process.argv.includes("--test-audio-worklet-provenance")
@@ -160,12 +160,12 @@ export function handleRequest(request, response) {
     "accept-ranges": "bytes",
     ...extraHeaders,
   });
-  createReadStream(full, { start: range.start, end: range.end }).pipe(response);
+  if (servedBytes === null) createReadStream(full, { start: range.start, end: range.end }).pipe(response);
+  else response.end(servedBytes.subarray(range.start, range.end + 1));
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const listenPort = port();
-  createServer(handleRequest).listen(listenPort, "127.0.0.1", () => {
-    console.log(`browser host on http://127.0.0.1:${listenPort}/packages/runner-web/app/index.html`);
+  createServer(handleRequest).listen(port, "127.0.0.1", () => {
+    console.log(`browser host on http://127.0.0.1:${port}/packages/runner-web/app/index.html`);
   });
 }
