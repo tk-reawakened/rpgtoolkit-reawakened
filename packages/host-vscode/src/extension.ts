@@ -247,19 +247,19 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     if (!outcome.ok) await vscode.window.showInformationMessage(outcome.message);
     else if (outcome.message !== null) await vscode.window.showInformationMessage(outcome.message);
   }));
-  context.subscriptions.push(vscode.workspace.onWillSaveTextDocument((event) => {
-    const document = event.document;
-    if (!document.isDirty) return;
+  // Pre-save recovery capture for a project document, shared by VS Code's save participant and the artwork editor's
+  // own Save button. Returns null when the document is not a dirty project document, so nothing needs capturing.
+  const nativeSaveCapture = (document: vscode.TextDocument, reason: "auto" | "manual"): { readonly path: string; readonly run: Promise<void> } | null => {
+    if (!document.isDirty) return null;
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
-    if (folder === undefined) return;
+    if (folder === undefined) return null;
     const root = folder.uri.path.replace(/\/$/, "");
-    if (!document.uri.path.startsWith(`${root}/`)) return;
+    if (!document.uri.path.startsWith(`${root}/`)) return null;
     const path = document.uri.path.slice(root.length + 1);
-    if (kindForPath(path) === null) return;
+    if (kindForPath(path) === null) return null;
     const key = document.uri.toString();
     const groupId = nativeRestoreGroups.get(key) ?? null;
-    const reason = event.reason === vscode.TextDocumentSaveReason.Manual ? "manual" : "auto";
-    const prepare = (async () => {
+    const run = (async () => {
       const { fs, workspace } = core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() });
       const statProject = async (targetPath: string): Promise<"file" | "directory" | "link" | null> => {
         const result = await fs.statProject(folder.uri.toString(), targetPath);
@@ -292,14 +292,47 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       nativeSavePrepared.add(key);
       nativeSaveFailures.delete(key);
       nativeSaveReasons.set(key, reason);
-    })().catch((error: unknown) => {
-      const message = `Could not keep the previous version of ${path} in recovery history before saving: ${error instanceof Error ? error.message : String(error)}. The save was cancelled; resolve the recovery problem and try again.`;
+    })();
+    return { path, run };
+  };
+  const errorText = (error: unknown): string => error instanceof Error ? error.message : String(error);
+  // VS Code cannot veto a native save from a save participant: a rejected waitUntil is logged and the save still runs,
+  // and a participant that fails more than three times is ignored for the rest of the session (ADR 0022, #2896).
+  // So the participant never rejects and never claims the save was cancelled.
+  context.subscriptions.push(vscode.workspace.onWillSaveTextDocument((event) => {
+    const document = event.document;
+    const key = document.uri.toString();
+    // The artwork editor's Save button already captured this save before asking VS Code to write it.
+    if (nativeSavePrepared.has(key)) return;
+    const capture = nativeSaveCapture(document, event.reason === vscode.TextDocumentSaveReason.Manual ? "manual" : "auto");
+    if (capture === null) return;
+    event.waitUntil(capture.run.catch((error: unknown) => {
+      const message = `Could not keep the previous version of ${capture.path} in recovery history before saving: ${errorText(error)}. VS Code may still save this document.`;
       nativeSaveFailures.set(key, message);
       void vscode.window.showErrorMessage(message);
-      throw error;
-    });
-    event.waitUntil(prepare);
+    }));
   }));
+  // The artwork editor's Save button owns its save request, so it can refuse to save when the required checkpoint fails.
+  const artworkSaveGate = {
+    prepare: async (document: vscode.TextDocument): Promise<string | null> => {
+      const capture = nativeSaveCapture(document, "manual");
+      if (capture === null) return null;
+      try {
+        await capture.run;
+        return null;
+      } catch (error) {
+        const message = `Could not keep the previous version of ${capture.path} in recovery history before saving: ${errorText(error)}. The save was cancelled; resolve the recovery problem and try again.`;
+        void vscode.window.showErrorMessage(message);
+        return message;
+      }
+    },
+    // A prepared save that VS Code did not perform must not let a later save skip its own capture.
+    abandon: (document: vscode.TextDocument): void => {
+      const key = document.uri.toString();
+      nativeSavePrepared.delete(key);
+      nativeSaveReasons.delete(key);
+    },
+  };
   context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(async (document) => {
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
     if (folder === undefined) return;
@@ -453,7 +486,7 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
   ));
   context.subscriptions.push(vscode.window.registerCustomEditorProvider(
     NATIVE_ARTWORK_SOURCE_VIEW_TYPE,
-    createNativeArtworkSourceTextEditorProvider(context, html, vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop)),
+    createNativeArtworkSourceTextEditorProvider(context, html, vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop), artworkSaveGate),
     { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true },
   ));
   context.subscriptions.push(vscode.window.registerCustomEditorProvider(

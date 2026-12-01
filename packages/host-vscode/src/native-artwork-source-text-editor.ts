@@ -15,6 +15,12 @@ type ApplyResult =
   | { readonly ok: true; readonly editId: string }
   | { readonly ok: false; readonly rejection: { readonly reason: "invalid" | "read-only"; readonly message: string } };
 
+/** Pre-save recovery capture owned by the extension; a non-null message means the save must not happen. */
+export interface ArtworkSourceSaveGate {
+  prepare(document: vscode.TextDocument): Promise<string | null>;
+  abandon(document: vscode.TextDocument): void;
+}
+
 const INITIAL_BROWSER_STATE = { selection: null, path: null, scrollTop: 0, autotileMarks: [] } as const;
 const encoder = new TextEncoder();
 
@@ -23,6 +29,7 @@ export function createNativeArtworkSourceTextEditorProvider(
   context: vscode.ExtensionContext,
   html: (webview: vscode.Webview, context: vscode.ExtensionContext) => string,
   capabilities: readonly Capability[],
+  saveGate?: ArtworkSourceSaveGate,
 ): vscode.CustomTextEditorProvider {
   const panelsByDocument = new Map<string, Set<ArtworkSourcePanel>>();
   const lastValidSnapshots = new Map<string, ArtworkSourceSnapshot>();
@@ -172,16 +179,21 @@ export function createNativeArtworkSourceTextEditorProvider(
           refreshDocument(document);
           let saved: vscode.Uri | undefined;
           let saveError: string | null = null;
-          try { saved = await vscode.workspace.save(document.uri); }
+          let refused: string | null = null;
+          try {
+            refused = saveGate === undefined ? null : await saveGate.prepare(document);
+            if (refused === null) saved = await vscode.workspace.save(document.uri);
+          }
           catch (error) { saveError = error instanceof Error ? error.message : String(error); }
           finally {
+            if (saved === undefined) saveGate?.abandon(document);
             savingDocuments.delete(documentKey);
             await checkBacking(document);
             refreshDocument(document);
           }
           const snapshot = snapshotFor(document);
           const result = saved === undefined
-            ? { ok: false as const, failure: { document: identityFor(document).path, kind: "write" as const, code: null, message: saveError === null ? `VS Code could not save ${identityFor(document).path}.` : `VS Code could not save ${identityFor(document).path}: ${saveError}` } }
+            ? { ok: false as const, failure: { document: identityFor(document).path, kind: "write" as const, code: null, message: refused !== null ? refused : saveError === null ? `VS Code could not save ${identityFor(document).path}.` : `VS Code could not save ${identityFor(document).path}: ${saveError}` } }
             : { ok: true as const };
           if (snapshot !== null) post(target, { type: "save-result", requestId: value.requestId, result, snapshot });
         }
