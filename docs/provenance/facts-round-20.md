@@ -10,7 +10,7 @@
 
 ## Q1 — Backing-column values when opening an existing tile
 
-**D1. Newly initialized editor:** When an existing tile is opened in a newly initialized 2D editor, the backing column immediately to the right of its 32×32 image is transparent in every row (legacy value `-1`). This is the same for indexed-color and true-color tiles.
+**D1. Newly initialized editor:** The backing column immediately to the right of the 32×32 stored image lies outside that image. When an existing tile is opened in a newly initialized 2D editor, the column is transparent in every row (legacy value `-1`). This is the same for indexed-color and true-color tiles.
 
 **D2. Opening another tile in the same editor:** The backing column is unchanged. Values already present there, whether transparent or opaque, remain. A newly initialized editor has no prior column values to carry over.
 
