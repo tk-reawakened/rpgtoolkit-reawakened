@@ -1050,9 +1050,9 @@ export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, ove
     && Number.isInteger(capture.sampleRate) && capture.sampleRate > 0
     && Number.isInteger(capture.frames) && capture.frames > 0
     && Number.isInteger(overwrites) && overwrites === 0
-    && nativeFrameCoverage >= 0.85 && nativeFrameCoverage <= 1.15
+    && nativeFrameCoverage >= 0.95 && nativeFrameCoverage <= 1.05
     && tagged.length > 0 && tagged.every((quantum) => quantum.nodeIdentity === nodeIdentity)
-    && matching.length > 0 && sequenceComplete && coverage >= 0.85 && coverage <= 1.15
+    && matching.length > 0 && sequenceComplete && coverage >= 0.95 && coverage <= 1.05
     && matching.every((quantum) => Number.isInteger(quantum.frames) && quantum.frames > 0
       && Number.isInteger(quantum.channels) && quantum.channels > 0
       && Number.isFinite(quantum.peak) && quantum.peak >= 0);
@@ -1062,7 +1062,7 @@ export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, ove
       : tagged.some((quantum) => quantum.nodeIdentity !== nodeIdentity) ? "capture generation appeared on a different worklet/context"
         : matching.length === 0 ? "no selected-worklet quanta fall inside the native capture window"
           : !sequenceComplete ? "selected-worklet quantum sequence is incomplete"
-            : nativeFrameCoverage < 0.85 || nativeFrameCoverage > 1.15 || coverage < 0.85 || coverage > 1.15
+            : nativeFrameCoverage < 0.95 || nativeFrameCoverage > 1.05 || coverage < 0.95 || coverage > 1.05
               ? "selected-worklet frame coverage does not match native capture duration"
               : !valid ? "worklet capture evidence is incomplete or malformed" : null;
   return {
@@ -1304,17 +1304,29 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
   }
   const positiveWindows = [];
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const windowInfo = await markAudioCaptureWindow(runAdb, `isolated SF3 cue capture window ${attempt + 1}`);
-    if (windowInfo.startedAtEpochMs < cuePlayAcknowledgement.atEpochMs) {
-      throw new Error(`native SF3 capture window started before the selected worklet acknowledged play: ${JSON.stringify({ windowInfo, cuePlayAcknowledgement })}`);
+    const previousWindow = captureReport(runAdb);
+    if (previousWindow?.status !== "recording" || !Number.isInteger(previousWindow.windowGeneration)) {
+      throw new Error(`cannot prepare selected worklet for native SF3 capture: ${JSON.stringify(previousWindow)}`);
     }
+    const expectedGeneration = previousWindow.windowGeneration + 1;
     let sampler = null;
     let generationActive = false;
     let generationStarted;
     let generationStopped;
+    let windowInfo;
     try {
-      generationStarted = await markWorkletCaptureGeneration(page, cuePlayAcknowledgement, windowInfo.windowGeneration, true);
+      generationStarted = await markWorkletCaptureGeneration(page, cuePlayAcknowledgement, expectedGeneration, true);
       generationActive = true;
+      windowInfo = await markAudioCaptureWindow(runAdb, `isolated SF3 cue capture window ${attempt + 1}`);
+      if (windowInfo.windowGeneration !== expectedGeneration) {
+        throw new Error(`native SF3 capture generation changed while preparing selected worklet: ${JSON.stringify({ expectedGeneration, windowInfo, previousWindow })}`);
+      }
+      if (generationStarted.acknowledgedAtEpochMs > windowInfo.startedAtEpochMs) {
+        throw new Error(`selected worklet generation was not active when native capture started: ${JSON.stringify({ generationStarted, windowInfo })}`);
+      }
+      if (windowInfo.startedAtEpochMs < cuePlayAcknowledgement.atEpochMs) {
+        throw new Error(`native SF3 capture window started before the selected worklet acknowledged play: ${JSON.stringify({ windowInfo, cuePlayAcknowledgement })}`);
+      }
       await startRenderedPcmSampler(page, cuePlayAcknowledgement);
       const capture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
         && report.windowGeneration === windowInfo.windowGeneration && report.durationMs >= 1_000,
@@ -1331,7 +1343,7 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
         workletGenerationMarkers: { started: generationStarted, stopped: generationStopped },
       });
     } finally {
-      if (generationActive) await markWorkletCaptureGeneration(page, cuePlayAcknowledgement, windowInfo.windowGeneration, false).catch(() => null);
+      if (generationActive) await markWorkletCaptureGeneration(page, cuePlayAcknowledgement, expectedGeneration, false).catch(() => null);
       if (sampler === null) await stopRenderedPcmSampler(page).catch(() => null);
     }
   }
