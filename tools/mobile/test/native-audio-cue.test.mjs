@@ -299,6 +299,11 @@ test("worklet observer reports each node's shared identity on that node's port",
       nodeIdentity: "context-a:node-1", captureGeneration: 7, peak: 0.5, frames: 2, channels: 1 }],
     overwriteCount: 0,
   });
+  first.port.onmessage({ data: { kind: "tkr.proof.capture-evidence" } });
+  const captureEvidence = first.port.sent.find((message) => message.kind === "tkr.proof.capture-evidence");
+  equal(captureEvidence.nodeIdentity, "context-a:node-1");
+  deepEqual(JSON.parse(JSON.stringify(captureEvidence.audioCaptureWindows["7"])),
+    JSON.parse(JSON.stringify(audioMessage.audioCaptureWindows["7"])));
   equal(first.port.sent[0].kind, "tkr.proof.node-identity-ack");
   equal(first.port.sent[0].nodeIdentity, "context-a:node-1");
   equal(first.port.sent[1].kind, "tkr.proof.capture-window-ack");
@@ -551,12 +556,17 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, 
     removeEventListener(_type, listener) { proofPortListeners.delete(listener); },
     start() {},
     postMessage(message) {
-      for (const listener of [...proofPortListeners]) listener({ data: {
+      const data = message.kind === "tkr.proof.capture-evidence" ? {
+        kind: "tkr.proof.capture-evidence",
+        nodeIdentity: "context-1:node-1",
+        audioCaptureWindows: {},
+      } : {
         kind: "tkr.proof.capture-window-ack",
         generation: message.generation,
         active: message.active,
         nodeIdentity: "context-1:node-1",
-      } });
+      };
+      for (const listener of [...proofPortListeners]) listener({ data });
     },
   };
   const proofNode = { port: proofPort };
