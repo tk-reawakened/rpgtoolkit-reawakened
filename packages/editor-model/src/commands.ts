@@ -24,8 +24,17 @@ export interface WorkbenchCommand {
   readonly id: string;
   readonly category: CommandCategory;
   readonly label: string;
+  /** The shortcut as shown to the user. Display only: only `keys` is dispatched. */
   readonly shortcut?: string;
   readonly disabled?: boolean;
+  /** Why the command is disabled, shown in the palette (ADR 0038 decision 4). */
+  readonly disabledReason?: string;
+  /** What the command does: plain words first, then exact behaviour (AGENTS.md help-text rule). */
+  readonly description?: string;
+  /** An icon name the editor's icon set may draw; controls fall back to the label when it has none. */
+  readonly icon?: string;
+  /** A key binding that the command's scope dispatches (ADR 0038 amendment, decision 10). See `parseKeys`. */
+  readonly keys?: string;
   readonly run: () => void | Promise<void>;
 }
 

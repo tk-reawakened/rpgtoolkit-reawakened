@@ -1,6 +1,7 @@
 import {
   acceptIgnoreOffer,
   diffLines,
+  HISTORY_COMMANDS,
   ignoreOffer,
   kindForPath,
   textOf,
@@ -10,6 +11,7 @@ import {
   type DocumentHistoryEntry,
   type DocumentWorkspace,
   type GroupRestoreReport,
+  type HistoryCommandContext,
   type HistoryUsage,
   type IgnoreOffer,
   type ThinningCandidate,
@@ -17,6 +19,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewHandle } from "./mount.ts";
 
 export interface DocumentHistoryViewProps {
@@ -93,13 +96,13 @@ function PreviewPane({ workspace, path, bytes, description, mountPreview, label 
   </section>;
 }
 
-function ReportList({ report, onRetry, onDeleteUncertain, onUndo }: {
+function ReportList({ report, onDeleteUncertain }: {
   readonly report: GroupRestoreReport;
-  readonly onRetry: (paths: readonly string[]) => void;
   readonly onDeleteUncertain: (path: string) => void;
-  readonly onUndo: () => void;
 }) {
   const failed = report.files.filter((file) => file.result === "failed").map((file) => file.path);
+  // "Delete it anyway" acts on one listed file. A command cannot take its target as an argument yet (ADR 0038, "does
+  // not decide"), so it keeps its own handler and stays on the command-check allow-list.
   return <section class="tkr-history-report" aria-label="Restore report">
     <h3>Restore report</h3>
     <ul>{report.files.map((file) => <li key={`${file.path}:${file.result}`} data-result={file.result}>
@@ -107,8 +110,8 @@ function ReportList({ report, onRetry, onDeleteUncertain, onUndo }: {
       {file.result === "kept-uncertain" && <button type="button" onClick={() => onDeleteUncertain(file.path)}>Delete it anyway</button>}
     </li>)}</ul>
     <p>Each file is restored on its own; nothing here is all-or-nothing.</p>
-    {failed.length > 0 && <button type="button" onClick={() => onRetry(failed)}>Retry the files that failed</button>}
-    {report.restoreGroupId !== null && <button type="button" onClick={onUndo}>Undo this restore</button>}
+    {failed.length > 0 && <CommandButton command="history.retryFailed">Retry the files that failed</CommandButton>}
+    {report.restoreGroupId !== null && <CommandButton command="history.undoRestore">Undo this restore</CommandButton>}
   </section>;
 }
 
@@ -232,6 +235,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     if (armed !== "restore") { setArmed("restore"); return; }
     void finishRestore(tab === "checkpoints" ? workspace.restoreHistoryGroup(selected) : workspace.restoreHistoryEntry(selected));
   };
+  const retryFailed = (): void => retry(report?.files.filter((file) => file.result === "failed").map((file) => file.path) ?? []);
   const retry = (paths: readonly string[]): void => { if (selected !== null && tab === "checkpoints") void finishRestore(workspace.restoreHistoryGroup(selected, { only: paths })); else if (selected !== null) void finishRestore(workspace.restoreHistoryEntry(selected)); };
   const deleteUncertain = (path: string): void => { if (selected !== null) void finishRestore(workspace.restoreHistoryGroup(selected, { only: [path], deleteUncertain: [path] })); };
   const undoRestore = (): void => { if (report?.restoreGroupId != null) void finishRestore(workspace.restoreHistoryGroup(report.restoreGroupId)); };
@@ -272,6 +276,32 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     reload();
   };
 
+  const showTimeline = (next: Tab): void => { setTab(next); setSelected(null); setShown(null); };
+  const commands = useEditorCommands<HistoryCommandContext>(HISTORY_COMMANDS, {
+    timeline: tab,
+    hasSelection: selected !== null,
+    armed,
+    overWarning: usage?.overWarning === true,
+    thinningCount: plan === null ? null : plan.length,
+    ignoreOffered: offer.offer,
+    canNeverOfferIgnore: onNeverOfferIgnore !== undefined,
+    failedInReport: report === null ? null : report.files.filter((file) => file.result === "failed").length,
+    canUndoRestore: report?.restoreGroupId != null,
+    showTimeline,
+    restoreSelected: restore,
+    deleteSelected: () => void remove(),
+    cancelConfirmation: () => setArmed(null),
+    createCheckpoint: () => void createCheckpoint(),
+    showThinning: () => void store.thinningPlan().then(setPlan, say),
+    thin: () => void thin(),
+    keepEverything: () => setPlan(null),
+    acceptIgnore: () => void acceptOffer(),
+    dismissIgnore: () => setOffer({ offer: false }),
+    neverOfferIgnore: () => { onNeverOfferIgnore?.(); setOffer({ offer: false }); },
+    retryFailed,
+    undoRestore,
+  });
+
   const selectedEntry = tab === "checkpoints" ? groups.find((group) => group.id === selected) : undefined;
   const selectedGroup = selectedEntry !== undefined && "files" in selectedEntry ? selectedEntry : undefined;
   const rows = tab === "checkpoints" ? groups : entries;
@@ -288,7 +318,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
   const tooLarge = sameText !== null && sameText[0] !== null && sameText[1] !== null && diff === null;
   const comparable = tab === "checkpoints" ? [] : entries.filter((entry) => entry.id !== selected && shown !== null && entry.path === shown.path);
 
-  return <section class="tkr-history" aria-label="Document history">
+  return <CommandScope commands={commands} as="section" class="tkr-history" aria-label="Document history">
     <h2>Document history</h2>
     <p data-history-location={store.location.kind}>{store.location.description}</p>
     {problems.length > 0 && <ul role="alert" aria-label="History problems">{problems.map((problem, position) => <li key={position}>{problem.message}</li>)}</ul>}
@@ -296,31 +326,31 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     {usage?.overWarning === true && <div role="alert" class="tkr-history-warning">
       <p>This project's history is larger than {sizeText(usage.warnBytes)}. Nothing has been removed.</p>
       {plan === null
-        ? <button type="button" onClick={() => void store.thinningPlan().then(setPlan, say)}>Show what could be thinned</button>
+        ? <CommandButton command="history.showThinning">Show what could be thinned</CommandButton>
         : <div>
           <p>{plan.length === 0 ? "No autosave entry is old enough to thin yet." : `${plan.length} autosave entr${plan.length === 1 ? "y" : "ies"} older than the floor can be removed, freeing ${sizeText(plan.reduce((total, candidate) => total + candidate.frees, 0))}. Saves you made yourself, group records and checkpoints are never in this list.`}</p>
-          {plan.length > 0 && <button type="button" onClick={() => void thin()}>Remove these {plan.length} entries</button>}
-          <button type="button" onClick={() => setPlan(null)}>Keep everything</button>
+          {plan.length > 0 && <CommandButton command="history.thin">Remove these {plan.length} entries</CommandButton>}
+          <CommandButton command="history.keepEverything">Keep everything</CommandButton>
         </div>}
     </div>}
     {offer.offer && <div role="region" aria-label="Git ignore offer">
       <p>This project is a Git repository. Add <code>{offer.line}</code> to <code>{offer.file}</code> so history is not committed? Nothing is written unless you accept.</p>
-      <button type="button" onClick={() => void acceptOffer()}>Add the line</button>
-      <button type="button" onClick={() => setOffer({ offer: false })}>Not now</button>
-      {onNeverOfferIgnore !== undefined && <button type="button" onClick={() => { onNeverOfferIgnore(); setOffer({ offer: false }); }}>Don't ask again</button>}
+      <CommandButton command="history.acceptIgnore">Add the line</CommandButton>
+      <CommandButton command="history.dismissIgnore">Not now</CommandButton>
+      {onNeverOfferIgnore !== undefined && <CommandButton command="history.neverOfferIgnore">Don't ask again</CommandButton>}
     </div>}
     <nav aria-label="History timelines">
-      <button type="button" aria-pressed={tab === "document"} onClick={() => { setTab("document"); setSelected(null); setShown(null); }}>Document</button>
-      <button type="button" aria-pressed={tab === "project"} onClick={() => { setTab("project"); setSelected(null); setShown(null); }}>Project</button>
-      <button type="button" aria-pressed={tab === "checkpoints"} onClick={() => { setTab("checkpoints"); setSelected(null); setShown(null); }}>Checkpoints</button>
+      <CommandButton command="history.showDocumentTimeline" aria-pressed={tab === "document"}>Document</CommandButton>
+      <CommandButton command="history.showProjectTimeline" aria-pressed={tab === "project"}>Project</CommandButton>
+      <CommandButton command="history.showCheckpoints" aria-pressed={tab === "checkpoints"}>Checkpoints</CommandButton>
     </nav>
-    <form onSubmit={(event) => { event.preventDefault(); void createCheckpoint(); }}>
+    <form onSubmit={(event) => { event.preventDefault(); commands.execute("history.createCheckpoint"); }}>
       <label>Checkpoint name <input type="text" value={checkpointName} onInput={(event) => setCheckpointName((event.currentTarget as HTMLInputElement).value)} /></label>
-      <button type="submit">Create project checkpoint</button>
+      <CommandButton command="history.createCheckpoint">Create project checkpoint</CommandButton>
     </form>
     {tab === "document" && activePath === null && <p>Open a document to see its history.</p>}
     <ol aria-label="History entries">{rows.map((row) => <li key={row.id}>
-      <button type="button" aria-pressed={selected === row.id} onClick={() => void choose(row.id)}>
+      <button type="button" data-editor-commands="exclude" aria-pressed={selected === row.id} onClick={() => void choose(row.id)}>
         {"files" in row
           ? `${new Date(row.time).toLocaleString()} · ${row.name ?? "Checkpoint"} · ${row.reason === "named" ? "named checkpoint" : row.restores === null ? "operation group" : "restore"} · ${row.files.length} files${row.uncovered.length === 0 ? "" : ` · ${row.uncovered.length} not kept`}`
           : "error" in row ? `Unavailable checkpoint ${row.id}: ${row.error}` : entryLabel(row, tab === "project")}
@@ -329,7 +359,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     {selectedGroup !== undefined && <section aria-label="Checkpoint contents">
       <h3>{selectedGroup.name ?? selectedGroup.reason}</h3>
       <ul>{selectedGroup.files.map((file) => <li key={file.path}>
-        {file.before === null ? `${file.path} (did not exist)` : <button type="button" aria-pressed={groupPath === file.path} onClick={() => void showGroupFile(selectedGroup, file.path)}>{file.path}</button>}
+        {file.before === null ? `${file.path} (did not exist)` : <button type="button" data-editor-commands="exclude" aria-pressed={groupPath === file.path} onClick={() => void showGroupFile(selectedGroup, file.path)}>{file.path}</button>}
         {` · ${file.status.replace(/-/g, " ")}`}
       </li>)}</ul>
       {selectedGroup.uncovered.length > 0 && <div><p>History does not keep these files, so they cannot be restored:</p>
@@ -350,13 +380,13 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     {tooLarge && <p role="status">These two versions are too large to compare line by line. Each is shown in the editor above.</p>}
     {lineDiff !== null && <pre aria-label="Line comparison">{lineDiff.map((line, position) => <div key={position} data-change={line.kind}>{line.kind === "added" ? "+ " : line.kind === "removed" ? "- " : "  "}{line.text}</div>)}</pre>}
     {selected !== null && <div class="tkr-history-actions">
-      <button type="button" onClick={restore}>{armed === "restore" ? "Confirm restore" : tab === "checkpoints" ? "Restore this group" : "Restore this version"}</button>
-      <button type="button" onClick={() => void remove()}>{armed === "delete" ? "Confirm delete" : "Delete from history"}</button>
-      {armed !== null && <button type="button" onClick={() => setArmed(null)}>Cancel</button>}
+      <CommandButton command="history.restoreSelected">{armed === "restore" ? "Confirm restore" : tab === "checkpoints" ? "Restore this group" : "Restore this version"}</CommandButton>
+      <CommandButton command="history.deleteSelected">{armed === "delete" ? "Confirm delete" : "Delete from history"}</CommandButton>
+      {armed !== null && <CommandButton command="history.cancelConfirmation">Cancel</CommandButton>}
     </div>}
-    {report !== null && <ReportList report={report} onRetry={retry} onDeleteUncertain={deleteUncertain} onUndo={undoRestore} />}
+    {report !== null && <ReportList report={report} onDeleteUncertain={deleteUncertain} />}
     {uncovered.length > 0 && <details><summary>{uncovered.length} saved file{uncovered.length === 1 ? "" : "s"} history does not keep</summary>
       <ul>{uncovered.map((item) => <li key={item.path}>{item.path} — {item.reason === "size" ? `larger than history keeps (${sizeText(item.size)})` : "a type history does not keep"}</li>)}</ul></details>}
     {status !== "" && <p role="status">{status}</p>}
-  </section>;
+  </CommandScope>;
 }
