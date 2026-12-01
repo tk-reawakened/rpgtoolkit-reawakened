@@ -39,7 +39,7 @@ The *i*-th pixel of the tile, in file order, goes into the *i*-th diamond cell w
 Ordinary `.tst` tiles placed on isometric boards are instead rotated and squashed into the same 64×32 diamond at draw time.
 
 <a id="reawakened-iso2d-projection"></a>
-**Reawakened rule (OWNER; non-parity 2D-on-iso projection).** Project an ordinary 32×32 source tile to the 64×32 diamond with a fixed nearest-neighbour affine map. Use integer floor/round rules beside the compositor formula and make pixels outside the exact diamond mask transparent. The resulting draw command sets `blit.iso2d: true`. This is a Reawakened default, not a legacy-parity claim. Round 7 Q11's legacy pair-averaging and 62-pixel-diamond evidence applies to the separate permanent editor conversion below; it does not alter this renderer rule, which the owner requires to remain unchanged.
+**Reawakened rule (OWNER; non-parity 2D-on-iso projection).** Project an ordinary 32×32 source tile to the 64×32 diamond with a fixed nearest-neighbour affine map. Use integer floor/round rules beside the compositor formula and make pixels outside the exact diamond mask transparent. The resulting draw command sets `blit.iso2d: true`. This is a Reawakened default, not a legacy-parity claim. Round 7 Q11's pair-averaging and 62-pixel-diamond statement concerns legacy drawing of square tiles on isometric boards; it is not adopted by the renderer and does not define the separate permanent T-36 conversion below, which is specified from round 19 facts.
 <a id="reawakened-permanent-iso-conversion"></a>
 ### Permanent 2D-to-ISO conversion
 
