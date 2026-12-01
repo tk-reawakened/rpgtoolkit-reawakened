@@ -142,6 +142,12 @@ The browser workbench exposes board-surface actions and command-palette entries 
 
 **T-35 Sprite/image placeholders.** Objects with no graphic draw as 32×32 placeholder squares. Items with graphics show their south-facing rest frame.
 
+### Inspect a board while keeping the map visible
+
+Choose **Inspector** to show the selected object or **Board settings** to see the board’s properties without leaving the map. The shelf follows the board you are using. To compare boards in the browser, choose **Split editor**. Two views of the same board can have different selections and zoom, but share one Save and undo history.
+
+VS Code uses its own editor groups. To put the inspector beside the board, open **View: Move View** in the Command Palette, select **Board Inspector**, then **New Secondary Side Bar Entry**.
+
 ### Import a legacy board as a native scene (story 12.16)
 
 To edit a legacy board as a native scene, choose **Import as Scene…** in the board editor. For an older board that the legacy editor cannot open, select the `.brd` in the browser editor’s Files list and choose **Import Board as Scene…** from its right-click menu or the command palette, or use **RPG Toolkit: Import board as scene…** in VS Code’s Command Palette.

@@ -80,8 +80,9 @@ test("controls drawn from a command take its label, icon, shortcut and enabled s
   ok(shelf.hasAttribute("data-tkr-command-scope"), "the view's own root is the scope; no wrapper element");
   const [text, icon] = buttons(shelf, "shelf.add");
   equal(text!.textContent, "Add item");
-  equal(text!.getAttribute("aria-keyshortcuts"), "Ctrl+Shift+A");
+  equal(text!.getAttribute("aria-keyshortcuts"), "Control+Shift+A");
   equal(icon!.getAttribute("aria-label"), "Add item", "an icon button is named by the command's label");
+  equal(icon!.getAttribute("aria-keyshortcuts"), "Control+Shift+A");
   ok(icon!.querySelector("svg") !== null);
   const [clear] = buttons(shelf, "shelf.clear");
   equal(clear!.textContent, "Empty it", "a view may word the button for its place");

@@ -22,6 +22,7 @@
     "onCustomEditor:tkr.nativeScene",
     "onCustomEditor:tkr.nativeGeometry",
     "onView:tkr.game",
+    "onView:tkr.boardInspector",
     "onStartupFinished",
     "onCommand:tkr.visualFixtures.show",
     "onCommand:tkr.visualEvents.show",
@@ -67,12 +68,23 @@
     "views": {
       "explorer": [
         {
+          "type": "webview",
+          "id": "tkr.boardInspector",
+          "name": "Board Inspector",
+          "visibility": "collapsed"
+        },
+        {
           "id": "tkr.game",
           "name": "Game"
         }
       ]
     },
     "commands": [
+      {
+        "command": "tkr.showBoardInspector",
+        "title": "RPG Toolkit: Show Board Inspector",
+        "enablement": "tkr.boardInspector.available"
+      },
       {
         "command": "tkr.openGameFile",
         "title": "RPG Toolkit: Open game file"

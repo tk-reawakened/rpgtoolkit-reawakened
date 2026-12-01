@@ -282,18 +282,25 @@ test("a visit opens the linked document and returns to its origin; a closed orig
   const origin = await tree.open("Boards/village.brd");
   ok(origin.ok && origin.via === "document");
 
-  const visited = await visits.visit(origin.document, "Boards/caves/mine.brd");
+  const visited = await visits.visit(origin.document, "Boards/caves/mine.brd", "view:origin");
   ok(visited.ok);
   equal(visited.document.identity.path, "Boards/caves/mine.brd");
-  deepEqual(visits.getSnapshot().stack, [{ originPath: "Boards/village.brd", targetPath: "Boards/caves/mine.brd" }]);
-  const again = await visits.visit(origin.document, "boards/CAVES/mine.brd");
+  deepEqual(visits.getSnapshot().stack, [{ originPath: "Boards/village.brd", targetPath: "Boards/caves/mine.brd", originViewKey: "view:origin" }]);
+  const again = await visits.visit(origin.document, "boards/CAVES/mine.brd", "view:origin");
   ok(again.ok);
   equal(again.document, visited.document, "the same document by another spelling is the same model");
-  equal(visits.getSnapshot().stack.length, 1, "visiting the same link twice is one visit");
+  equal(visits.getSnapshot().stack.length, 1, "the same link from the same view is one visit");
+  const fromOtherView = await visits.visit(origin.document, "Boards/caves/mine.brd", "view:second");
+  ok(fromOtherView.ok);
+  equal(visits.getSnapshot().stack.length, 2, "the same link from another live view keeps a distinct return target");
 
+  const otherViewBack = await visits.returnFromVisit();
+  ok(otherViewBack.ok && !otherViewBack.reopened);
+  equal(otherViewBack.originViewKey, "view:second");
   const back = await visits.returnFromVisit();
   ok(back.ok && !back.reopened);
   equal(back.document, origin.document);
+  equal(back.originViewKey, "view:origin");
   equal(visits.getSnapshot().canReturn, false);
   deepEqual(await visits.returnFromVisit(), { ok: false, reason: "nothing-to-return-to", message: "There is no visit to return from." });
 

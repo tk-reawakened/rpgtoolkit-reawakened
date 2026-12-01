@@ -54,6 +54,7 @@ export interface BoardObjectsProofHost {
   readonly page: Page;
   openBoard(path: string): Promise<Locator>;
   reopenBoard(path: string): Promise<Locator>;
+  inspector(): Locator;
   save(editor: Locator): Promise<void>;
   undo(editor: Locator): Promise<void>;
   redo(editor: Locator): Promise<void>;
@@ -76,7 +77,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   };
   const before = await decode();
   const definitionBefore = await host.read(OBJECTS_ITEM);
-  const inspector = () => editor.locator(".tkr-board-objects:visible");
+  const inspector = () => host.inspector().locator(".tkr-board-objects:visible");
   const mode = async (value: string) => {
     await editor.locator(`[data-board-mode="${value}"]`).click();
     await host.settle();
@@ -92,7 +93,12 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
     const surface = canvas(); await surface.scrollIntoViewIfNeeded();
     const viewport = await canvasViewport();
     const bounds = await surface.boundingBox(); if (bounds === null) throw new Error("The board canvas is not visible");
-    return (x: number, y: number) => { const point = boardToScreen(viewport, x, y); return { x: bounds.x + point.x, y: bounds.y + point.y }; };
+    const scaleX = bounds.width / viewport.width;
+    const scaleY = bounds.height / viewport.height;
+    return (x: number, y: number) => {
+      const point = boardToScreen(viewport, x, y);
+      return { x: bounds.x + point.x * scaleX, y: bounds.y + point.y * scaleY };
+    };
   };
   const dragAndUndo = async (kind: "vectors" | "programs" | "sprites" | "images", x: number, y: number, storedDelta: { readonly x: number; readonly y: number }) => {
     const original = await decode();
@@ -191,7 +197,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
 
   const saved = await host.read(OBJECTS_BOARD);
   await inspector().getByRole("button", { name: "Remove slot and renumber", exact: true }).click();
-  const dialog = editor.getByRole("dialog");
+  const dialog = host.inspector().getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).press("Escape");
   await expect(dialog).not.toBeVisible();
@@ -310,7 +316,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   await mode("images"); await slot(0);
   const beforeRemoval = await decode(), removalBytes = await host.read(OBJECTS_BOARD);
   await inspector().getByRole("button", { name: "Remove slot and renumber", exact: true }).click();
-  await editor.getByRole("dialog").getByRole("button", { name: "Remove and renumber", exact: true }).click();
+  await inspector().getByRole("dialog").getByRole("button", { name: "Remove and renumber", exact: true }).click();
   await host.settle(); await host.save(editor);
   expect((await decode()).images).toEqual(beforeRemoval.images.slice(1));
   expect((await decode()).residue).toEqual(beforeRemoval.residue);

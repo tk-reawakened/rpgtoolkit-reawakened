@@ -136,6 +136,7 @@ export interface ConnectedAuthoringProofHost {
   readonly page: Page;
   readonly launchSetupPath: string;
   read(path: string): Promise<Uint8Array>;
+  inspector(): Locator;
   openBoard(path: string): Promise<Locator>;
   openDocument(path: string): Promise<void>;
   save(): Promise<void>;
@@ -245,27 +246,14 @@ async function expectBoardArtwork(editor: Locator, expect: Expect, edited: boole
 
 /** The board's actual state, so a failed inspector step names what was on screen instead of only a timeout. */
 async function boardState(board: Locator): Promise<string> {
-  return board.evaluate((element) => {
-    const shown = (node: Element): boolean => node instanceof HTMLElement && node.offsetParent !== null;
-    const inspector = [...element.querySelectorAll('.tkr-board-objects[aria-label="Sprite inspector"]')].find(shown) ?? null;
-    const mode = [...element.querySelectorAll("[data-board-mode]")]
-      .filter((node) => node.getAttribute("aria-pressed") === "true")
-      .map((node) => node.getAttribute("data-board-mode"))[0] ?? null;
-    const slot = inspector?.querySelector('select[aria-label="Stored slot"]');
-    const controls = inspector === null ? [] : [...inspector.querySelectorAll("button, select, input")]
-      .filter(shown)
-      .map((node) => `${node.tagName.toLowerCase()} ${node.getAttribute("aria-label") ?? (node.textContent ?? "").trim().slice(0, 24)}`);
-    const tabs = [...document.querySelectorAll('[role="tab"]')]
-      .map((node) => `${node.textContent?.trim() ?? ""}${node.getAttribute("aria-selected") === "true" ? " *" : ""}`);
-    return JSON.stringify({
-      mode,
-      slot: slot instanceof HTMLSelectElement ? slot.value : null,
-      controls,
-      text: (inspector?.textContent ?? "").trim().slice(0, 200),
-      tabs,
-    });
-  }).catch((error: unknown) => `unavailable: ${error instanceof Error ? error.message : String(error)}`);
+  const [mode, state, tabs] = await Promise.all([
+    board.locator("[data-board-mode][aria-pressed='true']").first().getAttribute("data-board-mode").catch(() => null),
+    board.locator(".tkr-board-state").textContent().catch(() => null),
+    board.page().getByRole("tab").allInnerTexts().catch(() => []),
+  ]);
+  return JSON.stringify({ mode, state, tabs });
 }
+
 
 /** Run one board step; a failure names the step and the state it found, not only the timeout. */
 async function boardStep<T>(board: Locator, what: string, run: () => Promise<T>): Promise<T> {
@@ -298,7 +286,7 @@ async function programState(page: Page, path: string): Promise<string> {
 /** The same creator journey through the actual browser and packaged VS Code hosts. */
 export async function runConnectedAuthoringProof(host: ConnectedAuthoringProofHost, expect: Expect): Promise<void> {
   let board = await host.openBoard(CONNECTED_BOARD);
-  const inspector = () => board.locator('.tkr-board-objects[aria-label="Sprite inspector"]:visible');
+  const inspector = () => host.inspector().locator('.tkr-board-objects[aria-label="Sprite inspector"]:visible');
   /**
    * Save `path` with `text`, waiting on the editor's own document revisions rather than a fixed window. The typing
    * must reach the document, undo must return it to its saved revision, redo must make it dirty again, and the save

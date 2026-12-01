@@ -35,6 +35,7 @@ export interface BoardPropertiesProofHost {
   openBoard(path: string): Promise<Locator>;
   reopenBoard(path: string): Promise<Locator>;
   closeBoard(path: string): Promise<void>;
+  inspector(): Locator;
   save(editor: Locator): Promise<void>;
   read(path: string): Promise<Uint8Array>;
   expectBoard(path: string): Promise<void>;
@@ -62,7 +63,7 @@ export async function runBoardPropertiesProof(host: BoardPropertiesProofHost, ex
   const mainBefore = await host.read(host.main);
   const originalMain = await main();
   let editor = await host.openBoard(PROPERTIES_BOARD);
-  const properties = () => editor.locator(".tkr-board-properties");
+  const properties = () => host.inspector().locator(".tkr-board-properties");
   const reveal = async () => {
     if (!await properties().getByLabel("North link", { exact: true }).isVisible()) {
       await properties().locator("summary").click();

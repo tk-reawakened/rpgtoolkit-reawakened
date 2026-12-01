@@ -25,6 +25,7 @@ import { platformError, platformOk } from "@tk-reawakened/platform-services";
 import { registerGameSetupCommand, registerPackageGameCommand } from "./package-game-command.ts";
 import { runHistoryCommand } from "./history-command.ts";
 import { handleHistoryPreviewRequest } from "./document-bridge.ts";
+import { BOARD_INSPECTOR_VIEW, registerBoardInspector } from "./board-inspector-host.ts";
 /** One custom editor per registered document kind (ADR 0026 decision 7): each view type is bound to its files by the manifest. */
 const VIEW_TYPES = ["tkr.gameSettings", "tkr.board", "tkr.tileset", "tkr.tileBitmap", "tkr.animation", "tkr.font", "tkr.battleData"] as const;
 
@@ -50,12 +51,12 @@ function trackHistoryPreview(panel: vscode.WebviewPanel, origin: vscode.Uri): vo
   });
 }
 
-function html(webview: vscode.Webview, context: vscode.ExtensionContext): string {
+function html(webview: vscode.Webview, context: vscode.ExtensionContext, surface: "" | "board-canvas" | "board-shelf" = ""): string {
   const nonce = [...crypto.getRandomValues(new Uint8Array(18))].map((value) => value.toString(16).padStart(2, "0")).join("");
   const bundle = webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, "dist", "webview.js"));
   const stylesheet = webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, "dist", "tileset-browser.css"));
   const skinStylesheet = webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, "dist", "skin-view.css"));
-  return `<!doctype html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource}; script-src 'nonce-${nonce}'; style-src 'self' ${webview.cspSource} 'nonce-${nonce}';"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${stylesheet}"><link rel="stylesheet" href="${skinStylesheet}"><title>RPG Toolkit editor</title></head><body><div id="root"></div><script nonce="${nonce}" src="${bundle}"></script></body></html>`;
+  return `<!doctype html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource}; script-src 'nonce-${nonce}'; style-src 'self' ${webview.cspSource} 'nonce-${nonce}';"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${stylesheet}"><link rel="stylesheet" href="${skinStylesheet}"><title>RPG Toolkit editor</title></head><body><div id="root" data-surface="${surface}"></div><script nonce="${nonce}" src="${bundle}"></script></body></html>`;
 }
 function terrainHtml(webview: vscode.Webview, context: vscode.ExtensionContext): string {
   const nonce = [...crypto.getRandomValues(new Uint8Array(18))].map((value) => value.toString(16).padStart(2, "0")).join("");
@@ -212,6 +213,8 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     generation += 1;
     changes.fire(event);
   });
+  const boardInspector = registerBoardInspector(context, (webview) => html(webview, context, "board-shelf"));
+  context.subscriptions.push(vscode.commands.registerCommand("tkr.showBoardInspector", () => vscode.commands.executeCommand(`${BOARD_INSPECTOR_VIEW}.focus`)));
   // Export asks the live settings document, if open, to hand over accepted edits without applying its draft.
   // An unconfirmed hand-off refuses export, but a held settings draft does not change Save or Save As.
   const settleLiveMain = async (uri: vscode.Uri): Promise<string | null> => {
@@ -463,7 +466,9 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
         if (webviewPanel.active) void webviewPanel.webview.postMessage({ type: "activate" });
       });
       panel.onDidDispose(() => activation.dispose());
-      panel.webview.html = html(panel.webview, context);
+      const board = document.model.kind === "board";
+      if (board) boardInspector.attach(document, panel);
+      panel.webview.html = html(panel.webview, context, board ? "board-canvas" : "");
     },
   };
   // Keep custom-editor pages alive while their tabs are hidden. Accepted view-side edits can still be queued behind

@@ -58,6 +58,8 @@ import { TileBitmapView } from "./tile-bitmap-view.tsx";
 import { FontView, type FontViewDocument } from "./font-view.tsx";
 import { SpriteView, type SpriteViewDocument } from "./sprite-view.tsx";
 import type { BoardPropertiesNavigation } from "./board-properties-view.tsx";
+import type { BoardWorkspacePort } from "./board-workspace-port.ts";
+import { BoardInspector, type BoardInspectorProps } from "./board-inspector.tsx";
 import type { BattleDataNavigation } from "./battle-data-form.tsx";
 import type { TilesetBrowserContext } from "./tileset-browser.tsx";
 import { TilesetArtView } from "./tileset-art-view.tsx";
@@ -150,6 +152,8 @@ export interface ViewContext {
   readonly pendingEdits?: PendingEdits;
   /** The board-editor preferences (flood behaviour); the defaults of the catalogue when the host gives none. */
   readonly boardPreferences?: BoardPreferencesSource;
+  /** The owning host's place for this live canvas's inspector. Standalone/preview boards remain self-contained. */
+  readonly boardWorkspace?: BoardWorkspacePort;
   /** The program editor's code editor, running project and preferences. */
   readonly codeEditor?: CodeEditorContext;
   /** The board's background-music audition and the palette commands that drive it, owned by the host that mounts the board's document view. */
@@ -252,6 +256,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       ...(ctx.boardPreferences === undefined ? {} : { preferences: ctx.boardPreferences }),
       ...(ctx.navigation === undefined ? {} : { navigation: ctx.navigation }),
       ...(ctx.audition === undefined ? {} : { audition: ctx.audition }),
+      ...(ctx.boardWorkspace === undefined ? {} : { workspace: ctx.boardWorkspace }),
     });
   } else if (isTilesetArtView(document)) {
     view = createElement(TilesetArtView, {
@@ -395,6 +400,13 @@ function mountElement(el: HTMLElement, vnode: Parameters<typeof render>[0]): Vie
 /** Render shared first-board Help; the host owns the panel and preference storage. */
 export function mountFirstBoardTutorial(el: HTMLElement, props: FirstBoardTutorialProps): ViewHandle {
   return mountElement(el, createElement(FirstBoardTutorial, props));
+}
+
+/** Put the shared board inspector in a separate native tool view. Re-render to update context without mounting a canvas. */
+export function showBoardInspector(el: HTMLElement, props: BoardInspectorProps | null, viewKey: string): void {
+  render(props === null
+    ? createElement("p", { class: "tkr-board-inspector-hint", role: "status" }, "Focus a board to inspect it.")
+    : createElement(BoardInspector, { ...props, key: viewKey }), el);
 }
 
 /** Render the shared saved-test view without giving the view ownership of the project controller. */

@@ -91,7 +91,7 @@ test("editor auditions real WAV and configured-bank MIDI and Stop silences both 
   const boards = page.getByRole("treeitem", { name: /^Boards, folder/ });
   if (await boards.getAttribute("aria-expanded") !== "true") await boards.dblclick();
   await page.getByRole("treeitem", { name: /^audition\.brd,/ }).dblclick();
-  const properties = page.locator(".tkr-board-properties");
+  const properties = page.locator(".tkr-board-inspector:visible").locator(".tkr-board-properties");
   await properties.locator("summary").click();
   const field = properties.getByRole("textbox", { name: "Background music", exact: true });
   const group = properties.getByRole("group", { name: "Background music audition" });
@@ -230,7 +230,7 @@ test("a loose board auditions its root Media folder while a nested game Main is 
   await mirrorPlay.click();
   await expect.poll(async () => (await signal(page)).peak, { intervals: [25, 50, 75, 100], timeout: 7_000 }).toBeGreaterThan(0.002);
 
-  const properties = page.locator("#settings .tkr-board-properties");
+  const properties = page.locator(".tkr-board-inspector:visible").locator(".tkr-board-properties");
   await properties.locator("summary").click();
   const field = properties.getByRole("textbox", { name: "Background music", exact: true });
   const play = properties.getByRole("group", { name: "Background music audition" }).getByRole("button", { name: "Play background music", exact: true });

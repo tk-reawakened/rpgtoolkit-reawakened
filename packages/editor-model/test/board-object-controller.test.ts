@@ -46,6 +46,44 @@ test("a polygon is one edit only on finish, and Undo restores the original bytes
   equal(editor.getState().objectSelection, null);
 });
 
+test("two views keep different view state and clear an inspected slot invalidated by the other view", async () => {
+  const { doc, editor: left } = rig();
+  const right = createBoardEditor({ board: () => doc.getSnapshot(), apply: (command) => doc.apply(command),
+    brush: () => null, pickTile: () => false, preferences: () => DEFAULT_EDITOR_PREFERENCES });
+  left.setMode("vectors");
+  ok(await left.createObject());
+  left.setCursor({ x: 3, y: 2 });
+  ok(await left.createObject());
+  left.setCursor({ x: 5, y: 4 });
+  ok(await left.createObject());
+  const before = doc.serialize();
+  const beforeVectors = doc.getSnapshot().vectors;
+  left.selectObject(0);
+  left.zoomIn();
+  right.setMode("vectors");
+  right.selectObject(1);
+  equal(left.getState().objectSelection?.index, 0);
+  equal(right.getState().objectSelection?.index, 1);
+  equal(left.getState().viewport.zoomIndex, right.getState().viewport.zoomIndex + 1);
+
+  ok(await left.removeObject());
+  right.sync();
+  equal(right.getState().objectSelection, null, "slot 1 now belongs to the former slot 2");
+  deepEqual(doc.getSnapshot().vectors, beforeVectors.slice(1));
+  ok(doc.undo().ok);
+  left.sync();
+  right.sync();
+  deepEqual(doc.serialize(), before);
+  equal(right.getState().objectSelection, null, "Undo must not resurrect a stale slot selection");
+  right.selectObject(0);
+  left.selectObject(2);
+  ok(await left.reorderObject(0));
+  right.sync();
+  equal(right.getState().objectSelection, null);
+  equal(left.getState().objectSelection?.index, 0, "the view that performed the move tracks its own object");
+  deepEqual(doc.getSnapshot().vectors, [beforeVectors[2], beforeVectors[0], beforeVectors[1]]);
+});
+
 test("remove and reorder preserve raw slots, residue, undo bytes, and saved order", async () => {
   const built = buildNewBoard({ name: "objects", coordSystem: "2d", pixelCoordinates: false, width: 8, height: 8, layers: 2, backgroundImage: "", template: null });
   ok(built.ok);
