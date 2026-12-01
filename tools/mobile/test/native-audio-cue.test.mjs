@@ -140,7 +140,7 @@ test("correlates complete generated worklet frames to the exact native capture w
     "ctx-a:node-1", capture, 0).valid, false);
   equal(summarizeWorkletQuantumOutput(quanta.map((quantum) => ({ ...quantum, nodeIdentity: "ctx-b:node-1" })),
     "ctx-a:node-1", capture, 0).reason, "capture generation appeared on a different worklet/context");
-  equal(summarizeWorkletQuantumOutput(quanta.slice(0, 100), "ctx-a:node-1", capture, 0).reason,
+  equal(summarizeWorkletQuantumOutput(quanta.slice(0, 350), "ctx-a:node-1", capture, 0).reason,
     "selected-worklet frame coverage does not match native capture duration");
 });
 test("accepts only worklet output bound to the selected native generation and cue processor", () => {
@@ -771,6 +771,9 @@ test("rendered page PCM excludes analyser history before the native capture wind
   equal(rendered.cueProcessorTapped, true);
   equal(rendered.audioClockProgressMs >= rendered.bufferDurationMs, true);
   equal(result.selectedPositiveWindow.windowGeneration, result.capture.windowGeneration);
+  equal(result.positiveWindows.every(({ capture, workletGenerationMarkers }) =>
+    workletGenerationMarkers.started.acknowledgedAtEpochMs <= capture.startedAtEpochMs), true,
+  "selected worklet must acknowledge the generation before native capture starts");
   equal(hasAlignedRenderedCapture(result), false, "analyser-only evidence cannot pass without generated worklet output");
   equal(result.mutedControlCapture.nonzeroSamples, 0);
   equal(result.outputGateCount, 1);
