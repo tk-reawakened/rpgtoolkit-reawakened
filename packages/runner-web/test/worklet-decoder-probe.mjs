@@ -39,8 +39,12 @@ async function setup(url) {
 }
 
 async function measure(meter, frames = 24000) {
-  const renderTimeoutMs = frames / meter.context.sampleRate * 1000 * 3;
-  const result = waitMessage(meter.port, "measured", Math.max(5000, Math.ceil(renderTimeoutMs)));
+  const sampleRate = Number(meter.context?.sampleRate);
+  const renderedMs = Number.isFinite(frames) && Number.isFinite(sampleRate) && sampleRate > 0
+    ? frames / sampleRate * 1000 * 3
+    : 5000;
+  const timeoutMs = Math.max(5000, Math.ceil(Number.isFinite(renderedMs) ? renderedMs : 5000));
+  const result = waitMessage(meter.port, "measured", timeoutMs);
   meter.port.postMessage({ kind: "measure", frames });
   return (await result).energy;
 }

@@ -198,9 +198,7 @@ export async function installMobileWasmProvenance(page, {
           workletLoads: (provenance.workletLoads ?? []).map((load) => ({ url: String(load.url), error: load.error === null ? null : String(load.error) })),
         };
       });
-      const workletLoads = observed.workletLoads.filter((load) => {
-        try { return new URL(load.url).pathname === "/apps/mobile/audio-worklet.js"; } catch { return false; }
-      });
+      const workletLoads = selectShippedWorkletLoads(observed.workletLoads);
       if (observed.processors < 1) {
         throw new Error(`the shipped page created no production PCM worklet: ${JSON.stringify({
           nodeAttempts: observed.nodeAttempts,
@@ -257,6 +255,20 @@ export async function installMobileWasmProvenance(page, {
       context.off("response", onResponse);
     },
   };
+}
+
+/**
+ * The shipped page calls `AudioWorklet.addModule` with a root-relative URL, so provenance records that
+ * relative string. Resolve every recorded URL against the page origin before matching the packaged module.
+ */
+export function selectShippedWorkletLoads(loads) {
+  return loads.filter((load) => {
+    try {
+      return new URL(String(load.url), "https://localhost/").pathname === "/apps/mobile/audio-worklet.js";
+    } catch {
+      return false;
+    }
+  });
 }
 
 /**

@@ -1,6 +1,6 @@
 import { deepEqual, throws } from "node:assert/strict";
 import { test } from "node:test";
-import { selectExactCue } from "../native-audio-proof.mjs";
+import { selectExactCue, selectShippedWorkletLoads } from "../native-audio-proof.mjs";
 
 const BANK = "a".repeat(64);
 const MIDI = "b".repeat(64);
@@ -51,4 +51,17 @@ test("does not borrow another processor's matching load", () => {
     ...records({ processorId: 2 }).slice(2),
   ];
   throws(() => selectExactCue(mixed, expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("matches the shipped worklet recorded as a root-relative URL", () => {
+  deepEqual(selectShippedWorkletLoads([
+    { url: "/apps/mobile/audio-worklet.js", error: null },
+    { url: "https://localhost/apps/mobile/audio-worklet.js", error: null },
+    { url: "/apps/browser/audio-worklet.js", error: null },
+    { url: "blob:https://localhost/abc", error: "AbortError" },
+    { url: "::not a url::", error: null },
+  ]), [
+    { url: "/apps/mobile/audio-worklet.js", error: null },
+    { url: "https://localhost/apps/mobile/audio-worklet.js", error: null },
+  ]);
 });
