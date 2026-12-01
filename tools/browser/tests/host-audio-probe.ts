@@ -1,4 +1,4 @@
-import type { AudioCue, HostDisplayGeometry, HostFeatures, OnRequestEngine } from "@tk-reawakened/core";
+import type { AudioCue, HostDisplayGeometry, HostFeatures } from "@tk-reawakened/core";
 import type { WorkletTapAsset } from "./host-audio-worklet-tap.ts";
 
 export type HostAudioProbe = {
@@ -92,7 +92,6 @@ declare global {
 }
 
 type SessionProbe = {
-  readonly engine: Pick<OnRequestEngine, "advance">;
   readonly gameId: string;
   readonly hostState: { readonly features: HostFeatures } | null;
   advance(ticks: number, inputs?: readonly { tick: number; event: { kind: "key"; name: string; code: string; char: null; down: boolean } }[]): Promise<void>;
@@ -129,15 +128,6 @@ export async function advanceHostAudioSession(page: Page, endTick = 120): Promis
   return page.evaluate(async (finalTick) => {
     const session = (window as WindowWithSession).__session;
     if (session === undefined) throw new Error("the interactive session is not ready");
-    const capture = window.__hostAudioProbe as (HostAudioProbe & { audioCues: AudioCue[] }) | undefined;
-    if (capture !== undefined) {
-      const originalAdvance = session.engine.advance.bind(session.engine);
-      session.engine.advance = ((...args: Parameters<OnRequestEngine["advance"]>) => {
-        const report = originalAdvance(...args);
-        capture.audioCues.push(...report.audioCues);
-        return report;
-      }) as OnRequestEngine["advance"];
-    }
     await session.advance(0);
     const checkpoints: { tick: number; stateHash: string }[] = [];
     const observe = (): void => { checkpoints.push({ tick: session.tick(), stateHash: session.stateHash() }); };
@@ -202,6 +192,7 @@ export async function installHostAudioProbe(page: Page, tapAsset: WorkletTapAsse
       workletOutputConnected: false,
     };
     window.__hostAudioProbe = capture as unknown as HostAudioProbe;
+    window.__tkrAudioCueObserver = (cue: AudioCue): void => { capture.audioCues.push(cue); };
     const audioWorkletType = (globalThis as unknown as {
       AudioWorklet?: { prototype?: { addModule?: (this: object, moduleURL: string | URL, options?: WorkletOptions) => Promise<void> } };
     }).AudioWorklet;

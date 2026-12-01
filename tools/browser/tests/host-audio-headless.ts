@@ -9,6 +9,8 @@ import {
   readMainFile,
   type AssetKey,
   type AudioCue,
+  type HostDisplayGeometry,
+  type HostFeatures,
 } from "@tk-reawakened/core";
 import {
   runClosingGame,
@@ -30,6 +32,8 @@ type HostGame = {
   readonly name: string;
   readonly packageBytes: Uint8Array;
   readonly viewSize: { readonly width: number; readonly height: number };
+  readonly hostFeatures: HostFeatures;
+  readonly displayGeometry: HostDisplayGeometry;
 };
 
 export type MatchingHeadlessResult = {
@@ -39,7 +43,12 @@ export type MatchingHeadlessResult = {
 };
 
 /** Run the same package through the production closing-suite harness and its real audio null sink. */
-export function runMatchingHeadlessPackage(game: HostGame, root: string, finalTick: number): MatchingHeadlessResult {
+export function runMatchingHeadlessPackage(
+  game: HostGame,
+  root: string,
+  finalTick: number,
+  options: { readonly interactive?: boolean } = {},
+): MatchingHeadlessResult {
   const loaded = loadPackage({ kind: "tpk", name: game.name, bytes: game.packageBytes });
   if (!loaded.ok) throw new Error(loaded.error.message);
   const distribution = readDistributionManifest(loaded.value);
@@ -86,7 +95,12 @@ export function runMatchingHeadlessPackage(game: HostGame, root: string, finalTi
     ],
     games: [closingGame],
   };
-  const run = runClosingGame(plan, closingGame, files, bundled, { captureAudio: true });
+  const run = runClosingGame(plan, closingGame, files, bundled, {
+    captureAudio: true,
+    ...(options.interactive === false ? {} : {
+      interactiveRuntime: { features: game.hostFeatures, displayGeometry: game.displayGeometry },
+    }),
+  });
   const knownUnresolvedStockPlugins = [
     { code: "plugin.unresolved", file: "main/demo.gam", line: 0, message: 'manifest id "stock_battle" has no matching host package definition' },
     { code: "plugin.unresolved", file: "main/demo.gam", line: 1, message: 'manifest id "stock_menu" has no matching host package definition' },

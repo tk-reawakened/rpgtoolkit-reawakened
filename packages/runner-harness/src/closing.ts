@@ -13,15 +13,20 @@
 
 import {
   assetKey,
+  BinaryReader,
   createAssetIndex,
   createEmptyMainFile,
   createEngine,
   derivePackageIdentity,
-  utf8Decode,
+  fileProgramRef,
   fnv1a64,
   hashDrawList,
   PACKAGE_ROOT,
   placeplayerPixel,
+  projectScriptDialect,
+  readMainFile,
+  resolveProgram,
+  utf8Decode,
   writeMainFile,
 } from "@tk-reawakened/core";
 import type {
@@ -36,11 +41,14 @@ import type {
   Engine,
   EnginePhaseRegistration,
   GameState,
+  HostDisplayGeometry,
+  HostFeatures,
   InputRecord,
   RunnerRequest,
   SurfaceId,
 } from "@tk-reawakened/core";
 import { createNullAudio } from "./audio.ts";
+import { createInteractiveRuntime } from "./interactive-runtime.ts";
 import { catalogueEntry, parsePackageManifest } from "./package-catalogue.ts";
 import { compareRgbaWithPng } from "./png.ts";
 import { createExecutionCensus, type ExecutionCensus } from "./execution-census.ts";
@@ -173,6 +181,14 @@ export type ClosingRunOptions = {
   readonly captureAudio?: boolean;
   readonly syntheticBattle?: boolean;
   readonly pointers?: readonly ClosingPointerInput[];
+  /**
+   * Replays the production interactive engine profile through the headless host's real request pump and NullAudio.
+   * It leaves ordinary closing-suite runs unchanged.
+   */
+  readonly interactiveRuntime?: {
+    readonly features: HostFeatures;
+    readonly displayGeometry: HostDisplayGeometry;
+  };
 };
 
 function createBootDoubles(options: ClosingRunOptions = {}) {
@@ -227,6 +243,32 @@ function createBootDoubles(options: ClosingRunOptions = {}) {
     },
     observed: (): GameState | null => latest,
   };
+}
+
+/** Build the live player's engine profile without borrowing its browser, renderer, or audio device. */
+function interactiveRuntimeFor(
+  options: ClosingRunOptions,
+  files: ReadonlyMap<AssetKey, Uint8Array>,
+  index: AssetIndex,
+  mainKey: string,
+) {
+  const settings = options.interactiveRuntime;
+  if (settings === undefined) return null;
+  const bytes = files.get(assetKey(mainKey));
+  if (bytes === undefined) throw new Error(`interactive headless runner: missing main file ${mainKey}`);
+  const main = readMainFile(new BinaryReader(bytes, assetKey(mainKey)));
+  if (!main.ok) throw new Error(main.error.message);
+  const loader = {
+    index,
+    root: PACKAGE_ROOT,
+    dialect: projectScriptDialect(main.value),
+    read: (key: AssetKey) => files.get(key),
+  };
+  return createInteractiveRuntime({
+    menuKey: main.value.menuKey,
+    pixelMovement: main.value.pixelMovement,
+    programRef: (name) => resolveProgram(loader, name) === undefined ? null : fileProgramRef(loader, name),
+  });
 }
 
 /** Resolve bundled stock packages the same way an interactive host does before boot. */
@@ -295,13 +337,14 @@ function capture(engine: ReturnType<typeof createEngine>, label: string, tick: n
 }
 
 /** Boot one game and play the plan with `batch` ticks per `advance` call. */
-function runOnce(plan: ClosingPlan, files: ClosingFiles, bundled: ClosingFiles, index: AssetIndex, mainKey: string, gameIdentity: string, batch: number, options: ClosingRunOptions = {}, observeTicks = false): Trace {
+function runOnce(plan: ClosingPlan, files: ReadonlyMap<AssetKey, Uint8Array>, bundled: ClosingFiles, index: AssetIndex, mainKey: string, gameIdentity: string, batch: number, options: ClosingRunOptions = {}, observeTicks = false): Trace {
   const bundledFiles = new Map<AssetKey, Uint8Array>();
   for (const [path, bytes] of bundled) bundledFiles.set(assetKey(path), bytes);
-  const doubles = createBootDoubles(options);
+  const interactiveRuntime = interactiveRuntimeFor(options, files, index, mainKey);
+  const doubles = interactiveRuntime === null ? createBootDoubles(options) : null;
   const census = options.trace === true ? createExecutionCensus() : undefined;
   const tickHashes: ClosingTickHash[] = [];
-  const phaseRegistrations: EnginePhaseRegistration[] = [...doubles.options.phaseRegistrations];
+  const phaseRegistrations: EnginePhaseRegistration[] = [...(interactiveRuntime?.phaseRegistrations ?? doubles!.options.phaseRegistrations)];
   if (census !== undefined) phaseRegistrations.push({ phase: "input", run: census.beforeTick });
   const engine = createEngine({
     seed: plan.seed,
@@ -309,14 +352,22 @@ function runOnce(plan: ClosingPlan, files: ClosingFiles, bundled: ClosingFiles, 
     assetRoot: PACKAGE_ROOT,
     mainFile: mainKey,
     gameIdentity,
-    startup: doubles.startup,
+    startup: interactiveRuntime?.startup ?? doubles!.startup,
     width: plan.width,
     height: plan.height,
     maxTicks: plan.maxTicks,
     include: INCLUDE,
     bundled: bundledFiles,
     packageCatalogue: packageCatalogueFromBundled(bundledFiles),
-    ...doubles.options,
+    ...(interactiveRuntime === null ? doubles!.options : {
+      input: interactiveRuntime.input,
+      resetRegistrations: interactiveRuntime.resetRegistrations,
+      spriteRuntime: interactiveRuntime.spriteRuntime,
+      cameraTarget: interactiveRuntime.cameraTarget,
+      effectAppliers: [],
+      features: options.interactiveRuntime!.features,
+      displayGeometry: options.interactiveRuntime!.displayGeometry,
+    }),
     ...(observeTicks ? {
       tickObserver: (observation: { readonly tick: number; readonly stateHash: string; readonly drawHash: string }) => {
         tickHashes.push(observation);
@@ -392,7 +443,7 @@ function runOnce(plan: ClosingPlan, files: ClosingFiles, bundled: ClosingFiles, 
   advance(0);
   if (!stalled && tick < last) stalled = true;
   // The state is only visible once a tick has run; an engine that never advanced stopped during boot.
-  const state = doubles.observed();
+  const state = interactiveRuntime?.observed() ?? doubles!.observed();
   return {
     ...(census === undefined ? {} : { census: census.result() }),
     ticks: tick,

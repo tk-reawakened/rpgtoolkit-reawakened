@@ -1,4 +1,4 @@
-import type { InputRecord } from "@tk-reawakened/core";
+import type { AudioCue, InputRecord } from "@tk-reawakened/core";
 import { interactivePackage } from "@tk-reawakened/runner-web";
 import { formatTitleBar, type LaunchInfo } from "@tk-reawakened/runner-web";
 import type { DesktopHost } from "../src/preload.ts";
@@ -9,7 +9,7 @@ import { createLiveSession, type LiveSession } from "@tk-reawakened/runner-web/l
 import { createDiagnosticsMode, exposeDiagnosticsMode, isDiagnosticsToggle, type DiagnosticsHook, type DiagnosticsMode } from "@tk-reawakened/runner-web/diagnostics-mode";
 import { createObservedHostGeometry, observeHostState, reapplyObservedGeometryBeforePointer, reconcileObservedGeometryAfterAdvance, reconcileObservedHostFeaturesAfterAdvance, stampPendingInputs, type HostViewport, type PendingInput } from "@tk-reawakened/runner-web/host-state";
 
-declare global { interface Window { desktop?: DesktopHost; __live?: { tick: number; readonly stateHash: string; drawHash: string; board: string | null; player: { x: number; y: number } | null; error?: string }; __session?: LiveSession; __tkrDiagnostics?: DiagnosticsHook } }
+declare global { interface Window { desktop?: DesktopHost; __live?: { tick: number; readonly stateHash: string; drawHash: string; board: string | null; player: { x: number; y: number } | null; error?: string }; __session?: LiveSession; __tkrDiagnostics?: DiagnosticsHook; __tkrAudioCueObserver?: (cue: AudioCue) => void } }
 
 void start().catch((error: unknown) => {
   console.error("player startup failed", error);
@@ -166,6 +166,7 @@ async function play(host: DesktopHost, opened: { readonly name: string; readonly
     onBattleChange: (battle, tick) => {
       console.info(`game tick=${tick} battle ${battle === null ? "cleared" : JSON.stringify(battle)}`);
     },
+    ...(window.__tkrAudioCueObserver === undefined ? {} : { onAudioCue: window.__tkrAudioCueObserver }),
   });
   if (quitRequested) return;
   status.hidden = true;

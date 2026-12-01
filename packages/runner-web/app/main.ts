@@ -1,4 +1,4 @@
-import { type InputRecord } from "@tk-reawakened/core";
+import { type AudioCue, type InputRecord } from "@tk-reawakened/core";
 import { parseClosingPlan, type ClosingFiles } from "@tk-reawakened/runner-harness";
 import { createBlobHost, createIndexedDbBlobBackend, type BlobHost } from "../src/blob-host.ts";
 import { createDecodeAhead, DECODE_WORKER_URL } from "../src/decode-ahead.ts";
@@ -62,6 +62,8 @@ declare global {
     __decodeAhead?: DecodeAhead | { readonly unavailable: string };
     /** The live session, for a lane that inspects its asset tiers and audio sink. */
     __session?: LiveSession;
+    /** A host-supplied raw cue observer installed before the session boots. */
+    __tkrAudioCueObserver?: (cue: AudioCue) => void;
     /** The offline service worker's registration, or why none was registered (`app:` desktop, `capacitor:`, absent). */
     __worker?: Promise<RegistrationResult>;
     /** Turns diagnostics mode on or off for tooling (docs/spec/engine/runners.md#diagnostics-mode). */
@@ -260,7 +262,9 @@ async function bootParityPackage(context: WebGL2RenderingContext, report: HTMLPr
   const clock = window.__playerClock ?? ((): number => performance.now());
   const decode = await prepareDecode();
   window.addEventListener("pagehide", decode.dispose, { once: true });
-  const session = await createLiveSession({ planText, gameName: game, source, bundled, gl: context, clock, decode: decode.create });
+  const session = await createLiveSession({ planText, gameName: game, source, bundled, gl: context, clock, decode: decode.create,
+    ...(window.__tkrAudioCueObserver === undefined ? {} : { onAudioCue: window.__tkrAudioCueObserver }),
+  });
   window.__session = session;
   await runParity(session, report, game, pack, () => ({ load: controller.state(), assets: session.loadState(), audio: session.audioState() }));
 }
@@ -328,6 +332,7 @@ async function bootInteractive(
           }
           restart(sessionGeneration, session);
         },
+        ...(window.__tkrAudioCueObserver === undefined ? {} : { onAudioCue: window.__tkrAudioCueObserver }),
       });
       session = created;
       if (stopped || sessionGeneration !== generation) {

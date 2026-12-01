@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createEmptyBoard, utf8Encode, writeBoard } from "@tk-reawakened/core";
+import { createEmptyBoard, createEmptyCharacter, utf8Encode, writeBoard, writeCharacter } from "@tk-reawakened/core";
 import {
   checkClosingSuite,
   closingLedgerRows,
@@ -39,7 +39,17 @@ function authoredFiles(options: { readonly withPlayer?: boolean } = {}): Map<str
   const files = new Map<string, Uint8Array>();
   files.set("Boards/start.brd", board());
   files.set("Prg/start.prg", utf8Encode('text(1, 1, "hello")\nwait()\nend()\n'));
-  if (options.withPlayer !== false) files.set("Chrs/hero.tem", new Uint8Array([0]));
+  if (options.withPlayer !== false) {
+    const character = writeCharacter({
+      ...createEmptyCharacter(),
+      minor: 5,
+      name: "Hero",
+      movementAnimations: Array(8).fill(""),
+      battleStances: Array(6).fill(""),
+    });
+    if (!character.ok) throw new Error(character.error.message);
+    files.set("Chrs/hero.tem", character.value);
+  }
   return files;
 }
 
@@ -83,6 +93,25 @@ test("an authored game boots, enters its board and gives the same hashes for eve
   deepEqual([...run.images.keys()], [title.png, board.png]);
   const again = runClosingGame(PLAN, GAME, authoredFiles(), bundled);
   deepEqual(again.record, run.record);
+});
+
+test("interactive headless profile uses the live phase bootstrap without changing ordinary closing runs", () => {
+  const plain = runClosingGame(PLAN, GAME, authoredFiles(), bundled);
+  const interactive = runClosingGame(PLAN, GAME, authoredFiles(), bundled, {
+    interactiveRuntime: {
+      features: { touch: false, pointer: "none", keyboard: false, gamepad: false, haptics: false, orientation: null },
+      displayGeometry: {
+        content: { width: PLAN.width, height: PLAN.height },
+        game: { x: 0, y: 0, width: PLAN.width, height: PLAN.height },
+        safeArea: { top: 0, right: 0, bottom: 0, left: 0 },
+      },
+    },
+  });
+  equal(plain.record.outcome, "boots");
+  equal(interactive.record.outcome, "boots", JSON.stringify(interactive.record.diagnostics));
+  deepEqual(plain.batchProblems, []);
+  deepEqual(interactive.batchProblems, []);
+  ok(plain.record.checkpoints[0]?.stateHash !== interactive.record.checkpoints[0]?.stateHash);
 });
 
 test("closing frames keep the installed faces from their own capture, even when a later main-file switch clears them", () => {

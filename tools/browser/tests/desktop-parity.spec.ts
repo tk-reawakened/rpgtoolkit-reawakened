@@ -318,6 +318,8 @@ test("make-package Electron player renders named host music through its real wor
           name: fixture.name,
           packageBytes: fixture.packageBytes,
           viewSize: live.viewSize,
+          hostFeatures: live.hostFeatures,
+          displayGeometry: live.displayGeometry,
         }, root, 95);
         expect(live.gameId, `${format} package identity`).toBe(headless.gameId);
         if (JSON.stringify(live.checkpoints) !== JSON.stringify(headless.checkpoints)) {

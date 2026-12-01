@@ -1389,6 +1389,8 @@ test("make-package live player renders named host music with exact trim, tick le
         name: fixture.name,
         packageBytes: fixture.packageBytes,
         viewSize: live.viewSize,
+        hostFeatures: live.hostFeatures,
+        displayGeometry: live.displayGeometry,
       }, root, 95);
       expect(live.gameId, `${format} package identity`).toBe(headless.gameId);
       if (JSON.stringify(live.checkpoints) !== JSON.stringify(headless.checkpoints)) {
@@ -1397,6 +1399,26 @@ test("make-package live player renders named host music with exact trim, tick le
       const liveAudioCues = (await readHostAudioProbe(page)).audioCues;
       if (JSON.stringify(liveAudioCues) !== JSON.stringify(headless.audioCues)) {
         parityMismatches.push(`${format} live/headless audio cues: live=${JSON.stringify(liveAudioCues)} headless=${JSON.stringify(headless.audioCues)}`);
+      }
+      if (format === HOST_AUDIO_FORMATS[0]) {
+        const parityInput = {
+          name: fixture.name,
+          packageBytes: fixture.packageBytes,
+          viewSize: live.viewSize,
+          hostFeatures: live.hostFeatures,
+          displayGeometry: live.displayGeometry,
+        };
+        const omittedInteractiveProfile = runMatchingHeadlessPackage(parityInput, root, 95, { interactive: false });
+        expect(omittedInteractiveProfile.checkpoints, "omitting the interactive phase profile cannot satisfy live state-hash parity")
+          .not.toEqual(live.checkpoints);
+        const changedFeatures = runMatchingHeadlessPackage({
+          ...parityInput,
+          hostFeatures: { ...live.hostFeatures, touch: !live.hostFeatures.touch },
+        }, root, 95);
+        expect(changedFeatures.checkpoints, "changed initial host features cannot satisfy live state-hash parity")
+          .not.toEqual(live.checkpoints);
+        expect(headless.audioCues.slice(1), "dropping the boot cue cannot satisfy raw cue parity")
+          .not.toEqual(liveAudioCues);
       }
       const asset = `media/${format}`;
       const playCue = headless.audioCues.find((cue) => cue.kind === "media.play" && cue.asset === asset);
