@@ -4,10 +4,10 @@ import { installWasmProvenance } from "@tk-reawakened/runner-web/testing";
 export function observeWorkletAudio() {
   const events = [];
   const audioQuanta = [];
+  const audioCaptureWindows = new Map();
   const audioQuantumCapacity = 4096;
   let nextAudioQuantum = 0;
   let audioQuantumOverwrites = 0;
-  let audioQuantumSequence = 0;
   let processorCount = 0;
   let overflow = false;
   const nativeRegister = globalThis.registerProcessor;
@@ -26,7 +26,16 @@ export function observeWorkletAudio() {
             if (event.data === "audio-events") {
               const orderedQuanta = audioQuanta.length < audioQuantumCapacity ? audioQuanta.slice()
                 : [...audioQuanta.slice(nextAudioQuantum), ...audioQuanta.slice(0, nextAudioQuantum)];
-              send({ kind: "audio-events", events, overflow, audioQuanta: orderedQuanta, audioQuantumOverwrites });
+              send({
+                kind: "audio-events",
+                events,
+                overflow,
+                audioQuanta: orderedQuanta,
+                audioQuantumOverwrites,
+                audioCaptureWindows: Object.fromEntries([...audioCaptureWindows].map(([generation, capture]) => [
+                  String(generation), { audioQuanta: capture.audioQuanta, overwriteCount: capture.overwriteCount },
+                ])),
+              });
             } else receive.call(this.port, event);
           };
           return;
@@ -56,6 +65,9 @@ export function observeWorkletAudio() {
           }
           if (event.data?.kind === "tkr.proof.capture-window" && Number.isInteger(event.data.generation)
             && event.data.generation > 0 && typeof event.data.active === "boolean") {
+            if (event.data.active && !audioCaptureWindows.has(event.data.generation)) {
+              audioCaptureWindows.set(event.data.generation, { audioQuanta: [], overwriteCount: 0 });
+            }
             this.__tkrProofCaptureGeneration = event.data.active ? event.data.generation : null;
             send({ kind: "tkr.proof.capture-window-ack", generation: event.data.generation, active: event.data.active, nodeIdentity });
             return;
@@ -114,13 +126,19 @@ export function observeWorkletAudio() {
             if (magnitude > peak) peak = magnitude;
           }
         }
-        const quantum = { seq: ++audioQuantumSequence, atEpochMs: Date.now(), nodeIdentity: this.__tkrProofNodeIdentity,
+        const quantum = { seq: (this.__tkrProofQuantumSequence = (this.__tkrProofQuantumSequence ?? 0) + 1),
+          atEpochMs: Date.now(), nodeIdentity: this.__tkrProofNodeIdentity,
           captureGeneration: this.__tkrProofCaptureGeneration ?? null, peak, frames, channels: channels.length };
         if (audioQuanta.length < audioQuantumCapacity) audioQuanta.push(quantum);
         else {
           audioQuanta[nextAudioQuantum] = quantum;
           nextAudioQuantum = (nextAudioQuantum + 1) % audioQuantumCapacity;
           audioQuantumOverwrites += 1;
+        }
+        const capture = quantum.captureGeneration === null ? undefined : audioCaptureWindows.get(quantum.captureGeneration);
+        if (capture !== undefined) {
+          if (capture.audioQuanta.length < audioQuantumCapacity) capture.audioQuanta.push(quantum);
+          else capture.overwriteCount += 1;
         }
         return result;
       }

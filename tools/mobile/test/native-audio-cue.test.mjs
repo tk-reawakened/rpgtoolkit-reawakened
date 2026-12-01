@@ -279,6 +279,7 @@ test("worklet observer reports each node's shared identity on that node's port",
   first.port.onmessage({ data: { kind: "tkr.proof.capture-window", generation: 7, active: true } });
   first.process([], [[Float32Array.of(0.25, -0.5)]], {});
   second.process([], [[Float32Array.of(0, 0)]], {});
+  first.port.onmessage({ data: { kind: "tkr.proof.capture-window", generation: 7, active: false } });
   first.port.postMessage({ kind: "ready", voice: 1 });
   second.port.postMessage({ kind: "ready", voice: 2 });
   sandbox.registerProcessor("tkr-wasm-source-probe", NativeProcessor);
@@ -293,10 +294,17 @@ test("worklet observer reports each node's shared identity on that node's port",
     { nodeIdentity: "context-a:node-1", peak: 0.5, frames: 2, channels: 1, captureGeneration: 7 },
     { nodeIdentity: "context-b:node-1", peak: 0, frames: 2, channels: 1, captureGeneration: null },
   ]);
+  deepEqual(JSON.parse(JSON.stringify(audioMessage.audioCaptureWindows["7"])), {
+    audioQuanta: [{ seq: 1, atEpochMs: audioMessage.audioCaptureWindows["7"].audioQuanta[0].atEpochMs,
+      nodeIdentity: "context-a:node-1", captureGeneration: 7, peak: 0.5, frames: 2, channels: 1 }],
+    overwriteCount: 0,
+  });
   equal(first.port.sent[0].kind, "tkr.proof.node-identity-ack");
   equal(first.port.sent[0].nodeIdentity, "context-a:node-1");
   equal(first.port.sent[1].kind, "tkr.proof.capture-window-ack");
   equal(first.port.sent[1].generation, 7);
+  equal(first.port.sent[2].kind, "tkr.proof.capture-window-ack");
+  equal(first.port.sent[2].active, false);
   equal(second.port.sent[0].kind, "tkr.proof.node-identity-ack");
   equal(second.port.sent[0].nodeIdentity, "context-b:node-1");
   const readyEvents = events.filter((event) => event.kind === "ready");
