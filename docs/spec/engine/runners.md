@@ -326,14 +326,31 @@ that name the same bytes share one entry and a swap never evicts the bank a voic
 through it in Node and in headless Chromium. Its selection as a *default* remains the owner's listening approval (PB-10),
 so a host that wants the bank off passes no bundled layer.
 
-The AudioWorklet has its own SoundFont decoder instance. While a compressed bank awaits it, unrelated PCM, existing
-voices and their controls continue; a replacement bank supersedes the pending bank. A voice is ready only when the worklet has opened it, so the cue player can
-apply the late-start rule at the actual ready tick. If worklet decoder initialization fails, the player reports an
-attempt to use a compressed bank and retains the previous bank; uncompressed banks and PCM remain available.
-The worklet's ready reply supplies the voice duration to the renderer's timing mirror. Only the worklet opens and
-seeks the audio source on that path. The renderer still reports instrument substitutions from the asset and bank metadata.
-This does not describe the desktop page's separate decoder initialization, which currently fails the player startup
-when it cannot initialize.
+The AudioWorklet has its own SoundFont decoder instance. During compressed-bank
+initialization, unrelated PCM and controls for existing voices continue; a
+replacement bank supersedes the pending bank. Only MIDI loads that depend on
+the pending bank and their voice-specific messages wait. If decoder
+initialization fails, the player reports the compressed-bank failure and
+retains the previous bank; uncompressed banks and PCM remain available. A voice
+is ready only when the worklet has opened it, so the cue player can apply the
+late-start rule at the actual ready tick. The worklet's ready reply supplies
+the voice duration to the renderer's timing mirror. Only the worklet opens and
+seeks the audio source on that path. The renderer still reports instrument
+substitutions from the asset and bank metadata.
+
+The ScriptProcessor fallback **MUST** preserve the same pending-bank semantics:
+only MIDI messages dependent on a pending compressed bank may wait. Unrelated
+PCM, controls for existing voices and global controls continue immediately.
+A replacement bank supersedes the pending selection; a failed compressed-bank
+selection preserves the last usable bank and reports the failure.
+
+Decoder availability **MUST NOT** gate player or game startup on any host,
+including desktop. If decoder initialization fails, a host **MUST** still start
+with and play uncompressed banks such as SF2 and continue PCM playback. A
+compressed-bank selection that fails because the decoder is unavailable
+**MUST** visibly report the audio failure and preserve the last usable bank.
+A session that has not attempted to select a compressed bank does not report a
+decoder failure merely because initialization was unavailable.
 
 The **video** half is
 [audio-media.md#video-request](audio-media.md#video-request): `VideoHost` answers every `playVideo` with exactly one `video.ended { reqId }`
@@ -514,25 +531,29 @@ which is what "the same core build" in the capability's success check means.
 <a id="csp-and-banks"></a>
 ## CSP and the audio path
 
-Every page and webview this project writes allows `'wasm-unsafe-eval'` in
-`script-src` and nothing wider ([ADR 0047](../../adr/0047-players-and-editor-webviews-allow-bundled-webassembly.md)):
-the browser, mobile and desktop players, the measurement page, the browser editor,
-and the VS Code editor and player webviews. `'unsafe-eval'` is never allowed, and
-script origins, nonces and `connect-src` are unchanged. A page instantiates only
-WebAssembly that ships in its own bundle from a G6-cleared dependency; nothing
-downloads a module at run time.
+Only a playback or decoder page/webview that instantiates the bundled decoder
+allows `'wasm-unsafe-eval'` in `script-src` and nothing wider ([ADR 0047](../../adr/0047-players-and-editor-webviews-allow-bundled-webassembly.md)).
+This covers the browser, mobile and desktop player pages, decoder measurement
+pages, browser-editor audio audition and the VS Code game-player webview. It
+does not cover ordinary editor, visual-authoring or saved-tests webviews, whose
+bundles remain WebAssembly-free with nonce-only script policy. `'unsafe-eval'`
+is never allowed, and script origins, nonces and `connect-src` are unchanged.
+A decoder-bearing page instantiates only WebAssembly that ships in its own
+bundle from a G6-cleared dependency; nothing downloads a module at run time.
 
-The MIDI dependency's Vorbis decoder (`stb-vorbis`, WebAssembly) initialises at
-import time and decodes SF3 banks, including one named `.sf2`. Every build bundles
-the real decoder, so SF3 plays on every runner and in the editor. The interactive
-player waits for the decoder before starting audio and reports initialisation
-failure rather than silently playing a compressed sample before it is ready. A
-host that blocks WebAssembly anyway reports that an SF3 bank cannot be loaded and
-keeps playing SF2 banks.
+The MIDI dependency's Vorbis decoder (`stb-vorbis`, WebAssembly) initializes at
+import time and decodes SF3 banks, including one named `.sf2`. Player and
+browser-editor audio-audition bundles include the real decoder. Intended player
+surfaces report initialization failure rather than silently playing a
+compressed sample before it is ready. A host that blocks WebAssembly anyway
+reports that an SF3 bank cannot be loaded and keeps playing SF2 banks.
 
-The browser lane **MUST** assert that every WebAssembly instantiation on the
-default path comes from the bundled decoder, and that an SF3 bank plays. The lane
-proves it by instrumenting `WebAssembly` before any page script runs.
+The browser player lane **MUST** distinguish the default AudioWorklet path from
+the explicitly WebAssembly-blocked ScriptProcessor fallback. The default path
+must prove actual SF3 playback and bundled-decoder provenance. The fallback
+must prove actual uncompressed SF2 playback and must not load or instantiate
+WebAssembly. Non-player VS Code editor and saved-tests webviews must remain
+WebAssembly-free.
 
 The AudioWorklet module is loaded by `audioWorklet.addModule` from a **same-origin** URL — `/apps/browser/audio-worklet.js` in
 the browser, `/apps/mobile/audio-worklet.js` on mobile (including Capacitor's HTTPS origin), and
