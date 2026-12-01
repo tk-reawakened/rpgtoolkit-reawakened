@@ -11,21 +11,24 @@ interface TilesetArtImportPanelProps {
   readonly id: string;
   readonly stale: boolean;
   readonly busy: boolean;
+  readonly applying: boolean;
   readonly onApply: (changes: readonly TilesetPixelChange[]) => void;
   readonly onCancel: () => void;
 }
 
 export const TILESET_IMPORT_COMMANDS = defineCommands<{
   readonly canApply: boolean;
+  readonly applying: boolean;
   readonly apply: () => void;
   readonly cancel: () => void;
 }>([
   { id: "tilesetImport.apply", label: "Replace Tile with Image", description: "Replace the selected tile with the reviewed crop as one undoable edit.", category: "Edit",
     enabled: (context) => context.canApply || "Review a valid, changed crop of the selected tile", run: (context) => context.apply() },
-  { id: "tilesetImport.cancel", label: "Cancel Tile Image Import", description: "Close the import preview without changing the tileset or image.", category: "Edit", run: (context) => context.cancel() },
+  { id: "tilesetImport.cancel", label: "Cancel Tile Image Import", description: "Close the import preview without changing the tileset or image.", category: "Edit",
+    enabled: (context) => !context.applying || "Wait for the tile edit to finish", run: (context) => context.cancel() },
 ]);
 
-export function TilesetArtImportPanel({ fileName, image, tile, slot, id, stale, busy, onApply, onCancel }: TilesetArtImportPanelProps) {
+export function TilesetArtImportPanel({ fileName, image, tile, slot, id, stale, busy, applying, onApply, onCancel }: TilesetArtImportPanelProps) {
   const [x, setX] = useState("0");
   const [y, setY] = useState("0");
   const [previewAvailable, setPreviewAvailable] = useState(false);
@@ -36,7 +39,7 @@ export function TilesetArtImportPanel({ fileName, image, tile, slot, id, stale, 
   const changes = useMemo(() => crop.ok ? artworkEffectChanges(tile, crop.value) : [], [crop, tile]);
   const canApply = !stale && !busy && previewAvailable && changes.length > 0;
   const commands = useEditorCommands(TILESET_IMPORT_COMMANDS, {
-    canApply, apply: () => { if (canApply) onApply(changes); }, cancel: onCancel,
+    canApply, applying, apply: () => { if (canApply) onApply(changes); }, cancel: onCancel,
   });
   useLayoutEffect(() => firstField.current?.focus(), []);
   useLayoutEffect(() => {
@@ -51,7 +54,8 @@ export function TilesetArtImportPanel({ fileName, image, tile, slot, id, stale, 
     pixels.data.set(crop.value);
     context.putImageData(pixels, 0, 0);
   }, [crop, size]);
-  const status = stale ? "The tile or document changed. Cancel and import the image again."
+  const status = applying ? "Applying the crop…"
+    : stale ? "The tile or document changed. Cancel and import the image again."
     : !crop.ok ? crop.error.message
     : !previewAvailable ? "The crop preview is unavailable."
     : busy ? "The tile is busy; wait before applying this crop."

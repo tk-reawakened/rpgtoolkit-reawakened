@@ -577,13 +577,14 @@ export function mountDocumentView(
   boardWorkspace?: ViewContext["boardWorkspace"],
 ): DocumentView {
   const dialogs = project.services.dialogs;
-  const pickOutside = project.services.capabilities.has("pickFile") ? dialogs.pickFile : undefined;
+  // A session copy can read the selected image without enabling asset copies into project folders.
+  const pickOutside = dialogs.pickFile;
   const pickTileImage = async (): Promise<PlatformResult<OutsideFile | null>> => {
     if (pickOutside === undefined) return platformError("unavailable", "This host cannot choose an image from outside the project.");
     try {
       return platformOk(await pickOutside.call(dialogs, { title: "Choose tile image", extensions: [] }));
-    } catch {
-      return platformError("io-error", "Could not choose or read the tile image.");
+    } catch (error) {
+      return platformError("io-error", error instanceof Error ? error.message : "Could not choose or read the tile image.");
     }
   };
   const browserLayout = projectLayout;

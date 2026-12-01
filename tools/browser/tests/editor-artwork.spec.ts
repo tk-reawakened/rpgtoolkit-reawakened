@@ -539,6 +539,7 @@ test("actual browser reviews one file crop and overwrites only the named legacy 
       choice += 1;
       if (choice === 1) throw new DOMException("User cancelled", "AbortError");
       if (choice === 2) return [{ getFile: async () => new File([new Uint8Array([0, 0, 1, 0, 1, 0])], "old-art.ico") }];
+      if (choice === 3) return [{ name: "missing-art.png", getFile: async () => { throw new DOMException("Removed", "NotFoundError"); } }];
       return [{ getFile: async () => new File([new Uint8Array(image)], "reference.DAT") }];
     } });
   }, bytes);
@@ -554,6 +555,9 @@ test("actual browser reviews one file crop and overwrites only the named legacy 
   await expect(crop).toHaveCount(0);
   await launcher.press("Enter");
   await expect(main.getByRole("alert").filter({ hasText: "old-art.ico" })).toBeVisible();
+  await expect(crop).toHaveCount(0);
+  await launcher.press("Enter");
+  await expect(main.getByRole("alert").filter({ hasText: "Could not read missing-art.png." })).toBeVisible();
   await expect(crop).toHaveCount(0);
   await launcher.press("Enter");
   const x = main.getByLabel("Crop X", { exact: true });
@@ -594,6 +598,27 @@ test("actual browser reviews one file crop and overwrites only the named legacy 
   await expect.poll(() => savedArtwork(page, folder)).toEqual(artBytes);
   expect(await storedBytes(page, folder, "Tiles/other.tst")).toEqual(otherBytes);
   await assertCleanSurface(page, errors, testInfo);
+});
+
+test("actual browser imports a pixel into an editable tileset session copy", async ({ page }) => {
+  const bytes = proofPng(32, 32, () => pink);
+  await page.addInitScript((image) => {
+    Object.defineProperty(window, "showOpenFilePicker", { configurable: true, value: async () => [{
+      name: "art.png", getFile: async () => new File([new Uint8Array(image)], "art.png"),
+    }] });
+  }, bytes);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await page.getByLabel("Open .gam session copy").setInputFiles({
+    name: "standalone.tst", mimeType: "application/octet-stream", buffer: Buffer.from(artBytes),
+  });
+  const main = primary(page);
+  const canvas = surface(main);
+  await expect(page.locator("#host-status")).toContainText("standalone.tst as a session copy");
+  await main.getByRole("button", { name: "Import Tile Image", exact: true }).press("Enter");
+  await expectPixel(page, main.getByRole("img", { name: "Tile image crop" }), 0, 0, pink);
+  await main.getByRole("button", { name: "Replace Tile 1", exact: true }).press("Enter");
+  await expectPixel(page, canvas, 0, 0, pink);
+  await expect(page.getByRole("tab", { name: "standalone.tst, unsaved changes" })).toBeVisible();
 });
 
 test("actual browser queues distinct transforms activated during a pending edit", async ({ page }, testInfo) => {

@@ -178,6 +178,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const [conflictDismissed, setConflictDismissed] = useState(false);
   const gesture = useRef<Gesture | null>(null);
   const applyPendingRef = useRef(false);
+  const applyingPreview = useRef(false);
   const savePendingRef = useRef(false);
   const submitted = useRef(createEditTracker());
   const mountedRef = useRef(false);
@@ -590,6 +591,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     }).finally(() => {
       finish();
       applyPendingRef.current = false;
+      applyingPreview.current = false;
       setApplyPending(false);
       drainPendingCommands();
     });
@@ -787,6 +789,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     })();
   };
   const closePreview = (): void => {
+    if (applyingPreview.current) return;
     if (previewOrigin !== null && previewPanel.current?.matches(":focus-within") === true) restorePreviewFocus.current = previewOrigin.kind;
     setPreviewOrigin(null);
   };
@@ -797,6 +800,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       return;
     }
     const ownedFocus = previewPanel.current?.matches(":focus-within") === true;
+    applyingPreview.current = true;
     applyCommand({ type: "paint-tileset-pixels", tile: previewOrigin.tile, changes }, undefined, () => {
       if (!mountedRef.current || currentDocumentRef.current !== doc) return;
       if (ownedFocus && (document.activeElement === document.body || previewPanel.current?.matches(":focus-within") === true)) {
@@ -1108,9 +1112,10 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       {previewOrigin === null ? null : <div id={`${ids}-preview`} class="tkr-tileset-art-effect-panel" ref={previewPanel}>
         {previewOrigin.kind === "effects"
           ? <TilesetArtEffectsPanel id={`${ids}-effect`} tiles={previewOrigin.tiles} tile={previewOrigin.tile}
-            stale={stalePreview} busy={!canPaint} onApply={applyPreview} onCancel={closePreview} />
+            stale={stalePreview} busy={!canPaint} applying={applyingPreview.current} onApply={applyPreview} onCancel={closePreview} />
           : <TilesetArtImportPanel id={`${ids}-import`} fileName={previewOrigin.fileName} image={previewOrigin.image}
-            tile={previewOrigin.baseline} slot={previewOrigin.tile + 1} stale={stalePreview} busy={!canPaint} onApply={applyPreview} onCancel={closePreview} />}
+            tile={previewOrigin.baseline} slot={previewOrigin.tile + 1} stale={stalePreview} busy={!canPaint}
+            applying={applyingPreview.current} onApply={applyPreview} onCancel={closePreview} />}
       </div>}
       </div>
       {canvasIssue === null ? null : <p class="tkr-tileset-art-error" role="alert">Pixel canvas unavailable: {canvasIssue}</p>}

@@ -491,8 +491,8 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     if (dialogs?.pickFile === undefined) return platformError("unavailable", "This host cannot choose an image from outside the project.");
     try {
       return platformOk(await dialogs.pickFile({ title: "Choose tile image", extensions: [] }));
-    } catch {
-      return platformError("io-error", "Could not choose or read the tile image.");
+    } catch (error) {
+      return platformError("io-error", error instanceof Error ? error.message : "Could not choose or read the tile image.");
     }
   }
   /** Read a project-relative preview asset through this document's project-bound host filesystem. */

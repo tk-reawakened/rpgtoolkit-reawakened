@@ -58,7 +58,8 @@ Prerequisites: 1, 2, 22. Apply the epic Notes, format specs, AD-18/19/20/22/29 a
 
 - [x] Document effect parameters, alpha and palette refusal, source-layer ownership and the single-tile import format/crop rules before code.
 - [x] Prove legacy effects with independent pixel fixtures, stale split previews, one-step Apply/Undo and exact saved bytes in Chromium and packaged VS Code Web (#3815).
-- [ ] Prove supported import and named refusal, existing source/layer preservation, and chosen legacy slot or new destination using actual saved bytes.
+- [x] Prove supported import, named refusal and overwrite of only the selected legacy slot using actual saved bytes in Chromium (#3817).
+- [ ] Prove append, new and existing alternate legacy destinations and native source-layer preservation using actual saved bytes.
 - [ ] Render edited legacy tiles through the runner; reconcile permanent isometric conversion, destination writes and broader native-layer acceptance before closing this story.
 
 ## Review Triage Log
@@ -73,5 +74,8 @@ Prerequisites: 1, 2, 22. Apply the epic Notes, format specs, AD-18/19/20/22/29 a
 | Save or blocker buttons lose keyboard focus | Medium / patched in this slice | Save locks Apply only; preview controls keep focus. Add and the last Remove return to the coordinate field. Chromium uses a real page Escape after Save. #3813. |
 | Preview falls below the artwork at usable inspector width | Medium / patched in this slice | Reduced canvas basis keeps the preview beside the artwork in the standard-width workbench; a genuinely small split can still stack. #3814. |
 | A solid stage background hides erased pixels | Medium / patched in this slice | The preview shares the pixel canvas checkerboard, so transparent output is distinguishable from opaque artwork. #3814. |
+| Cancel while Apply awaits acknowledgement | Medium / patched in #3817 | Keep the preview open and Cancel disabled, including Escape, until the host replies. The delayed-reply test checks that a refusal re-enables Cancel without modifying the tile. #3818. |
+| Unnamed image read failure | Medium / patched in #3817 | Both file adapters retain the selected basename after a read fails. The Chromium fixture removes the selected file at the read boundary and asserts the named failure. #3819. |
+| Image picker unavailable in an editable session copy | Medium / patched in #3817 | The image chooser needs only a read port, not the folder asset-copy capability. Chromium imports into the session document without accessing project folders. #3820. |
 
 **Internal snapshot concurrency note.** Tileset-art snapshots expose the `BinaryDocument` generation internally; delayed view edits send it through the existing `expectedRevision` option for authoritative host validation. This revision travels only in editor snapshots and never enters `.tst` bytes or paint/transform command payloads.

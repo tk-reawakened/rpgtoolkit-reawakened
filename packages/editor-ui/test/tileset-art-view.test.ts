@@ -6,7 +6,7 @@ import { tilesetDetail, writeTileset } from "@tk-reawakened/core";
 import { after, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createDocumentIdentity, createPendingEdits, createTilesetArtDocument, type TilesetArtCommand, type TilesetArtDocument } from "@tk-reawakened/editor-model";
+import { createDocumentIdentity, createPendingEdits, createTilesetArtDocument, encodeScenePng, type TilesetArtCommand, type TilesetArtDocument } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { mount as mountEditor, TilesetArtViewDocument, ViewHandle } from "../src/mount.ts";
 import { exampleTileset } from "./fixtures.ts";
@@ -56,6 +56,7 @@ function installTestCanvas(): () => void {
     clearRect: () => undefined,
     drawImage: () => undefined,
     putImageData: () => undefined,
+    createImageData: (width: number, height: number) => new ImageData(width, height),
     strokeRect: () => undefined,
     beginPath: () => undefined,
     moveTo: () => undefined,
@@ -218,6 +219,63 @@ test("the drawing and transform actions are shared with the workbench", async ()
     }
   } finally { disconnect(); await act(() => handle?.dispose()); el.remove(); }
 
+});
+
+test("a tile-image preview cannot be cancelled after submission until the host rejects it", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  const pendingEdits = createPendingEdits();
+  let rejectApply!: (result: Awaited<ReturnType<TilesetArtViewDocument["apply"]>>) => void;
+  const reply = new Promise<Awaited<ReturnType<TilesetArtViewDocument["apply"]>>>((resolve) => { rejectApply = resolve; });
+  const decorated = realViewDocument(doc, () => doc.save(), () => reply);
+  const rgba = new Uint8Array(32 * 32 * 4);
+  rgba.set([47, 12, 199, 255]);
+  const png = encodeScenePng({ w: 32, h: 32, rgba });
+  const el = document.createElement("div");
+  document.body.append(el);
+  const restoreCanvas = installTestCanvas();
+  let handle: ViewHandle | undefined;
+  try {
+    await act(() => {
+      handle = mount(el, { document: decorated, services: host, pendingEdits,
+        pickTileImage: async () => ({ ok: true, value: { name: "art.png", bytes: png } }) });
+    });
+    const launch = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.importImage"]');
+    ok(launch && !launch.disabled);
+    await act(async () => {
+      launch.click();
+      await Promise.resolve();
+    });
+    const apply = el.querySelector<HTMLButtonElement>('[data-command="tilesetImport.apply"]');
+    const cancel = el.querySelector<HTMLButtonElement>('[data-command="tilesetImport.cancel"]');
+    const cropX = el.querySelector<HTMLInputElement>('input[id$="-crop-x"]');
+    ok(apply && cancel && cropX && !apply.disabled && !cancel.disabled);
+    await act(() => { apply.click(); });
+    equal(cancel.disabled, true);
+    await act(() => {
+      cancel.click();
+      cropX.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    ok(el.querySelector('[aria-label="Tile image import"]'));
+    ok(el.textContent?.includes("Applying the crop"));
+    await act(async () => {
+      rejectApply({ ok: false, rejection: { reason: "invalid", message: transportMessage } });
+      await pendingEdits.settle("explicit");
+    });
+    equal(cancel.disabled, false);
+    ok(el.textContent?.includes(transportMessage));
+    await act(() => { cancel.click(); });
+    equal(el.querySelector('[aria-label="Tile image import"]'), null);
+    deepEqual(doc.serialize(), initial);
+  } finally {
+    rejectApply({ ok: false, rejection: { reason: "invalid", message: transportMessage } });
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
 });
 
 test("tileset transforms stay pending through acknowledgements and respect the host save lock", async () => {
