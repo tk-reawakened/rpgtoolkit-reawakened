@@ -207,6 +207,16 @@ export {
   type NativeClipSnapshot,
 } from "./native-clip-document.ts";
 export {
+  artworkSourceCodec,
+  createArtworkSourceDocument,
+  openArtworkSourceDocument,
+  type ArtworkSourceCommand,
+  type ArtworkSourceDocument,
+  type ArtworkSourceModel,
+  type ArtworkSourceOpenResult,
+  type ArtworkSourceSnapshot,
+} from "./artwork-source-document.ts";
+export {
   createNativeSkinDocument,
   nativeSkinCodec,
   openNativeSkinDocument,

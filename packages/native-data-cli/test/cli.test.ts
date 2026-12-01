@@ -1,12 +1,14 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { deflateSync } from "node:zlib";
 import { runCli } from "../src/index.ts";
+import { matchProjectEntry, type FolderEntry } from "../src/run.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string): string => join(here, "fixtures", name);
@@ -191,6 +193,38 @@ function bmp(width: number, height: number): Buffer {
   return bytes;
 }
 
+function pngChunk(type: string, data: Buffer): Buffer {
+  const chunk = Buffer.alloc(12 + data.length);
+  chunk.writeUInt32BE(data.length, 0);
+  chunk.write(type, 4, "ascii");
+  data.copy(chunk, 8);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, 8 + data.length)), 8 + data.length);
+  return chunk;
+}
+
+function crc32(bytes: Buffer): number {
+  let value = 0xffffffff;
+  for (const byte of bytes) {
+    value ^= byte;
+    for (let bit = 0; bit < 8; bit++) value = (value & 1) === 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;
+  }
+  return (value ^ 0xffffffff) >>> 0;
+}
+
+function canonicalRgbaPng(): Buffer {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(1, 0);
+  ihdr.writeUInt32BE(1, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk("IHDR", ihdr),
+    pngChunk("IDAT", deflateSync(Buffer.from([0, 255, 0, 0, 255]))),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
 const ART_TILE = `contract: tile
 version: 1.0.0-pre.1
 name: Tile
@@ -230,7 +264,7 @@ outputBinding:
     - {slot: 2, tile: Tiles/wall.tkrtle}
 `;
 
-type ArtRunReport = { readonly class: string; readonly path: string; readonly field: string };
+type ArtRunReport = { readonly class: string; readonly path: string; readonly field: string; readonly message: string };
 
 /** Run the checker over a temporary project holding the tileset above and, when given, its source image at `imagePath`. */
 function checkArtProject(image: Buffer | null, imagePath = "Bitmap/sheet.bmp"): { readonly exitCode: number; readonly reports: ArtRunReport[] } {
@@ -290,5 +324,210 @@ void test("a source path that climbs out of the project is not satisfied by a re
     ok(parsed.reports.some((report) => report.class === "native-art" && report.field === "sources[0].file"));
   } finally {
     rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+void test("artwork payload references require canonical PNG bytes and the path's exact SHA-256", () => {
+  const folder = mkdtempSync(join(tmpdir(), "tkr-native-check-"));
+  try {
+    const bmpBytes = bmp(1, 1);
+    const bmpHash = createHash("sha256").update(bmpBytes).digest("hex");
+    const pngBytes = readFileSync(join(here, "../../../media/tkr.png"));
+    const actualPngHash = createHash("sha256").update(pngBytes).digest("hex");
+    const wrongHash = "0".repeat(64) === actualPngHash ? "1".repeat(64) : "0".repeat(64);
+    const bmpPath = `.tkr-artwork-pixels/${bmpHash}.png`;
+    const wrongHashPath = `.tkr-artwork-pixels/${wrongHash}.png`;
+    const noncanonicalPath = `.tkr-artwork-pixels/${actualPngHash}.png`;
+    mkdirSync(join(folder, ".tkr-artwork-pixels"));
+    writeFileSync(join(folder, bmpPath), bmpBytes);
+    writeFileSync(join(folder, wrongHashPath), pngBytes);
+    writeFileSync(join(folder, noncanonicalPath), pngBytes);
+    writeFileSync(join(folder, "icon.tkrart"), `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [1, 1]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: pixel, name: Pixel}]
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: [{layer: ink, png: ${bmpPath}, offset: [0, 0]}]
+    regions: [{region: pixel, rect: [0, 0, 1, 1]}]
+    recipe: null
+    overrides: [{png: ${wrongHashPath}, offset: [0, 0]}, {png: ${noncanonicalPath}, offset: [0, 0]}]
+retired: {layers: [], frames: [], regions: []}
+`);
+    const parsed = JSON.parse(runCli(["--json", folder]).stdout) as { reports: ArtRunReport[] };
+    ok(parsed.reports.some((report) => report.class === "native-art" && report.field === "frames[0].cels[0].png"));
+    ok(parsed.reports.some((report) => report.class === "native-art" && report.field === "frames[0].overrides[0].png"));
+    ok(parsed.reports.some((report) => report.class === "native-art" && report.field === "frames[0].overrides[1].png" && report.message.includes("non-canonical PNG chunk sRGB")));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("canonical managed PNG payloads are accepted and encoded payload limits are preflighted", () => {
+  const folder = mkdtempSync(join(tmpdir(), "tkr-native-check-"));
+  try {
+    const bytes = canonicalRgbaPng();
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    const path = `.tkr-artwork-pixels/${digest}.png`;
+    mkdirSync(join(folder, ".tkr-artwork-pixels"));
+    writeFileSync(join(folder, path), bytes);
+    writeFileSync(join(folder, "icon.tkrart"), `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [1, 1]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: pixel, name: Pixel}]
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: [{layer: ink, png: ${path}, offset: [0, 0]}]
+    regions: [{region: pixel, rect: [0, 0, 1, 1]}]
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`);
+    const accepted = runCli(["--json", folder]);
+    const clean = JSON.parse(accepted.stdout) as { reports: ArtRunReport[] };
+    deepEqual([accepted.exitCode, clean.reports], [0, []]);
+
+    writeFileSync(join(folder, path), Buffer.alloc(0));
+    truncateSync(join(folder, path), 128 * 1024 * 1024 + 1);
+    const oversized = runCli(["--json", folder]);
+    const rejected = JSON.parse(oversized.stdout) as { reports: ArtRunReport[] };
+    ok(rejected.reports.some((report) => report.class === "native-art"
+      && report.field === "frames[0].cels[0].png" && report.message.includes("exceeds 128 MiB")));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("two project names that fold alike are ambiguous, never an exact-case or first-position choice", () => {
+  const entries: FolderEntry[] = [
+    { name: "Sheet.bmp", directory: false },
+    { name: "sheet.BMP", directory: false },
+  ];
+  deepEqual(matchProjectEntry(entries, "sheet.bmp", false), { ambiguous: ["Sheet.bmp", "sheet.BMP"] });
+  deepEqual(matchProjectEntry([{ name: "sheet.bmp", directory: false }], "SHEET.BMP", false), { entry: { name: "sheet.bmp", directory: false } });
+  deepEqual(matchProjectEntry([{ name: "Bitmap", directory: true }], "bitmap", false), null);
+  deepEqual(matchProjectEntry([{ name: "Bitmap", directory: true }, { name: "bitmap.bmp", directory: false }], "BITMAP", true), { entry: { name: "Bitmap", directory: true } });
+});
+
+void test("a canonical-shape managed PNG with a bad chunk CRC is refused at the consumer boundary", () => {
+  const folder = mkdtempSync(join(tmpdir(), "tkr-native-check-"));
+  try {
+    const bytes = Buffer.from(canonicalRgbaPng());
+    const idatLength = bytes.readUInt32BE(33);
+    bytes[33 + 8 + idatLength] = bytes[33 + 8 + idatLength]! ^ 0xff;
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    const path = `.tkr-artwork-pixels/${digest}.png`;
+    mkdirSync(join(folder, ".tkr-artwork-pixels"));
+    writeFileSync(join(folder, path), bytes);
+    writeFileSync(join(folder, "icon.tkrart"), `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [1, 1]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: pixel, name: Pixel}]
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: [{layer: ink, png: ${path}, offset: [0, 0]}]
+    regions: [{region: pixel, rect: [0, 0, 1, 1]}]
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`);
+    const result = runCli(["--json", folder]);
+    const parsed = JSON.parse(result.stdout) as { reports: ArtRunReport[] };
+    equal(result.exitCode, 1);
+    ok(parsed.reports.some((report) => report.class === "native-art"
+      && report.field === "frames[0].cels[0].png" && report.message.includes("CRC mismatch")));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("an over-limit payload closure is refused from file sizes before any payload is read whole", () => {
+  const folder = mkdtempSync(join(tmpdir(), "tkr-native-check-"));
+  try {
+    const paths = Array.from({ length: 5 }, (_, index) => `.tkr-artwork-pixels/${String(index + 1).repeat(64)}.png`);
+    mkdirSync(join(folder, ".tkr-artwork-pixels"));
+    for (const path of paths) {
+      writeFileSync(join(folder, path), canonicalRgbaPng());
+      truncateSync(join(folder, path), 103 * 1024 * 1024);
+    }
+    const frames = paths.map((path, index) => `  - id: frame-${index + 1}
+    name: Frame ${index + 1}
+    durationMs: 100
+    cels: [{layer: ink, png: ${path}, offset: [0, 0]}]
+    regions: [{region: pixel, rect: [0, 0, 1, 1]}]
+    recipe: null
+    overrides: []`).join("\n");
+    writeFileSync(join(folder, "icon.tkrart"), `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [1, 1]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: pixel, name: Pixel}]
+frames:
+${frames}
+retired: {layers: [], frames: [], regions: []}
+`);
+    const result = runCli(["--json", folder]);
+    const parsed = JSON.parse(result.stdout) as { reports: ArtRunReport[] };
+    equal(result.exitCode, 1);
+    deepEqual(parsed.reports.map((report) => [report.class, report.field]), [["native-art", "frames"]]);
+    equal(parsed.reports[0]!.message.includes("exceeds 512 MiB"), true);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+void test("late JPEG headers reveal aggregate raster limits before any raster decode", () => {
+  const folder = mkdtempSync(join(tmpdir(), "tkr-native-check-"));
+  try {
+    const app = Buffer.alloc(65_537);
+    app[0] = 0xff;
+    app[1] = 0xe0;
+    app.writeUInt16BE(65_535, 2);
+    const sof = Buffer.alloc(19);
+    sof.set([0xff, 0xc0], 0);
+    sof.writeUInt16BE(17, 2);
+    sof[4] = 8;
+    sof.writeUInt16BE(2049, 5);
+    sof.writeUInt16BE(4096, 7);
+    sof[9] = 3;
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), app, app, sof]);
+    writeFileSync(join(folder, "a.jpg"), jpeg);
+    writeFileSync(join(folder, "b.jpg"), jpeg);
+    writeFileSync(join(folder, "art.tkrart"), `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [1, 1]
+layers: []
+regions: []
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: []
+    regions: []
+    recipe:
+      inputs:
+        - sample: {file: a.jpg, rect: [0, 0, 4096, 2049]}
+          offset: [0, 0]
+        - sample: {file: b.jpg, rect: [0, 0, 4096, 2049]}
+          offset: [0, 0]
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`);
+    const result = runCli(["--json", folder]);
+    const parsed = JSON.parse(result.stdout) as { reports: ArtRunReport[] };
+    equal(result.exitCode, 1);
+    deepEqual(parsed.reports.map((report) => [report.path, report.field, report.message]), [
+      ["art.tkrart", "frames", "sum of unique decoded raster inputs in the managed dependency closure exceeds 16,777,216 pixels"],
+    ]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
   }
 });

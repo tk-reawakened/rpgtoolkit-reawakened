@@ -1,0 +1,124 @@
+import { createEditTracker, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
+import type { Capability, DocumentEdited } from "@tk-reawakened/platform-services";
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { ViewDocument } from "./mount.ts";
+import { useDocumentSnapshot } from "./use-document.ts";
+
+export type ArtworkSourceViewDocument = ViewDocument<ArtworkSourceSnapshot, ArtworkSourceCommand>;
+export interface ArtworkSourceViewProps {
+  readonly doc: ArtworkSourceViewDocument;
+  readonly capabilities: ReadonlySet<Capability>;
+  readonly pendingEdits: PendingEdits;
+  readonly onEdited: (event: DocumentEdited) => void;
+}
+type Drafts = Readonly<Record<string, string>>;
+const draftKey = (recordId: string, property: string): string => JSON.stringify([recordId, property]);
+const problem = (error: unknown): string => error instanceof Error ? error.message : String(error);
+
+/** Edits approved scalar artwork-source fields through the shared document lifecycle; pixels and recipes are not authored here. */
+export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }: ArtworkSourceViewProps) {
+  const snapshot = useDocumentSnapshot(doc);
+  const submitted = useRef(createEditTracker());
+  const queue = useRef(Promise.resolve());
+  const revisions = useRef<Record<string, number>>({});
+  const [drafts, setDrafts] = useState<Drafts>({});
+  const [message, setMessage] = useState<string | null>(null);
+  const [resolving, setResolving] = useState(false);
+  useEffect(() => pendingEdits.register(submitted.current), [pendingEdits]);
+  const run = (command: ArtworkSourceCommand): Promise<boolean> => {
+    const finish = submitted.current.begin();
+    const operation = queue.current.then(async () => {
+      try {
+        const result = await doc.apply(command);
+        if (!result.ok) { setMessage(result.rejection.message); return false; }
+        const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
+        onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? "Edit artwork source" });
+        setMessage(null);
+        return true;
+      } catch (error) { setMessage(problem(error)); return false; }
+      finally { finish(); }
+    });
+    queue.current = operation.then(() => undefined);
+    return operation;
+  };
+  const save = async (): Promise<void> => {
+    try {
+      await pendingEdits.settle();
+      const result = await doc.save();
+      setMessage(result.ok ? "Artwork source saved." : result.failure.message);
+    } catch (error) { setMessage(problem(error)); }
+  };
+  const resolve = async (choice: "keep-local" | "reload"): Promise<void> => {
+    setResolving(true);
+    try {
+      const result = await doc.resolveConflict(choice);
+      if (!result.ok) setMessage(result.message);
+      else if (choice === "keep-local" && capabilities.has("conflictAutoSave")) {
+        const saved = await doc.save();
+        setMessage(saved.ok ? "Artwork source saved." : saved.failure.message);
+      } else {
+        if (choice === "reload") setDrafts({});
+        setMessage(null);
+      }
+    } catch (error) { setMessage(problem(error)); }
+    finally { setResolving(false); }
+  };
+  const disabled = snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving;
+  const artwork = snapshot.artwork;
+  const value = (recordId: string, property: string, actual: string | number): string => drafts[draftKey(recordId, property)] ?? String(actual);
+  const field = (collection: "layers" | "regions" | "frames", recordId: string, property: string, label: string, actual: string | number) => <label>
+    {label}{" "}<input type="text" value={value(recordId, property, actual)} disabled={disabled} onInput={(event) => {
+      const key = draftKey(recordId, property);
+      revisions.current[key] = (revisions.current[key] ?? 0) + 1;
+      const text = event.currentTarget.value;
+      setDrafts((previous) => ({ ...previous, [key]: text }));
+    }} />{" "}
+    <button type="button" disabled={disabled} onClick={() => {
+      const key = draftKey(recordId, property);
+      const revision = revisions.current[key] ?? 0;
+      const raw = value(recordId, property, actual);
+      if (typeof actual === "number" && (raw.trim() === "" || !Number.isInteger(Number(raw)))) { setMessage(`${label} must be a whole number.`); return; }
+      const command: ArtworkSourceCommand = {
+        type: "set-artwork-source-property", collection, recordId, property,
+        value: typeof actual === "number" ? Number(raw) : raw,
+      };
+      void run(command).then((accepted) => {
+        if (accepted && (revisions.current[key] ?? 0) === revision) setDrafts((previous) => { const next = { ...previous }; delete next[key]; return next; });
+      });
+    }}>Apply</button>
+  </label>;
+  return <main class="tkr-artwork-source-editor" aria-label="Native artwork source">
+    <header>
+      <h1>Native artwork source</h1>
+      <button type="button" data-editor-save="true" disabled={snapshot.saving || snapshot.readOnly !== null || Object.keys(drafts).length > 0} onClick={() => void save()}>Save</button>
+      <p>Contract: artwork-source · version: 1.0.0-pre.1</p>
+      <p>Source records are editable here. Pixel drawing, recipes and generated outputs are not authored by this view.</p>
+    </header>
+    {snapshot.readOnly !== null && <p role="status">Read only: {snapshot.readOnly.message}</p>}
+    {snapshot.conflict !== null && <section role="alert">
+      <p>{snapshot.conflict.message} Nothing was saved.</p>
+      <button type="button" disabled={resolving || snapshot.readOnly !== null} onClick={() => void resolve("keep-local")}>{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</button>
+      {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <button type="button" disabled={resolving} onClick={() => void resolve("reload")}>Use the version on disk</button>}
+    </section>}
+    {Object.keys(drafts).length > 0 && <p role="status">Unapplied field changes will not be saved. <button type="button" onClick={() => setDrafts({})}>Discard unapplied changes</button></p>}
+    <section aria-label="Artwork canvas"><h2>Canvas</h2><p>{artwork.canvas[0]} × {artwork.canvas[1]} pixels</p></section>
+    <section aria-label="Artwork layers"><h2>Layers ({artwork.layers.length})</h2><ol>{artwork.layers.map((layer) => <li key={layer.id}>
+      <fieldset><legend>{layer.name} ({layer.id})</legend>
+        {field("layers", layer.id, "name", "Name", layer.name)}
+        {field("layers", layer.id, "opacity", "Opacity", layer.opacity)}
+        <p>Visible: {layer.visible ? "yes" : "no"} · cels retain their native payload references.</p>
+      </fieldset>
+    </li>)}</ol></section>
+    <section aria-label="Artwork regions"><h2>Regions ({artwork.regions.length})</h2><ol>{artwork.regions.map((region) => <li key={region.id}>
+      <fieldset><legend>{region.name} ({region.id})</legend>{field("regions", region.id, "name", "Name", region.name)}</fieldset>
+    </li>)}</ol></section>
+    <section aria-label="Artwork frames"><h2>Frames ({artwork.frames.length})</h2><ol>{artwork.frames.map((frame) => <li key={frame.id}>
+      <fieldset><legend>{frame.name} ({frame.id})</legend>
+        {field("frames", frame.id, "name", "Name", frame.name)}
+        {field("frames", frame.id, "durationMs", "Duration (ms)", frame.durationMs)}
+        <p>{frame.cels.length} cel(s), {frame.regions.length} region rectangle(s), {frame.recipe?.inputs.length ?? 0} recipe input(s), {frame.overrides.length} patch(es). IDs, order, recipe inputs and payload references remain authored and unchanged.</p>
+      </fieldset>
+    </li>)}</ol></section>
+    {message !== null && <p role="status">{message}</p>}
+  </main>;
+}

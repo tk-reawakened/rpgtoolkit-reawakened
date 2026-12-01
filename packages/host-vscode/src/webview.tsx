@@ -6,7 +6,7 @@ import type { ProjectLayout } from "@tk-reawakened/editor-model";
 declare function acquireVsCodeApi(): VscodeApi;
 async function layoutForDocument(remote: RemoteDocument): Promise<ProjectLayout> {
   // Standalone native-text providers do not handle browser-list requests; these views do not need a project layout.
-  if (remote.kind === "native-clip" || remote.kind === "native-tile" || remote.kind === "native-asset-pack") return { projectFolder: "" };
+  if (remote.kind === "native-clip" || remote.kind === "native-tile" || remote.kind === "native-asset-pack" || remote.kind === "artwork-source") return { projectFolder: "" };
   const fs = {
     list: (path: string) => remote.browserList(path),
     readProject: (projectId: string, path: string) => remote.readProject(projectId, path),

@@ -9,7 +9,9 @@
  *
  * What it rewrites:
  *  - the document's own location (a move);
- *  - every reference to the old ID in configured reference fields.
+ *  - every reference to the old ID in configured reference fields;
+ *  - every native-art reference the checker resolves: scene tiles, terrains and packs, tilesets,
+ *    and the managed `source` of an artwork recipe sample.
  *
  * Plugin data is opaque: the planner never traverses `pluginData`, even if a caller names that
  * key as a reference field. It also never regenerates documents; every reference edit is a splice.
@@ -183,6 +185,39 @@ const flat = (text: string): string => {
 
 function nonEmptyText(node: unknown): node is Scalar<string> {
   return isScalar(node) && typeof node.value === "string" && node.value !== "";
+}
+
+/**
+ * The managed `source` scalars of an artwork-source document's recipe samples
+ * (docs/spec/formats/native-artwork-source.md#approved-references-and-semantics). A raster
+ * sample names a plain file, and plugin data is opaque: neither holds a document reference.
+ * A shape this cannot read is the checker's to refuse, not the planner's to guess.
+ */
+function artworkRecipeSources(text: string): Scalar<string>[] {
+  const root = parseDocument(text, { version: "1.2", schema: "core", uniqueKeys: false }).contents;
+  if (!isMap(root)) return [];
+  const contract = root.get("contract", true);
+  if (!isScalar(contract) || String(contract.value) !== "artwork-source") return [];
+  const frames = root.get("frames", true);
+  if (!isSeq(frames)) return [];
+  const isSource = (node: unknown): node is Scalar<string> =>
+    isScalar(node) && typeof node.value === "string" && node.value !== "" && node.range != null;
+  const sources: Scalar<string>[] = [];
+  for (const frame of frames.items) {
+    if (!isMap(frame)) continue;
+    const recipe = frame.get("recipe", true);
+    if (!isMap(recipe)) continue;
+    const inputs = recipe.get("inputs", true);
+    if (!isSeq(inputs)) continue;
+    for (const input of inputs.items) {
+      if (!isMap(input)) continue;
+      const sample = input.get("sample", true);
+      if (!isMap(sample)) continue;
+      const source = sample.get("source", true);
+      if (isSource(source)) sources.push(source);
+    }
+  }
+  return sources;
 }
 
 /**
@@ -431,6 +466,9 @@ export function planRename(documents: readonly DocumentInput[], pairs: readonly 
     }
     for (const reference of scenePackReferences(text).references) {
       occurrences.push({ field: `native-art:${reference.kind}`, written: reference.path.value, node: reference.path });
+    }
+    for (const source of artworkRecipeSources(text)) {
+      occurrences.push({ field: "native-art:artwork-source", written: source.value, node: source });
     }
     const ownTerrains = terrainRenames.get(doc);
     for (const from of ownTerrains?.keys() ?? []) {

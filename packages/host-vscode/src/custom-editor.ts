@@ -145,6 +145,9 @@ export const DOCUMENT_KINDS_BY_VIEW_TYPE = {
   "tkr.battleData": ["special-move", "status-effect", "battle-background"],
 } as const;
 
+/** Artwork sources use VS Code's native TextDocument rather than this binary custom-document event stream. */
+export const NATIVE_ARTWORK_SOURCE_VIEW_TYPE = "tkr.artworkSource" as const;
+
 /** What a webview panel gives the provider. */
 export interface WebviewPort {
   postMessage(message: BridgeMessage): PromiseLike<boolean>;

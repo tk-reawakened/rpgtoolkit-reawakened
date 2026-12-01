@@ -220,7 +220,7 @@ export interface SaveOptions {
  */
 export interface DocumentHistorySink {
   /** Before a file is replaced: keep the bytes about to be replaced unless history holds them. A failure stops the write. */
-  keepBeforeWrite(path: string, previous: Uint8Array | null, reason: HistoryReason): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+  keepBeforeWrite(path: string, previous: Uint8Array | null, reason: HistoryReason, groupId?: string | null): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
   /** After a durable write: record the new content. A failure is reported by the sink and does not undo the write. */
   recorded(path: string, bytes: Uint8Array, reason: HistoryReason, groupId: string | null): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
 }
@@ -629,7 +629,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       return { ok: false, failure: { document: destination, kind: "write", code: null, message: `Could not save ${destination}: its existing content could not be checked: ${thrown instanceof Error ? thrown.message : String(thrown)}` } };
     }
     if (storage.history !== undefined && previousBytes !== null) {
-      const kept = await storage.history.keepBeforeWrite(destination, previousBytes, "checkpoint");
+      const kept = await storage.history.keepBeforeWrite(destination, previousBytes, "checkpoint", null);
       if (!kept.ok) return { ok: false, failure: { document: destination, kind: "write", code: null, message: `Could not save ${destination}: history could not keep the version it would replace, so nothing was written: ${kept.message}` } };
     }
     let written: PlatformResult<void>;
@@ -684,7 +684,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       }
       const sink = this.#storage.history;
       if (sink !== undefined && onDisk.bytes !== null) {
-        const kept = await sink.keepBeforeWrite(path, onDisk.bytes, this.#keptLocalOverExternal ? "before-conflict-resolution" : "checkpoint");
+        const kept = await sink.keepBeforeWrite(path, onDisk.bytes, this.#keptLocalOverExternal ? "before-conflict-resolution" : "checkpoint", groupId);
         if (!kept.ok) return this.#fail({ document: path, kind: "write", code: null, message: `Could not save ${path}: history could not keep the version it would replace, so nothing was written: ${kept.message}` });
       }
       let written: PlatformResult<void>;

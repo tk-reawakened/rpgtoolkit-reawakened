@@ -16,6 +16,7 @@ import { createSpecialMoveDocument, openSpecialMoveDocument, specialMoveCodec, t
 import { createStatusEffectDocument, openStatusEffectDocument, statusEffectCodec, type StatusEffectCommand, type StatusEffectDocument } from "./status-effect-document.ts";
 import { createBattleBackgroundDocument, openBattleBackgroundDocument, battleBackgroundCodec, type BattleBackgroundCommand, type BattleBackgroundDocument } from "./battle-background-document.ts";
 import { createNativeSkinDocument, nativeSkinCodec, openNativeSkinDocument, type NativeSkinCommand } from "./skin-document.ts";
+import { artworkSourceCodec, createArtworkSourceDocument, openArtworkSourceDocument, type ArtworkSourceCommand } from "./artwork-source-document.ts";
 
 /**
  * The registry of document kinds (ADR 0026 decisions 1, 2 and 9). A kind has an identifier, a label, the extensions it
@@ -26,7 +27,7 @@ import { createNativeSkinDocument, nativeSkinCodec, openNativeSkinDocument, type
  */
 
 /** The command-data union; it keeps dynamic hosts typed without making commands `any`. */
-export type AnyCommand = MainCommand | BoardCommand | SpriteCommand | AnimationCommand | TilesetArtCommand | TileBitmapCommand | FontCommand | ProgramCommand | NativeClipCommand | NativeSkinCommand | TerrainSceneCommand | NativeGeometryCommand | SpecialMoveCommand | StatusEffectCommand | BattleBackgroundCommand;
+export type AnyCommand = MainCommand | BoardCommand | SpriteCommand | AnimationCommand | TilesetArtCommand | TileBitmapCommand | FontCommand | ProgramCommand | NativeClipCommand | ArtworkSourceCommand | NativeSkinCommand | TerrainSceneCommand | NativeGeometryCommand | SpecialMoveCommand | StatusEffectCommand | BattleBackgroundCommand;
 /** A document whose concrete kind is checked before commands are applied. */
 export type AnyDocument = EditorDocument<DocumentSnapshot<AnyCommand>, AnyCommand>;
 
@@ -222,6 +223,21 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
       return parsed.ok ? nativeClipCodec.summary(parsed.value) : null;
     },
     isCommand: nativeClipCodec.isCommand,
+    recoveryMarker: () => null,
+  },
+  {
+    id: "artwork-source",
+    label: "Native artwork source",
+    description: "Editable, reviewable source records for layered, animated and reusable artwork.",
+    extensions: [".tkrart"],
+    storage: "native-text",
+    open: openArtworkSourceDocument,
+    create: createArtworkSourceDocument,
+    summarise: (bytes, path) => {
+      const parsed = artworkSourceCodec.read(bytes, path);
+      return parsed.ok ? artworkSourceCodec.summary(parsed.value) : null;
+    },
+    isCommand: artworkSourceCodec.isCommand,
     recoveryMarker: () => null,
   },
   {

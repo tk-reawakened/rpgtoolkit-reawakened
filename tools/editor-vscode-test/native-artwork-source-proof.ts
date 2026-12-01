@@ -1,0 +1,378 @@
+import { createHash } from "node:crypto";
+import { deflateSync } from "node:zlib";
+import type { expect as playwrightExpect, Frame, Page } from "@playwright/test";
+import { openNativeQuickOpenFile } from "./native-quick-open.ts";
+
+type Expect = typeof playwrightExpect;
+export const NATIVE_ARTWORK_SOURCE_PROOF_PATH = "art/roof.tkrart";
+function pngChunk(type: string, data: Buffer): Buffer {
+  const chunk = Buffer.alloc(12 + data.length);
+  chunk.writeUInt32BE(data.length, 0);
+  chunk.write(type, 4, "ascii");
+  data.copy(chunk, 8);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, 8 + data.length)), 8 + data.length);
+  return chunk;
+}
+
+function crc32(bytes: Buffer): number {
+  let value = 0xffffffff;
+  for (const byte of bytes) {
+    value ^= byte;
+    for (let bit = 0; bit < 8; bit++) value = (value & 1) === 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;
+  }
+  return (value ^ 0xffffffff) >>> 0;
+}
+
+function canonicalRgbaPng(red: number, green: number, blue: number, alpha = 255): Buffer {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(1, 0);
+  ihdr.writeUInt32BE(1, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk("IHDR", ihdr),
+    pngChunk("IDAT", deflateSync(Buffer.from([0, red, green, blue, alpha]))),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+export const NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES = canonicalRgbaPng(255, 0, 0);
+export const NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH =
+  `.tkr-artwork-pixels/${createHash("sha256").update(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES).digest("hex")}.png`;
+const SHADE_PAYLOAD_BYTES = canonicalRgbaPng(0, 0, 255, 128);
+const SHADE_PAYLOAD_PATH =
+  `.tkr-artwork-pixels/${createHash("sha256").update(SHADE_PAYLOAD_BYTES).digest("hex")}.png`;
+const CHILD_PAYLOAD_BYTES = canonicalRgbaPng(0, 255, 0);
+const CHILD_PAYLOAD_PATH =
+  `.tkr-artwork-pixels/${createHash("sha256").update(CHILD_PAYLOAD_BYTES).digest("hex")}.png`;
+const BASE_PAYLOAD_BYTES = canonicalRgbaPng(255, 255, 0);
+const BASE_PAYLOAD_PATH =
+  `.tkr-artwork-pixels/${createHash("sha256").update(BASE_PAYLOAD_BYTES).digest("hex")}.png`;
+const NATIVE_ARTWORK_SOURCE_LINK_PATH = "art/outside.tkrart";
+const NATIVE_ARTWORK_SOURCE_DEPENDENCIES = [
+  {
+    path: "art/trim.tkrart",
+    bytes: new TextEncoder().encode(`contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [4, 4]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: full, name: Full}]
+frames:
+  - id: base
+    name: Base
+    durationMs: 100
+    cels: [{layer: ink, png: ${BASE_PAYLOAD_PATH}, offset: [0, 0]}]
+    regions: [{region: full, rect: [0, 0, 4, 4]}]
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`),
+  },
+  {
+    path: "art/roof-base.tkrart",
+    bytes: new TextEncoder().encode(`contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [4, 4]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: full, name: Full}]
+frames:
+  - id: base
+    name: Base
+    durationMs: 100
+    cels: [{layer: ink, png: ${CHILD_PAYLOAD_PATH}, offset: [0, 0]}]
+    regions: [{region: full, rect: [0, 0, 4, 4]}]
+    recipe:
+      inputs:
+        - sample: {source: art/trim.tkrart, frame: base, region: full}
+          offset: [0, 0]
+        - sample: {source: ${NATIVE_ARTWORK_SOURCE_LINK_PATH}, frame: outside, region: full}
+          offset: [0, 0]
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`),
+  },
+];
+const NATIVE_ARTWORK_SOURCE_CLOSURE_FILES = [
+  ...NATIVE_ARTWORK_SOURCE_DEPENDENCIES,
+  { path: NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH, bytes: NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES },
+  { path: SHADE_PAYLOAD_PATH, bytes: SHADE_PAYLOAD_BYTES },
+  { path: CHILD_PAYLOAD_PATH, bytes: CHILD_PAYLOAD_BYTES },
+  { path: BASE_PAYLOAD_PATH, bytes: BASE_PAYLOAD_BYTES },
+];
+
+export const NATIVE_ARTWORK_SOURCE_FIXTURE = `# authored comment survives
+contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [4, 4]
+layers:
+  - {id: ink, name: Ink, visible: true, opacity: 255} # layer comment survives
+  - {id: shade, name: Shade, visible: true, opacity: 128}
+regions:
+  - {id: bank, name: Bank}
+frames:
+  - id: still
+    name: Still
+    durationMs: 200
+    cels:
+      - {layer: ink, png: ${NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH}, offset: [0, 0]}
+      - {layer: shade, png: ${SHADE_PAYLOAD_PATH}, offset: [0, 0]}
+    regions: [{region: bank, rect: [0, 0, 4, 4]}]
+    recipe:
+      inputs:
+        - sample: {source: art/roof-base.tkrart, frame: base, region: full}
+          offset: [0, 0]
+    overrides: []
+  - id: alternate
+    name: Alternate
+    durationMs: 300
+    cels:
+      - {layer: ink, png: ${NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH}, offset: [0, 0]}
+      - {layer: shade, png: ${SHADE_PAYLOAD_PATH}, offset: [0, 0]}
+    regions: [{region: bank, rect: [0, 0, 4, 4]}]
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+pluginData:
+  vendor.example:
+    version: "1.0.0"
+    data: {opaque: keep}
+`;
+
+
+interface Host {
+  readBacking(path: string): Promise<Uint8Array>;
+  readBackingIfPresent(path: string): Promise<Uint8Array | null>;
+  writeBacking(path: string, bytes: Uint8Array): Promise<void>;
+  withBackingWriteRefused(path: string, check: () => Promise<void>): Promise<void>;
+  withCheckpointWriteRefused(check: () => Promise<void>): Promise<void>;
+  withOutsideSymlink(path: string, check: () => Promise<void>): Promise<void>;
+  readEvents(): readonly { readonly kind: "readFile" | "readDirectory"; readonly path: string }[];
+  failedWriteEvents(): readonly { readonly kind: "write-failed"; readonly path: string }[];
+  writeFailureDetails(): readonly { readonly kind: "write-failed"; readonly path: string; readonly code: string | null; readonly message: string }[];
+  checkpointGroups(): Promise<readonly { readonly id: string; readonly name: string | null; readonly time: string; readonly files: readonly { readonly path: string; readonly before: string | null; readonly after: string | null }[] }[]>;
+  pauseNativeRestoreRead(path: string): Promise<void>;
+  resumeRead(): void;
+  nativeRestoreReadEvents(): readonly { readonly kind: "readFile"; readonly path: string }[];
+  restart(page: Page): Promise<Page>;
+}
+
+/** Prove the shipped VS Code host owns source edits, saved revision groups, payload restoration and refused writes. */
+export async function runVscodeNativeArtworkSourceProof(
+  initialPage: Page,
+  expect: Expect,
+  workbenchUrl: string,
+  host: Host,
+  original: Uint8Array,
+): Promise<void> {
+  let page = initialPage;
+  await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
+  const editor = async (): Promise<Frame> => {
+    let found: Frame | undefined;
+    await expect.poll(async () => {
+      for (const frame of page.frames()) {
+        if (await frame.getByRole("main", { name: "Native artwork source" }).isVisible().catch(() => false)) {
+          found = frame;
+          return true;
+        }
+      }
+      return false;
+    }, { timeout: 30_000 }).toBe(true);
+    if (found === undefined) throw new Error("The native artwork source view did not open");
+    return found;
+  };
+  const inkLayer = async () => (await editor()).getByRole("region", { name: "Artwork layers" }).getByRole("group", { name: /\(ink\)$/ });
+  const layerName = async () => (await inkLayer()).getByLabel("Name");
+  const command = async (title: string): Promise<void> => {
+    await page.keyboard.press("ControlOrMeta+Shift+P");
+    const widget = page.locator(".quick-input-widget");
+    const input = widget.locator("input:visible");
+    await expect(input).toHaveCount(1);
+    await input.fill(`>${title}`);
+    await page.getByRole("option", { name: new RegExp(`^${title}(?:,|$)`) }).click();
+    await expect(widget).toBeHidden();
+  };
+  const historyPicker = async () => {
+    await page.keyboard.press("ControlOrMeta+Shift+P");
+    const commandWidget = page.locator(".quick-input-widget");
+    const commandInput = commandWidget.locator("input:visible");
+    await expect(commandInput).toHaveCount(1);
+    await commandInput.fill(">RPG Toolkit: Document history");
+    await page.getByRole("option", { name: /^RPG Toolkit: Document history(?:,|$)/ }).click();
+    const picker = page.locator(".quick-input-widget");
+    await expect(picker.getByRole("textbox", { name: "Restore a saved version or recovery group" })).toBeVisible();
+    return picker;
+  };
+  const applyLayerName = async (value: string): Promise<void> => {
+    const current = await editor();
+    const layer = await inkLayer();
+    await layer.getByLabel("Name").fill(value);
+    await layer.getByLabel("Name").locator("xpath=..").getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(layer.locator("legend")).toContainText(value);
+    await expect(current.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
+  };
+  const save = async (): Promise<void> => {
+    await (await editor()).getByRole("button", { name: "Save", exact: true }).click();
+  };
+  const path = NATIVE_ARTWORK_SOURCE_PROOF_PATH;
+  const expectedSaved = new TextEncoder().encode(new TextDecoder().decode(original).replace("name: Ink", 'name: "Saved Ink"'));
+  const missingCreatedAfterCheckpoint = NATIVE_ARTWORK_SOURCE_DEPENDENCIES[0]!.bytes;
+  await Promise.all(NATIVE_ARTWORK_SOURCE_CLOSURE_FILES.map(({ path: filePath, bytes }) => host.writeBacking(filePath, bytes)));
+  await expect.poll(() => host.readBackingIfPresent(NATIVE_ARTWORK_SOURCE_LINK_PATH)).toBeNull();
+  expect(new TextDecoder().decode(await host.readBacking("art/roof-base.tkrart"))).toContain(NATIVE_ARTWORK_SOURCE_LINK_PATH);
+  await openNativeQuickOpenFile(page, expect, path);
+  await expect(await layerName()).toHaveValue("Ink");
+  const initialView = await editor();
+  await expect(initialView.getByText(/2 cel\(s\).*1 recipe input\(s\)/)).toBeVisible();
+  await applyLayerName("Saved Ink");
+  await command("Undo");
+  await expect(await layerName()).toHaveValue("Ink");
+  await command("Redo");
+  await expect(await layerName()).toHaveValue("Saved Ink");
+  const existingCheckpointIds = new Set((await host.checkpointGroups()).map((group) => group.id));
+  await save();
+  await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
+
+  // The saved revision group includes transitive sources, unique payloads, and the absent referenced source.
+  const checkpointPrefix = `Previous saved artwork source revision: ${path}`;
+  const isNewArtworkCheckpoint = (group: { readonly id: string; readonly name: string | null }): boolean =>
+    !existingCheckpointIds.has(group.id) && group.name?.startsWith(checkpointPrefix) === true;
+  await expect.poll(async () => (await host.checkpointGroups()).filter(isNewArtworkCheckpoint).length, { timeout: 30_000 }).toBeGreaterThan(0);
+  const firstCheckpoint = (await host.checkpointGroups()).filter(isNewArtworkCheckpoint).sort((left, right) => left.time.localeCompare(right.time))[0];
+  if (firstCheckpoint?.name === null || firstCheckpoint === undefined) throw new Error("The saved artwork source checkpoint group was not persisted.");
+  const expectedCheckpointPaths = [path, ...NATIVE_ARTWORK_SOURCE_CLOSURE_FILES.map((file) => file.path), NATIVE_ARTWORK_SOURCE_LINK_PATH];
+  expect(firstCheckpoint.files.map((file) => file.path).sort()).toEqual(expectedCheckpointPaths.sort());
+  const missingSourceFile = firstCheckpoint.files.find((file) => file.path === NATIVE_ARTWORK_SOURCE_LINK_PATH);
+  expect(missingSourceFile?.before).toBeNull();
+  expect(missingSourceFile?.after).toBeNull();
+  // Save a later source revision, then restore the first saved group through the existing History UI.
+  const laterValue = new TextEncoder().encode(new TextDecoder().decode(expectedSaved).replace('name: "Saved Ink"', 'name: "Later Ink"'));
+  await applyLayerName("Later Ink");
+  await save();
+  await expect.poll(() => host.readBacking(path)).toEqual(laterValue);
+  for (const { path: filePath, bytes } of NATIVE_ARTWORK_SOURCE_CLOSURE_FILES) {
+    const modified = new Uint8Array([...bytes, 0x23, 0x20, 0x6c, 0x61, 0x74, 0x65, 0x72]);
+    await host.writeBacking(filePath, modified);
+  }
+  await host.writeBacking(NATIVE_ARTWORK_SOURCE_LINK_PATH, missingCreatedAfterCheckpoint);
+  const restorePicker = await historyPicker();
+  const savedGroup = restorePicker.getByRole("option").filter({ hasText: firstCheckpoint.name }).filter({ hasText: "8 files" });
+  await expect(savedGroup).toHaveCount(1);
+  const nativeRestoreReadStart = host.nativeRestoreReadEvents().length;
+  const nativeRestoreRead = host.pauseNativeRestoreRead(`/${path}`);
+  try {
+    await savedGroup.click();
+    await nativeRestoreRead;
+    expect(host.nativeRestoreReadEvents().slice(nativeRestoreReadStart)).toEqual([{ kind: "readFile", path: `/${path}` }]);
+  } finally {
+    host.resumeRead();
+  }
+  await expect(page.locator(".notifications-toasts")).toContainText(/Recovery group restored/i, { timeout: 30_000 });
+  await expect(page.locator(".notifications-toasts")).toContainText(`${path}: restored (Restored)`);
+  await expect.poll(() => host.readBacking(path)).toEqual(original);
+  for (const { path: filePath, bytes } of NATIVE_ARTWORK_SOURCE_CLOSURE_FILES) {
+    await expect.poll(() => host.readBacking(filePath)).toEqual(bytes);
+  }
+  // A later-created file is kept as uncertain; the named group has no evidence authorizing its deletion.
+  await expect.poll(() => host.readBackingIfPresent(NATIVE_ARTWORK_SOURCE_LINK_PATH)).toEqual(missingCreatedAfterCheckpoint);
+  const restoredLayers = (await editor()).getByRole("region", { name: "Artwork layers" });
+  const restoredInk = restoredLayers.getByRole("group", { name: /\(ink\)$/ });
+  await expect(restoredInk.locator("legend")).toContainText("Ink");
+  await expect(restoredInk.getByLabel("Name")).toHaveValue("Ink");
+
+  // A real host write refusal leaves local text dirty and the old file authoritative; the host log proves the write was attempted.
+  const refusedValue = new TextEncoder().encode(new TextDecoder().decode(original).replace("name: Ink", 'name: "Refused Ink"'));
+  const failedWriteStart = host.failedWriteEvents().length;
+  const failedDetailStart = host.writeFailureDetails().length;
+  await host.withBackingWriteRefused(path, async () => {
+    await applyLayerName("Refused Ink");
+    await save();
+    await expect.poll(() => host.readBacking(path)).toEqual(original);
+    await expect(await layerName()).toHaveValue("Refused Ink");
+    await expect((await editor()).getByText(/VS Code could not save/i)).toBeVisible();
+  });
+  expect(host.failedWriteEvents().slice(failedWriteStart).some((event) => event.path.endsWith(`/${path}`))).toBe(true);
+  const failedDetails = host.writeFailureDetails().slice(failedDetailStart);
+  expect(failedDetails.some((event) => event.path.endsWith(`/${path}`) && event.message.length > 0)).toBe(true);
+  console.log(`Refused artwork source write evidence: ${JSON.stringify(failedDetails)}`);
+  await save();
+  await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
+
+  // A saved manifest reopens after a host restart; the proof does not claim unsaved-buffer recovery.
+  page = await host.restart(page);
+  await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
+  await editor();
+  await expect(await layerName()).toHaveValue("Refused Ink");
+  await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
+
+  // Reopen the persisted source and prove its payload and unowned text survived.
+  await command("View: Close Editor");
+  await openNativeQuickOpenFile(page, expect, path);
+  const reopened = await editor();
+  await expect(await layerName()).toHaveValue("Refused Ink");
+  await expect(reopened.getByText(/2 cel\(s\).*1 recipe input\(s\)/)).toBeVisible();
+  await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
+  const savedText = new TextDecoder().decode(await host.readBacking(path));
+  for (const retained of ["art/roof-base.tkrart", "frame: base", "region: full", "vendor.example", "version: \"1.0.0\"", "opaque: keep", "# authored comment survives", "# layer comment survives"]) {
+    expect(savedText).toContain(retained);
+  }
+  const baseText = new TextDecoder().decode(await host.readBacking("art/roof-base.tkrart"));
+  expect(baseText).toContain("art/trim.tkrart");
+  await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
+  expect(baseText).toContain(NATIVE_ARTWORK_SOURCE_LINK_PATH);
+  // A linked dependency is refused before its target is read; the prior saved source stays authoritative.
+  const symlinkReadStart = host.readEvents().length;
+  await host.withOutsideSymlink(NATIVE_ARTWORK_SOURCE_LINK_PATH, async () => {
+    await applyLayerName("Link Refused Ink");
+    await save();
+    await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
+    await expect(await layerName()).toHaveValue("Link Refused Ink");
+    await expect(page.locator(".notifications-toasts")).toContainText(/save was cancelled/i);
+    expect(host.readEvents().slice(symlinkReadStart).some((event) =>
+      event.kind === "readFile" && event.path.endsWith(`/${NATIVE_ARTWORK_SOURCE_LINK_PATH}`),
+    )).toBe(false);
+  });
+}
+
+/** Prove an unavailable revision checkpoint refuses an artwork save on a fresh host. */
+export async function runVscodeNativeArtworkCheckpointRefusalProof(
+  initialPage: Page,
+  expect: Expect,
+  workbenchUrl: string,
+  host: Host,
+): Promise<void> {
+  const page = initialPage;
+  await Promise.all(NATIVE_ARTWORK_SOURCE_CLOSURE_FILES.map(({ path, bytes }) => host.writeBacking(path, bytes)));
+  await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
+  await openNativeQuickOpenFile(page, expect, NATIVE_ARTWORK_SOURCE_PROOF_PATH);
+  let found: Frame | undefined;
+  await expect.poll(async () => {
+    for (const frame of page.frames()) {
+      if (await frame.getByRole("main", { name: "Native artwork source" }).isVisible().catch(() => false)) {
+        found = frame;
+        return true;
+      }
+    }
+    return false;
+  }, { timeout: 30_000 }).toBe(true);
+  if (found === undefined) throw new Error("The native artwork source view did not open");
+  const editorFrame = found;
+  const layer = editorFrame.getByRole("region", { name: "Artwork layers" }).getByRole("group", { name: /\(ink\)$/ });
+  const layerName = layer.getByLabel("Name");
+  await expect(layerName).toHaveValue("Ink");
+  await layerName.fill("Checkpoint Refused Ink");
+  await layerName.locator("xpath=..").getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(layer.locator("legend")).toContainText("Checkpoint Refused Ink");
+  const savedBefore = await host.readBacking(NATIVE_ARTWORK_SOURCE_PROOF_PATH);
+  const failureStart = host.writeFailureDetails().length;
+  await host.withCheckpointWriteRefused(async () => {
+    await editorFrame.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PROOF_PATH)).toEqual(savedBefore);
+    await expect(layer.getByLabel("Name")).toHaveValue("Checkpoint Refused Ink");
+    await expect(page.locator(".notifications-toasts")).toContainText(/save was cancelled/i);
+  });
+  expect(host.writeFailureDetails().slice(failureStart).some((event) => event.path.includes("/.tkr-history/groups/"))).toBe(true);
+}
+

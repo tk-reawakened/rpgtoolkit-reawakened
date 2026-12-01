@@ -1,0 +1,139 @@
+import { after, before, test } from "node:test";
+import { equal, ok } from "node:assert/strict";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { createDocumentIdentity, openArtworkSourceDocument, type ArtworkSourceCommand, type ArtworkSourceDocument } from "@tk-reawakened/editor-model";
+import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import type { ArtworkSourceViewDocument } from "../src/artwork-source-view.tsx";
+import type { mount as mountEditor, ViewHandle } from "../src/index.ts";
+
+const PATH = "Art/race.tkrart";
+const SOURCE = [
+  "contract: artwork-source",
+  "version: 1.0.0-pre.1",
+  "canvas: [4, 4]",
+  "layers:",
+  "  - {id: ink, name: Ink, visible: true, opacity: 255}",
+  "regions:",
+  "  - {id: bank, name: Bank}",
+  "frames:",
+  "  - id: still",
+  "    name: Still",
+  "    durationMs: 200",
+  "    cels:",
+  "      - {layer: ink, png: .tkr-artwork-pixels/1111111111111111111111111111111111111111111111111111111111111111.png, offset: [0, 0]}",
+  "    regions:",
+  "      - {region: bank, rect: [0, 0, 4, 4]}",
+  "    recipe: null",
+  "    overrides: []",
+  "retired: {layers: [], frames: [], regions: []}",
+  "",
+].join("\n");
+
+let mount: typeof mountEditor;
+let act: (callback: () => void | Promise<void>) => Promise<void> | void;
+
+before(async () => {
+  // The UI reads browser globals at module initialization, so register the DOM before loading it.
+  GlobalRegistrator.register();
+  ({ act } = await import("preact/test-utils"));
+  ({ mount } = await import("@tk-reawakened/editor-ui"));
+});
+
+after(() => GlobalRegistrator.unregister());
+
+interface Gate {
+  delayed: boolean;
+  release: (() => void) | undefined;
+}
+
+interface Setup {
+  readonly model: ArtworkSourceDocument;
+  readonly root: HTMLElement;
+  readonly handle: ViewHandle;
+  readonly gate: Gate;
+  readonly name: HTMLInputElement;
+  readonly apply: HTMLButtonElement;
+  readonly save: HTMLButtonElement;
+}
+
+async function setup(): Promise<Setup> {
+  const host = createMemoryPlatformServices({ files: { [PATH]: new TextEncoder().encode(SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, createDocumentIdentity("memory-project", PATH));
+  ok(opened.ok);
+  const model = opened.document;
+  const gate: Gate = { delayed: true, release: undefined };
+  const view: ArtworkSourceViewDocument = {
+    kind: model.kind, identity: model.identity,
+    getSnapshot: () => model.getSnapshot(), subscribe: (listener) => model.subscribe(listener),
+    apply: async (command: ArtworkSourceCommand) => {
+      if (gate.delayed) {
+        gate.delayed = false;
+        await new Promise<void>((resolve) => { gate.release = resolve; });
+      }
+      return model.apply(command);
+    },
+    save: () => model.save(), resolveConflict: (choice) => model.resolveConflict(choice),
+  };
+  const root = document.createElement("div");
+  document.body.append(root);
+  let handle: ViewHandle | undefined;
+  await act(() => { handle = mount(root, { document: view, services: host }); });
+  if (handle === undefined) throw new Error("mount returned nothing");
+  const layers = root.querySelector<HTMLElement>('section[aria-label="Artwork layers"]');
+  ok(layers !== null);
+  const name = layers.querySelector<HTMLInputElement>("input");
+  ok(name !== null);
+  const apply = [...layers.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply");
+  ok(apply !== undefined);
+  const save = root.querySelector<HTMLButtonElement>('button[data-editor-save="true"]');
+  ok(save !== null);
+  return { model, root, handle, gate, name, apply, save };
+}
+
+async function type(input: HTMLInputElement, value: string): Promise<void> {
+  await act(() => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); });
+}
+
+async function settleUntil(done: () => boolean): Promise<void> {
+  for (let turn = 0; turn < 100 && !done(); turn += 1) {
+    await act(async () => { await Promise.resolve(); });
+  }
+  ok(done(), "the artwork source editor did not settle");
+}
+
+test("a later artwork draft survives an earlier Apply acknowledgment", async () => {
+  const s = await setup();
+  try {
+    await type(s.name, "First");
+    await act(() => s.apply.click());
+    await settleUntil(() => s.gate.release !== undefined);
+    await type(s.name, "Second");
+    equal(s.name.value, "Second");
+    await act(() => s.gate.release!());
+    await settleUntil(() => s.model.getSnapshot().artwork.layers[0]?.name === "First");
+    equal(s.name.value, "Second", "the older acknowledgement must not clear the newer draft");
+    await act(() => s.apply.click());
+    await settleUntil(() => s.model.getSnapshot().artwork.layers[0]?.name === "Second");
+    equal(s.name.value, "Second");
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("an equal-text artwork draft keeps its unapplied state after an earlier acknowledgment", async () => {
+  const s = await setup();
+  try {
+    await type(s.name, "First");
+    await act(() => s.apply.click());
+    await settleUntil(() => s.gate.release !== undefined);
+    await type(s.name, "First");
+    await act(() => s.gate.release!());
+    await settleUntil(() => s.model.getSnapshot().artwork.layers[0]?.name === "First");
+    ok(s.root.textContent?.includes("Unapplied field changes will not be saved."));
+    equal(s.save.disabled, true, "the newer equal-text draft still blocks Save");
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});

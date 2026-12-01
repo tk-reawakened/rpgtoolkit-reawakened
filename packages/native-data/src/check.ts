@@ -13,6 +13,7 @@ import { scenePackReferences } from "./art-references.ts";
 import { readScene, type SceneReadResult } from "./scene.ts";
 import { readTile } from "./tile.ts";
 import { sceneTerrainArtReferences, tilesetTerrainArtReferences } from "./terrain-art-references.ts";
+import { artworkSourceReferences, readArtworkSource, type ArtworkSource } from "./artwork-source.ts";
 
 export type CheckConfig = {
   /** Extensions that mark a native document; absent means the shipped registry. */
@@ -97,6 +98,7 @@ const RESERVED_KEYS: Readonly<Record<string, readonly string[]>> = {
   "asset-pack": ["name", "projection", "grid", "sources", "assets"],
   skin: ["label", "windowImage", "buttonImage"],
   scene: ["name", "projection", "pixelCoordinates", "size", "floors", "tilePalette", "terrainRegions", "tileOverrides", "shading", "lights", "vectors", "triggers", "items", "images", "placedPacks", "atmosphere", "start", "links", "enterProgram", "battle", "savingDisabled", "threads", "constants", "legacy"],
+  "artwork-source": ["canvas", "layers", "regions", "frames", "retired"],
 };
 
 /**
@@ -163,6 +165,7 @@ export function checkDocuments(inputs: readonly DocumentInput[], config: CheckCo
   });
   const reports: CheckReport[] = [];
   const sceneModels = new Map<string, SceneReadResult>();
+  const artworkModels = new Map<string, ArtworkSource>();
   for (const doc of reads) {
     reports.push(...doc.read.stampReports);
     for (const problem of doc.read.pluginProblems) {
@@ -180,6 +183,11 @@ export function checkDocuments(inputs: readonly DocumentInput[], config: CheckCo
           }
         }
       }
+      if (contract === "artwork-source") {
+        const result = readArtworkSource(doc.input.text);
+        if (result.ok) artworkModels.set(doc.path, result.artwork);
+        else for (const problem of result.problems) reports.push({ class:"native-art", path:doc.path, field:problem.path, message:problem.message, line:problem.line });
+      }
     }
     if ("text" in doc.input && lookupExtension(extensionOf(doc.path) ?? "", registry)?.contract === "scene") {
       const result = readScene(doc.input.text);
@@ -193,6 +201,30 @@ export function checkDocuments(inputs: readonly DocumentInput[], config: CheckCo
       }
     }
   }
+
+  // Directory components are resolved one at a time, like project-file lookups.
+  // A full-path exact match does not disambiguate two sibling directories whose
+  // names fold alike.
+  const directorySpellings = new Map<string, Set<string>>();
+  for (const doc of reads) {
+    const parts = doc.path.split("/").filter((part) => part !== "" && part !== ".");
+    for (let index = 0; index < parts.length - 1; index += 1) {
+      const parent = foldId(parts.slice(0, index).join("/"));
+      const key = `${parent}\0${foldId(parts[index]!)}`;
+      const spellings = directorySpellings.get(key) ?? new Set<string>();
+      spellings.add(parts[index]!);
+      directorySpellings.set(key, spellings);
+    }
+  }
+  const ambiguousDirectory = (written: string): string | null => {
+    const parts = written.split("/").filter((part) => part !== "" && part !== ".");
+    for (let index = 0; index < parts.length - 1; index += 1) {
+      const parent = foldId(parts.slice(0, index).join("/"));
+      const spellings = directorySpellings.get(`${parent}\0${foldId(parts[index]!)}`);
+      if (spellings !== undefined && spellings.size > 1) return parts.slice(0, index + 1).join("/");
+    }
+    return null;
+  };
 
   // Scene references name a native document, and sometimes a local ID. Resolve both after all
   // documents are known, so a missing document and an ambiguous case-folded match differ.
@@ -215,6 +247,15 @@ export function checkDocuments(inputs: readonly DocumentInput[], config: CheckCo
       ...packScan.references.map((reference) => ({ kind: "asset" as const, written: reference.path.value, localId: reference.localId })),
     ];
     for (const reference of references) {
+      const directory = ambiguousDirectory(reference.written);
+      if (directory !== null) {
+        reports.push({
+          class: "native-art", path: doc.path, field: reference.kind,
+          message: `ambiguous ${reference.kind} ${reference.written}: directory component ${directory} has names that fold to the same path`,
+          line: null,
+        });
+        continue;
+      }
       const targets = artTargets.get(foldId(documentId(reference.written))) ?? [];
       if (targets.length > 1) {
         reports.push({
@@ -253,6 +294,75 @@ export function checkDocuments(inputs: readonly DocumentInput[], config: CheckCo
             : `cannot resolve ${reference.kind} ${reference.written} and local ID ${reference.localId}`,
           line: null,
         });
+      }
+    }
+  }
+  const artworkEdges = new Map<string, { readonly target: string; readonly path: string; readonly field: string }[]>();
+  for (const [path, artwork] of artworkModels) {
+    for (const reference of artworkSourceReferences(artwork)) {
+      if (reference.kind !== "source") continue;
+      const directory = ambiguousDirectory(reference.path);
+      if (directory !== null) {
+        reports.push({
+          class: "native-art", path, field: reference.field,
+          message: `ambiguous artwork source ${reference.path}: directory component ${directory} has names that fold to the same path`,
+          line: null,
+        });
+        continue;
+      }
+      const targets = artTargets.get(foldId(documentId(reference.path))) ?? [];
+      if (targets.length !== 1) {
+        const detail = targets.length > 1 ? `ambiguous artwork source ${reference.path}` : `cannot resolve artwork source ${reference.path}`;
+        reports.push({ class: "native-art", path, field: reference.field, message: detail, line: null });
+        continue;
+      }
+      const target = targets[0]!;
+      const targetSource = artworkModels.get(target.path);
+      const targetFrame = targetSource?.frames.find((item) => item.id === reference.frame);
+      const hasRegionDefinition = targetSource?.regions.some((item) => item.id === reference.region) === true;
+      const hasFrameRegion = targetFrame?.regions.some((item) => item.region === reference.region) === true;
+      if (lookupExtension(extensionOf(target.path) ?? "", registry)?.contract !== "artwork-source"
+        || targetFrame === undefined || !hasRegionDefinition || !hasFrameRegion) {
+        reports.push({
+          class: "native-art", path, field: reference.field,
+          message: `cannot resolve artwork source ${reference.path}, frame ${reference.frame} and region ${reference.region}`,
+          line: null,
+        });
+      } else {
+        const sourceNode = `${path}#${reference.ownerFrame}`;
+        const targetNode = `${target.path}#${reference.frame}`;
+        const edges = artworkEdges.get(sourceNode) ?? [];
+        edges.push({ target: targetNode, path, field: reference.field });
+        artworkEdges.set(sourceNode, edges);
+      }
+    }
+  }
+
+  // Iterative tri-colour DFS avoids recursion limits on a large but otherwise valid project.
+  const state = new Map<string, 1 | 2>();
+  for (const start of artworkEdges.keys()) {
+    if (state.has(start)) continue;
+    state.set(start, 1);
+    const stack: { node: string; edge: number }[] = [{ node: start, edge: 0 }];
+    while (stack.length > 0) {
+      const top = stack[stack.length - 1]!;
+      const edges = artworkEdges.get(top.node) ?? [];
+      if (top.edge >= edges.length) {
+        state.set(top.node, 2);
+        stack.pop();
+        continue;
+      }
+      const edge = edges[top.edge++]!;
+      const targetState = state.get(edge.target);
+      if (targetState === 1) {
+        reports.push({
+          class: "native-art", path: edge.path, field: edge.field,
+          message: `cyclic artwork source dependency through ${edge.target}`,
+          line: null,
+        });
+      } else if (targetState === undefined) {
+        state.set(edge.target, 1);
+        stack.push({ node: edge.target, edge: 0 });
       }
     }
   }

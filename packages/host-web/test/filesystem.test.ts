@@ -1,8 +1,8 @@
-import { deepEqual, equal, ok } from "node:assert/strict";
+import { deepEqual, equal, ok, rejects } from "node:assert/strict";
 import { test } from "node:test";
-import { createWebFileSystem } from "../src/filesystem.ts";
+import { createWebFileSystem, readBoundedWebProjectFile } from "../src/filesystem.ts";
 
-type FakeFile = { bytes: Uint8Array; denyWrite?: boolean };
+type FakeFile = { bytes: Uint8Array; denyWrite?: boolean; reportedSize?: number };
 type FakeNode = FakeDirectory | FakeFile;
 
 class FakeDirectory {
@@ -32,9 +32,12 @@ class FakeDirectory {
     this.children.set(name, file);
     return {
       getFile: async () => ({
-        size: file.bytes.length,
+        size: file.reportedSize ?? file.bytes.length,
         lastModified: 1,
         arrayBuffer: async () => file.bytes.slice().buffer,
+        stream: () => new ReadableStream<Uint8Array>({
+          start(controller) { controller.enqueue(file.bytes.slice()); controller.close(); },
+        }),
         slice: (start = 0, end = file.bytes.length) => ({ arrayBuffer: async () => file.bytes.slice(start, end).buffer }) as Blob,
       } as File),
       createWritable: async () => {
@@ -80,6 +83,15 @@ test("web filesystem obeys project-relative path, file operation and unsupported
   const watched = await fs.watch("", () => undefined);
   ok(!watched.ok && watched.error.code === "unavailable");
 });
+test("web project bounded reads refuse oversized files and stream accepted contents", async () => {
+  const { root } = fixture();
+  const bytes = await readBoundedWebProjectFile(root as unknown as FileSystemDirectoryHandle, "game.gam", 3);
+  deepEqual([...bytes], [1, 2, 3]);
+  const file = root.children.get("game.gam");
+  if (!file || file instanceof FakeDirectory) throw new Error("fixture file missing");
+  file.reportedSize = 2;
+  await rejects(readBoundedWebProjectFile(root as unknown as FileSystemDirectoryHandle, "game.gam", 2), /bounded read limit/);
+});
 test("web filesystem reads a bounded file prefix", async () => {
   const { fs } = fixture();
   const prefix = await fs.readPrefix?.("game.gam", 2);
@@ -88,6 +100,7 @@ test("web filesystem reads a bounded file prefix", async () => {
   const invalid = await fs.readPrefix?.("../game.gam", 2);
   ok(invalid !== undefined && !invalid.ok && invalid.error.code === "invalid-path");
 });
+
 
 test("web filesystem distinguishes a final directory from a non-directory parent during file access", async () => {
   const { root, fs } = fixture();

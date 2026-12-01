@@ -122,3 +122,10 @@ export {
   type SkinProblem,
   type SkinReadResult,
 } from "./skin.ts";
+export {
+  ARTWORK_SOURCE_CONTRACT, ARTWORK_SOURCE_VERSION,
+  readArtworkSource, writeArtworkSource, setArtworkSourceProperty, artworkSourceReferences,
+  type ArtworkPath, type ArtworkProblem, type ArtworkSource, type ArtworkSourceReadResult, type ArtworkSourceWriteResult,
+  type ArtworkLayer, type ArtworkRegion, type ArtworkFrame, type ArtworkCel, type ArtworkRegionRect,
+  type ArtworkSample, type ArtworkRecipe, type ArtworkPatch,
+} from "./artwork-source.ts";

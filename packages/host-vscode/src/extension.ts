@@ -5,7 +5,9 @@ import { vscodeCapabilities } from "./capabilities.ts";
 import { createNativeClipTextEditorProvider } from "./native-clip-text-editor.ts";
 import { createNativeTerrainTextEditorProvider } from "./native-terrain-text-editor.ts";
 import { createNativeGeometryTextEditorProvider } from "./native-geometry-text-editor.ts";
-import { createGameEditorProvider, DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, owningProjectLayout, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
+import { createNativeArtworkSourceTextEditorProvider } from "./native-artwork-source-text-editor.ts";
+import { createGameEditorProvider, DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE, owningProjectLayout, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
+import { assertArtworkPathHasNoLinks, createArtworkSourceRevisionCheckpoint } from "./native-artwork-source-checkpoint.ts";
 import { createVscodeDialogs } from "./dialogs.ts";
 import { createVscodeFileSystem } from "./filesystem.ts";
 import { createVscodeServices } from "./services.ts";
@@ -151,6 +153,7 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       try { target = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
       catch { return { ok: false, message: "The saved version is not valid UTF-8 and cannot be restored into a native text editor." }; }
       let editor = vscode.window.visibleTextEditors.find((candidate) => candidate.document === document);
+      const reopenArtworkSourceView = editor === undefined && kindForPath(uri.path)?.id === "artwork-source";
       if (editor === undefined) {
         try { editor = await vscode.window.showTextDocument(document, { preserveFocus: true, preview: false }); }
         catch { return { ok: false, message: "The native text editor could not be shown for a safe restore." }; }
@@ -171,7 +174,10 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       const key = uri.toString();
       nativeRestoreGroups.set(key, groupId);
       try {
-        return await document.save()
+        const saved = await document.save();
+        // A native text editor is temporary for this safe edit; return the artwork document to its authored visual view.
+        if (reopenArtworkSourceView) await vscode.commands.executeCommand("vscode.openWith", uri, NATIVE_ARTWORK_SOURCE_VIEW_TYPE);
+        return saved
           ? { ok: true }
           : { ok: false, message: "VS Code did not save the restored native text document." };
       } finally { nativeRestoreGroups.delete(key); }
@@ -241,35 +247,92 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     if (!outcome.ok) await vscode.window.showInformationMessage(outcome.message);
     else if (outcome.message !== null) await vscode.window.showInformationMessage(outcome.message);
   }));
-  context.subscriptions.push(vscode.workspace.onWillSaveTextDocument((event) => {
-    const document = event.document;
-    if (!document.isDirty) return;
+  // Pre-save recovery capture for a project document, shared by VS Code's save participant and the artwork editor's
+  // own Save button. Returns null when the document is not a dirty project document, so nothing needs capturing.
+  const nativeSaveCapture = (document: vscode.TextDocument, reason: "auto" | "manual"): { readonly path: string; readonly run: Promise<void> } | null => {
+    if (!document.isDirty) return null;
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
-    if (folder === undefined) return;
+    if (folder === undefined) return null;
     const root = folder.uri.path.replace(/\/$/, "");
-    if (!document.uri.path.startsWith(`${root}/`)) return;
+    if (!document.uri.path.startsWith(`${root}/`)) return null;
     const path = document.uri.path.slice(root.length + 1);
-    if (kindForPath(path) === null) return;
+    if (kindForPath(path) === null) return null;
     const key = document.uri.toString();
     const groupId = nativeRestoreGroups.get(key) ?? null;
-    const reason = event.reason === vscode.TextDocumentSaveReason.Manual ? "manual" : "auto";
-    const prepare = (async () => {
+    const run = (async () => {
+      const { fs, workspace } = core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() });
+      const statProject = async (targetPath: string): Promise<"file" | "directory" | "link" | null> => {
+        const result = await fs.statProject(folder.uri.toString(), targetPath);
+        if (result.ok) return result.value.kind;
+        if (result.error.code === "not-found") return null;
+        throw new Error(result.error.message);
+      };
+      if (kindForPath(path)?.id === "artwork-source") await assertArtworkPathHasNoLinks(path, statProject);
       if (groupId === null) {
-        const { fs, workspace } = core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() });
         const previous = await fs.readProject(folder.uri.toString(), path);
-        if (previous.ok) await workspace.history.keep(path, previous.value, "checkpoint");
-        else if (previous.error.code !== "not-found") throw new Error(previous.error.message);
+        if (previous.ok) {
+          await workspace.history.keep(path, previous.value, "checkpoint");
+          if (kindForPath(path)?.id === "artwork-source") {
+            await createArtworkSourceRevisionCheckpoint(path, previous.value, `Previous saved artwork source revision: ${path} (${new Date().toISOString()})`, {
+              statProject,
+              readProject: async (targetPath) => {
+                const target = await fs.readProject(folder.uri.toString(), targetPath);
+                if (target.ok) return target.value;
+                if (target.error.code === "not-found") return null;
+                throw new Error(target.error.message);
+              },
+              createNamedCheckpoint: async (name, targets) => {
+                const checkpoint = await workspace.checkpoints.createNamedCheckpoint(name, targets);
+                if (!checkpoint.ok) throw new Error(checkpoint.error.message);
+              },
+            });
+          }
+        } else if (previous.error.code !== "not-found") throw new Error(previous.error.message);
       }
       nativeSavePrepared.add(key);
       nativeSaveFailures.delete(key);
       nativeSaveReasons.set(key, reason);
-    })().catch((error: unknown) => {
-      const message = `Could not keep the previous version of ${path} in recovery history before saving: ${error instanceof Error ? error.message : String(error)}. VS Code may still save this document.`;
+    })();
+    return { path, run };
+  };
+  const errorText = (error: unknown): string => error instanceof Error ? error.message : String(error);
+  // VS Code cannot veto a native save from a save participant: a rejected waitUntil is logged and the save still runs,
+  // and a participant that fails more than three times is ignored for the rest of the session (ADR 0022, #2896).
+  // So the participant never rejects and never claims the save was cancelled.
+  context.subscriptions.push(vscode.workspace.onWillSaveTextDocument((event) => {
+    const document = event.document;
+    const key = document.uri.toString();
+    // The artwork editor's Save button already captured this save before asking VS Code to write it.
+    if (nativeSavePrepared.has(key)) return;
+    const capture = nativeSaveCapture(document, event.reason === vscode.TextDocumentSaveReason.Manual ? "manual" : "auto");
+    if (capture === null) return;
+    event.waitUntil(capture.run.catch((error: unknown) => {
+      const message = `Could not keep the previous version of ${capture.path} in recovery history before saving: ${errorText(error)}. VS Code may still save this document.`;
       nativeSaveFailures.set(key, message);
       void vscode.window.showErrorMessage(message);
-    });
-    event.waitUntil(prepare);
+    }));
   }));
+  // The artwork editor's Save button owns its save request, so it can refuse to save when the required checkpoint fails.
+  const artworkSaveGate = {
+    prepare: async (document: vscode.TextDocument): Promise<string | null> => {
+      const capture = nativeSaveCapture(document, "manual");
+      if (capture === null) return null;
+      try {
+        await capture.run;
+        return null;
+      } catch (error) {
+        const message = `Could not keep the previous version of ${capture.path} in recovery history before saving: ${errorText(error)}. The save was cancelled; resolve the recovery problem and try again.`;
+        void vscode.window.showErrorMessage(message);
+        return message;
+      }
+    },
+    // A prepared save that VS Code did not perform must not let a later save skip its own capture.
+    abandon: (document: vscode.TextDocument): void => {
+      const key = document.uri.toString();
+      nativeSavePrepared.delete(key);
+      nativeSaveReasons.delete(key);
+    },
+  };
   context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(async (document) => {
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
     if (folder === undefined) return;
@@ -419,6 +482,11 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
   context.subscriptions.push(vscode.window.registerCustomEditorProvider(
     "tkr.nativeClip",
     createNativeClipTextEditorProvider(context, html, vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop)),
+    { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true },
+  ));
+  context.subscriptions.push(vscode.window.registerCustomEditorProvider(
+    NATIVE_ARTWORK_SOURCE_VIEW_TYPE,
+    createNativeArtworkSourceTextEditorProvider(context, html, vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop), artworkSaveGate),
     { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true },
   ));
   context.subscriptions.push(vscode.window.registerCustomEditorProvider(

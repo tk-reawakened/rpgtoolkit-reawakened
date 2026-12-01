@@ -17,6 +17,7 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
   const writeEvents = [];
   const writeOperationEvents = [];
   const failedWriteEvents = [];
+  const writeFailureDetails = [];
   let failedWritePrefix;
   let pausedRead;
   let pausedWrite;
@@ -57,8 +58,10 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
       response.writeHead(403).end();
       return;
     }
+    let writePath;
     try {
       const input = JSON.parse(await readRequestBody(request, maxBodyBytes));
+      if (input.op === "writeFile") writePath = input.path;
       let result;
       let readResultGate;
       if (input.op === "trace") {
@@ -98,9 +101,6 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
           writeOperationEvents.push({ kind: "write-request", path: input.path });
           if (typeof input.path === "string" && failedWritePrefix !== undefined
             && (input.path === failedWritePrefix || input.path.startsWith(`${failedWritePrefix}/`))) {
-            const failure = { kind: "write-failed", path: input.path };
-            failedWriteEvents.push(failure);
-            writeOperationEvents.push(failure);
             throw Object.assign(new Error("Injected recovery-history write failure"), { code: "EACCES" });
           }
         }
@@ -121,6 +121,12 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
       response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ result }));
       readResultGate?.finish();
     } catch (error) {
+      if (typeof writePath === "string") {
+        const failure = { kind: "write-failed", path: writePath };
+        failedWriteEvents.push(failure);
+        writeOperationEvents.push(failure);
+        writeFailureDetails.push({ ...failure, code: error?.code ?? null, message: error instanceof Error ? error.message : String(error) });
+      }
       if (response.headersSent) {
         response.destroy(error);
         return;
@@ -140,6 +146,7 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
     writeEvents: () => writeEvents.slice(),
     writeOperationEvents: () => writeOperationEvents.slice(),
     failedWriteEvents: () => failedWriteEvents.slice(),
+    writeFailureDetails: () => writeFailureDetails.slice(),
     /** Run a proof's own read of the real files between writes, never during one. */
     observe: (operation) => exclusive(operation),
     failWritesUnder: (pathPrefix) => {
