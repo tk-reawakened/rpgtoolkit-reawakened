@@ -1,4 +1,4 @@
-import { TILESET_ART_COMMANDS, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, tilesetArtScroll, tilesetArtTransform, type ApplyResult, type ConflictChoice, type TilesetArtCommand, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform } from "@tk-reawakened/editor-model";
+import { TILESET_ART_COMMANDS, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ConflictChoice, type TilesetArtCommand, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform } from "@tk-reawakened/editor-model";
 import { DOS_PALETTE, isoSourceOffset } from "@tk-reawakened/core";
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -137,10 +137,12 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
   const [showGrid, setShowGrid] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [savePending, setSavePending] = useState(false);
+  const [applyPending, setApplyPending] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [conflictDismissed, setConflictDismissed] = useState(false);
   const gesture = useRef<Gesture | null>(null);
+  const applyPendingRef = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const oneToOne = useRef<HTMLCanvasElement>(null);
   const isoPreview = useRef<HTMLCanvasElement>(null);
@@ -163,7 +165,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
   const selectedTile = hasTiles ? Math.min(tile, tiles.length - 1) : -1;
   const active = selectedTile < 0 ? undefined : tiles[selectedTile];
   const readOnly = snapshot.readOnly !== null;
-  const canPaint = hasTiles && !readOnly && snapshot.conflict === null && canvasIssue === null;
+  const canPaint = hasTiles && !readOnly && snapshot.conflict === null && canvasIssue === null && !applyPending;
 
   const cancelGesture = (clearAnchor = true): void => {
     const current = gesture.current;
@@ -190,7 +192,8 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
       return current.x === x && current.y === y ? current : { x, y };
     });
     setRefusal(null);
-  }, [doc, tiles, snapshot.conflict, snapshot.readOnly]);
+    setScrollAmount((current) => Math.max(1, Math.min(current, active?.width ?? 1)));
+  }, [doc, tiles, selectedTile, snapshot.conflict, snapshot.readOnly]);
 
   useEffect(() => {
     const onWindowBlur = (): void => cancelGesture(false);
@@ -358,20 +361,11 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
     setCanvasIssue(null);
   }, [active, color, cursor, previewVersion, selectedTile, shapeAnchor, showGrid, snapshot.conflict, snapshot.readOnly, tiles, tool, transparentBrush]);
 
-  const submit = (changes: readonly Pixel[], baseline: TilesetArtSnapshot["tiles"][number] | undefined = active): void => {
-    if (changes.length === 0 || selectedTile < 0 || !canPaint || baseline === undefined) return;
-    const effective = changes.filter(({ x, y, rgba }) => {
-      const offset = (y * baseline.width + x) * 4;
-      return baseline.pixels[offset + 3] !== rgba[3]
-        || (rgba[3] !== 0 && (baseline.pixels[offset] !== rgba[0] || baseline.pixels[offset + 1] !== rgba[1] || baseline.pixels[offset + 2] !== rgba[2]));
-    });
-    if (effective.length === 0) return;
-    const command: TilesetArtCommand = {
-      type: "paint-tileset-pixels",
-      tile: selectedTile,
-      changes: effective,
-    };
-    const finish = (result: ApplyResult): void => {
+  const applyCommand = (command: TilesetArtCommand): void => {
+    if (!canPaint || applyPendingRef.current) return;
+    applyPendingRef.current = true;
+    setApplyPending(true);
+    void Promise.resolve().then(() => doc.apply(command)).then((result) => {
       if (!result.ok) {
         setRefusal(result.rejection.message);
         return;
@@ -380,18 +374,35 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
       setEditNotice(null);
       try {
         const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
-        onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? "Paint tileset pixels" });
+        onEdited({
+          document: doc.identity.key,
+          editId: result.editId,
+          label: edit?.label ?? (command.type === "paint-tileset-pixels" ? "Paint tileset pixels" : "Transform tileset pixels"),
+        });
       } catch (error) {
         setEditNotice(`The document accepted this edit, but the host could not be notified: ${error instanceof Error ? error.message : String(error)}`);
       }
-    };
-    try {
-      void Promise.resolve(doc.apply(command)).then(finish).catch((error: unknown) => {
-        setRefusal(error instanceof Error ? error.message : String(error));
-      });
-    } catch (error) {
+    }).catch((error: unknown) => {
       setRefusal(error instanceof Error ? error.message : String(error));
-    }
+    }).finally(() => {
+      applyPendingRef.current = false;
+      setApplyPending(false);
+    });
+  };
+
+  const submit = (changes: readonly Pixel[], baseline: TilesetArtSnapshot["tiles"][number] | undefined = active): void => {
+    if (changes.length === 0 || selectedTile < 0 || !canPaint || baseline === undefined) return;
+    const effective = changes.filter(({ x, y, rgba }) => {
+      const offset = (y * baseline.width + x) * 4;
+      return baseline.pixels[offset + 3] !== rgba[3]
+        || (rgba[3] !== 0 && (baseline.pixels[offset] !== rgba[0] || baseline.pixels[offset + 1] !== rgba[1] || baseline.pixels[offset + 2] !== rgba[2]));
+    });
+    if (effective.length === 0) return;
+    applyCommand({
+      type: "paint-tileset-pixels",
+      tile: selectedTile,
+      changes: effective,
+    });
   };
   const conflict = snapshot.conflict;
   const saveDisabled = readOnly || savePending || snapshot.saving || conflict !== null || !snapshot.dirty;
@@ -477,8 +488,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
   const transform = (operation: TilesetArtTransform): void => {
     cancelGesture();
     setShapeAnchor(null);
-    const currentTile = doc.getSnapshot().tiles[selectedTile];
-    if (currentTile !== undefined) submit(tilesetArtTransform(currentTile, operation), currentTile);
+    applyCommand({ type: "transform-tileset-pixels", tile: selectedTile, operation: { type: "transform", transform: operation } });
   };
   const scroll = (direction: TilesetArtScrollDirection): void => {
     cancelGesture();
@@ -486,7 +496,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
     const currentTile = doc.getSnapshot().tiles[selectedTile];
     if (currentTile === undefined) return;
     const amount = Math.max(1, Math.min(currentTile.width, Math.round(scrollAmount)));
-    submit(tilesetArtScroll(currentTile, direction, amount), currentTile);
+    applyCommand({ type: "transform-tileset-pixels", tile: selectedTile, operation: { type: "scroll", direction, amount } });
   };
   const commands = useEditorCommands(TILESET_ART_COMMANDS, {
     selected: tool,
@@ -608,7 +618,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
           <CommandButton command="tilesetArt.skewRightBroken" />
           <CommandButton command="tilesetArt.skewLeftBroken" />
           <label for={`${ids}-scroll-amount`}>Wrap-scroll pixels</label>
-          <input id={`${ids}-scroll-amount`} aria-label="Wrap-scroll pixels" type="number" min="1" max={String(active?.width ?? 1)} step="1" value={String(scrollAmount)} disabled={!canPaint} onInput={(event) => {
+          <input id={`${ids}-scroll-amount`} aria-label="Wrap-scroll pixels" type="number" min="1" max={String(active?.width ?? 1)} step="1" value={String(Math.max(1, Math.min(active?.width ?? 1, scrollAmount)))} disabled={!canPaint} onInput={(event) => {
             const value = event.currentTarget.valueAsNumber;
             if (Number.isFinite(value)) setScrollAmount(Math.max(1, Math.min(active?.width ?? 1, Math.round(value))));
           }} />

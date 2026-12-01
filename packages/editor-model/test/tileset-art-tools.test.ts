@@ -47,31 +47,32 @@ test("T-36 replace is global to this tile and transparency compares as one color
   deepEqual(tilesetArtSample(source, 1, 0), [0, 0, 0, 0]);
   equal(tilesetArtReplace(source, 1, 0, clear).length, 0);
 });
-test("T-36 pixel transforms preserve tile bounds and implement diagonal cuts, skew and wrap-scroll", () => {
-  const red = rgba(250, 0, 0);
-  const green = rgba(0, 250, 0);
-  const blue = rgba(0, 0, 250);
-  const yellow = rgba(250, 250, 0);
+test("T-36 pixel transforms preserve bounds, direction, multi-pixel scroll, and wrap periods", () => {
+  const colors = Array.from({ length: 9 }, (_, index) => rgba(index + 1, 0, 0));
+  const source = tile(3, 3, colors.flat());
   const clear = rgba(0, 0, 0, 0);
-  const source = tile(2, 2, [red, green, blue, yellow].flat());
-  deepEqual(applyChanges(source, tilesetArtTransform(source, "rotate-90-clockwise")), [blue, red, yellow, green].flat());
-  deepEqual(applyChanges(source, tilesetArtTransform(source, "rotate-180")), [yellow, blue, green, red].flat());
-  deepEqual(applyChanges(source, tilesetArtTransform(source, "rotate-90-counterclockwise")), [green, yellow, red, blue].flat());
-  deepEqual(applyChanges(source, tilesetArtTransform(source, "mirror-horizontal")), [green, red, yellow, blue].flat());
-  deepEqual(applyChanges(source, tilesetArtTransform(source, "flip-vertical")), [blue, yellow, red, green].flat());
-  deepEqual(applyChanges(source, tilesetArtTransform(source, "cut-upper-left")), [clear, green, blue, yellow].flat());
-  deepEqual(applyChanges(source, tilesetArtTransform(source, "cut-upper-right")), [red, clear, blue, yellow].flat());
-  deepEqual(applyChanges(source, tilesetArtTransform(source, "cut-lower-left")), [red, green, clear, yellow].flat());
-  deepEqual(applyChanges(source, tilesetArtTransform(source, "cut-lower-right")), [red, green, blue, clear].flat());
-  deepEqual(applyChanges(source, tilesetArtTransform(source, "skew-right-wrap")), [red, green, yellow, blue].flat());
-  deepEqual(applyChanges(source, tilesetArtTransform(source, "skew-left-wrap")), [red, green, yellow, blue].flat());
-  deepEqual(applyChanges(source, tilesetArtTransform(source, "skew-right-broken")), [red, green, clear, blue].flat());
-  deepEqual(applyChanges(source, tilesetArtTransform(source, "skew-left-broken")), [red, green, yellow, clear].flat());
-  deepEqual(applyChanges(source, tilesetArtScroll(source, "east", 1)), [green, red, yellow, blue].flat());
-  deepEqual(applyChanges(source, tilesetArtScroll(source, "west", 1)), [green, red, yellow, blue].flat());
-  deepEqual(applyChanges(source, tilesetArtScroll(source, "north", 1)), [blue, yellow, red, green].flat());
-  deepEqual(applyChanges(source, tilesetArtScroll(source, "south", 1)), [blue, yellow, red, green].flat());
-  equal(tilesetArtTransform(tile(2, 1, [red, green].flat()), "rotate-180").length, 0);
+  const expected = (...indices: readonly (number | null)[]) => indices.flatMap((index) => index === null ? clear : colors[index]!);
+  const run = (operation: Parameters<typeof tilesetArtTransform>[1]) => applyChanges(source, tilesetArtTransform(source, operation));
+  deepEqual(run("rotate-90-clockwise"), expected(6, 3, 0, 7, 4, 1, 8, 5, 2));
+  deepEqual(run("rotate-180"), expected(8, 7, 6, 5, 4, 3, 2, 1, 0));
+  deepEqual(run("rotate-90-counterclockwise"), expected(2, 5, 8, 1, 4, 7, 0, 3, 6));
+  deepEqual(run("mirror-horizontal"), expected(2, 1, 0, 5, 4, 3, 8, 7, 6));
+  deepEqual(run("flip-vertical"), expected(6, 7, 8, 3, 4, 5, 0, 1, 2));
+  deepEqual(run("cut-upper-left"), expected(null, null, 2, null, 4, 5, 6, 7, 8));
+  deepEqual(run("cut-upper-right"), expected(0, null, null, 3, 4, null, 6, 7, 8));
+  deepEqual(run("cut-lower-left"), expected(0, 1, 2, null, 4, 5, null, null, 8));
+  deepEqual(run("cut-lower-right"), expected(0, 1, 2, 3, 4, null, 6, null, null));
+  deepEqual(run("skew-right-wrap"), expected(0, 1, 2, 5, 3, 4, 7, 8, 6));
+  deepEqual(run("skew-left-wrap"), expected(0, 1, 2, 4, 5, 3, 8, 6, 7));
+  deepEqual(run("skew-right-broken"), expected(0, 1, 2, null, 3, 4, null, null, 6));
+  deepEqual(run("skew-left-broken"), expected(0, 1, 2, 4, 5, null, 8, null, null));
+  deepEqual(applyChanges(source, tilesetArtScroll(source, "north", 2)), expected(6, 7, 8, 0, 1, 2, 3, 4, 5));
+  deepEqual(applyChanges(source, tilesetArtScroll(source, "south", 2)), expected(3, 4, 5, 6, 7, 8, 0, 1, 2));
+  deepEqual(applyChanges(source, tilesetArtScroll(source, "east", 2)), expected(1, 2, 0, 4, 5, 3, 7, 8, 6));
+  deepEqual(applyChanges(source, tilesetArtScroll(source, "west", 2)), expected(2, 0, 1, 5, 3, 4, 8, 6, 7));
+  equal(tilesetArtScroll(source, "east", 3).length, 0, "a full wrap period is a no-op");
+  equal(tilesetArtScroll(source, "north", 0).length, 0, "zero-pixel scroll is invalid");
+  equal(tilesetArtTransform(tile(2, 1, [rgba(1, 0, 0), rgba(2, 0, 0)].flat()), "rotate-180").length, 0);
 });
 
 test("T-36 transform and scroll actions are stable shared commands", () => {

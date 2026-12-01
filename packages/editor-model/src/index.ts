@@ -29,6 +29,7 @@ export {
   openTilesetArtDocument,
   tilesetArtCodec,
   type PaintTilesetPixelsCommand,
+  type TransformTilesetPixelsCommand,
   type TilesetArtCommand,
   type TilesetArtDocument,
   type TilesetArtFields,
@@ -49,6 +50,7 @@ export {
   type TilesetArtScrollDirection,
   type TilesetArtTool,
   type TilesetArtTransform,
+  type TilesetArtTransformOperation,
 } from "./tileset-art-tools.ts";
 export {
   DEFAULT_NEW_PROJECT,

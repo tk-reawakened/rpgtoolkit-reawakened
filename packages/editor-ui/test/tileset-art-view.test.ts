@@ -1,5 +1,6 @@
 import { connectEditorCommands } from "../dist/editor-commands.js";
 import { createCommandRegistry } from "@tk-reawakened/editor-model";
+import { tilesetDetail, writeTileset } from "@tk-reawakened/core";
 // Component fault-injection regression for #2578, not actual-host admission evidence. The real shared model and TST codec
 // own edits and conflict resolution; only the view's save I/O port is decorated to reject.
 import { after, before, test } from "node:test";
@@ -169,4 +170,44 @@ test("the drawing and transform actions are shared with the workbench", async ()
       ok(ids.includes(id), `${id} is registered in the shared workbench`);
     }
   } finally { disconnect(); await act(() => handle?.dispose()); el.remove(); }
+
+});
+test("wrap-scroll amount clamps to the reloaded tile dimensions", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  await act(() => { handle = mount(el, { document: doc, services: host }); });
+  try {
+    const amount = el.querySelector<HTMLInputElement>('input[aria-label="Wrap-scroll pixels"]');
+    ok(amount);
+    await act(() => {
+      amount.value = "17";
+      amount.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    equal(amount.value, "17");
+
+    const detail = tilesetDetail(2);
+    ok(detail);
+    const encoded = writeTileset({
+      version: 20,
+      detail,
+      tiles: [{ pixels: new Uint8Array(detail.size * detail.size * detail.bytesPerPixel) }],
+      residue: new Uint8Array(),
+    });
+    ok(encoded.ok);
+    ok((await host.fs.writeProject(identity.projectId, PATH, encoded.value)).ok);
+    await act(async () => { equal(await doc.checkExternal(), "reloaded"); });
+
+    equal(doc.getSnapshot().tiles[0]?.width, 16);
+    equal(amount.max, "16");
+    equal(amount.value, "16");
+  } finally {
+    await act(() => handle?.dispose());
+    el.remove();
+  }
 });

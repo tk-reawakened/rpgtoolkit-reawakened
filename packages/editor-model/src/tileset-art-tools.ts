@@ -103,7 +103,42 @@ export type TilesetArtTransform =
   | "skew-right-wrap" | "skew-left-wrap" | "skew-right-broken" | "skew-left-broken";
 export type TilesetArtScrollDirection = "north" | "south" | "east" | "west";
 
+export type TilesetArtTransformOperation =
+  | { readonly type: "transform"; readonly transform: TilesetArtTransform }
+  | { readonly type: "scroll"; readonly direction: TilesetArtScrollDirection; readonly amount: number };
 type SourcePixel = (x: number, y: number) => number | null;
+
+/** Return the source pixel's row-major index, or null when this operation clears the destination. */
+export function tilesetArtSourcePixelIndex(size: number, x: number, y: number, operation: TilesetArtTransformOperation): number | null {
+  if (!Number.isInteger(size) || size <= 0 || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= size || y >= size) return null;
+  if (operation.type === "transform") {
+    switch (operation.transform) {
+      case "rotate-90-clockwise": return (size - 1 - x) * size + y;
+      case "rotate-180": return (size - 1 - y) * size + size - 1 - x;
+      case "rotate-90-counterclockwise": return x * size + size - 1 - y;
+      case "mirror-horizontal": return y * size + size - 1 - x;
+      case "flip-vertical": return (size - 1 - y) * size + x;
+      case "cut-upper-left": return x + y < size - 1 ? null : y * size + x;
+      case "cut-upper-right": return x > y ? null : y * size + x;
+      case "cut-lower-left": return x < y ? null : y * size + x;
+      case "cut-lower-right": return x + y > size - 1 ? null : y * size + x;
+      case "skew-right-wrap": return y * size + ((x - y) % size + size) % size;
+      case "skew-left-wrap": return y * size + ((x + y) % size + size) % size;
+      case "skew-right-broken": return x - y < 0 ? null : y * size + x - y;
+      case "skew-left-broken": return x + y >= size ? null : y * size + x + y;
+      default: return null;
+    }
+  }
+  if (!Number.isInteger(operation.amount) || operation.amount <= 0) return null;
+  const offset = operation.amount % size;
+  switch (operation.direction) {
+    case "north": return ((y + offset) % size) * size + x;
+    case "south": return ((y - offset + size) % size) * size + x;
+    case "east": return y * size + (x - offset + size) % size;
+    case "west": return y * size + (x + offset) % size;
+    default: return null;
+  }
+}
 
 function remapTile(tile: TilesetArtTile, sourceAt: SourcePixel): TilesetPixelChange[] {
   const { width, height } = tile;
@@ -127,37 +162,15 @@ function remapTile(tile: TilesetArtTile, sourceAt: SourcePixel): TilesetPixelCha
   return changes;
 }
 
-/** Transform one square TST tile into a single paint operation; no file-format or document command is added. */
+/** Transform one square TST tile into pixel changes for previews and expected-result checks. */
 export function tilesetArtTransform(tile: TilesetArtTile, transform: TilesetArtTransform): TilesetPixelChange[] {
   const { width } = tile;
   if (!Number.isInteger(width) || width <= 0 || width !== tile.height || tile.pixels.length !== width * width * 4) return [];
-  switch (transform) {
-    case "rotate-90-clockwise": return remapTile(tile, (x, y) => (width - 1 - x) * width + y);
-    case "rotate-180": return remapTile(tile, (x, y) => (width - 1 - y) * width + width - 1 - x);
-    case "rotate-90-counterclockwise": return remapTile(tile, (x, y) => x * width + width - 1 - y);
-    case "mirror-horizontal": return remapTile(tile, (x, y) => y * width + width - 1 - x);
-    case "flip-vertical": return remapTile(tile, (x, y) => (width - 1 - y) * width + x);
-    case "cut-upper-left": return remapTile(tile, (x, y) => x + y < width - 1 ? null : y * width + x);
-    case "cut-upper-right": return remapTile(tile, (x, y) => x > y ? null : y * width + x);
-    case "cut-lower-left": return remapTile(tile, (x, y) => x < y ? null : y * width + x);
-    case "cut-lower-right": return remapTile(tile, (x, y) => x + y > width - 1 ? null : y * width + x);
-    case "skew-right-wrap": return remapTile(tile, (x, y) => y * width + ((x - y) % width + width) % width);
-    case "skew-left-wrap": return remapTile(tile, (x, y) => y * width + ((x + y) % width + width) % width);
-    case "skew-right-broken": return remapTile(tile, (x, y) => x - y < 0 ? null : y * width + x - y);
-    case "skew-left-broken": return remapTile(tile, (x, y) => x + y >= width ? null : y * width + x + y);
-    default: return [];
-  }
+  return remapTile(tile, (x, y) => tilesetArtSourcePixelIndex(width, x, y, { type: "transform", transform }));
 }
 
 /** Wrap-scroll a square TST tile by a positive number of pixels. */
 export function tilesetArtScroll(tile: TilesetArtTile, direction: TilesetArtScrollDirection, amount: number): TilesetPixelChange[] {
   if (!Number.isInteger(amount) || amount <= 0 || tile.width !== tile.height || tile.width <= 0) return [];
-  const offset = amount % tile.width;
-  switch (direction) {
-    case "north": return remapTile(tile, (x, y) => ((y + offset) % tile.width) * tile.width + x);
-    case "south": return remapTile(tile, (x, y) => ((y - offset + tile.width) % tile.width) * tile.width + x);
-    case "east": return remapTile(tile, (x, y) => y * tile.width + (x - offset + tile.width) % tile.width);
-    case "west": return remapTile(tile, (x, y) => y * tile.width + (x + offset) % tile.width);
-    default: return [];
-  }
+  return remapTile(tile, (x, y) => tilesetArtSourcePixelIndex(tile.width, x, y, { type: "scroll", direction, amount }));
 }

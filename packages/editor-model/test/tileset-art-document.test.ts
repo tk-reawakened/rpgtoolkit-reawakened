@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { DOS_PALETTE, readTileset, tilesetDetail, writeTileset } from "@tk-reawakened/core";
 import { createDocumentIdentity } from "../src/identity.ts";
-import { createTilesetArtDocument, tilesetArtCodec, type PaintTilesetPixelsCommand } from "../src/tileset-art-document.ts";
+import { createTilesetArtDocument, tilesetArtCodec, type PaintTilesetPixelsCommand, type TransformTilesetPixelsCommand } from "../src/tileset-art-document.ts";
 
 const PATH = "Tiles/art.tst";
 const identity = createDocumentIdentity("memory-project", PATH);
@@ -25,6 +25,10 @@ function open(bytes: Uint8Array) {
 
 function paint(changes: PaintTilesetPixelsCommand["changes"], tile = 0): PaintTilesetPixelsCommand {
   return { type: "paint-tileset-pixels", tile, changes };
+}
+
+function transform(operation: TransformTilesetPixelsCommand["operation"], tile = 0): TransformTilesetPixelsCommand {
+  return { type: "transform-tileset-pixels", tile, operation };
 }
 
 test("TST pixel fields are row-major and one gesture saves through the original encoding", () => {
@@ -122,6 +126,51 @@ test("a visual no-op on duplicate indexed colors preserves the existing palette 
   ok(!result.ok);
   deepEqual(doc.serialize(), original);
   equal(doc.getSnapshot().edits.length, 0);
+});
+
+test("registered raw-byte transforms preserve duplicate indexed colors and exact undo bytes", () => {
+  const detail = tilesetDetail(3);
+  ok(detail);
+  let duplicate = -1;
+  for (let a = 0; a < 255 && duplicate < 0; a += 1) {
+    for (let b = a + 1; b < 255; b += 1) {
+      const atA = a * 3;
+      const atB = b * 3;
+      if (DOS_PALETTE[atA] === DOS_PALETTE[atB] && DOS_PALETTE[atA + 1] === DOS_PALETTE[atB + 1] && DOS_PALETTE[atA + 2] === DOS_PALETTE[atB + 2]) {
+        duplicate = b;
+        break;
+      }
+    }
+  }
+  ok(duplicate >= 0, "the DOS palette has at least one duplicate RGB entry");
+  const indices = new Uint8Array(detail.size * detail.size);
+  for (let x = 0; x < detail.size; x += 1) {
+    for (let y = 0; y < detail.size; y += 1) indices[x * detail.size + y] = (x + y) % 2 === 0 ? 0 : duplicate;
+  }
+  const original = bytesOf(3, [indices]);
+  const doc = open(original);
+  const command = transform({ type: "transform", transform: "rotate-90-clockwise" });
+  ok(tilesetArtCodec.isCommand(command), "the raw transform is a valid internal document command");
+  const result = doc.apply(command);
+  ok(result.ok);
+  const expected = new Uint8Array(indices.length);
+  for (let x = 0; x < detail.size; x += 1) {
+    for (let y = 0; y < detail.size; y += 1) expected[x * detail.size + y] = indices[y * detail.size + detail.size - 1 - x]!;
+  }
+  const saved = readTileset(doc.serialize());
+  ok(saved.ok);
+  deepEqual(saved.value.tiles[0]!.pixels, expected, "each pixel's stored palette index follows its source position");
+  ok(saved.value.tiles[0]!.pixels.includes(duplicate), "the duplicate palette index is still present after rotation");
+  ok(doc.undo(result.editId).ok);
+  deepEqual(doc.serialize(), original, "undo restores the exact input bytes and residue");
+});
+
+test("the transform command boundary rejects malformed operations", () => {
+  const command = transform({ type: "transform", transform: "rotate-180" });
+  ok(tilesetArtCodec.isCommand(command));
+  ok(!tilesetArtCodec.isCommand({ ...command, operation: { type: "transform", transform: "rotate-45" } }));
+  ok(!tilesetArtCodec.isCommand({ ...command, operation: { type: "scroll", direction: "north", amount: 33 } }));
+  ok(!tilesetArtCodec.isCommand({ ...command, operation: { type: "scroll", direction: "north", amount: 0 } }));
 });
 
 test("the command boundary rejects malformed, sparse, and oversized pixel gestures", () => {
