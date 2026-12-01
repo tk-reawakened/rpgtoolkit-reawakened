@@ -63,6 +63,16 @@ export function observeWorkletAudio() {
             send({ kind: "tkr.proof.node-identity-ack", nodeIdentity });
             return;
           }
+          if (event.data?.kind === "tkr.proof.capture-evidence") {
+            send({
+              kind: "tkr.proof.capture-evidence",
+              nodeIdentity,
+              audioCaptureWindows: Object.fromEntries([...audioCaptureWindows].map(([generation, capture]) => [
+                String(generation), { audioQuanta: capture.audioQuanta, overwriteCount: capture.overwriteCount },
+              ])),
+            });
+            return;
+          }
           if (event.data?.kind === "tkr.proof.capture-window" && Number.isInteger(event.data.generation)
             && event.data.generation > 0 && typeof event.data.active === "boolean") {
             if (event.data.active && !audioCaptureWindows.has(event.data.generation)) {

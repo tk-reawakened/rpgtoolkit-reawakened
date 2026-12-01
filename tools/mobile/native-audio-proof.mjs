@@ -594,7 +594,27 @@ export async function installMobileWasmProvenance(page, {
           const finalAudio = await request("audio-events", (data) => data?.kind === "audio-events");
           workletAudioQuanta = finalAudio.audioQuanta ?? [];
           workletAudioQuantumOverwrites = finalAudio.audioQuantumOverwrites;
-          workletAudioCaptureWindows = finalAudio.audioCaptureWindows;
+          const selectedCapturePort = selectedAudioNode.node.port;
+          workletAudioCaptureWindows = await new Promise((resolve, reject) => {
+            const onCaptureEvidence = ({ data }) => {
+              if (data?.kind !== "tkr.proof.capture-evidence") return;
+              clearTimeout(timeout);
+              selectedCapturePort.removeEventListener("message", onCaptureEvidence);
+              if (data.nodeIdentity !== selectedNodeIdentity || data.audioCaptureWindows === null
+                || typeof data.audioCaptureWindows !== "object" || Array.isArray(data.audioCaptureWindows)) {
+                reject(new Error(`selected worklet returned malformed generation-bound capture evidence: ${JSON.stringify(data)}`));
+                return;
+              }
+              resolve(data.audioCaptureWindows);
+            };
+            const timeout = setTimeout(() => {
+              selectedCapturePort.removeEventListener("message", onCaptureEvidence);
+              reject(new Error("selected worklet did not return generation-bound capture evidence"));
+            }, 10_000);
+            selectedCapturePort.addEventListener("message", onCaptureEvidence);
+            selectedCapturePort.start();
+            selectedCapturePort.postMessage({ kind: "tkr.proof.capture-evidence", nodeIdentity: selectedNodeIdentity });
+          });
           if (finalAudio.overflow) throw new Error("worklet audio observer overflowed during negative controls");
           records = await Promise.all(finalAudio.events.map(async ({ bankBytes, midiBytes, ...entry }) => ({
             ...entry,
