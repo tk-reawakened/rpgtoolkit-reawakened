@@ -578,6 +578,7 @@ async function main() {
         const captureStart = Math.min(...windows.map(({ capture }) => capture.startedAtEpochMs));
         if (!Number.isFinite(cueAt) || !Number.isFinite(cueAcknowledgement?.atEpochMs)
           || cueAcknowledgement.voice !== cue.voice || cueAcknowledgement.requestOrder !== cue.playOrder
+          || cueAcknowledgement.processorId !== cue.processorId
           || cueAcknowledgement.atEpochMs < cueAt || !cue.loop || windows.length === 0
           || windows.some(({ capture }) => capture.startedAtEpochMs < cueAcknowledgement.atEpochMs)) {
           throw new Error(`native output capture did not start after acknowledgement of the exact SF3 fixture MIDI cue: ${JSON.stringify({
