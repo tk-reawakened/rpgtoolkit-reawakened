@@ -3,6 +3,8 @@ import { COMMAND_CONTROL_ATTRIBUTE, COMMAND_SCOPE_ATTRIBUTE, commandScopeRegistr
 
 const SURFACE = "[data-tkr-editor]";
 const SCOPE = `[${COMMAND_SCOPE_ATTRIBUTE}]`;
+const BOARD_SHELF = ".tkr-workbench-inspector";
+const ACTIVE_EDITOR_PANE = ".tkr-editor-slot[data-active-editor-pane='true']";
 const CONTROLS = "button, select, input[type=checkbox], input[type=radio], input[type=color], summary";
 
 function available(element: HTMLElement): boolean {
@@ -45,16 +47,24 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
   const ids = new WeakMap<HTMLElement, number>();
   let disposed = false;
   let previousDeclared = "";
+  let previousRoot: HTMLElement | null = null;
   const watched = new Map<CommandRegistry, () => void>();
   // The editor tab, or a command scope outside any tab, that a focused element belongs to.
   const rootOf = (element: Element): HTMLElement | null => {
-    const root = element.closest<HTMLElement>(SURFACE) ?? element.closest<HTMLElement>(SCOPE);
+    const root = element.closest<HTMLElement>(SURFACE) ?? element.closest<HTMLElement>(BOARD_SHELF) ?? element.closest<HTMLElement>(SCOPE);
     return root !== null && scope.contains(root) ? root : null;
   };
 
   const refresh = (): void => {
     if (disposed) return;
-    if (activeDocument === null || !scope.contains(activeDocument) || !available(activeDocument)) {
+    const activePane = scope.querySelector<HTMLElement>(ACTIVE_EDITOR_PANE);
+    if (activePane !== null) {
+      const elected = Array.from(activePane.querySelectorAll<HTMLElement>(SURFACE)).find(available) ?? null;
+      if (activeDocument !== elected) {
+        if (active === activeDocument || active?.closest(".tkr-editor-slot") != null || active?.matches(BOARD_SHELF) === true) active = elected;
+        activeDocument = elected;
+      }
+    } else if (activeDocument === null || !scope.contains(activeDocument) || !available(activeDocument)) {
       activeDocument = Array.from(scope.querySelectorAll<HTMLElement>(`.tkr-editor-slot ${SURFACE}`)).find(available) ?? null;
     }
     if (active === null || !scope.contains(active) || !available(active)) active = activeDocument;
@@ -63,14 +73,18 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
     const surface = root !== null && root.matches(SURFACE);
     // Declared commands of this root's scopes: the root itself when it is a scope, and the scopes inside it that no
     // nested editor tab owns.
-    const scopeElements = root === null ? [] : [root, ...Array.from(root.querySelectorAll<HTMLElement>(SCOPE))]
+    const ownScopes = root === null ? [] : [root, ...Array.from(root.querySelectorAll<HTMLElement>(SCOPE))]
       .filter((element) => element.matches(SCOPE) && element.closest(SURFACE) === (surface ? root : null));
+    const visibleBoardShelf = root !== null && root === activeDocument && root.getAttribute("data-tkr-editor") === "Board"
+      ? scope.querySelector<HTMLElement>(`${BOARD_SHELF}:not([hidden])`) : null;
+    const scopeElements = visibleBoardShelf === null ? ownScopes : [...ownScopes, ...visibleBoardShelf.querySelectorAll<HTMLElement>(SCOPE)];
     const declared: { readonly element: HTMLElement; readonly registry: CommandRegistry; readonly command: WorkbenchCommand }[] = [];
     const declaredIds = new Set<string>();
     for (const element of scopeElements) {
       const local = commandScopeRegistry(element);
       if (local === undefined) continue;
       for (const command of local.getCommands()) {
+        if (command.id === "board.save") continue; // The marked Save control supplies the single workbench File → Save.
         if (declaredIds.has(command.id)) continue;
         declaredIds.add(command.id);
         declared.push({ element, registry: local, command });
@@ -88,12 +102,12 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
     }
     const next = controls
       .filter((element) => element.closest(SURFACE) === (element.hasAttribute("data-editor-save") ? activeDocument : root)
-        && !element.hasAttribute(COMMAND_CONTROL_ATTRIBUTE)
+        && (element.hasAttribute("data-editor-save") || !element.hasAttribute(COMMAND_CONTROL_ATTRIBUTE))
         && element.closest('[role=grid], [role=listbox], [role=tree], [data-editor-commands="exclude"]') === null
         && (element.hasAttribute("data-editor-save") || available(element)))
       .map((element) => ({ element, label: nameOf(element), disabled: disabled(element), shortcut: element.getAttribute("aria-keyshortcuts"), commandId: element.getAttribute("data-editor-command-id") }))
       .filter((entry) => entry.label !== "");
-    if (initialized && declaredSignature === previousDeclared && next.length === previous.length && next.every((entry, i) => {
+    if (initialized && previousRoot === root && declaredSignature === previousDeclared && next.length === previous.length && next.every((entry, i) => {
       const old = previous[i]!;
       return entry.element === old.element && entry.label === old.label && entry.disabled === old.disabled
         && entry.shortcut === old.shortcut && entry.commandId === old.commandId;
@@ -101,12 +115,14 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
     initialized = true;
     previous = next;
     previousDeclared = declaredSignature;
+    previousRoot = root;
     unregister();
     const declaredCommands = declared.map(({ element, registry: local, command }): WorkbenchCommand => ({
       ...command,
       // Commands captured before a focus/tab change can never act on a scope that is no longer the focused one.
       run: () => {
-        if (disposed || active !== root || root === null || !scope.contains(element) || !root.contains(element)) return;
+        if (disposed || active !== root || root === null || !scope.contains(element)
+          || !(root.contains(element) || visibleBoardShelf?.contains(element) === true) || !available(element)) return;
         local.execute(command.id);
       },
     }));
@@ -160,7 +176,7 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
   scope.addEventListener("pointerdown", onFocus);
   const observer = new MutationObserver(refresh);
   observer.observe(scope, { subtree: true, childList: true, characterData: true, attributes: true,
-    attributeFilter: ["disabled", "hidden", "inert", "aria-disabled", "aria-hidden", "aria-label", "aria-labelledby", "aria-keyshortcuts", "class", "style", "data-tkr-editor", "data-editor-command-id", COMMAND_SCOPE_ATTRIBUTE, COMMAND_CONTROL_ATTRIBUTE] });
+    attributeFilter: ["disabled", "hidden", "inert", "aria-disabled", "aria-hidden", "aria-label", "aria-labelledby", "aria-keyshortcuts", "class", "style", "data-active-editor-pane", "data-tkr-editor", "data-editor-command-id", COMMAND_SCOPE_ATTRIBUTE, COMMAND_CONTROL_ATTRIBUTE] });
   refresh();
   return () => {
     disposed = true;

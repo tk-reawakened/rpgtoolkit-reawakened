@@ -1,9 +1,11 @@
 import { projectLayoutOwnerForDocumentPath, projectLayoutOfMain, resolveReservedFolderPath } from "@tk-reawakened/editor-model";
 import { clipboardFromApi, type Capability } from "@tk-reawakened/platform-services";
 import { mount, type SpriteViewDocument, type ViewContext, type ViewHandle } from "@tk-reawakened/editor-ui";
-import { RemoteDocument, canVisitPath, isSpriteSnapshot, type BridgeMessage, type VscodeApi } from "./document-bridge.js";
+import { RemoteDocument, canVisitPath, isSpriteSnapshot, type BridgeMessage } from "./document-bridge.js";
+import { boardCanvasPort, startBoardShelf, type EditorPageApi } from "./board-inspector-webview.js";
+import type { BoardCanvasMessage } from "./board-inspector-wire.js";
 import type { ProjectLayout } from "@tk-reawakened/editor-model";
-declare function acquireVsCodeApi(): VscodeApi;
+declare function acquireVsCodeApi(): EditorPageApi;
 async function layoutForDocument(remote: RemoteDocument): Promise<ProjectLayout> {
   // Standalone native-text providers do not handle browser-list requests; these views do not need a project layout.
   if (remote.kind === "native-clip" || remote.kind === "native-tile" || remote.kind === "native-asset-pack" || remote.kind === "artwork-source") return { projectFolder: "" };
@@ -22,14 +24,20 @@ async function layoutForDocument(remote: RemoteDocument): Promise<ProjectLayout>
   return projectLayoutOwnerForDocumentPath(remote.identity.path, owners)?.layout ?? { projectFolder: "" };
 }
 
-type ViewMessage = BridgeMessage | { readonly type: "activate" };
+type ViewMessage = BridgeMessage | BoardCanvasMessage | { readonly type: "activate" };
 
 // A hidden webview retains this page; if VS Code recreates a disposed page, the document and its history stay in the extension host,
 // and `ready` fetches them back (ADR 0022 D3.7).
 const api = acquireVsCodeApi();
+const surface = documentRoot().dataset.surface;
+if (surface === "board-shelf") startBoardShelf(documentRoot(), api);
+
+else {
+const boardWorkspace = surface === "board-canvas" ? boardCanvasPort(api) : undefined;
 let remoteDocument: RemoteDocument | undefined;
 let mountedView: ViewHandle | undefined;
 window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
+  if (event.data.type === "board-inspector-action") return; // The originating canvas port owns these messages.
   // A fresh custom editor can be asked to settle before its `initialize` message has created a
   // RemoteDocument. No view has mounted yet, so it cannot hold an accepted edit to hand over.
   if (event.data.type === "settle" && remoteDocument === undefined) {
@@ -104,6 +112,7 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
         },
         boardPreferences: remote.boardPreferences,
         pendingEdits: remote.pendingEdits,
+        ...(boardWorkspace === undefined ? {} : { boardWorkspace }),
         // A refresh (the editor becoming active, the assets changing) re-resolves the document's owning game folders.
         resolveLayout: () => layoutForDocument(remote),
         ...(remote.kind === "board" ? {
@@ -156,6 +165,7 @@ window.addEventListener("keydown", (event) => {
   event.preventDefault();
   save.click();
 });
+}
 
 function spriteViewDocument(remote: RemoteDocument): SpriteViewDocument | null {
   if (remote.kind !== "character" && remote.kind !== "item") return null;

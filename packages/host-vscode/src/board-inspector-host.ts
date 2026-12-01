@@ -1,0 +1,179 @@
+import * as vscode from "vscode";
+import type { BoardDocumentSnapshot } from "@tk-reawakened/editor-model";
+import type { BoardInspectorState } from "@tk-reawakened/editor-ui";
+import { isInspectorAction, isInspectorState, sameInspectorTarget, type BoardCanvasMessage, type BoardCanvasRequest, type BoardShelfMessage, type BoardShelfRequest } from "./board-inspector-wire.ts";
+import type { GameDocument } from "./custom-editor.ts";
+import { handleEditorHostRequest, isEditorHostRequest, type BridgeMessage } from "./document-bridge.ts";
+
+export const BOARD_INSPECTOR_VIEW = "tkr.boardInspector";
+const CLOSED = "The original board view has closed. Nothing was changed.";
+const CHANGED = "The original board or selection changed. Nothing was changed.";
+
+interface BoardRoute {
+  readonly id: number;
+  readonly document: GameDocument<vscode.Uri>;
+  readonly panel: vscode.WebviewPanel;
+  state: BoardInspectorState | null;
+}
+
+/** The active canvas and editable origin are two different things. The native tab picks the former; an unrepeatable
+ * panel number, never just its URI, names the latter. A shelf operation cannot gain a new target through focus. */
+export function registerBoardInspector(context: vscode.ExtensionContext, html: (webview: vscode.Webview) => string) {
+  const routes = new Map<number, BoardRoute>();
+  const pending = new Map<number, { readonly route: BoardRoute; readonly shelfRequest: number }>();
+  let nextView = 0;
+  let nextAction = 0;
+  let shelf: vscode.WebviewView | null = null;
+  let connected = false;
+  let active: BoardRoute | null = null;
+  let follow: (() => void) | null = null;
+  const post = (message: BoardShelfMessage): PromiseLike<boolean> =>
+    connected && shelf?.visible === true ? shelf.webview.postMessage(message) : Promise.resolve(false);
+  const packet = (route: BoardRoute, value: BridgeMessage): PromiseLike<boolean> =>
+    post({ type: "board-shelf-document", view: route.id, packet: value });
+  const publish = (): void => { void post({ type: "board-shelf-context", view: active?.id ?? null, state: active?.state ?? null }); };
+  const updateFocus = (): void => {
+    const group = vscode.window.tabGroups.activeTabGroup;
+    const input = group.activeTab?.input;
+    const uri = input instanceof vscode.TabInputCustom && input.viewType === "tkr.board" ? input.uri.toString() : null;
+    // In the tool view itself, a custom panel may no longer have DOM focus. The workbench still knows which
+    // group has the selected tab; its column distinguishes two live views of the same URI.
+    const next = uri === null ? null : [...routes.values()].find((route) => route.panel.visible
+      && route.panel.viewColumn === group.viewColumn && route.document.uri.toString() === uri) ?? null;
+    if (active === next) return;
+    follow?.();
+    follow = null;
+    active = next;
+    void vscode.commands.executeCommand("setContext", "tkr.boardInspector.available", active !== null);
+    publish();
+  };
+  const inCurrentProject = (route: BoardRoute): boolean => {
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    if (!(input instanceof vscode.TabInputCustom) && !(input instanceof vscode.TabInputText)) return true;
+    const folder = vscode.workspace.getWorkspaceFolder(input.uri);
+    return folder === undefined || folder.uri.toString() === route.document.model.identity.projectId;
+  };
+  const reveal = (): void => { void vscode.commands.executeCommand(`${BOARD_INSPECTOR_VIEW}.focus`); };
+  const rejectAction = (view: number, requestId: number, message: string): void => {
+    void post({ type: "board-shelf-result", view, requestId, result: { ok: false, message } });
+  };
+
+  const resolveWebviewView = (view: vscode.WebviewView): void => {
+    shelf = view;
+    view.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, "dist")] };
+    const listen = view.webview.onDidReceiveMessage((value: unknown) => {
+      if (shelf !== view || typeof value !== "object" || value === null || !("type" in value)) return;
+      if (value.type === "board-shelf-ready") {
+        connected = true;
+        updateFocus();
+        publish();
+        return;
+      }
+      if (!("view" in value) || typeof value.view !== "number") return;
+      const route = routes.get(value.view);
+      if (value.type === "board-shelf-action" && "requestId" in value && typeof value.requestId === "number"
+        && "action" in value && isInspectorAction(value.action) && "context" in value && isInspectorState(value.context)) {
+        const request = value as Extract<BoardShelfRequest, { type: "board-shelf-action" }>;
+        if (route === undefined) { rejectAction(request.view, request.requestId, CLOSED); return; }
+        if (!inCurrentProject(route) || route.state === null || !sameInspectorTarget(request.context, route.state)) {
+          rejectAction(request.view, request.requestId, CHANGED);
+          return;
+        }
+        const requestId = ++nextAction;
+        pending.set(requestId, { route, shelfRequest: request.requestId });
+        const action: BoardCanvasMessage = { type: "board-inspector-action", requestId, action: request.action, context: request.context };
+        void route.panel.webview.postMessage(action).then((delivered) => {
+          if (!delivered && pending.delete(requestId)) rejectAction(route.id, request.requestId, CLOSED);
+        });
+        return;
+      }
+      if (value.type !== "board-shelf-document" || !("packet" in value) || !isEditorHostRequest(value.packet)) return;
+      const request = value.packet;
+      if (route === undefined) {
+        post({ type: "board-shelf-notice", message: CLOSED });
+        return;
+      }
+      const document = route.document;
+      const before = document.model.getSnapshot() as BoardDocumentSnapshot;
+      if (request.type === "ready") {
+        // Only the visible active inspector has a subscription; the document and native undo stay in the provider.
+        if (route !== active) return;
+        follow?.();
+        const unsubscribe = document.model.subscribe(() => { void packet(route, { type: "snapshot", snapshot: document.model.getSnapshot() }); });
+        const detach = document.attachWebview((requestId, reason, saveLock) =>
+          packet(route, { type: "settle", requestId, ...(reason === undefined ? {} : { reason }), ...(saveLock === undefined ? {} : { saveLock }) }),
+        (message) => { void packet(route, message); });
+        follow = () => { unsubscribe(); detach(); };
+      } else if (request.type === "edit" && (!inCurrentProject(route) || request.expectedRevision !== before.revision)) {
+        packet(route, { type: "edit-result", requestId: request.requestId, snapshot: before,
+          result: { ok: false, rejection: { reason: "invalid", message: CHANGED } } });
+        return;
+      } else if (request.type !== "edit" && request.type !== "save" && request.type !== "pick-asset"
+        && request.type !== "visit-reference" && request.type !== "return-visit" && request.type !== "set-initial-board" && request.type !== "settled") return;
+      void handleEditorHostRequest(document, request, (reply) => {
+        if (request.type === "pick-asset" && (routes.get(route.id) !== route || !inCurrentProject(route)
+          || (document.model.getSnapshot() as BoardDocumentSnapshot).revision !== before.revision)) {
+          packet(route, { type: "pick-result", requestId: request.requestId, outcome: { chosen: false } });
+          post({ type: "board-shelf-notice", message: routes.has(route.id) ? CHANGED : CLOSED });
+          return;
+        }
+        if (routes.get(route.id) === route) packet(route, reply);
+      });
+    });
+    const visibility = view.onDidChangeVisibility(() => {
+      if (!view.visible) { follow?.(); follow = null; }
+      else publish();
+    });
+    view.onDidDispose(() => {
+      listen.dispose();
+      visibility.dispose();
+      if (shelf !== view) return;
+      connected = false;
+      shelf = null;
+      pending.clear();
+      follow?.();
+      follow = null;
+    });
+    view.webview.html = html(view.webview);
+  };
+  context.subscriptions.push(
+    vscode.window.registerWebviewViewProvider(BOARD_INSPECTOR_VIEW, { resolveWebviewView }),
+    vscode.window.tabGroups.onDidChangeTabs(updateFocus),
+    vscode.window.tabGroups.onDidChangeTabGroups(updateFocus),
+    vscode.window.onDidChangeActiveTextEditor(updateFocus),
+  );
+
+  return {
+    attach(document: GameDocument<vscode.Uri>, panel: vscode.WebviewPanel): void {
+      const route: BoardRoute = { id: ++nextView, document, panel, state: null };
+      routes.set(route.id, route);
+      const activation = panel.onDidChangeViewState(updateFocus);
+      const listen = panel.webview.onDidReceiveMessage((value: BoardCanvasRequest) => {
+        if (typeof value !== "object" || value === null) return;
+        if (value.type === "board-inspector-state" && isInspectorState(value.state)) {
+          route.state = value.state;
+          updateFocus();
+          if (active === route) publish();
+        } else if (value.type === "board-inspector-reveal" && active === route) reveal();
+        else if (value.type === "board-inspector-result") {
+          const request = pending.get(value.requestId);
+          if (request?.route !== route) return;
+          pending.delete(value.requestId);
+          post({ type: "board-shelf-result", view: route.id, requestId: request.shelfRequest, result: value.result });
+        }
+      });
+      panel.onDidDispose(() => {
+        routes.delete(route.id);
+        activation.dispose();
+        listen.dispose();
+        for (const [id, request] of pending) if (request.route === route) {
+          pending.delete(id);
+          rejectAction(route.id, request.shelfRequest, CLOSED);
+        }
+        post({ type: "board-shelf-disposed", view: route.id });
+        updateFocus();
+      });
+      updateFocus();
+    },
+  };
+}

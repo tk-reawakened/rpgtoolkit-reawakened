@@ -70,6 +70,28 @@ test("board settings reject an unrepresentable stored value without changing the
   deepEqual(doc.getSnapshot().properties, modelOf(doc).properties);
 });
 
+test("a delayed board edit cannot be applied after a change was undone, even when the bytes match", async () => {
+  const { host, doc } = await open();
+  const before = doc.serialize();
+  const captured = doc.getSnapshot();
+  const delayed = { type: "set-board-fields", fields: { threads: ["Prg/old-draft.prg"] } } as const;
+  ok(doc.apply({ type: "set-tile", x: 0, y: 0, layer: 0, tile: "" }).ok);
+  ok(doc.undo().ok);
+  deepEqual(doc.serialize(), before);
+  const stale = doc.apply(delayed, { expectedRevision: captured.revision });
+  equal(stale.ok, false);
+  deepEqual(doc.serialize(), before);
+  equal(doc.getSnapshot().dirty, false);
+  equal(doc.getSnapshot().canRedo, true, "the rejected edit must not replace the redo branch");
+  const current = doc.getSnapshot().revision;
+  ok((await doc.save()).ok);
+  ok(doc.apply(delayed, { expectedRevision: current }).ok, "saving does not invalidate a still-current draft");
+  ok((await doc.save()).ok);
+  const reopened = await openBoardDocument(host.fs, identity);
+  ok(reopened.ok);
+  deepEqual(reopened.document.getSnapshot().threads, ["Prg/old-draft.prg"]);
+});
+
 test("one tile changes, saves and reopens; the other cells, the table's old entries and the unmodelled data are kept", async () => {
   const { host, doc } = await open();
   const before = doc.getSnapshot();

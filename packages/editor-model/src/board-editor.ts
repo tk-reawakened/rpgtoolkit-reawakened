@@ -276,10 +276,15 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     message: null,
     busy: false,
   };
+  // Legacy slots are positions, not IDs. Remember the family that gave the selected position meaning.
+  let selectionFamily: readonly BoardObject[] | null = null;
 
   const publish = (patch: Partial<BoardEditorState>): void => {
     // Choosing another object (or none) ends a group of selected objects unless the same change names the group.
     state = { ...state, ...("objectSelection" in patch && !("objectGroup" in patch) ? { objectGroup: [] } : {}), ...patch };
+    if ("objectSelection" in patch) {
+      selectionFamily = state.objectSelection === null ? null : options.board()[state.objectSelection.kind];
+    }
     for (const listener of [...listeners]) listener();
   };
   const info = (text: string): void => publish({ message: { kind: "info", text } });
@@ -811,7 +816,15 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
         && cellInGrid(board, state.selection.rect.x0, state.selection.rect.y0) && cellInGrid(board, state.selection.rect.x1, state.selection.rect.y1)
         ? state.selection
         : null;
-      const objectSelection = state.objectSelection !== null && board[state.objectSelection.kind][state.objectSelection.index] !== undefined ? state.objectSelection : null;
+      const selected = state.objectSelection;
+      const records = selected === null ? null : board[selected.kind];
+      // One in-place edit to the selected record keeps that selection. A removal, reorder, or change
+      // elsewhere in this family can change what its legacy index means, so clear it rather than guess.
+      const sameFamily = records === selectionFamily || (selected !== null && records !== null && selectionFamily !== null
+        && records.length === selectionFamily.length
+        && records.every((record, index) => index === selected.index || sameStoredValue(record, selectionFamily![index])));
+      const objectSelection = selected !== null && records?.[selected.index] !== undefined && sameFamily ? selected : null;
+      selectionFamily = objectSelection === null ? null : records;
       const object = objectSelection === null ? null : board[objectSelection.kind][objectSelection.index]!;
       const count = object !== null && "points" in object ? object.points.length : 0;
       const pointSelection = state.pointSelection.every((index) => index < count)
@@ -822,7 +835,8 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       const same = layer === state.layer && hidden.length === state.hidden.length && cursor === state.cursor && selection === state.selection
         && objectSelection === state.objectSelection && pointSelection === state.pointSelection && objectGroup === state.objectGroup
         && viewport.x === state.viewport.x && viewport.y === state.viewport.y;
-      if (!same) publish({ layer, hidden, cursor, selection, objectSelection, objectGroup, pointSelection, viewport });
+      if (!same) publish({ layer, hidden, cursor, selection, objectSelection, objectGroup, pointSelection, viewport,
+        ...(selected !== null && objectSelection === null && isObjectGesture(state.pending) ? { pending: null } : {}) });
     },
     setTool(tool) {
       if (tool === state.tool && state.pending === null) return;

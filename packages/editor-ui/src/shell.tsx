@@ -1,6 +1,6 @@
-import { PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type Tabs, type TreeOpenResult, type TreeRow, type WorkbenchCommand } from "@tk-reawakened/editor-model";
+import { createCommandRegistry, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type Tabs, type TreeOpenResult, type TreeRow, type WorkbenchCommand } from "@tk-reawakened/editor-model";
 import type { FileSystemService, RunHandle } from "@tk-reawakened/platform-services";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ViewHandle } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { CommandButton, CommandMenuButton, CommandProvider, useEditorCommands } from "./command-scope.tsx";
@@ -23,6 +23,15 @@ interface ShellHistoryPanel {
   readonly offer?: { readonly isEnabled: () => Promise<boolean>; readonly onNever: () => void };
 }
 type ShellWorkspace = DocumentWorkspace & { readonly historyPanel?: ShellHistoryPanel };
+interface SplitPaneState {
+  readonly viewKey: string;
+  readonly documentKey: string;
+}
+interface SplitPaneSource {
+  getSnapshot(): SplitPaneState | null;
+  subscribe(listener: () => void): () => void;
+}
+const EMPTY_SPLIT_PANE: SplitPaneSource = { getSnapshot: () => null, subscribe: () => () => {} };
 
 export interface ShellProps {
   readonly layout: LayoutModel;
@@ -53,9 +62,14 @@ export interface ShellProps {
   readonly onPackage: (mainPath: string, version: string) => Promise<PackageActionOutcome>;
   /** Downloads an already prepared artifact through the host's normal download path after an explicit user click. */
   readonly onDownload: (artifact: PackageArtifact) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
-  /** Called once with the element the active editor is mounted into, and with `null` when the shell goes away. */
+  /** The host mounts the active primary editor and receives each real editor pane element. */
   readonly onEditorElement: (element: HTMLElement | null) => void;
-  /** Ask the host for the new-board questions (T-20); no button is shown without it. */
+  readonly onSplitEditorElement?: (element: HTMLElement | null) => void;
+  readonly onInspectorElement?: (element: HTMLElement | null) => void;
+  /** State for the independently mounted second browser pane. */
+  readonly splitState?: SplitPaneSource;
+  readonly onSelectSplitDocument?: (key: string) => void;
+  readonly onEditorFocus?: (pane: "primary" | "split") => void;
   readonly onNewBoard?: () => void;
   readonly onNewAnimation?: () => void;
   readonly onRecovery?: () => void;
@@ -84,14 +98,27 @@ export interface ShellProps {
   readonly onRun?: (handle: RunHandle) => void;
 }
 
-/** The editor slot: an element the host mounts the active editor into, and the shell never draws into. */
-function EditorSlot({ onElement }: { readonly onElement: (element: HTMLElement | null) => void }) {
+/** The editor slots are host-owned; this component exposes their live elements without drawing editor UI into them. */
+function EditorSlot({ onElement, className = "tkr-editor-slot", onFocus }: {
+  readonly onElement: (element: HTMLElement | null) => void;
+  readonly className?: string;
+  readonly onFocus?: () => void;
+}) {
   const element = useRef<HTMLDivElement>(null);
   useEffect(() => {
     onElement(element.current);
     return () => onElement(null);
   }, [onElement]);
-  return <div ref={element} class="tkr-editor-slot" />;
+  return <div ref={element} class={className} tabIndex={-1} onFocusCapture={onFocus} />;
+}
+
+function InspectorSlot({ onElement }: { readonly onElement?: (element: HTMLElement | null) => void }) {
+  const element = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    onElement?.(element.current);
+    return () => onElement?.(null);
+  }, [onElement]);
+  return <aside ref={element} class="tkr-workbench-inspector" aria-label="Board inspector" />;
 }
 
 /**
@@ -130,9 +157,10 @@ const PROJECT_MENU = ["project.packageGame", "project.recovery"] as const;
  * navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so the
  * New menu, the project menu and the palette all run the same commands.
  */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, fs, projectName, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onNewBoard, onNewAnimation, onRecovery, onNewProgram, onNewFont, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, fs, projectName, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onNewProgram, onNewFont, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
+  const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
   const active = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
   const activeDocHasEmbeddedBrowser = active !== null && /\.(brd|tbm)$/i.test(active);
   const activeLayout = projectLayoutForPath?.(active) ?? projectLayout;
@@ -157,11 +185,21 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     collapseFolders: () => tree.collapseAll(),
   });
   const paletteSources = contextCommands === undefined ? [projectCommands] : [projectCommands, contextCommands];
+  const hostCommands = useMemo(() => createCommandRegistry(extraCommands), [extraCommands]);
   return (
     <CommandProvider commands={projectCommands}>
+    <CommandProvider commands={hostCommands}>
     <Workbench
       layout={layout}
-      tabs={<TabStrip tabs={tabs} />}
+      tabs={
+        <div class="tkr-workbench-tabs">
+          <TabStrip tabs={tabs} />
+          <div class="tkr-split-commands" role="toolbar" aria-label="Editor view commands">
+            <CommandButton command="browser.splitView" display="icon" />
+            {splitPane == null ? null : <CommandButton command="browser.closeSplitView" display="icon" />}
+          </div>
+        </div>
+      }
       groupActions={{
         navigator: <>
           <CommandMenuButton commands={NEW_MENU} label="New" icon="plus" class="tkr-navigator-new" />
@@ -211,8 +249,30 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     >
       {returnMessage === null ? null : <p class="tkr-visit-message" role="status">{returnMessage}</p>}
       {packageOpenings === 0 ? null : <PackageDialog open={packageOpen} opened={packageOpenings} fs={fs} onPackage={onPackage} onDownload={onDownload} onClose={() => setPackageOpen(false)} />}
-      <EditorSlot onElement={onEditorElement} />
+      <div class="tkr-browser-authoring">
+      <div class="tkr-browser-editor-columns" data-split={splitPane == null ? "false" : "true"}>
+        <EditorSlot onElement={onEditorElement} className="tkr-editor-slot tkr-editor-slot-primary" onFocus={() => onEditorFocus?.("primary")} />
+        {splitPane == null ? null : (
+          <section class="tkr-browser-split-pane" aria-label="Second editor pane">
+            <div class="tkr-browser-split-toolbar">
+              <label>
+                <span>Board view</span>
+                <select aria-label="Board in second pane" value={splitPane.documentKey} onChange={(event) => onSelectSplitDocument?.((event.currentTarget as HTMLSelectElement).value)}>
+                  {tabsSnapshot.tabs.filter((tab) => tab.kind === "board").map((tab) => (
+                    <option key={tab.key} value={tab.key}>{tab.path}</option>
+                  ))}
+                </select>
+              </label>
+              <CommandButton command="browser.closeSplitView" display="icon" />
+            </div>
+            <EditorSlot onElement={onSplitEditorElement ?? (() => {})} className="tkr-editor-slot tkr-editor-slot-split" onFocus={() => onEditorFocus?.("split")} />
+          </section>
+        )}
+      </div>
+      {onInspectorElement === undefined ? null : <InspectorSlot onElement={onInspectorElement} />}
+      </div>
     </Workbench>
+    </CommandProvider>
     </CommandProvider>
   );
 }
