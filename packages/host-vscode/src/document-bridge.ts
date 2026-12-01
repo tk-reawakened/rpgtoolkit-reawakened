@@ -1,6 +1,6 @@
 import type { AnimationAuthoring, AnimationCommand, AnimationBitmap, CheckpointEntry, CheckpointGroup } from "@tk-reawakened/editor-model";
 import { ASSET_FOLDERS, DEFAULT_EDITOR_PREFERENCES, createPendingEdits, kindById, kindForPath, type AnyDocument, type AssetKind, type ApplyOptions, type ApplyResult, type BoardPicture, type BoardPreviewRequest, type EditorPreferences, type PendingEdits, type SettleFailureKind, type SettleReason, type ConflictChoice, type ConflictResult, type DocumentSnapshot, type HistoryResult, type PickOutcome, type SaveResult, type SpriteDocumentSnapshot } from "@tk-reawakened/editor-model";
-import { platformError, type Capability, type DirectoryEntry, type PlatformResult } from "@tk-reawakened/platform-services";
+import { platformError, type Capability, type DirectoryEntry, type OutsideFile, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserSession, type BrowserState, type BrowserStatePatch } from "@tk-reawakened/editor-ui/browser-session";
 
 /** What a view asks to choose: an asset of `kind` for a field, accepting `extensions` (lower-case with the dot; empty accepts any). */
@@ -117,6 +117,7 @@ export type BridgeMessage =
   /** The reviewed import completed or was cancelled, or failed with a message to show. */
   | { readonly type: "import-as-scene-result"; readonly requestId: string; readonly result: PlatformResult<void> }
   | { readonly type: "save-image-result"; readonly requestId: string; readonly result: PlatformResult<boolean> }
+  | { readonly type: "pick-tile-image-result"; readonly requestId: string; readonly result: PlatformResult<OutsideFile | null> }
   /** The extension host is about to save, back up, revert or move the document: the webview answers `settled` once every edit it accepted has reached it (#2613). */
   | { readonly type: "settle"; readonly requestId: string; readonly reason?: SettleReason; readonly saveLock?: number }
   /** The save the host locked this view for is over: text entry is allowed again. */
@@ -145,6 +146,7 @@ export type EditorHostRequest =
   | { readonly type: "import-as-scene"; readonly requestId: string }
   | { readonly type: "run-board-upgrade"; readonly requestId: string; readonly operation: "stacked-to-rotated" | "tile-to-pixel" | "pre-vector" }
   | { readonly type: "save-image"; readonly requestId: string; readonly fileName: string; readonly bytes: Uint8Array }
+  | { readonly type: "pick-tile-image"; readonly requestId: string }
   /** The answer to `settle`. It is sent after every edit the webview accepted, so the channel's order puts those edits before it. */
   | { readonly type: "settled"; readonly requestId: string; readonly ok?: boolean; readonly message?: string; readonly kind?: SettleFailureKind };
 
@@ -182,6 +184,7 @@ export interface BridgedDocument {
   importAsScene?(): Promise<PlatformResult<void>>;
   runBoardUpgrade?(operation: "stacked-to-rotated" | "tile-to-pixel" | "pre-vector"): Promise<void>;
   saveImage?(fileName: string, bytes: Uint8Array): Promise<PlatformResult<boolean>>;
+  pickTileImage?(): Promise<PlatformResult<OutsideFile | null>>;
   readProject(path: string): Promise<PlatformResult<Uint8Array>>;
   /** A webview answered a `settle` request: every edit it had accepted has reached this document (#2613). */
   viewSettled?(requestId: string, settled?: boolean, message?: string, kind?: SettleFailureKind): void;
@@ -273,6 +276,11 @@ export async function handleEditorHostRequest(
       ? platformError("unavailable", "This document cannot save image exports.")
       : await document.saveImage(request.fileName, request.bytes);
     await postMessage({ type: "save-image-result", requestId: request.requestId, result });
+  } else if (request.type === "pick-tile-image") {
+    const result = document.pickTileImage === undefined
+      ? platformError("unavailable", "This host cannot choose a tile image.")
+      : await document.pickTileImage();
+    await postMessage({ type: "pick-tile-image-result", requestId: request.requestId, result });
   } else if (request.type === "preview") {
     await postMessage({ type: "preview-result", requestId: request.requestId, picture: await document.preview(request.request) });
   } else if (request.type === "visit" || request.type === "visit-reference") {
@@ -348,6 +356,8 @@ export async function handleHistoryPreviewRequest(
     console.error("[history-preview-trace] response-posted", { requestId: request.requestId });
   } else if (request.type === "save-image") {
     await postMessage({ type: "save-image-result", requestId: request.requestId, result: platformError("permission-denied", denied) });
+  } else if (request.type === "pick-tile-image") {
+    await postMessage({ type: "pick-tile-image-result", requestId: request.requestId, result: platformError("permission-denied", denied) });
   } else if (request.type === "edit") {
     await postMessage({
       type: "edit-result",
@@ -497,6 +507,7 @@ export function isEditorHostRequest(value: unknown): value is EditorHostRequest 
     && "tile" in value && typeof value.tile === "number" && Number.isInteger(value.tile) && value.tile >= 1 && value.tile <= 65535;
   if (value.type === "set-initial-board") return "path" in value && typeof value.path === "string" && value.path !== "";
   if (value.type === "pick-asset") return "request" in value && isAssetPickRequest(value.request);
+  if (value.type === "pick-tile-image") return true;
   if (value.type === "resolve-conflict") return "choice" in value && (value.choice === "keep-local" || value.choice === "reload");
   if (value.type === "animation-action") return "action" in value && ["commit", "list", "retry", "restore", "delete", "ignore"].includes(String(value.action))
     && (!("id" in value) || typeof value.id === "string")
@@ -529,6 +540,7 @@ export class RemoteDocument {
   private readonly pendingImageSaves = new Map<string, (result: PlatformResult<boolean>) => void>();
   private readonly pendingAnimationActions = new Map<string, (result: AnimationActionResult) => void>();
   private readonly pendingImports = new Map<string, (result: PlatformResult<void>) => void>();
+  private readonly pendingTileImagePicks = new Map<string, (result: PlatformResult<OutsideFile | null>) => void>();
   private nextRequest = 0;
   private readonly vscode: VscodeApi;
   /**
@@ -537,6 +549,7 @@ export class RemoteDocument {
    */
   readonly importAsScene?: () => Promise<PlatformResult<void>>;
   readonly runUpgradeCommand?: (operation: "stacked-to-rotated" | "tile-to-pixel" | "pre-vector") => void;
+  readonly pickTileImage?: () => Promise<PlatformResult<OutsideFile | null>>;
   readonly undo?: () => Promise<WorkbenchHistoryResult>;
   readonly redo?: () => Promise<WorkbenchHistoryResult>;
   /**
@@ -570,6 +583,7 @@ export class RemoteDocument {
       if (!this.applyingBrowserState) this.vscode.postMessage({ type: "browser-context", changes });
     });
     if (live) this.importAsScene = () => this.requestImportAsScene();
+    if (live && kind === "tileset") this.pickTileImage = () => this.requestPickTileImage();
     if (live && kind === "board") this.runUpgradeCommand = (operation) => {
       this.vscode.postMessage({ type: "run-board-upgrade", requestId: `upgrade-${++this.nextRequest}`, operation });
     };
@@ -618,6 +632,13 @@ export class RemoteDocument {
     return new Promise((resolve) => {
       this.pendingImports.set(requestId, resolve);
       this.vscode.postMessage({ type: "import-as-scene", requestId });
+    });
+  }
+  private requestPickTileImage(): Promise<PlatformResult<OutsideFile | null>> {
+    const requestId = `pick-tile-image-${++this.nextRequest}`;
+    return new Promise((resolve) => {
+      this.pendingTileImagePicks.set(requestId, resolve);
+      this.vscode.postMessage({ type: "pick-tile-image", requestId });
     });
   }
   save(): Promise<SaveResult> {
@@ -783,6 +804,10 @@ export class RemoteDocument {
     }
     if (message.type === "save-image-result") {
       this.settle(this.pendingImageSaves, message.requestId, message.result);
+      return;
+    }
+    if (message.type === "pick-tile-image-result") {
+      this.settle(this.pendingTileImagePicks, message.requestId, message.result);
       return;
     }
     if (message.type === "preview-result") {

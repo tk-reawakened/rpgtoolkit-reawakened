@@ -28,6 +28,7 @@ export {
   createTilesetArtDocument,
   openTilesetArtDocument,
   tilesetArtCodec,
+  type AppendTilesetTileCommand,
   type PaintTilesetPixelsCommand,
   type TransformTilesetPixelsCommand,
   type TilesetArtCommand,
@@ -38,6 +39,7 @@ export {
   type TilesetArtTile,
   type TilesetPixelChange,
 } from "./tileset-art-document.ts";
+export { cropTilesetImport, decodeTilesetImport } from "./tileset-art-import.ts";
 export { TILESET_ART_COMMANDS, type TilesetArtCommandContext } from "./tileset-art-commands.ts";
 export {
   tilesetArtFill,

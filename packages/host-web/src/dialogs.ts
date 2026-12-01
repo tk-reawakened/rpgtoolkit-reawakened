@@ -96,7 +96,7 @@ type OpenFilePickerWindow = Window & {
   showOpenFilePicker?: (options: {
     readonly multiple: false;
     readonly types?: readonly { readonly description: string; readonly accept: Record<string, readonly string[]> }[];
-  }) => Promise<readonly { getFile(): Promise<File> }[]>;
+  }) => Promise<readonly { readonly name: string; getFile(): Promise<File> }[]>;
 };
 
 /** Whether this page can let the user choose a file from outside the project (T-05). */
@@ -115,8 +115,12 @@ export async function pickOutsideFile(page: Window, request: FilePickRequest): P
     const types = request.extensions.length === 0 ? undefined : [{ description: request.title, accept: { "application/octet-stream": request.extensions } }];
     const [handle] = await picker.call(page, { multiple: false, ...(types === undefined ? {} : { types }) });
     if (handle === undefined) return null;
-    const file = await handle.getFile();
-    return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+    try {
+      const file = await handle.getFile();
+      return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+    } catch (error) {
+      throw new Error(`Could not read ${handle.name}.`, { cause: error });
+    }
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") return null;
     throw error;

@@ -253,6 +253,8 @@ export interface DocumentCodec<Model, Command, Fields extends object = Record<ne
   readOnlyReason(model: Model, bytes: Uint8Array): ReadOnlyReason | null;
   /** Whether `value`, which arrived from a webview or a script, has the shape of this kind's commands; a value that does not is never applied. */
   isCommand(value: unknown): value is Command;
+  /** Capture an immutable, standalone command that must never coalesce; return null for ordinary edits. */
+  captureStandalone?(command: Command): Command | null;
   /** Apply one command. Pure, and total: a command `refuse` does not reject always produces a model. */
   apply(model: Model, command: Command): Model;
   /** The words an undo menu shows for `command` (AD-19). */
@@ -420,14 +422,17 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     if (!this.#codec.isCommand(command)) {
       return { ok: false, rejection: { reason: "invalid", message: `The ${this.#codec.kind} command is malformed.` } };
     }
-    const amended = this.#amend(command, options.coalesce);
+    const standalone = this.#codec.captureStandalone?.(command) ?? null;
+    const accepted = standalone ?? command;
+    const coalesce = standalone === null ? options.coalesce : undefined;
+    const amended = this.#amend(accepted, coalesce);
     if (amended !== null) return amended;
-    const next = this.#codec.apply(this.#model, command);
-    const refusal = this.#codec.refuse(next, command, this.#model);
+    const next = this.#codec.apply(this.#model, accepted);
+    const refusal = this.#codec.refuse(next, accepted, this.#model);
     if (refusal !== null) return { ok: false, rejection: refusal };
     const record: StackRecord<Command, Model> = {
-      editId: `edit-${this.#nextId}`, label: this.#codec.label(command), command,
-      ...(options.coalesce === undefined ? {} : { coalesce: options.coalesce }),
+      editId: `edit-${this.#nextId}`, label: this.#codec.label(accepted), command: accepted,
+      ...(coalesce === undefined ? {} : { coalesce }),
     };
     this.#nextId += 1;
     // A new command discards what could have been redone; a saved state inside the discarded part can never be reached again.

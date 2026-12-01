@@ -194,6 +194,10 @@
   font-size: 1rem;
 }
 
+.tkr-tile-image-name {
+  overflow-wrap: anywhere;
+}
+
 .tkr-tileset-art-effect-panel figure {
   margin: var(--tkr-space-3) 0 0;
 }

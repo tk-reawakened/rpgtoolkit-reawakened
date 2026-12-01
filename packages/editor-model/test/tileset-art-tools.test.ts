@@ -84,7 +84,7 @@ test("T-36 transform and scroll actions are stable shared commands", () => {
     "tilesetArt.cutUpperLeft", "tilesetArt.cutUpperRight", "tilesetArt.cutLowerLeft", "tilesetArt.cutLowerRight",
     "tilesetArt.skewRightWrap", "tilesetArt.skewLeftWrap", "tilesetArt.skewRightBroken", "tilesetArt.skewLeftBroken",
     "tilesetArt.scrollNorth", "tilesetArt.scrollSouth", "tilesetArt.scrollEast", "tilesetArt.scrollWest", "tilesetArt.clear",
-    "tilesetArt.openEffects",
+    "tilesetArt.openEffects", "tilesetArt.importImage",
   ]);
   let clears = 0;
   let transform = "";
@@ -103,8 +103,11 @@ test("T-36 transform and scroll actions are stable shared commands", () => {
     clear: () => { clears += 1; },
     transform: (operation: string) => { transform = operation; },
     scroll: () => undefined,
-    effectsOpen: false,
+    previewOpen: false,
     openEffects: () => undefined,
+    imageImportAvailable: true,
+    imageImportEnabled: true,
+    openImageImport: () => undefined,
   };
   equal(canScroll({ ...context, scrollEnabled: false }), "Enter a whole wrap-scroll amount between 1 and the tile width");
   equal(canScroll({ ...context, transformEnabled: false }), "The tileset cannot be edited now");

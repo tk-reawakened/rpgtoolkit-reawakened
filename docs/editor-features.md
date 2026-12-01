@@ -264,6 +264,16 @@ The effects use the original pixels throughout, so processing order never change
 
 For a legacy tileset, Apply refuses colors or partial alpha the file cannot store; it never silently reduces the palette or converts alpha. Use patterned transparency for an explicitly dithered result. Editing a native artwork source preserves the original as an editable hidden layer and puts the result in the edited layer for the chosen frame. Other frames and layers are not flattened. Effects save pixels and layer opacity, not a second set of live filter settings.
 
+### Import an image into one legacy tile
+
+Choose an image, move the crop to the pixels you want, and review it before replacing the selected tile. The crop is exactly the tile's stored size (16×16 or 32×32), with its top-left x and y measured from the image's top left. It starts at (0, 0). The editor does not scale or pad a partial crop. For extracting several tiles at once, use the Tile Grabber.
+
+The shared still-image decoder imports PNG, Windows BMP, the first GIF frame, and supported [sequential JPEGs](spec/formats/README.md#images). The image's bytes determine its format, not its filename. A file the editor cannot read, including an unsupported ICO or WMF file, is named in the refusal. The original image is never written.
+
+The preview shows the image's alpha. Choose **Replace tile** to keep the current slot number, or **Append tile** to put the crop after the last existing slot. Appending into an empty `.tst` creates tile 1 at that file's stored size. The editor shows the exact slot before you apply, never renumbers existing tiles, and refuses a set that already contains 32,767 tiles.
+
+Apply stages one undoable edit; Save writes it through the normal tileset editor. A crop with partial alpha, a color that the tile's palette cannot store, or opaque RGB (0, 1, 2) in a true-color tileset is refused rather than converted. Cancel and stale destination revisions do not write any tile pixels. Choosing another file is a separate destination choice.
+
 **T-37 Tile grabber (image → tiles).** Load an image and overlay a 32×32 (or isometric) grid. Click or drag to select tiles. Right-click moves the grid origin. There is a vertical half-tile grid offset (useful for iso). Pick a transparent colour from the image. Options: ignore blank tiles, ignore partial edge tiles (iso), grid and selection colours. **Batch grab** the selection or the whole image into a tileset at 32×32, isometric, or legacy 16×16 (which is pixel-doubled when used). Edge tiles are padded with transparency.
 
 **T-38 Tileset editor.**

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { DOS_PALETTE, readTileset, tilesetDetail, writeTileset } from "@tk-reawakened/core";
 import { createDocumentIdentity } from "../src/identity.ts";
-import { createTilesetArtDocument, tilesetArtCodec, type PaintTilesetPixelsCommand, type TransformTilesetPixelsCommand } from "../src/tileset-art-document.ts";
+import { createTilesetArtDocument, openTilesetArtDocument, tilesetArtCodec, type AppendTilesetTileCommand, type PaintTilesetPixelsCommand, type TransformTilesetPixelsCommand } from "../src/tileset-art-document.ts";
 
 const PATH = "Tiles/art.tst";
 const identity = createDocumentIdentity("memory-project", PATH);
@@ -22,6 +22,10 @@ function open(bytes: Uint8Array) {
   ok(result.ok);
   return result.document;
 }
+function append(size: 16 | 32, rgba: readonly number[]): AppendTilesetTileCommand {
+  return { type: "append-tileset-tile", size, rgba };
+}
+
 
 function paint(changes: PaintTilesetPixelsCommand["changes"], tile = 0): PaintTilesetPixelsCommand {
   return { type: "paint-tileset-pixels", tile, changes };
@@ -30,6 +34,159 @@ function paint(changes: PaintTilesetPixelsCommand["changes"], tile = 0): PaintTi
 function transform(operation: TransformTilesetPixelsCommand["operation"], tile = 0): TransformTilesetPixelsCommand {
   return { type: "transform-tileset-pixels", tile, operation };
 }
+test("appending converts reviewed RGBA row-major pixels to exact legacy bytes and saves as one undoable edit", async () => {
+  const oldTile = new Uint8Array(32 * 32 * 3).fill(41);
+  const original = bytesOf(1, [oldTile]);
+  const host = createMemoryPlatformServices({ files: { [PATH]: original } });
+  const opened = await openTilesetArtDocument(host.fs, identity);
+  ok(opened.ok);
+  const doc = opened.document;
+  const rgba = new Array<number>(32 * 32 * 4).fill(0);
+  const firstColor = (5 * 32 + 2) * 4;
+  rgba[firstColor] = 90;
+  rgba[firstColor + 1] = 80;
+  rgba[firstColor + 2] = 70;
+  rgba[firstColor + 3] = 255;
+  const secondColor = (9 * 32 + 7) * 4;
+  rgba[secondColor] = 12;
+  rgba[secondColor + 1] = 34;
+  rgba[secondColor + 2] = 56;
+  rgba[secondColor + 3] = 255;
+  const command = append(32, rgba);
+  const result = doc.apply(command);
+  ok(result.ok);
+  equal(doc.getSnapshot().tileSize, 32);
+  equal(doc.getSnapshot().tiles.length, 2);
+  equal(doc.getSnapshot().edits.length, 1);
+
+  const expected = new Uint8Array(32 * 32 * 3);
+  for (let pixel = 0; pixel < 32 * 32; pixel += 1) expected.set([0, 1, 2], pixel * 3);
+  expected.set([90, 80, 70], (2 * 32 + 5) * 3);
+  expected.set([12, 34, 56], (7 * 32 + 9) * 3);
+  const savedModel = readTileset(doc.serialize());
+  ok(savedModel.ok);
+  deepEqual(savedModel.value.tiles[0]!.pixels, oldTile);
+  deepEqual(savedModel.value.tiles[1]!.pixels, expected);
+  deepEqual(savedModel.value.residue, new Uint8Array([0xde, 0xad]));
+
+  ok(doc.undo(result.editId).ok);
+  deepEqual(doc.serialize(), original);
+  ok(doc.redo(result.editId).ok);
+  ok((await doc.save()).ok);
+  const savedBytes = await host.fs.read(PATH);
+  ok(savedBytes.ok);
+  deepEqual(savedBytes.value, doc.serialize());
+
+  const emptySixteenOriginal = bytesOf(2, []);
+  const emptyHost = createMemoryPlatformServices({ files: { [PATH]: emptySixteenOriginal } });
+  const emptyOpened = await openTilesetArtDocument(emptyHost.fs, identity);
+  ok(emptyOpened.ok);
+  const emptySixteen = emptyOpened.document;
+  equal(emptySixteen.getSnapshot().tileSize, 16);
+  equal(emptySixteen.getSnapshot().tiles.length, 0);
+  const blank = append(16, new Array<number>(16 * 16 * 4).fill(0));
+  ok(tilesetArtCodec.isCommand(blank));
+  const blankResult = emptySixteen.apply(blank);
+  ok(blankResult.ok);
+  equal(emptySixteen.getSnapshot().edits.length, 1);
+  const blankSaved = readTileset(emptySixteen.serialize());
+  ok(blankSaved.ok);
+  const expectedBlank = new Uint8Array(16 * 16 * 3);
+  for (let pixel = 0; pixel < 16 * 16; pixel += 1) expectedBlank.set([0, 1, 2], pixel * 3);
+  deepEqual(blankSaved.value.tiles[0]!.pixels, expectedBlank);
+  ok(emptySixteen.undo(blankResult.editId).ok);
+  deepEqual(emptySixteen.serialize(), emptySixteenOriginal);
+  ok(emptySixteen.redo(blankResult.editId).ok);
+  ok((await emptySixteen.save()).ok);
+  const emptyStored = await emptyHost.fs.read(PATH);
+  ok(emptyStored.ok);
+  deepEqual(emptyStored.value, emptySixteen.serialize());
+
+});
+
+test("append history captures the crop and never joins another edit's gesture", () => {
+  const doc = open(bytesOf(2, []));
+  const rgba = new Array<number>(16 * 16 * 4).fill(0);
+  rgba.splice(0, 4, 90, 80, 70, 255);
+  const options = { coalesce: "same-tool" };
+  const command = append(16, rgba);
+  const first = doc.apply(command, options);
+  ok(first.ok);
+
+  rgba[3] = 127;
+  const invalid = doc.apply(command, options);
+  ok(!invalid.ok);
+  equal(invalid.rejection.message, "TST pixels cannot represent partial alpha.");
+
+  rgba.splice(0, 4, 12, 34, 56, 255);
+  const second = doc.apply(command, options);
+  ok(second.ok);
+  ok(doc.undo(second.editId).ok);
+  deepEqual(doc.getSnapshot().tiles.map((tile) => tile.pixels.slice(0, 4)), [[90, 80, 70, 255]]);
+  rgba.fill(0);
+  ok(doc.redo(second.editId).ok);
+  deepEqual(doc.getSnapshot().tiles.map((tile) => tile.pixels.slice(0, 4)), [[90, 80, 70, 255], [12, 34, 56, 255]]);
+});
+
+test("append refusals leave the tileset and history unchanged", () => {
+  const mismatchBytes = bytesOf(1, []);
+  const mismatchDoc = open(mismatchBytes);
+  const mismatch = mismatchDoc.apply(append(16, new Array<number>(16 * 16 * 4).fill(0)));
+  ok(!mismatch.ok);
+  equal(mismatchDoc.getSnapshot().tiles.length, 0);
+
+  const partial = new Array<number>(32 * 32 * 4).fill(0);
+  partial[3] = 127;
+  const alphaBytes = bytesOf(1, []);
+  const alphaDoc = open(alphaBytes);
+  ok(!alphaDoc.apply(append(32, partial)).ok);
+
+  const key = new Array<number>(32 * 32 * 4).fill(0);
+  const keyBytes = bytesOf(1, []);
+  key[0] = 0;
+  key[1] = 1;
+  key[2] = 2;
+  key[3] = 255;
+  const keyDoc = open(keyBytes);
+  ok(!keyDoc.apply(append(32, key)).ok);
+
+  const indexed = new Array<number>(32 * 32 * 4).fill(0);
+  const indexedBytes = bytesOf(3, []);
+  indexed[0] = 1;
+  indexed[1] = 2;
+  indexed[2] = 3;
+  indexed[3] = 255;
+  const indexedDoc = open(indexedBytes);
+
+  ok(!indexedDoc.apply(append(32, indexed)).ok);
+
+  for (const [doc, original] of [
+    [mismatchDoc, mismatchBytes],
+    [alphaDoc, alphaBytes],
+    [keyDoc, keyBytes],
+    [indexedDoc, indexedBytes],
+  ] as const) {
+    deepEqual(doc.serialize(), original);
+    equal(doc.getSnapshot().tiles.length, 0);
+    equal(doc.getSnapshot().edits.length, 0);
+    equal(doc.getSnapshot().canUndo, false);
+  }
+
+  const parsed = readTileset(bytesOf(1, []));
+  ok(parsed.ok);
+  const storedTile = { pixels: new Uint8Array(32 * 32 * 3) };
+  const full = { ...parsed.value, tiles: new Array(32_767).fill(storedTile) };
+  const limitCommand = append(32, new Array<number>(32 * 32 * 4).fill(0));
+  const unchanged = tilesetArtCodec.apply(full, limitCommand);
+  equal(unchanged, full);
+  equal(unchanged.tiles.length, 32_767);
+  ok(tilesetArtCodec.refuse(unchanged, limitCommand, full) !== null);
+  const almostFull = { ...parsed.value, tiles: new Array(32_766).fill(storedTile) };
+  const atLimit = tilesetArtCodec.apply(almostFull, limitCommand);
+  equal(atLimit.tiles.length, 32_767);
+  equal(atLimit.tiles[0], storedTile);
+});
+
 
 test("TST pixel fields are row-major and one gesture saves through the original encoding", () => {
   const firstTile = new Uint8Array(32 * 32 * 3);
@@ -206,4 +363,17 @@ test("the command boundary rejects malformed, sparse, and oversized pixel gestur
   ok(!tilesetArtCodec.isCommand({ ...valid, changes: [{ x: 0, y: 0, rgba: [256, 2, 3, 255] }] }));
   ok(!tilesetArtCodec.isCommand({ ...valid, changes: [] }));
   ok(!tilesetArtCodec.isCommand({ ...valid, changes: new Array(1025).fill(valid.changes[0]) }));
+  const validAppend = append(16, new Array<number>(16 * 16 * 4).fill(0));
+  ok(tilesetArtCodec.isCommand(validAppend));
+  ok(!tilesetArtCodec.isCommand({ ...validAppend, rgba: new Array(16 * 16 * 4 - 1).fill(0) }));
+  const sparseRaster = new Array<number>(16 * 16 * 4);
+  sparseRaster[1] = 0;
+  ok(!tilesetArtCodec.isCommand({ ...validAppend, rgba: sparseRaster }));
+  ok(!tilesetArtCodec.isCommand({ ...validAppend, size: 32 }));
+  const fractionalRaster = new Array<number>(16 * 16 * 4).fill(0);
+  fractionalRaster[2] = 1.5;
+  ok(!tilesetArtCodec.isCommand({ ...validAppend, rgba: fractionalRaster }));
+  const oversizedChannel = new Array<number>(16 * 16 * 4).fill(0);
+  oversizedChannel[3] = 256;
+  ok(!tilesetArtCodec.isCommand({ ...validAppend, rgba: oversizedChannel }));
 });

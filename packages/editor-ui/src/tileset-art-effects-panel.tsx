@@ -16,6 +16,7 @@ export interface TilesetArtEffectsPanelProps {
   readonly tile: number;
   readonly stale: boolean;
   readonly busy: boolean;
+  readonly applying: boolean;
   readonly onApply: (changes: readonly TilesetPixelChange[]) => void;
   readonly onCancel: () => void;
 }
@@ -26,6 +27,7 @@ type Blocker = readonly [number, number];
 
 interface EffectActions {
   readonly canApply: boolean;
+  readonly applying: boolean;
   readonly canAddBlocker: boolean;
   readonly canRemoveBlocker: boolean;
   readonly apply: () => void;
@@ -37,7 +39,8 @@ interface EffectActions {
 export const TILESET_EFFECT_COMMANDS = defineCommands<EffectActions>([
   { id: "tilesetEffects.apply", label: "Apply Tile Effect", description: "Apply the preview to this tile as one undoable edit.", category: "Edit",
     enabled: (actions) => actions.canApply || "The preview is unchanged, invalid, stale or busy", run: (actions) => actions.apply() },
-  { id: "tilesetEffects.cancel", label: "Cancel Tile Effect", description: "Close the effect preview without changing the tile.", category: "Edit", keys: "Escape", run: (actions) => actions.cancel() },
+  { id: "tilesetEffects.cancel", label: "Cancel Tile Effect", description: "Close the effect preview without changing the tile.", category: "Edit", keys: "Escape",
+    enabled: (actions) => !actions.applying || "Wait for the tile edit to finish", run: (actions) => actions.cancel() },
   { id: "tilesetEffects.addBlocker", label: "Add Shadow Blocker", description: "Add the entered pixel coordinate to the shadow preview.", category: "Edit",
     enabled: (actions) => actions.canAddBlocker || "Enter an unused in-bounds pixel coordinate", run: (actions) => actions.addBlocker() },
   { id: "tilesetEffects.removeBlocker", label: "Remove Shadow Blocker", description: "Remove the selected pixel coordinate from the shadow preview.", category: "Edit",
@@ -53,7 +56,7 @@ function numericInput(id: string, label: string, value: string, min: number, max
   </label>;
 }
 
-export function TilesetArtEffectsPanel({ id, tiles, tile, stale, busy, onApply, onCancel }: TilesetArtEffectsPanelProps) {
+export function TilesetArtEffectsPanel({ id, tiles, tile, stale, busy, applying, onApply, onCancel }: TilesetArtEffectsPanelProps) {
   const source = tiles[tile];
   const matchingTile = tiles.findIndex((candidate, index) => index !== tile && candidate.width === source?.width && candidate.height === source?.height);
   const [kind, setKind] = useState<EffectKind>("shade");
@@ -145,7 +148,7 @@ export function TilesetArtEffectsPanel({ id, tiles, tile, stale, busy, onApply, 
   const canRemoveBlocker = kind === "shadow" && blockers[blockerSelected] !== undefined;
   const canApply = previewAvailable && !stale && !busy && effect !== null && changes.length > 0;
   const commands = useEditorCommands(TILESET_EFFECT_COMMANDS, {
-    canApply, canAddBlocker, canRemoveBlocker,
+    canApply, canAddBlocker, canRemoveBlocker, applying,
     apply: () => { if (canApply) onApply(changes); },
     cancel: onCancel,
     addBlocker: () => {
@@ -177,8 +180,8 @@ export function TilesetArtEffectsPanel({ id, tiles, tile, stale, busy, onApply, 
     context.putImageData(image, 0, 0);
   }, [source, result]);
 
-  const status = stale
-    ? "The tile or document changed. Cancel and open a fresh preview before applying."
+  const status = applying ? "Applying the effect…"
+    : stale ? "The tile or document changed. Cancel and open a fresh preview before applying."
     : busy ? "The tile is busy; wait before applying this preview."
     : !previewAvailable ? "The effect preview is unavailable."
     : effect === null ? "Enter valid values within the stated ranges."
