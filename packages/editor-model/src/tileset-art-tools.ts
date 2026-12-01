@@ -28,7 +28,17 @@ export function tilesetArtGesturePixels(tool: TilesetArtTool, start: PixelPoint,
   else if (tool === "ellipse") points = ellipsePixels(box(start, end), false);
   else if (tool === "ellipse-filled") points = ellipsePixels(box(start, end), true);
   else points = [[end[0], end[1]]];
-  return points.filter(([x, y]) => x >= 0 && y >= 0 && x < width && y < height);
+  const pixels: PixelPoint[] = [];
+  const seen = new Set<number>();
+  for (const point of points) {
+    const [x, y] = point;
+    if (x < 0 || y < 0 || x >= width || y >= height) continue;
+    const key = y * width + x;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    pixels.push(point);
+  }
+  return pixels;
 }
 
 function colorAt(tile: TilesetArtTile, x: number, y: number): PixelRgba {

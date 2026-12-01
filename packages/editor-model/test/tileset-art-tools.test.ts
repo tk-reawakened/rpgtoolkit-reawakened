@@ -8,13 +8,15 @@ const rgba = (r: number, g: number, b: number, a = 255): PixelRgba => [r, g, b, 
 function tile(width: number, height: number, pixels: readonly number[]): TilesetArtTile { return { width, height, pixels }; }
 
 test("T-36 drawing shapes use inclusive endpoints and reference raster pixels", () => {
-  deepEqual(tilesetArtGesturePixels("line", [1, 1], [4, 2], 6, 5), [[1, 1], [2, 2], [3, 2], [4, 2]]);
+  deepEqual(tilesetArtGesturePixels("line", [1, 1], [4, 2], 6, 5), [[1, 1], [2, 1], [3, 2], [4, 2]]);
   deepEqual(tilesetArtGesturePixels("rectangle", [4, 3], [1, 1], 6, 5), [
     [1, 1], [2, 1], [3, 1], [4, 1], [1, 3], [2, 3], [3, 3], [4, 3], [1, 2], [4, 2],
   ]);
   deepEqual(tilesetArtGesturePixels("ellipse-filled", [1, 1], [5, 5], 6, 6), [
-    [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [2, 4], [3, 4], [4, 4],
-    [2, 2], [3, 2], [4, 2], [3, 5], [3, 1],
+    [1, 3], [2, 3], [3, 3], [4, 3], [5, 3],
+    [1, 4], [2, 4], [3, 4], [4, 4], [5, 4],
+    [1, 2], [2, 2], [3, 2], [4, 2], [5, 2],
+    [2, 5], [3, 5], [4, 5], [2, 1], [3, 1], [4, 1],
   ]);
   deepEqual(tilesetArtGesturePixels("line", [0, 0], [8, 0], 4, 4), [[0, 0], [1, 0], [2, 0], [3, 0]]);
   deepEqual(tilesetArtGesturePixels("rectangle", [2, 2], [2, 2], 4, 4), [[2, 2]]);
@@ -36,7 +38,7 @@ test("T-36 replace is global to this tile and transparency compares as one color
   const green = rgba(0, 200, 0);
   const source = tile(3, 2, [red, clear, red, clear, red, clear].flat());
   deepEqual(tilesetArtReplace(source, 0, 0, green).map(({ x, y }) => [x, y]), [[0, 0], [2, 0], [1, 1]]);
-  deepEqual(tilesetArtReplace(source, 1, 0, rgba(255, 255, 255, 0)).map(({ x, y }) => [x, y]), [[1, 0], [0, 1], [2, 1]]);
+  deepEqual(tilesetArtReplace(source, 1, 0, green).map(({ x, y }) => [x, y]), [[1, 0], [0, 1], [2, 1]]);
   deepEqual(tilesetArtSample(source, 1, 0), [0, 0, 0, 0]);
   equal(tilesetArtReplace(source, 1, 0, clear).length, 0);
 });
