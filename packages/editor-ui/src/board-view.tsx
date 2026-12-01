@@ -553,6 +553,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const open = navigation?.open;
   const objectNavigation: BoardObjectsNavigation | undefined = pick === undefined || open === undefined ? undefined : {
     open,
+    ...(workspace?.kind === "local" ? { reportNotice: workspace.reportNotice } : {}),
     pickAsset: async (kind) => {
       const request = kind === "program" ? { kind: "programs" as const, extensions: [".prg"], field: "program source" }
         : kind === "sprite" ? { kind: "items" as const, extensions: [".itm"], field: "item sprite definition" }

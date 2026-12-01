@@ -13,6 +13,7 @@ let inspectorsMade = 0;
 export interface BoardObjectsNavigation {
   open(path: string): Promise<string | null>;
   pickAsset(kind: "program" | "sprite" | "image", current: string): Promise<string | null>;
+  reportNotice?(message: string): void;
 }
 
 export interface BoardObjectsViewProps {
@@ -126,7 +127,11 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     if (picked === null || picked === undefined) return;
     if (props.isLive?.() === false || doc.getSnapshot().revision !== snapshot.revision
       || currentSelection.current.mode !== mode || currentSelection.current.index !== selectedIndex) {
-      setMessage("The original board selection changed before the asset was chosen. Nothing was changed.");
+      const message = props.isLive?.() === false
+        ? "The original board view closed before the asset was chosen. Nothing was changed."
+        : "The original board selection changed before the asset was chosen. Nothing was changed.";
+      setMessage(message);
+      navigation?.reportNotice?.(message);
       return;
     }
     setDirty(true);

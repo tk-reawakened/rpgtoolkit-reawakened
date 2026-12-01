@@ -49,6 +49,7 @@ export type BoardWorkspacePort = {
   readonly kind: "local";
   readonly inspector: HTMLElement;
   reveal(): void;
+  reportNotice(message: string): void;
 } | {
   readonly kind: "separate";
   reveal(): void;

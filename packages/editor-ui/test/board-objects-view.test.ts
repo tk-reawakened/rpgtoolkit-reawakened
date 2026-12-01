@@ -26,13 +26,19 @@ before(async () => {
 
 after(() => GlobalRegistrator.unregister());
 
+type Navigation = {
+  open(path: string): Promise<string | null>;
+  pickAsset(kind: "program" | "sprite" | "image", current: string): Promise<string | null>;
+  reportNotice?(message: string): void;
+};
+
 interface Setup {
   readonly doc: BoardDocument;
   readonly root: HTMLElement;
   readonly view: BoardViewDocument;
   readonly pendingEdits: ReturnType<typeof createPendingEdits>;
   savedBytes(): Uint8Array | undefined;
-  renderView(mode: "vectors" | "programs" | "sprites" | "images", selected: number | null, navigation?: { open(path: string): Promise<string | null>; pickAsset(kind: "program" | "sprite" | "image", current: string): Promise<string | null> }): void;
+  renderView(mode: "vectors" | "programs" | "sprites" | "images", selected: number | null, navigation?: Navigation): void;
 }
 
 async function setup(mode: "vectors" | "programs" | "sprites" | "images" = "vectors", selected: number | null = 0, coordSystem: BoardCoordSystem = "2d"): Promise<Setup> {
@@ -63,7 +69,7 @@ async function setup(mode: "vectors" | "programs" | "sprites" | "images" = "vect
   let activeMode = mode;
   let activeSelected = selected;
   let activeNavigation: Parameters<Setup["renderView"]>[2];
-  const renderView = (nextMode: typeof mode, index: number | null, navigation?: { open(path: string): Promise<string | null>; pickAsset(kind: "program" | "sprite" | "image", current: string): Promise<string | null> }): void => {
+  const renderView = (nextMode: typeof mode, index: number | null, navigation?: Navigation): void => {
     activeMode = nextMode;
     activeSelected = index;
     activeNavigation = navigation;
@@ -362,4 +368,28 @@ test("immediate Save waits for the inspector acknowledgement and writes the acce
   const reopened = createBoardDocument(reopenedHost.fs, s.doc.identity, bytes);
   ok(reopened.ok);
   equal(reopened.document.getSnapshot().vectors[0]!.handle, "saved after acknowledgement");
+});
+
+test("invalidated asset picker reports a workbench-visible refusal without dirtying the board", async () => {
+  const s = await setup("images");
+  const original = s.doc.getSnapshot().images[0]!.file;
+  let complete: ((value: string | null) => void) | null = null;
+  let notice: string | null = null;
+  const navigation: Navigation = {
+    open: async () => null,
+    pickAsset: async () => {
+      const deferred = Promise.withResolvers<string | null>();
+      complete = deferred.resolve;
+      return deferred.promise;
+    },
+    reportNotice: (message) => { notice = message; },
+  };
+  await act(() => s.renderView("images", 0, navigation));
+  await click(s.root, "Choose image");
+  ok(complete);
+  await act(() => s.renderView("images", null, navigation));
+  await act(async () => { complete!("replacement.png"); await Promise.resolve(); });
+  equal(s.doc.getSnapshot().images[0]!.file, original);
+  equal(s.doc.getSnapshot().dirty, false);
+  equal(notice, "The original board selection changed before the asset was chosen. Nothing was changed.");
 });
