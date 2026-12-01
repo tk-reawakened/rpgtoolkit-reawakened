@@ -1,5 +1,7 @@
 import type { Colorref } from "@tk-reawakened/core";
 import {
+  boardObjectGuide,
+  boardObjectLabel,
   cellCentre,
   cellsBetween,
   lightNodeAt,
@@ -89,6 +91,16 @@ function regionPath(context: CanvasRenderingContext2D, points: readonly Pixel[],
   if (closed) context.closePath();
 }
 
+/** On variable artwork, a dark halo and a light label still read independently of the guide colour. */
+function guideLabel(context: CanvasRenderingContext2D, label: string, x: number, y: number, zoom: number): void {
+  context.font = `${11 / zoom}px sans-serif`;
+  context.lineWidth = 3 / zoom;
+  context.strokeStyle = "#141414";
+  context.fillStyle = "#fff";
+  context.strokeText(label, x, y, 160 / zoom);
+  context.fillText(label, x, y, 160 / zoom);
+}
+
 /** Editor guides are separate from the engine picture; missing art is a labelled box, never a fake decoded texture. */
 function paintObjects(context: CanvasRenderingContext2D, props: BoardCanvasProps): void {
   const { board, state, picture, preferences } = props;
@@ -101,12 +113,13 @@ function paintObjects(context: CanvasRenderingContext2D, props: BoardCanvasProps
     ...board.sprites.map((sprite, index) => ({ kind: "sprites" as const, index, left: sprite.x - 16, top: sprite.y - 32, width: 32, height: 32, placeholder: true })),
     ...board.images.map((image, index) => ({ kind: "images" as const, index, left: image.left, top: image.top, width: 32, height: 32, placeholder: true })),
   ];
-  for (const boundsOf of bounds) {
+  const paintBounds = (boundsOf: typeof bounds[number], active: boolean): void => {
     const object = board[boundsOf.kind][boundsOf.index];
-    if (object === undefined || !visible(object.layer)) continue;
-    const active = selected?.kind === boundsOf.kind && selected.index === boundsOf.index;
+    if (object === undefined || !visible(object.layer)) return;
+    const group = boardObjectGuide(boundsOf.kind, object);
+    if (state.hiddenGuides.includes(group)) return;
     const grouped = state.mode === boundsOf.kind && state.objectGroup.includes(boundsOf.index);
-    if (!boundsOf.placeholder && !active && !grouped && state.mode !== boundsOf.kind) continue;
+    if (!boundsOf.placeholder && !active && !grouped && state.mode !== boundsOf.kind) return;
     const left = boundsOf.left + (active ? delta?.x ?? 0 : 0);
     const top = boundsOf.top + (active ? delta?.y ?? 0 : 0);
     if (boundsOf.placeholder) {
@@ -120,59 +133,89 @@ function paintObjects(context: CanvasRenderingContext2D, props: BoardCanvasProps
       context.moveTo(left + boundsOf.width, top);
       context.lineTo(left, top + boundsOf.height);
       context.stroke();
-      context.fillStyle = "#fff";
-      context.font = `${9 / zoom}px sans-serif`;
-      context.fillText(`${boundsOf.kind === "sprites" ? "S" : "I"}${boundsOf.index}`, left + 2 / zoom, top + 10 / zoom);
+      if (!active) guideLabel(context, boardObjectLabel(boundsOf.kind, boundsOf.index, object), left + 3 / zoom, top + 12 / zoom, zoom);
     }
     context.lineWidth = (active || grouped ? 3 : 1) / zoom;
     context.strokeStyle = active || grouped ? COLOURS.selection : boundsOf.kind === "sprites" ? preferences.itemColor : "#b7b7b7";
     context.setLineDash(active && delta !== null ? [4 / zoom, 3 / zoom] : []);
     context.strokeRect(left, top, boundsOf.width, boundsOf.height);
     context.setLineDash([]);
-  }
-  if (state.mode === "vectors" || state.mode === "programs") {
-    for (const kind of ["vectors", "programs"] as const) {
-      board[kind].forEach((object, index) => {
-        const type = "type" in object ? object.type : "program";
-        if (!visible(object.layer) || state.hiddenObjectTypes.includes(type)) return;
-        const active = selected?.kind === kind && selected.index === index;
-        const grouped = state.mode === kind && state.objectGroup.includes(index);
-        const points = active && delta !== null ? translatedObject(object, delta, state.pointSelection).points : object.points;
-        regionPath(context, points, object.closed !== 0);
-        context.lineWidth = (active || grouped ? 3 : 1.5) / zoom;
-        context.strokeStyle = active || grouped ? COLOURS.selection
-          : type === "program" ? preferences.programColor
-            : type === 0 ? preferences.untypedVectorColor : VECTOR_COLOURS[type] ?? "#aaa";
-        context.stroke();
-        if (active) {
-          for (let at = 0; at < points.length; at += 1) {
-            const point = points[at]!;
-            context.fillStyle = state.pointSelection.includes(at) ? "#fff" : COLOURS.selection;
-            context.fillRect(point.x - 3 / zoom, point.y - 3 / zoom, 6 / zoom, 6 / zoom);
-          }
-          if (points.length > 0) {
-            const xs = points.map((point) => point.x), ys = points.map((point) => point.y);
-            context.lineWidth = 1 / zoom;
-            context.setLineDash([4 / zoom, 3 / zoom]);
-            context.strokeRect(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-            context.setLineDash([]);
-          }
-        }
-        if (kind === "vectors" && preferences.showVectorPointIndices) {
-          context.font = `${11 / zoom}px sans-serif`;
-          context.fillStyle = "#fff";
-          context.strokeStyle = "#101010";
-          context.lineWidth = 2 / zoom;
-          points.forEach((point, at) => {
-            const label = String(at + 1);
-            const x = point.x + 6 / zoom;
-            const y = point.y - 6 / zoom;
-            context.strokeText(label, x, y);
-            context.fillText(label, x, y);
-          });
+    if (active) guideLabel(context, boardObjectLabel(boundsOf.kind, boundsOf.index, object), left + 3 / zoom, top + 12 / zoom, zoom);
+  };
+
+  type Area = BoardDocumentSnapshot["vectors"][number] | BoardDocumentSnapshot["programs"][number];
+  const paintArea = (kind: "vectors" | "programs", object: Area, index: number, active: boolean): void => {
+    const type = "type" in object ? object.type : "program";
+    if (!visible(object.layer) || state.hiddenObjectTypes.includes(type)) return;
+    const group = boardObjectGuide(kind, object);
+    if (state.hiddenGuides.includes(group)) return;
+    const locked = state.lockedGuides.includes(group);
+    const grouped = state.mode === kind && state.objectGroup.includes(index);
+    const points = active && delta !== null ? translatedObject(object, delta, state.pointSelection).points : object.points;
+    regionPath(context, points, object.closed !== 0);
+    const width = (active || grouped ? 3 : 1.5) / zoom;
+    context.setLineDash(group === "walk-behind" ? [6 / zoom, 4 / zoom] : []);
+    context.lineWidth = width + 2 / zoom;
+    context.strokeStyle = "rgba(0, 0, 0, 0.8)";
+    context.stroke();
+    context.lineWidth = width;
+    context.strokeStyle = active || grouped ? COLOURS.selection
+      : type === "program" ? preferences.programColor
+        : type === 0 ? preferences.untypedVectorColor : VECTOR_COLOURS[type] ?? "#aaa";
+    context.stroke();
+    context.setLineDash([]);
+    const anchor = points[0];
+    if (anchor !== undefined && (active || group === "walls" || group === "walk-behind")
+      && anchor.x >= state.viewport.x && anchor.y >= state.viewport.y
+      && anchor.x < state.viewport.x + state.viewport.width / zoom && anchor.y < state.viewport.y + state.viewport.height / zoom) {
+      guideLabel(context, boardObjectLabel(kind, index, object), anchor.x + 5 / zoom, anchor.y + 13 / zoom, zoom);
+    }
+    if (active && anchor !== undefined) {
+      let left = anchor.x, top = anchor.y, right = anchor.x, bottom = anchor.y;
+      points.forEach((point, at) => {
+        left = Math.min(left, point.x); top = Math.min(top, point.y);
+        right = Math.max(right, point.x); bottom = Math.max(bottom, point.y);
+        if (!locked) {
+          context.fillStyle = state.pointSelection.includes(at) ? "#fff" : COLOURS.selection;
+          context.fillRect(point.x - 3 / zoom, point.y - 3 / zoom, 6 / zoom, 6 / zoom);
         }
       });
+      context.lineWidth = 1 / zoom;
+      context.strokeStyle = COLOURS.selection;
+      context.setLineDash([4 / zoom, 3 / zoom]);
+      context.strokeRect(left, top, right - left, bottom - top);
+      context.setLineDash([]);
     }
+    if (kind === "vectors" && preferences.showVectorPointIndices) {
+      context.font = `${11 / zoom}px sans-serif`;
+      context.fillStyle = "#fff";
+      context.strokeStyle = "#101010";
+      context.lineWidth = 2 / zoom;
+      points.forEach((point, at) => {
+        const label = String(at + 1);
+        const x = point.x + 6 / zoom;
+        const y = point.y - 6 / zoom;
+        context.strokeText(label, x, y);
+        context.fillText(label, x, y);
+      });
+    }
+  };
+
+  let selectedBounds: typeof bounds[number] | undefined;
+  for (const guide of bounds) {
+    if (selected?.kind === guide.kind && selected.index === guide.index) selectedBounds = guide;
+    else paintBounds(guide, false);
+  }
+  for (const kind of ["vectors", "programs"] as const) {
+    board[kind].forEach((object, index) => {
+      if (selected?.kind !== kind || selected.index !== index) paintArea(kind, object, index, false);
+    });
+  }
+  // Selection sits above the ordinary guides without changing the engine picture or the chooser order.
+  if (selectedBounds !== undefined) paintBounds(selectedBounds, true);
+  else if (selected?.kind === "vectors" || selected?.kind === "programs") {
+    const object = board[selected.kind][selected.index];
+    if (object !== undefined) paintArea(selected.kind, object, selected.index, true);
   }
   if (pending?.kind === "object-path") {
     regionPath(context, [...pending.points, pending.current], false);
@@ -395,6 +438,7 @@ export function BoardCanvas(props: BoardCanvasProps) {
       class="tkr-board-canvas"
       role="img"
       aria-label="The board as the engine draws it"
+      aria-description="Editing guides are separate from the game. Use the scene outline to choose a placed object with the keyboard."
       aria-busy={state.busy}
       // Focusable by pointer, not a tab stop: the cell grid is the keyboard way in. Clicking the canvas puts the focus in
       // the board, so tool shortcuts, Undo, Redo and Escape reach it instead of the page body.

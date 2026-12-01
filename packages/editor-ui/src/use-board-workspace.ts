@@ -1,5 +1,5 @@
 import type { Colorref } from "@tk-reawakened/core";
-import { zoomOf, type BoardDocumentSnapshot, type BoardEditor, type BoardEditorState, type BoardObjectKind } from "@tk-reawakened/editor-model";
+import { boardObjectGuide, sameStoredValue, zoomOf, type BoardDocumentSnapshot, type BoardEditor, type BoardEditorState, type BoardObjectKind } from "@tk-reawakened/editor-model";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { BoardCanvasBookmark, BoardInspectorAction, BoardInspectorResult, BoardInspectorState, BoardWorkspacePort } from "./board-workspace-port.ts";
 
@@ -36,10 +36,10 @@ export function useBoardWorkspace(options: BoardWorkspaceOptions) {
     if (state.objectSelection !== null && settings) setSettings(false);
     preferredSelection.current = state.objectSelection;
   }
-  const { mode, objectSelection, pointSelection, layer, busy } = state;
+  const { mode, objectSelection, pointSelection, layer, busy, hidden, hiddenObjectTypes, hiddenGuides, lockedGuides } = state;
   const projection = useMemo<BoardInspectorState>(() => ({
-    mode, objectMode, selection: objectSelection, pointSelection, layer, busy, settings, revision: snapshot.revision,
-  }), [mode, objectMode, objectSelection, pointSelection, layer, busy, settings, snapshot.revision]);
+    mode, objectMode, selection: objectSelection, pointSelection, lockedGuides, layer, busy, settings, revision: snapshot.revision,
+  }), [mode, objectMode, objectSelection, pointSelection, lockedGuides, layer, busy, settings, snapshot.revision]);
   const projected = useRef(projection);
   projected.current = projection;
 
@@ -47,13 +47,15 @@ export function useBoardWorkspace(options: BoardWorkspaceOptions) {
     if (!live.current) return CLOSED;
     const current = latest.current;
     const actual = editor.getState();
+    const latestSnapshot = current.getSnapshot();
     if (captured.mode !== actual.mode || captured.selection?.kind !== actual.objectSelection?.kind
-      || captured.selection?.index !== actual.objectSelection?.index || captured.revision !== current.getSnapshot().revision) return STALE;
+      || captured.selection?.index !== actual.objectSelection?.index || captured.revision !== latestSnapshot.revision
+      || !sameStoredValue(captured.lockedGuides, actual.lockedGuides)) return STALE;
     if (action.type === "settings") { setSettings(action.open); return OK; }
-    if (actual.busy || current.getSnapshot().readOnly !== null) return FAILED;
+    if (actual.busy || latestSnapshot.readOnly !== null) return FAILED;
     switch (action.type) {
       case "select": editor.selectObject(action.index); return OK;
-      case "return-to-draft": editor.setMode(action.selection.kind); editor.selectObject(action.selection.index); return OK;
+      case "return-to-draft": editor.selectTarget(action.selection); return OK;
       case "select-points": editor.selectPoints(action.indices); return OK;
       case "create": return await editor.createObject() ? OK : FAILED;
       case "remove": return await editor.removeObject() ? OK : FAILED;
@@ -61,6 +63,12 @@ export function useBoardWorkspace(options: BoardWorkspaceOptions) {
       case "pick-start": current.chooseStart(captured.revision); return OK;
       case "set-start": return await current.setStart(action.column, action.row, action.layer, captured.revision) ? OK : FAILED;
       case "pick-transparent": return await new Promise((resolve: (result: BoardInspectorResult) => void) => {
+        const target = actual.objectSelection;
+        const record = target === null ? undefined : latestSnapshot[target.kind][target.index];
+        if (record !== undefined && target !== null && actual.lockedGuides.includes(boardObjectGuide(target.kind, record))) {
+          resolve({ ok: false, message: "This object's guide is locked. Unlock it in the scene outline to edit." });
+          return;
+        }
         waitingColour.current?.(FAILED);
         waitingColour.current = resolve;
         current.chooseColour((colour) => {
@@ -68,6 +76,7 @@ export function useBoardWorkspace(options: BoardWorkspaceOptions) {
           waitingColour.current = null;
           const now = projected.current;
           resolve(!live.current ? CLOSED : latest.current.getSnapshot().revision !== captured.revision
+            || !sameStoredValue(now.lockedGuides, captured.lockedGuides)
             || now.selection?.kind !== captured.selection?.kind || now.selection?.index !== captured.selection?.index ? STALE : { ok: true, colour });
         });
       });
@@ -81,6 +90,10 @@ export function useBoardWorkspace(options: BoardWorkspaceOptions) {
       editor.setMode(initial.mode);
       editor.setTool(initial.tool);
       editor.setLayer(initial.layer);
+      for (const layer of initial.hidden) editor.setLayerVisible(layer, false);
+      for (const type of initial.hiddenObjectTypes) editor.setObjectTypeVisible(type, false);
+      for (const group of initial.hiddenGuides) editor.setGuideVisible(group, false);
+      for (const group of initial.lockedGuides) editor.setGuideLocked(group, true);
       editor.setZoomIndex(initial.zoomIndex);
       const view = editor.getState().viewport;
       const scale = zoomOf(view);
@@ -109,8 +122,11 @@ export function useBoardWorkspace(options: BoardWorkspaceOptions) {
   const { tool } = state;
   useLayoutEffect(() => {
     if (port?.kind !== "separate") return;
-    const bookmark: BoardCanvasBookmark = { mode, tool, layer, x, y, zoomIndex, selection: objectSelection, revision: snapshot.revision, settings };
+    const bookmark: BoardCanvasBookmark = {
+      mode, tool, layer, hidden, hiddenObjectTypes, hiddenGuides, lockedGuides, x, y, zoomIndex,
+      selection: objectSelection, revision: snapshot.revision, settings,
+    };
     port.storeBookmark(bookmark);
-  }, [port, mode, tool, layer, x, y, zoomIndex, objectSelection, snapshot.revision, settings]);
+  }, [port, mode, tool, layer, hidden, hiddenObjectTypes, hiddenGuides, lockedGuides, x, y, zoomIndex, objectSelection, snapshot.revision, settings]);
   return { projection, run, isLive: () => live.current, openSettings: () => { setSettings(true); port?.reveal(); } };
 }

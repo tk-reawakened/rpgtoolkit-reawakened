@@ -160,6 +160,7 @@ test("production browser workbench: copy, cut and paste whole vectors, with the 
 
   // A partial set of points is refused, and the board stays as saved.
   await page.getByRole("button", { name: "Select all", exact: true }).click();
+  await page.getByText("Vertices (board pixels)", { exact: true }).click();
   await page.getByLabel("Select point 1").check();
   await page.getByRole("button", { name: "Select all points" }).click();
   await page.getByLabel("Select point 1").uncheck();

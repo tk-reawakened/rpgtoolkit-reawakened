@@ -1,6 +1,7 @@
 import { ANIMATION_PROOF_PATH, runAnimationAuthoringProof } from "./animation-proof.ts";
 import { PROPERTIES_BOARD, PROPERTIES_NEIGHBOR, runBoardPropertiesProof } from "./board-properties-proof.ts";
 import { OBJECTS_BOARD, runBoardObjectsProof } from "./board-objects-proof.ts";
+import { OUTLINE_BOARD, runBoardOutlineProof, runSplitBoardOutlineProof } from "./board-outline-proof.ts";
 import { CONNECTED_BOARD, CONNECTED_ITEM, runConnectedAuthoringProof } from "./connected-authoring-proof.ts";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -3394,6 +3395,97 @@ export async function runVscodeBoardObjectsProof(page: Page, expect: Expect, wor
       return editor;
     },
     settle: () => page.waitForTimeout(80),
+  }, expect);
+}
+
+/** Story 30.2 through the packaged board and the native inspector and reference return. */
+export async function runVscodeBoardOutlineProof(page: Page, expect: Expect, workbenchUrl: string, readBacking: (path: string) => Promise<Uint8Array>): Promise<void> {
+  await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
+  await openProjectFile(page, "Main/example.gam", expect, ".tkr-settings");
+  let shelf: Locator | undefined;
+  const currentView = async (path: string): Promise<Locator> => {
+    const editor = await nativeBoardForPath(page, path);
+    shelf = await showVscodeBoardInspector(page, expect);
+    return editor;
+  };
+  const open = async (path: string): Promise<Locator> => {
+    await focusWorkbench(page);
+    await openNativeQuickOpenFile(page, expect, path);
+    return currentView(path);
+  };
+  const expectProgram = async (path: string) => {
+    await expect(page.getByRole("tab", { selected: true }).filter({ hasText: path.split("/").at(-1)! }).first()).toBeVisible();
+    await expect(page.locator(".editor-instance .monaco-editor:visible").last()).toBeVisible();
+  };
+  const save = async (editor: Locator) => {
+    await editor.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
+  };
+  await runBoardOutlineProof({
+    page,
+    read: readBacking,
+    openBoard: open,
+    inspector: () => {
+      if (shelf === undefined) throw new Error("The native board inspector is not open");
+      return shelf;
+    },
+    expectProgram,
+    returnToBoard: async () => {
+      await runCommand(page, expect, "TK Reawakened: Return to board");
+      return currentView(OUTLINE_BOARD);
+    },
+    save,
+    undo: async (editor) => { await editor.locator("canvas").focus(); await page.keyboard.press("ControlOrMeta+z"); },
+    redo: async (editor) => { await editor.locator("canvas").focus(); await page.keyboard.press("ControlOrMeta+Shift+z"); },
+    reopenBoard: async (path) => {
+      await focusWorkbench(page);
+      await runCommand(page, expect, "View: Close Editor");
+      await expect(page.getByRole("tab").filter({ hasText: path.split("/").at(-1)! })).toHaveCount(0);
+      return open(path);
+    },
+    settle: () => page.waitForTimeout(80),
+  }, expect);
+  const evidence = process.env.TKR_VSCODE_BOARD_OUTLINE_SCREENSHOTS;
+  if (evidence !== undefined) {
+    const editor = await nativeBoardForPath(page, OUTLINE_BOARD);
+    const summary = editor.getByText("Scene outline", { exact: true });
+    if (!await summary.evaluate((element) => element.closest("details")?.open === true)) await summary.click();
+    await summary.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${evidence}-wide.png` });
+    const viewport = page.viewportSize();
+    if (viewport !== null) {
+      await page.setViewportSize({ width: 820, height: viewport.height });
+      await expect(summary).toBeVisible();
+      await expect(editor.locator("canvas.tkr-board-canvas")).toBeVisible();
+      await page.screenshot({ path: `${evidence}-narrow.png` });
+      await page.setViewportSize(viewport);
+    }
+    console.log(`Native board scene outline evidence: ${evidence}-{wide,narrow}.png`);
+  }
+  await runCommand(page, expect, "View: Split Editor Right");
+  const [first, second] = await nativeBoardSplit(page, OUTLINE_BOARD);
+  await runSplitBoardOutlineProof({
+    first, second, read: readBacking, save, expectProgram,
+    focus: async (view) => {
+      // Focusing a canvas inside its iframe alone does not activate the VS Code editor group.
+      const groups = page.locator(".editor-group-container").filter({
+        has: page.getByRole("tab", { selected: true }).filter({ hasText: OUTLINE_BOARD.split("/").at(-1)! }),
+      });
+      await expect(groups).toHaveCount(2);
+      await groups.nth(view === first ? 0 : 1).getByRole("tab", { selected: true }).click();
+      return showVscodeBoardInspector(page, expect);
+    },
+    returnToSecond: async () => {
+      await runCommand(page, expect, "TK Reawakened: Return to board");
+      const pair = await nativeBoardSplit(page, OUTLINE_BOARD);
+      await expect.poll(async () => {
+        const group = await page.locator(".editor-group-container.active").boundingBox();
+        const returning = await pair[1].boundingBox();
+        return group !== null && returning !== null && returning.x >= group.x - 1 && returning.x < group.x + group.width;
+      }).toBe(true);
+      return pair;
+    },
   }, expect);
 }
 

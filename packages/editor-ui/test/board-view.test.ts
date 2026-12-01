@@ -149,6 +149,7 @@ test("the preview repaints when serialized composition properties change and und
         stroke() {},
         fill() {},
         fillText() {},
+        strokeText() {},
         setLineDash() {},
         strokeRect() {},
         drawImage(source: HTMLCanvasElement) {
@@ -231,6 +232,7 @@ test("the initial board draws its start marker when navigation differs only by l
         stroke() { if (canvas.classList.contains("tkr-board-canvas")) markerStrokes.push(style); },
         fill() {},
         fillText() {},
+        strokeText() {},
         setLineDash() {},
         strokeRect() {},
         drawImage() {},
