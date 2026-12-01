@@ -20,6 +20,7 @@ test("T-36 drawing shapes use inclusive endpoints and reference raster pixels", 
   ]);
   deepEqual(tilesetArtGesturePixels("line", [0, 0], [8, 0], 4, 4), [[0, 0], [1, 0], [2, 0], [3, 0]]);
   deepEqual(tilesetArtGesturePixels("rectangle", [2, 2], [2, 2], 4, 4), [[2, 2]]);
+  deepEqual(tilesetArtGesturePixels("line", [0.5, 0], [3, 0], 4, 4), []);
 });
 
 test("T-36 fill stops at different pixels and changes only the four-way connected component", () => {
