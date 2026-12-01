@@ -27,17 +27,18 @@ Keep the scene visible while the creator inspects an object or edits board setti
 | --- | --- | --- |
 | Focus and auxiliary controls | Boards A and B are visible and each has a selection; focus B then its toolbar, outline, tileset or inspector | The shelf identifies B and its selection; auxiliary focus retains B. A's selection returns on refocus. |
 | Same document split | Two views of one board have different selections; edit in one view, then undo in the other | Both see the same authored change and undo; neither adopts the other's selection or zoom. |
-| Delayed edit | Start an inspector action in A, then focus B before completion | A's captured project/document/view/object receives the result only if still valid. B never receives it. Closing A, deleting the object, or switching project refuses with a meaningful reason. |
-| Different editor or hidden shelf | Focus a non-board, or hide/move and reopen the shelf | No stale editable board controls on non-board focus. Reopening follows the actual active view and does not reset its context. |
+| Delayed edit | Start an inspector action in A, then focus B before completion | Only A's captured project/document/view/object can receive the result. Closing A, invalidating the object (including deletion or reorder in another view), or switching project refuses with a clear reason. The replacement record and undo history stay unchanged. |
+| Idle shelf reconciliation | Delete the inspected object from another view or close the active board without an edit pending | The old selection clears or reconciles immediately. A reused slot cannot inherit it. On close, use the host's actual next active editor. |
+| Other editor or shelf lifecycle | Open a background tab, focus native text or another non-board editor, or move, hide and recreate the inspector | The background open does not steal focus. Non-board focus has no stale editable board controls. Reopening follows the active view without resetting its context. |
 
 </frozen-after-approval>
 
 ## Code Map
 
 - `packages/editor-ui/src/board-view.tsx`, `board-objects-view.tsx`, `board-properties-view.tsx` — reuse existing canvas, edit trackers and property providers; extract shared shelf content rather than mounting a second board editor.
-- `packages/editor-model/src/board-editor.ts`, `board-document.ts`, `workspace.ts` — separate view state from the existing edit/undo authority. The current browser `tabs.ts` uses document keys; use the delivered 11.30 layout alongside workspace leases, with stable per-view identities for deliberate splits.
+- `packages/editor-model/src/board-editor.ts`, `board-document.ts`, `workspace.ts` — separate view state from shared edits and undo. The browser currently keys tabs by document; use 11.30's layout and workspace leases, with unique live identities for deliberate splits. A legacy kind/slot is not stable identity after deletion or reorder: validate a session identity at the authoritative edit boundary or conservatively invalidate the stale target.
 - `packages/editor-ui/src/command-scope.tsx`, `editor-commands.ts` — share the scope with the inspector and its originating view. Existing toolkit documentation names the `editor-model` command declaration site and allow-list policy.
-- `packages/host-web/src/workbench.ts`, `packages/host-vscode/src/custom-editor.ts`, `document-bridge.ts`, `extension.ts`, `extensions/editor/package.json` — bind the same shelf through real active-view and close events; register a native contributed view in VS Code. Preserve compact view state across webview recreation without relying on new blanket context retention.
+- `packages/host-web/src/workbench.ts`, `packages/host-vscode/src/custom-editor.ts`, `document-bridge.ts`, `extension.ts`, `extensions/editor/package.json` — bind the same shelf through active-view and close events. In VS Code, register the contributed view and route through the extension host by live panel identity, not document URI or whichever webview last sent a message. Restore compact view state without adding blanket context retention.
 
 ## Tasks & Acceptance
 
@@ -49,12 +50,15 @@ Keep the scene visible while the creator inspects an object or edits board setti
 
 **Acceptance Criteria:**
 - Given either host and two real boards, the cases in the matrix pass by pointer and keyboard. Browsing, selection, and layout changes do not dirty either board. A shared-document split still saves and undoes through one model.
+- Given focus in the shelf, Save uses #2950's existing pending-edit and Save behavior for the originating board. In the browser, converted actions appear once in the focused command palette and leave when a non-board editor takes focus. Existing Run Game and Test Board routes still work; native VS Code palette parity is not added by this story.
 - Given a board settings visit, the board remains visible. Given normal and narrow panes, the creator can reach and reopen the inspector by keyboard without losing selection or mistaking a collapsed shelf for an empty selection.
 - Given a real room in each host, record revision, host/version, viewport and theme for before/after evidence. Check light/dark and host high contrast; capture the active canvas, toolbar and inspector together. Use the mock as a comparison, not as acceptance evidence.
 
 ## Implementation Notes
 
 ## Plan Change Log
+
+- Independent planning review tightened live-panel routing, legacy slot invalidation and the Save/command regression checks.
 
 ## Review Triage Log
 
