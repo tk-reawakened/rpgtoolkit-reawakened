@@ -228,7 +228,8 @@ export async function installMobileWasmProvenance(page, {
           processorId, order: seq, voice, track, cue: cueId ?? null, loop: loop === true, playedAtEpochMs: atEpochMs,
         }));
       const controls = observed.records
-        .filter((record) => record.direction === "out" && ["stop", "pause", "resume", "setLoop"].includes(record.kind))
+        .filter((record) => (record.direction === "out" && ["stop", "pause", "resume", "setLoop"].includes(record.kind))
+          || (record.direction === "in" && record.kind === "ended"))
         .map(({ processorId, seq, voice, kind, atEpochMs }) => ({ processorId, order: seq, voice, kind, atEpochMs }));
       const evidence = {
         session: observed.session,
