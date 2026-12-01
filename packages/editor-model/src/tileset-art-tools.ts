@@ -94,4 +94,70 @@ export function tilesetArtSample(tile: TilesetArtTile, x: number, y: number): Pi
   if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= tile.width || y >= tile.height) return null;
   const rgba = colorAt(tile, x, y);
   return rgba[3] === 0 ? [0, 0, 0, 0] : rgba;
+
+}
+export type TilesetArtTransform =
+  | "rotate-90-clockwise" | "rotate-180" | "rotate-90-counterclockwise"
+  | "mirror-horizontal" | "flip-vertical"
+  | "cut-upper-left" | "cut-upper-right" | "cut-lower-left" | "cut-lower-right"
+  | "skew-right-wrap" | "skew-left-wrap" | "skew-right-broken" | "skew-left-broken";
+export type TilesetArtScrollDirection = "north" | "south" | "east" | "west";
+
+type SourcePixel = (x: number, y: number) => number | null;
+
+function remapTile(tile: TilesetArtTile, sourceAt: SourcePixel): TilesetPixelChange[] {
+  const { width, height } = tile;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || width !== height || tile.pixels.length !== width * height * 4) return [];
+  const changes: TilesetPixelChange[] = [];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const source = sourceAt(x, y);
+      const sourceOffset = source === null ? -1 : source * 4;
+      const red = sourceOffset < 0 ? 0 : tile.pixels[sourceOffset] ?? 0;
+      const green = sourceOffset < 0 ? 0 : tile.pixels[sourceOffset + 1] ?? 0;
+      const blue = sourceOffset < 0 ? 0 : tile.pixels[sourceOffset + 2] ?? 0;
+      const alpha = sourceOffset < 0 ? 0 : tile.pixels[sourceOffset + 3] ?? 0;
+      const targetOffset = (y * width + x) * 4;
+      if (tile.pixels[targetOffset + 3] !== alpha
+        || (alpha !== 0 && (tile.pixels[targetOffset] !== red || tile.pixels[targetOffset + 1] !== green || tile.pixels[targetOffset + 2] !== blue))) {
+        changes.push({ x, y, rgba: [red, green, blue, alpha] });
+      }
+    }
+  }
+  return changes;
+}
+
+/** Transform one square TST tile into a single paint operation; no file-format or document command is added. */
+export function tilesetArtTransform(tile: TilesetArtTile, transform: TilesetArtTransform): TilesetPixelChange[] {
+  const { width } = tile;
+  if (!Number.isInteger(width) || width <= 0 || width !== tile.height || tile.pixels.length !== width * width * 4) return [];
+  switch (transform) {
+    case "rotate-90-clockwise": return remapTile(tile, (x, y) => (width - 1 - x) * width + y);
+    case "rotate-180": return remapTile(tile, (x, y) => (width - 1 - y) * width + width - 1 - x);
+    case "rotate-90-counterclockwise": return remapTile(tile, (x, y) => x * width + width - 1 - y);
+    case "mirror-horizontal": return remapTile(tile, (x, y) => y * width + width - 1 - x);
+    case "flip-vertical": return remapTile(tile, (x, y) => (width - 1 - y) * width + x);
+    case "cut-upper-left": return remapTile(tile, (x, y) => x + y < width - 1 ? null : y * width + x);
+    case "cut-upper-right": return remapTile(tile, (x, y) => x > y ? null : y * width + x);
+    case "cut-lower-left": return remapTile(tile, (x, y) => x < y ? null : y * width + x);
+    case "cut-lower-right": return remapTile(tile, (x, y) => x + y > width - 1 ? null : y * width + x);
+    case "skew-right-wrap": return remapTile(tile, (x, y) => y * width + ((x - y) % width + width) % width);
+    case "skew-left-wrap": return remapTile(tile, (x, y) => y * width + ((x + y) % width + width) % width);
+    case "skew-right-broken": return remapTile(tile, (x, y) => x - y < 0 ? null : y * width + x - y);
+    case "skew-left-broken": return remapTile(tile, (x, y) => x + y >= width ? null : y * width + x + y);
+    default: return [];
+  }
+}
+
+/** Wrap-scroll a square TST tile by a positive number of pixels. */
+export function tilesetArtScroll(tile: TilesetArtTile, direction: TilesetArtScrollDirection, amount: number): TilesetPixelChange[] {
+  if (!Number.isInteger(amount) || amount <= 0 || tile.width !== tile.height || tile.width <= 0) return [];
+  const offset = amount % tile.width;
+  switch (direction) {
+    case "north": return remapTile(tile, (x, y) => ((y + offset) % tile.width) * tile.width + x);
+    case "south": return remapTile(tile, (x, y) => ((y - offset + tile.width) % tile.width) * tile.width + x);
+    case "east": return remapTile(tile, (x, y) => y * tile.width + (x - offset + tile.width) % tile.width);
+    case "west": return remapTile(tile, (x, y) => y * tile.width + (x + offset) % tile.width);
+    default: return [];
+  }
 }

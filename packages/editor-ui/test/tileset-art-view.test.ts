@@ -147,7 +147,7 @@ test("a source visit selects its one-based tile in the view only, leaving pixels
   } finally { await act(() => handle?.dispose()); el.remove(); }
 });
 
-test("the drawing tool commands are shared with the workbench", async () => {
+test("the drawing and transform actions are shared with the workbench", async () => {
   const initial = exampleTileset();
   const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
   const opened = createTilesetArtDocument(host.fs, identity, initial);
@@ -163,10 +163,10 @@ test("the drawing tool commands are shared with the workbench", async () => {
   const commands = createCommandRegistry();
   const disconnect = connectEditorCommands(el, commands);
   try {
-    const clearButton = view.querySelector<HTMLButtonElement>('[data-command="tilesetArt.clear"]');
-    ok(clearButton !== null);
-    await act(() => clearButton.focus());
+    ok(view.querySelector('[data-command="tilesetArt.rotateClockwise"]') !== null);
     const ids = commands.getCommands().map(({ id }) => id);
-    for (const id of ["tilesetArt.selectPencil", "tilesetArt.selectFill", "tilesetArt.selectLine", "tilesetArt.clear"]) ok(ids.includes(id), `${id} is registered in the shared workbench`);
+    for (const id of ["tilesetArt.selectPencil", "tilesetArt.selectFill", "tilesetArt.selectLine", "tilesetArt.rotateClockwise", "tilesetArt.scrollEast", "tilesetArt.clear"]) {
+      ok(ids.includes(id), `${id} is registered in the shared workbench`);
+    }
   } finally { disconnect(); await act(() => handle?.dispose()); el.remove(); }
 });

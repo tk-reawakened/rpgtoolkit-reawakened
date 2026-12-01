@@ -43,8 +43,12 @@ export {
   tilesetArtGesturePixels,
   tilesetArtReplace,
   tilesetArtSample,
+  tilesetArtScroll,
+  tilesetArtTransform,
   type PixelRgba,
+  type TilesetArtScrollDirection,
   type TilesetArtTool,
+  type TilesetArtTransform,
 } from "./tileset-art-tools.ts";
 export {
   DEFAULT_NEW_PROJECT,

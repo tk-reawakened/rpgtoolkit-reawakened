@@ -1,4 +1,4 @@
-import { TILESET_ART_COMMANDS, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ConflictChoice, type TilesetArtCommand, type TilesetArtSnapshot, type TilesetArtTool } from "@tk-reawakened/editor-model";
+import { TILESET_ART_COMMANDS, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, tilesetArtScroll, tilesetArtTransform, type ApplyResult, type ConflictChoice, type TilesetArtCommand, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform } from "@tk-reawakened/editor-model";
 import { DOS_PALETTE, isoSourceOffset } from "@tk-reawakened/core";
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -133,6 +133,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
   const [colorBank, setColorBank] = useState(["#000000", "#ffffff", "#aa0000", "#00aa00", "#0000aa", "#aaaa00", "#aa00aa", "transparent"]);
   const [shapeAnchor, setShapeAnchor] = useState<readonly [number, number] | null>(null);
   const [previewVersion, setPreviewVersion] = useState(0);
+  const [scrollAmount, setScrollAmount] = useState(1);
   const [showGrid, setShowGrid] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [savePending, setSavePending] = useState(false);
@@ -473,11 +474,27 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
     })));
   };
 
+  const transform = (operation: TilesetArtTransform): void => {
+    cancelGesture();
+    setShapeAnchor(null);
+    const currentTile = doc.getSnapshot().tiles[selectedTile];
+    if (currentTile !== undefined) submit(tilesetArtTransform(currentTile, operation), currentTile);
+  };
+  const scroll = (direction: TilesetArtScrollDirection): void => {
+    cancelGesture();
+    setShapeAnchor(null);
+    const currentTile = doc.getSnapshot().tiles[selectedTile];
+    if (currentTile === undefined) return;
+    const amount = Math.max(1, Math.min(currentTile.width, Math.round(scrollAmount)));
+    submit(tilesetArtScroll(currentTile, direction, amount), currentTile);
+  };
   const commands = useEditorCommands(TILESET_ART_COMMANDS, {
     selected: tool,
     enabled: canPaint,
     select: chooseTool,
     clear,
+    transform,
+    scroll,
   });
 
   return (
@@ -575,6 +592,31 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
         <CommandButton command="tilesetArt.selectFilledRectangle" aria-pressed={tool === "rectangle-filled"} />
         <CommandButton command="tilesetArt.selectEllipse" aria-pressed={tool === "ellipse"} />
         <CommandButton command="tilesetArt.selectFilledEllipse" aria-pressed={tool === "ellipse-filled"} />
+        <fieldset class="tkr-tileset-art-transforms">
+          <legend>Pixel transforms</legend>
+          <CommandButton command="tilesetArt.rotateClockwise" />
+          <CommandButton command="tilesetArt.rotate180" />
+          <CommandButton command="tilesetArt.rotateCounterclockwise" />
+          <CommandButton command="tilesetArt.mirrorHorizontal" />
+          <CommandButton command="tilesetArt.flipVertical" />
+          <CommandButton command="tilesetArt.cutUpperLeft" />
+          <CommandButton command="tilesetArt.cutUpperRight" />
+          <CommandButton command="tilesetArt.cutLowerLeft" />
+          <CommandButton command="tilesetArt.cutLowerRight" />
+          <CommandButton command="tilesetArt.skewRightWrap" />
+          <CommandButton command="tilesetArt.skewLeftWrap" />
+          <CommandButton command="tilesetArt.skewRightBroken" />
+          <CommandButton command="tilesetArt.skewLeftBroken" />
+          <label for={`${ids}-scroll-amount`}>Wrap-scroll pixels</label>
+          <input id={`${ids}-scroll-amount`} aria-label="Wrap-scroll pixels" type="number" min="1" max={String(active?.width ?? 1)} step="1" value={String(scrollAmount)} disabled={!canPaint} onInput={(event) => {
+            const value = event.currentTarget.valueAsNumber;
+            if (Number.isFinite(value)) setScrollAmount(Math.max(1, Math.min(active?.width ?? 1, Math.round(value))));
+          }} />
+          <CommandButton command="tilesetArt.scrollNorth" />
+          <CommandButton command="tilesetArt.scrollSouth" />
+          <CommandButton command="tilesetArt.scrollEast" />
+          <CommandButton command="tilesetArt.scrollWest" />
+        </fieldset>
         <label><input type="checkbox" checked={showGrid} onChange={(event) => setShowGrid(event.currentTarget.checked)} /> Pixel grid</label>
         {active === undefined ? null : <>
           <label for={`${ids}-x`}>Pixel X</label>

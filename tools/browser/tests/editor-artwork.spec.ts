@@ -359,6 +359,33 @@ test("actual browser art gestures stay private until accepted, share history, an
   await assertCleanSurface(page, errors, testInfo);
 });
 
+test("actual browser rotates a tile through the shared action and undoes it as one edit", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  await setup(page);
+  const main = primary(page);
+  const canvas = surface(main);
+  await expect(canvas).toBeVisible();
+  await main.getByLabel("Brush color").fill("#ff00ff");
+  await beginStroke(page, canvas, 2, 4);
+  await page.mouse.up();
+  const marker = await canvasPixel(page, canvas, 2, 4);
+  const rotatedBefore = await canvasPixel(page, canvas, 27, 2);
+  expect(rotatedBefore).not.toEqual(marker);
+
+  await main.getByRole("button", { name: "Rotate 90° Clockwise", exact: true }).click();
+  await expectPixel(page, canvas, 27, 2, marker);
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectPixel(page, canvas, 2, 4, marker);
+  await expectPixel(page, canvas, 27, 2, rotatedBefore);
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectPixel(page, canvas, 2, 4, tilePixel(artBytes, 0, 2, 4));
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await assertCleanSurface(page, errors, testInfo);
+});
+
 test("actual browser drawing keeps freehand segments, shape anchors and transparent brush settings", async ({ page }, testInfo) => {
   const errors = observeErrors(page);
   const folder = await setup(page);
