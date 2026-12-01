@@ -45,12 +45,27 @@ declare global {
  * turns it on with `window.__tkrDiagnostics(true)`. It belongs to the page, so it survives a restart after a quit.
  */
 let normalTitle = document.title;
+let audioWarning: string | null = null;
+let playerError: string | null = null;
 const diagnosticsMode = createDiagnosticsMode(diagnosticsRequested(location.search));
 exposeDiagnosticsMode(diagnosticsMode, window);
 const syncStatusVisibility = (): void => {
   const status = document.querySelector<HTMLElement>("#live-status");
-  if (status !== null && status.dataset["error"] === undefined) status.hidden = !diagnosticsMode.on();
-  if (!diagnosticsMode.on()) document.title = normalTitle;
+  if (status === null) return;
+  const warnings = [playerError, audioWarning].filter((text): text is string => text !== null);
+  if (diagnosticsMode.on()) {
+    status.hidden = false;
+    if (warnings.length > 0) {
+      status.textContent = warnings.join("\n");
+      status.dataset["error"] = "";
+    }
+    return;
+  }
+  status.textContent = warnings.join("\n");
+  status.hidden = warnings.length === 0;
+  if (status.hidden) delete status.dataset["error"];
+  else status.dataset["error"] = "";
+  document.title = normalTitle;
 };
 diagnosticsMode.onChange(syncStatusVisibility);
 
@@ -61,13 +76,9 @@ function setReport(report: LiveReport): void {
   if (diagnosticsMode.on()) document.title = `mobile: ${report.error ?? `${report.board ?? "booting"} ${report.tick} ${report.stateHash}`}`;
 }
 
-/** An error that stops the player is shown whether or not diagnostics mode is on. */
 function showError(message: string): void {
-  const status = document.querySelector<HTMLElement>("#live-status");
-  if (status === null) return;
-  status.textContent = message;
-  status.dataset["error"] = "";
-  status.hidden = false;
+  playerError = message;
+  syncStatusVisibility();
 }
 
 function fail(message: string): void {
@@ -168,8 +179,12 @@ async function start(): Promise<void> {
     activeSession = null;
     if (cleanup !== null) cleanup();
     else session.close();
+    audioWarning = null;
+    playerError = null;
+    delete status.dataset["error"];
     setReport({ tick: 0, stateHash: "", drawHash: "", board: null, player: null });
     status.textContent = "restarting…";
+    status.hidden = false;
     void launch();
   };
 
@@ -229,6 +244,9 @@ function run(
   isCurrent: () => boolean,
   hostViewport: HostViewport,
 ): () => void {
+  audioWarning = null;
+  playerError = null;
+  syncStatusVisibility();
   const stepMs = 1000 / 60;
   let previous = performance.now();
   let accumulator = 0;
@@ -413,10 +431,16 @@ function run(
         normalTitle = bar.showFps ? formatTitleBar(bar, fps) : bar.gameTitle;
         if (!diagnosticsMode.on()) document.title = normalTitle;
       }
+      const audioError = session.audioError();
+      audioWarning = audioError === null ? null : `audio: ${audioError}`;
+      if (audioWarning !== null || playerError !== null) status.dataset["error"] = "";
+      else delete status.dataset["error"];
       if (!diagnosing) {
+        syncStatusVisibility();
         if (!disposed && isCurrent()) frameId = window.requestAnimationFrame(draw);
         return;
       }
+      status.hidden = false;
       status.textContent = [
         `tick ${session.tick()}`,
         `state ${readStateHash()}`,
@@ -425,7 +449,7 @@ function run(
         player === null ? "player: unavailable" : `player ${player.x}, ${player.y}`,
         moved ? "moved: yes" : "moved: no",
         `save ${savePath}: ${saveLabel}`,
-        ...(session.audioError() === null ? [] : [`audio: ${session.audioError()}`]),
+        ...(audioWarning === null ? [] : [audioWarning]),
       ].join("\n");
       if (!disposed && isCurrent()) frameId = window.requestAnimationFrame(draw);
     }).catch((error: unknown) => {

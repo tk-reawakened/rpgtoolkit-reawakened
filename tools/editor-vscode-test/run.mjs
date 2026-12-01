@@ -32,6 +32,7 @@ import { createCreatorTestFiles } from "./creator-tests-fixture.mjs";
 import { CREATOR_PROJECT, runVscodeCreatorAcceptanceProof } from "./creator-acceptance-proof.ts";
 import { runVscodeFirstBoardTutorialProof } from "./first-board-tutorial-proof.ts";
 import { NATIVE_ARTWORK_SOURCE_FIXTURE, NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES, NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH, NATIVE_ARTWORK_SOURCE_PROOF_PATH, runVscodeNativeArtworkCheckpointRefusalProof, runVscodeNativeArtworkSourceProof } from "./native-artwork-source-proof.ts";
+import { routeFetchWithRetry } from "./route-fetch-retry.mjs";
 
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const harness = resolve(root, "tools/editor-vscode-test");
@@ -396,13 +397,13 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
       }
     };
     const providerRoute = captureRouteErrors(async (route) => {
-      const response = await route.fetch();
+      const response = await routeFetchWithRetry(route);
       const source = await response.text();
       if (source.split("__TKR_PROOF_SECRET__").length !== 2) throw new Error("Proof provider no longer matches the credential injection");
       await route.fulfill({ response, body: source.replace("__TKR_PROOF_SECRET__", persistentFs.token) });
     });
     const browserExtensionRoute = captureRouteErrors(async (route) => {
-      const response = await route.fetch();
+      const response = await routeFetchWithRetry(route);
       let source = await response.text();
       const [, bridgePort] = persistentFs.authority.split(".");
       const token = persistentFs.token;
@@ -878,7 +879,7 @@ async function runCreatorAcceptanceLane({ root, harness, extension, port }) {
     // placeholder; serve its source with the token in place or every workspace read fails with invalid credentials.
     await browser.route("**/static/extensions/0/extension.js", async (route) => {
       try {
-        const response = await route.fetch();
+        const response = await routeFetchWithRetry(route);
         const source = await response.text();
         if (source.split("__TKR_PROOF_SECRET__").length !== 2) throw new Error("Proof provider no longer matches the credential injection");
         await route.fulfill({ response, body: source.replace("__TKR_PROOF_SECRET__", persistentFs.token) });

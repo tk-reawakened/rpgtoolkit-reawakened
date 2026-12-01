@@ -84,7 +84,6 @@ writeFileSync(files.config, `${JSON.stringify({
 }, null, 2)}\n`);
 const alias = {
   "@tk-reawakened/synth": createRequire(import.meta.resolve("@tk-reawakened/runner-web")).resolve("@tk-reawakened/synth"),
-  "stb-vorbis": join(root, "tools", "browser", "stb-vorbis-stub.mjs"),
 };
 const bundle = (entry, outfile) => build({ entryPoints: [join(root, "tools", "spikes", "runtime-audio", entry)], outfile, bundle: true, format: "iife", platform: "browser", target: "chrome101", alias, logLevel: "silent" });
 await bundle("host-page.mjs", files.page);

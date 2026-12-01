@@ -6,17 +6,15 @@
 //   node tools/mobile/build.mjs
 
 import { build } from "esbuild";
-import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
 
-// The mobile wrapper carries the same strict policy as the browser page (no `'wasm-unsafe-eval'`), and the MIDI
-// dependency instantiates its Vorbis decoder at import time (#1325, `docs/spec/engine/runners.md#csp-and-banks`), so the
-// same stub alias applies here. The desktop bundle keeps the real decoder; SF3 is a desktop-only path for now.
-const decoderStub = fileURLToPath(new URL("../browser/stb-vorbis-stub.mjs", import.meta.url));
-const alias = { "stb-vorbis": decoderStub };
-
+// Browser, mobile, editor and desktop builds use the same real bundled decoder under ADR 0047.
+// It is only loaded from G6-cleared dependencies; CSP allows WebAssembly and continues to forbid
+// JavaScript `unsafe-eval`, foreign script origins and runtime module downloads.
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
 assertNoBuildOutputCollisions();
@@ -31,8 +29,8 @@ await build({
   platform: "browser",
   target: "chrome120",
   logLevel: "warning",
-  alias,
 });
+
 
 // The AudioWorklet module the mobile player loads from `apps/mobile/audio-worklet.js`.
 await build({
@@ -43,15 +41,57 @@ await build({
   platform: "browser",
   target: "chrome120",
   logLevel: "warning",
-  alias,
 });
+assertOnlyBundledDecoderWasm([
+  hostBuildOutput(root, "mobile", "player-mobile.js"),
+  hostBuildOutput(root, "mobile", "audio-worklet.js"),
+]);
 
 // The webDir Capacitor syncs into the native projects: the page, its bundle, the bundled-asset list and the assets themselves.
 mkdirSync(join(mobile, "dist"), { recursive: true });
 cpSync(join(mobile, "app", "player.html"), join(mobile, "dist", "index.html"));
-mkdirSync(join(mobile, "dist", "apps", "mobile"), { recursive: true });
-cpSync(hostBuildOutput(root, "mobile", "player-mobile.js"), join(mobile, "dist", "apps", "mobile", "player-mobile.js"));
-cpSync(hostBuildOutput(root, "mobile", "audio-worklet.js"), join(mobile, "dist", "apps", "mobile", "audio-worklet.js"));
+const mobileAppAssets = join(mobile, "dist", "apps", "mobile");
+mkdirSync(mobileAppAssets, { recursive: true });
+cpSync(hostBuildOutput(root, "mobile", "player-mobile.js"), join(mobileAppAssets, "player-mobile.js"));
+cpSync(hostBuildOutput(root, "mobile", "audio-worklet.js"), join(mobileAppAssets, "audio-worklet.js"));
+const provenanceManifestPath = join(mobileAppAssets, "audio-worklet.provenance.json");
+const rawWasmControlPath = join(mobileAppAssets, "raw-wasm-control.wasm");
+// Proof-only files must not survive into an ordinary build that reuses this dist directory.
+rmSync(provenanceManifestPath, { force: true });
+rmSync(rawWasmControlPath, { force: true });
+
+// A proof-only build may prepend WebAssembly provenance instrumentation to the packaged worklet. The seam sits after
+// bundling and before packaging, so the shipped build and CSP are untouched: the ordinary build never sets this.
+// The manifest records both digests and proves that stripping the prefix recovers the unmodified byte stream exactly.
+if (process.env.MOBILE_PROVENANCE_INSTRUMENT === "1") {
+  const { createHash } = await import("node:crypto");
+  const { writeFileSync: writeNow } = await import("node:fs");
+  const workletPath = join(mobile, "dist", "apps", "mobile", "audio-worklet.js");
+  const unmodified = readFileSync(workletPath);
+  const { mobileWorkletProofPrefix } = await import("./worklet-proof-observer.mjs");
+  const prefix = mobileWorkletProofPrefix();
+  const instrumented = Buffer.concat([prefix, unmodified]);
+  const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  const recovered = instrumented.subarray(prefix.length);
+  const manifest = {
+    schema: 1,
+    artifact: "instrumented-test-only",
+    note: "The running worklet in this APK is the production worklet plus a provenance prefix; it is not byte-identical to the shipped worklet.",
+    member: "assets/public/apps/mobile/audio-worklet.js",
+    prefixBytes: prefix.length,
+    unmodifiedSha256: sha256(unmodified),
+    instrumentedSha256: sha256(instrumented),
+    recoveredSha256: sha256(recovered),
+  };
+  if (manifest.recoveredSha256 !== manifest.unmodifiedSha256) {
+    throw new Error(`provenance prefix is not a pure prepend; stripping it did not recover the production worklet: ${JSON.stringify(manifest)}`);
+  }
+  writeNow(workletPath, instrumented);
+  writeNow(provenanceManifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  // Give Android's native asset loader a real raw-Wasm response to observe in the proof-only APK.
+  writeNow(rawWasmControlPath, Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]));
+  console.log(`instrumented mobile worklet for proof only: ${manifest.instrumentedSha256} (unmodified ${manifest.unmodifiedSha256})`);
+}
 
 // The bundled-asset list the page reads, plus the actual font/cursor files, so fetches work on a device without a dev server.
 const { readdirSync, writeFileSync } = await import("node:fs");
@@ -70,9 +110,9 @@ const bundled = folders.flatMap((folder) => {
 writeFileSync(hostBuildOutput(root, "mobile", "bundled.json"), `${JSON.stringify({ folders, files: bundled }, null, 2)}\n`);
 cpSync(hostBuildOutput(root, "mobile", "bundled.json"), join(mobile, "dist", "apps", "mobile", "bundled.json"));
 
-// The package the mobile player boots. `pnpm make-package` builds it from the fixture if it is not already present.
-const demoPackage = join(root, "fixtures", "packages", "demo.tpk");
-const demoDescriptor = join(root, "fixtures", "packages", "demo.tpk.json");
+// The proof lane may provide a generated SF3 package; ordinary builds use the fixture-built demo unchanged.
+const demoPackage = resolve(root, process.env.MOBILE_PROOF_PACKAGE ?? join("fixtures", "packages", "demo.tpk"));
+const demoDescriptor = `${demoPackage}.json`;
 if (!existsSync(demoPackage) || !existsSync(demoDescriptor)) {
   throw new Error("demo.tpk and its descriptor must be built first; run `pnpm make-package fixtures/packages/demo` or `pnpm fixtures:fetch`");
 }

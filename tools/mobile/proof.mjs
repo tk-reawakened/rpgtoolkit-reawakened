@@ -9,7 +9,8 @@
 // rotates the device, then relaunches and checks the page's host-blob-presence
 // probe. The field records existence, not game-state restoration.
 
-import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _android } from "@playwright/test";
@@ -22,23 +23,35 @@ import { launchAndConnect as retryAttach } from "./proof-retry.mjs";
 import { probeScreenshotStages } from "./proof-telemetry.mjs";
 import { scheduleEmulatorCleanup } from "./proof-cleanup.mjs";
 import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./proof-tap.mjs";
+import { observePageLifecycle } from "./proof-lifecycle.mjs";
+import { classifyCausalCueCapture, installMobileWasmProvenance, runAndroidAudioCapture, summarizeWorkletPhase, verifyMobileApkPair } from "./native-audio-proof.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
-const appId = "com.tkreawakened.player";
+const { appId, appName } = JSON.parse(readFileSync(join(root, "packages", "runner-mobile", "capacitor.config.json"), "utf8"));
 const activity = `${appId}/.MainActivity`;
-const apk = join(root, "packages", "runner-mobile", "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
+const apk = process.env.MOBILE_PROOF_APK === undefined
+  ? join(root, "packages", "runner-mobile", "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk")
+  : resolve(root, process.env.MOBILE_PROOF_APK);
+const captureApk = join(root, "tools", "mobile", "audio-capture-android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
 const output = resolve(process.env.MOBILE_PROOF_DIR ?? join(root, "artifacts", "mobile-proof"));
 const proof = {
   schema: 1,
   platform: "Android (device details not yet available)",
   apk,
+  apkSha256: null,
   readings: {},
   screenshots: {},
   canvasFrames: {},
   saveProbeMeaning: "save.blobPresent means the host blob exists; the page does not restore game state",
   attachAttempts: [],
+  nativeAudio: null,
+  wasmProvenance: null,
+  sf3Fixture: null,
+  browserLifecycleBeforeProvenanceCollection: null,
+  browserLifecycleAfterProvenanceCollection: null,
 };
+let pageLifecycleObserver = null;
 // Attach gets its own bounded deadline (see #1057): exponential backoff covers emulator/boot
 // jitter and devtools ECONNRESET, while board-entry assertions below remain strict and unretried.
 const ATTACH_TIMEOUT_MS = 180_000;
@@ -410,6 +423,11 @@ function captureFailureEvidence(error) {
     error: error instanceof Error ? error.stack ?? error.message : String(error),
     apk: { path: apk, exists: apkExists, sizeBytes: apkExists ? statSync(apk).size : null },
     screenshotTelemetry: proof.screenshotTelemetry ?? null,
+    browserLifecycle: pageLifecycleObserver?.snapshot() ?? null,
+    browserLifecycleSnapshots: {
+      beforeProvenanceCollection: proof.browserLifecycleBeforeProvenanceCollection,
+      afterProvenanceCollection: proof.browserLifecycleAfterProvenanceCollection,
+    },
     androidLogcat: {
       command: "adb logcat -d -v threadtime -s chromium:* ActivityManager:* AndroidRuntime:*",
       exitCode: logcat.status,
@@ -428,6 +446,12 @@ function captureFailureEvidence(error) {
       output: bootLog.stdout.split(/\r?\n/).slice(-250).join("\n"),
       stderr: bootLog.stderr,
     },
+    audioDriver: {
+      command: "adb logcat -d -b all -v threadtime (audio driver / capture lines)",
+      matchingLines: bootLog.stdout.split(/\r?\n/)
+        .filter((line) => /audio|AudioFlinger|AudioRecord|pcmWrite|audiocapture/i.test(line))
+        .slice(-120),
+    },
   };
   const path = join(output, "failure-evidence.json");
   writeFileSync(path, `${JSON.stringify(evidence, null, 2)}\n`);
@@ -441,6 +465,24 @@ async function main() {
   process.env.ANDROID_SERIAL = serial;
   proof.deviceSerial = serial;
   proof.platform = `Android ${adb("shell", "getprop", "ro.build.version.release")} API ${adb("shell", "getprop", "ro.build.version.sdk")} ${adb("shell", "getprop", "ro.product.cpu.abi")}`;
+  proof.apkSha256 = createHash("sha256").update(readFileSync(apk)).digest("hex");
+  const fixtureManifestPath = process.env.MOBILE_AUDIO_FIXTURE_MANIFEST;
+  if (fixtureManifestPath === undefined && process.env.CI === "true") {
+    throw new Error("CI mobile proof requires MOBILE_AUDIO_FIXTURE_MANIFEST from the APK build");
+  }
+  if (fixtureManifestPath !== undefined) {
+    const resolvedFixtureManifest = resolve(root, fixtureManifestPath);
+    if (!existsSync(resolvedFixtureManifest)) throw new Error(`SF3 fixture metadata is missing: ${resolvedFixtureManifest}`);
+    const metadata = JSON.parse(readFileSync(resolvedFixtureManifest, "utf8"));
+    if (metadata.schema !== 1 || metadata.package?.file !== "demo.tpk"
+      || metadata.soundFont?.file !== "Media/test-minimal.sf3"
+      || !/^[a-f0-9]{64}$/.test(metadata.package?.sha256 ?? "")
+      || !/^[a-f0-9]{64}$/.test(metadata.soundFont?.sha256 ?? "")
+      || !/^[a-f0-9]{64}$/.test(metadata.midi?.sha256 ?? "")) {
+      throw new Error(`invalid SF3 mobile fixture metadata: ${JSON.stringify(metadata)}`);
+    }
+    proof.sf3Fixture = metadata;
+  }
   installApk(apk);
   if (process.env.CI === "true") {
     const cleared = adb("shell", "pm", "clear", appId);
@@ -500,6 +542,82 @@ async function main() {
       page = reconnected.page;
       return page;
     });
+    pageLifecycleObserver = observePageLifecycle(page, device);
+    const captureApkPath = process.env.MOBILE_AUDIO_CAPTURE_APK === undefined
+      ? (process.env.CI === "true" ? captureApk : null)
+      : resolve(root, process.env.MOBILE_AUDIO_CAPTURE_APK);
+    if (captureApkPath === null) {
+      if (process.env.CI === "true") throw new Error("CI mobile proof requires MOBILE_AUDIO_CAPTURE_APK for native output capture");
+      proof.nativeAudio = { status: "not-run", reason: "MOBILE_AUDIO_CAPTURE_APK was not provided" };
+    } else {
+      if (proof.sf3Fixture === null) throw new Error("native SF3 playback proof requires generated fixture metadata");
+      const parityApk = process.env.MOBILE_APK_PARITY;
+      if (!parityApk) throw new Error("native SF3 playback proof requires MOBILE_APK_PARITY pointing to the uninstrumented APK");
+      const apkPair = verifyMobileApkPair(apk, resolve(root, parityApk), proof.sf3Fixture);
+      proof.buildParity = apkPair;
+      const wasmProof = await installMobileWasmProvenance(page, {
+        apkPair,
+        apkSha256: proof.apkSha256,
+        expectedBankSha256: proof.sf3Fixture.soundFont.sha256,
+        expectedMidiSha256: proof.sf3Fixture.midi.sha256,
+        expectedMidiAsset: proof.sf3Fixture.midi.file,
+      });
+      try {
+        proof.nativeAudio = await runAndroidAudioCapture({
+          adb,
+          runAdb,
+          page,
+          playerAppId: appId,
+          playerAppLabel: appName,
+          captureApk: captureApkPath,
+          enterBoard,
+          evidenceFile: join(output, "media-projection-consent-hierarchy.xml"),
+        });
+        proof.browserLifecycleBeforeProvenanceCollection = pageLifecycleObserver?.snapshot() ?? null;
+        try {
+          proof.wasmProvenance = await wasmProof.collect(proof.nativeAudio.cuePlayAcknowledgement.nodeIdentity);
+        } catch (error) {
+          proof.browserLifecycleAfterProvenanceCollection = pageLifecycleObserver?.snapshot() ?? null;
+          throw error;
+        }
+        proof.browserLifecycleAfterProvenanceCollection = pageLifecycleObserver?.snapshot() ?? null;
+        if (proof.wasmProvenance.session.timeOrigin !== proof.nativeAudio.sameSession.after.timeOrigin
+          || proof.wasmProvenance.session.board !== proof.nativeAudio.sameSession.after.board) {
+          throw new Error(`decoder provenance and native output capture came from different WebView sessions: ${JSON.stringify({
+            provenance: proof.wasmProvenance.session,
+            capture: proof.nativeAudio.sameSession.after,
+          })}`);
+        }
+        const cueAcknowledgement = proof.nativeAudio.cuePlayAcknowledgement;
+        const observedCue = proof.wasmProvenance.cuePlayback;
+        const cue = { ...observedCue, processorId: cueAcknowledgement.processorId, contextId: cueAcknowledgement.contextId };
+        if (cue.nodeIdentity !== cueAcknowledgement.nodeIdentity || cue.voice !== cueAcknowledgement.voice
+          || cue.playOrder !== cueAcknowledgement.requestOrder || cue.playAcknowledgementOrder <= cue.playOrder) {
+          throw new Error(`worklet and page traces do not identify the same fixture cue play: ${JSON.stringify({ cue, cueAcknowledgement })}`);
+        }
+        const phases = proof.nativeAudio.phases;
+        for (const phase of phases) {
+          const captured = proof.wasmProvenance.workletOutputCaptureWindows?.[String(phase.capture.windowGeneration)];
+          phase.worklet = summarizeWorkletPhase(captured?.audioQuanta, cue.nodeIdentity,
+            phase.capture.windowGeneration, captured?.overwriteCount);
+        }
+        const verdict = classifyCausalCueCapture({
+          cue,
+          phases,
+          outputTrace: proof.nativeAudio.outputTrace,
+          outputTraceOverflow: proof.nativeAudio.outputTraceOverflow,
+          contextEvents: proof.nativeAudio.contextEvents,
+          contextEventOverflow: proof.nativeAudio.contextEventOverflow,
+          workletOverflow: false,
+          workletDiagnosticRingOverwrites: proof.wasmProvenance.workletOutputQuantumOverwrites,
+        });
+        proof.nativeAudio.causalCaptureVerdict = verdict;
+        if (!verdict.ok) throw new Error(`causal native SF3 capture did not prove selected-route output: ${JSON.stringify(verdict)}`);
+
+      } finally {
+        await wasmProof.dispose();
+      }
+    }
 
     const reconnectBoardPage = async (stage) => {
       await closeDevice(device, PROTOCOL_TIMEOUT_MS).catch(() => {});
