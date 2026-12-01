@@ -2,7 +2,7 @@
 type: feature
 title: "A scene builds its board, with vectors made from tile and asset collision"
 ticket: 15
-status: built
+status: done
 baseline_revision: '2e2f2680f22f72c0658d661754f085751bc3a53e'
 route: full
 route_source: auto
@@ -87,3 +87,5 @@ The [terrain cutover rules](../../../docs/design/terrain-scene-formats.md#approv
 - The native reference and rename suites passed all 34 checks after restoring flow-safe path quoting. The standard packaged VS Code Web acceptance reached and passed Make Package after isolating the unbuilt terrain fixture.
 
 Run focused editor-model and native-data tests, package typechecks, targeted lint, dependency graph and provenance; run the smallest headless-engine proof that compares scene preview with the built board.
+
+Merged as `f79bfb86092d50dd893d6dae7accc4b5e2a6cc03` in [#3232](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3232), closing #1850. The browser and VS Code proofs above exercise the delivered compiler through the editor and player.

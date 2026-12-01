@@ -2,7 +2,7 @@
 type: feature
 title: "Refactor sweep"
 ticket: 13
-status: built
+status: done
 route: oneshot
 route_source: auto
 risk: low
@@ -30,6 +30,8 @@ The native clip, geometry and terrain providers are the three callers. Keep thei
 ## Verification
 
 Run the real VS Code Web native clip and native scene lanes to cover keyboard undo/redo, review cancellation, saved text, and reopen. Run editor document conformance and typecheck.
+
+Merged as `396282ad103577cfb40df611400395c6a38c78e5` in [#3323](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3323), closing #1724. This records the behavior-preserving refactor; it does not claim wider P0 acceptance.
 
 ## Dependencies and decision gate
 
