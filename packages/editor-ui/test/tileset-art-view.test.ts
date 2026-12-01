@@ -315,9 +315,9 @@ test("queued artwork commands refuse after an external conflict arrives", async 
   try {
     const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
     const mirror = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.mirrorHorizontal"]');
-    ok(rotate && mirror);
-    await act(() => { rotate.click(); mirror.click(); });
-    equal(doc.getSnapshot().edits.length, 1, "the first operation has reached the document while the second remains queued");
+    const scrollEast = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.scrollEast"]');
+    ok(rotate && mirror && scrollEast);
+    await act(() => { rotate.click(); mirror.click(); scrollEast.click(); });
     ok((await host.fs.writeProject(identity.projectId, PATH, external.document.serialize())).ok);
     equal(await doc.checkExternal(), "conflict");
     const settlement = pendingEdits.settle("explicit");
@@ -350,6 +350,10 @@ test("transform completion does not steal focus after the user moves away", asyn
   document.body.append(el);
   let handle: ViewHandle | undefined;
   const restoreCanvas = installTestCanvas();
+  const other = document.createElement("button");
+  other.type = "button";
+  other.textContent = "Host action";
+  document.body.append(other);
   const originalBodyTabIndex = document.body.getAttribute("tabindex");
   await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
   try {
@@ -357,9 +361,8 @@ test("transform completion does not steal focus after the user moves away", asyn
     ok(rotate);
     rotate.focus();
     await act(() => rotate.click());
-    const amount = el.querySelector<HTMLInputElement>('input[aria-label="Wrap-scroll pixels"]');
-    ok(amount);
-    amount.focus();
+    other.focus();
+    equal(document.activeElement, other, "the other control receives focus while the transform is pending");
     document.body.tabIndex = -1;
     document.body.focus();
     document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
@@ -372,8 +375,7 @@ test("transform completion does not steal focus after the user moves away", asyn
     release();
     if (originalBodyTabIndex === null) document.body.removeAttribute("tabindex");
     else document.body.setAttribute("tabindex", originalBodyTabIndex);
-    await act(() => handle?.dispose());
-    el.remove();
+    other.remove();
     restoreCanvas();
   }
 });

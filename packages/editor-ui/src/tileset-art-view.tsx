@@ -158,6 +158,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const applyPendingRef = useRef(false);
   const savePendingRef = useRef(false);
   const submitted = useRef(createEditTracker());
+  const mountedRef = useRef(false);
   const pendingEditsLockedRef = useRef(false);
   const currentDocumentRef = useRef(doc);
   currentDocumentRef.current = doc;
@@ -168,14 +169,21 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   }[]>([]);
   const applyCommandRef = useRef<(command: TilesetArtCommand, finish?: () => void) => void>(() => undefined);
   const pendingFocusRef = useRef<PendingFocus | null>(null);
-  useLayoutEffect(() => pendingEdits.register({
-    busy: () => submitted.current.busy(),
-    idle: () => submitted.current.idle(),
-    lock: (locked) => {
-      pendingEditsLockedRef.current = locked;
-      setPendingEditsLocked(locked);
-    },
-  }), [pendingEdits]);
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    const unregister = pendingEdits.register({
+      busy: () => submitted.current.busy(),
+      idle: () => submitted.current.idle(),
+      lock: (locked) => {
+        pendingEditsLockedRef.current = locked;
+        setPendingEditsLocked(locked);
+      },
+    });
+    return () => {
+      mountedRef.current = false;
+      unregister();
+    };
+  }, [pendingEdits]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const oneToOne = useRef<HTMLCanvasElement>(null);
   const isoPreview = useRef<HTMLCanvasElement>(null);
@@ -437,18 +445,37 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     setCanvasIssue(null);
   }, [active, color, cursor, previewVersion, selectedTile, shapeAnchor, showGrid, snapshot.conflict, snapshot.readOnly, tiles, tool, transparentBrush]);
 
+  const drainPendingCommands = (): void => {
+    let next: (typeof pendingCommandsRef.current)[number] | undefined;
+    while (next === undefined && pendingCommandsRef.current.length > 0) {
+      const candidate = pendingCommandsRef.current.shift()!;
+      if (candidate.document === currentDocumentRef.current) next = candidate;
+      else candidate.finish();
+    }
+    if (next === undefined) return;
+    queueMicrotask(() => {
+      if (next.document !== currentDocumentRef.current) {
+        next.finish();
+        drainPendingCommands();
+        return;
+      }
+      applyCommandRef.current(next.command, next.finish);
+    });
+  };
   const applyCommand = (command: TilesetArtCommand, finishPending?: () => void): void => {
     if (finishPending === undefined && (!canTransform || pendingEditsLockedRef.current || savePendingRef.current)) return;
     const finish = finishPending ?? submitted.current.begin();
     if (finishPending !== undefined) {
       if (doc !== currentDocumentRef.current) {
         finish();
+        drainPendingCommands();
         return;
       }
       const current = doc.getSnapshot();
       if (current.conflict !== null || current.readOnly !== null || current.tiles.length === 0 || canvasIssue !== null) {
         setRefusal("The tileset is no longer editable; the queued artwork command was not applied.");
         finish();
+        drainPendingCommands();
         return;
       }
     }
@@ -456,7 +483,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       pendingCommandsRef.current.push({ document: doc, command, finish });
       return;
     }
-    if (pendingFocusRef.current === null && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+    if (mountedRef.current && pendingFocusRef.current === null && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
       const target = document.activeElement;
       const pending: PendingFocus = {
         target,
@@ -498,18 +525,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       finish();
       applyPendingRef.current = false;
       setApplyPending(false);
-      let next: (typeof pendingCommandsRef.current)[number] | undefined;
-      while (next === undefined && pendingCommandsRef.current.length > 0) {
-        const candidate = pendingCommandsRef.current.shift()!;
-        if (candidate.document === currentDocumentRef.current) next = candidate;
-        else candidate.finish();
-      }
-      if (next !== undefined) {
-        queueMicrotask(() => {
-          if (next.document === currentDocumentRef.current) applyCommandRef.current(next.command, next.finish);
-          else next.finish();
-        });
-      }
+      drainPendingCommands();
     });
   };
   applyCommandRef.current = applyCommand;
