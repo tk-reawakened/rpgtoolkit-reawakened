@@ -25,7 +25,7 @@ Two Chromium player tests in CI timed out while waiting for the host audio probe
 1. On integrated PR head `2d5eea1c1047029e5454718aa87d915340a7abf6`, inspect CI run [46573332879](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/46573332879), job `browser (player)`, step `xvfb-run -a pnpm browser:test`.
 2. The job reports failures in `make-package live player renders named host music with exact trim, tick length, and loop boundaries` (`tools/browser/tests/live-player.spec.ts:1379`) and `Chromium MP3 preserves samples across Xing counts and a one-frame stream at both mixer rates` (`tools/browser/tests/live-player.spec.ts:1573`).
 3. Both tests use the real `?package=` player page and `advanceHostAudioSession`; after pressing Shift, `tools/browser/tests/host-audio-probe.ts:128` waits 10 seconds for `window.__hostAudioProbe?.contextState === "running"` and times out.
-4. Expected: the probe observes a running context and the tests continue. Actual: both waits time out. The captured job log has no browser console message, worklet-load failure, route error, or browser error context explaining why the probe did not observe a running context.
+4. Expected: the probe observes a running context and the tests continue. Actual: both waits time out. The `browser-player-test-results` artifact contains one error-context file per failure; each shows only the `Game screen` page snapshot and test source around the wait. Neither artifact nor the CI log contains a browser console message, worklet-load failure, route error, or observed AudioContext state explaining why the probe did not observe a running context.
 
 ## Cause Hypothesis
 
@@ -49,6 +49,7 @@ Unknown. The failure may reflect that the probe did not observe the worklet grap
 ## References
 
 - CI run — https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/46573332879, job `browser (player)`
+- CI error artifact — `browser-player-test-results` from run 46573332879; both snapshots show only `Game screen`
 - Player tests — `tools/browser/tests/live-player.spec.ts`, the two named specs above
 - Probe wait — `tools/browser/tests/host-audio-probe.ts:128`
 - Session audio setup — `packages/runner-web/src/live-session.ts`, AudioContext construction and unlock path
