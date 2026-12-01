@@ -126,6 +126,10 @@ export async function installMobileWasmProvenance(page, {
         window.__tkrMobileOutputGates.push(gate);
         const analyser = context.createAnalyser();
         analyser.fftSize = 2048;
+        const meterSink = context.createGain();
+        meterSink.gain.value = 0;
+        analyser.connect(meterSink);
+        meterSink.connect(context.destination);
         const meterBuffer = new Float32Array(analyser.fftSize);
         window.__tkrMobileCueMeter = () => {
           analyser.getFloatTimeDomainData(meterBuffer);
