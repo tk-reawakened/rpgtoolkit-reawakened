@@ -565,8 +565,12 @@ async function discardCandidate(candidate: Shown, openedDocument: AnyDocument | 
   await finishDocumentOpen(candidate.project.workspace, identityKey);
 }
 
+/**
+ * The status message after a document opens (story 11.30). The project's name is on the header's project menu, so the
+ * line says only what happened; a session copy keeps its warning, because its changes are not written anywhere.
+ */
 function projectStatus(project: WebProject, path: string): string {
-  return `${project.project.name}: ${path}${project.sessionCopy ? " (session copy; changes stay in memory)" : " (project folder; changes write to disk)"}`;
+  return project.sessionCopy ? `Opened ${path} as a session copy; changes stay in memory.` : `Opened ${path}.`;
 }
 
 async function beginDocumentOpen(workspace: WebProject["workspace"], identityKey: string): Promise<void> {

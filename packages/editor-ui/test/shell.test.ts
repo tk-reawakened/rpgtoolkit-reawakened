@@ -78,6 +78,10 @@ interface ShellOverrides {
   readonly mainForPath?: (path: string | null) => string | null;
   /** Route the browser's package action through the real model preflight for a draft-guard regression. */
   readonly useRealPackagePreflight?: boolean;
+  /** Use the grouped Game / Files navigator (story 11.30) instead of separate panels. */
+  readonly navigator?: boolean;
+  /** Called when the New menu's New Board runs. */
+  readonly onNewBoard?: () => void;
 }
 
 async function setup(
@@ -91,8 +95,13 @@ async function setup(
   const tree = createProjectTree({ services: host, workspace });
   const tabs = createTabs(workspace);
   const layout = createLayoutModel([
-    { id: "files", title: "Files", side: "left", visible: true, size: 240, minSize: 120, maxSize: 480 },
-    { id: "game", title: "Game", side: "left", visible: false, size: 240, minSize: 120, maxSize: 480 },
+    ...(overrides.navigator === true ? [
+      { id: "game", title: "Game", side: "left" as const, visible: true, size: 240, minSize: 120, maxSize: 480, group: "navigator" },
+      { id: "files", title: "Files", side: "left" as const, visible: false, size: 240, minSize: 120, maxSize: 480, group: "navigator" },
+    ] : [
+      { id: "files", title: "Files", side: "left" as const, visible: true, size: 240, minSize: 120, maxSize: 480 },
+      { id: "game", title: "Game", side: "left" as const, visible: false, size: 240, minSize: 120, maxSize: 480 },
+    ]),
     { id: "tileset", title: "Tileset", side: "right", visible: true, size: 240, minSize: 120, maxSize: 480 },
   ]);
   const el = document.createElement("div");
@@ -113,6 +122,8 @@ async function setup(
       ...(overrides.projectLayoutForPath === undefined ? {} : { projectLayoutForPath: overrides.projectLayoutForPath }),
       ...(overrides.mainForPath === undefined ? {} : { mainForPath: overrides.mainForPath }),
       ...(overrides.launcher === undefined ? {} : { launcher: overrides.launcher }),
+      ...(overrides.onNewBoard === undefined ? {} : { onNewBoard: overrides.onNewBoard }),
+      ...(overrides.navigator === true ? { projectName: "Example" } : {}),
       fs: host.fs,
       onOpened: (result) => {
         if (result.via === "document") {
@@ -179,6 +190,21 @@ const click = async (target: Element): Promise<void> => {
   await act(() => { (target as HTMLElement).click(); });
   await settle();
 };
+/** Open an element's right-click menu and run one of its items (story 11.30). */
+const contextMenuItem = async (el: HTMLElement, target: Element, item: string): Promise<void> => {
+  await act(() => { target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+  await settle();
+  const found = [...el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((node) => node.querySelector("span")?.textContent === item);
+  if (found === undefined) throw new Error(`no menu item ${item}: ${[...el.querySelectorAll('[role="menuitem"]')].map((node) => node.textContent).join(", ")}`);
+  await click(found);
+};
+/** Open a header menu by its button's text and run one of its items (story 11.30). */
+const menuItem = async (el: HTMLElement, menu: string, item: string): Promise<void> => {
+  await click(button(el, menu));
+  const found = [...el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((node) => node.querySelector("span")?.textContent === item);
+  if (found === undefined) throw new Error(`no menu item ${item} in ${menu}`);
+  await click(found);
+};
 
 test("the Files panel lists the project, is one tab stop, and moves, expands and opens with the keyboard", async () => {
   const s = await setup();
@@ -214,6 +240,8 @@ test("rows say what opening them does, including a file this host cannot open", 
   await click(row(withOs.el, "Misc"));
   await key(row(withOs.el, "Misc"), "Enter");
   match(row(withOs.el, "readme.txt").getAttribute("aria-label") ?? "", /opens in another application/);
+  // Enter runs files.open on the selected row; the roving tab stop keeps the focused row and the selected row the same.
+  await click(row(withOs.el, "readme.txt"));
   await key(row(withOs.el, "readme.txt"), "Enter");
   deepEqual(withOs.host.openedExternally, ["Misc/readme.txt"]);
 
@@ -221,6 +249,7 @@ test("rows say what opening them does, including a file this host cannot open", 
   await click(row(plain.el, "Misc"));
   await key(row(plain.el, "Misc"), "Enter");
   match(row(plain.el, "readme.txt").getAttribute("aria-label") ?? "", /cannot be opened here/);
+  await click(row(plain.el, "readme.txt"));
   await key(row(plain.el, "readme.txt"), "Enter");
   const alert = plain.el.querySelector(".tkr-files-message");
   equal(alert?.getAttribute("role"), "alert");
@@ -228,7 +257,7 @@ test("rows say what opening them does, including a file this host cannot open", 
   deepEqual(plain.host.openedExternally, []);
 });
 
-test("rename and delete work from F2 and Delete and from their buttons, refuse an open document, and delete asks", async () => {
+test("rename and delete work from F2 and Delete and from the row's right-click menu, refuse an open document, and delete asks", async () => {
   const s = await setup();
   await click(row(s.el, "Boards"));
   await key(row(s.el, "Boards"), "ArrowRight");
@@ -251,7 +280,7 @@ test("rename and delete work from F2 and Delete and from their buttons, refuse a
   await s.tabs.close(s.opened[0]!.identity.key);
   await settle();
   await click(row(s.el, "village.brd"));
-  await click(button(s.el, "Rename…"));
+  await contextMenuItem(s.el, row(s.el, "village.brd"), "Rename Selected File…");
   const again = s.el.querySelector<HTMLInputElement>('.tkr-files-rename-row input')!;
   await act(() => { again.value = "town.brd"; again.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(s.el, "Rename"));
@@ -327,14 +356,6 @@ test("panels show, hide and resize from drawer collapse icons and the keyboard, 
   const collapseLeft = button(s.el, "Collapse left sidebar");
   equal(collapseLeft.getAttribute("aria-pressed"), "true");
 
-  // Accordion headers for Files and Game roll up and expand in place.
-  const filesAccordion = button(s.el, "Files");
-  equal(filesAccordion.getAttribute("aria-expanded"), "true");
-  await click(filesAccordion);
-  equal(filesAccordion.getAttribute("aria-expanded"), "false");
-  await click(filesAccordion);
-  equal(filesAccordion.getAttribute("aria-expanded"), "true");
-
   const separator = s.el.querySelector<HTMLElement>('[role="separator"][aria-label="Resize Files"]')!;
   equal(separator.getAttribute("aria-valuenow"), "240");
   ok(files()?.classList.contains("tkr-size-15"), "the size is a class (240 = 15 × 16), not a style attribute");
@@ -361,6 +382,40 @@ test("panels show, hide and resize from drawer collapse icons and the keyboard, 
   await click(button(s.el, "Expand left sidebar"));
   ok(files() !== null);
   ok(s.editorSlot() !== null, "the editor slot is offered to the host");
+});
+
+test("the navigator switches between Game and Files, keeping each one's state, and the New and project menus run their commands", async () => {
+  let newBoards = 0;
+  const s = await setup(["folderWrite", "openExternal"], FILES, { navigator: true, onNewBoard: () => { newBoards += 1; } });
+  const navigator = s.el.querySelector<HTMLElement>("#tkr-panel-group-navigator")!;
+  ok(navigator !== null, "Game and Files share one place in the dock");
+  const tab = (name: string): HTMLButtonElement => [...navigator.querySelectorAll<HTMLButtonElement>(".tkr-panel-group-tab")].find((node) => node.textContent === name)!;
+  equal(tab("Game").getAttribute("aria-pressed"), "true");
+  equal(s.el.querySelector<HTMLElement>("#tkr-panel-files")!.hidden, true, "Files is put away, not removed");
+
+  await click(tab("Files"));
+  equal(tab("Files").getAttribute("aria-pressed"), "true");
+  equal(s.el.querySelector<HTMLElement>("#tkr-panel-game")!.hidden, true);
+  await click(row(s.el, "Boards"));
+  await key(row(s.el, "Boards"), "ArrowRight");
+  await click(row(s.el, "village.brd"));
+  await click(tab("Game"));
+  await click(tab("Files"));
+  equal(row(s.el, "village.brd").getAttribute("aria-selected"), "true", "switching back keeps the open folder and the selection");
+  deepEqual(s.layout.save().panels.filter((panel) => panel.visible).map((panel) => panel.id).filter((id) => id !== "tileset"), ["files"], "the choice is part of the saved layout");
+
+  await click(navigator.querySelector<HTMLButtonElement>('.tkr-navigator-new > button[aria-label="New"]')!);
+  const items = [...s.el.querySelectorAll<HTMLButtonElement>('[role="menu"][aria-label="New"] [role="menuitem"]')];
+  deepEqual(items.map((item) => item.querySelector("span")?.textContent), ["New Board…", "New Animation…", "New Program…", "New Font…"]);
+  equal(items[1]!.disabled, true, "an action this host does not offer is shown disabled, with the reason");
+  match(items[1]!.title, /cannot create animations/);
+  await click(items[0]!);
+  equal(newBoards, 1);
+  equal(s.el.querySelector('[role="menu"][aria-label="New"]'), null, "running an item closes the menu");
+
+  ok(button(s.el, "Example") !== null, "the header's project menu is named after the project");
+  await menuItem(s.el, "Example", "Package Game…");
+  ok(s.el.querySelector('dialog.tkr-package-dialog [role="group"][aria-label="Package game"]') !== null, "Package game opens in a dialog");
 });
 
 test("package preflight withholds review for an unapplied settings title and resumes after discard", async () => {
@@ -390,7 +445,7 @@ test("package preflight withholds review for an unapplied settings title and res
   });
   equal((await pendingEdits.settle("guard")).ok, true, "a save guard still accepts applied settings while this draft is staged");
 
-  await click(button(s.el, "Package game…"));
+  await menuItem(s.el, "Project", "Package Game…");
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   await act(() => { version.value = "1.2.3"; version.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(s.el, "Prepare package"));
@@ -416,7 +471,7 @@ test("package preflight withholds review for an unapplied settings title and res
 
 test("package preflight displays its inventory and requires review before any download, and never writes into the project", async () => {
   const s = await setup();
-  await click(button(s.el, "Package game…"));
+  await menuItem(s.el, "Project", "Package Game…");
   await settle();
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]');
   ok(version);
@@ -453,7 +508,7 @@ test("package preflight displays its inventory and requires review before any do
 });
 test("changing the release version invalidates the prepared inventory and its confirmation", async () => {
   const s = await setup();
-  await click(button(s.el, "Package game…"));
+  await menuItem(s.el, "Project", "Package Game…");
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   await act(() => { version.value = "1.2.3"; version.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(s.el, "Prepare package"));
@@ -465,7 +520,7 @@ test("changing the release version invalidates the prepared inventory and its co
 
 test("preparing the package again clears the earlier inventory approval", async () => {
   const s = await setup();
-  await click(button(s.el, "Package game…"));
+  await menuItem(s.el, "Project", "Package Game…");
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   await act(() => { version.value = "1.2.3"; version.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(s.el, "Prepare package"));
@@ -483,12 +538,15 @@ test("preparing the package again clears the earlier inventory approval", async 
 
 test("package release version remains visible and actionable after closing and reopening the panel", async () => {
   const s = await setup();
-  await click(button(s.el, "Package game…"));
+  await menuItem(s.el, "Project", "Package Game…");
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   await act(() => { version.value = "2.3.4"; version.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(s.el, "Close"));
-  equal(s.el.querySelector(".tkr-files-package-panel"), null);
-  await click(button(s.el, "Package game…"));
+  // The dialog closes but stays mounted, so what was typed survives (story 11.30). Compare booleans, not elements: a
+  // failing comparison would print the whole DOM graph.
+  equal(s.el.querySelector<HTMLDialogElement>("dialog.tkr-package-dialog")?.open, false, "Close closes the dialog");
+  await menuItem(s.el, "Project", "Package Game…");
+  equal(s.el.querySelector<HTMLDialogElement>("dialog.tkr-package-dialog")?.open, true, "the project menu opens it again");
   const reopened = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   equal(reopened.value, "2.3.4");
   equal(button(s.el, "Prepare package").disabled, false);

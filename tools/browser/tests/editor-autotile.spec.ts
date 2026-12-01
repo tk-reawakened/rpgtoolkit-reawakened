@@ -90,7 +90,8 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
   ]);
   await page.goto(EDITOR_URL);
   await page.getByRole("button", { name: "Open project folder" }).click();
-  await page.getByRole("button", { name: "New board…" }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New Board…" }).click();
   const dialog = page.getByRole("dialog", { name: "New board" });
   await dialog.getByLabel("Name", { exact: true }).fill("meadow");
   await dialog.getByLabel("Layout").selectOption("2d");
@@ -268,6 +269,7 @@ test("native terrain: the scene editor lists each terrain's rules, names the nei
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const row = page.getByRole("treeitem", { name: /^Boards, folder/ });
   if (await row.getAttribute("aria-expanded") !== "true") await row.dblclick();
   await page.getByRole("treeitem", { name: /^pond\.tkrscn,/ }).dblclick();

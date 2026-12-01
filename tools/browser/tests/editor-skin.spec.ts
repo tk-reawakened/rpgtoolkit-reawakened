@@ -73,6 +73,7 @@ test("the native skin editor chooses, previews, undoes, keeps a refused save's d
     expect,
     open: async () => {
       for (const part of SKIN_PROOF_PATH.split("/").slice(0, -1)) {
+        await page.getByRole("button", { name: "Files", exact: true }).click();
         const folder = page.getByRole("treeitem", { name: new RegExp(`^${part}, folder`) });
         await expect(folder).toBeVisible();
         if ((await folder.getAttribute("aria-expanded")) !== "true") await folder.dblclick();

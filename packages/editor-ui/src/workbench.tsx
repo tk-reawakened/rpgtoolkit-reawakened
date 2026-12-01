@@ -1,5 +1,6 @@
 import { PANEL_SIZE_STEP, type LayoutModel, type PanelState } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
+import { CommandButton, useCommandAvailable } from "./command-scope.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 /** How far one arrow key moves a panel's edge, and how far with Shift held. */
@@ -14,6 +15,8 @@ export interface WorkbenchProps {
   readonly tabs: ComponentChildren;
   /** Optional IDE application menu and command palette bar rendered in the workbench header strip. */
   readonly headerBar?: ComponentChildren;
+  /** Actions shown beside a panel group's switch, by group name, such as the navigator's New menu (story 11.30). */
+  readonly groupActions?: Readonly<Record<string, ComponentChildren>>;
   /** The active editor. */
   readonly children: ComponentChildren;
 }
@@ -27,6 +30,43 @@ function Sized({ panel, children }: { readonly panel: PanelState; readonly child
   return (
     <aside class={`tkr-panel tkr-panel-${panel.side} tkr-size-${panel.size / PANEL_SIZE_STEP}`} id={`tkr-panel-${panel.id}`} aria-label={panel.title}>
       {children}
+    </aside>
+  );
+}
+
+/**
+ * One member of a panel group's switch. It runs the member's `view.show.<id>` command, so the switch, the palette and any
+ * shortcut agree (ADR 0038); without that command it only names the member.
+ */
+function GroupTab({ panel }: { readonly panel: PanelState }) {
+  const command = `view.show.${panel.id}`;
+  return useCommandAvailable(command)
+    ? <CommandButton command={command} class="tkr-panel-group-tab" aria-pressed={panel.visible} aria-controls={`tkr-panel-${panel.id}`}>{panel.title}</CommandButton>
+    : <span class="tkr-panel-group-tab" aria-current={panel.visible ? "true" : undefined}>{panel.title}</span>;
+}
+
+/**
+ * A panel group shown as one place in the dock: a switch between its members, the group's actions, and every member's
+ * view kept mounted (the hidden ones `hidden`), so switching keeps each view's expansion, selection and scroll.
+ */
+function Group({ name, members, panels, actions }: {
+  readonly name: string;
+  readonly members: readonly PanelState[];
+  readonly panels: Readonly<Record<string, ComponentChildren>>;
+  readonly actions?: ComponentChildren;
+}) {
+  const shown = members.find((panel) => panel.visible)!;
+  return (
+    <aside class={`tkr-panel tkr-panel-${shown.side} tkr-panel-group tkr-size-${shown.size / PANEL_SIZE_STEP}`} id={`tkr-panel-group-${name}`} aria-label={shown.title}>
+      <div class="tkr-panel-group-header">
+        <div class="tkr-panel-group-switch" role="group" aria-label={`${members.map((panel) => panel.title).join(" or ")}`}>
+          {members.map((panel) => <GroupTab key={panel.id} panel={panel} />)}
+        </div>
+        {actions === undefined ? null : <div class="tkr-panel-group-actions" role="toolbar" aria-label={`${shown.title} actions`}>{actions}</div>}
+      </div>
+      {members.map((panel) => (
+        <div key={panel.id} class="tkr-panel-group-body" id={`tkr-panel-${panel.id}`} hidden={!panel.visible}>{panels[panel.id]}</div>
+      ))}
     </aside>
   );
 }
@@ -63,7 +103,7 @@ function DockCollapseIcon({ side }: { readonly side: PanelState["side"] }) {
  * resize and Enter hides. The keyboard does everything the pointer can. Panels hold views; hiding a panel removes its
  * view and nothing else (ADR 0022 D7.1): the layout holds no document.
  */
-export function Workbench({ layout, panels, tabs, headerBar, children }: WorkbenchProps) {
+export function Workbench({ layout, panels, tabs, headerBar, groupActions, children }: WorkbenchProps) {
   const states = useDocumentSnapshot({ getSnapshot: () => layout.getPanels(), subscribe: (listener) => layout.subscribe(listener) });
   const available = (side: PanelState["side"]): PanelState[] =>
     states.filter((panel) => panel.side === side && panels[panel.id] !== undefined && panels[panel.id] !== null);
@@ -111,11 +151,21 @@ export function Workbench({ layout, panels, tabs, headerBar, children }: Workben
       />
     );
   };
-  const dock = (side: PanelState["side"]) => shown(side).flatMap((panel) => {
-    const content = <Sized key={panel.id} panel={panel}>{panels[panel.id]}</Sized>;
-    // The separator sits between the panel and the editor area.
-    return side === "left" ? [content, separator(panel)] : [separator(panel), content];
-  });
+  const dock = (side: PanelState["side"]) => {
+    const drawn = new Set<string>();
+    return shown(side).flatMap((panel) => {
+      let content;
+      if (panel.group === undefined) content = <Sized key={panel.id} panel={panel}>{panels[panel.id]}</Sized>;
+      else {
+        if (drawn.has(panel.group)) return [];
+        drawn.add(panel.group);
+        const members = available(side).filter((member) => member.group === panel.group);
+        content = <Group key={`group-${panel.group}`} name={panel.group} members={members} panels={panels} actions={groupActions?.[panel.group]} />;
+      }
+      // The separator sits between the panel and the editor area.
+      return side === "left" ? [content, separator(panel)] : [separator(panel), content];
+    });
+  };
   const dockHeader = (side: PanelState["side"]) => {
     const sidePanels = available(side);
     if (sidePanels.length === 0) return null;
@@ -129,7 +179,7 @@ export function Workbench({ layout, panels, tabs, headerBar, children }: Workben
       <div class={`tkr-dock-header tkr-dock-header-${side}`}>
         {side === "bottom" ? <span class="tkr-dock-header-title">{sidePanels.map((p) => p.title).join(" / ")}</span> : null}
         {/* Each hidden panel can be shown on its own, so a restored layout can never make one unreachable (#2849). */}
-        {sidePanels.filter((panel) => !panel.visible).map((panel) => (
+        {sidePanels.filter((panel) => !panel.visible && (panel.group === undefined || !sidePanels.some((other) => other.group === panel.group && other.visible))).map((panel) => (
           <button key={`show-${panel.id}`} type="button" class="tkr-dock-show-btn" aria-label={`Show ${panel.title} panel`} onClick={() => layout.show(panel.id)}>
             {panel.title}
           </button>

@@ -83,11 +83,15 @@ test("Files imports an older board as one same-stem scene and the scene's first 
   ]);
   await page.goto("/tools/browser/editor-web/index.html");
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const boards = page.getByRole("treeitem", { name: /^Boards, folder/ });
   await expect(boards).toBeVisible();
   if (await boards.getAttribute("aria-expanded") !== "true") await boards.dblclick();
-  await page.getByRole("treeitem", { name: /^old\.brd,/ }).click();
-  const importButton = page.getByRole("button", { name: "Import board as scene…", exact: true });
+  const oldBoardRow = page.getByRole("treeitem", { name: /^old\.brd,/ });
+  await oldBoardRow.click();
+  // Import is the Files list's command, on the selected row's right-click menu (story 11.30).
+  const importButton = page.getByRole("menuitem", { name: "Import Board as Scene…" });
+  await oldBoardRow.click({ button: "right" });
   await expect(importButton).toBeEnabled();
 
   // Review names the source, the same-stem destination and the conversion findings; cancelling is not an error.
@@ -101,6 +105,7 @@ test("Files imports an older board as one same-stem scene and the scene's first 
   expect(await readFolderFile(page, folder, "Boards/old.brd")).toEqual(oldBoard);
 
   // Confirming writes one same-stem scene and opens it; the board keeps its exact bytes.
+  await oldBoardRow.click({ button: "right" });
   await importButton.click();
   const confirm = page.getByRole("dialog").filter({ hasText: "Import Boards/old.brd as a scene?" });
   await confirm.getByRole("button", { name: "Import as Scene", exact: true }).click();
@@ -145,6 +150,7 @@ test("Opening a supported legacy board never imports it; the board toolbar can e
   ]);
   await page.goto("/tools/browser/editor-web/index.html");
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const boards = page.getByRole("treeitem", { name: /^Boards, folder/ });
   await expect(boards).toBeVisible();
   if (await boards.getAttribute("aria-expanded") !== "true") await boards.dblclick();
