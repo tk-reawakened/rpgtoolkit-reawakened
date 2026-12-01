@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeDistributionPackage } from "@tk-reawakened/core";
-import { addCompressedAudioProofAssets } from "../compressed-audio-proof-package.mjs";
+import { INVALID_AUDIO_ASSET, addCompressedAudioProofAssets } from "../compressed-audio-proof-package.mjs";
 import { mobileWorkletProofPrefix, observeWorkletAudio } from "../worklet-proof-observer.mjs";
 import { createCausalSf3ProofMidi } from "../sf3-proof-midi.mjs";
 import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCausalCueCapture, classifyRawWasmResponse, installMobileWasmProvenance, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, setSelectedOutputGate, summarizeWorkletPhase, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
@@ -653,6 +653,55 @@ test("worklet rejects a nonzero perfectly periodic signal that is not the select
   equal(capture.repeatMaxError, 0);
   equal(capture.outputPeak > 0.001, true);
   equal(capture.sourceMaxError > 0.001, true);
+});
+
+test("worklet measures isolated silence after rejecting the selected invalid-media load", () => {
+  const registrations = new Map();
+  const sandbox = {
+    currentFrame: 0,
+    sampleRate: 48_000,
+    Float32Array,
+    registerProcessor(name, Processor) {
+      registrations.set(name, Processor);
+    },
+  };
+  runInNewContext(`(${observeWorkletAudio.toString()})()`, sandbox);
+  class NativeProcessor {
+    constructor() {
+      this.port = { sent: [], onmessage() {}, postMessage(message) { this.sent.push(message); } };
+    }
+    process() { return true; }
+  }
+  sandbox.registerProcessor("tkr-pcm-processor", NativeProcessor);
+  const processor = new (registrations.get("tkr-pcm-processor"))();
+  processor.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-a:node-1" } });
+  const voice = 42;
+  processor.port.onmessage({ data: { kind: "message", message: {
+    kind: "load", voice, track: "music", asset: INVALID_AUDIO_ASSET,
+  } } });
+  processor.port.postMessage({ kind: "error", voice, code: "format.unsupported" });
+  for (let quantum = 0; quantum < 94; quantum += 1) {
+    processor.process([], [[new Float32Array(128)]], {});
+    sandbox.currentFrame += 128;
+  }
+  processor.port.onmessage({ data: { kind: "message", message: { kind: "stop", voice, track: "music" } } });
+  sandbox.registerProcessor("tkr-wasm-source-probe", NativeProcessor);
+  const probe = new (registrations.get("tkr-wasm-source-probe"))();
+  probe.port.onmessage({ data: "audio-events" });
+  const audio = probe.port.sent.find((message) => message.kind === "audio-events");
+  const silence = audio.invalidAudioSilenceCaptures[0];
+  equal(silence.nodeIdentity, "context-a:node-1");
+  equal(silence.voice, voice);
+  equal(silence.asset, INVALID_AUDIO_ASSET.toLowerCase());
+  equal(silence.startFrame, 0);
+  equal(silence.firstOutputFrame, 0);
+  equal(silence.stopFrame, 94 * 128);
+  equal(silence.capturedFrames, 94 * 128);
+  equal(silence.capturedFrames >= 12_000, true);
+  equal(silence.outputPeak, 0);
+  equal(silence.frameSequenceValid, true);
+  equal(silence.isolated, true);
+  equal(audio.events.find((event) => event.kind === "error").code, "format.unsupported");
 });
 
 test("page gate receiver accepts three phase-local acknowledgements on one observer processor", async () => {
