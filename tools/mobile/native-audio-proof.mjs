@@ -76,7 +76,10 @@ export async function installMobileWasmProvenance(page, {
         let sequence = 0;
         const record = (entry) => {
           const records = window.__tkrMobileOutputRecords;
-          if (records.length < 512) records.push({ processorId, seq: ++sequence, atEpochMs: Date.now(), ...entry });
+          if (records.length >= 512) return null;
+          const stored = { processorId, seq: ++sequence, atEpochMs: Date.now(), ...entry };
+          records.push(stored);
+          return stored;
         };
         this.port.addEventListener("message", (event) => {
           const data = event.data;
@@ -111,7 +114,6 @@ export async function installMobileWasmProvenance(page, {
         let heldPlay = null;
         this.port.postMessage = (message, ...transfer) => {
           const payload = message?.kind === "message" ? message.message : message;
-          const observed = window.__tkrMobileOutputRecords;
           if (payload !== null && typeof payload === "object" && typeof payload.kind === "string") {
             const entry = { direction: "out", kind: payload.kind };
             for (const key of ["asset", "voice", "track", "cue", "loop", "bankSha"]) {
@@ -121,23 +123,25 @@ export async function installMobileWasmProvenance(page, {
               entry.dataBytes = payload.data?.byteLength ?? null;
               if (payload.data instanceof Uint8Array && payload.data.length <= 4096) entry.bytes = Array.from(payload.data);
             }
-            record(entry);
+            const stored = record(entry);
+            if (payload?.kind === "play" && fixtureVoice !== null && payload.voice === fixtureVoice) {
+              const firstHeld = heldPlay === null;
+              if (!firstHeld) throw new Error("fixture MIDI cue play was posted more than once before capture");
+              heldPlay = { message, transfer, record: stored };
+              window.__tkrMobilePendingCuePlay = true;
+              window.__tkrMobileReleaseFixtureCue = () => {
+                if (heldPlay === null) throw new Error("fixture MIDI cue play is not pending");
+                const pending = heldPlay;
+                heldPlay = null;
+                window.__tkrMobilePendingCuePlay = false;
+                window.__tkrMobileReleaseFixtureCue = null;
+                if (pending.record !== null) pending.record.atEpochMs = Date.now();
+                nativePost(pending.message, ...pending.transfer);
+              };
+              return;
+            }
           }
           if (payload?.kind === "load" && normalize(payload.asset) === fixtureMidiKey) fixtureVoice = payload.voice;
-          if (payload?.kind === "play" && fixtureVoice !== null && payload.voice === fixtureVoice) {
-            if (heldPlay !== null) throw new Error("fixture MIDI cue play was posted more than once before capture");
-            heldPlay = { message, transfer };
-            window.__tkrMobilePendingCuePlay = true;
-            window.__tkrMobileReleaseFixtureCue = () => {
-              if (heldPlay === null) throw new Error("fixture MIDI cue play is not pending");
-              const pending = heldPlay;
-              heldPlay = null;
-              window.__tkrMobilePendingCuePlay = false;
-              window.__tkrMobileReleaseFixtureCue = null;
-              nativePost(pending.message, ...pending.transfer);
-            };
-            return;
-          }
           nativePost(message, ...transfer);
         };
       }
