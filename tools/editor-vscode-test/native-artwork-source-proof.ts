@@ -182,6 +182,11 @@ export async function runVscodeNativeArtworkSourceProof(
     if (found === undefined) throw new Error("The native artwork source view did not open");
     return found;
   };
+  const assertSavedArtworkSaveDoesNotClaimOutputFreshness = async (): Promise<void> => {
+    const sourceView = (await editor()).getByRole("main", { name: "Native artwork source" });
+    await expect(sourceView.getByRole("status")).toHaveText("Artwork source saved.");
+    await expect(sourceView).not.toContainText(/\b(?:current|fresh(?:ness)?|up[-\s]to[-\s]date)\b/i);
+  };
   const inkLayer = async () => (await editor()).getByRole("region", { name: "Artwork layers" }).getByRole("group", { name: /\(ink\)$/ });
   const layerName = async () => (await inkLayer()).getByLabel("Name");
   const command = async (title: string): Promise<void> => {
@@ -234,6 +239,7 @@ export async function runVscodeNativeArtworkSourceProof(
   const existingCheckpointIds = new Set((await host.checkpointGroups()).map((group) => group.id));
   await save();
   await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
+  await assertSavedArtworkSaveDoesNotClaimOutputFreshness();
 
   // The saved revision group includes transitive sources, unique payloads, and the absent referenced source.
   const checkpointPrefix = `Previous saved artwork source revision: ${path}`;
@@ -252,6 +258,7 @@ export async function runVscodeNativeArtworkSourceProof(
   await applyLayerName("Later Ink");
   await save();
   await expect.poll(() => host.readBacking(path)).toEqual(laterValue);
+  await assertSavedArtworkSaveDoesNotClaimOutputFreshness();
   for (const { path: filePath, bytes } of NATIVE_ARTWORK_SOURCE_CLOSURE_FILES) {
     const modified = new Uint8Array([...bytes, 0x23, 0x20, 0x6c, 0x61, 0x74, 0x65, 0x72]);
     await host.writeBacking(filePath, modified);
@@ -295,10 +302,11 @@ export async function runVscodeNativeArtworkSourceProof(
   });
   expect(host.failedWriteEvents().slice(failedWriteStart).some((event) => event.path.endsWith(`/${path}`))).toBe(true);
   const failedDetails = host.writeFailureDetails().slice(failedDetailStart);
-  expect(failedDetails.some((event) => event.path.endsWith(`/${path}`) && event.message.length > 0)).toBe(true);
+  expect(failedDetails.some((event) => event.path.endsWith(`/${path}`) && event.code === "EACCES" && event.message.length > 0)).toBe(true);
   console.log(`Refused artwork source write evidence: ${JSON.stringify(failedDetails)}`);
   await save();
   await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
+  await assertSavedArtworkSaveDoesNotClaimOutputFreshness();
 
   // A saved manifest reopens after a host restart; the proof does not claim unsaved-buffer recovery.
   page = await host.restart(page);
