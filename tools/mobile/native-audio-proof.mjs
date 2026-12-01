@@ -96,12 +96,25 @@ export async function installMobileWasmProvenance(page, {
         const gate = context.createGain();
         gate.gain.value = 1;
         window.__tkrMobileOutputGates.push(gate);
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 2048;
+        const meterBuffer = new Float32Array(analyser.fftSize);
+        window.__tkrMobileCueMeter = () => {
+          analyser.getFloatTimeDomainData(meterBuffer);
+          let peak = 0;
+          for (const sample of meterBuffer) {
+            const magnitude = sample < 0 ? -sample : sample;
+            if (magnitude > peak) peak = magnitude;
+          }
+          return peak;
+        };
         const nativeConnect = this.connect.bind(this);
         let connectedToDestination = false;
         this.connect = (destination, ...args) => {
           if (destination === context.destination) {
             if (!connectedToDestination) {
               nativeConnect(gate, ...args);
+              nativeConnect(analyser);
               gate.connect(destination);
               connectedToDestination = true;
             }
@@ -447,6 +460,21 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
   const positiveCapture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
     && report.windowGeneration === positiveWindow.windowGeneration && report.durationMs >= 1_000,
   "measuring isolated SF3 cue PCM", 20_000);
+  const renderedPeak = await page.evaluate(async () => {
+    const meter = window.__tkrMobileCueMeter;
+    if (typeof meter !== "function") throw new Error("mobile rendered-PCM meter was not attached to the production worklet");
+    let peak = 0;
+    const deadline = performance.now() + 2_000;
+    while (performance.now() < deadline) {
+      const current = meter();
+      if (current > peak) peak = current;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return peak;
+  });
+  if (!(renderedPeak > 0.0001)) {
+    throw new Error(`the shipped page rendered no cue PCM for the isolated SF3 window: ${JSON.stringify({ renderedPeak, capture: positiveCapture })}`);
+  }
   const gateCount = await page.evaluate(() => {
     const gates = window.__tkrMobileOutputGates;
     if (!Array.isArray(gates) || gates.length === 0) throw new Error("mobile output gain gate was not connected to the production PCM worklet");
@@ -488,6 +516,7 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
   return {
     consentAction,
     capture: positiveCapture,
+    renderedCuePeak: renderedPeak,
     mutedControlCapture,
     outputGateCount: gateCount,
     sameSession: { before, after, boardEntry: board },
