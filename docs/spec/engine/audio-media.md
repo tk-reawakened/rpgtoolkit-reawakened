@@ -1191,7 +1191,7 @@ so waits and loops land on the same tick on every device. Technically:
    supplied to the decoder instead of the tick bound, including the probe copy
    for a one-frame stream described below. The host output MUST match that
    count or that count minus 529 decoder-delay samples, each scaled to the
-   output rate with one output frame of rounding tolerance.
+   host decode rate with one decoded frame of rounding tolerance.
    Unknown-length assets (`lengthTicks: null`) have no header-derived frame
    bound.
 
@@ -1269,11 +1269,14 @@ they do not fall back to duration-only acceptance.
    whether optional Xing counts were supplied or whether the host would
    recognize the frame. If this leaves only one MPEG audio frame, append an
    exact copy of that frame for decoders that require two MPEG frame headers
-   to recognize a stream. The copy is for decoder probing only: limit the
-   playable PCM to the first frame before fitting to ticks, accounting for
-   decoder delay already removed or any applicable trim. Ordinary MP3 files,
-   including an unrecognized information marker, still pass their original
-   bytes.
+   to recognize a stream. This one-frame case is decoded at its source rate.
+   The copy is for probing only: crop to the authored frame in source PCM,
+   accounting for decoder delay already removed and applicable encoder trim.
+   If the mixer rate differs, linearly interpolate only within that cropped
+   audio, holding its last sample at the end, and round its duration to the
+   nearest mixer frame before fitting to ticks. No sample from the probe may
+   contribute to the resampling. Ordinary MP3 files, including an unrecognized
+   information marker, still pass their original bytes.
    The runner removes the applicable leading delay, then truncates or pads
    with silence to `lengthTicks` and plays through the same prepared PCM
    voice as WAV.
