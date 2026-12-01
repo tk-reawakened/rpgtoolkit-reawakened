@@ -463,6 +463,8 @@ test("actual browser application menu stays within the available space below its
   const anchorBottom = await popup.getAttribute("data-anchor-bottom");
   if (triggerBox === null || popupBox === null || anchorBottom === null) throw new Error("Application menu geometry is unavailable");
   expect(Number.parseFloat(anchorBottom)).toBeCloseTo(triggerBox.y + triggerBox.height);
+  const maxBlockSize = await popup.evaluate((element) => Number.parseFloat(getComputedStyle(element).maxBlockSize));
+  expect(maxBlockSize).toBeCloseTo(Math.max(0, 480 - Number.parseFloat(anchorBottom) - 16));
   expect(popupBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
   expect(popupBox.y + popupBox.height).toBeLessThanOrEqual(480);
 });
