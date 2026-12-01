@@ -392,3 +392,16 @@ after = [22]
 hitl = true
 risk = "high"
 references = ["Issue and evidence: https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3742", "Text-authority rule to amend first: docs/adr/0022-shared-editor-authoring-contracts.md (D2)"]
+
+[[entry]]
+id = 33
+tracker_id = "#3743"
+type = "bug"
+title = "VS Code save hook says the save was cancelled but the file is saved"
+description = "PR #3737 commit c346c71 made the onWillSaveTextDocument handler rethrow and report 'The save was cancelled', but VS Code cannot veto a save from a participant: the file is written anyway, and a participant failing more than three times is ignored for the session. The VS Code Web proof caught both toasts in CI run 46535122955."
+verify = "The .prg native-save-failure step of the VS Code Web acceptance proof passes with a 'VS Code may still save' message; the hook never rejects; refusal is claimed only where the artwork Save button skips the write, shown by the artwork checkpoint refusal proof."
+covers = ["CAP-16"]
+after = [22]
+hitl = false
+risk = "medium"
+references = ["Bug details and CI evidence: https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3743", "Fix: commit 225ed09 on claude/tender-goldberg-ie6brk", "Full refusal on every save route: #3742"]
