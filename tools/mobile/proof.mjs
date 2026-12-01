@@ -599,11 +599,13 @@ async function main() {
             compressedAudio: proof.sf3Fixture.compressedAudio,
             packageSha256: proof.sf3Fixture.package.sha256,
             apkSha256: proof.apkSha256,
+            packagedAssetIntegrity: apkPair.fixtureIdentity.compressedAudioAssets,
             platform: proof.platform,
             deviceModel: proof.deviceModel,
             webView: proof.webView,
             records: proof.wasmProvenance.records,
             loopCaptures: proof.wasmProvenance.workletAudioLoopCaptures,
+            invalidAudioSilenceCaptures: proof.wasmProvenance.workletAudioSilenceCaptures,
             invalidAudioWarning,
           });
         } catch (error) {

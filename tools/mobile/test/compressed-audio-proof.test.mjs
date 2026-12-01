@@ -42,26 +42,52 @@ function observedProof() {
   const records = [];
   const loopCaptures = [];
   const periodFrames = 24_000;
+  const nodeIdentity = "context-1:node-1";
   for (const [index, fixture] of compressedAudio.fixtures.entries()) {
     const voice = index + 1;
-    records.push({ direction: "out", kind: "prepared", asset: fixture.asset.toLowerCase(), voice,
+    const sequence = index * 3 + 1;
+    records.push({ direction: "out", kind: "prepared", asset: fixture.asset.toLowerCase(), voice, seq: sequence, nodeIdentity,
       lengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS, periodFrames, outputRateHz: 48_000, sampleRate: 48_000, track: "music" });
-    records.push({ direction: "out", kind: "play", asset: fixture.asset.toLowerCase(), voice,
+    records.push({ direction: "in", kind: "ready", asset: fixture.asset.toLowerCase(), voice, seq: sequence + 1, nodeIdentity,
+      lengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS });
+    records.push({ direction: "out", kind: "play", asset: fixture.asset.toLowerCase(), voice, seq: sequence + 2, nodeIdentity,
       cue: voice, loop: true, positionTicks: 27, currentFrame: 100, track: "music" });
-    loopCaptures.push({ asset: fixture.asset.toLowerCase(), voice, track: "music", loop: true,
+    loopCaptures.push({ nodeIdentity, asset: fixture.asset.toLowerCase(), voice, track: "music", loop: true,
       lengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
       sampleRate: 48_000, outputRateHz: 48_000, periodFrames, targetFrames: 96_000, capturedFrames: 96_000,
-      startFrame: 100, firstOutputFrame: 100, stopFrame: 100_200, complete: true, outputPeak: 0.25, repeatMaxError: 0 });
+      startFrame: 100, firstOutputFrame: 100, stopFrame: 100_200, frameSequenceValid: true, channelLayoutValid: true, complete: true,
+      outputPeak: 0.25, repeatMaxError: 0, sourceGain: 1, sourceMaxError: 0 });
   }
+  const invalidVoice = 99;
+  const invalidStartFrame = 200_000;
+  records.push({ direction: "out", kind: "load", asset: INVALID_AUDIO_ASSET.toLowerCase(), voice: invalidVoice, seq: 100,
+    nodeIdentity, currentFrame: invalidStartFrame, track: "music" });
+  records.push({ direction: "in", kind: "error", asset: INVALID_AUDIO_ASSET.toLowerCase(), voice: invalidVoice, seq: 101,
+    nodeIdentity, code: "format.unsupported" });
+  records.push({ direction: "out", kind: "stop", asset: INVALID_AUDIO_ASSET.toLowerCase(), voice: invalidVoice, seq: 102,
+    nodeIdentity, currentFrame: invalidStartFrame + 24_000, track: "music" });
+  const packagedAssetIntegrity = compressedAudio.fixtures.map((fixture) => ({
+    format: fixture.format, asset: fixture.asset, size: fixture.size, sha256: fixture.sha256, formatIdentity: fixture.format,
+  }));
+  packagedAssetIntegrity.push({
+    format: "invalid", asset: compressedAudio.invalid.asset, size: compressedAudio.invalid.size,
+    sha256: compressedAudio.invalid.sha256, formatIdentity: "invalid",
+  });
   return {
     compressedAudio,
     packageSha256: sha("a"),
     apkSha256: sha("b"),
+    packagedAssetIntegrity,
     platform: "Android 16 API 36 x86_64",
     deviceModel: "Pixel 2",
     webView: { package: "com.google.android.webview", version: "140.0.7339.0" },
     records,
     loopCaptures,
+    invalidAudioSilenceCaptures: [{
+      nodeIdentity, voice: invalidVoice, asset: INVALID_AUDIO_ASSET.toLowerCase(), track: "music",
+      startFrame: invalidStartFrame, firstOutputFrame: invalidStartFrame, stopFrame: invalidStartFrame + 24_000,
+      capturedFrames: 24_000, sampleRate: 48_000, frameSequenceValid: true, outputPeak: 0, isolated: true,
+    }],
     invalidAudioWarning: "audio: format.unsupported: invalid Ogg stream",
   };
 }
@@ -117,7 +143,7 @@ test("compressed-audio fixture manifest rejects duplicate, missing, or tampered 
 test("compressed-audio mobile proof rejects non-header-derived durations and incomplete loops", () => {
   const wrongDuration = observedProof();
   wrongDuration.records[0].lengthTicks = 31;
-  assert.throws(() => validateCompressedAudioProof(wrongDuration), /header\/ready length mismatch/);
+  assert.throws(() => validateCompressedAudioProof(wrongDuration), /prepared\/actual-ready length mismatch/);
 
   const shortLoop = observedProof();
   shortLoop.loopCaptures[0].capturedFrames -= 128;
@@ -126,11 +152,11 @@ test("compressed-audio mobile proof rejects non-header-derived durations and inc
 
 test("compressed-audio proof preserves a late valid cue position and rejects invalid or misbound starts", () => {
   const latePreparedStart = observedProof();
-  assert.equal(latePreparedStart.records[1].positionTicks, 27);
+  assert.equal(latePreparedStart.records[2].positionTicks, 27);
   assert.equal(validateCompressedAudioProof(latePreparedStart).fixtures[0].startPositionTicks, 27);
 
   const outOfRange = observedProof();
-  outOfRange.records[1].positionTicks = COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS;
+  outOfRange.records[2].positionTicks = COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS;
   assert.throws(() => validateCompressedAudioProof(outOfRange), /valid cue-time position/);
 
   const misboundCapture = observedProof();
@@ -150,6 +176,55 @@ test("compressed-audio mobile proof rejects silence, repeat drift, and missing u
   const missingControl = observedProof();
   missingControl.invalidAudioWarning = "";
   assert.throws(() => validateCompressedAudioProof(missingControl), /did not surface/);
+});
+
+test("compressed-audio proof rejects wrong-source periodic output, node/frame gaps, and missing actual readiness", () => {
+  const wrongSource = observedProof();
+  wrongSource.loopCaptures[0].sourceMaxError = 0.25;
+  assert.equal(wrongSource.loopCaptures[0].repeatMaxError, 0);
+  assert.throws(() => validateCompressedAudioProof(wrongSource), /does not match the selected prepared PCM/);
+
+  const nodeMixup = observedProof();
+  nodeMixup.loopCaptures[0].nodeIdentity = "another-node";
+  assert.throws(() => validateCompressedAudioProof(nodeMixup), /one selected worklet node\/voice/);
+
+  const frameGap = observedProof();
+  frameGap.loopCaptures[0].frameSequenceValid = false;
+  assert.throws(() => validateCompressedAudioProof(frameGap), /frame gap/);
+
+  const missingReady = observedProof();
+  missingReady.records.splice(1, 1);
+  assert.throws(() => validateCompressedAudioProof(missingReady), /actual worklet ready event/);
+
+  const wrongReadyNode = observedProof();
+  wrongReadyNode.records[1].nodeIdentity = "unselected-node";
+  assert.throws(() => validateCompressedAudioProof(wrongReadyNode), /actual ready, playback, and output are not ordered/);
+
+  const wrongReadyLength = observedProof();
+  wrongReadyLength.records[1].lengthTicks = 31;
+  assert.throws(() => validateCompressedAudioProof(wrongReadyLength), /prepared\/actual-ready length mismatch/);
+});
+
+test("compressed-audio proof requires same-voice invalid rejection, measured silence, and APK asset bytes", () => {
+  const missingError = observedProof();
+  missingError.records.splice(missingError.records.findIndex((record) => record.kind === "error"), 1);
+  assert.throws(() => validateCompressedAudioProof(missingError), /same-node\/voice unsupported load-to-error sequence/);
+
+  const missingSilence = observedProof();
+  missingSilence.invalidAudioSilenceCaptures = [];
+  assert.throws(() => validateCompressedAudioProof(missingSilence), /exactly one isolated silence capture/);
+
+  const nonSilent = observedProof();
+  nonSilent.invalidAudioSilenceCaptures[0].outputPeak = 0.01;
+  assert.throws(() => validateCompressedAudioProof(nonSilent), /measured-silence interval/);
+
+  const alteredAsset = observedProof();
+  alteredAsset.packagedAssetIntegrity[0].sha256 = sha("f");
+  assert.throws(() => validateCompressedAudioProof(alteredAsset), /packaged APK do not match/);
+
+  const alteredFormat = observedProof();
+  alteredFormat.packagedAssetIntegrity[0].formatIdentity = "ogg-vorbis";
+  assert.throws(() => validateCompressedAudioProof(alteredFormat), /packaged APK do not match/);
 });
 
 test("Apple/WebKit evidence remains explicitly unproven until operator runs are recorded", () => {

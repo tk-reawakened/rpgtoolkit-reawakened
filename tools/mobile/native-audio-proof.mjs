@@ -2,8 +2,10 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { installWasmProvenance } from "@tk-reawakened/runner-web/testing";
-import { assetKey } from "@tk-reawakened/core";
+import { assetKey, loadPackage } from "@tk-reawakened/core";
 import { mobileWorkletProofPrefix } from "./worklet-proof-observer.mjs";
+import { INVALID_AUDIO_BYTES } from "./compressed-audio-proof-package.mjs";
+import { validateCompressedAudioFixtureManifest } from "./compressed-audio-proof.mjs";
 
 const captureAppId = "com.tkreawakened.audiocapture";
 const approvedDecoderHash = readFileSync(new URL("../../packages/runner-web/test/approved-decoder-wasm.sha256", import.meta.url), "utf8").trim();
@@ -28,6 +30,77 @@ function apkEntries(apkPath) {
 function readApkMember(apkPath, member) {
   return execFileSync("unzip", ["-p", apkPath, member.replaceAll("[", "[[]").replaceAll("*", "[*]").replaceAll("?", "[?]")], { maxBuffer: 32 * 1024 * 1024 });
 }
+
+function identifyCompressedAudioFormat(bytes) {
+  const data = Buffer.from(bytes);
+  const starts = (text) => data.subarray(0, text.length).toString("ascii") === text;
+  const has = (text) => data.includes(Buffer.from(text, "ascii"));
+  if (starts("OggS")) {
+    if (has("OpusHead")) return "ogg-opus";
+    if (has("\u0001vorbis")) return "ogg-vorbis";
+    return null;
+  }
+  if (starts("ID3") || (data.length >= 2 && data[0] === 0xff && (data[1] & 0xe0) === 0xe0)) return "mp3";
+  if (starts("fLaC")) return "flac";
+  if (!starts("RIFF") || data.toString("ascii", 8, 12) !== "WAVE") return null;
+  for (let offset = 12; offset + 8 <= data.length;) {
+    const id = data.toString("ascii", offset, offset + 4);
+    const size = data.readUInt32LE(offset + 4);
+    const start = offset + 8;
+    if (start + size > data.length) return null;
+    if (id === "fmt " && size >= 16) {
+      let tag = data.readUInt16LE(start);
+      const bits = data.readUInt16LE(start + 14);
+      if (tag === 0xfffe && size >= 40 && data.readUInt16LE(start + 16) >= 22) {
+        const pcmGuid = Buffer.from([1, 0, 0, 0, 0, 0, 16, 0, 128, 0, 0, 170, 0, 56, 155, 113]);
+        const floatGuid = Buffer.from([3, 0, 0, 0, 0, 0, 16, 0, 128, 0, 0, 170, 0, 56, 155, 113]);
+        if (data.subarray(start + 24, start + 40).equals(pcmGuid)) tag = 1;
+        else if (data.subarray(start + 24, start + 40).equals(floatGuid)) tag = 3;
+        else return null;
+      }
+      if (tag === 1 && bits === 24) return "wav-pcm24";
+      if (tag === 1 && bits === 32) return "wav-pcm32";
+      if (tag === 3 && bits === 32) return "wav-float32";
+      return null;
+    }
+    offset = start + size + (size & 1);
+  }
+  return null;
+}
+
+function verifyCompressedAudioPackageAssets(packageBytes, compressedAudio) {
+  const manifest = validateCompressedAudioFixtureManifest(compressedAudio);
+  const loaded = loadPackage({ kind: "tpk", name: "demo.tpk", bytes: new Uint8Array(packageBytes) });
+  if (!loaded.ok) throw new Error(`APK compressed-audio TPK does not load: ${loaded.error.message}`);
+  const members = new Map(loaded.value.files.map(({ path, bytes }) => [assetKey(path), bytes]));
+  const assets = manifest.fixtures.map((fixture) => {
+    const bytes = members.get(assetKey(fixture.asset));
+    if (bytes === undefined) throw new Error(`APK compressed-audio TPK is missing ${fixture.asset}`);
+    const sha256 = hash(bytes);
+    const formatIdentity = identifyCompressedAudioFormat(bytes);
+    if (bytes.byteLength !== fixture.size || sha256 !== fixture.sha256 || formatIdentity !== fixture.format) {
+      throw new Error(`APK compressed-audio member differs from its declared format/size/SHA identity: ${JSON.stringify({
+        format: fixture.format, asset: fixture.asset, actualSize: bytes.byteLength, expectedSize: fixture.size,
+        actualSha256: sha256, expectedSha256: fixture.sha256, formatIdentity,
+      })}`);
+    }
+    return { format: fixture.format, asset: fixture.asset, size: bytes.byteLength, sha256, formatIdentity };
+  });
+  const invalidBytes = members.get(assetKey(manifest.invalid.asset));
+  if (invalidBytes === undefined) throw new Error(`APK compressed-audio TPK is missing invalid control ${manifest.invalid.asset}`);
+  const invalidSha256 = hash(invalidBytes);
+  const invalidFormatIdentity = identifyCompressedAudioFormat(invalidBytes);
+  if (!Buffer.from(invalidBytes).equals(Buffer.from(INVALID_AUDIO_BYTES)) || invalidBytes.byteLength !== manifest.invalid.size
+    || invalidSha256 !== manifest.invalid.sha256 || invalidFormatIdentity !== null) {
+    throw new Error(`APK invalid-audio control differs from its authored invalid bytes: ${JSON.stringify({
+      asset: manifest.invalid.asset, actualSize: invalidBytes.byteLength, expectedSize: manifest.invalid.size,
+      actualSha256: invalidSha256, expectedSha256: manifest.invalid.sha256, invalidFormatIdentity,
+    })}`);
+  }
+  assets.push({ format: "invalid", asset: manifest.invalid.asset, size: invalidBytes.byteLength,
+    sha256: invalidSha256, formatIdentity: "invalid" });
+  return assets;
+}
 export function verifyMobileApkFixture(apkPath, fixture) {
   const packageMember = `assets/public/public/${fixture.package.file}`;
   const descriptorMember = `${packageMember}.json`;
@@ -44,7 +117,17 @@ export function verifyMobileApkFixture(apkPath, fixture) {
       expected: fixture.package,
     })}`);
   }
-  return { packageMember, descriptorMember, packageSha256, packageSize: packageBytes.length, gameId: descriptor.gameId };
+  const compressedAudioAssets = fixture.compressedAudio === undefined
+    ? undefined
+    : verifyCompressedAudioPackageAssets(packageBytes, fixture.compressedAudio);
+  return {
+    packageMember,
+    descriptorMember,
+    packageSha256,
+    packageSize: packageBytes.length,
+    gameId: descriptor.gameId,
+    ...(compressedAudioAssets === undefined ? {} : { compressedAudioAssets }),
+  };
 }
 
 
@@ -552,6 +635,7 @@ export async function installMobileWasmProvenance(page, {
         let workletAudioQuantumOverwrites;
         let workletAudioCaptureWindows;
         let workletAudioLoopCaptures = [];
+        let workletAudioSilenceCaptures = [];
         try {
           const audio = await request("audio-events", (data) => data?.kind === "audio-events");
           if (audio.overflow) throw new Error("worklet audio observer overflowed before negative controls");
@@ -624,6 +708,7 @@ export async function installMobileWasmProvenance(page, {
           const finalAudio = await request("audio-events", (data) => data?.kind === "audio-events");
           workletAudioQuanta = finalAudio.audioQuanta ?? [];
           workletAudioLoopCaptures = finalAudio.hostAudioLoopCaptures ?? [];
+          workletAudioSilenceCaptures = finalAudio.invalidAudioSilenceCaptures ?? [];
           workletAudioQuantumOverwrites = finalAudio.audioQuantumOverwrites;
           const selectedCapturePort = selectedAudioNode.node.port;
           workletAudioCaptureWindows = await new Promise((resolve, reject) => {
@@ -683,6 +768,7 @@ export async function installMobileWasmProvenance(page, {
           workletAudioQuanta,
           workletAudioLoopCaptures,
           workletAudioQuantumOverwrites,
+          workletAudioSilenceCaptures,
           workletAudioCaptureWindows,
         };
       }, {

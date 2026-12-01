@@ -5,11 +5,13 @@ import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync,
 import { test } from "node:test";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCausalCueCapture, classifyRawWasmResponse, installMobileWasmProvenance, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, setSelectedOutputGate, summarizeWorkletPhase, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
+import { writeDistributionPackage } from "@tk-reawakened/core";
+import { addCompressedAudioProofAssets } from "../compressed-audio-proof-package.mjs";
 import { mobileWorkletProofPrefix, observeWorkletAudio } from "../worklet-proof-observer.mjs";
 import { createCausalSf3ProofMidi } from "../sf3-proof-midi.mjs";
+import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCausalCueCapture, classifyRawWasmResponse, installMobileWasmProvenance, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, setSelectedOutputGate, summarizeWorkletPhase, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
 
 const BANK = "a".repeat(64);
 const MIDI = "b".repeat(64);
@@ -538,6 +540,121 @@ test("worklet observer reports captured partial-loop signal instead of default s
   equal(capture.outputPeak, 0.5);
 });
 
+test("worklet loop capture is bound to node and voice when processors reuse a voice id", () => {
+  const registrations = new Map();
+  const sandbox = {
+    currentFrame: 0,
+    sampleRate: 48_000,
+    Float32Array,
+    registerProcessor(name, Processor) {
+      registrations.set(name, Processor);
+    },
+  };
+  runInNewContext(`(${observeWorkletAudio.toString()})()`, sandbox);
+  class NativeProcessor {
+    constructor() {
+      this.sink = { currentBank: null, currentBankBytes: null };
+      this.port = { sent: [], onmessage() {}, postMessage(message) { this.sent.push(message); } };
+    }
+    process() { return true; }
+  }
+  sandbox.registerProcessor("tkr-pcm-processor", NativeProcessor);
+  const Processor = registrations.get("tkr-pcm-processor");
+  const first = new Processor();
+  const second = new Processor();
+  const firstSamples = Float32Array.from({ length: 256 }, (_, frame) => Math.sin(frame * Math.PI / 16) * 0.2);
+  const secondSamples = Float32Array.from({ length: 256 }, (_, frame) => Math.cos(frame * Math.PI / 32) * 0.3);
+  const start = (processor, nodeIdentity, asset, samples) => {
+    processor.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity } });
+    processor.port.onmessage({ data: {
+      kind: "prepared",
+      message: { kind: "load", voice: 7, asset, track: "music" },
+      prepared: { channels: 1, samples, outputRateHz: 48_000 },
+      lengthTicks: 30,
+    } });
+    processor.port.onmessage({ data: { kind: "message", message: {
+      kind: "play", voice: 7, track: "music", cue: 1, loop: true, positionTicks: 0,
+    } } });
+  };
+  start(first, "context-a:node-1", "Media/host-opus.ogg", firstSamples);
+  start(second, "context-a:node-2", "Media/host-vorbis.ogg", secondSamples);
+  for (let quantum = 0; quantum < 8; quantum += 1) {
+    const frameOffset = sandbox.currentFrame % 256;
+    first.process([], [[Float32Array.from({ length: 128 }, (_, frame) => firstSamples[(frameOffset + frame) % 256])]], {});
+    second.process([], [[Float32Array.from({ length: 128 }, (_, frame) => secondSamples[(frameOffset + frame) % 256])]], {});
+    sandbox.currentFrame += 128;
+  }
+  first.port.onmessage({ data: { kind: "message", message: { kind: "stop", voice: 7, track: "music" } } });
+  second.port.onmessage({ data: { kind: "message", message: { kind: "stop", voice: 7, track: "music" } } });
+  sandbox.registerProcessor("tkr-wasm-source-probe", NativeProcessor);
+  const probe = new (registrations.get("tkr-wasm-source-probe"))();
+  probe.port.onmessage({ data: "audio-events" });
+  const captures = probe.port.sent.find((message) => message.kind === "audio-events").hostAudioLoopCaptures;
+  equal(captures.length, 2);
+  const firstCapture = captures.find((capture) => capture.nodeIdentity === "context-a:node-1");
+  const secondCapture = captures.find((capture) => capture.nodeIdentity === "context-a:node-2");
+  equal(firstCapture.asset, "media/host-opus.ogg");
+  equal(secondCapture.asset, "media/host-vorbis.ogg");
+  equal(firstCapture.voice, 7);
+  equal(secondCapture.voice, 7);
+  equal(firstCapture.capturedFrames, 1024);
+  equal(secondCapture.capturedFrames, 1024);
+  equal(firstCapture.repeatMaxError, 0);
+  equal(secondCapture.repeatMaxError, 0);
+  equal(firstCapture.sourceMaxError, 0);
+  equal(secondCapture.sourceMaxError, 0);
+  equal(firstCapture.frameSequenceValid, true);
+  equal(secondCapture.frameSequenceValid, true);
+});
+
+test("worklet rejects a nonzero perfectly periodic signal that is not the selected prepared PCM", () => {
+  const registrations = new Map();
+  const sandbox = {
+    currentFrame: 0,
+    sampleRate: 48_000,
+    Float32Array,
+    registerProcessor(name, Processor) {
+      registrations.set(name, Processor);
+    },
+  };
+  runInNewContext(`(${observeWorkletAudio.toString()})()`, sandbox);
+  class NativeProcessor {
+    constructor() {
+      this.port = { sent: [], onmessage() {}, postMessage(message) { this.sent.push(message); } };
+    }
+    process() { return true; }
+  }
+  sandbox.registerProcessor("tkr-pcm-processor", NativeProcessor);
+  const processor = new (registrations.get("tkr-pcm-processor"))();
+  processor.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-a:node-1" } });
+  const selectedSamples = Float32Array.from({ length: 256 }, (_, frame) => Math.sin(frame * Math.PI / 16) * 0.2);
+  processor.port.onmessage({ data: {
+    kind: "prepared",
+    message: { kind: "load", voice: 11, asset: "Media/host-opus.ogg", track: "music" },
+    prepared: { channels: 1, samples: selectedSamples, outputRateHz: 48_000 },
+    lengthTicks: 30,
+  } });
+  processor.port.onmessage({ data: { kind: "message", message: {
+    kind: "play", voice: 11, track: "music", cue: 11, loop: true, positionTicks: 0,
+  } } });
+  const wrongSourcePeriod = Float32Array.from({ length: 256 }, (_, frame) => Math.cos(frame * Math.PI / 32) * 0.25);
+  for (let quantum = 0; quantum < 8; quantum += 1) {
+    const frameOffset = sandbox.currentFrame % 256;
+    const output = Float32Array.from({ length: 128 }, (_, frame) => wrongSourcePeriod[(frameOffset + frame) % 256]);
+    processor.process([], [[output]], {});
+    sandbox.currentFrame += 128;
+  }
+  sandbox.registerProcessor("tkr-wasm-source-probe", NativeProcessor);
+  const probe = new (registrations.get("tkr-wasm-source-probe"))();
+  probe.port.onmessage({ data: "audio-events" });
+  const capture = probe.port.sent.find((message) => message.kind === "audio-events").hostAudioLoopCaptures[0];
+  equal(capture.capturedFrames, 1024);
+  equal(capture.complete, true);
+  equal(capture.repeatMaxError, 0);
+  equal(capture.outputPeak > 0.001, true);
+  equal(capture.sourceMaxError > 0.001, true);
+});
+
 test("page gate receiver accepts three phase-local acknowledgements on one observer processor", async () => {
   const registrations = new Map();
   const listeners = new Set();
@@ -710,6 +827,79 @@ test("verifies the actual APK public package path and rejects mismatched package
     const mismatchedApk = join(root, "mismatched.apk");
     writeApk(mismatchedApk, "other-game");
     throws(() => verifyMobileApkFixture(mismatchedApk, fixture), /does not match independent metadata/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("verifies compressed-audio bytes and format identity from the package inside the APK", () => {
+  const root = mkdtempSync(join(tmpdir(), "mobile-compressed-apk-"));
+  const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+  const files = new Map();
+  const compressedAudio = addCompressedAudioProofAssets(files, sourceRoot);
+  const createApk = (assetFiles, metadata, name) => {
+    const packageFiles = [
+      { path: "Main/demo.gam", bytes: Uint8Array.of(1) },
+      ...[...assetFiles].map(([path, bytes]) => ({ path, bytes })),
+    ];
+    const packageResult = writeDistributionPackage({
+      files: packageFiles,
+      manifest: { schema: 3, main: "Main/demo.gam", index: packageFiles.map(({ path }) => path) },
+    });
+    if (!packageResult.ok) throw new Error(`could not create APK test package: ${packageResult.error.message}`);
+    const packageBytes = packageResult.value;
+    const packageFile = "demo.tpk";
+    const packageMember = `assets/public/public/${packageFile}`;
+    const memberPath = join(root, packageMember);
+    mkdirSync(dirname(memberPath), { recursive: true });
+    writeFileSync(memberPath, packageBytes);
+    writeFileSync(`${memberPath}.json`, JSON.stringify({
+      file: packageFile,
+      sha256: sha(packageBytes),
+      size: packageBytes.length,
+      gameId: "fixture-game",
+    }));
+    const apkPath = join(root, name);
+    execFileSync("zip", ["-qr", apkPath, "assets"], { cwd: root });
+    return {
+      apkPath,
+      fixture: {
+        package: { file: packageFile, sha256: sha(packageBytes), size: packageBytes.length, gameId: "fixture-game" },
+        compressedAudio: metadata,
+      },
+    };
+  };
+  try {
+    const valid = createApk(files, compressedAudio, "valid.apk");
+    const identity = verifyMobileApkFixture(valid.apkPath, valid.fixture).compressedAudioAssets;
+    equal(identity.length, compressedAudio.fixtures.length + 1);
+    for (const fixture of compressedAudio.fixtures) {
+      const row = identity.find((entry) => entry.format === fixture.format);
+      equal(row.asset, fixture.asset);
+      equal(row.size, fixture.size);
+      equal(row.sha256, fixture.sha256);
+      equal(row.formatIdentity, fixture.format);
+    }
+
+    const changedBytes = new Map(files);
+    const opus = compressedAudio.fixtures.find(({ format }) => format === "ogg-opus");
+    const altered = new Uint8Array(changedBytes.get(opus.asset));
+    altered[0] ^= 0xff;
+    changedBytes.set(opus.asset, altered);
+    const changed = createApk(changedBytes, compressedAudio, "changed.apk");
+    throws(() => verifyMobileApkFixture(changed.apkPath, changed.fixture), /member differs from its declared format\/size\/SHA identity/);
+
+    const wrongFormatBytes = new Map(files);
+    const vorbis = compressedAudio.fixtures.find(({ format }) => format === "ogg-vorbis");
+    const vorbisBytes = new Uint8Array(wrongFormatBytes.get(vorbis.asset));
+    wrongFormatBytes.set(opus.asset, vorbisBytes);
+    const wrongFormatMetadata = structuredClone(compressedAudio);
+    const opusRow = wrongFormatMetadata.fixtures.find(({ format }) => format === "ogg-opus");
+    opusRow.size = vorbisBytes.byteLength;
+    opusRow.sha256 = sha(vorbisBytes);
+    const wrongFormat = createApk(wrongFormatBytes, wrongFormatMetadata, "wrong-format.apk");
+    throws(() => verifyMobileApkFixture(wrongFormat.apkPath, wrongFormat.fixture),
+      /member differs from its declared format\/size\/SHA identity/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
