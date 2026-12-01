@@ -50,10 +50,15 @@ assertOnlyBundledDecoderWasm([
 // The webDir Capacitor syncs into the native projects: the page, its bundle, the bundled-asset list and the assets themselves.
 mkdirSync(join(mobile, "dist"), { recursive: true });
 cpSync(join(mobile, "app", "player.html"), join(mobile, "dist", "index.html"));
-mkdirSync(join(mobile, "dist", "apps", "mobile"), { recursive: true });
-cpSync(hostBuildOutput(root, "mobile", "player-mobile.js"), join(mobile, "dist", "apps", "mobile", "player-mobile.js"));
-cpSync(hostBuildOutput(root, "mobile", "audio-worklet.js"), join(mobile, "dist", "apps", "mobile", "audio-worklet.js"));
-rmSync(join(mobile, "dist", "apps", "mobile", "audio-worklet.provenance.json"), { force: true });
+const mobileAppAssets = join(mobile, "dist", "apps", "mobile");
+mkdirSync(mobileAppAssets, { recursive: true });
+cpSync(hostBuildOutput(root, "mobile", "player-mobile.js"), join(mobileAppAssets, "player-mobile.js"));
+cpSync(hostBuildOutput(root, "mobile", "audio-worklet.js"), join(mobileAppAssets, "audio-worklet.js"));
+const provenanceManifestPath = join(mobileAppAssets, "audio-worklet.provenance.json");
+const rawWasmControlPath = join(mobileAppAssets, "raw-wasm-control.wasm");
+// Proof-only files must not survive into an ordinary build that reuses this dist directory.
+rmSync(provenanceManifestPath, { force: true });
+rmSync(rawWasmControlPath, { force: true });
 
 // A proof-only build may prepend WebAssembly provenance instrumentation to the packaged worklet. The seam sits after
 // bundling and before packaging, so the shipped build and CSP are untouched: the ordinary build never sets this.
@@ -82,10 +87,9 @@ if (process.env.MOBILE_PROVENANCE_INSTRUMENT === "1") {
     throw new Error(`provenance prefix is not a pure prepend; stripping it did not recover the production worklet: ${JSON.stringify(manifest)}`);
   }
   writeNow(workletPath, instrumented);
-  const manifestPath = join(mobile, "dist", "apps", "mobile", "audio-worklet.provenance.json");
-  writeNow(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  writeNow(provenanceManifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   // Give Android's native asset loader a real raw-Wasm response to observe in the proof-only APK.
-  writeNow(join(mobile, "dist", "apps", "mobile", "raw-wasm-control.wasm"), Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]));
+  writeNow(rawWasmControlPath, Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]));
   console.log(`instrumented mobile worklet for proof only: ${manifest.instrumentedSha256} (unmodified ${manifest.unmodifiedSha256})`);
 }
 
