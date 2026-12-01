@@ -214,7 +214,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
 
   // A clean-room blank bitmap is seeded in the documented file format, then authored only through its real editor.
   await writeProjectFile(page, folder, STAMP, [...blankStampBytes()]);
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByRole("button", { name: "Refresh Project Files", exact: true }).click();
   await openFile(page, STAMP);
   const stampEditor = page.locator(".tkr-bitmap:visible");
   await expect(stampEditor.locator(".tkr-bitmap-summary")).toContainText("2 × 2 tiles, 64 × 64 pixels");
