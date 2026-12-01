@@ -419,9 +419,14 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await beginStroke(page, canvas, 10, 12);
   await page.mouse.up();
   await beginStroke(page, canvas, 14, 12);
-  await page.keyboard.press("ArrowRight");
+  const heldBounds = await canvas.boundingBox();
+  if (heldBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await canvas.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Save active editor", exact: true })).toBeDisabled();
+  expect(await canvas.boundingBox()).toMatchObject({ x: heldBounds.x, y: heldBounds.y });
   await page.mouse.up();
   const keyboardGesturePixels = [
     ...returnedShapePixels,
@@ -455,6 +460,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await page.mouse.move(clearBounds.x + 19.5 * clearBounds.width / 32, clearBounds.y + 18.5 * clearBounds.height / 32);
   await expectPixel(page, oneToOne, 19, 18, blue);
   await clearTile.click();
+  await expect(main.getByRole("alert")).toHaveCount(0);
   await page.mouse.move(clearBounds.x + 20.5 * clearBounds.width / 32, clearBounds.y + 18.5 * clearBounds.height / 32);
   await expectPixel(page, oneToOne, 19, 18, [0, 0, 0, 0]);
   await tileSelect.selectOption("0");

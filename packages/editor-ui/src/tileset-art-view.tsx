@@ -364,6 +364,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
       return baseline.pixels[offset + 3] !== rgba[3]
         || (rgba[3] !== 0 && (baseline.pixels[offset] !== rgba[0] || baseline.pixels[offset + 1] !== rgba[1] || baseline.pixels[offset + 2] !== rgba[2]));
     });
+    if (effective.length === 0) return;
     const command: TilesetArtCommand = {
       type: "paint-tileset-pixels",
       tile: selectedTile,
@@ -682,7 +683,13 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
               }
               return;
             }
-            if (gesture.current !== null) return;
+            if (gesture.current !== null) {
+              if (!event.ctrlKey && !event.metaKey && !event.altKey
+                && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "Space", "Spacebar", "Enter"].includes(event.key)) {
+                event.preventDefault();
+              }
+              return;
+            }
             if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
             const next = event.key === "ArrowLeft" ? { x: Math.max(0, cursor.x - 1), y: cursor.y }
               : event.key === "ArrowRight" ? { x: Math.min(active.width - 1, cursor.x + 1), y: cursor.y }
