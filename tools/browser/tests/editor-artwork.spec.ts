@@ -373,6 +373,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await main.getByRole("button", { name: "Line", exact: true }).click();
   const oneToOne = main.getByRole("img", { name: "Tile at 1:1 pixel size" });
   const previewBeforeShape = await canvasPixel(page, oneToOne, 12, 10);
+  await expect(main.getByLabel("DOS 16 palette").locator("option").nth(2)).toHaveText("0: #000000");
   await beginStroke(page, canvas, 10, 10);
   await page.mouse.up();
   const previewBounds = await canvas.boundingBox();
@@ -415,6 +416,20 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await expectPixel(page, canvas, 17, 17, blue);
   await saveArtwork(page);
   await expect.poll(() => savedArtwork(page, folder)).toEqual(changed(artBytes, returnedShapePixels));
+  await beginStroke(page, canvas, 10, 12);
+  await page.mouse.up();
+  await beginStroke(page, canvas, 14, 12);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Save active editor", exact: true })).toBeDisabled();
+  await page.mouse.up();
+  const keyboardGesturePixels = [
+    ...returnedShapePixels,
+    { x: 10, y: 12, rgba: blue }, { x: 11, y: 12, rgba: blue }, { x: 12, y: 12, rgba: blue },
+    { x: 13, y: 12, rgba: blue }, { x: 14, y: 12, rgba: blue },
+  ];
+  await saveArtwork(page);
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(changed(artBytes, keyboardGesturePixels));
 
   const beforeCancel = await canvasPixel(page, oneToOne, 19, 18);
   await beginStroke(page, canvas, 18, 18);
@@ -427,6 +442,27 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await page.keyboard.press("Escape");
   await expectPixel(page, oneToOne, 19, 18, beforeCancel);
 
+  const tileSelect = main.getByLabel("Tile", { exact: true });
+  await tileSelect.selectOption("1");
+  const clearTile = main.locator('[data-command="tilesetArt.clear"]');
+  await clearTile.click();
+  const saveButton = page.getByRole("button", { name: "Save active editor", exact: true });
+  if (await saveButton.isEnabled()) await saveArtwork(page);
+  await beginStroke(page, canvas, 18, 18);
+  await page.mouse.up();
+  const clearBounds = await canvas.boundingBox();
+  if (clearBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.move(clearBounds.x + 19.5 * clearBounds.width / 32, clearBounds.y + 18.5 * clearBounds.height / 32);
+  await expectPixel(page, oneToOne, 19, 18, blue);
+  await clearTile.click();
+  await page.mouse.move(clearBounds.x + 20.5 * clearBounds.width / 32, clearBounds.y + 18.5 * clearBounds.height / 32);
+  await expectPixel(page, oneToOne, 19, 18, [0, 0, 0, 0]);
+  await tileSelect.selectOption("0");
+  await main.getByRole("button", { name: "Pencil", exact: true }).click();
+  const resetBounds = await canvas.boundingBox();
+  if (resetBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.click(resetBounds.x + 2.5 * resetBounds.width / 32, resetBounds.y + 2.5 * resetBounds.height / 32);
+  await expectPixel(page, oneToOne, 2, 2, blue);
   await main.getByLabel("Pixel grid").check();
   await main.getByLabel("Pixel X").fill("20");
   await main.getByLabel("Pixel Y").fill("20");

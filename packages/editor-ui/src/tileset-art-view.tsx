@@ -7,6 +7,10 @@ import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 const CANVAS_SIZE = 512;
+const DOS_COLOR_LABELS = Array.from({ length: 16 }, (_, index) => {
+  const offset = index * 3;
+  return `#${Array.from(DOS_PALETTE.slice(offset, offset + 3), (channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+});
 
 export interface TilesetArtViewProps {
   readonly doc: ViewDocument<TilesetArtSnapshot, TilesetArtCommand>;
@@ -353,14 +357,13 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
     setCanvasIssue(null);
   }, [active, color, cursor, previewVersion, selectedTile, shapeAnchor, showGrid, snapshot.conflict, snapshot.readOnly, tiles, tool, transparentBrush]);
 
-  const submit = (changes: readonly Pixel[]): void => {
-    if (changes.length === 0 || selectedTile < 0 || !canPaint || active === undefined) return;
+  const submit = (changes: readonly Pixel[], baseline: TilesetArtSnapshot["tiles"][number] | undefined = active): void => {
+    if (changes.length === 0 || selectedTile < 0 || !canPaint || baseline === undefined) return;
     const effective = changes.filter(({ x, y, rgba }) => {
-      const offset = (y * active.width + x) * 4;
-      return active.pixels[offset + 3] !== rgba[3]
-        || (rgba[3] !== 0 && (active.pixels[offset] !== rgba[0] || active.pixels[offset + 1] !== rgba[1] || active.pixels[offset + 2] !== rgba[2]));
+      const offset = (y * baseline.width + x) * 4;
+      return baseline.pixels[offset + 3] !== rgba[3]
+        || (rgba[3] !== 0 && (baseline.pixels[offset] !== rgba[0] || baseline.pixels[offset + 1] !== rgba[1] || baseline.pixels[offset + 2] !== rgba[2]));
     });
-    if (effective.length === 0) return;
     const command: TilesetArtCommand = {
       type: "paint-tileset-pixels",
       tile: selectedTile,
@@ -418,9 +421,10 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
     setPreviewVersion((version) => version + 1);
   };
   const applyAt = (x: number, y: number): void => {
-    if (active === undefined) return;
+    const currentTile = doc.getSnapshot().tiles[selectedTile];
+    if (currentTile === undefined) return;
     if (tool === "dropper") {
-      const sample = tilesetArtSample(active, x, y);
+      const sample = tilesetArtSample(currentTile, x, y);
       if (sample === null) return;
       if (sample[3] === 0) {
         setColorBank((current) => current.map((entry, index) => index === bankIndex ? "transparent" : entry));
@@ -437,7 +441,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
       return;
     }
     const rgba = brushRgba(color, transparentBrush);
-    submit(tool === "fill" ? tilesetArtFill(active, x, y, rgba) : tilesetArtReplace(active, x, y, rgba));
+    submit(tool === "fill" ? tilesetArtFill(currentTile, x, y, rgba) : tilesetArtReplace(currentTile, x, y, rgba), currentTile);
   };
 
   const resolve = (choice: ConflictChoice): void => {
@@ -459,6 +463,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
     }).catch((error: unknown) => setResolveError(error instanceof Error ? error.message : String(error))).finally(() => setResolving(false));
   };
   const clear = (): void => {
+    cancelGesture();
     if (active === undefined) return;
     submit(Array.from({ length: active.width * active.height }, (_, key) => ({
       x: key % active.width,
@@ -557,7 +562,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
         }}>
           <option value="custom">Custom RGB</option>
           <option value="transparent">Transparent</option>
-          {Array.from({ length: 16 }, (_, index) => <option key={index} value={String(index)}>{index}: DOS color</option>)}
+          {Array.from({ length: 16 }, (_, index) => <option key={index} value={String(index)}>{index}: {DOS_COLOR_LABELS[index]}</option>)}
         </select>
         <CommandButton command="tilesetArt.selectPencil" aria-pressed={tool === "pencil"} />
         <CommandButton command="tilesetArt.selectEraser" aria-pressed={tool === "eraser"} />
@@ -677,6 +682,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
               }
               return;
             }
+            if (gesture.current !== null) return;
             if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
             const next = event.key === "ArrowLeft" ? { x: Math.max(0, cursor.x - 1), y: cursor.y }
               : event.key === "ArrowRight" ? { x: Math.min(active.width - 1, cursor.x + 1), y: cursor.y }
