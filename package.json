@@ -55,6 +55,7 @@
     "runner-protocol:check": "node tools/fixtures/runner-protocol/generate.mjs --check && node tools/fixtures/runner-protocol/generate-v2.mjs --check && node tools/fixtures/runner-protocol/generate-v3.mjs --check",
     "browser:build": "node tools/browser/build.mjs",
     "browser:serve": "node tools/browser/serve.mjs --port 4173",
+    "browser:dev": "node tools/browser/dev.mjs",
     "browser:test": "node tools/browser/build.mjs && playwright test",
     "editor:design-gallery": "node tools/editor-design/gallery.mjs",
     "editor:pwa:proof": "node tools/browser/editor-pwa-proof.mjs",

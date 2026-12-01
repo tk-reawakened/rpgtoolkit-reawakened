@@ -1,6 +1,6 @@
 # ADR 0038 — Every editor action is a registered command
 
-* **Status:** Proposed (2026-11-16). The owner set the direction on 2026-11-16 ("all the actions should also be in the command palette, anything that triggers an action"); acceptance of this record is still the owner's to note.
+* **Status:** Accepted (2026-12-01), with the amendment below. The owner set the direction on 2026-11-16 ("all the actions should also be in the command palette, anything that triggers an action") and accepted this record on 2026-12-01 ("we should totally have just about every action provide a command that can be introduced and available with the focused editor").
 * **Date:** 2026-11-16
 * **Context documents:** [0008](0008-rpgcode-packages-and-trust-baseline.md), [0022](0022-shared-editor-authoring-contracts.md), [0025](0025-editor-ui-framework-preact-tsx.md), [0026](0026-editors-are-registered-by-document-kind.md), [0031](0031-owned-art-editor-with-permissive-reuse.md), [editor-ecosystem/extensions](../editor-ecosystem/extensions.md), the workbench command registry of [#2703](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2703)
 * **Does not reopen:** ADR 0008's trust line, ADR 0025's framework choice, ADR 0026's kind registry, or where any one button appears
@@ -59,3 +59,15 @@ Without a rule, each new panel adds its own buttons and handlers, the palette fa
 
 * Whether commands that act on a selection should also be offered on the tree row's right-click menu by default, so the menu is generated from the registry rather than written per panel.
 * Whether the VS Code host should list every registry command in its own palette, or only those that make sense outside the editor's webview.
+
+## Amendment (2026-12-01): editors declare their commands; the focused editor contributes them
+
+Owner decision, 2026-12-01, accepting this record. It settles three points the record left to "the first story" and corrects the delivered state.
+
+**What was delivered instead.** The focused-editor palette of [#2936](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2936) (`packages/editor-ui/src/editor-commands.ts`) reads the focused editor's visible controls and makes each one a command that clicks it. That is the alternative this record rejected ("make the palette call the buttons' handlers"): the action stays in the view, a control that is hidden, folded or moved into a menu leaves the palette, and identifiers such as `editor.action.17` change between runs. It remains as a fallback only until every editor is converted, then it is removed.
+
+8. **An editor declares its commands.** Each editor defines its commands once, in `editor-model` where the action needs no DOM, with a stable identifier (`<area>.<action>`, for example `board.selectAll` or `files.rename`), a label, a description that follows the help-text rule (plain words first, then exact behaviour), a category, an optional shortcut and icon, an `enabled` test that returns `true` or the reason the command is unavailable, and the action. When the kind registry of [ADR 0026](0026-editors-are-registered-by-document-kind.md) exists, a kind's registration carries its command set; until then an editor's view supplies it.
+9. **The focused editor contributes them.** An editor's commands are in the registry while that editor has focus and are removed when it loses focus or closes. Split views follow focus. A command captured before a focus change never acts on another document; this keeps the guarantee #2936 proved.
+10. **One shared toolkit, built once.** `editor-model` provides the definition helper; `editor-ui` provides the hook that contributes a set while its editor is focused, and the controls drawn from a command identifier (button, icon button, menu item, context menu), which take label, icon, tooltip, shortcut text and enabled state from the definition. Shortcuts are dispatched from the definitions, not bound per view. This answers decision 7's open choice: the check flags a control in `editor-ui` that has its own click handler instead of a command identifier, starting from an allow-list that only shrinks and is logged as a rule exception.
+
+The disabled-with-reason test replaces the fixed `disabled` flag the "does not decide" list anticipated. Delivery: story 11.31 ([#3746](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3746)) builds the toolkit and the check; 11.30 converts the Files panel, 30.1 the board editor, and each remaining editor follows in its own ticket.

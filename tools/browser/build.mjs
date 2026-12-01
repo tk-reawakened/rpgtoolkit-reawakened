@@ -3,14 +3,16 @@
 //   node tools/browser/build.mjs
 //
 // Bundles the player page and the conformance page from the same `tsc -b` output the headless runner uses, into
-// `apps/`. Nothing here is a dev server: the bundles are the artefacts the lane serves.
+// `apps/`. The bundle list lives in `bundles.mjs`; `dev.mjs` watches the same list (#3744). This build also makes the
+// service workers and manifests, which only a release needs.
 
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { bundleOptions } from "./bundle-options.mjs";
+import { copyEditorStatics, editorBundles, editorWebDist, runnerBundles, runnerEntries } from "./bundles.mjs";
 import { writeClosingManifest } from "../closing/manifest.mjs";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
 
@@ -19,88 +21,21 @@ const root = resolve(here, "../..");
 assertNoBuildOutputCollisions();
 const out = join(root, "apps", "browser");
 
-const entries = [
-  { in: join(root, "packages/runner-web/app/main.ts"), out: "player.js" },
-  { in: join(root, "packages/runner-web/app/vectors.ts"), out: "vectors.js" },
-  { in: join(root, "packages/runner-web/app/agreement.ts"), out: "agreement.js" },
-  { in: join(root, "packages/runner-web/app/parity.ts"), out: "parity.js" },
-  { in: join(root, "packages/runner-web/app/closing.ts"), out: "closing.js" },
-  { in: join(root, "packages/runner-web/app/audio.ts"), out: "audio.js" },
-  { in: join(root, "packages/runner-web/app/video.ts"), out: "video.js" },
-  { in: join(root, "packages/runner-web/app/storage.ts"), out: "storage.js" },
-  { in: join(root, "packages/runner-web/src/decode-worker.ts"), out: "decode-worker.js" },
-  { in: join(root, "packages/runner-web/src/audio-worklet.ts"), out: "audio-worklet.js" },
-  { in: join(root, "packages/runner-web/app/decode.ts"), out: "decode.js" },
-  { in: join(root, "packages/runner-web/app/worker-probe.ts"), out: "worker-probe.js" },
-];
-
+const entries = runnerEntries(root);
 mkdirSync(out, { recursive: true });
-for (const entry of entries) {
-  await build({
-    entryPoints: [entry.in],
-    outfile: hostBuildOutput(root, "browser", entry.out),
-    ...bundleOptions,
-    // The worker and the AudioWorklet are single-file IIFE bundles with no runtime import(); so is every page entry.
-  });
-  console.log(`built apps/browser/${entry.out}`);
+
+for (const bundle of runnerBundles(root)) {
+  await build(bundle.options);
+  console.log(`built ${bundle.label}`);
 }
-const editorWebOut = join(here, "editor-web", "dist", "editor-web.js");
-const editorWebDist = dirname(editorWebOut);
-mkdirSync(editorWebDist, { recursive: true });
-copyFileSync(join(root, "media/icons/favicon.ico"), join(editorWebDist, "favicon.ico"));
-copyFileSync(join(root, "media/icons/png/tkr-32.png"), join(editorWebDist, "tkr-32.png"));
-copyFileSync(join(root, "media/icons/png/tkr-128.png"), join(editorWebDist, "tkr-128.png"));
-copyFileSync(join(root, "media/icons/png/tkr-192.png"), join(editorWebDist, "tkr-192.png"));
-copyFileSync(join(root, "media/icons/png/tkr-512.png"), join(editorWebDist, "tkr-512.png"));
-copyFileSync(join(root, "packages/editor-ui/src/tileset-browser.css"), join(editorWebDist, "tileset-browser.css"));
-copyFileSync(join(root, "packages/editor-ui/src/tileset-art.css"), join(editorWebDist, "tileset-art.css"));
-copyFileSync(join(root, "packages/editor-ui/src/board-objects.css"), join(editorWebDist, "board-objects.css"));
-copyFileSync(join(root, "packages/editor-ui/src/program-view.css"), join(editorWebDist, "program-view.css"));
-copyFileSync(join(root, "packages/editor-ui/src/visual-events.css"), join(editorWebDist, "visual-events.css"));
-copyFileSync(join(root, "packages/editor-ui/src/skin-view.css"), join(editorWebDist, "skin-view.css"));
-// The audition plays through the same AudioWorklet the player uses, and falls back to the bundled default SoundFont
-// (`docs/spec/engine/audio-media.md#soundfont-layers`, rank 4). Both load from the page's own origin.
-await build({
-  entryPoints: [join(root, "packages/runner-web/src/audio-worklet.ts")],
-  outfile: join(editorWebDist, "audio-worklet.js"),
-  ...bundleOptions,
-});
+copyEditorStatics(root);
+for (const bundle of editorBundles(root)) {
+  await build(bundle.options);
+  console.log(`built ${bundle.label}`);
+}
 if (readFileSync(join(editorWebDist, "audio-worklet.js"), "utf8").includes("AGFzbQ")) {
   throw new Error("tools/browser/editor-web/dist/audio-worklet.js contains a WebAssembly module; the browser editor forbids instantiation");
 }
-copyFileSync(join(root, "media/soundfonts/TK-16.sf2"), join(editorWebDist, "TK-16.sf2"));
-// The page bundle carries Monaco (story 11.7). Its icon font is the one non-script asset: the file loader emits it next
-// to the bundle under its own name and the bundle's stylesheet points at it, so the page loads it from its own origin
-// (`font-src 'self'`, ADR 0029). `docs/findings/monaco-integration/README.md` records what the bundle holds.
-await build({
-  entryPoints: [join(here, "editor-web", "page.ts")],
-  outfile: editorWebOut,
-  ...bundleOptions,
-  loader: { ".ttf": "file" },
-  assetNames: "[name]",
-  alias: {
-    ...bundleOptions.alias,
-    "@tk-reawakened/host-web": join(root, "packages/host-web/src/index.ts"),
-    "@tk-reawakened/editor-model": join(root, "packages/editor-model/src/index.ts"),
-    "@tk-reawakened/editor-ui/monaco": join(root, "packages/editor-ui/src/monaco-surface.ts"),
-    "@tk-reawakened/editor-ui": join(root, "packages/editor-ui/src/index.ts"),
-  },
-});
-console.log("built tools/browser/editor-web/dist/editor-web.js");
-// Monaco's editor worker and the language server's worker are classic same-origin scripts, one IIFE each, so the page needs
-// neither a `blob:` worker nor `unsafe-eval` (ADR 0029).
-await build({
-  entryPoints: [join(root, "packages/editor-ui/node_modules/monaco-editor/esm/vs/editor/editor.worker.js")],
-  outfile: join(editorWebDist, "monaco-editor.worker.js"),
-  ...bundleOptions,
-});
-console.log("built tools/browser/editor-web/dist/monaco-editor.worker.js");
-await build({
-  entryPoints: [join(root, "packages/host-web/src/language-worker.ts")],
-  outfile: join(editorWebDist, "language-worker.js"),
-  ...bundleOptions,
-});
-console.log("built tools/browser/editor-web/dist/language-worker.js");
 
 // The editor is a separate installable app. Its worker owns only its exact static shell, not player caches or projects.
 const editorShell = [

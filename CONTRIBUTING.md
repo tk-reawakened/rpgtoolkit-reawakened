@@ -503,6 +503,8 @@ pnpm desktop:run --game fixtures/packages/demo.tpk
 
 The required `browser` CI matrix runs the browser player, standalone web editor, default VS Code editor proof, VS Code creator-test proof, and cross-host closing suite on separate runners. The standalone editor lane also exercises the installed editor PWA. The separate `vscode-web` job checks the RPGCode debugger.
 
+To try the browser editor or player while you change them, run `pnpm browser:dev`: it rebuilds both on every change and reloads open pages ([details](docs/editor-ecosystem/current-state.md)).
+
 After `pnpm build`, run `TKR_BROWSER_SUITE=editor-web pnpm browser:test` for the standalone editor, or fetch the sample fixtures with `pnpm fixtures:fetch` and run `TKR_BROWSER_SUITE=player pnpm browser:test` for the player. Leave `TKR_BROWSER_SUITE` unset to run both. Fetch the same fixtures before running `pnpm closing:suite` for the Node, Chromium, and Electron comparison.
 
 For a focused local overlay check, run `pnpm browser:test tools/browser/tests/debug-overlays.spec.ts --workers=1`. Its desktop cases wait for an actual loaded board, fail immediately on a published startup error, and use paced, bounded readiness slices. On boot failure, `desktop-boot-state.json` and, when a window is available, `desktop-boot-window.png` are written under that case's `test-results/` directory for the CI artifact. Inspect the recorded renderer state and bounded process/page events before retrying a failed boot; these diagnostics do not identify or fix a startup cause by themselves.
