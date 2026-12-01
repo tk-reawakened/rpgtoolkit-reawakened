@@ -1182,17 +1182,17 @@ so waits and loops land on the same tick on every device. Technically:
    outputRateHz / S)`. The decoded frame count MUST be in `[max(0, P - R), P +
    R + T]`, inclusive. `R` allows one tick for conversion between rounded tick
    duration and sample frames; `T` allows the host decoder to retain either or
-   both codec trim regions. A host MP3 decoder additionally discards the
-   Layer III decoder delay of 529 source samples before its first output frame
-   ([ISO/IEC 11172-3](https://www.iso.org/standard/22412.html)); when the file
-   is MP3, the lower bound also subtracts those 529 samples converted to output
-   frames. A Xing/Info frame with neither a nonzero frame count nor a nonzero
-   byte count is excluded from the header duration but may be retained by the
-   host decoder ([FFmpeg MP3 demuxer](https://github.com/FFmpeg/FFmpeg/blob/n7.1/libavformat/mp3dec.c#L337-L350)).
-   For that MP3 case only, the upper bound also adds one MPEG frame's sample
-   count converted to output frames, rounded up. The allowance does not change
-   the rounded tick length. Unknown-length assets (`lengthTicks: null`) have no
-   header-derived frame bound.
+   both codec trim regions. For MP3 decoded without an excluded information
+   frame, the lower bound also subtracts the Layer III decoder delay of 529
+   source samples converted to output frames, rounded up
+   ([ISO/IEC 11172-3](https://www.iso.org/standard/22412.html)).
+   When the MP3 decoder receives only the MPEG audio frames because a
+   recognized information frame was excluded, use the physical MPEG audio
+   sample count instead of the tick bound. The host output MUST match the full
+   audio sample count or that count minus 529 decoder-delay samples, each
+   scaled to the output rate with one output frame of rounding tolerance.
+   Unknown-length assets (`lengthTicks: null`) have no header-derived frame
+   bound.
 
 <a id="r-70-vorbis-duration-profile"></a>
 <!-- OWNER: 6.3/R-70 — owner-directed scope decision, 2026-11-30. -->
@@ -1258,30 +1258,35 @@ reference metadata, and MUST NOT allocate or copy according to an untrusted
 length or count. Invalid or unsupported fields return typed `FormatError`;
 they do not fall back to duration-only acceptance.
 
-3. **Playback in the runner.** A host-decode `AudioSource` decodes the original
-   bytes with the host platform's decoder (`decodeAudioData` in the browser,
-   Electron and Capacitor runners) at the mixer's output rate. It fits the
-   result to `lengthTicks`: it removes a leading delay the header records if
-   the decoder left it in, then truncates or pads with silence to the header
-   length. It then plays through the same prepared PCM voice as WAV.
+3. **Playback in the runner.** A host-decode `AudioSource` uses the host platform
+   decoder (`decodeAudioData` in the browser, Electron and Capacitor runners) at
+   the mixer's output rate. It passes the original bytes unchanged except when
+   an MP3 has a validated first Xing/Info or VBRI information frame. For that
+   MP3, pass only the unchanged MPEG audio bytes after the information frame
+   and before any trailing ID3 tag; neither the information frame nor ID3
+   metadata is passed to the host. This keeps host behavior independent of
+   whether optional Xing counts were supplied or whether the host would
+   recognize the frame. Ordinary MP3 files, including an unrecognized
+   information marker, still pass their original bytes.
+   The runner removes the applicable leading delay, then truncates or pads
+   with silence to `lengthTicks` and plays through the same prepared PCM
+   voice as WAV.
    For Ogg, a timeline origin is not itself leading decoded audio: Opus's
    recorded leading delay is `pre-skip`; Vorbis's is the magnitude of a
    negative signed initial PCM position. Zero or positive Vorbis position and
    positive Opus origin do not authorize dropping leading decoded samples.
    The final granule records end trim separately.
-   For a possibly retained MP3 information frame, remove the information-frame
-   sample count along with any remaining recorded leading delay before fitting
-   to ticks.
-   Select the nearest decoded sample count among the lengths with and without
-   the information frame, with the recorded leading delay kept or removed,
-   and with the recorded leading delay plus the 529-sample decoder delay
-   removed. For a host that applied encoder and decoder delay, the 529 samples
-   affect the expected decoded length but do not reduce the information-frame
-   trim: a host such as FFmpeg applies that discard both when it skips the
-   information frame and when it retains it. Each length considers trailing
-   padding kept or removed. Resolve equal distances by removing fewer leading
-   samples. A host that has already discarded the information frame causes no
-   information-frame trim.
+   For MP3 with a validated encoder trim record, remove its recorded leading
+   delay and the 529 source samples of decoder delay if the host output still
+   includes that decoder delay. To determine this, compare the decoded length
+   to the two physical audio sample counts above, choosing the nearest and
+   treating a tie as decoder delay still present. The end boundary excludes
+   `max(0, trailingPaddingFrames - 529)` audio samples: the 529 leading
+   decoder samples already advance the trim by that amount. A recorded padding
+   smaller than 529 cannot recover audio outside the original MPEG frames;
+   any shortfall is filled with tail silence to the tick length. Without a
+   validated encoder trim record, do not infer an additional leading or
+   trailing trim. No source asset is changed.
    Decoded samples may differ slightly between hosts; lengths, cues, loops and state
    do not. The headless runner plays these formats as length-only silent
    sources. A host that cannot decode a file reports `format.unsupported` and
