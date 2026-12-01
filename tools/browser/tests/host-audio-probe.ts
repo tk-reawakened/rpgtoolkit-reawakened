@@ -15,6 +15,7 @@ export type HostAudioProbe = {
   }[];
   readonly plays: readonly { readonly voice: number; readonly loop: boolean; readonly positionTicks: number }[];
   readonly audioCues: readonly AudioCue[];
+  readonly observerMutatedPlayAsset: string | null;
   readonly hostPlayTimeSeconds: number | null;
   readonly outputBlocks: readonly { readonly firstSample: number; readonly inputTimeSeconds: number; readonly frames: number }[];
   readonly outputSamples: readonly number[];
@@ -106,7 +107,7 @@ type SessionProbe = {
   };
   cuesSettled(): Promise<void>;
 };
-type WindowWithSession = Window & { __session?: SessionProbe };
+type WindowWithSession = Window & { __session?: SessionProbe; __tkrAudioCueObserverTargetAsset?: string };
 
 export type LiveHostAudioResult = {
   readonly tick: number;
@@ -170,6 +171,7 @@ export async function installHostAudioProbe(page: Page, tapAsset: WorkletTapAsse
       prepared: [] as HostAudioProbe["prepared"][number][],
       plays: [] as HostAudioProbe["plays"][number][],
       audioCues: [] as AudioCue[],
+      observerMutatedPlayAsset: null as string | null,
       hostPlayTimeSeconds: null as number | null,
       workletQuantumFrames: null as number | null,
       workletCommands: [] as HostAudioProbe["workletCommands"][number][],
@@ -192,13 +194,16 @@ export async function installHostAudioProbe(page: Page, tapAsset: WorkletTapAsse
       workletOutputConnected: false,
     };
     window.__hostAudioProbe = capture as unknown as HostAudioProbe;
-    let firstCueObserved = false;
+    let mutatedPlayCue = false;
     window.__tkrAudioCueObserver = (cue: AudioCue): void => {
       capture.audioCues.push({ ...cue });
-      if (!firstCueObserved) {
-        firstCueObserved = true;
-        Object.assign(cue, { cueId: -1 });
-        throw new Error("intentional first-cue observer failure");
+      const targetAsset = (window as WindowWithSession).__tkrAudioCueObserverTargetAsset;
+      if (!mutatedPlayCue && cue.kind === "media.play" && cue.asset !== null
+        && (targetAsset === undefined || cue.asset === targetAsset)) {
+        mutatedPlayCue = true;
+        capture.observerMutatedPlayAsset = cue.asset;
+        Object.assign(cue, { asset: "media/observer-perturbation.ogg" });
+        throw new Error("intentional media-play observer failure");
       }
     };
     const audioWorkletType = (globalThis as unknown as {
@@ -453,6 +458,7 @@ export async function readHostAudioProbe(page: Page): Promise<HostAudioProbe> {
       prepared: [...recorded.prepared],
       plays: [...recorded.plays],
       audioCues: [...recorded.audioCues],
+      observerMutatedPlayAsset: recorded.observerMutatedPlayAsset,
       hostPlayTimeSeconds: recorded.hostPlayTimeSeconds,
       outputBlocks: snapshot.blocks.map((block) => ({
         firstSample: block.firstSample,

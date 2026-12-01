@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import type { AssetKey, AudioInfo } from "@tk-reawakened/core";
+import { decodeAudioPlaybackInfo, type AssetKey, type AudioInfo } from "@tk-reawakened/core";
 import { PcmSink, type SinkEvent } from "../src/audio-sink.ts";
 import { decodeHostAudio, HostAudioDecodeError, isHostDecodedAudio, prepareHostDecodedAudio } from "../src/host-audio.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const audioFiles = resolve(here, "..", "..", "core", "test", "fixtures", "audio", "files");
+const packagedAudioFiles = resolve(here, "..", "..", "..", "tools", "browser", "fixtures", "host-audio");
 
 function wav(name: string): Uint8Array {
   return new Uint8Array(readFileSync(join(audioFiles, name)));
@@ -44,6 +45,27 @@ function highDepthWav(): Uint8Array {
 function playback(info: AudioInfo, encodedFrames: number, leadingDelayFrames = 0, trailingPaddingFrames = 0) {
   return { info, encodedFrames, leadingDelayFrames, trailingPaddingFrames };
 }
+function overdeclaredFlacSampleCount(): Uint8Array {
+  const bytes = new Uint8Array(readFileSync(join(packagedAudioFiles, "host-flac.flac")));
+  for (let offset = 4; offset + 4 <= bytes.length;) {
+    const type = (bytes[offset] ?? 0) & 0x7f;
+    const size = ((bytes[offset + 1] ?? 0) << 16) | ((bytes[offset + 2] ?? 0) << 8) | (bytes[offset + 3] ?? 0);
+    if (offset + 4 + size > bytes.length) throw new Error("invalid packaged FLAC fixture metadata");
+    if (type === 0) {
+      if (size !== 34) throw new Error("packaged FLAC fixture has invalid STREAMINFO");
+      const sampleCountOffset = offset + 4 + 13;
+      const sampleCount = 1_000_000n;
+      bytes[sampleCountOffset] = ((bytes[sampleCountOffset] ?? 0) & 0xf0) | Number((sampleCount >> 32n) & 0x0fn);
+      for (let index = 1; index < 5; index += 1) {
+        bytes[sampleCountOffset + index] = Number((sampleCount >> BigInt((4 - index) * 8)) & 0xffn);
+      }
+      return bytes;
+    }
+    offset += 4 + size;
+  }
+  throw new Error("packaged FLAC fixture has no STREAMINFO block");
+}
+
 
 test("host decoding is selected only for compressed media and unsupported WAV sample depths", () => {
   ok(isHostDecodedAudio(highDepthWav(), "media/extended.wav" as AssetKey));
@@ -166,5 +188,74 @@ test("host decoder rejection is reported as format.unsupported", async () => {
   await rejects(
     decodeHostAudio(context, highDepthWav(), "media/extended.wav" as AssetKey),
     (error: unknown) => error instanceof HostAudioDecodeError && error.code === "format.unsupported",
+  );
+});
+test("host decoding rejects a FLAC header duration that greatly exceeds the decoded frames", async () => {
+  const bytes = overdeclaredFlacSampleCount();
+  const playbackInfo = decodeAudioPlaybackInfo(bytes);
+  if (playbackInfo === null || !playbackInfo.ok) {
+    throw new Error("overdeclared FLAC should remain recognizable as audio metadata");
+  }
+  const { info } = playbackInfo.value;
+  const sampleRateHz = info.sampleRateHz;
+  const channels = info.channels;
+  if (sampleRateHz === null || channels === null) throw new Error("packaged FLAC should declare a sample rate and channel count");
+  const shortDecode = decoded(
+    Array.from({ length: channels }, () => new Float32Array(8)),
+    sampleRateHz,
+  );
+  const context = {
+    sampleRate: sampleRateHz,
+    decodeAudioData: async () => shortDecode,
+  } as unknown as AudioContext;
+  await rejects(
+    decodeHostAudio(context, bytes, "media/overdeclared.flac" as AssetKey),
+    (error: unknown) => error instanceof HostAudioDecodeError
+      && error.code === "format.unsupported"
+      && /header duration and codec trim allow/.test(error.message),
+  );
+});
+
+/** MPEG-1 Layer III at 32 kHz/128 kbit/s: 10 audio frames plus a Xing frame that declares only a byte count. */
+function mp3WithLameDelay(frames: number, delay: number): Uint8Array {
+  const frameBytes = 576;
+  const bytes = new Uint8Array((frames + 1) * frameBytes);
+  for (let index = 0; index <= frames; index += 1) bytes.set([0xff, 0xfb, 0x98, 0x00], index * frameBytes);
+  const xing = 36;
+  bytes.set([0x58, 0x69, 0x6e, 0x67], xing); // "Xing"
+  bytes[xing + 7] = 2; // byte count present, no frame count
+  const total = bytes.length;
+  for (let index = 0; index < 4; index += 1) bytes[xing + 8 + index] = (total >>> ((3 - index) * 8)) & 0xff;
+  const lame = xing + 12;
+  bytes.set([0x4c, 0x41, 0x4d, 0x45], lame); // "LAME"
+  bytes[lame + 21] = delay >> 4;
+  bytes[lame + 22] = (delay & 15) << 4;
+  bytes[lame + 23] = 0;
+  return bytes;
+}
+
+test("host decode accepts the MP3 decoder delay without weakening the shortfall bound", () => {
+  const bytes = mp3WithLameDelay(10, 576);
+  const playbackInfo = decodeAudioPlaybackInfo(bytes);
+  if (playbackInfo === null || !playbackInfo.ok) throw new Error("MP3 fixture should decode its playback metadata");
+  equal(playbackInfo.value.info.lengthTicks, 21);
+  const channels = playbackInfo.value.info.channels;
+  if (channels === null) throw new Error("MP3 fixture should declare channels");
+  const channelData = (frames: number): AudioBuffer => decoded(
+    Array.from({ length: channels }, () => new Float32Array(frames)),
+    48_000,
+  );
+  // 10 × 1152 encoded frames − 576 Xing delay − 529 decoder delay = 10,415 source frames at 32 kHz ≈ 15,622 at 48 kHz.
+  const ffmpegFrames = 15_622;
+  const prepared = prepareHostDecodedAudio(channelData(ffmpegFrames), playbackInfo.value, 48_000);
+  equal(prepared.prepared.samples.length, 16_800 * channels);
+  // 21 ticks round to 16,800 frames; one tick of rounding plus the 529-sample decoder delay is the documented floor.
+  throws(
+    () => prepareHostDecodedAudio(channelData(15_205), playbackInfo.value, 48_000),
+    (error: unknown) => error instanceof HostAudioDecodeError && /header duration and codec trim allow/.test(error.message),
+  );
+  throws(
+    () => prepareHostDecodedAudio(channelData(18_465), playbackInfo.value, 48_000),
+    (error: unknown) => error instanceof HostAudioDecodeError && /header duration and codec trim allow/.test(error.message),
   );
 });

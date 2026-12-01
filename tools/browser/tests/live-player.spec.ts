@@ -1386,6 +1386,9 @@ test("make-package live player renders named host music with exact trim, tick le
     try {
       await servePackage(page, fixture);
       await page.goto(`/packages/runner-web/app/index.html?package=fixtures/packages/${fixture.name}`);
+      await page.evaluate((targetAsset) => {
+        (window as Window & { __tkrAudioCueObserverTargetAsset?: string }).__tkrAudioCueObserverTargetAsset = targetAsset;
+      }, `media/${format}`);
       const live = await advanceHostAudioSession(page, 95);
       expect(live.tick, format).toBe(95);
       expect(live.board, format).toBe("boards/start.brd");
@@ -1454,6 +1457,11 @@ test("make-package live player renders named host music with exact trim, tick le
       });
 
       const probe = await readHostAudioProbe(page);
+      const observedPlayCue = probe.audioCues.find((cue) => cue.kind === "media.play" && cue.asset === asset);
+      expect(observedPlayCue, `${format} observer retained the original media.play asset`).toBeDefined();
+      expect(probe.observerMutatedPlayAsset, `${format} observer perturbed the target cue`).toBe(asset);
+      expect(probe.workletCommands, `${format} worklet receives the unmutated media.play asset`)
+        .toContainEqual(expect.objectContaining({ kind: "prepared", asset }));
       const prepared = probe.prepared.find((entry) => entry.asset === asset && entry.voice === voice?.id);
       expect(prepared, `${format} host-prepared PCM belongs to the named voice`).toBeDefined();
       const reference = await decodeAuthoredHostAudioReference(page);

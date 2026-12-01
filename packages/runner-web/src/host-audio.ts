@@ -105,14 +105,31 @@ export function prepareHostDecodedAudio(decoded: DecodedAudio, playback: AudioPl
   const expectedFrames = lengthTicks === null
     ? decoded.length
     : Math.max(1, Math.floor((lengthTicks * outputRateHz + TICKS_PER_SECOND / 2) / TICKS_PER_SECOND));
-  if (!Number.isSafeInteger(expectedFrames) || expectedFrames < 0 || expectedFrames * channels > 0x7fff_ffff) {
-    throw new HostAudioDecodeError("format.unsupported", "decoded audio exceeds the host PCM allocation limit");
+  if (!Number.isSafeInteger(expectedFrames) || expectedFrames < 0) {
+    throw new HostAudioDecodeError("format.unsupported", "decoded audio length is outside the exact integer range");
   }
   const sourceRate = info.sampleRateHz ?? outputRateHz;
   const outputFrames = (sourceFrames: number): number => Math.floor(sourceFrames * outputRateHz / sourceRate);
   const encodedFrames = playback.encodedFrames;
   const delayFrames = playback.leadingDelayFrames;
   const paddingFrames = playback.trailingPaddingFrames;
+  if (lengthTicks !== null) {
+    const toleranceFrames = Math.ceil(outputRateHz / TICKS_PER_SECOND);
+    const trimFrames = Math.ceil((delayFrames + paddingFrames) * outputRateHz / sourceRate);
+    const decoderDelayFrames = info.format === "audio.mp3" ? 529 : 0;
+    const decoderDelay = Math.ceil(decoderDelayFrames * outputRateHz / sourceRate);
+    const minimumFrames = Math.max(0, expectedFrames - toleranceFrames - decoderDelay);
+    const maximumFrames = expectedFrames + toleranceFrames + trimFrames;
+    if (!Number.isSafeInteger(decoded.length) || decoded.length < minimumFrames || decoded.length > maximumFrames) {
+      throw new HostAudioDecodeError(
+        "format.unsupported",
+        `host decoder returned ${decoded.length} frames; header duration and codec trim allow ${minimumFrames}..${maximumFrames}`,
+      );
+    }
+  }
+  if (expectedFrames * channels > 0x7fff_ffff) {
+    throw new HostAudioDecodeError("format.unsupported", "decoded audio exceeds the host PCM allocation limit");
+  }
   const withDelay = encodedFrames > 0
     ? Math.min(Math.abs(decoded.length - outputFrames(encodedFrames)), Math.abs(decoded.length - outputFrames(encodedFrames - paddingFrames)))
     : Number.POSITIVE_INFINITY;
