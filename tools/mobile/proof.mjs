@@ -625,6 +625,15 @@ async function main() {
           && control.order > cue.playOrder && control.atEpochMs <= mutedEnd)) {
           throw new Error("the exact SF3 fixture cue or its bank changed before the muted-cue negative control completed");
         }
+        if (!(proof.nativeAudio.renderedCuePeak > 0.0001)) {
+          throw new Error(`the page analyser observed no PCM during the exact isolated SF3 capture window: ${JSON.stringify({
+            cue,
+            renderedCuePeak: proof.nativeAudio.renderedCuePeak,
+            positiveWindows: windows,
+            mutedControlCapture: muted,
+          })}`);
+        }
+
       } finally {
         await wasmProof.dispose();
       }
