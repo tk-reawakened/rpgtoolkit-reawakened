@@ -1570,7 +1570,7 @@ test("make-package live player renders named host music with exact trim, tick le
   }
 });
 
-test("native-rate Chromium MP3 preserves samples across Xing counts and a one-frame stream", async ({ page }) => {
+test("Chromium MP3 preserves samples across Xing counts and a one-frame stream at both mixer rates", async ({ page }) => {
   const original = readFileSync(resolve(root, "tools/browser/fixtures/host-audio/host-mp3.mp3"));
   const metadata = decodeAudioPlaybackInfo(original);
   if (metadata === null || !metadata.ok || metadata.value.mp3Audio === null) throw new Error("fixture has no MP3 information frame");
@@ -1600,7 +1600,7 @@ test("native-rate Chromium MP3 preserves samples across Xing counts and a one-fr
   if (left === undefined || right === undefined) throw new Error("fixture did not decode as stereo");
   expect(left.length).toBe(24_000);
   const expected = left.flatMap((sample, frame) => [sample, right[frame]!]);
-  const cases = variants.map((variant) => ({ variant, expected, lengthTicks: 30, audibleFrames: 24_000 }));
+  const cases = variants.map((variant) => ({ variant, expected, lengthTicks: 30, audibleFrames: 24_000, mixerRate: sampleRate }));
 
   // Two independently authored 48 kHz stereo MPEG-1 frames (FFmpeg/libmp3lame, 64 kbit/s, no bit reservoir).
   // The oracle uses the distinct next frame, not a copy of the frame under test.
@@ -1620,33 +1620,46 @@ test("native-rate Chromium MP3 preserves samples across Xing counts and a one-fr
   const [singleLeft, singleRight] = await decodeReference(pair);
   if (singleLeft === undefined || singleRight === undefined) throw new Error("one-frame reference did not decode as stereo");
   expect(singleLeft.length).toBe(2_304);
-  const expectedSingle = singleLeft.slice(641, 1_152).flatMap((sample, frame) => [sample, singleRight[641 + frame]!]);
-  expect(expectedSingle[0]).not.toBe(0);
-  expect(expectedSingle.at(-1)).not.toBe(0);
-  expectedSingle.push(...new Array<number>((800 - 511) * 2).fill(0));
-  cases.push({ variant: { name: "single-mpeg-frame", bytes: single }, expected: expectedSingle, lengthTicks: 1, audibleFrames: 511 });
-  await page.addInitScript((rate) => {
+  const authoredSingle = singleLeft.slice(641, 1_152).flatMap((sample, frame) => [sample, singleRight[641 + frame]!]);
+  expect(authoredSingle[0]).not.toBe(0);
+  expect(authoredSingle.at(-1)).not.toBe(0);
+  const expectedSingle = authoredSingle.concat(new Array<number>((800 - 511) * 2).fill(0));
+  cases.push({ variant: { name: "single-mpeg-frame", bytes: single }, expected: expectedSingle, lengthTicks: 1, audibleFrames: 511, mixerRate: sampleRate });
+  // At 2x, keep each authored sample, insert its midpoint with the next, and repeat the last at the boundary.
+  const expectedDoubled: number[] = [];
+  for (let frame = 0; frame < 511; frame += 1) {
+    const current = authoredSingle.slice(2 * frame, 2 * frame + 2);
+    const next = frame === 510 ? current : authoredSingle.slice(2 * frame + 2, 2 * frame + 4);
+    expectedDoubled.push(...current, ...current.map((sample, channel) => Math.fround((sample + next[channel]!) / 2)));
+  }
+  expectedDoubled.push(...new Array<number>((1_600 - 1_022) * 2).fill(0));
+  cases.push({
+    variant: { name: "single-mpeg-frame-upsampled", bytes: single },
+    expected: expectedDoubled, lengthTicks: 1, audibleFrames: 1_022, mixerRate: 96_000,
+  });
+  await page.addInitScript(() => {
+    const rate = Number(new URLSearchParams(location.search).get("testMixerRate"));
     const NativeAudioContext = window.AudioContext;
     window.AudioContext = class extends NativeAudioContext {
       constructor(options?: AudioContextOptions) {
         super({ ...options, sampleRate: rate });
       }
     };
-  }, sampleRate);
+  });
   const tapAsset = createWorkletTapAsset("browser");
   const asset = "media/host-mp3.mp3";
   try {
     await installHostAudioProbe(page, tapAsset);
-    for (const { variant, expected: reference, lengthTicks, audibleFrames } of cases) {
+    for (const { variant, expected: reference, lengthTicks, audibleFrames, mixerRate } of cases) {
       const fixture = makeHostAudioPackage("host-mp3.mp3", variant);
       try {
         await servePackage(page, fixture);
-        await page.goto(`/packages/runner-web/app/index.html?package=fixtures/packages/${fixture.name}`);
+        await page.goto(`/packages/runner-web/app/index.html?package=fixtures/packages/${fixture.name}&testMixerRate=${mixerRate}`);
         await advanceHostAudioSession(page, 95);
         await page.waitForFunction((key) => window.__hostAudioProbe?.prepared.some((entry) => entry.asset === key), asset);
         const prepared = await page.evaluate((key) => window.__hostAudioProbe?.prepared.find((entry) => entry.asset === key), asset);
         if (prepared === undefined) throw new Error(`no prepared MP3 for ${variant.name}`);
-        expect(prepared.outputRateHz, variant.name).toBe(sampleRate);
+        expect(prepared.outputRateHz, variant.name).toBe(mixerRate);
         expect(prepared.channels, variant.name).toBe(2);
         expect(prepared.lengthTicks, variant.name).toBe(lengthTicks);
         const last = audibleFrames * 2;

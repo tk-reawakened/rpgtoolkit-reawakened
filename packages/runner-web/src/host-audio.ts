@@ -105,13 +105,16 @@ function retainedLeadingSamples(decodedLength: number, playback: AudioPlaybackIn
  * 60 Hz duration. Short buffers receive tail silence; excess tail is discarded.
  */
 export function prepareHostDecodedAudio(decoded: DecodedAudio, playback: AudioPlaybackInfo, outputRateHz: number): HostDecodedAudio {
-  const { info } = playback;
+  const { info, mp3Audio, encodedFrames, leadingDelayFrames, trailingPaddingFrames } = playback;
+  const sourceRate = info.sampleRateHz ?? outputRateHz;
+  const probeOneFrame = mp3Audio?.frameCount === 1;
+  const decodeRate = probeOneFrame ? sourceRate : outputRateHz;
   const channels = info.channels;
   if (channels !== 1 && channels !== 2 || decoded.numberOfChannels !== channels) {
     throw new HostAudioDecodeError("format.unsupported", `host decoder returned ${decoded.numberOfChannels} channels; header requires ${String(channels)}`);
   }
-  if (decoded.sampleRate !== outputRateHz || !Number.isSafeInteger(outputRateHz) || outputRateHz <= 0) {
-    throw new HostAudioDecodeError("format.unsupported", `host decoder returned ${decoded.sampleRate} Hz; mixer runs at ${outputRateHz} Hz`);
+  if (decoded.sampleRate !== decodeRate || !Number.isSafeInteger(outputRateHz) || outputRateHz <= 0) {
+    throw new HostAudioDecodeError("format.unsupported", `host decoder returned ${decoded.sampleRate} Hz; decode requires ${decodeRate} Hz`);
   }
   const lengthTicks = info.lengthTicks;
   const expectedFrames = lengthTicks === null
@@ -120,27 +123,24 @@ export function prepareHostDecodedAudio(decoded: DecodedAudio, playback: AudioPl
   if (!Number.isSafeInteger(expectedFrames) || expectedFrames < 0) {
     throw new HostAudioDecodeError("format.unsupported", "decoded audio length is outside the exact integer range");
   }
-  const sourceRate = info.sampleRateHz ?? outputRateHz;
   const outputFrames = (sourceFrames: number): number => Math.floor(sourceFrames * outputRateHz / sourceRate);
-  const { mp3Audio, encodedFrames, leadingDelayFrames, trailingPaddingFrames } = playback;
   let leadingFrame = 0;
   let endFrame = decoded.length;
   if (mp3Audio !== null) {
-    const mp3OutputFrame = (sourceFrame: number): number => Math.round(sourceFrame * outputRateHz / sourceRate);
-    const probeOneFrame = mp3Audio.frameCount === 1;
+    const mp3DecodedFrame = (sourceFrame: number): number => Math.round(sourceFrame * decodeRate / sourceRate);
     const suppliedFrames = probeOneFrame ? encodedFrames * 2 : encodedFrames;
-    const fullLengthDelta = Math.abs(decoded.length - mp3OutputFrame(suppliedFrames));
-    const reducedLengthDelta = Math.abs(decoded.length - mp3OutputFrame(suppliedFrames - MP3_DECODER_DELAY_SAMPLES));
+    const fullLengthDelta = Math.abs(decoded.length - mp3DecodedFrame(suppliedFrames));
+    const reducedLengthDelta = Math.abs(decoded.length - mp3DecodedFrame(suppliedFrames - MP3_DECODER_DELAY_SAMPLES));
     if (!Number.isSafeInteger(decoded.length) || Math.min(fullLengthDelta, reducedLengthDelta) > 1) {
       throw new HostAudioDecodeError("format.unsupported", `host decoder returned ${decoded.length} frames for ${suppliedFrames} MPEG samples at ${sourceRate} Hz`);
     }
     const removedDecoderDelay = reducedLengthDelta < fullLengthDelta ? MP3_DECODER_DELAY_SAMPLES : 0;
     if (mp3Audio.hasEncoderTrim) {
-      leadingFrame = mp3OutputFrame(leadingDelayFrames + MP3_DECODER_DELAY_SAMPLES - removedDecoderDelay);
+      leadingFrame = mp3DecodedFrame(leadingDelayFrames + MP3_DECODER_DELAY_SAMPLES - removedDecoderDelay);
     }
     if (mp3Audio.hasEncoderTrim || probeOneFrame) {
       const trailingTrim = mp3Audio.hasEncoderTrim ? Math.max(0, trailingPaddingFrames - MP3_DECODER_DELAY_SAMPLES) : 0;
-      endFrame = Math.min(decoded.length, mp3OutputFrame(encodedFrames - removedDecoderDelay - trailingTrim));
+      endFrame = Math.min(decoded.length, mp3DecodedFrame(encodedFrames - removedDecoderDelay - trailingTrim));
     }
   } else if (lengthTicks !== null) {
     const toleranceFrames = Math.ceil(outputRateHz / TICKS_PER_SECOND);
@@ -161,13 +161,32 @@ export function prepareHostDecodedAudio(decoded: DecodedAudio, playback: AudioPl
     throw new HostAudioDecodeError("format.unsupported", "decoded audio exceeds the host PCM allocation limit");
   }
   const samples = new Float32Array(expectedFrames * channels);
-  const frames = Math.min(expectedFrames, Math.max(0, endFrame - leadingFrame));
+  const available = Math.max(0, endFrame - leadingFrame);
   const left = decoded.getChannelData(0);
   const right = channels === 2 ? decoded.getChannelData(1) : left;
-  for (let frame = 0; frame < frames; frame += 1) {
-    const sourceFrame = frame + leadingFrame;
-    samples[frame * channels] = left[sourceFrame] ?? 0;
-    if (channels === 2) samples[frame * 2 + 1] = right[sourceFrame] ?? 0;
+  if (decodeRate === outputRateHz) {
+    const frames = Math.min(expectedFrames, available);
+    for (let frame = 0; frame < frames; frame += 1) {
+      const sourceFrame = frame + leadingFrame;
+      samples[frame * channels] = left[sourceFrame] ?? 0;
+      if (channels === 2) samples[frame * 2 + 1] = right[sourceFrame] ?? 0;
+    }
+  } else {
+    // Only the bounded one-frame probe path is decoded at a different rate. Interpolate within the authored span.
+    const frames = Math.min(expectedFrames, Math.round(available * outputRateHz / decodeRate));
+    for (let frame = 0; frame < frames; frame += 1) {
+      const position = frame * decodeRate / outputRateHz;
+      const before = Math.floor(position);
+      const fraction = position - before;
+      const a = leadingFrame + before;
+      const b = Math.min(a + 1, endFrame - 1);
+      const leftSample = left[a] ?? 0;
+      samples[frame * channels] = leftSample + ((left[b] ?? 0) - leftSample) * fraction;
+      if (channels === 2) {
+        const rightSample = right[a] ?? 0;
+        samples[frame * 2 + 1] = rightSample + ((right[b] ?? 0) - rightSample) * fraction;
+      }
+    }
   }
   const sourceFrames = lengthTicks === null
     ? Math.max(1, Math.floor(decoded.length * sourceRate / outputRateHz))
@@ -194,7 +213,12 @@ export async function decodeHostAudio(context: BaseAudioContext, bytes: Uint8Arr
     } else {
       input = new Uint8Array(audioBytes);
     }
-    const audio = await context.decodeAudioData(input.buffer);
+    const sourceRate = info.info.sampleRateHz;
+    // A native-rate decode prevents the host resampler from reading into the duplicate before we can crop it.
+    const decodeContext = span?.frameCount === 1 && sourceRate !== null && sourceRate !== context.sampleRate
+      ? new OfflineAudioContext(1, 1, sourceRate)
+      : context;
+    const audio = await decodeContext.decodeAudioData(input.buffer);
     return prepareHostDecodedAudio(audio, info, context.sampleRate);
   } catch (error) {
     if (error instanceof HostAudioDecodeError) throw error;

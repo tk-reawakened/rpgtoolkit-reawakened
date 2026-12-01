@@ -395,3 +395,25 @@ test("a normalized single untagged MPEG frame uses a probe copy but does not pla
   deepEqual([...samples.subarray(622 * 2, 623 * 2)], [0.5, -0.5]);
   ok(samples.subarray(623 * 2).every((sample) => sample === 0));
 });
+
+test("one-frame MP3 resampling never interpolates into the probe samples", () => {
+  const playback = decodeAudioPlaybackInfo(mp3WithInfo(1, "omitted", 112, 0));
+  if (playback === null || !playback.ok) throw new Error("expected MP3 metadata");
+  const left = new Float32Array(2_304);
+  const right = new Float32Array(left.length);
+  left[641] = 0.25;
+  right[641] = -0.25;
+  left[642] = 0.75;
+  right[642] = -0.75;
+  left[1_151] = 0.5;
+  right[1_151] = -0.5;
+  left.fill(-0.75, 1_152);
+  right.fill(0.75, 1_152);
+  const result = prepareHostDecodedAudio(decoded([left, right], 32_000), playback.value, 64_000);
+  const { samples } = result.prepared;
+  equal(result.lengthTicks, 2);
+  equal(samples.length / 2, 2_133);
+  deepEqual([...samples.subarray(0, 4)], [0.25, -0.25, 0.5, -0.5]);
+  deepEqual([...samples.subarray(1_020 * 2, 1_022 * 2)], [0.5, -0.5, 0.5, -0.5]);
+  ok(samples.subarray(1_022 * 2).every((sample) => sample === 0));
+});
