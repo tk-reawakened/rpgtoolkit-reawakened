@@ -265,13 +265,17 @@ export function observeWorkletAudio() {
           const count = Math.min(frames, capture.targetFrames - capture.capturedFrames);
           if (count <= 0) continue;
           capture.firstOutputFrame ??= currentFrame;
+          const captureEnd = capture.capturedFrames + count;
           for (let channelIndex = 0; channelIndex < capture.samples.length; channelIndex += 1) {
             const input = channels[channelIndex] ?? channels[0];
             const target = capture.samples[channelIndex];
             if (input === undefined || target === undefined) continue;
             for (let frame = 0; frame < count; frame += 1) target[capture.capturedFrames + frame] = input[frame] ?? 0;
+            for (let frame = Math.max(capture.periodFrames, capture.capturedFrames); frame < captureEnd; frame += 1) {
+              capture.outputPeak = Math.max(capture.outputPeak, Math.abs(target[frame] ?? 0));
+            }
           }
-          capture.capturedFrames += count;
+          capture.capturedFrames = captureEnd;
           if (capture.capturedFrames === capture.targetFrames) {
             const period = capture.periodFrames;
             let peak = 0;

@@ -486,6 +486,58 @@ test("worklet observer reports each node's shared identity on that node's port",
   equal(readyEvents[1].voice, 2);
 });
 
+test("worklet observer reports captured partial-loop signal instead of default silence", () => {
+  const registrations = new Map();
+  const sandbox = {
+    currentFrame: 512,
+    sampleRate: 48_000,
+    Float32Array,
+    registerProcessor(name, Processor) {
+      registrations.set(name, Processor);
+    },
+  };
+  runInNewContext(`(${observeWorkletAudio.toString()})()`, sandbox);
+  class NativeProcessor {
+    constructor() {
+      this.port = {
+        sent: [],
+        onmessage() {},
+        postMessage(message) {
+          this.sent.push(message);
+        },
+      };
+    }
+    process() {
+      return true;
+    }
+  }
+  sandbox.registerProcessor("tkr-pcm-processor", NativeProcessor);
+  const processor = new (registrations.get("tkr-pcm-processor"))();
+  processor.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-a:node-1" } });
+  processor.port.onmessage({ data: {
+    kind: "prepared",
+    message: { kind: "load", voice: 11, asset: "Media/host-opus.ogg", track: "music" },
+    prepared: { channels: 2, samples: new Float32Array(256), outputRateHz: 48_000 },
+    lengthTicks: 30,
+  } });
+  processor.port.onmessage({ data: { kind: "message", message: {
+    kind: "play", voice: 11, track: "music", cue: 11, loop: true, positionTicks: 0, volume: 100,
+  } } });
+  for (let quantum = 0; quantum < 2; quantum += 1) {
+    const left = new Float32Array(128).fill(0.25);
+    const right = new Float32Array(128).fill(-0.5);
+    processor.process([], [[left, right]], {});
+    sandbox.currentFrame += 128;
+  }
+  sandbox.registerProcessor("tkr-wasm-source-probe", NativeProcessor);
+  const probe = new (registrations.get("tkr-wasm-source-probe"))();
+  probe.port.onmessage({ data: "audio-events" });
+  const capture = probe.port.sent.find((message) => message.kind === "audio-events").hostAudioLoopCaptures[0];
+  equal(capture.capturedFrames, 256);
+  equal(capture.complete, false);
+  equal(capture.outputPeak, 0.5);
+});
+
 test("page gate receiver accepts three phase-local acknowledgements on one observer processor", async () => {
   const registrations = new Map();
   const listeners = new Set();
