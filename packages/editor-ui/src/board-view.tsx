@@ -593,8 +593,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const brushText = brush === null
     ? stampError !== null ? stampError : "No brush chosen. Choose a tile, an animated tile or a tile bitmap in the tileset browser."
     : brush.kind === "tile" ? `Brush: ${brush.label}` : `Stamp: ${brush.stamp.name}, ${brush.stamp.width} × ${brush.stamp.height} cells`;
-  const startLocationDisplay = preferences?.get().startLocationDisplay ?? DEFAULT_EDITOR_PREFERENCES.startLocationDisplay;
-  const startMarker = startLocationDisplay === "every" || (navigation?.initialBoardPath !== undefined && createDocumentIdentity(doc.identity.projectId, navigation.initialBoardPath).key === doc.identity.key) ? snapshot.properties.start : null;
+  const boardPreferences = preferences?.get() ?? DEFAULT_EDITOR_PREFERENCES;
+  const startMarker = boardPreferences.startLocationDisplay === "every" || (navigation?.initialBoardPath !== undefined && createDocumentIdentity(doc.identity.projectId, navigation.initialBoardPath).key === doc.identity.key) ? snapshot.properties.start : null;
   const pick = navigation?.pickAsset;
   const open = navigation?.open;
   const objectNavigation: BoardObjectsNavigation | undefined = pick === undefined || open === undefined ? undefined : {
@@ -951,7 +951,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       </div>
       <div class="tkr-board-picture">
         <BoardCanvas editor={editor} state={state} board={snapshot} picture={picture} stamp={brush?.kind === "stamp" ? brush.stamp : null}
-          startPicking={pickingStart} startMarker={startMarker} onStartCell={(cell) => setPlayerStart(cell.x + 1, cell.y + 1, state.layer + 1)}
+          preferences={boardPreferences} startPicking={pickingStart} startMarker={startMarker} onStartCell={(cell) => setPlayerStart(cell.x + 1, cell.y + 1, state.layer + 1)}
           colourPicking={colourPicker !== null} onColourPixel={(colour) => { colourPicker?.(colour); setColourPicker(null); }}
           shade={{ ui: shadeUi, onUi: setShadeUi, submit: shadeSubmit.submit, onMessage: shadeSubmit.setMessage, disabled: readOnly }} />
         {picture === null ? (

@@ -244,7 +244,7 @@ test("the initial board draws its start marker when navigation differs only by l
   });
   try {
     await show(s, s.browser, { initialBoardPath: "boards/VILLAGE.BRD" });
-    ok(markerStrokes.includes("#fff200"), "the initial board's start marker is drawn");
+    ok(markerStrokes.includes("#ff00ff"), "the initial board's start marker is drawn");
   } finally {
     if (descriptor !== undefined) Object.defineProperty(HTMLCanvasElement.prototype, "getContext", descriptor);
   }

@@ -25,6 +25,7 @@ import {
   type BoardPicture,
   type Cell,
   type Modifiers,
+  type EditorPreferences,
   type Pixel,
   type Stamp,
 } from "@tk-reawakened/editor-model";
@@ -42,6 +43,7 @@ const COLOURS = {
   cursor: "#ffd400",
   hover: "rgba(255, 255, 255, 0.9)",
 } as const;
+const VECTOR_COLOURS: Readonly<Partial<Record<number, string>>> = { 1: "#fff", 2: "#30dd78", 4: "#ffa34c", 8: "#4b9dff", 16: "#ff73d7" };
 
 export interface BoardCanvasProps {
   readonly editor: BoardEditor;
@@ -49,6 +51,7 @@ export interface BoardCanvasProps {
   readonly board: BoardDocumentSnapshot;
   readonly picture: BoardPicture | null;
   readonly stamp: Stamp | null;
+  readonly preferences: EditorPreferences;
   readonly startPicking?: boolean;
   readonly startMarker?: { readonly x: number; readonly y: number; readonly layer: number } | null;
   readonly onStartCell?: (cell: Cell) => void;
@@ -88,7 +91,7 @@ function regionPath(context: CanvasRenderingContext2D, points: readonly Pixel[],
 
 /** Editor guides are separate from the engine picture; missing art is a labelled box, never a fake decoded texture. */
 function paintObjects(context: CanvasRenderingContext2D, props: BoardCanvasProps): void {
-  const { board, state, picture } = props;
+  const { board, state, picture, preferences } = props;
   const zoom = zoomOf(state.viewport);
   const selected = state.objectSelection;
   const pending = state.pending;
@@ -122,13 +125,12 @@ function paintObjects(context: CanvasRenderingContext2D, props: BoardCanvasProps
       context.fillText(`${boundsOf.kind === "sprites" ? "S" : "I"}${boundsOf.index}`, left + 2 / zoom, top + 10 / zoom);
     }
     context.lineWidth = (active || grouped ? 3 : 1) / zoom;
-    context.strokeStyle = active || grouped ? COLOURS.selection : "#b7b7b7";
+    context.strokeStyle = active || grouped ? COLOURS.selection : boundsOf.kind === "sprites" ? preferences.itemColor : "#b7b7b7";
     context.setLineDash(active && delta !== null ? [4 / zoom, 3 / zoom] : []);
     context.strokeRect(left, top, boundsOf.width, boundsOf.height);
     context.setLineDash([]);
   }
   if (state.mode === "vectors" || state.mode === "programs") {
-    const colours: Readonly<Record<number, string>> = { 0: "#aaa", 1: "#fff", 2: "#30dd78", 4: "#ffa34c", 8: "#4b9dff", 16: "#ff73d7" };
     for (const kind of ["vectors", "programs"] as const) {
       board[kind].forEach((object, index) => {
         const type = "type" in object ? object.type : "program";
@@ -138,7 +140,9 @@ function paintObjects(context: CanvasRenderingContext2D, props: BoardCanvasProps
         const points = active && delta !== null ? translatedObject(object, delta, state.pointSelection).points : object.points;
         regionPath(context, points, object.closed !== 0);
         context.lineWidth = (active || grouped ? 3 : 1.5) / zoom;
-        context.strokeStyle = active || grouped ? COLOURS.selection : type === "program" ? "#ffe14a" : colours[type] ?? "#aaa";
+        context.strokeStyle = active || grouped ? COLOURS.selection
+          : type === "program" ? preferences.programColor
+            : type === 0 ? preferences.untypedVectorColor : VECTOR_COLOURS[type] ?? "#aaa";
         context.stroke();
         if (active) {
           for (let at = 0; at < points.length; at += 1) {
@@ -153,6 +157,19 @@ function paintObjects(context: CanvasRenderingContext2D, props: BoardCanvasProps
             context.strokeRect(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
             context.setLineDash([]);
           }
+        }
+        if (kind === "vectors" && preferences.showVectorPointIndices) {
+          context.font = `${11 / zoom}px sans-serif`;
+          context.fillStyle = "#fff";
+          context.strokeStyle = "#101010";
+          context.lineWidth = 2 / zoom;
+          points.forEach((point, at) => {
+            const label = String(at + 1);
+            const x = point.x + 6 / zoom;
+            const y = point.y - 6 / zoom;
+            context.strokeText(label, x, y);
+            context.fillText(label, x, y);
+          });
         }
       });
     }
@@ -251,7 +268,7 @@ function paint(context: CanvasRenderingContext2D, source: CanvasImageSource | nu
       context.lineTo(point.x, point.y + 7);
       context.stroke();
       context.lineWidth = 2 / zoom;
-      context.strokeStyle = "#fff200";
+      context.strokeStyle = props.preferences.playerStartColor;
       context.stroke();
     }
   }

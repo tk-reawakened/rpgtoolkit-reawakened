@@ -58,6 +58,23 @@ test("board objects render, edit, visit definitions and survive browser save and
     page,
     read: (path) => read(page, path),
     openBoard: async (path) => { await openFile(page, path); await expect(board()).toBeVisible(); return board(); },
+    setGuidePreferences: async (values) => {
+      await page.getByRole("button", { name: "Application menu" }).click();
+      await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Editor Preferences…", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Editor preferences" });
+      for (const [key, value] of Object.entries(values)) {
+        const field = dialog.locator(`[data-preference="${key}"]`);
+        if (typeof value === "boolean") await field.getByRole("checkbox").setChecked(value);
+        else if (key === "board.startLocationDisplay") await field.getByRole("combobox").first().selectOption(value);
+        else {
+          await field.getByRole("textbox").fill(value);
+          await field.getByRole("textbox").press("Enter");
+        }
+        await expect(field.getByText("Using your setting.")).toBeVisible();
+      }
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    },
     chooseAsset: async (reference) => {
       const picker = page.getByRole("dialog", { name: /Choose item/i });
       await expect(picker).toBeVisible();

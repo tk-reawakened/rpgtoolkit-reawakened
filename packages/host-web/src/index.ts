@@ -509,9 +509,20 @@ const boardPreferenceSources = new WeakMap<WebProject, BoardPreferencesSource>()
 function boardPreferencesFor(project: WebProject): BoardPreferencesSource {
   const known = boardPreferenceSources.get(project);
   if (known !== undefined) return known;
-  const preferences = createPreferences({ settings: project.services.settings, projectLayer: project.services.capabilities.has("folderWrite") });
-  void preferences.refresh();
-  const source: BoardPreferencesSource = { get: () => editorPreferencesFrom(preferences.getSnapshot()), subscribe: (listener) => preferences.subscribe(listener) };
+  const preferences = programPreferencesModelFor(project);
+  let snapshot = preferences.getSnapshot();
+  let board = editorPreferencesFrom(snapshot);
+  const source: BoardPreferencesSource = {
+    get() {
+      const current = preferences.getSnapshot();
+      if (current !== snapshot) {
+        snapshot = current;
+        board = editorPreferencesFrom(current);
+      }
+      return board;
+    },
+    subscribe: (listener) => preferences.subscribe(listener),
+  };
   boardPreferenceSources.set(project, source);
   return source;
 }

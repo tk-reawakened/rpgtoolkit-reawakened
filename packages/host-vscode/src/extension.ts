@@ -19,7 +19,7 @@ import { registerScriptWorkflowCommands } from "./script-commands.ts";
 import { runNewProject, type NewProjectUi } from "./new-project.ts";
 import { registerImportBoardAsScene } from "./import-board-scene.ts";
 import { registerBoardUpgradeCommands } from "./board-upgrade-commands.ts";
-import { boardPreviewRootForLayout, createDocumentIdentity, createProjectWizardHistory, createWizardHistory, DEFAULT_EDITOR_PREFERENCES, historyPolicyFrom, kindForPath, previewBoard, previewTileBitmap, type BoardPreviewRequest, type DocumentWorkspace } from "@tk-reawakened/editor-model";
+import { boardPreviewRootForLayout, createDocumentIdentity, createProjectWizardHistory, createWizardHistory, historyPolicyFrom, kindForPath, previewBoard, previewTileBitmap, readEditorPreferences, type BoardPreviewRequest, type DocumentWorkspace } from "@tk-reawakened/editor-model";
 
 import { platformError, platformOk } from "@tk-reawakened/platform-services";
 import { registerGameSetupCommand, registerPackageGameCommand } from "./package-game-command.ts";
@@ -201,14 +201,10 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     openEditor: async (uri) => { await vscode.commands.executeCommand("vscode.open", uri); },
     boardPreferences: (folder) => {
       const settings = vscode.workspace.getConfiguration("rpgToolkit", folder.uri);
-      return {
-        revertToDrawAfterFlood: settings.get<boolean>("board.revertToDrawAfterFlood", DEFAULT_EDITOR_PREFERENCES.revertToDrawAfterFlood),
-        recursiveFlood: settings.get<boolean>("board.recursiveFlood", DEFAULT_EDITOR_PREFERENCES.recursiveFlood),
-        startLocationDisplay: settings.get<"initial" | "every">("board.startLocationDisplay", DEFAULT_EDITOR_PREFERENCES.startLocationDisplay),
-      };
+      return readEditorPreferences((entry) => entry.projectLayer ? settings.get(entry.id) : settings.inspect(entry.id)?.globalValue);
     },
-    watchBoardPreferences: (folder, listener) => vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration("rpgToolkit.board", folder.uri)) listener();
+    watchBoardPreferences: (_folder, listener) => vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("rpgToolkit.board")) listener();
     }),
     quickPick: async (items, placeholder) => (await vscode.window.showQuickPick(items.map((item) => ({ label: item.label, id: item.id, ...(item.description === undefined ? {} : { description: item.description }) })), { placeHolder: placeholder, ignoreFocusOut: true }))?.id,
   };

@@ -87,7 +87,7 @@ export const PREFERENCE_CATALOGUE: readonly PreferenceEntry[] = [
     projectLayer: true,
   },
   toggle("board.revertToDrawAfterFlood", BOARD, "Return to Draw after a flood fill", "After a flood fill, switch the board editor back to the Draw tool.", true),
-  toggle("board.showVectorPointIndices", BOARD, "Show vector point numbers", "Draw each point's number beside the points of a vector shape.", false),
+  toggle("board.showVectorPointIndices", BOARD, "Show vector point numbers", "Number the visible points of a vector shape in the same order as the inspector.", false),
   toggle("board.recursiveFlood", BOARD, "Flood fill across layers", "Let a flood fill continue through every layer instead of the current layer only.", false),
   toggle("board.showNewBoardDialog", BOARD, "Ask before creating a board", "Show the new-board questions each time you create a board.", true),
   {
@@ -122,10 +122,10 @@ export const PREFERENCE_CATALOGUE: readonly PreferenceEntry[] = [
     ],
     projectLayer: true,
   },
-  colour("board.objectColor.program", BOARD, "Program marker colour", "The colour of program markers on a board.", "#ffff00"),
-  colour("board.objectColor.item", BOARD, "Item marker colour", "The colour of item markers on a board.", "#00ffff"),
-  colour("board.objectColor.sprite", BOARD, "Character marker colour", "The colour of character markers on a board.", "#ff00ff"),
-  colour("board.objectColor.vector", BOARD, "Vector colour", "The colour of vector shapes on a board.", "#ff0000"),
+  colour("board.objectColor.program", BOARD, "Program marker colour", "The colour of trigger outlines on a board.", "#ffff00"),
+  colour("board.objectColor.item", BOARD, "Item marker colour", "The colour of placed item outlines on a board.", "#00ffff"),
+  colour("board.objectColor.sprite", BOARD, "Player start marker colour", "The colour of the cross where the initial character starts.", "#ff00ff"),
+  colour("board.objectColor.vector", BOARD, "Untyped vector colour", "The colour of vectors with no type. Typed vectors keep their own colours.", "#ff0000"),
   { id: HISTORY_SETTING_IDS.mergeSeconds, group: HISTORY, label: "History: merge autosaves within", description: "Autosaves of one document made within this many seconds of the first one share a single history entry, so a burst of editing does not fill the history. Manual saves are never merged.", type: "number", default: HISTORY_DEFAULTS.mergeSeconds, min: 1, max: 3600, integer: true, projectLayer: false },
   { id: HISTORY_SETTING_IDS.floorHours, group: HISTORY, label: "History: keep autosave entries for at least (hours)", description: "An autosave history entry is offered for thinning only after it is this many hours old. Entries from manual saves, runs, restores, deletes, wizards and checkpoints are kept until you delete them.", type: "number", default: HISTORY_DEFAULTS.floorHours, min: 1, max: 8760, integer: true, projectLayer: false },
   { id: HISTORY_SETTING_IDS.warnMiB, group: HISTORY, label: "History: warn when a project's history reaches (MiB)", description: "When a project's history is larger than this the history view warns you and offers to thin old autosave entries. Nothing is ever removed without your confirmation.", type: "number", default: HISTORY_DEFAULTS.warnMiB, min: 16, max: 1048576, integer: true, projectLayer: false },
@@ -416,4 +416,44 @@ export function programPreferencesFrom(snapshot: PreferencesSnapshot): ProgramPr
     commentItalic: read("syntax.comment.italic", defaults.commentItalic),
     headerTemplate: read("program.headerTemplate", defaults.headerTemplate),
   };
+}
+
+/** The board tools and drawing guides in force (T-33). */
+export interface EditorPreferences {
+  readonly revertToDrawAfterFlood: boolean;
+  readonly recursiveFlood: boolean;
+  readonly startLocationDisplay: "initial" | "every";
+  readonly showVectorPointIndices: boolean;
+  readonly programColor: string;
+  readonly itemColor: string;
+  readonly playerStartColor: string;
+  readonly untypedVectorColor: string;
+}
+
+/** The caller resolves host settings; catalogue defaults and validation are shared by both hosts. */
+export function readEditorPreferences(get: (entry: PreferenceEntry) => unknown): EditorPreferences {
+  const read = <T extends string | boolean>(id: string): T => {
+    const entry = preferenceById(id);
+    if (entry === undefined) throw new Error(`The preference catalogue has no entry ${id}.`);
+    const value = get(entry);
+    if (value === undefined || value === entry.default) return entry.default as T;
+    const result = validatePreference(entry, value);
+    return (result.ok ? result.value : entry.default) as T;
+  };
+  return {
+    revertToDrawAfterFlood: read("board.revertToDrawAfterFlood"),
+    recursiveFlood: read("board.recursiveFlood"),
+    startLocationDisplay: read("board.startLocationDisplay"),
+    showVectorPointIndices: read("board.showVectorPointIndices"),
+    programColor: read("board.objectColor.program"),
+    itemColor: read("board.objectColor.item"),
+    playerStartColor: read("board.objectColor.sprite"),
+    untypedVectorColor: read("board.objectColor.vector"),
+  };
+}
+
+export const DEFAULT_EDITOR_PREFERENCES = readEditorPreferences(() => undefined);
+
+export function editorPreferencesFrom(snapshot: PreferencesSnapshot): EditorPreferences {
+  return readEditorPreferences((entry) => snapshot.rows.find((row) => row.entry.id === entry.id)?.effective);
 }

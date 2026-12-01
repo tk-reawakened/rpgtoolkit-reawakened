@@ -136,9 +136,7 @@ export type { BoardObjectKind, BoardObjectSelection } from "./board-objects.ts";
 export { objectPoints, rectangleObjectPoints, tileBasePoint, translatedObject } from "./board-object-tools.ts";
 export type { BoardObjectBounds } from "./board-preview.ts";
 export {
-  DEFAULT_EDITOR_PREFERENCES,
   createBoardEditor,
-  editorPreferencesFrom,
   pendingCells,
   type Brush,
   type BoardEditor,
@@ -146,7 +144,6 @@ export {
   type BoardEditorState,
   type BoardSelection,
   type EditorMessage,
-  type EditorPreferences,
   type Modifiers,
   type PendingGesture,
   type PictureRequest,
@@ -664,10 +661,14 @@ export {
   createPreferences,
   PREFERENCE_CATALOGUE,
   DEFAULT_PROGRAM_PREFERENCES,
+  DEFAULT_EDITOR_PREFERENCES,
+  editorPreferencesFrom,
+  readEditorPreferences,
   preferenceById,
   programPreferencesFrom,
   validatePreference,
   vscodeContributions,
+  type EditorPreferences,
   type PreferenceEntry,
   type PreferenceProblem,
   type PreferenceResult,
