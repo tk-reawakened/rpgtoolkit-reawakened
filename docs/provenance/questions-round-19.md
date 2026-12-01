@@ -11,4 +11,4 @@
 3. How does conversion handle transparent source pixels when both contributors are transparent, when only one is transparent, and when neither is transparent? State the stored transparent color for transparent results.
 4. Which exact output cells are populated at the 62-pixel-wide diamond edge? What happens to source pixels that do not contribute to a populated cell, and to positions outside the output diamond?
 
-The existing clean-room record confirms pair averaging and a 62-pixel opaque diamond, but leaves the details above unanswered. No behavior should be inferred from the renderer's nearest-neighbour projection or unrelated render fixtures.
+Round 7 Q11 concerns drawing square tiles on isometric boards, not this permanent editor conversion. The existing `.iso` format specification establishes the 62-pixel-wide diamond mask, but not permanent-conversion sampling or channel behavior. No behavior should be inferred from the renderer's nearest-neighbour projection or unrelated render fixtures.
