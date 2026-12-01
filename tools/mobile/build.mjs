@@ -6,7 +6,7 @@
 //   node tools/mobile/build.mjs
 
 import { build } from "esbuild";
-import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
@@ -53,6 +53,39 @@ cpSync(join(mobile, "app", "player.html"), join(mobile, "dist", "index.html"));
 mkdirSync(join(mobile, "dist", "apps", "mobile"), { recursive: true });
 cpSync(hostBuildOutput(root, "mobile", "player-mobile.js"), join(mobile, "dist", "apps", "mobile", "player-mobile.js"));
 cpSync(hostBuildOutput(root, "mobile", "audio-worklet.js"), join(mobile, "dist", "apps", "mobile", "audio-worklet.js"));
+rmSync(join(mobile, "dist", "apps", "mobile", "audio-worklet.provenance.json"), { force: true });
+
+// A proof-only build may prepend WebAssembly provenance instrumentation to the packaged worklet. The seam sits after
+// bundling and before packaging, so the shipped build and CSP are untouched: the ordinary build never sets this.
+// The manifest records both digests and proves that stripping the prefix recovers the unmodified byte stream exactly.
+if (process.env.MOBILE_PROVENANCE_INSTRUMENT === "1") {
+  const { createHash } = await import("node:crypto");
+  const { writeFileSync: writeNow } = await import("node:fs");
+  const workletPath = join(mobile, "dist", "apps", "mobile", "audio-worklet.js");
+  const unmodified = readFileSync(workletPath);
+  const { installWasmProvenance } = await import("@tk-reawakened/runner-web/testing");
+  const prefix = `(${installWasmProvenance.toString()})("worklet");\n`;
+  const instrumented = Buffer.concat([Buffer.from(prefix, "utf8"), unmodified]);
+  const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  const recovered = instrumented.subarray(Buffer.byteLength(prefix, "utf8"));
+  const manifest = {
+    schema: 1,
+    artifact: "instrumented-test-only",
+    note: "The running worklet in this APK is the production worklet plus a provenance prefix; it is not byte-identical to the shipped worklet.",
+    member: "assets/public/apps/mobile/audio-worklet.js",
+    prefixBytes: Buffer.byteLength(prefix, "utf8"),
+    unmodifiedSha256: sha256(unmodified),
+    instrumentedSha256: sha256(instrumented),
+    recoveredSha256: sha256(recovered),
+  };
+  if (manifest.recoveredSha256 !== manifest.unmodifiedSha256) {
+    throw new Error(`provenance prefix is not a pure prepend; stripping it did not recover the production worklet: ${JSON.stringify(manifest)}`);
+  }
+  writeNow(workletPath, instrumented);
+  const manifestPath = join(mobile, "dist", "apps", "mobile", "audio-worklet.provenance.json");
+  writeNow(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  console.log(`instrumented mobile worklet for proof only: ${manifest.instrumentedSha256} (unmodified ${manifest.unmodifiedSha256})`);
+}
 
 // The bundled-asset list the page reads, plus the actual font/cursor files, so fetches work on a device without a dev server.
 const { readdirSync, writeFileSync } = await import("node:fs");

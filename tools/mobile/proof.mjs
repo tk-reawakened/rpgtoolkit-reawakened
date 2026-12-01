@@ -23,7 +23,7 @@ import { launchAndConnect as retryAttach } from "./proof-retry.mjs";
 import { probeScreenshotStages } from "./proof-telemetry.mjs";
 import { scheduleEmulatorCleanup } from "./proof-cleanup.mjs";
 import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./proof-tap.mjs";
-import { classifyCueCapture, installMobileWasmProvenance, runAndroidAudioCapture } from "./native-audio-proof.mjs";
+import { classifyCueCapture, installMobileWasmProvenance, provenanceManifestFromApk, runAndroidAudioCapture, workletDigestFromApk } from "./native-audio-proof.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
@@ -541,6 +541,17 @@ async function main() {
       proof.nativeAudio = { status: "not-run", reason: "MOBILE_AUDIO_CAPTURE_APK was not provided" };
     } else {
       if (proof.sf3Fixture === null) throw new Error("native SF3 playback proof requires generated fixture metadata");
+      const parityApk = process.env.MOBILE_APK_PARITY;
+      const packagedManifest = provenanceManifestFromApk(apk);
+      if (parityApk !== undefined && existsSync(parityApk)) {
+        if (packagedManifest === null) throw new Error("an instrumented APK was expected but carries no provenance manifest");
+        const parityDigest = workletDigestFromApk(parityApk);
+        const expectedUnmodified = packagedManifest.unmodifiedSha256;
+        if (parityDigest !== expectedUnmodified) {
+          throw new Error(`uninstrumented APK worklet does not match the recorded production digest: ${parityDigest} != ${expectedUnmodified}`);
+        }
+        proof.buildParity = { apk: parityApk, workletSha256: parityDigest };
+      }
       const wasmProof = await installMobileWasmProvenance(page, {
         apkPath: apk,
         apkSha256: proof.apkSha256,

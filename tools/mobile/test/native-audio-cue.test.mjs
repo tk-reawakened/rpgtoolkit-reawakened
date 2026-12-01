@@ -1,6 +1,7 @@
 import { deepEqual, throws } from "node:assert/strict";
 import { test } from "node:test";
-import { classifyCueCapture, selectExactCue, selectShippedWorkletLoads } from "../native-audio-proof.mjs";
+import { createHash } from "node:crypto";
+import { classifyCueCapture, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet } from "../native-audio-proof.mjs";
 
 const BANK = "a".repeat(64);
 const MIDI = "b".repeat(64);
@@ -97,4 +98,37 @@ test("rejects a muted window that still carries audio", () => {
 test("rejects a window shorter than one second of frames", () => {
   const verdict = classifyCueCapture({ positive: window({ frames: 12_000 }), muted: window({ nonzeroSamples: 0, peakNormalized: 0, rmsNormalized: 0 }) });
   throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /positive window too short/);
+});
+
+const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const prefix = Buffer.from('(function provenance(){})("worklet");\n');
+const production = Buffer.from("registerProcessor('tkr-pcm-processor', class extends AudioWorkletProcessor { process(){return true;} });\n");
+const instrumented = Buffer.concat([prefix, production]);
+const manifestFor = () => ({
+  prefixBytes: prefix.length,
+  unmodifiedSha256: sha(production),
+  instrumentedSha256: sha(instrumented),
+});
+
+test("accepts a proof-only prefix that strips back to the production worklet", () => {
+  const verdict = verifyInstrumentedWorklet(instrumented, manifestFor());
+  deepEqual(verdict.ok, true);
+  deepEqual(verdict.recoveredSha256, sha(production));
+});
+
+test("rejects packaged bytes that are not the recorded instrumented artifact", () => {
+  const verdict = verifyInstrumentedWorklet(Buffer.concat([prefix, production, Buffer.from("//x")]), manifestFor());
+  deepEqual(verdict.ok, false);
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /not the recorded instrumented artifact/);
+});
+
+test("rejects a prefix that does not strip back to the exact production worklet", () => {
+  const manifest = { ...manifestFor(), unmodifiedSha256: sha(Buffer.from("other")) };
+  const verdict = verifyInstrumentedWorklet(instrumented, manifest);
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /did not recover the production worklet/);
+});
+
+test("rejects an unusable prefix length", () => {
+  const verdict = verifyInstrumentedWorklet(instrumented, { ...manifestFor(), prefixBytes: instrumented.length });
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /prefix is unusable/);
 });

@@ -8,6 +8,46 @@ const captureAppId = "com.tkreawakened.audiocapture";
 const approvedDecoderHash = readFileSync(new URL("../../packages/runner-web/test/approved-decoder-wasm.sha256", import.meta.url), "utf8").trim();
 const wasmMagic = [0x00, 0x61, 0x73, 0x6d];
 
+function readApkMember(apkPath, member) {
+  const entries = execFileSync("unzip", ["-Z1", apkPath], { encoding: "utf8" }).split(/\r?\n/);
+  if (!entries.includes(member)) return null;
+  return execFileSync("unzip", ["-p", apkPath, member], { maxBuffer: 16 * 1024 * 1024 });
+}
+
+/**
+ * Verify a proof-only instrumented worklet: the packaged bytes must be the recorded instrumented digest, and removing
+ * the recorded prefix must reproduce the recorded unmodified digest exactly. This proves the prefix is additive; it
+ * does not claim the running worklet is byte-identical to the shipped one.
+ */
+export function verifyInstrumentedWorklet(bytes, manifest) {
+  const hash = (value) => createHash("sha256").update(value).digest("hex");
+  if (!(manifest.prefixBytes >= 0) || manifest.prefixBytes >= bytes.length) {
+    return { ok: false, reason: `instrumented manifest prefix is unusable: ${JSON.stringify(manifest)}` };
+  }
+  const recovered = bytes.subarray(manifest.prefixBytes);
+  const recoveredSha256 = hash(recovered);
+  if (hash(bytes) !== manifest.instrumentedSha256) {
+    return { ok: false, reason: `packaged worklet is not the recorded instrumented artifact: ${hash(bytes)} != ${manifest.instrumentedSha256}` };
+  }
+  if (recoveredSha256 !== manifest.unmodifiedSha256) {
+    return { ok: false, reason: `stripping the prefix did not recover the production worklet: ${recoveredSha256} != ${manifest.unmodifiedSha256}` };
+  }
+  return { ok: true, recoveredSha256, instrumentedSha256: manifest.instrumentedSha256 };
+}
+
+/** The proof-only provenance manifest packaged in an instrumented APK, or null. */
+export function provenanceManifestFromApk(apkPath) {
+  const bytes = readApkMember(apkPath, "assets/public/apps/mobile/audio-worklet.provenance.json");
+  return bytes === null ? null : JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+}
+
+/** Digest of the packaged worklet in an APK, for build-parity checks against the uninstrumented artifact. */
+export function workletDigestFromApk(apkPath) {
+  const bytes = readApkMember(apkPath, "assets/public/apps/mobile/audio-worklet.js");
+  if (bytes === null) return null;
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
 function mobileWorkletFromApk(apkPath) {
   const member = "assets/public/apps/mobile/audio-worklet.js";
   const members = execFileSync("unzip", ["-Z1", apkPath], { encoding: "utf8" })
@@ -17,10 +57,13 @@ function mobileWorkletFromApk(apkPath) {
   const bytes = execFileSync("unzip", ["-p", apkPath, member], { maxBuffer: 16 * 1024 * 1024 });
   if (bytes.length === 0) throw new Error(`installed player APK contains an empty ${member}`);
   const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  const manifestBytes = readApkMember(apkPath, "assets/public/apps/mobile/audio-worklet.provenance.json");
   return {
     member,
     source,
+    bytes,
     sha256: createHash("sha256").update(bytes).digest("hex"),
+    provenanceManifest: manifestBytes === null ? null : JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(manifestBytes)),
   };
 }
 
@@ -38,9 +81,9 @@ export async function installMobileWasmProvenance(page, {
   const scans = [];
   const context = page.context();
   const instrumentedWorklet = `(${installWasmProvenance.toString()})("worklet");\n${workletAsset.source}`;
-  const interception = { origin: "cdp-fetch", enabled: false, requests: [], fulfilled: 0, errors: [] };
+  const interception = { origin: "cdp-fetch", enabled: false, requests: [], fulfilled: 0, errors: [], skipped: workletAsset.provenanceManifest !== null };
   let cdp = null;
-  try {
+  if (workletAsset.provenanceManifest === null) try {
     cdp = await context.newCDPSession(page);
     await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*audio-worklet.js*", requestStage: "Request" }] });
     interception.enabled = true;
@@ -331,8 +374,13 @@ export async function installMobileWasmProvenance(page, {
       if (workletRuntimeUses.some((use) => use.unknownBytes || use.sha256 !== approvedDecoderHash || !use.source.includes("audio-worklet.js"))) {
         throw new Error(`mobile AudioWorklet Wasm provenance does not match the approved decoder: ${JSON.stringify(workletRuntimeUses)}`);
       }
-      if (interception.fulfilled !== 1) {
-        throw new Error(`the packaged worklet was not served with instrumentation exactly once: ${JSON.stringify(interception)}`);
+      if (workletAsset.provenanceManifest === null) {
+        if (interception.fulfilled !== 1) {
+          throw new Error(`the packaged worklet was not served with instrumentation exactly once: ${JSON.stringify(interception)}`);
+        }
+      } else {
+        const verified = verifyInstrumentedWorklet(workletAsset.bytes, workletAsset.provenanceManifest);
+        if (!verified.ok) throw new Error(`proof-only worklet instrumentation is not additive: ${verified.reason}`);
       }
       const evidence = {
         session: observed.session,
@@ -343,6 +391,15 @@ export async function installMobileWasmProvenance(page, {
           apkSha256,
           member: workletAsset.member,
           sha256: workletAsset.sha256,
+          provenanceArtifact: workletAsset.provenanceManifest === null ? null : {
+            artifact: workletAsset.provenanceManifest.artifact,
+            note: workletAsset.provenanceManifest.note,
+            prefixBytes: workletAsset.provenanceManifest.prefixBytes,
+            unmodifiedSha256: workletAsset.provenanceManifest.unmodifiedSha256,
+            instrumentedSha256: workletAsset.provenanceManifest.instrumentedSha256,
+            recoveredSha256: workletAsset.provenanceManifest.recoveredSha256,
+            runningWorkletByteIdenticalToShipped: false,
+          },
         },
         pageRuntimeUses,
         workletRuntimeUses,
