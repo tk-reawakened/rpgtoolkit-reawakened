@@ -29,6 +29,7 @@ interface Gesture {
   readonly tool: TilesetArtTool;
   readonly rgba: readonly [number, number, number, number];
   readonly changes: Set<number>;
+  moved: boolean;
   readonly startX: number;
   readonly startY: number;
   lastX: number;
@@ -343,6 +344,8 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
       cache.targetContext.lineWidth = 1;
       cache.targetContext.stroke();
     }
+    cache.targetContext.strokeStyle = "#ffffff";
+    cache.targetContext.lineWidth = 3;
     cache.targetContext.strokeRect(cursorX + 1.5, cursorY + 1.5, cursorSize - 3, cursorSize - 3);
     cache.targetContext.lineWidth = 1;
     cache.targetContext.strokeStyle = "#000000";
@@ -408,6 +411,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
         current.changes.add(pixelKey(px, py, width));
       }
     }
+    if (isShapeTool(current.tool) && (x !== current.startX || y !== current.startY)) current.moved = true;
     current.lastX = x;
     current.lastY = y;
     setCursor({ x, y });
@@ -471,7 +475,12 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
   });
 
   return (
-    <CommandScope as="section" commands={commands} class="tkr-tileset-art" aria-label="Tileset artwork">
+    <CommandScope as="section" commands={commands} class="tkr-tileset-art" aria-label="Tileset artwork" onKeyDown={(event) => {
+      if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey && shapeAnchor !== null) {
+        event.preventDefault();
+        setShapeAnchor(null);
+      }
+    }}>
       <h2 class="tkr-tileset-art-heading">Tile artwork</h2>
       {readOnly ? <p class="tkr-tileset-art-note" role="note">Read only: {snapshot.readOnly?.message}</p> : null}
       {conflict === null ? null : (
@@ -605,7 +614,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
             }
             const shaped = isShapeTool(tool);
             const start = shaped && shapeAnchor !== null ? shapeAnchor : [point.x, point.y] as const;
-            const current: Gesture = { pointerId: event.pointerId, tile: selectedTile, baseTiles: tiles, tool, rgba: paintRgba(tool, color, transparentBrush), changes: new Set(), startX: start[0], startY: start[1], lastX: point.x, lastY: point.y, lastClientX: event.clientX, lastClientY: event.clientY };
+            const current: Gesture = { pointerId: event.pointerId, tile: selectedTile, baseTiles: tiles, tool, rgba: paintRgba(tool, color, transparentBrush), changes: new Set(), startX: start[0], startY: start[1], lastX: point.x, lastY: point.y, lastClientX: event.clientX, lastClientY: event.clientY, moved: false };
             gesture.current = current;
             event.currentTarget.setPointerCapture(event.pointerId);
             stage(current, point.x, point.y);
@@ -644,7 +653,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
               rgba: current.rgba,
             }));
             const shaped = isShapeTool(current.tool);
-            const shapeMoved = current.lastX !== current.startX || current.lastY !== current.startY;
+            const shapeMoved = current.moved;
             gesture.current = null;
             setPreviewVersion((version) => version + 1);
             if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);

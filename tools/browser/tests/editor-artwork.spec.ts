@@ -406,7 +406,40 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await saveArtwork(page);
   await expect.poll(() => savedArtwork(page, folder)).toEqual(changed(artBytes, drawingPixels));
 
-  const target = await canvas.evaluate((surface) => {
+  const returnedShapePixels = [...drawingPixels, { x: 17, y: 17, rgba: blue }];
+  const dragBounds = await canvas.boundingBox();
+  if (dragBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await beginStroke(page, canvas, 17, 17, 20, 20);
+  await page.mouse.move(dragBounds.x + 17.5 * dragBounds.width / 32, dragBounds.y + 17.5 * dragBounds.height / 32);
+  await page.mouse.up();
+  await expectPixel(page, canvas, 17, 17, blue);
+  await saveArtwork(page);
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(changed(artBytes, returnedShapePixels));
+
+  const beforeCancel = await canvasPixel(page, oneToOne, 19, 18);
+  await beginStroke(page, canvas, 18, 18);
+  await page.mouse.up();
+  const cancelBounds = await canvas.boundingBox();
+  if (cancelBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.move(cancelBounds.x + 19.5 * cancelBounds.width / 32, cancelBounds.y + 18.5 * cancelBounds.height / 32);
+  await expectPixel(page, oneToOne, 19, 18, blue);
+  await main.getByLabel("Brush color").focus();
+  await page.keyboard.press("Escape");
+  await expectPixel(page, oneToOne, 19, 18, beforeCancel);
+
+  await main.getByLabel("Pixel grid").check();
+  await main.getByLabel("Pixel X").fill("20");
+  await main.getByLabel("Pixel Y").fill("20");
+  const cursorEdge = await canvas.evaluate((surface) => {
+    if (!(surface instanceof HTMLCanvasElement)) throw new Error("The actual pixel surface is not a canvas");
+    const context = surface.getContext("2d", { willReadFrequently: true });
+    if (context === null) throw new Error("The actual editor canvas has no 2D context");
+    return Array.from(context.getImageData(320, 328, 1, 1).data);
+  });
+  expect(cursorEdge).toEqual([255, 255, 255, 255]);
+
+  const target = await oneToOne.evaluate((surface) => {
+
     if (!(surface instanceof HTMLCanvasElement)) throw new Error("The actual pixel surface is not a canvas");
     const context = surface.getContext("2d", { willReadFrequently: true });
     if (context === null) throw new Error("The actual editor canvas has no 2D context");
