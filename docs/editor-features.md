@@ -245,6 +245,25 @@ The DOS swatches use the first sixteen [DOS palette](spec/formats/tiles.md#dos-p
 
 The 1:1 and isometric previews do not alter the tile. A 16-pixel tile displays at its stored size in the 1:1 preview; the isometric preview doubles it before projecting it, as the runner does. The isometric preview uses the [same 2D-on-iso projection](spec/formats/tiles.md#reawakened-iso2d-projection) as the runner.
 
+### Preview tile effects before applying
+
+Choose an effect and adjust its settings to see what it would do. Preview and Cancel do not edit the tile; Apply gives one Undo. Save while a preview is open writes the last accepted pixels. If another view edits that tile or changes the document revision, open a fresh preview rather than applying old pixels.
+
+The effects use the original pixels throughout, so processing order never changes the picture. Coordinates start at the top left, with x going right and y going down. Color channels use integers from 0 to 255. Round a positive half to the next integer, and clamp adjustments to the byte range.
+
+| Effect | What it does |
+| --- | --- |
+| Layer another tile | Place a same-size tile over this tile with an opacity from 0 to 100%, using the [source-over rules](spec/formats/native-artwork-source.md#pixel-coordinates-alpha-bounds-and-payload). Convert the percentage to the nearest byte. Zero opacity leaves the original unchanged. |
+| Shade | Add each signed red, green and blue adjustment (−255 to +255) without changing coverage. |
+| Grayscale | Set red, green and blue to the same rounded value: `(299r + 587g + 114b) / 1000`. |
+| Blur | Average each painted pixel with the samples in a square radius of 1–8 pixels. Ignore samples outside the tile and weight the remaining colors by their alpha. Keep the original pixel's alpha, so blur does not fill holes or grow the outline. |
+| Motion blur | Average painted pixels along a line of length 1–32 pixels in the chosen direction, including the pixel itself. Angle 0 points right, 90 points down. Round the endpoint to the nearest pixel, then follow the [line raster rules](spec/engine/display-input-audio.md#reawakened-light-and-raster-arithmetic). Keep the original alpha and ignore samples outside the tile. |
+| Cast shadow | Extend a line 1–32 pixels from each chosen blocker at the chosen angle. Drop points outside the tile, never darken a blocker, and darken other painted pixels on those lines once by the chosen 0–100%. A shadow does not paint transparent areas. |
+| Texture dither | For each pixel, advance a seeded 32-bit sequence, starting at the chosen seed (0–4,294,967,295), in row order. The next value is `(1,664,525 × previous + 1,013,904,223) modulo 2³²`. Add `value modulo (2 × amount + 1) − amount` to each RGB channel of a painted pixel. Amount 0 leaves the original unchanged. |
+| Patterned transparency | Keep the original pixel if `threshold × 100 < coverage × 16`; otherwise erase it. Repeat this four-by-four threshold pattern from the upper-left: `0 8 2 10 / 12 4 14 6 / 3 11 1 9 / 15 7 13 5`. Coverage is 0–100%. |
+
+For a legacy tileset, Apply refuses colors or partial alpha the file cannot store; it never silently reduces the palette or converts alpha. Use patterned transparency for an explicitly dithered result. Editing a native artwork source preserves the original as an editable hidden layer and puts the result in the edited layer for the chosen frame. Other frames and layers are not flattened. Effects save pixels and layer opacity, not a second set of live filter settings.
+
 **T-37 Tile grabber (image → tiles).** Load an image and overlay a 32×32 (or isometric) grid. Click or drag to select tiles. Right-click moves the grid origin. There is a vertical half-tile grid offset (useful for iso). Pick a transparent colour from the image. Options: ignore blank tiles, ignore partial edge tiles (iso), grid and selection colours. **Batch grab** the selection or the whole image into a tileset at 32×32, isometric, or legacy 16×16 (which is pixel-doubled when used). Edge tiles are padded with transparency.
 
 **T-38 Tileset editor.**

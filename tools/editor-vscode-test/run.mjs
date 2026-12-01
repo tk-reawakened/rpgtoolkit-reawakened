@@ -102,6 +102,7 @@ const spriteProof = process.env.TKR_VSCODE_SPRITE_PROOF === "1";
 const animationProof = process.env.TKR_VSCODE_ANIMATION_PROOF === "1";
 const nativeClipProof = process.env.TKR_VSCODE_NATIVE_CLIP_PROOF === "1";
 const nativeArtworkSourceProof = process.env.TKR_VSCODE_NATIVE_ARTWORK_SOURCE_PROOF === "1";
+const tileEffectsProof = process.env.TKR_VSCODE_TILE_EFFECTS_PROOF === "1";
 const nativeArtworkCheckpointRefusalProof = process.env.TKR_VSCODE_NATIVE_ARTWORK_CHECKPOINT_REFUSAL_PROOF === "1";
 const nativeSceneProof = process.env.TKR_VSCODE_NATIVE_SCENE_PROOF === "1";
 const boardPropertiesProof = process.env.TKR_VSCODE_BOARD_PROPERTIES_PROOF === "1";
@@ -126,7 +127,7 @@ const fontProof = process.env.TKR_VSCODE_FONT_PROOF === "1";
 const firstBoardTutorialProof = process.env.TKR_VSCODE_FIRST_BOARD_TUTORIAL_PROOF === "1";
 const battleDataProof = process.env.TKR_VSCODE_BATTLE_DATA_PROOF === "1";
 const skinProof = process.env.TKR_VSCODE_SKIN_PROOF === "1";
-if (designProof && (firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || nativeSceneProof || connectedAuthoringProof || spriteProof || animationProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || launchProof || boardProof || programProof || guardProof || newProjectProof || autosaveCommandProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof)) {
+if (designProof && (firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || nativeSceneProof || connectedAuthoringProof || spriteProof || animationProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || launchProof || boardProof || programProof || guardProof || newProjectProof || autosaveCommandProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof)) {
   throw new Error("TKR_VSCODE_DESIGN_PROOF cannot be combined with another VS Code proof mode");
 }
 if (creatorTestsProof) await access(resolve(extension, "dist/creator-tests-webview.js"));
@@ -135,9 +136,9 @@ if (visualEventsProof) {
   await access(resolve(extension, "dist/visual-events.js"));
   await access(resolve(extension, "dist/visual-events-webview.js"));
 }
-if ((firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || launchProof || boardProof || guardProof || newProjectProof || autosaveCommandProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof) && game !== "Main/example.gam") throw new Error("The focused VS Code web proof requires docs/spec/examples/game and --game Main/example.gam");
+if ((firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || launchProof || boardProof || guardProof || newProjectProof || autosaveCommandProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof) && game !== "Main/example.gam") throw new Error("The focused VS Code web proof requires docs/spec/examples/game and --game Main/example.gam");
 const fullProofChoices = game === "Main/example.gam" && workspace === resolve(root, "docs/spec/examples/game") ? ["cancel", "keep", "connected"] : ["cancel", "keep"];
-for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || historyProof || skipSpriteProof || autosaveCommandProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || skinProof ? ["cancel"] : launchProof || boardProof || programProof || guardProof || newProjectProof ? ["cancel"] : fullProofChoices) {
+for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || historyProof || skipSpriteProof || autosaveCommandProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || skinProof ? ["cancel"] : launchProof || boardProof || programProof || guardProof || newProjectProof ? ["cancel"] : fullProofChoices) {
   const connectedPass = connectedAuthoringProof || choice === "connected";
   const { workspace: proofWorkspace, profile: browserProfile } = await createProofDirectories(gameFiles[0], game, undefined, undefined, assetWorkspace);
   if (nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof) {
@@ -678,6 +679,10 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
         resumeRead: persistentFs.resumeRead, nativeRestoreReadEvents: persistentFs.nativeRestoreReadEvents, restart,
       }, new TextEncoder().encode(NATIVE_ARTWORK_SOURCE_FIXTURE));
       console.log("VS Code artwork source TextDocument routing, source-and-payload checkpoint restore, save/reopen, and refused-write evidence proof passed");
+    } else if (tileEffectsProof) {
+      const { runVscodeTileEffectsProof } = await import("./art-proof.ts");
+      await runVscodeTileEffectsProof(page, expect, workbenchUrl, artPath, readBacking);
+      console.log("VS Code tile effect preview, save boundary and one-step undo proof passed");
     } else if (nativeArtworkCheckpointRefusalProof) {
       await runVscodeNativeArtworkCheckpointRefusalProof(page, expect, workbenchUrl, {
         readBacking, readBackingIfPresent, writeBacking, withBackingWriteRefused, withCheckpointWriteRefused, withOutsideSymlink,

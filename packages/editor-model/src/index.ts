@@ -52,6 +52,7 @@ export {
   type TilesetArtTransform,
   type TilesetArtTransformOperation,
 } from "./tileset-art-tools.ts";
+export { applyArtworkEffect, artworkEffectChanges, type ArtworkEffect, type ArtworkEffectRaster } from "./artwork-effects.ts";
 export {
   DEFAULT_NEW_PROJECT,
   MAIN_FOLDER,

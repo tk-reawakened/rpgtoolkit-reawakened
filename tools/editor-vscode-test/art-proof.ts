@@ -117,6 +117,7 @@ export async function runVscodeArtProof(page: Page, expect: Expect, host: Native
   for (const view of views) await expect(view.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
   expect(await host.readBacking(host.artPath)).toEqual(saved);
   expect(await host.readBacking(host.otherArtPath)).toEqual(otherOriginal);
+  await proveTileEffects(page, expect, first, () => host.readBacking(host.artPath));
   await actions.closeEditor();
   await artFrames(page, expect, 1);
   await activateArtTab(page, expect, host.artPath);
@@ -256,6 +257,59 @@ async function expectPixel(target: Locator, expect: Expect, x: number, y: number
     if (context === null) throw new Error("The actual art canvas has no2D context");
     return Array.from(context.getImageData(Math.floor((point.x + 0.5) * canvas.width / 32), Math.floor((point.y + 0.5) * canvas.height / 32), 1, 1).data);
   }, { x, y })).toEqual(rgba);
+}
+
+async function proveTileEffects(page: Page, expect: Expect, frame: Frame, read: () => Promise<Uint8Array>): Promise<void> {
+  const original = await read();
+  const stage = canvas(frame);
+  const marker: Rgba = [255, 0, 255, 255];
+  expect(displayPixel(original, 2, 4)).not.toEqual(marker);
+  await setBrush(frame, "#ff00ff");
+  await beginStroke(page, stage, 2, 4, 2, 4);
+  await page.mouse.up();
+  await expectPixel(stage, expect, 2, 4, marker);
+  const launch = frame.getByRole("button", { name: "Open Tile Effects", exact: true });
+  const kind = frame.getByRole("combobox", { name: "Effect", exact: true });
+  const result = frame.getByRole("img", { name: "Effect preview", exact: true });
+  const open = async () => {
+    await launch.click();
+    await expect(kind).toBeFocused();
+    await kind.selectOption({ value: "grayscale" });
+    await expectPixel(result, expect, 2, 4, [105, 105, 105, 255]);
+    await expectPixel(stage, expect, 2, 4, marker);
+  };
+  await open();
+  const state = frame.locator(".tkr-tileset-art-state");
+  const save = frame.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(state).toHaveText("All changes saved");
+  await expect.poll(read).toEqual(changed(original, [{ x: 2, y: 4, rgba: marker }]));
+  await expect(result).toBeVisible();
+  await kind.press("Escape");
+  await expect(result).toHaveCount(0);
+  await expect(launch).toBeFocused();
+  await open();
+  await frame.getByRole("button", { name: "Apply Tile Effect", exact: true }).press("Enter");
+  await expect(result).toHaveCount(0);
+  await expectPixel(stage, expect, 2, 4, [105, 105, 105, 255]);
+  await stage.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectPixel(stage, expect, 2, 4, marker);
+  // Restore this existing proof's fixture without an external write or a second document authority.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectPixel(stage, expect, 2, 4, displayPixel(original, 2, 4));
+  await save.click();
+  await expect(state).toHaveText("All changes saved");
+  await expect.poll(read).toEqual(original);
+}
+
+export async function runVscodeTileEffectsProof(page: Page, expect: Expect, workbenchUrl: string, path: string,
+  read: (path: string) => Promise<Uint8Array>): Promise<void> {
+  await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
+  await openNativeQuickOpenFile(page, expect, path);
+  const [frame] = await artFrames(page, expect, 1);
+  await proveTileEffects(page, expect, frame!, () => read(path));
 }
 
 async function artFrames(page: Page, expect: Expect, count: number): Promise<Frame[]> {

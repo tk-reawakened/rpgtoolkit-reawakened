@@ -401,6 +401,130 @@ test("actual browser rotates a tile through the shared action and undoes it as o
   await assertCleanSurface(page, errors, testInfo);
 });
 
+test("actual browser previews tile effects privately, refuses stale pixels and undoes one accepted effect", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 920 });
+  const errors = observeErrors(page);
+  const folder = await setup(page);
+  const main = primary(page);
+  const canvas = surface(main);
+  const marker: Rgba = [255, 0, 255, 255];
+  const markerGray: Rgba = [105, 105, 105, 255];
+  await main.getByLabel("Brush color").fill("#ff00ff");
+  await beginStroke(page, canvas, 2, 4);
+  await page.mouse.up();
+  await expectPixel(page, canvas, 2, 4, marker);
+  const baseline = changed(artBytes, [{ x: 2, y: 4, rgba: marker }]);
+  const launch = main.getByRole("button", { name: "Open Tile Effects", exact: true });
+  const kind = main.getByRole("combobox", { name: "Effect", exact: true });
+  const preview = main.getByRole("img", { name: "Effect preview", exact: true });
+  const apply = main.getByRole("button", { name: "Apply Tile Effect", exact: true });
+  const cancel = main.getByRole("button", { name: "Cancel Tile Effect", exact: true });
+  const openGray = async () => {
+    await launch.press("Enter");
+    await expect(kind).toBeFocused();
+    await kind.selectOption({ value: "grayscale" });
+    await expectPixel(page, preview, 2, 4, markerGray);
+    await expectPixel(page, canvas, 2, 4, marker);
+  };
+  await openGray();
+  await page.setViewportSize({ width: 1160, height: 920 });
+  const stageBox = (await canvas.boundingBox())!;
+  const previewBox = (await preview.boundingBox())!;
+  expect(previewBox.x).toBeGreaterThan(stageBox.x + stageBox.width);
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await kind.selectOption({ value: "shadow" });
+  const blockerX = main.getByLabel("Blocker X", { exact: true });
+  await blockerX.fill("1");
+  await main.getByLabel("Blocker Y", { exact: true }).fill("4");
+  await main.getByRole("button", { name: "Add blocker", exact: true }).press("Enter");
+  await expect(blockerX).toBeFocused();
+  await expectPixel(page, preview, 2, 4, [128, 0, 128, 255]);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await kind.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("tile-effect-preview.png"), animations: "disabled" });
+  await main.getByRole("button", { name: "Remove blocker", exact: true }).press("Enter");
+  await expect(blockerX).toBeFocused();
+  await expectPixel(page, preview, 2, 4, marker);
+  await kind.selectOption({ value: "grayscale" });
+  await kind.focus();
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(baseline);
+  await expectPixel(page, preview, 2, 4, markerGray);
+  // Escape in an effect control, not in the document chrome, restores the button that launched it.
+  await expect(kind).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(preview).toHaveCount(0);
+  await expect(launch).toBeFocused();
+  await expectPixel(page, canvas, 2, 4, marker);
+
+  await page.getByRole("button", { name: "Application menu" }).click();
+  await page.getByRole("menuitem", { name: "View", exact: true }).hover();
+  await page.getByRole("menuitem", { name: "Toggle Split Second View" }).click();
+  const mirrorRoot = page.locator("#mirror");
+  const mirror = surface(mirrorRoot);
+  await openGray();
+  await mirrorRoot.getByLabel("Brush color").fill("#31c098");
+  await beginStroke(page, mirror, 7, 3);
+  await page.mouse.up();
+  await expectPixel(page, canvas, 7, 3, green);
+  await expect(apply).toBeDisabled();
+  await expectPixel(page, canvas, 2, 4, marker);
+  expect(await storedBytes(page, folder, "Tiles/art.tst")).toEqual(baseline);
+  await cancel.click();
+  await openGray();
+  await page.screenshot({ path: testInfo.outputPath("tile-effect-preview-split.png"), animations: "disabled" });
+  await apply.press("Enter");
+  await expect(preview).toHaveCount(0);
+  await expect(launch).toBeFocused();
+  await expectPixel(page, mirror, 2, 4, markerGray);
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectPixel(page, mirror, 2, 4, marker);
+  await expectPixel(page, mirror, 7, 3, green);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expectPixel(page, mirror, 2, 4, markerGray);
+
+  const withSiblingEdit = changed(baseline, [{ x: 7, y: 3, rgba: green }]);
+  const pixels = decoded(withSiblingEdit, "Tiles/art.tst");
+  const expected = changed(withSiblingEdit, Array.from({ length: 1024 }, (_, index) => {
+    const x = Math.floor(index / 32), y = index % 32;
+    const [r, g, b, a] = rgbaAt(pixels, x, y) as Rgba;
+    const value = Math.floor((299 * r + 587 * g + 114 * b + 500) / 1000);
+    return { x, y, rgba: [value, value, value, a] };
+  }));
+  await saveArtwork(page);
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(expected);
+
+  await launch.press("Enter");
+  await kind.selectOption({ value: "pattern" });
+  await main.getByLabel("Coverage (%)", { exact: true }).fill("0");
+  await expectPixel(page, preview, 2, 4, [0, 0, 0, 0]);
+  await apply.press("Enter");
+  await expectPixel(page, mirror, 2, 4, [0, 0, 0, 0]);
+  const erased = changed(expected, Array.from({ length: 1024 }, (_, index) => ({
+    x: index % 32, y: Math.floor(index / 32), rgba: [0, 0, 0, 0] as Rgba,
+  })));
+  await saveArtwork(page);
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(erased);
+
+  await launch.press("Enter");
+  await kind.selectOption({ value: "overlay" });
+  const overlayPixel = tilePixel(artBytes, 1, 16, 16);
+  expect(overlayPixel[3]).toBe(255);
+  // A canvas uses premultiplied color internally; choose full opacity for the
+  // RGB assertion, then ask the TST to save a preview with partial alpha.
+  await main.getByLabel("Opacity (%)", { exact: true }).fill("100");
+  await expectPixel(page, preview, 16, 16, overlayPixel);
+  await main.getByLabel("Opacity (%)", { exact: true }).fill("50");
+  await apply.press("Enter");
+  await expect(main.getByText("TST pixels cannot represent partial alpha.", { exact: false })).toBeVisible();
+  await expectPixel(page, canvas, 16, 16, [0, 0, 0, 0]);
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(erased);
+  await cancel.click();
+  expect(await storedBytes(page, folder, "Tiles/other.tst")).toEqual(otherBytes);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
 test("actual browser queues distinct transforms activated during a pending edit", async ({ page }, testInfo) => {
   const errors = observeErrors(page);
   await setup(page);

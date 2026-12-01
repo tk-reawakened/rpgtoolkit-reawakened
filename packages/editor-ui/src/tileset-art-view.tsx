@@ -4,6 +4,7 @@ import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-servi
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
+import { TilesetArtEffectsPanel } from "./tileset-art-effects-panel.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 const CANVAS_SIZE = 512;
@@ -148,6 +149,10 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const [shapeAnchor, setShapeAnchor] = useState<readonly [number, number] | null>(null);
   const [previewVersion, setPreviewVersion] = useState(0);
   const [scrollAmountInput, setScrollAmountInput] = useState("1");
+  const [effectOrigin, setEffectOrigin] = useState<{ document: typeof doc; revision: number; tile: number; tiles: TilesetArtSnapshot["tiles"] } | null>(null);
+  const effectsTrigger = useRef<HTMLSpanElement>(null);
+  const effectsPanel = useRef<HTMLDivElement>(null);
+  const restoreEffectsFocus = useRef(false);
   const [showGrid, setShowGrid] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [savePending, setSavePending] = useState(false);
@@ -212,6 +217,21 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const canTransform = hasTiles && !readOnly && snapshot.conflict === null && canvasIssue === null;
   const canStartEdit = canTransform && !pendingEditsLocked && !savePending;
   const canPaint = canStartEdit && !applyPending;
+  const staleEffect = effectOrigin !== null && (effectOrigin.document !== doc || effectOrigin.revision !== snapshot.revision
+    || effectOrigin.tile !== selectedTile || !canTransform);
+  useLayoutEffect(() => {
+    if (effectOrigin !== null || !restoreEffectsFocus.current || applyPending) return;
+    // The command registry republishes the now-enabled launcher after this render.
+    const previousFocus = document.activeElement;
+    const frame = requestAnimationFrame(() => {
+      restoreEffectsFocus.current = false;
+      if (document.activeElement !== previousFocus && document.activeElement !== document.body) return;
+      const button = effectsTrigger.current?.querySelector("button");
+      if (button?.disabled === false) button.focus();
+      else canvas.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [applyPending, effectOrigin]);
   const scrollAmountValue = Number(scrollAmountInput);
   const scrollAmountValid = active !== undefined && scrollAmountInput !== ""
     && Number.isInteger(scrollAmountValue) && scrollAmountValue > 0 && scrollAmountValue <= active.width;
@@ -472,7 +492,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       applyCommandRef.current(next.command, next.finish);
     });
   };
-  const applyCommand = (command: TilesetArtCommand, finishPending?: () => void): void => {
+  const applyCommand = (command: TilesetArtCommand, finishPending?: () => void, onApplied?: () => void): void => {
     if (finishPending === undefined && (!canTransform || pendingEditsLockedRef.current || savePendingRef.current)) return;
     if (pendingCommandBaselineRef.current?.document !== doc) {
       pendingCommandBaselineRef.current = { document: doc, revision: doc.getSnapshot().revision };
@@ -548,6 +568,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       } catch (error) {
         setEditNotice(`The document accepted this edit, but the host could not be notified: ${error instanceof Error ? error.message : String(error)}`);
       }
+      onApplied?.();
     }).catch((error: unknown) => {
       setRefusal(error instanceof Error ? error.message : String(error));
     }).finally(() => {
@@ -704,6 +725,31 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     if (currentTile === undefined) return;
     applyCommand({ type: "transform-tileset-pixels", tile: selectedTile, operation: { type: "scroll", direction, amount: scrollAmountValue } });
   };
+  const openEffects = (): void => {
+    if (!canPaint || effectOrigin !== null) return;
+    cancelGesture();
+    setRefusal(null);
+    setEffectOrigin({ document: doc, revision: snapshot.revision, tile: selectedTile, tiles });
+  };
+  const closeEffects = (): void => {
+    restoreEffectsFocus.current = effectsPanel.current?.matches(":focus-within") === true;
+    setEffectOrigin(null);
+  };
+  const applyEffect = (changes: readonly Pixel[]): void => {
+    if (effectOrigin === null || staleEffect || !canPaint || applyPendingRef.current || pendingEditsLockedRef.current || savePendingRef.current) return;
+    if (effectOrigin.revision !== doc.getSnapshot().revision) {
+      setRefusal("The tileset changed. Open a fresh effect preview before applying it.");
+      return;
+    }
+    const ownedFocus = effectsPanel.current?.matches(":focus-within") === true;
+    applyCommand({ type: "paint-tileset-pixels", tile: effectOrigin.tile, changes }, undefined, () => {
+      if (!mountedRef.current || currentDocumentRef.current !== doc) return;
+      if (ownedFocus && (document.activeElement === document.body || effectsPanel.current?.matches(":focus-within") === true)) {
+        restoreEffectsFocus.current = true;
+      }
+      setEffectOrigin((current) => current === effectOrigin ? null : current);
+    });
+  };
   const commands = useEditorCommands(TILESET_ART_COMMANDS, {
     selected: tool,
     enabled: canPaint,
@@ -713,9 +759,17 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     clear,
     transform,
     scroll,
+    effectsOpen: effectOrigin !== null,
+    openEffects,
   });
   return (
     <CommandScope as="section" commands={commands} class="tkr-tileset-art" aria-label="Tileset artwork" onKeyDown={(event) => {
+      if (event.defaultPrevented) return;
+      if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey && effectOrigin !== null) {
+        event.preventDefault();
+        closeEffects();
+        return;
+      }
       if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey && shapeAnchor !== null) {
         event.preventDefault();
         setShapeAnchor(null);
@@ -857,7 +911,9 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           }} />
         </>}
         <CommandButton command="tilesetArt.clear" />
+        <span ref={effectsTrigger}><CommandButton command="tilesetArt.openEffects" aria-expanded={effectOrigin !== null} aria-controls={effectOrigin === null ? undefined : `${ids}-effects`} /></span>
       </div> : <p class="tkr-tileset-art-empty" role="status">This tileset contains no tiles.</p>}
+      <div class={effectOrigin === null ? undefined : "tkr-tileset-art-effect-layout"}>
       {active === undefined ? null : <div class="tkr-tileset-art-canvas-wrap">
         <canvas
           ref={canvas}
@@ -989,9 +1045,14 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         </div>
         <p id={`${ids}-instructions`} class="tkr-tileset-art-instructions">{active.width} × {active.height} pixels, enlarged for editing. Arrows move the cursor; Space or Enter activates the selected tool; shape tools use two clicks/presses. Escape cancels.</p>
       </div>}
+      {effectOrigin === null ? null : <div id={`${ids}-effects`} class="tkr-tileset-art-effect-panel" ref={effectsPanel}>
+        <TilesetArtEffectsPanel id={`${ids}-effect`} tiles={effectOrigin.tiles} tile={effectOrigin.tile}
+          stale={staleEffect} busy={!canPaint} onApply={applyEffect} onCancel={closeEffects} />
+      </div>}
+      </div>
       {canvasIssue === null ? null : <p class="tkr-tileset-art-error" role="alert">Pixel canvas unavailable: {canvasIssue}</p>}
       {editNotice === null ? null : <p class="tkr-tileset-art-error" role="alert">{editNotice}</p>}
-      {refusal === null ? null : <p class="tkr-tileset-art-error" role="alert">The paint command was refused or failed: {refusal}</p>}
+      {refusal === null ? null : <p class="tkr-tileset-art-error" role="alert">The tile edit was refused or failed: {refusal}</p>}
       <p class="tkr-tileset-art-state" role="status">{snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}</p>
       <button type="button" data-editor-save="true" disabled={saveDisabled} onClick={() => { void save(); }}>Save</button>
       {saveError === null ? null : <p class="tkr-tileset-art-error" role="alert">{saveError}</p>}
