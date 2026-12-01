@@ -410,7 +410,6 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0 }
   let markCount = 0;
   let pendingMark = null;
   let currentScenario = null;
-  let previousMeterAt = Date.now();
   const window = {
     __mobile: { tick: 1, board: "title", error: null },
     __tkrMobilePendingCuePlay: true,
@@ -423,10 +422,13 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0 }
   const analyserHistoryMs = 2_048 / 48_000 * 1_000;
   window.__tkrMobileCueMeter = () => {
     const now = Date.now();
-    window.__tkrMobileAudioContext.currentTime += (now - previousMeterAt) / 1_000;
-    previousMeterAt = now;
     if (currentScenario === null) return 0;
-    return now - window.__tkrMobileCaptureStartedAtEpochMs < (currentScenario.historyMs ?? analyserHistoryMs)
+    const sampler = window.__tkrMobileRenderedPcmSampler;
+    const baseline = sampler?.audioClockBaseline ?? window.__tkrMobileAudioContext.currentTime;
+    const elapsedMs = now - window.__tkrMobileCaptureStartedAtEpochMs;
+    const audioElapsedMs = Math.max(0, elapsedMs - (currentScenario.contextStallMs ?? 0));
+    window.__tkrMobileAudioContext.currentTime = baseline + audioElapsedMs / 1_000;
+    return audioElapsedMs < (sampler?.bufferDurationMs ?? analyserHistoryMs)
       ? currentScenario.preWindowPeak
       : currentScenario.pagePeak;
   };
@@ -540,11 +542,43 @@ test("rendered page PCM excludes analyser history before the native capture wind
   equal(result.positiveWindows[0].rendered.contextClock.valid, true);
   equal(rendered.analyserFftSize, 2_048);
   equal(rendered.analyserSampleRate, 48_000);
+  equal(rendered.audioClockBaselineAtEpochMs >= rendered.startedAtEpochMs, true);
+  equal(rendered.audioClockProgressMs >= rendered.bufferDurationMs, true);
   equal(result.selectedPositiveWindow.windowGeneration, result.capture.windowGeneration);
   equal(result.renderedCueWindowGeneration, result.capture.windowGeneration);
   equal(hasAlignedRenderedCapture(result), true);
   equal(result.mutedControlCapture.nonzeroSamples, 0);
   equal(result.outputGateCount, 1);
+});
+
+test("analyser history stays ineligible through a clock stall until full audio-time recovery", async () => {
+  const result = await runFakeAndroidAudioCapture({
+    positiveWindows: [{ nonzeroSamples: 12, pagePeak: 0.5, preWindowPeak: 0.9, contextStallMs: 120 }],
+  });
+  const rendered = result.positiveWindows[0].rendered;
+  const bufferSeconds = rendered.bufferDurationMs / 1_000;
+  const staleSamples = rendered.samples.filter((sample) => sample.atEpochMs >= rendered.startedAtEpochMs + rendered.bufferDurationMs
+    && sample.currentTime - rendered.audioClockBaseline < bufferSeconds);
+  equal(staleSamples.some((sample) => sample.peak === 0.9), true);
+  equal(rendered.peak, 0.5);
+  equal(rendered.samples.filter((sample) => sample.currentTime - rendered.audioClockBaseline >= bufferSeconds)
+    .every((sample) => sample.peak === 0.5), true);
+  equal(hasAlignedRenderedCapture(result), true);
+});
+
+test("a native-only positive attempt does not prevent retrying for a paired result", async () => {
+  const result = await runFakeAndroidAudioCapture({
+    positiveWindows: [
+      { nonzeroSamples: 12, pagePeak: 0, preWindowPeak: 0.9 },
+      { nonzeroSamples: 12, pagePeak: 0.5, preWindowPeak: 0.9 },
+    ],
+  });
+  equal(result.positiveWindows.length, 2);
+  equal(result.positiveWindows[0].capture.nonzeroSamples > 0, true);
+  equal(result.positiveWindows[0].rendered.peak, 0);
+  equal(result.selectedPositiveWindow.attempt, 2);
+  equal(result.renderedCuePeak, 0.5);
+  equal(hasAlignedRenderedCapture(result), true);
 });
 
 test("native and rendered PCM from different attempts cannot combine into a pass", async () => {
