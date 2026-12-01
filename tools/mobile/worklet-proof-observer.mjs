@@ -97,9 +97,10 @@ export function observeWorkletAudio() {
             gateDiagnostics.controlReceiveCount += 1;
             send({ kind: "tkr.proof.gate-phase-received", phaseId: event.data.phaseId, nodeIdentity,
               currentFrame: globalThis.currentFrame, sampleRate: globalThis.sampleRate,
-              controlReceiveCount: gateDiagnostics.controlReceiveCount, processCallCount: gateDiagnostics.processCallCount });
+              controlReceiveCount: 1, lifetimeControlReceiveCount: gateDiagnostics.controlReceiveCount,
+              processCallCount: gateDiagnostics.processCallCount });
             this.__tkrProofPhaseBarrier = { phaseId: event.data.phaseId, targetFrame: event.data.targetFrame,
-              drainFrames: event.data.drainFrames, gain: event.data.gain, renderedQuanta: 0,
+              drainFrames: event.data.drainFrames, gain: event.data.gain, renderedQuanta: 0, acknowledgementSendCount: 0,
               firstRenderedFrame: null, lastRenderedFrame: null };
             return;
           }
@@ -195,11 +196,13 @@ export function observeWorkletAudio() {
           }
           if (endFrame >= barrier.targetFrame + barrier.drainFrames) {
             this.__tkrProofPhaseBarrier = null;
+            barrier.acknowledgementSendCount += 1;
             gateDiagnostics.acknowledgementSendCount += 1;
             this.port.postMessage({ kind: "tkr.proof.gate-phase-ack-sent", phaseId: barrier.phaseId, nodeIdentity: this.__tkrProofNodeIdentity,
               observedFrame: endFrame, renderedQuanta: barrier.renderedQuanta,
               barrierRenderCount: gateDiagnostics.barrierRenderCount,
-              acknowledgementSendCount: gateDiagnostics.acknowledgementSendCount });
+              acknowledgementSendCount: barrier.acknowledgementSendCount,
+              lifetimeAcknowledgementSendCount: gateDiagnostics.acknowledgementSendCount });
             this.port.postMessage({ kind: "tkr.proof.gate-phase-ack", phaseId: barrier.phaseId, gain: barrier.gain, nodeIdentity: this.__tkrProofNodeIdentity,
               targetFrame: barrier.targetFrame, drainFrames: barrier.drainFrames, observedFrame: endFrame, sampleRate });
           }

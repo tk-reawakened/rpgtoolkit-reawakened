@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCausalCueCapture, classifyRawWasmResponse, installMobileWasmProvenance, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, summarizeWorkletPhase, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
+import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCausalCueCapture, classifyRawWasmResponse, installMobileWasmProvenance, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, setSelectedOutputGate, summarizeWorkletPhase, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
 import { mobileWorkletProofPrefix, observeWorkletAudio } from "../worklet-proof-observer.mjs";
 
 const BANK = "a".repeat(64);
@@ -440,11 +440,47 @@ test("worklet observer reports each node's shared identity on that node's port",
   equal(readyEvents[1].voice, 2);
 });
 
-test("worklet gate diagnostics trace selected-port control, render barrier, and acknowledgement", () => {
+test("page gate receiver accepts three phase-local acknowledgements on one observer processor", async () => {
   const registrations = new Map();
+  const listeners = new Set();
+  const workletMessages = [];
+  const sampleRate = 48_000;
+  const nodeIdentity = "context-a:node-1";
+  let sequence = 10;
+  let processor;
+  const context = { state: "running", currentTime: 256 / sampleRate, sampleRate };
+  const window = {
+    __tkrMobileAudioNodes: new Map(),
+    __tkrMobileOutputGates: [],
+    __tkrMobileOutputTaps: new Map(),
+    __tkrMobileAudioContexts: new Map([["context-a", context]]),
+    __tkrMobileOutputRecords: [{ seq: sequence, nodeIdentity, kind: "tkr.proof.play-ack", direction: "in" }],
+  };
+  const record = (direction, message) => {
+    window.__tkrMobileOutputRecords.push({ ...message, seq: ++sequence, nodeIdentity, direction });
+  };
+  const pagePort = {
+    addEventListener(type, listener) {
+      if (type === "message") listeners.add(listener);
+    },
+    removeEventListener(type, listener) {
+      if (type === "message") listeners.delete(listener);
+    },
+    start() {},
+    postMessage(message) {
+      record("out", message);
+      processor.port.onmessage({ data: message });
+      for (let call = 0; call < 100; call += 1) {
+        processor.process([], [[new Float32Array(128)]], {});
+        sandbox.currentFrame += 128;
+        context.currentTime = sandbox.currentFrame / sampleRate;
+        if (workletMessages.some((entry) => entry.kind === "tkr.proof.gate-phase-ack" && entry.phaseId === message.phaseId)) break;
+      }
+    },
+  };
   const sandbox = {
     currentFrame: 256,
-    sampleRate: 48_000,
+    sampleRate,
     registerProcessor(name, Processor) {
       registrations.set(name, Processor);
     },
@@ -453,32 +489,55 @@ test("worklet gate diagnostics trace selected-port control, render barrier, and 
   class NativeProcessor {
     constructor() {
       this.sink = { currentBank: null, currentBankBytes: null };
-      this.port = { sent: [], onmessage() {}, postMessage(message) { this.sent.push(message); } };
+      this.port = {
+        onmessage() {},
+        postMessage(message) {
+          workletMessages.push(message);
+          record("in", message);
+          for (const listener of listeners) listener({ data: message });
+        },
+      };
     }
     process() {
       return true;
     }
   }
   sandbox.registerProcessor("tkr-pcm-processor", NativeProcessor);
-  const processor = new (registrations.get("tkr-pcm-processor"))();
-  processor.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-a:node-1" } });
-  processor.port.onmessage({ data: { kind: "tkr.proof.gate-phase", phaseId: "open-before", gain: 1,
-    targetFrame: 256, drainFrames: 128 } });
-  const control = processor.port.sent.find((message) => message.kind === "tkr.proof.gate-phase-received");
-  deepEqual({ nodeIdentity: control.nodeIdentity, phaseId: control.phaseId, currentFrame: control.currentFrame,
-    controlReceiveCount: control.controlReceiveCount, processCallCount: control.processCallCount },
-  { nodeIdentity: "context-a:node-1", phaseId: "open-before", currentFrame: 256, controlReceiveCount: 1, processCallCount: 0 });
-  sandbox.currentFrame = 256;
-  processor.process([], [[new Float32Array(128)]], {});
-  const progress = processor.port.sent.find((message) => message.kind === "tkr.proof.gate-phase-progress");
-  const acknowledgementSent = processor.port.sent.find((message) => message.kind === "tkr.proof.gate-phase-ack-sent");
-  const acknowledgement = processor.port.sent.find((message) => message.kind === "tkr.proof.gate-phase-ack");
-  deepEqual({ nodeIdentity: progress.nodeIdentity, firstRenderedFrame: progress.firstRenderedFrame,
-    lastRenderedFrame: progress.lastRenderedFrame, processCallCount: progress.processCallCount },
-  { nodeIdentity: "context-a:node-1", firstRenderedFrame: 256, lastRenderedFrame: 384, processCallCount: 1 });
-  equal(acknowledgementSent.acknowledgementSendCount, 1);
-  equal(acknowledgement.nodeIdentity, "context-a:node-1");
-  equal(acknowledgement.observedFrame, 384);
+  processor = new (registrations.get("tkr-pcm-processor"))();
+  processor.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity } });
+  const acknowledgement = { nodeIdentity, processorId: 1, contextId: "context-a", seq: 10 };
+  const gainCalls = [];
+  const gain = {
+    cancelScheduledValues(time) {
+      gainCalls.push(["cancel", time]);
+    },
+    setValueAtTime(value, time) {
+      gainCalls.push(["set", value, time]);
+    },
+  };
+  const entry = { processorId: 1, contextId: "context-a", context, node: { port: pagePort } };
+  window.__tkrMobileAudioNodes.set(nodeIdentity, entry);
+  window.__tkrMobileOutputGates.push({ nodeIdentity, processorId: 1, context, gain });
+  window.__tkrMobileOutputTaps.set(nodeIdentity, { connectedToDestination: true, connectionGeneration: 1 });
+  const page = {
+    evaluate(callback, args) {
+      return runInNewContext(`(${callback.toString()})(args)`, { args, window, setTimeout, clearTimeout, Promise });
+    },
+  };
+  const phases = [["open-before", 1], ["muted", 0], ["open-after", 1]];
+  const results = [];
+  for (const [phaseId, phaseGain] of phases) {
+    results.push(await setSelectedOutputGate(page, acknowledgement, phaseId, phaseGain, 12_000));
+  }
+  deepEqual(results.map(({ phaseId, gain: phaseGain }) => [phaseId, phaseGain]), phases);
+  deepEqual(results.map(({ gateDiagnostics }) => gateDiagnostics.controlReceiveCount), [1, 1, 1]);
+  deepEqual(results.map(({ gateDiagnostics }) => gateDiagnostics.workletControlReceiveCount), [1, 1, 1]);
+  deepEqual(results.map(({ gateDiagnostics }) => gateDiagnostics.workletLifetimeControlReceiveCount), [1, 2, 3]);
+  deepEqual(results.map(({ gateDiagnostics }) => gateDiagnostics.acknowledgementSendCount), [1, 1, 1]);
+  deepEqual(results.map(({ gateDiagnostics }) => gateDiagnostics.workletAcknowledgementSendCount), [1, 1, 1]);
+  deepEqual(results.map(({ gateDiagnostics }) => gateDiagnostics.workletLifetimeAcknowledgementSendCount), [1, 2, 3]);
+  equal(workletMessages.filter((message) => message.kind === "tkr.proof.gate-phase-ack").length, 3);
+  equal(gainCalls.filter(([kind]) => kind === "set").length, 3);
 });
 test("requires the pinned worklet decoder and refuses unidentifiable or foreign Wasm", () => {
   const approved = readFileSync(new URL("../../../packages/runner-web/test/approved-decoder-wasm.sha256", import.meta.url), "utf8").trim();

@@ -1104,7 +1104,7 @@ async function markWorkletCaptureGeneration(page, acknowledgement, generation, a
   }), { acknowledgement, generation, active });
 }
 
-async function setSelectedOutputGate(page, acknowledgement, phaseId, gain, drainFrames = 12_000) {
+export async function setSelectedOutputGate(page, acknowledgement, phaseId, gain, drainFrames = 12_000) {
   return page.evaluate(({ acknowledgement, phaseId, gain, drainFrames }) => new Promise((resolve, reject) => {
     const entry = window.__tkrMobileAudioNodes?.get(acknowledgement.nodeIdentity);
     const gateEntry = window.__tkrMobileOutputGates?.find((candidate) => candidate.nodeIdentity === acknowledgement.nodeIdentity);
@@ -1160,6 +1160,7 @@ async function setSelectedOutputGate(page, acknowledgement, phaseId, gain, drain
         diagnostics.workletCurrentFrame = data.currentFrame ?? null;
         diagnostics.workletProcessCallCountAtControl = data.processCallCount ?? null;
         diagnostics.workletControlReceiveCount = data.controlReceiveCount ?? null;
+        diagnostics.workletLifetimeControlReceiveCount = data.lifetimeControlReceiveCount ?? null;
         diagnostics.workletSampleRate = data.sampleRate ?? null;
         return;
       }
@@ -1176,6 +1177,7 @@ async function setSelectedOutputGate(page, acknowledgement, phaseId, gain, drain
         diagnostics.acknowledgementSentFrame = data.observedFrame ?? null;
         diagnostics.renderedQuantaAtSend = data.renderedQuanta ?? null;
         diagnostics.workletAcknowledgementSendCount = data.acknowledgementSendCount ?? null;
+        diagnostics.workletLifetimeAcknowledgementSendCount = data.lifetimeAcknowledgementSendCount ?? null;
         return;
       }
       if (data.kind === "tkr.proof.gate-phase-error") {
