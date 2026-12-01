@@ -896,14 +896,21 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
     let latestBank = null;
     let accepted = null;
     const voices = new Map();
-    const preparedVoices = new Set();
+    const voiceLoadProvenance = new Map();
     const pendingPlays = new Map();
     for (const record of ordered) {
       if (record.direction === "out" && record.kind === "prepared") {
         if (record.asset === expectedMidiAsset) {
           throw new Error(`fixture MIDI was host-prepared instead of decoded by the selected worklet: ${JSON.stringify(record)}`);
         }
-        if (Number.isInteger(record.voice)) preparedVoices.add(record.voice);
+        if (Number.isInteger(record.voice)) {
+          const current = voices.get(record.voice);
+          voiceLoadProvenance.set(record.voice, {
+            kind: "prepared",
+            replacedFixture: current?.load.asset === expectedMidiAsset && current.load.midiSha256 === expectedMidiSha256,
+          });
+          voices.delete(record.voice);
+        }
         continue;
       }
       if (record.direction === "out" && record.kind === "setBank") {
@@ -915,6 +922,7 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
           && latestBank.bankSha === expectedBankSha256 && latestBank.bankBytesSha256 === expectedBankSha256 ? record : null;
       } else if (record.direction === "out" && record.kind === "load") {
         voices.set(record.voice, { load: record, ready: null, accepted: null });
+        voiceLoadProvenance.set(record.voice, { kind: "worklet" });
       } else if (record.direction === "in" && record.kind === "ready") {
         const voice = voices.get(record.voice);
         if (voice !== undefined) {
@@ -923,7 +931,7 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
         }
       } else if (record.direction === "out" && record.kind === "play") {
         const voice = voices.get(record.voice);
-        if (preparedVoices.has(record.voice)) {
+        if (voiceLoadProvenance.get(record.voice)?.replacedFixture === true) {
           throw new Error(`fixture MIDI voice ${record.voice} was host-prepared instead of decoded by the selected worklet`);
         }
         if (!voice?.ready || accepted === null || voice.accepted !== accepted || accepted.requestOrder !== record.activeBankOrder
@@ -957,6 +965,7 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
         pendingPlays.delete(record.requestOrder);
       } else if (record.kind === "stop" || record.kind === "ended" || record.kind === "error") {
         voices.delete(record.voice);
+        voiceLoadProvenance.delete(record.voice);
         for (const [order, cue] of pendingPlays) if (cue.voice === record.voice) pendingPlays.delete(order);
       }
     }

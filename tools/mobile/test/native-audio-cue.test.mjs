@@ -56,6 +56,22 @@ test("rejects a different prepared asset replacing the fixture voice before held
   throws(() => selectExactCue(events, expected), /voice 1 was host-prepared/);
 });
 
+test("accepts an unrelated prepared voice that plays and ends before the fixture cue", () => {
+  const events = records().map((event) => {
+    if (event.seq < 3) return event;
+    return {
+      ...event,
+      seq: event.seq + 3,
+      voice: event.voice === 1 ? 2 : event.voice,
+      requestOrder: event.kind === "play.acknowledged" ? 8 : event.requestOrder,
+    };
+  });
+  events.push({ ...events[0], seq: 3, direction: "out", kind: "prepared", voice: 2, asset: "media/other.mid" });
+  events.push({ ...events[0], seq: 4, direction: "out", kind: "play", voice: 2 });
+  events.push({ ...events[0], seq: 5, direction: "in", kind: "ended", voice: 2 });
+  equal(selectExactCue(events, expected).voice, 2);
+});
+
 test("rejects a cue sent while a different bank is active", () => {
   throws(() => selectExactCue(records({ bankSha: "c".repeat(64) }), expected), /did not send the exact fixture MIDI cue/);
 });
