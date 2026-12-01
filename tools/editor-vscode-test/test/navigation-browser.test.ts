@@ -112,6 +112,14 @@ const row = (element: HTMLElement, name: string): HTMLElement => {
   if (found === undefined) throw new Error(`no row ${name}`);
   return found;
 };
+/** Open an element's right-click menu and run one of its items (story 11.30). */
+const contextMenuItem = async (element: HTMLElement, target: Element, item: string): Promise<void> => {
+  await act(() => { target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+  await settle(act);
+  const found = [...element.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((node) => node.querySelector("span")?.textContent === item);
+  if (found === undefined) throw new Error(`no menu item ${item}`);
+  await click(found);
+};
 const button = (element: HTMLElement, label: string): HTMLButtonElement => {
   const found = [...element.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.textContent?.trim() === label || node.getAttribute("aria-label") === label);
   if (found === undefined) throw new Error(`no button ${label}`);
@@ -254,7 +262,7 @@ test("the browser says what it cannot do: no rename, no handing a file to the OS
   await key(row(element, "readme.txt"), "Enter");
   match(element.querySelector(".tkr-files-message")?.textContent ?? "", /this host cannot open it in another application/);
   await click(row(element, "readme.txt"));
-  await click(button(element, "Rename…"));
+  await contextMenuItem(element, row(element, "readme.txt"), "Rename Selected File…");
   const field = element.querySelector<HTMLInputElement>('.tkr-files-rename-row input')!;
   await act(() => { field.value = "notes.txt"; field.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(element, "Rename"));
@@ -265,7 +273,8 @@ test("the browser says what it cannot do: no rename, no handing a file to the OS
 test("the layout is kept as identifiers and restored by a new workbench on the same project, panels resize from the keyboard", async () => {
   const { web, element } = project();
   const first = await benchFor(web, element);
-  await click(button(element, "Game"));
+  // The navigator shows Game by default; switching to Files is part of the saved layout (story 11.30).
+  await click(button(element, "Files"));
   const separator = element.querySelector<HTMLElement>('[role="separator"][aria-label="Resize Files"]');
   await key(separator, "ArrowRight", { shiftKey: true });
   equal(element.querySelector('[role="separator"][aria-label="Resize Files"]')?.getAttribute("aria-valuenow"), "304");
@@ -281,8 +290,9 @@ test("the layout is kept as identifiers and restored by a new workbench on the s
   document.body.append(again);
   const second = await benchFor(web, again);
   await until(() => again.querySelector('[role="separator"][aria-label="Resize Files"]')?.getAttribute("aria-valuenow") === "304", "the saved size comes back");
-  await until(() => again.querySelector("#tkr-panel-game") !== null, `so does the Game panel; stored layout: ${stored.ok ? String(stored.value) : "none"}; panels now: ${JSON.stringify(second.layout.getPanels().map((panel) => [panel.id, panel.visible, panel.size]))}`);
-  notEqual(second.layout.getPanels().find((panel) => panel.id === "game")?.visible, false);
+  await until(() => again.querySelector<HTMLElement>("#tkr-panel-files")?.hidden === false, `so does the Files choice; stored layout: ${stored.ok ? String(stored.value) : "none"}; panels now: ${JSON.stringify(second.layout.getPanels().map((panel) => [panel.id, panel.visible, panel.size]))}`);
+  notEqual(second.layout.getPanels().find((panel) => panel.id === "files")?.visible, false);
+  equal(second.layout.getPanels().find((panel) => panel.id === "game")?.visible, false, "Game and Files share one place, so Game is put away");
   second.dispose();
 });
 
