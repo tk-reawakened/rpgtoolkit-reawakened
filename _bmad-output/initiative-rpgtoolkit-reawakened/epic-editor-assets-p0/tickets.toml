@@ -208,3 +208,16 @@ risk = "medium"
 severity = "P2"
 refine = true
 references = ["Evidence: https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3192"]
+
+[[entry]]
+id = 19
+tracker_id = "#3764"
+type = "story"
+title = "Prove a legacy item graphics edit preserves non-default behavior bytes"
+description = "Close the Epic 12 evidence gap using an independently encoded legacy item with non-default behavior and opaque residue."
+verify = "A graphics-only edit through the shared sprite document saves and reopens, changing only the chosen walk animation reference in the stored bytes."
+covers = ["CAP-15"]
+after = [4]
+hitl = false
+risk = "low"
+references = ["docs/spec/formats/item.md#layout", "docs/spec/formats/README.md#bytes-after-the-last-documented-field"]

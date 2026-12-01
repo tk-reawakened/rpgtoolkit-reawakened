@@ -106,6 +106,53 @@ test("items use the same lifecycle for their eight directions, custom stances an
   deepEqual(reopened.document.serialize(), host.bytesOf(path));
 });
 
+test("saving an item walk animation preserves independently encoded behavior and residue bytes", async () => {
+  // Minor 7, docs/spec/formats/item.md#layout. Do not use the item writer for the fixture or oracle.
+  const text = (...values: string[]) => Buffer.from(`${values.join("\0")}\0`, "ascii");
+  const bytes = (...values: number[]) => Buffer.from(values);
+  const ints = (...values: number[]) => {
+    const buffer = Buffer.alloc(values.length * 4);
+    values.forEach((value, index) => buffer.writeInt32LE(value, index * 4));
+    return buffer;
+  };
+  const polygon = (coordinates: readonly number[]) => Buffer.concat([bytes(coordinates.length / 2 - 1, 0), ints(...coordinates)]);
+  const timing = Buffer.alloc(16);
+  timing.writeDoubleLE(0.25, 0);
+  timing.writeDoubleLE(1.5, 8);
+  const allowedCharacters = Array<string>(51).fill("");
+  allowedCharacters[1] = "Mira";
+  allowedCharacters[50] = "Rowan";
+
+  const beforeSouthWalk = Buffer.concat([
+    text("RPGTLKIT ITEM"), bytes(2, 0, 7, 0),
+    text("Lantern", "Lights the trail"), bytes(1, 1, 1, 1, 1), text(...allowedCharacters),
+    ints(64000, 32000), bytes(1), bytes(0, 0, 0, 1, 0, 0, 0, 1), text("Belt"),
+    ints(22, -4, 9, 3), text("equip.prg", "remove.prg"),
+    ints(14, -2), text("menu-use.prg"), ints(-16, 7), text("fight-use.prg"),
+    text("flare.anm", "glow.prg", "collect.prg"), bytes(1),
+  ]);
+  const afterSouthWalk = Buffer.concat([
+    text("north.anm", "", "", "", "", "", "", "old-rest.anm", "reserved"),
+    text("idle.anm", "", "", "", "", "", "", ""), timing,
+    ints(0), text("raise.anm", "Raise"), bytes(1, 0),
+    polygon([-5, -7, 5, -7, 0, 0]), polygon([-8, -9, 8, -9, 0, 3]),
+    bytes(0xde, 0xad, 0xbe, 0xef),
+  ]);
+  const path = "Item/lantern.itm";
+  const original = Buffer.concat([beforeSouthWalk, text("south.anm"), afterSouthWalk]);
+  const { host, identity, doc } = await open("item", path, original);
+  const replacement = "lantern-south-new.anm";
+  apply(doc, { type: "set-sprite-animation", group: "walk", index: 0, file: replacement });
+  ok((await doc.save()).ok);
+
+  const saved = host.bytesOf(path);
+  ok(saved !== undefined);
+  deepEqual(Buffer.from(saved), Buffer.concat([beforeSouthWalk, text(replacement), afterSouthWalk]));
+  const reopened = await openSpriteDocument("item", host.fs, identity);
+  ok(reopened.ok);
+  equal(reopened.document.getSnapshot().movementAnimations[0], replacement);
+});
+
 test("older actor formats stay at their original minor and refuse fields not stored by that minor", async () => {
   for (const entry of [
     { kind: "character" as const, path: "Chrs/old.tem", bytes: exampleCharacter(7), baseCommand: { type: "set-sprite-bases" as const, bases: [COLLISION, ACTIVATION] } },
