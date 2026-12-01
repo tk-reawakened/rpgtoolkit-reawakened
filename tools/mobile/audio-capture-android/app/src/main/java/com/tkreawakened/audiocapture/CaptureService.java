@@ -95,11 +95,11 @@ public final class CaptureService extends Service {
             if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 throw new SecurityException("capture app lacks RECORD_AUDIO permission");
             }
-            writeReport("starting", targetPackage, targetUid, 0, 0, 0, 0, 0, 0, null);
+            writeReport("starting", targetPackage, targetUid, 0, 0, 0, 0, 0, 0, 0, 0, null);
             captureThread = new Thread(() -> capture(targetPackage, targetUid), "tkr-playback-capture");
             captureThread.start();
         } catch (Exception error) {
-            writeReport("failed", "com.tkreawakened.player", -1, 0, 0, 0, 0, 0, 0, error.toString());
+            writeReport("failed", "com.tkreawakened.player", -1, 0, 0, 0, 0, 0, 0, 0, 0, error.toString());
             Log.e(TAG, "could not start native playback capture", error);
             stopSelf(startId);
         }
