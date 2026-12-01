@@ -759,7 +759,7 @@ export async function installMobileWasmProvenance(page, {
         workletRuntimeUses,
         workletOutputQuanta: observed.workletAudioQuanta.filter((quantum) => quantum.nodeIdentity === selectedNodeIdentity),
         workletOutputQuantumOverwrites: observed.workletAudioQuantumOverwrites,
-        workletOutputCaptureWindows: observed.workletAudioCaptureWindows,
+        workletOutputCaptureWindows: workletAudioCaptureWindows,
         audioEvents: { plays, controls },
         cuePlayback: cue,
       };
