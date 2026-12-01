@@ -119,7 +119,8 @@ export function prepareHostDecodedAudio(decoded: DecodedAudio, playback: AudioPl
     const decoderDelayFrames = info.format === "audio.mp3" ? 529 : 0;
     const decoderDelay = Math.ceil(decoderDelayFrames * outputRateHz / sourceRate);
     const minimumFrames = Math.max(0, expectedFrames - toleranceFrames - decoderDelay);
-    const maximumFrames = expectedFrames + toleranceFrames + trimFrames;
+    const retainedInfoFrames = Math.ceil(playback.retainedInfoFrameSamples * outputRateHz / sourceRate);
+    const maximumFrames = expectedFrames + toleranceFrames + trimFrames + retainedInfoFrames;
     if (!Number.isSafeInteger(decoded.length) || decoded.length < minimumFrames || decoded.length > maximumFrames) {
       throw new HostAudioDecodeError(
         "format.unsupported",

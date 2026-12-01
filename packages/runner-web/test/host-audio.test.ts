@@ -43,7 +43,7 @@ function highDepthWav(): Uint8Array {
 }
 
 function playback(info: AudioInfo, encodedFrames: number, leadingDelayFrames = 0, trailingPaddingFrames = 0) {
-  return { info, encodedFrames, leadingDelayFrames, trailingPaddingFrames };
+  return { info, encodedFrames, leadingDelayFrames, trailingPaddingFrames, retainedInfoFrameSamples: 0 };
 }
 function overdeclaredFlacSampleCount(): Uint8Array {
   const bytes = new Uint8Array(readFileSync(join(packagedAudioFiles, "host-flac.flac")));
@@ -216,11 +216,16 @@ test("host decoding rejects a FLAC header duration that greatly exceeds the deco
   );
 });
 
-/** MPEG-1 Layer III at 32 kHz/128 kbit/s: 10 audio frames plus a Xing frame that declares only a byte count. */
-function mp3WithLameDelay(frames: number, delay: number): Uint8Array {
+/** MPEG-1 Layer III at 32 kHz/128 kbit/s. */
+function mp3Frames(frames: number): Uint8Array {
   const frameBytes = 576;
-  const bytes = new Uint8Array((frames + 1) * frameBytes);
-  for (let index = 0; index <= frames; index += 1) bytes.set([0xff, 0xfb, 0x98, 0x00], index * frameBytes);
+  const bytes = new Uint8Array(frames * frameBytes);
+  for (let index = 0; index < frames; index += 1) bytes.set([0xff, 0xfb, 0x98, 0x00], index * frameBytes);
+  return bytes;
+}
+
+function mp3WithLameDelay(frames: number, delay: number): Uint8Array {
+  const bytes = mp3Frames(frames + 1);
   const xing = 36;
   bytes.set([0x58, 0x69, 0x6e, 0x67], xing); // "Xing"
   bytes[xing + 7] = 2; // byte count present, no frame count
@@ -239,6 +244,7 @@ test("host decode accepts the MP3 decoder delay without weakening the shortfall 
   const playbackInfo = decodeAudioPlaybackInfo(bytes);
   if (playbackInfo === null || !playbackInfo.ok) throw new Error("MP3 fixture should decode its playback metadata");
   equal(playbackInfo.value.info.lengthTicks, 21);
+  equal(playbackInfo.value.retainedInfoFrameSamples, 0);
   const channels = playbackInfo.value.info.channels;
   if (channels === null) throw new Error("MP3 fixture should declare channels");
   const channelData = (frames: number): AudioBuffer => decoded(
@@ -257,5 +263,43 @@ test("host decode accepts the MP3 decoder delay without weakening the shortfall 
   throws(
     () => prepareHostDecodedAudio(channelData(18_465), playbackInfo.value, 48_000),
     (error: unknown) => error instanceof HostAudioDecodeError && /header duration and codec trim allow/.test(error.message),
+  );
+});
+
+test("host decode accepts a retained MP3 Info frame without allowing oversized output", () => {
+  const bytes = mp3Frames(11);
+  bytes.set([0x49, 0x6e, 0x66, 0x6f], 36); // "Info" with no optional counts
+  const playbackInfo = decodeAudioPlaybackInfo(bytes);
+  if (playbackInfo === null || !playbackInfo.ok) throw new Error("MP3 fixture should decode its playback metadata");
+  const { value } = playbackInfo;
+  equal(value.info.lengthTicks, 22);
+  equal(value.encodedFrames, 10 * 1_152);
+  equal(value.retainedInfoFrameSamples, 1_152);
+
+  const outputRate = 48_000;
+  const channelData = (frames: number): AudioBuffer => decoded([new Float32Array(frames), new Float32Array(frames)], outputRate);
+  // A host may return all eleven MPEG frames, including the Info frame.
+  const prepared = prepareHostDecodedAudio(channelData(19_008), value, outputRate);
+  equal(prepared.lengthTicks, 22);
+  equal(prepared.prepared.samples.length, 17_600 * 2);
+  // 22 ticks + one tick of rounding + one retained MPEG frame = 20,128 frames.
+  equal(prepareHostDecodedAudio(channelData(20_128), value, outputRate).lengthTicks, 22);
+  throws(
+    () => prepareHostDecodedAudio(channelData(20_129), value, outputRate),
+    (error: unknown) => error instanceof HostAudioDecodeError && error.code === "format.unsupported",
+  );
+
+  bytes[43] = 2; // An explicitly zero byte count also provides no usable count.
+  const zeroByteCount = decodeAudioPlaybackInfo(bytes);
+  if (zeroByteCount === null || !zeroByteCount.ok) throw new Error("zero byte count should decode its playback metadata");
+  equal(zeroByteCount.value.retainedInfoFrameSamples, 1_152);
+
+  const ordinary = decodeAudioPlaybackInfo(mp3Frames(10));
+  if (ordinary === null || !ordinary.ok) throw new Error("ordinary MP3 should decode its playback metadata");
+  equal(ordinary.value.info.lengthTicks, value.info.lengthTicks);
+  equal(ordinary.value.retainedInfoFrameSamples, 0);
+  throws(
+    () => prepareHostDecodedAudio(channelData(19_008), ordinary.value, outputRate),
+    (error: unknown) => error instanceof HostAudioDecodeError && error.code === "format.unsupported",
   );
 });

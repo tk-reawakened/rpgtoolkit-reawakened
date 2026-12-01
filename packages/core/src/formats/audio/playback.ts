@@ -13,6 +13,8 @@ export type AudioPlaybackInfo = {
   readonly encodedFrames: number;
   readonly leadingDelayFrames: number;
   readonly trailingPaddingFrames: number;
+  /** Source samples from an excluded MP3 information frame the host decoder may retain. */
+  readonly retainedInfoFrameSamples: number;
 };
 
 function noLeadingDelay(result: Result<AudioInfo>): Result<AudioPlaybackInfo> {
@@ -23,7 +25,7 @@ function noLeadingDelay(result: Result<AudioInfo>): Result<AudioPlaybackInfo> {
     : Math.round(result.value.lengthTicks * sampleRateHz / 60);
   return {
     ok: true,
-    value: { info: result.value, encodedFrames, leadingDelayFrames: 0, trailingPaddingFrames: 0 },
+    value: { info: result.value, encodedFrames, leadingDelayFrames: 0, trailingPaddingFrames: 0, retainedInfoFrameSamples: 0 },
     warnings: result.warnings,
   };
 }
