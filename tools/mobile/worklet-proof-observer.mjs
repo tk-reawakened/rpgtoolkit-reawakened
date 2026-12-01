@@ -3,6 +3,11 @@ import { installWasmProvenance } from "@tk-reawakened/runner-web/testing";
 // Serialized before the production bundle in the proof-only APK. Do not capture outer bindings.
 export function observeWorkletAudio() {
   const events = [];
+  const audioQuanta = [];
+  const audioQuantumCapacity = 4096;
+  let nextAudioQuantum = 0;
+  let audioQuantumOverwrites = 0;
+  let audioQuantumSequence = 0;
   let processorCount = 0;
   let overflow = false;
   const nativeRegister = globalThis.registerProcessor;
@@ -18,8 +23,11 @@ export function observeWorkletAudio() {
         const send = this.port.postMessage.bind(this.port);
         if (name === "tkr-wasm-source-probe") {
           this.port.onmessage = (event) => {
-            if (event.data === "audio-events") send({ kind: "audio-events", events, overflow });
-            else receive.call(this.port, event);
+            if (event.data === "audio-events") {
+              const orderedQuanta = audioQuanta.length < audioQuantumCapacity ? audioQuanta.slice()
+                : [...audioQuanta.slice(nextAudioQuantum), ...audioQuanta.slice(0, nextAudioQuantum)];
+              send({ kind: "audio-events", events, overflow, audioQuanta: orderedQuanta, audioQuantumOverwrites });
+            } else receive.call(this.port, event);
           };
           return;
         }
@@ -42,6 +50,7 @@ export function observeWorkletAudio() {
         this.port.onmessage = (event) => {
           if (event.data?.kind === "tkr.proof.node-identity" && typeof event.data.nodeIdentity === "string") {
             nodeIdentity = event.data.nodeIdentity;
+            this.__tkrProofNodeIdentity = nodeIdentity;
             send({ kind: "tkr.proof.node-identity-ack", nodeIdentity });
             return;
           }
@@ -85,6 +94,28 @@ export function observeWorkletAudio() {
           }
           return send(message, ...transfer);
         };
+      }
+      process(inputs, outputs, parameters) {
+        const result = super.process(inputs, outputs, parameters);
+        if (name !== "tkr-pcm-processor" || typeof this.__tkrProofNodeIdentity !== "string") return result;
+        const channels = outputs?.[0] ?? [];
+        let peak = 0;
+        let frames = 0;
+        for (const channel of channels) {
+          frames = Math.max(frames, channel.length);
+          for (const sample of channel) {
+            const magnitude = sample < 0 ? -sample : sample;
+            if (magnitude > peak) peak = magnitude;
+          }
+        }
+        const quantum = { seq: ++audioQuantumSequence, atEpochMs: Date.now(), nodeIdentity: this.__tkrProofNodeIdentity, peak, frames, channels: channels.length };
+        if (audioQuanta.length < audioQuantumCapacity) audioQuanta.push(quantum);
+        else {
+          audioQuanta[nextAudioQuantum] = quantum;
+          nextAudioQuantum = (nextAudioQuantum + 1) % audioQuantumCapacity;
+          audioQuantumOverwrites += 1;
+        }
+        return result;
       }
     });
   };

@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, classifyRawWasmResponse, hasAlignedRenderedCapture, installMobileWasmProvenance, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, runAndroidAudioCapture, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
+import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, classifyRawWasmResponse, hasAlignedRenderedCapture, installMobileWasmProvenance, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, runAndroidAudioCapture, selectExactCue, selectShippedWorkletLoads, summarizeWorkletQuantumOutput, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
 import { mobileWorkletProofPrefix, observeWorkletAudio } from "../worklet-proof-observer.mjs";
 
 const BANK = "a".repeat(64);
@@ -101,17 +101,39 @@ test("selects a cue by shared node identity when worklet-local processor IDs res
   equal(selected.nodeIdentity, selectedIdentity);
 });
 
-test("matches the shipped worklet recorded as a root-relative URL", () => {
-  deepEqual(selectShippedWorkletLoads([
-    { url: "/apps/mobile/audio-worklet.js", error: null },
-    { url: "https://localhost/apps/mobile/audio-worklet.js", error: null },
-    { url: "/apps/browser/audio-worklet.js", error: null },
-    { url: "blob:https://localhost/abc", error: "AbortError" },
-    { url: "::not a url::", error: null },
-  ]), [
-    { url: "/apps/mobile/audio-worklet.js", error: null },
-    { url: "https://localhost/apps/mobile/audio-worklet.js", error: null },
-  ]);
+test("selects only worklet module loads from the acknowledged node's AudioContext", () => {
+  const loads = [
+    { contextId: 1, url: "/apps/mobile/audio-worklet.js", error: null },
+    { contextId: 2, url: "/apps/mobile/audio-worklet.js", error: null },
+    { contextId: 3, url: "https://localhost/apps/mobile/audio-worklet.js", error: null },
+    { contextId: 2, url: "/apps/browser/audio-worklet.js", error: null },
+  ];
+  deepEqual(selectShippedWorkletLoads(loads, 2), [loads[1]]);
+  deepEqual(selectShippedWorkletLoads(loads, 4), []);
+});
+
+test("correlates bounded worklet output quanta to the exact native capture window and node", () => {
+  const capture = { windowGeneration: 7, startedAtEpochMs: 1_000, durationMs: 1_000 };
+  const samples = [
+    { atEpochMs: 999, nodeIdentity: "ctx-a:node-1", peak: 0.5, frames: 128 },
+    { atEpochMs: 1_000, nodeIdentity: "ctx-b:node-1", peak: 0.25, frames: 128 },
+    { atEpochMs: 1_010, nodeIdentity: "ctx-a:node-1", peak: 0, frames: 128 },
+    { atEpochMs: 1_020, nodeIdentity: "ctx-a:node-1", peak: 0, frames: 128 },
+    { atEpochMs: 2_000, nodeIdentity: "ctx-a:node-1", peak: 0.75, frames: 128 },
+  ];
+  deepEqual(summarizeWorkletQuantumOutput(samples, "ctx-a:node-1", capture), {
+    windowGeneration: 7,
+    nodeIdentity: "ctx-a:node-1",
+    startedAtEpochMs: 1_000,
+    endedAtEpochMs: 2_000,
+    quantumCount: 2,
+    frames: 256,
+    peak: 0,
+    nonzeroQuanta: 0,
+    firstQuantumAtEpochMs: 1_010,
+    lastQuantumAtEpochMs: 1_020,
+  });
+  equal(summarizeWorkletQuantumOutput([], "ctx-a:node-1", capture).peak, null);
 });
 
 const window = (overrides = {}) => ({
@@ -211,6 +233,9 @@ test("worklet observer reports each node's shared identity on that node's port",
         },
       };
     }
+    process() {
+      return true;
+    }
   }
   sandbox.registerProcessor("tkr-pcm-processor", NativeProcessor);
   const Processor = registrations.get("tkr-pcm-processor");
@@ -218,12 +243,20 @@ test("worklet observer reports each node's shared identity on that node's port",
   const second = new Processor();
   first.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-a:node-1" } });
   second.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-b:node-1" } });
+  first.process([], [[Float32Array.of(0.25, -0.5)]], {});
+  second.process([], [[Float32Array.of(0, 0)]], {});
   first.port.postMessage({ kind: "ready", voice: 1 });
   second.port.postMessage({ kind: "ready", voice: 2 });
   sandbox.registerProcessor("tkr-wasm-source-probe", NativeProcessor);
   const probe = new (registrations.get("tkr-wasm-source-probe"))();
   probe.port.onmessage({ data: "audio-events" });
   const events = probe.port.sent.find((message) => message.kind === "audio-events").events;
+  const audioMessage = probe.port.sent.find((message) => message.kind === "audio-events");
+  equal(audioMessage.audioQuanta.length, 2);
+  deepEqual(JSON.parse(JSON.stringify(audioMessage.audioQuanta.map(({ nodeIdentity, peak, frames, channels }) => ({ nodeIdentity, peak, frames, channels })))), [
+    { nodeIdentity: "context-a:node-1", peak: 0.5, frames: 2, channels: 1 },
+    { nodeIdentity: "context-b:node-1", peak: 0, frames: 2, channels: 1 },
+  ]);
   equal(first.port.sent[0].kind, "tkr.proof.node-identity-ack");
   equal(first.port.sent[0].nodeIdentity, "context-a:node-1");
   equal(second.port.sent[0].kind, "tkr.proof.node-identity-ack");
@@ -720,7 +753,7 @@ test("an output disconnect and reconnect invalidates analyser history from the e
   equal(rendered.samples.some((sample) => sample.peak === 0.5
     && sample.outputConnectedToDestination === true
     && sample.connectionGeneration !== rendered.connectionGeneration), true);
-  equal(rendered.peak, 0);
+  equal(rendered.peak, null);
   equal(rendered.sampleCount, 0);
   equal(rendered.contextClock.valid, false);
   equal(result.selectedPositiveWindow.attempt, 2);
@@ -793,7 +826,7 @@ test("a suspended Web Audio context cannot pass the rendered PCM gate", async ()
   });
   equal(result.positiveWindows[0].rendered.contextStates.includes("suspended"), true);
   equal(result.positiveWindows[0].rendered.contextClock.valid, false);
-  equal(result.renderedCuePeak, 0);
+  equal(result.renderedCuePeak, null);
   equal(hasAlignedRenderedCapture(result), false);
 });
 
