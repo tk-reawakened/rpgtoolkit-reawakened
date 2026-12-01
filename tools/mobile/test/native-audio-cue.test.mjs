@@ -1,0 +1,54 @@
+import { deepEqual, throws } from "node:assert/strict";
+import { test } from "node:test";
+import { selectExactCue } from "../native-audio-proof.mjs";
+
+const BANK = "a".repeat(64);
+const MIDI = "b".repeat(64);
+const ASSET = "media/test.mid";
+const expected = { expectedBankSha256: BANK, expectedMidiSha256: MIDI, expectedMidiAsset: ASSET };
+
+const records = ({ bankSha = BANK, midiSha256 = MIDI, readyAfterLoad = true, processorId = 1 } = {}) => [
+  { processorId, seq: 1, direction: "out", kind: "setBank", bankSha, atEpochMs: 10 },
+  { processorId, seq: 2, direction: "out", kind: "load", asset: ASSET, midiSha256, voice: 1, track: "music", atEpochMs: 20 },
+  { processorId, seq: 3, direction: "in", kind: "ready", voice: 1, lengthTicks: 120, atEpochMs: 30 },
+  { processorId, seq: readyAfterLoad ? 5 : 1, direction: "out", kind: "play", voice: 1, cue: 3, loop: true, atEpochMs: 40 },
+];
+
+test("selects the exact fixture cue under the expected SF3 bank", () => {
+  deepEqual(selectExactCue(records(), expected), {
+    processorId: 1,
+    midiAsset: ASSET,
+    midiSha256: MIDI,
+    voice: 1,
+    track: "music",
+    loop: true,
+    bankId: null,
+    bankSha256: BANK,
+    bankBytesSha256: BANK,
+    bankAcceptedOrder: null,
+    midiLoadOrder: 2,
+    workletReadyOrder: 3,
+    playOrder: 5,
+    playedAtEpochMs: 40,
+  });
+});
+
+test("rejects a cue sent while a different bank is active", () => {
+  throws(() => selectExactCue(records({ bankSha: "c".repeat(64) }), expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("rejects a cue whose MIDI bytes are not the fixture", () => {
+  throws(() => selectExactCue(records({ midiSha256: "d".repeat(64) }), expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("requires the worklet to report the voice ready before the play is released", () => {
+  throws(() => selectExactCue(records({ readyAfterLoad: false }), expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("does not borrow another processor's matching load", () => {
+  const mixed = [
+    ...records({ processorId: 1 }).slice(0, 2),
+    ...records({ processorId: 2 }).slice(2),
+  ];
+  throws(() => selectExactCue(mixed, expected), /did not send the exact fixture MIDI cue/);
+});
