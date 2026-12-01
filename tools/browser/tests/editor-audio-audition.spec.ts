@@ -87,6 +87,7 @@ test("editor auditions real WAV and configured-bank MIDI and Stop silences both 
   }, { files, folder });
   await page.goto("/tools/browser/editor-web/index.html");
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const boards = page.getByRole("treeitem", { name: /^Boards, folder/ });
   if (await boards.getAttribute("aria-expanded") !== "true") await boards.dblclick();
   await page.getByRole("treeitem", { name: /^audition\.brd,/ }).dblclick();
@@ -207,6 +208,7 @@ test("a loose board auditions its root Media folder while a nested game Main is 
   }, { files, folder });
   await page.goto("/tools/browser/editor-web/index.html");
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const mainFolder = page.getByRole("treeitem", { name: /^Main, folder/ });
   if (await mainFolder.getAttribute("aria-expanded") !== "true") await mainFolder.dblclick();
   await page.getByRole("treeitem", { name: /^A\.gam,/ }).dblclick();
@@ -282,6 +284,7 @@ test("Save As refreshes a newly created game's owner before its split audition",
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
   await expect(page.getByLabel("Game in project")).toHaveValue("Main/A.gam");
   await page.getByRole("button", { name: "Open selected game", exact: true }).click();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const mainFolder = page.getByRole("treeitem", { name: /^Main, folder/ });
   if (await mainFolder.getAttribute("aria-expanded") !== "true") await mainFolder.dblclick();
   await page.getByRole("treeitem", { name: /^A\.gam,/ }).dblclick();

@@ -931,6 +931,117 @@ fieldset.tkr-web-project-controls {
   min-inline-size: 100%;
 }
 
+/* The navigator (story 11.30): one place in the left dock that shows Game or Files, with its own actions. */
+.tkr-panel-group {
+  padding: 0;
+  gap: 0;
+}
+
+.tkr-panel-group-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding: 0.25rem 0.375rem;
+  background: var(--tkr-bg-panel);
+  border-block-end: 1px solid var(--tkr-border-subtle);
+}
+
+.tkr-panel-group-switch {
+  display: flex;
+  gap: 0.125rem;
+}
+
+.tkr-panel-group-tab {
+  padding: 0.125rem 0.5rem;
+  font-size: var(--tkr-text-sm);
+  font-weight: 600;
+  color: var(--tkr-fg-muted);
+  background: transparent;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+}
+
+.tkr-panel-group-tab[aria-pressed="true"],
+.tkr-panel-group-tab[aria-current="true"] {
+  color: var(--tkr-fg-primary);
+  border-block-end-color: var(--tkr-selection-border);
+}
+
+.tkr-panel-group-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.tkr-panel-group-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.75rem;
+  min-block-size: 1.75rem;
+  padding: 0.125rem;
+}
+
+.tkr-panel-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.5rem;
+  min-block-size: 0;
+}
+
+/* A menu button's dropdown is placed under it; the strict CSP forbids inline coordinates. */
+.tkr-command-menu-button {
+  position: relative;
+  display: inline-flex;
+}
+
+.tkr-project-menu > button {
+  font-weight: 600;
+  max-inline-size: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A Files row's right-click menu opens under the selected row where anchor positioning exists, otherwise under the list. */
+.tkr-files-tree-wrap {
+  position: relative;
+}
+
+.tkr-files-row-selected {
+  anchor-name: --tkr-files-selected;
+}
+
+@supports (position-anchor: --tkr-files-selected) {
+  .tkr-files-context > .tkr-command-context-menu {
+    position: fixed;
+    position-anchor: --tkr-files-selected;
+    inset-block-start: anchor(bottom);
+    inset-inline-start: anchor(start);
+  }
+}
+
+.tkr-package-dialog {
+  inline-size: min(40rem, 92vw);
+  max-block-size: 85vh;
+  padding: 0;
+  color: var(--tkr-fg-primary);
+  background: var(--tkr-bg-elevated);
+  border: 1px solid var(--tkr-border-strong);
+  border-radius: var(--tkr-radius-md);
+  box-shadow: var(--tkr-shadow-menu);
+}
+
+.tkr-package-dialog > .tkr-files-package-panel {
+  padding: 1rem;
+}
+
 /* When both Files and Game panels are open in the left dock, stack them in a VS Code accordion split */
 .tkr-dock-left:has(> #tkr-panel-files):has(> #tkr-panel-game) > #tkr-panel-files,
 .tkr-dock-left:has(> #tkr-panel-files):has(> #tkr-panel-game) > #tkr-panel-game {
@@ -3561,3 +3672,28 @@ fieldset.tkr-web-project-controls {
 
 .tkr-geometry-picture { display: grid; justify-content: start; overflow: auto; }
 .tkr-geometry-picture > :is(canvas, svg) { grid-area: 1 / 1; }
+
+/* The navigator switch is a pair of tabs, not pressed buttons: the active one is underlined, not filled (story 11.30). */
+.tkr-panel-group-switch > .tkr-panel-group-tab.tkr-panel-group-tab {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The header follows the connected-editor concept (story 11.30): the project menu first, search in the middle, and
+   saving and running on the right. */
+.tkr-panel-toggles > .tkr-project-menu { order: 0; }
+.tkr-panel-toggles .tkr-command-palette-trigger { margin-inline: auto; }
+.tkr-panel-toggles .tkr-command-bar > .tkr-icon-action { order: 4; }
+.tkr-panel-toggles .tkr-workbench-save-all { order: 5; }
+.tkr-panel-toggles > .tkr-run-control { order: 6; }
+.tkr-panel-toggles > .tkr-return-to-board { order: 7; }
+/* The ☰ application menu leads the header, as in VS Code (owner, 2026-12-01). */
+.tkr-panel-toggles .tkr-app-menu-wrap { order: -1; }
+
+/* A tooltip only tells; it never takes a click from the control under it (story 11.30: the header's save icon now sits
+   above the tab strip's close buttons). Header tooltips open leftwards so they stay inside the window. */
+.tkr-action-tooltip { pointer-events: none; }
+.tkr-panel-toggles .tkr-icon-action > .tkr-action-tooltip {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}

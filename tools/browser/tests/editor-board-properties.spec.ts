@@ -19,6 +19,10 @@ async function read(page: Page, path: string): Promise<Uint8Array> {
 }
 
 async function openFile(page: Page, path: string): Promise<void> {
+
+  // The file tree is in the navigator's Files view (story 11.30); showing it again changes nothing.
+
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const existing = page.getByRole("tab", { name: new RegExp(`^${path.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
   if (await existing.count()) {
     await existing.click();

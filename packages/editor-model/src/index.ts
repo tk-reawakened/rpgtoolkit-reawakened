@@ -648,6 +648,15 @@ export {
   type KeyPress,
 } from "./command-definitions.ts";
 export { HISTORY_COMMANDS, type HistoryCommandContext } from "./history-commands.ts";
+export {
+  FILES_COMMANDS,
+  PACKAGE_COMMANDS,
+  PROJECT_COMMANDS,
+  type FilesCommandContext,
+  type FilesSelection,
+  type PackageCommandContext,
+  type ProjectCommandContext,
+} from "./project-commands.ts";
 export { createTabs, type TabsSnapshot, type TabState, type TabView, type Tabs } from "./tabs.ts";
 export {
   prepareGamePackage,

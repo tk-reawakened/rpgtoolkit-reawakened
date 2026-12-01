@@ -77,6 +77,7 @@ async function openWorkbench(page: Page): Promise<string> {
 }
 
 async function openFont(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   const folder = page.getByRole("treeitem", { name: /^Font, folder/ });
   await expect(folder).toBeVisible();
   if ((await folder.getAttribute("aria-expanded")) !== "true") await folder.dblclick();
@@ -242,7 +243,8 @@ test("New font… makes an empty version 2.0 font in the Font folder, and a canc
   await openWorkbench(page);
   const dialog = page.getByRole("dialog");
   const startNewFont = async (): Promise<void> => {
-    await page.getByRole("button", { name: "New font…", exact: true }).click();
+    await page.getByRole("button", { name: "New", exact: true }).click();
+    await page.getByRole("menuitem", { name: "New Font…" }).click();
     await expect(dialog).toContainText("If another application creates the same path after that check, the write may replace that file.");
     await expect(dialog.getByRole("textbox")).toHaveCount(0);
     await dialog.getByRole("button", { name: "OK", exact: true }).click();

@@ -76,6 +76,7 @@ test("browser connected authoring follows shared graphics and local programs int
       await tab.first().click();
     } else {
       for (const folder of path.split("/").slice(0, -1)) {
+        await page.getByRole("button", { name: "Files", exact: true }).click();
         const row = page.getByRole("treeitem", { name: new RegExp(`^${folder}, folder`) });
         if ((await row.getAttribute("aria-expanded")) !== "true") await row.dblclick();
       }
@@ -274,6 +275,7 @@ test("paint, touch up, reshape, save, safely recover and play a native terrain s
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
   const openScene = async () => {
+    await page.getByRole("button", { name: "Files", exact: true }).click();
     const row = page.getByRole("treeitem", { name: /^Boards, folder/ });
     if (await row.getAttribute("aria-expanded") !== "true") await row.dblclick();
     await page.getByRole("treeitem", { name: /^pond\.tkrscn,/ }).dblclick();
