@@ -1190,9 +1190,9 @@ so waits and loops land on the same tick on every device. Technically:
    byte count is excluded from the header duration but may be retained by the
    host decoder ([FFmpeg MP3 demuxer](https://github.com/FFmpeg/FFmpeg/blob/n7.1/libavformat/mp3dec.c#L337-L350)).
    For that MP3 case only, the upper bound also adds one MPEG frame's sample
-   count converted to output frames, rounded up. This tolerance does not change
-   the rounded tick length or the existing trim and fit. Unknown-length assets
-   (`lengthTicks: null`) have no header-derived frame bound.
+   count converted to output frames, rounded up. The allowance does not change
+   the rounded tick length. Unknown-length assets (`lengthTicks: null`) have no
+   header-derived frame bound.
 
 <a id="r-70-vorbis-duration-profile"></a>
 <!-- OWNER: 6.3/R-70 — owner-directed scope decision, 2026-11-30. -->
@@ -1269,6 +1269,15 @@ they do not fall back to duration-only acceptance.
    negative signed initial PCM position. Zero or positive Vorbis position and
    positive Opus origin do not authorize dropping leading decoded samples.
    The final granule records end trim separately.
+   For a possibly retained MP3 information frame, remove its remaining samples
+   along with any remaining recorded leading delay before fitting to ticks.
+   Select the nearest decoded sample count among the lengths with and without
+   the information frame, with the recorded leading delay kept or removed,
+   and with the recorded leading delay plus the 529-sample decoder delay
+   removed. Each length considers trailing padding kept or removed. Resolve
+   equal distances by removing fewer leading samples. In particular, a host
+   that has already discarded the information frame does not cause a further
+   information-frame trim.
    Decoded samples may differ slightly between hosts; lengths, cues, loops and state
    do not. The headless runner plays these formats as length-only silent
    sources. A host that cannot decode a file reports `format.unsupported` and
