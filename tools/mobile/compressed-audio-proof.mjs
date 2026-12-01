@@ -99,6 +99,8 @@ export function validateCompressedAudioProof({
       && integrity.formatIdentity === expected.format,
     `${expected.format} fixture bytes in the packaged APK do not match their format/size/SHA identity: ${JSON.stringify(integrity)}`);
 
+    const loads = records.filter((record) => record.direction === "out" && record.kind === "load"
+      && assetKey(record.asset) === expectedAsset);
     const prepared = records.filter((record) => record.direction === "out" && record.kind === "prepared"
       && assetKey(record.asset) === expectedAsset);
     const readyEvents = records.filter((record) => record.direction === "in" && record.kind === "ready"
@@ -106,11 +108,12 @@ export function validateCompressedAudioProof({
     const plays = records.filter((record) => record.direction === "out" && record.kind === "play"
       && assetKey(record.asset) === expectedAsset);
     const captures = loopCaptures.filter((capture) => assetKey(capture.asset) === expectedAsset);
+    requireCondition(loads.length === 1, `${expected.format} must have exactly one actual decoder input load event; got ${loads.length}`);
     requireCondition(prepared.length === 1, `${expected.format} must have exactly one real prepared-PCM event; got ${prepared.length}`);
     requireCondition(readyEvents.length === 1, `${expected.format} must have exactly one actual worklet ready event; got ${readyEvents.length}`);
     requireCondition(plays.length === 1, `${expected.format} must have exactly one real playback cue; got ${plays.length}`);
     requireCondition(captures.length === 1, `${expected.format} must have exactly one output-loop capture; got ${captures.length}`);
-
+    const [load] = loads;
     const [preparation] = prepared;
     const [ready] = readyEvents;
     const [play] = plays;
@@ -124,11 +127,14 @@ export function validateCompressedAudioProof({
     const lengthFrames = Math.floor((expected.expectedLengthTicks * preparation.outputRateHz + 30) / 60);
     requireCondition(preparation.periodFrames === lengthFrames,
       `${expected.format} prepared PCM duration is not the header-derived tick length: ${preparation.periodFrames} != ${lengthFrames}`);
-    requireCondition(preparation.nodeIdentity === ready.nodeIdentity && ready.nodeIdentity === play.nodeIdentity
-      && play.nodeIdentity === capture.nodeIdentity && preparation.voice === ready.voice && ready.voice === play.voice
-      && play.voice === capture.voice && Number.isSafeInteger(preparation.seq) && Number.isSafeInteger(ready.seq)
-      && Number.isSafeInteger(play.seq) && preparation.seq < ready.seq && ready.seq < play.seq,
-    `${expected.format} actual ready, playback, and output are not ordered on one selected worklet node/voice`);
+    requireCondition(load.nodeIdentity === preparation.nodeIdentity && preparation.nodeIdentity === ready.nodeIdentity
+      && ready.nodeIdentity === play.nodeIdentity && play.nodeIdentity === capture.nodeIdentity
+      && load.voice === preparation.voice && preparation.voice === ready.voice && ready.voice === play.voice
+      && play.voice === capture.voice && load.track === "music" && Number.isSafeInteger(load.seq)
+      && Number.isSafeInteger(preparation.seq) && Number.isSafeInteger(ready.seq) && Number.isSafeInteger(play.seq)
+      && load.seq < preparation.seq && preparation.seq < ready.seq && ready.seq < play.seq
+      && load.assetDataByteLength === expected.size && load.assetBytesSha256 === expected.sha256,
+    `${expected.format} input bytes, ready, playback, and output are not bound to one selected worklet node/voice and fixture`);
     requireCondition(play.track === "music" && play.loop === true
       && Number.isSafeInteger(play.cue) && play.cue > 0
       && Number.isSafeInteger(play.positionTicks) && play.positionTicks >= 0 && play.positionTicks < ready.lengthTicks,
@@ -137,10 +143,10 @@ export function validateCompressedAudioProof({
       && capture.lengthTicks === expected.expectedLengthTicks && capture.startFrame === play.currentFrame,
     `${expected.format} output capture is not bound to the prepared looping cue`);
     requireCondition(capture.periodFrames === lengthFrames && capture.sampleRate === preparation.outputRateHz
-      && capture.channelLayoutValid === true
+      && capture.channelLayoutValid === true && capture.soleContributor === true
       && capture.targetFrames === lengthFrames * manifest.sequence.requiredRepeatCount
       && capture.capturedFrames === capture.targetFrames && capture.complete === true,
-    `${expected.format} did not capture the bounded full-period loop window with its prepared channel layout: ${JSON.stringify(capture)}`);
+    `${expected.format} did not capture the bounded full-period loop from its sole prepared voice with its prepared channel layout: ${JSON.stringify(capture)}`);
     requireCondition(capture.frameSequenceValid === true && Number.isSafeInteger(capture.startFrame)
       && Number.isSafeInteger(capture.firstOutputFrame) && Number.isSafeInteger(capture.stopFrame)
       && capture.firstOutputFrame === capture.startFrame
@@ -192,12 +198,14 @@ export function validateCompressedAudioProof({
     && assetKey(record.asset) === invalidAsset);
   requireCondition(invalidLoads.length === 1 && invalidErrors.length === 1 && invalidStops.length === 1
     && invalidErrors[0].code === "format.unsupported"
+    && invalidLoads[0].assetDataByteLength === manifest.invalid.size
+    && invalidLoads[0].assetBytesSha256 === manifest.invalid.sha256
     && invalidLoads[0].nodeIdentity === invalidErrors[0].nodeIdentity
     && invalidErrors[0].nodeIdentity === invalidStops[0].nodeIdentity
     && invalidLoads[0].voice === invalidErrors[0].voice && invalidErrors[0].voice === invalidStops[0].voice
     && invalidLoads[0].seq < invalidErrors[0].seq && invalidErrors[0].seq < invalidStops[0].seq
     && invalidPlays.length === 0 && invalidPrepares.length === 0,
-  `invalid-media control lacks its same-node/voice unsupported load-to-error sequence: ${JSON.stringify({
+  `invalid-media control lacks its same-node/voice unsupported load-to-error sequence with the expected decoder bytes: ${JSON.stringify({
     invalidLoads, invalidErrors, invalidStops, invalidPlays, invalidPrepares,
   })}`);
   requireCondition(invalidAudioSilenceCaptures.length === 1, `invalid-media control must have exactly one isolated silence capture; got ${invalidAudioSilenceCaptures.length}`);
@@ -205,10 +213,13 @@ export function validateCompressedAudioProof({
   requireCondition(silence.nodeIdentity === invalidLoads[0].nodeIdentity && silence.voice === invalidLoads[0].voice
     && assetKey(silence.asset) === invalidAsset && silence.track === invalidLoads[0].track
     && silence.startFrame === invalidLoads[0].currentFrame && silence.stopFrame === invalidStops[0].currentFrame
-    && silence.firstOutputFrame === silence.startFrame && silence.frameSequenceValid === true && silence.isolated === true
-    && Number.isSafeInteger(silence.capturedFrames) && silence.capturedFrames >= silence.sampleRate * 0.25
+    && silence.firstOutputFrame === silence.startFrame && silence.frameSequenceValid === true
+    && silence.complete === true && silence.isolated === true
+    && Number.isSafeInteger(silence.capturedFrames) && silence.capturedFrames === silence.stopFrame - silence.startFrame
+    && Number.isFinite(silence.sampleRate) && silence.sampleRate > 0
+    && silence.capturedFrames >= silence.sampleRate * 0.25
     && silence.outputPeak === 0,
-  `invalid-media control did not produce an isolated, continuous, measured-silence interval: ${JSON.stringify(silence)}`);
+  `invalid-media control did not produce a complete isolated, continuous, measured-silence interval: ${JSON.stringify(silence)}`);
   requireCondition(typeof invalidAudioWarning === "string" && invalidAudioWarning.includes("format.unsupported"),
     `mobile page did not surface the invalid-media format.unsupported diagnostic: ${String(invalidAudioWarning)}`);
 

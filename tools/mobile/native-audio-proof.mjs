@@ -20,6 +20,14 @@ const alternateProofMidiBytes = new Uint8Array(readFileSync(new URL("../../packa
 const alternateProofBankSha256 = hash(alternateProofBankBytes);
 const alternateProofMidiSha256 = hash(alternateProofMidiBytes);
 
+export function selectMobileWorkletCaptureEvidence(observed, selectedNodeIdentity) {
+  const selected = (captures) => (captures ?? []).filter((capture) => capture.nodeIdentity === selectedNodeIdentity);
+  return {
+    workletAudioLoopCaptures: selected(observed.workletAudioLoopCaptures),
+    workletAudioSilenceCaptures: selected(observed.workletAudioSilenceCaptures),
+  };
+}
+
 function apkEntries(apkPath) {
   const entries = execFileSync("unzip", ["-Z1", apkPath], { encoding: "utf8" })
     .split(/\r?\n/).filter((entry) => entry && !entry.endsWith("/"));
@@ -630,6 +638,23 @@ export async function installMobileWasmProvenance(page, {
           };
           probe.port.postMessage(command);
         });
+        const waitForCompleteInvalidSilence = async () => {
+          const expiresAt = Date.now() + 10_000;
+          while (Date.now() < expiresAt) {
+            const audio = await request("audio-events", (data) => data?.kind === "audio-events");
+            const captures = audio.invalidAudioSilenceCaptures ?? [];
+            if (captures.length > 1) throw new Error("worklet reported multiple invalid-media silence intervals");
+            const [capture] = captures;
+            if (capture !== undefined && capture.stopFrame !== null) {
+              if (capture.complete !== true) {
+                throw new Error(`invalid-media silence capture stopped with missing frames: ${JSON.stringify(capture)}`);
+              }
+              return audio;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 25));
+          }
+          throw new Error("worklet did not complete the invalid-media silence interval before the provenance deadline");
+        };
         let workletUses;
         let workletAudioQuanta = [];
         let workletAudioQuantumOverwrites;
@@ -705,7 +730,7 @@ export async function installMobileWasmProvenance(page, {
           controlNode.disconnect();
           controlMute.disconnect();
           window.__tkrMobileNegativeControlMode = false;
-          const finalAudio = await request("audio-events", (data) => data?.kind === "audio-events");
+          const finalAudio = await waitForCompleteInvalidSilence();
           workletAudioQuanta = finalAudio.audioQuanta ?? [];
           workletAudioLoopCaptures = finalAudio.hostAudioLoopCaptures ?? [];
           workletAudioSilenceCaptures = finalAudio.invalidAudioSilenceCaptures ?? [];
@@ -732,11 +757,15 @@ export async function installMobileWasmProvenance(page, {
             selectedCapturePort.postMessage({ kind: "tkr.proof.capture-evidence", nodeIdentity: selectedNodeIdentity });
           });
           if (finalAudio.overflow) throw new Error("worklet audio observer overflowed during negative controls");
-          records = await Promise.all(finalAudio.events.map(async ({ bankBytes, midiBytes, ...entry }) => ({
-            ...entry,
-            bankBytesSha256: bankBytes instanceof Uint8Array ? await hash(bankBytes) : null,
-            midiSha256: midiBytes instanceof Uint8Array ? await hash(midiBytes) : null,
-          })));
+          records = await Promise.all(finalAudio.events.map(async ({ bankBytes, midiBytes, ...entry }) => {
+            const midiSha256 = midiBytes instanceof Uint8Array ? await hash(midiBytes) : null;
+            return {
+              ...entry,
+              bankBytesSha256: bankBytes instanceof Uint8Array ? await hash(bankBytes) : null,
+              midiSha256,
+              ...(entry.kind === "load" ? { assetBytesSha256: midiSha256 } : {}),
+            };
+          }));
           await request("unknown", (data) => data === "unknown-complete");
           const rawWorkletUses = await request("sources", Array.isArray);
           workletUses = await Promise.all(rawWorkletUses.map(async (use) => {
@@ -881,7 +910,7 @@ export async function installMobileWasmProvenance(page, {
         workletOutputCaptureWindows: observed.workletAudioCaptureWindows,
         audioEvents: { plays, controls },
         records: observed.records,
-        workletAudioLoopCaptures: observed.workletAudioLoopCaptures,
+        ...selectMobileWorkletCaptureEvidence(observed, selectedNodeIdentity),
         cuePlayback: cue,
       };
       return {

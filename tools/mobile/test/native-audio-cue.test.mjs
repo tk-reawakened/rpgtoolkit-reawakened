@@ -11,7 +11,7 @@ import { writeDistributionPackage } from "@tk-reawakened/core";
 import { INVALID_AUDIO_ASSET, addCompressedAudioProofAssets } from "../compressed-audio-proof-package.mjs";
 import { mobileWorkletProofPrefix, observeWorkletAudio } from "../worklet-proof-observer.mjs";
 import { createCausalSf3ProofMidi } from "../sf3-proof-midi.mjs";
-import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCausalCueCapture, classifyRawWasmResponse, installMobileWasmProvenance, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, setSelectedOutputGate, summarizeWorkletPhase, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
+import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCausalCueCapture, classifyRawWasmResponse, installMobileWasmProvenance, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, selectExactCue, selectMobileWorkletCaptureEvidence, selectShippedWorkletLoads, setSelectedOutputGate, summarizeWorkletPhase, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
 
 const BANK = "a".repeat(64);
 const MIDI = "b".repeat(64);
@@ -401,6 +401,23 @@ test("rejects a forged observer prefix even when the supplied digests match", ()
 });
 
 
+test("native provenance projection carries selected-node loop and silence captures to the returned evidence", () => {
+  const selectedNodeIdentity = "context-a:node-1";
+  const projected = selectMobileWorkletCaptureEvidence({
+    workletAudioLoopCaptures: [
+      { nodeIdentity: selectedNodeIdentity, voice: 7, capturedFrames: 96_000 },
+      { nodeIdentity: "context-b:node-2", voice: 8, capturedFrames: 96_000 },
+    ],
+    workletAudioSilenceCaptures: [
+      { nodeIdentity: selectedNodeIdentity, voice: 20, complete: true },
+      { nodeIdentity: "context-b:node-3", voice: 21, complete: true },
+    ],
+  }, selectedNodeIdentity);
+  deepEqual(projected.workletAudioLoopCaptures, [{ nodeIdentity: selectedNodeIdentity, voice: 7, capturedFrames: 96_000 }]);
+  deepEqual(projected.workletAudioSilenceCaptures, [{ nodeIdentity: selectedNodeIdentity, voice: 20, complete: true }]);
+});
+
+
 test("worklet observer reports each node's shared identity on that node's port", () => {
   const registrations = new Map();
   const sandbox = {
@@ -546,6 +563,7 @@ test("worklet loop capture is bound to node and voice when processors reuse a vo
     currentFrame: 0,
     sampleRate: 48_000,
     Float32Array,
+    Uint8Array,
     registerProcessor(name, Processor) {
       registrations.set(name, Processor);
     },
@@ -562,26 +580,31 @@ test("worklet loop capture is bound to node and voice when processors reuse a vo
   const Processor = registrations.get("tkr-pcm-processor");
   const first = new Processor();
   const second = new Processor();
-  const firstSamples = Float32Array.from({ length: 256 }, (_, frame) => Math.sin(frame * Math.PI / 16) * 0.2);
-  const secondSamples = Float32Array.from({ length: 256 }, (_, frame) => Math.cos(frame * Math.PI / 32) * 0.3);
+  const firstSamples = Float32Array.from({ length: 250 }, (_, frame) => Math.sin(frame * Math.PI * 2 * 5 / 250) * 0.2);
+  const secondSamples = Float32Array.from({ length: 250 }, (_, frame) => Math.cos(frame * Math.PI * 2 * 3 / 250) * 0.3);
   const start = (processor, nodeIdentity, asset, samples) => {
     processor.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity } });
+    const inputByte = asset === "Media/host-opus.ogg" ? 1 : 2;
+    processor.port.onmessage({ data: { kind: "message", message: {
+      kind: "load", voice: 7, asset, track: "music", data: Uint8Array.of(inputByte),
+    } } });
     processor.port.onmessage({ data: {
       kind: "prepared",
       message: { kind: "load", voice: 7, asset, track: "music" },
       prepared: { channels: 1, samples, outputRateHz: 48_000 },
       lengthTicks: 30,
     } });
+    processor.port.postMessage({ kind: "ready", voice: 7, lengthTicks: 30 });
     processor.port.onmessage({ data: { kind: "message", message: {
       kind: "play", voice: 7, track: "music", cue: 1, loop: true, positionTicks: 0,
     } } });
   };
   start(first, "context-a:node-1", "Media/host-opus.ogg", firstSamples);
   start(second, "context-a:node-2", "Media/host-vorbis.ogg", secondSamples);
-  for (let quantum = 0; quantum < 8; quantum += 1) {
-    const frameOffset = sandbox.currentFrame % 256;
-    first.process([], [[Float32Array.from({ length: 128 }, (_, frame) => firstSamples[(frameOffset + frame) % 256])]], {});
-    second.process([], [[Float32Array.from({ length: 128 }, (_, frame) => secondSamples[(frameOffset + frame) % 256])]], {});
+  for (let quantum = 0; quantum < 9; quantum += 1) {
+    const frameOffset = sandbox.currentFrame % 250;
+    first.process([], [[Float32Array.from({ length: 128 }, (_, frame) => firstSamples[(frameOffset + frame) % 250])]], {});
+    second.process([], [[Float32Array.from({ length: 128 }, (_, frame) => secondSamples[(frameOffset + frame) % 250])]], {});
     sandbox.currentFrame += 128;
   }
   first.port.onmessage({ data: { kind: "message", message: { kind: "stop", voice: 7, track: "music" } } });
@@ -589,22 +612,37 @@ test("worklet loop capture is bound to node and voice when processors reuse a vo
   sandbox.registerProcessor("tkr-wasm-source-probe", NativeProcessor);
   const probe = new (registrations.get("tkr-wasm-source-probe"))();
   probe.port.onmessage({ data: "audio-events" });
-  const captures = probe.port.sent.find((message) => message.kind === "audio-events").hostAudioLoopCaptures;
+  const audio = probe.port.sent.find((message) => message.kind === "audio-events");
+  const captures = audio.hostAudioLoopCaptures;
   equal(captures.length, 2);
   const firstCapture = captures.find((capture) => capture.nodeIdentity === "context-a:node-1");
   const secondCapture = captures.find((capture) => capture.nodeIdentity === "context-a:node-2");
   equal(firstCapture.asset, "media/host-opus.ogg");
   equal(secondCapture.asset, "media/host-vorbis.ogg");
   equal(firstCapture.voice, 7);
+  const firstLoad = audio.events.find((event) => event.kind === "load" && event.nodeIdentity === "context-a:node-1");
+  const secondLoad = audio.events.find((event) => event.kind === "load" && event.nodeIdentity === "context-a:node-2");
+  equal(firstLoad.assetDataByteLength, 1);
+  equal(secondLoad.assetDataByteLength, 1);
+  deepEqual(Array.from(firstLoad.midiBytes), [1]);
+  deepEqual(Array.from(secondLoad.midiBytes), [2]);
   equal(secondCapture.voice, 7);
-  equal(firstCapture.capturedFrames, 1024);
-  equal(secondCapture.capturedFrames, 1024);
+  equal(firstCapture.capturedFrames, 1000);
+  equal(secondCapture.capturedFrames, 1000);
   equal(firstCapture.repeatMaxError, 0);
   equal(secondCapture.repeatMaxError, 0);
   equal(firstCapture.sourceMaxError, 0);
   equal(secondCapture.sourceMaxError, 0);
   equal(firstCapture.frameSequenceValid, true);
   equal(secondCapture.frameSequenceValid, true);
+  equal(firstCapture.complete, true);
+  equal(secondCapture.complete, true);
+  equal(firstCapture.soleContributor, true);
+  equal(secondCapture.soleContributor, true);
+  equal(firstCapture.periodFrames, 250);
+  equal(secondCapture.periodFrames, 250);
+  equal(firstCapture.stopFrame, 9 * 128);
+  equal(secondCapture.stopFrame, 9 * 128);
 });
 
 test("worklet rejects a nonzero perfectly periodic signal that is not the selected prepared PCM", () => {
@@ -655,12 +693,110 @@ test("worklet rejects a nonzero perfectly periodic signal that is not the select
   equal(capture.sourceMaxError > 0.001, true);
 });
 
+test("worklet rejects a matching prepared signal while another voice can contribute on the same node", () => {
+  const registrations = new Map();
+  const sandbox = {
+    currentFrame: 0,
+    sampleRate: 48_000,
+    Float32Array,
+    Uint8Array,
+    registerProcessor(name, Processor) {
+      registrations.set(name, Processor);
+    },
+  };
+  runInNewContext(`(${observeWorkletAudio.toString()})()`, sandbox);
+  class NativeProcessor {
+    constructor() {
+      this.port = { sent: [], onmessage() {}, postMessage(message) { this.sent.push(message); } };
+    }
+    process() { return true; }
+  }
+  sandbox.registerProcessor("tkr-pcm-processor", NativeProcessor);
+  const processor = new (registrations.get("tkr-pcm-processor"))();
+  processor.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-a:node-1" } });
+  const selectedSamples = Float32Array.from({ length: 256 }, (_, frame) => Math.sin(frame * Math.PI / 16) * 0.2);
+  const otherSamples = Float32Array.from({ length: 256 }, (_, frame) => Math.cos(frame * Math.PI / 32) * 0.3);
+  const prepare = (voice, asset, data, samples) => {
+    processor.port.onmessage({ data: { kind: "message", message: { kind: "load", voice, asset, track: "music", data } } });
+    processor.port.postMessage({ kind: "ready", voice, lengthTicks: 30 });
+    processor.port.onmessage({ data: {
+      kind: "prepared",
+      message: { kind: "load", voice, asset, track: "music" },
+      prepared: { channels: 1, samples, outputRateHz: 48_000 },
+      lengthTicks: 30,
+    } });
+  };
+  prepare(11, "Media/host-opus.ogg", Uint8Array.of(1), selectedSamples);
+  prepare(12, "Media/host-vorbis.ogg", Uint8Array.of(2), otherSamples);
+  processor.port.onmessage({ data: { kind: "message", message: {
+    kind: "play", voice: 11, track: "music", cue: 11, loop: true, positionTicks: 0,
+  } } });
+  processor.port.onmessage({ data: { kind: "message", message: {
+    kind: "play", voice: 12, track: "music", cue: 12, loop: false, positionTicks: 0,
+  } } });
+  for (let quantum = 0; quantum < 8; quantum += 1) {
+    const frameOffset = sandbox.currentFrame % 256;
+    processor.process([], [[Float32Array.from({ length: 128 }, (_, frame) => selectedSamples[(frameOffset + frame) % 256])]], {});
+    sandbox.currentFrame += 128;
+  }
+  sandbox.registerProcessor("tkr-wasm-source-probe", NativeProcessor);
+  const probe = new (registrations.get("tkr-wasm-source-probe"))();
+  probe.port.onmessage({ data: "audio-events" });
+  const capture = probe.port.sent.find((message) => message.kind === "audio-events").hostAudioLoopCaptures[0];
+  equal(capture.capturedFrames, 1024);
+  equal(capture.repeatMaxError, 0);
+  equal(capture.sourceMaxError, 0);
+  equal(capture.soleContributor, false);
+});
+
+test("worklet flags a real mid-capture render-frame gap", () => {
+  const registrations = new Map();
+  const sandbox = {
+    currentFrame: 0,
+    sampleRate: 48_000,
+    Float32Array,
+    registerProcessor(name, Processor) {
+      registrations.set(name, Processor);
+    },
+  };
+  runInNewContext(`(${observeWorkletAudio.toString()})()`, sandbox);
+  class NativeProcessor {
+    constructor() {
+      this.port = { sent: [], onmessage() {}, postMessage(message) { this.sent.push(message); } };
+    }
+    process() { return true; }
+  }
+  sandbox.registerProcessor("tkr-pcm-processor", NativeProcessor);
+  const processor = new (registrations.get("tkr-pcm-processor"))();
+  processor.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-a:node-1" } });
+  const samples = Float32Array.from({ length: 256 }, (_, frame) => Math.sin(frame * Math.PI / 16) * 0.2);
+  processor.port.onmessage({ data: {
+    kind: "prepared",
+    message: { kind: "load", voice: 11, asset: "Media/host-opus.ogg", track: "music" },
+    prepared: { channels: 1, samples, outputRateHz: 48_000 },
+    lengthTicks: 30,
+  } });
+  processor.port.onmessage({ data: { kind: "message", message: {
+    kind: "play", voice: 11, track: "music", cue: 11, loop: true, positionTicks: 0,
+  } } });
+  processor.process([], [[samples.slice(0, 128)]], {});
+  sandbox.currentFrame = 256;
+  processor.process([], [[samples.slice(0, 128)]], {});
+  sandbox.registerProcessor("tkr-wasm-source-probe", NativeProcessor);
+  const probe = new (registrations.get("tkr-wasm-source-probe"))();
+  probe.port.onmessage({ data: "audio-events" });
+  const capture = probe.port.sent.find((message) => message.kind === "audio-events").hostAudioLoopCaptures[0];
+  equal(capture.capturedFrames, 256);
+  equal(capture.frameSequenceValid, false);
+});
+
 test("worklet measures isolated silence after rejecting the selected invalid-media load", () => {
   const registrations = new Map();
   const sandbox = {
     currentFrame: 0,
     sampleRate: 48_000,
     Float32Array,
+    Uint8Array,
     registerProcessor(name, Processor) {
       registrations.set(name, Processor);
     },

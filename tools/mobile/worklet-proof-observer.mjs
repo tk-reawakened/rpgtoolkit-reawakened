@@ -11,6 +11,23 @@ export function observeWorkletAudio() {
   const audioAssetByVoice = new Map();
   const invalidAudioSilenceCaptures = [];
   const activeInvalidAudioSilenceCaptures = new Map();
+  const activePlaybackVoices = new Map();
+  const soleActiveVoice = (identity, voice) => {
+    let count = 0;
+    let selected = false;
+    for (const active of activePlaybackVoices.values()) {
+      if (active.nodeIdentity !== identity) continue;
+      count += 1;
+      selected ||= active.voice === voice;
+    }
+    return count === 1 && selected;
+  };
+  const noActiveVoice = (identity) => {
+    for (const active of activePlaybackVoices.values()) {
+      if (active.nodeIdentity === identity) return false;
+    }
+    return true;
+  };
   const voiceKey = (identity, voice) => `${identity ?? "unidentified"}:${voice}`;
   const invalidAudioAsset = "media/mobile-invalid-audio.ogg";
   const audioQuantumCapacity = 4096;
@@ -63,6 +80,7 @@ export function observeWorkletAudio() {
                   complete: capture.complete,
                   outputPeak: capture.outputPeak,
                   repeatMaxError: capture.repeatMaxError,
+                  soleContributor: capture.soleContributor,
                   channelLayoutValid: capture.channelLayoutValid,
                   sourceMaxError: capture.sourceMaxError,
                   sourceGain: capture.sourceGain,
@@ -79,6 +97,7 @@ export function observeWorkletAudio() {
                   sampleRate: capture.sampleRate,
                   frameSequenceValid: capture.frameSequenceValid,
                   outputPeak: capture.outputPeak,
+                  complete: capture.stopFrame !== null && capture.capturedFrames === capture.stopFrame - capture.startFrame,
                   isolated: capture.isolated,
                 })),
               });
@@ -159,18 +178,22 @@ export function observeWorkletAudio() {
               if (message.bank === null) clearRequest = order;
               else requests.set(message.bank, { order, bytes: message.bankBytes });
             } else if (message.kind === "load") {
-              const asset = String(message.asset ?? "").replaceAll("\\", "/").toLowerCase();
               const key = voiceKey(nodeIdentity, message.voice);
-              if (Number.isInteger(message.voice)) audioAssetByVoice.set(key, asset);
+              const asset = String(message.asset ?? "").replaceAll("\\", "/").toLowerCase();
+              if (Number.isInteger(message.voice)) {
+                audioAssetByVoice.set(key, asset);
+                activePlaybackVoices.delete(key);
+              }
+              const loadedBytes = bytes(message.data);
               record({ direction: "out", kind: "load", asset: message.asset, voice: message.voice,
                 track: message.track, currentFrame: globalThis.currentFrame, sampleRate: globalThis.sampleRate,
-                midiBytes: bytes(message.data) });
+                assetDataByteLength: loadedBytes?.byteLength ?? null, midiBytes: loadedBytes });
               if (asset === invalidAudioAsset && Number.isInteger(message.voice) && nodeIdentity !== null) {
                 const silence = {
                   nodeIdentity, voice: message.voice, asset, track: message.track,
                   startFrame: globalThis.currentFrame, firstOutputFrame: null, stopFrame: null,
                   capturedFrames: 0, sampleRate: globalThis.sampleRate, frameSequenceValid: true,
-                  lastOutputFrame: null, outputPeak: 0, isolated: activeHostAudioCaptures.size === 0,
+                  lastOutputFrame: null, outputPeak: 0, isolated: noActiveVoice(nodeIdentity),
                 };
                 invalidAudioSilenceCaptures.push(silence);
                 activeInvalidAudioSilenceCaptures.set(voiceKey(nodeIdentity, message.voice), silence);
@@ -184,6 +207,11 @@ export function observeWorkletAudio() {
                 positionTicks: message.positionTicks ?? null, lengthTicks: prepared?.lengthTicks ?? null,
                 currentFrame: globalThis.currentFrame, sampleRate: globalThis.sampleRate,
                 activeBankOrder: activeBankOrder() });
+              if (message.kind === "play" || message.kind === "resume") {
+                activePlaybackVoices.set(voiceKeyForMessage, { nodeIdentity, voice: message.voice });
+              } else if (message.kind === "stop" || message.kind === "pause") {
+                activePlaybackVoices.delete(voiceKeyForMessage);
+              }
               if (message.kind === "play") {
                 playRequest = { order, voice: message.voice ?? null };
                 if (prepared !== undefined && message.loop === true) {
@@ -205,6 +233,7 @@ export function observeWorkletAudio() {
                       capturedFrames: 0,
                       startFrame: globalThis.currentFrame,
                       firstOutputFrame: null,
+                      soleContributor: soleActiveVoice(nodeIdentity, message.voice),
                       channelLayoutValid: true,
                       stopFrame: null,
                       frameSequenceValid: true,
@@ -231,7 +260,7 @@ export function observeWorkletAudio() {
                 const silence = activeInvalidAudioSilenceCaptures.get(voiceKeyForMessage);
                 if (silence !== undefined) {
                   silence.stopFrame = globalThis.currentFrame;
-                  silence.isolated &&= activeHostAudioCaptures.size === 0;
+                  silence.isolated &&= noActiveVoice(nodeIdentity);
                   activeInvalidAudioSilenceCaptures.delete(voiceKeyForMessage);
                 }
               }
@@ -290,7 +319,10 @@ export function observeWorkletAudio() {
             record({ direction: "in", kind: message.kind, voice: message.voice ?? null, asset,
               code: message.code ?? null, detail: message.detail ?? null, lengthTicks: message.lengthTicks ?? null,
               currentFrame: globalThis.currentFrame, sampleRate: globalThis.sampleRate, activeBankOrder: activeBankOrder() });
-            if (["ended", "error"].includes(message.kind)) activeHostAudioCaptures.delete(key);
+            if (["ended", "error"].includes(message.kind)) {
+              activeHostAudioCaptures.delete(key);
+              activePlaybackVoices.delete(key);
+            }
           }
           return send(message, ...transfer);
         };
@@ -306,7 +338,8 @@ export function observeWorkletAudio() {
         gateDiagnostics.processCallCount += 1;
         const channels = outputs?.[0] ?? [];
         for (const capture of activeHostAudioCaptures.values()) {
-          if (capture.nodeIdentity === this.__tkrProofNodeIdentity && channels.length !== capture.channels) {
+          if (capture.capturedFrames < capture.targetFrames && capture.nodeIdentity === this.__tkrProofNodeIdentity
+            && channels.length !== capture.channels) {
             capture.channelLayoutValid = false;
           }
         }
@@ -319,8 +352,10 @@ export function observeWorkletAudio() {
             if (magnitude > peak) peak = magnitude;
           }
         }
-        for (const [key, capture] of activeHostAudioCaptures) {
-          if (capture.nodeIdentity !== this.__tkrProofNodeIdentity || frames <= 0) continue;
+        for (const capture of activeHostAudioCaptures.values()) {
+          if (capture.capturedFrames >= capture.targetFrames || capture.nodeIdentity !== this.__tkrProofNodeIdentity) continue;
+          if (!soleActiveVoice(capture.nodeIdentity, capture.voice)) capture.soleContributor = false;
+          if (frames <= 0) continue;
           const offset = Math.max(0, capture.startFrame - currentFrame);
           if (offset >= frames) continue;
           const outputFrame = currentFrame + offset;
@@ -379,6 +414,7 @@ export function observeWorkletAudio() {
           }
         }
         for (const capture of activeInvalidAudioSilenceCaptures.values()) {
+          if (!noActiveVoice(capture.nodeIdentity)) capture.isolated = false;
           if (capture.nodeIdentity !== this.__tkrProofNodeIdentity || frames <= 0) continue;
           const offset = Math.max(0, capture.startFrame - currentFrame);
           if (offset >= frames) continue;
