@@ -10,6 +10,8 @@ const approvedDecoderHash = readFileSync(new URL("../../packages/runner-web/test
 const wasmMagic = [0x00, 0x61, 0x73, 0x6d];
 const workletMember = "assets/public/apps/mobile/audio-worklet.js";
 const manifestMember = "assets/public/apps/mobile/audio-worklet.provenance.json";
+const rawWasmControlMember = "assets/public/apps/mobile/raw-wasm-control.wasm";
+const rawWasmControlBytes = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const alternateProofBankBytes = new Uint8Array(readFileSync(new URL("../../packages/synth/test/fixtures/test-minimal.sf2", import.meta.url)));
 const alternateProofMidiBytes = new Uint8Array(readFileSync(new URL("../../packages/synth/test/fixtures/pieces/1-classic-departure.mid", import.meta.url)));
@@ -76,21 +78,24 @@ export function verifyMobileApkPair(instrumentedApkPath, baselineApkPath, fixtur
   const baselineEntries = apkEntries(baselineApkPath);
   const instrumentedEntries = apkEntries(instrumentedApkPath);
   if (baselineEntries.includes(manifestMember) || !instrumentedEntries.includes(manifestMember)
-    || !baselineEntries.includes(workletMember) || !instrumentedEntries.includes(workletMember)) {
-    throw new Error("native SF3 proof requires an instrumented APK and a separate uninstrumented APK");
+    || !baselineEntries.includes(workletMember) || !instrumentedEntries.includes(workletMember)
+    || baselineEntries.includes(rawWasmControlMember) || !instrumentedEntries.includes(rawWasmControlMember)) {
+    throw new Error("native SF3 proof requires an instrumented APK with a proof-only raw-Wasm control and a separate uninstrumented APK");
   }
   const instrumented = readApkMember(instrumentedApkPath, workletMember);
   const fixtureIdentity = verifyMobileApkFixture(instrumentedApkPath, fixture);
   const manifest = JSON.parse(readApkMember(instrumentedApkPath, manifestMember).toString("utf8"));
   const verified = verifyInstrumentedWorklet(instrumented, manifest);
   if (!verified.ok) throw new Error(verified.reason);
+  const rawWasmControl = readApkMember(instrumentedApkPath, rawWasmControlMember);
+  if (!rawWasmControl.equals(rawWasmControlBytes)) throw new Error("proof-only APK raw-Wasm control asset has unexpected bytes");
   const baseline = readApkMember(baselineApkPath, workletMember);
   if (!baseline.equals(instrumented.subarray(manifest.prefixBytes))) {
     throw new Error("uninstrumented APK worklet is not byte-identical to the recovered production worklet");
   }
   // Compare every other archive payload, including CSP HTML, player/fixture assets, native config and DEX.
   // APK signing metadata naturally differs when an APK member changes.
-  const compare = (member) => member !== workletMember && member !== manifestMember
+  const compare = (member) => member !== workletMember && member !== manifestMember && member !== rawWasmControlMember
     && !/^META-INF\/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC))$/i.test(member);
   const ordinary = baselineEntries.filter(compare).sort();
   const proof = instrumentedEntries.filter(compare).sort();
@@ -108,6 +113,8 @@ export function verifyMobileApkPair(instrumentedApkPath, baselineApkPath, fixtur
     prefixBytes: manifest.prefixBytes,
     baselineApkSha256: hash(readFileSync(baselineApkPath)),
     matchingPayloadMembers: ordinary.length,
+    rawWasmControlMember,
+    rawWasmControlSha256: hash(rawWasmControl),
     fixtureIdentity,
     unmodifiedSha256: verified.recoveredSha256,
     instrumentedSha256: verified.instrumentedSha256,

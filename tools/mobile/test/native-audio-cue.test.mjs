@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, isRawWasmControlResponse, isRawWasmResponse, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture } from "../native-audio-proof.mjs";
+import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, isRawWasmControlResponse, isRawWasmResponse, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
 import { mobileWorkletProofPrefix } from "../worklet-proof-observer.mjs";
 
 const BANK = "a".repeat(64);
@@ -246,6 +246,55 @@ test("verifies the actual APK public package path and rejects mismatched package
     const mismatchedApk = join(root, "mismatched.apk");
     writeApk(mismatchedApk, "other-game");
     throws(() => verifyMobileApkFixture(mismatchedApk, fixture), /does not match independent metadata/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+test("allows only the exact proof-only raw-Wasm asset in the instrumented APK pair", () => {
+  const root = mkdtempSync(join(tmpdir(), "mobile-apk-pair-"));
+  const packageFile = "demo.tpk";
+  const packageBytes = Buffer.from("fixture package bytes");
+  const fixture = {
+    package: {
+      file: packageFile,
+      sha256: sha(packageBytes),
+      gameId: "fixture-game",
+    },
+  };
+  const controlBytes = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);
+  const writeApk = (apkPath, { instrumented: isInstrumented, control = controlBytes, includeControl = isInstrumented }) => {
+    const source = join(root, isInstrumented ? "proof" : "baseline");
+    const mobileAssets = join(source, "assets", "public", "apps", "mobile");
+    const fixtureAssets = join(source, "assets", "public", "public");
+    mkdirSync(mobileAssets, { recursive: true });
+    mkdirSync(fixtureAssets, { recursive: true });
+    writeFileSync(join(mobileAssets, "audio-worklet.js"), isInstrumented ? Buffer.concat([prefix, production]) : production);
+    if (isInstrumented) writeFileSync(join(mobileAssets, "audio-worklet.provenance.json"), JSON.stringify(manifestFor()));
+    if (includeControl) writeFileSync(join(mobileAssets, "raw-wasm-control.wasm"), control);
+    writeFileSync(join(fixtureAssets, packageFile), packageBytes);
+    writeFileSync(join(fixtureAssets, `${packageFile}.json`), JSON.stringify({
+      file: packageFile,
+      sha256: sha(packageBytes),
+      size: packageBytes.length,
+      gameId: fixture.package.gameId,
+    }));
+    execFileSync("zip", ["-qr", apkPath, "assets"], { cwd: source });
+  };
+  try {
+    const baselineApk = join(root, "baseline.apk");
+    const proofApk = join(root, "proof.apk");
+    writeApk(baselineApk, { instrumented: false });
+    writeApk(proofApk, { instrumented: true });
+    const result = verifyMobileApkPair(proofApk, baselineApk, fixture);
+    deepEqual(result.rawWasmControlSha256, sha(controlBytes));
+
+    const invalidControlApk = join(root, "invalid-control.apk");
+    writeApk(invalidControlApk, { instrumented: true, control: Buffer.from("not wasm") });
+    throws(() => verifyMobileApkPair(invalidControlApk, baselineApk, fixture), /raw-Wasm control asset has unexpected bytes/);
+
+    const contaminatedBaselineApk = join(root, "contaminated-baseline.apk");
+    writeApk(contaminatedBaselineApk, { instrumented: false, includeControl: true });
+    throws(() => verifyMobileApkPair(proofApk, contaminatedBaselineApk, fixture), /proof-only raw-Wasm control/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
