@@ -2,7 +2,7 @@
 type: feature
 title: "Import legacy boards as editable native scenes"
 ticket: 16
-status: built
+status: done
 baseline_revision: 'f79bfb86092d50dd893d6dae7accc4b5e2a6cc03'
 route: full
 route_source: auto
@@ -81,3 +81,5 @@ The packaged VS Code Web evidence passed through the required native-scene lane.
 ## Verification
 
 Run focused import and ownership tests, typecheck and scoped lint. Run the real browser editor and packaged VS Code Web journeys before publishing; merge only with the required CI gate.
+
+Merged as `ebd75f4c4742295100cad4ef2a256b2e39cd382f` in [#3303](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3303), closing #1851. The two real-host proofs above cover cancellation, separate build authorization and history.

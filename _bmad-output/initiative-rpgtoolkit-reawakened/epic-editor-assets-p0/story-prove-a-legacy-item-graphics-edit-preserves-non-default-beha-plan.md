@@ -2,7 +2,7 @@
 title: "Prove a legacy item graphics edit preserves non-default behavior bytes"
 type: feature
 ticket: 19
-status: built
+status: done
 baseline_revision: 34c737305f3c390b3aacdf5841ca050f372abcc3
 risk: low
 ---
@@ -19,3 +19,4 @@ Given an independently encoded minor-7 item with non-default behavior and opaque
 
 - `packages/editor-model/test/sprite-document.test.ts` writes the fixture directly from `docs/spec/formats/item.md#layout` and uses the unchanged byte ranges as its oracle, not the production item writer.
 - Dropping residue only when applying the walk-animation edit made the persisted-byte assertion fail: 408 bytes instead of 412. The mutation was restored. This is a model proof, not a replacement for the P0 two-host creator journey.
+- Merged as `0bac4768e1346d94eb9f8ad658941c2f9f5540e2` in [#3766](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3766), closing #3764 after required CI.

@@ -3,7 +3,7 @@ type: feature
 title: "Set collision and walk-behind on tiles and assets, and place packs that stay packs"
 ticket: 17
 created: '2026-11-21'
-status: built
+status: done
 baseline_revision: 'bf348bf443572f9b7a390bdacc1c3305bdd3c925'
 route: full
 route_source: auto
@@ -78,3 +78,5 @@ The real Chromium journey exposed a placement draft race after Copy ([#3313](htt
 Run targeted source-preservation, placement, build and runtime proof tests. Verify native editing through the live production browser workbench and the packaged VS Code Web extension. Run graph checks before pushing and require the GitHub CI gate before merging.
 
 Local evidence on Node 24.21.0: 49 focused codec, model, UI and built-runtime assertions passed. The real Chromium and packaged VS Code Web journeys both saved, undid/redid and reopened the fence owner, placed/moved/copied a linked pack, rebuilt two placements after an owner-only edit without changing the scene bytes, and deleted one placement from the compiled board. The legacy import proofs showed the native-only explanation. Targeted typecheck and lint, the dependency graph, generated help freshness and headless goldens passed.
+
+Merged as `bb877f82e64b43e15614cdab2e6718dc36c4596f` in [#3320](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3320), closing #1852. The runtime and two-host proofs above cover the delivered placement and reusable geometry.
