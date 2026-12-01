@@ -54,6 +54,17 @@ interface RenderCache {
   renderedPreviewVersion: number;
   renderedPreviewAllowed: boolean;
 }
+interface PendingFocus {
+  readonly target: HTMLElement;
+  cancelled: boolean;
+  readonly onFocusIn: (event: FocusEvent) => void;
+  readonly onPointerDown: (event: PointerEvent) => void;
+}
+
+function releasePendingFocus(pending: PendingFocus): void {
+  document.removeEventListener("focusin", pending.onFocusIn, true);
+  document.removeEventListener("pointerdown", pending.onPointerDown, true);
+}
 
 function brushRgba(color: string, transparent: boolean): readonly [number, number, number, number] {
   return [
@@ -156,8 +167,8 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     readonly finish: () => void;
   }[]>([]);
   const applyCommandRef = useRef<(command: TilesetArtCommand, finish?: () => void) => void>(() => undefined);
-  const pendingFocusRef = useRef<HTMLElement | null>(null);
-  useEffect(() => pendingEdits.register({
+  const pendingFocusRef = useRef<PendingFocus | null>(null);
+  useLayoutEffect(() => pendingEdits.register({
     busy: () => submitted.current.busy(),
     idle: () => submitted.current.idle(),
     lock: (locked) => {
@@ -228,24 +239,34 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   }, [doc, tiles, selectedTile, snapshot.conflict, snapshot.readOnly]);
   useLayoutEffect(() => {
     if (applyPending) return;
-    const target = pendingFocusRef.current;
-    pendingFocusRef.current = null;
-    if (target === null) return;
+    const pending = pendingFocusRef.current;
+    if (pending === null) return;
     let frame = 0;
+    const clear = (): void => {
+      releasePendingFocus(pending);
+      if (pendingFocusRef.current === pending) pendingFocusRef.current = null;
+    };
     const restore = (): void => {
-      if (!target.isConnected) return;
+      if (pending.cancelled || !pending.target.isConnected) {
+        clear();
+        return;
+      }
       const active = document.activeElement;
-      if (active !== document.body && active !== target) return;
-      if (target.matches(":disabled")) {
+      if (active !== document.body && active !== pending.target) {
+        pending.cancelled = true;
+        clear();
+        return;
+      }
+      if (pending.target.matches(":disabled")) {
         frame = requestAnimationFrame(restore);
         return;
       }
-      target.focus();
+      pending.target.focus();
+      clear();
     };
     frame = requestAnimationFrame(restore);
     return () => cancelAnimationFrame(frame);
   }, [applyPending]);
-
   useEffect(() => {
     const onWindowBlur = (): void => cancelGesture(false);
     window.addEventListener("blur", onWindowBlur);
@@ -253,9 +274,13 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       window.removeEventListener("blur", onWindowBlur);
       cancelGesture();
       renderCache.current = null;
+      const pendingFocus = pendingFocusRef.current;
+      if (pendingFocus !== null) {
+        releasePendingFocus(pendingFocus);
+        pendingFocusRef.current = null;
+      }
     };
   }, []);
-
   useEffect(() => {
     if (snapshot.conflict === null) setConflictDismissed(false);
   }, [snapshot.conflict]);
@@ -415,16 +440,37 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const applyCommand = (command: TilesetArtCommand, finishPending?: () => void): void => {
     if (finishPending === undefined && (!canTransform || pendingEditsLockedRef.current || savePendingRef.current)) return;
     const finish = finishPending ?? submitted.current.begin();
-    if (finishPending !== undefined && doc !== currentDocumentRef.current) {
-      finish();
-      return;
+    if (finishPending !== undefined) {
+      if (doc !== currentDocumentRef.current) {
+        finish();
+        return;
+      }
+      const current = doc.getSnapshot();
+      if (current.conflict !== null || current.readOnly !== null || current.tiles.length === 0 || canvasIssue !== null) {
+        setRefusal("The tileset is no longer editable; the queued artwork command was not applied.");
+        finish();
+        return;
+      }
     }
     if (applyPendingRef.current) {
       pendingCommandsRef.current.push({ document: doc, command, finish });
       return;
     }
     if (pendingFocusRef.current === null && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
-      pendingFocusRef.current = document.activeElement;
+      const target = document.activeElement;
+      const pending: PendingFocus = {
+        target,
+        cancelled: false,
+        onFocusIn: (event) => {
+          if (event.target !== target && event.target !== document.body) pending.cancelled = true;
+        },
+        onPointerDown: (event) => {
+          if (!(event.target instanceof Node) || !target.contains(event.target)) pending.cancelled = true;
+        },
+      };
+      pendingFocusRef.current = pending;
+      document.addEventListener("focusin", pending.onFocusIn, true);
+      document.addEventListener("pointerdown", pending.onPointerDown, true);
     }
     applyPendingRef.current = true;
     setApplyPending(true);

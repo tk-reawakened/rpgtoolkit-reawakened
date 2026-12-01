@@ -263,6 +263,120 @@ test("tileset transforms stay pending through acknowledgements and respect the h
     restoreCanvas();
   }
 });
+test("tileset view inherits a save lock already held by the host", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const pendingEdits = createPendingEdits();
+  pendingEdits.lock(true);
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  const restoreCanvas = installTestCanvas();
+  try {
+    await act(() => { handle = mount(el, { document: opened.document, services: host, pendingEdits }); });
+    const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
+    ok(rotate?.disabled, "a newly mounted view receives the host's active save lock before use");
+  } finally {
+    pendingEdits.lock(false);
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
+});
+
+test("queued artwork commands refuse after an external conflict arrives", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  const external = createTilesetArtDocument(host.fs, identity, initial);
+  ok(external.ok);
+  ok(paint(external.document, 0).ok);
+  const pendingEdits = createPendingEdits();
+  let release!: () => void;
+  const acknowledgment = new Promise<void>((resolve) => { release = resolve; });
+  let first = true;
+  const decorated = realViewDocument(doc, () => doc.save(), async (command: TilesetArtCommand) => {
+    const result = doc.apply(command);
+    if (first) {
+      first = false;
+      await acknowledgment;
+    }
+    return result;
+  });
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  const restoreCanvas = installTestCanvas();
+  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  try {
+    const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
+    const mirror = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.mirrorHorizontal"]');
+    ok(rotate && mirror);
+    await act(() => { rotate.click(); mirror.click(); });
+    equal(doc.getSnapshot().edits.length, 1, "the first operation has reached the document while the second remains queued");
+    ok((await host.fs.writeProject(identity.projectId, PATH, external.document.serialize())).ok);
+    equal(await doc.checkExternal(), "conflict");
+    const settlement = pendingEdits.settle("explicit");
+    release();
+    const outcome = await settlement;
+    ok(outcome.ok);
+    equal(doc.getSnapshot().edits.length, 1, "the queued operation is not applied over the new conflict");
+    ok([...el.querySelectorAll('[role="alert"]')].some((node) => node.textContent?.includes("queued artwork command was not applied")), "the refused queued operation is visible");
+  } finally {
+    release();
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
+});
+
+test("transform completion does not steal focus after the user moves away", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const pendingEdits = createPendingEdits();
+  let release!: () => void;
+  const acknowledgment = new Promise<void>((resolve) => { release = resolve; });
+  const decorated = realViewDocument(opened.document, () => opened.document.save(), async (command: TilesetArtCommand) => {
+    await acknowledgment;
+    return opened.document.apply(command);
+  });
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  const restoreCanvas = installTestCanvas();
+  const originalBodyTabIndex = document.body.getAttribute("tabindex");
+  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  try {
+    const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
+    ok(rotate);
+    rotate.focus();
+    await act(() => rotate.click());
+    const amount = el.querySelector<HTMLInputElement>('input[aria-label="Wrap-scroll pixels"]');
+    ok(amount);
+    amount.focus();
+    document.body.tabIndex = -1;
+    document.body.focus();
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    release();
+    const settled = await pendingEdits.settle("explicit");
+    ok(settled.ok);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    equal(document.activeElement, document.body, "the completed transform leaves focus where the user moved it");
+  } finally {
+    release();
+    if (originalBodyTabIndex === null) document.body.removeAttribute("tabindex");
+    else document.body.setAttribute("tabindex", originalBodyTabIndex);
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
+});
 test("wrap-scroll amount clamps to the reloaded tile dimensions", async () => {
   const initial = exampleTileset();
   const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
