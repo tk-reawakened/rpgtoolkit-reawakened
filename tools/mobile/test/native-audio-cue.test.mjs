@@ -1,10 +1,10 @@
 import { deepEqual, match, throws } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, classifyRawWasmResponse, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
 import { mobileWorkletProofPrefix } from "../worklet-proof-observer.mjs";
@@ -305,40 +305,86 @@ test("allows only the exact proof-only raw-Wasm asset in the instrumented APK pa
     rmSync(root, { recursive: true, force: true });
   }
 });
-test("ordinary mobile build removes raw-Wasm proof files from a reused dist directory", () => {
+const createIsolatedMobileBuildRoot = (repoRoot, root) => {
+  const linkDirectory = (relative) => {
+    const target = join(root, relative);
+    mkdirSync(dirname(target), { recursive: true });
+    symlinkSync(join(repoRoot, relative), target, process.platform === "win32" ? "junction" : "dir");
+  };
+  for (const relative of [
+    "node_modules",
+    "media",
+    "packages/runner-mobile/app",
+    "packages/runner-web",
+    "packages/synth",
+    "stock",
+  ]) linkDirectory(relative);
+  for (const relative of [
+    "tools/build-outputs.mjs",
+    "tools/decoder-wasm-guard.mjs",
+    "tools/mobile/build.mjs",
+    "tools/mobile/worklet-proof-observer.mjs",
+  ]) {
+    const target = join(root, relative);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(join(repoRoot, relative), target);
+  }
+  return join(root, "tools", "mobile", "build.mjs");
+};
+
+const runIsolatedMobileBuild = (root, buildScript, proofPackage, instrumented) => {
+  const env = { ...process.env, MOBILE_PROOF_PACKAGE: proofPackage };
+  if (instrumented) env.MOBILE_PROVENANCE_INSTRUMENT = "1";
+  else delete env.MOBILE_PROVENANCE_INSTRUMENT;
+  execFileSync(process.execPath, [buildScript], { cwd: root, env, stdio: "pipe" });
+};
+
+test("ordinary mobile build removes raw-Wasm proof files from an isolated reused dist directory", () => {
   const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
-  const buildScript = fileURLToPath(new URL("../build.mjs", import.meta.url));
-  const appDist = join(repoRoot, "packages", "runner-mobile", "dist", "apps", "mobile");
-  const publicDist = join(repoRoot, "packages", "runner-mobile", "dist", "public");
+  const isolatedRoot = mkdtempSync(join(tmpdir(), "mobile-build-proof-cleanup-"));
+  const buildScript = createIsolatedMobileBuildRoot(repoRoot, isolatedRoot);
+  const fixtureDirectory = mkdtempSync(join(tmpdir(), "mobile-build-proof-package-"));
+  const proofPackage = join(fixtureDirectory, "demo.tpk");
+  const appDist = join(isolatedRoot, "packages", "runner-mobile", "dist", "apps", "mobile");
   const rawWasm = join(appDist, "raw-wasm-control.wasm");
   const manifest = join(appDist, "audio-worklet.provenance.json");
-  const packageTarget = join(publicDist, "demo.tpk");
-  const descriptorTarget = `${packageTarget}.json`;
-  const previousPackage = existsSync(packageTarget) ? readFileSync(packageTarget) : null;
-  const previousDescriptor = existsSync(descriptorTarget) ? readFileSync(descriptorTarget) : null;
-  const fixtureDirectory = mkdtempSync(join(tmpdir(), "mobile-build-proof-cleanup-"));
-  const proofPackage = join(fixtureDirectory, "demo.tpk");
   writeFileSync(proofPackage, Buffer.from("small proof build fixture"));
   writeFileSync(`${proofPackage}.json`, JSON.stringify({ file: "demo.tpk" }));
-  const runBuild = (instrumented) => {
-    const env = { ...process.env, MOBILE_PROOF_PACKAGE: proofPackage };
-    if (instrumented) env.MOBILE_PROVENANCE_INSTRUMENT = "1";
-    else delete env.MOBILE_PROVENANCE_INSTRUMENT;
-    execFileSync(process.execPath, [buildScript], { cwd: repoRoot, env, stdio: "pipe" });
-  };
   try {
-    runBuild(true);
+    runIsolatedMobileBuild(isolatedRoot, buildScript, proofPackage, true);
     deepEqual(readFileSync(rawWasm), Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]));
     match(readFileSync(manifest, "utf8"), /"artifact": "instrumented-test-only"/);
-    runBuild(false);
+    runIsolatedMobileBuild(isolatedRoot, buildScript, proofPackage, false);
     deepEqual(existsSync(rawWasm), false);
     deepEqual(existsSync(manifest), false);
   } finally {
-    mkdirSync(publicDist, { recursive: true });
-    if (previousPackage === null) rmSync(packageTarget, { force: true });
-    else writeFileSync(packageTarget, previousPackage);
-    if (previousDescriptor === null) rmSync(descriptorTarget, { force: true });
-    else writeFileSync(descriptorTarget, previousDescriptor);
+    rmSync(isolatedRoot, { recursive: true, force: true });
     rmSync(fixtureDirectory, { recursive: true, force: true });
   }
+  deepEqual(existsSync(isolatedRoot), false, "the temporary build root is removed after success");
+});
+
+test("a failed proof mobile build leaves workspace outputs untouched and cleans its isolated outputs", () => {
+  const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
+  const isolatedRoot = mkdtempSync(join(tmpdir(), "mobile-build-proof-failure-"));
+  const buildScript = createIsolatedMobileBuildRoot(repoRoot, isolatedRoot);
+  const missingPackage = join(isolatedRoot, "missing-demo.tpk");
+  const appDist = join(isolatedRoot, "packages", "runner-mobile", "dist", "apps", "mobile");
+  const rawWasm = join(appDist, "raw-wasm-control.wasm");
+  const manifest = join(appDist, "audio-worklet.provenance.json");
+  let failure;
+  try {
+    try {
+      runIsolatedMobileBuild(isolatedRoot, buildScript, missingPackage, true);
+    } catch (error) {
+      failure = error;
+    }
+    if (failure === undefined) throw new Error("the proof build should fail when its package fixture is missing");
+    match(String(failure.stderr), /demo\.tpk and its descriptor must be built first/);
+    deepEqual(existsSync(rawWasm), true, "the failure occurs after the proof-only output was created");
+    match(readFileSync(manifest, "utf8"), /"artifact": "instrumented-test-only"/);
+  } finally {
+    rmSync(isolatedRoot, { recursive: true, force: true });
+  }
+  deepEqual(existsSync(isolatedRoot), false, "the temporary build root is removed after failure");
 });
