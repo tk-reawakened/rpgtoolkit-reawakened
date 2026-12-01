@@ -158,6 +158,8 @@ export type BoardCommand = SetTileCommand | SetTilesCommand | SetBoardFieldsComm
  * gives the same references.
  */
 export interface BoardDocumentFields {
+  /** In-memory content revision. Changes on edits, undo, redo and reload, not on selection or Save. */
+  readonly revision: number;
   /** The minor version the file was opened at and is saved at (AD-18). */
   readonly minor: number;
   /** Background image reference used by the board preview and visibility control. */
@@ -815,7 +817,8 @@ export const boardCodec: DocumentCodec<Board, BoardCommand, BoardDocumentFields>
     return `Put ${command.tile === "" ? "an empty cell" : `"${command.tile}"`} at layer ${command.layer}, column ${command.x}, row ${command.y}`;
   },
   summary: (model) => `${model.sizeX}×${model.sizeY} board, ${model.sizeL} layers`,
-  fields: (model) => ({
+  fields: (model, revision = 0) => ({
+    revision,
     minor: model.minor,
     backgroundImage: model.properties.backgroundImage,
     grid: boardGrid(model.sizeX, model.sizeY, model.coordType),

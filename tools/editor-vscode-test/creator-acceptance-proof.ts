@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { BinaryReader, loadPackage, readAnimation, readBoard, readCharacter, readItem, readMainFile, readTileBitmap, TILE_BITMAP_MAGIC, writeTileBitmap } from "@tk-reawakened/core";
 import { tileBasePoint } from "@tk-reawakened/editor-model";
-import type { expect as playwrightExpect, Frame, Page } from "@playwright/test";
+import type { expect as playwrightExpect, Frame, Locator, Page } from "@playwright/test";
 
 type Expect = typeof playwrightExpect;
 
@@ -37,6 +37,8 @@ export interface CreatorAcceptanceHost {
   readBacking(path: string): Promise<Uint8Array>;
   writeBacking(path: string, bytes: Uint8Array): Promise<void>;
   backingExists(path: string): Promise<boolean>;
+  inspector(): Locator;
+  setInspectorFrame(frame: Frame): void;
 }
 
 const projectPath = (relative: string): string => `${CREATOR_PROJECT}/${relative}`;
@@ -161,6 +163,11 @@ export async function runVscodeCreatorAcceptanceProof(
     if (found === undefined) throw new Error(`The active VS Code custom editor (${selector}) was not found`);
     return found;
   };
+  const showBoardInspector = async (): Promise<Locator> => {
+    await runCommand("RPG Toolkit: Show Board Inspector");
+    host.setInspectorFrame(await activeFrame(".tkr-board-inspector"));
+    return host.inspector();
+  };
   const closeActiveEditor = async (): Promise<void> => {
     // Close every group's editor so the next document's webview is the only candidate frame, never a retained stale one.
     await runCommand("View: Close All Editors");
@@ -274,6 +281,7 @@ export async function runVscodeCreatorAcceptanceProof(
   // typed into the board's accessible tile field. Both are the controls the shipped browser host uses, so no canvas
   // geometry has to be inferred from a layout that the tileset browser can resize.
   await openPath(BOARD);
+  await showBoardInspector();
   let boardEditor = await activeFrame(".tkr-board");
   await expect(boardEditor.locator(".tkr-board-state")).toHaveText("All changes saved");
   const boardBefore = await decodeBoard();
@@ -312,7 +320,7 @@ export async function runVscodeCreatorAcceptanceProof(
 
   // Board links and the authored player start. The start is applied and confirmed first: the general Apply writes the
   // document's current start, so dispatching both back-to-back lets that older value race over the new one.
-  const properties = boardEditor.locator(".tkr-board-properties");
+  const properties = host.inspector().locator(".tkr-board-properties");
   await properties.locator("summary").click();
   await expect(properties).toHaveAttribute("open", "");
   await properties.getByLabel("Start column", { exact: true }).fill("2");
@@ -340,7 +348,7 @@ export async function runVscodeCreatorAcceptanceProof(
   expect((await decodeBoard()).links.north).toBe("north.prg");
 
   // Board objects: an item-backed sprite (character/item placement) and an image object, placed on the canvas centre.
-  const inspector = boardEditor.locator(".tkr-board-objects:visible");
+  const inspector = host.inspector().locator(".tkr-board-objects:visible");
   const clickCanvasCentre = async (): Promise<void> => {
     await canvas.scrollIntoViewIfNeeded();
     const box = await canvas.boundingBox();
@@ -402,6 +410,7 @@ export async function runVscodeCreatorAcceptanceProof(
 
   // Select the saved bitmap as a whole stamp at the saved player start; its cells flatten to precise legacy references.
   await openPath(BOARD);
+  await showBoardInspector();
   boardEditor = await activeFrame(".tkr-board");
   await boardEditor.getByLabel("Source", { exact: true }).selectOption({ label: "acceptance-stamp.tbm (tile bitmap)" });
   const bitmapStamp = boardEditor.locator('[data-browser-reference="acceptance-stamp.tbm"] .tkr-tileset-browser-source');
@@ -599,9 +608,10 @@ export async function runVscodeCreatorAcceptanceProof(
 
   // Reopen the board, assert the saved authored values, and follow the saved link to its program and back.
   await openPath(BOARD);
+  await showBoardInspector();
   boardEditor = await activeFrame(".tkr-board");
   await expect(boardEditor.locator(".tkr-board-state")).toHaveText("All changes saved");
-  const reopenedProperties = boardEditor.locator(".tkr-board-properties");
+  const reopenedProperties = host.inspector().locator(".tkr-board-properties");
   await reopenedProperties.locator("summary").click();
   await expect(reopenedProperties.getByLabel("North link", { exact: true })).toHaveValue("north.prg");
   await expect(reopenedProperties.getByRole("status").filter({ hasText: "Player start marker: column 2, row 2, layer 1" })).toBeVisible();

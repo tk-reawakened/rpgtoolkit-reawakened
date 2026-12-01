@@ -553,8 +553,9 @@ test("real board icon tools, selection and Save are commands without asset-list 
   const disconnect = connectEditorCommands(s.el, commands);
   try {
     for (const label of ["Draw", "Select", "Flood fill", "Erase", "Rectangle", "Dropper", "Scroll", "Zoom"]) {
-      const command = commands.filter(`Board: ${label}`).find((entry) => entry.label === `Board: ${label}`);
-      ok(command, label);
+      const tools = commands.filter(label).filter((entry) => entry.label === label);
+      equal(tools.length, 1, `${label} is registered only once`);
+      const command = tools[0]!;
       await act(() => { commands.execute(command.id); });
       const selected = s.el.querySelector<HTMLButtonElement>(`.tkr-board-tool[aria-label="${label}"]`)!;
       equal(selected.getAttribute("aria-pressed"), "true");
@@ -563,8 +564,8 @@ test("real board icon tools, selection and Save are commands without asset-list 
     }
     equal(commands.filter("More actions").length, 0);
     equal(commands.filter("Select as board brush").length, 0);
-    await act(() => { commands.execute(commands.filter("Board: Draw")[0]!.id); });
-    await act(() => { commands.execute(commands.filter("Board: Select all")[0]!.id); });
+    await act(() => { commands.execute("board.toolDraw"); });
+    await act(() => { commands.execute("board.selectAll"); });
     ok(s.el.querySelector('.tkr-board-selection')?.textContent?.includes("columns 1 to 2"));
     await act(() => { s.doc.apply({ type: "set-tile", layer: 0, x: 0, y: 0, tile: GRASS }); });
     await settle();

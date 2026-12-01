@@ -487,7 +487,7 @@ function viewDocumentFor(project: WebProject, document: AnyDocument, projectLayo
     identity: board.identity,
     getSnapshot: () => board.getSnapshot(),
     subscribe: (listener) => board.subscribe(listener),
-    apply: (command) => board.apply(command),
+    apply: (command, options) => board.apply(command, options),
     save: () => board.save(),
     resolveConflict: (choice) => board.resolveConflict(choice),
     preview: async (request) => {
@@ -574,6 +574,7 @@ export function mountDocumentView(
   audition?: AuditionPanel,
   /** Where this document's folders are now; the host re-resolves them when a mounted view is refreshed. */
   resolveLayout?: () => Promise<ProjectLayout>,
+  boardWorkspace?: ViewContext["boardWorkspace"],
 ): DocumentView {
   const browserLayout = projectLayout;
   let mounted: ViewHandle | null = null;
@@ -614,6 +615,7 @@ export function mountDocumentView(
       pendingEdits: project.workspace.pendingEdits(document),
       ...(navigation === undefined ? {} : { navigation }),
       ...(audition === undefined ? {} : { audition }),
+      ...(boardWorkspace === undefined ? {} : { boardWorkspace }),
     });
     if (sourceRequest !== null && mounted.revealSource !== undefined) {
       const request = sourceRequest;

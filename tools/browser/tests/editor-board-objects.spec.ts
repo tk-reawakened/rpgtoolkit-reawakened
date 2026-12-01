@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
-import { boardObjectsProofFiles, runBoardObjectsProof } from "@tk-reawakened/editor-vscode-test/board-objects-proof";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { BinaryReader, readBoard } from "@tk-reawakened/core";
+import { boardObjectsProofFiles, OBJECTS_BOARD, OBJECTS_ITEM, runBoardObjectsProof } from "@tk-reawakened/editor-vscode-test/board-objects-proof";
+
+const SECOND_BOARD = "Game/Example/Boards/second-objects-proof.brd";
 
 test.use({ screenshot: "only-on-failure" });
 interface ProofWindow extends Window { __objectsFolder?: FileSystemDirectoryHandle }
@@ -14,7 +17,7 @@ async function read(page: Page, path: string): Promise<Uint8Array> {
     return [...new Uint8Array(await (await (await directory.getFileHandle(parts.at(-1)!)).getFile()).arrayBuffer())];
   }, path));
 }
-async function openFile(page: Page, path: string): Promise<void> {
+async function openFile(page: Page, path: string, inSplit = false): Promise<void> {
   // The file tree is in the navigator's Files view (story 11.30); showing it again changes nothing.
   await page.getByRole("button", { name: "Files", exact: true }).click();
   const tab = page.getByRole("tab", { name: new RegExp(`^${path.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
@@ -27,17 +30,22 @@ async function openFile(page: Page, path: string): Promise<void> {
     const name = path.split("/").at(-1)!;
     await page.getByRole("treeitem", { name: new RegExp(`^${name.replaceAll(".", "\\.")},`) }).dblclick();
   }
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  if (inSplit) await expect(page.locator(".tkr-editor-slot-split")).toHaveAttribute("data-active-editor-pane", "true");
+  else await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
 test("board objects render, edit, visit definitions and survive browser save and document recreation", async ({ page }, testInfo) => {
   // Paced OPFS, real canvas, Monaco and document recreation prove host behavior that a sub-second unit cannot.
-  test.setTimeout(120_000); page.setDefaultTimeout(10_000);
+  test.setTimeout(120_000);
+  page.setDefaultTimeout(10_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  const objectFiles = boardObjectsProofFiles();
   const files = [
     { path: "Main/example.gam", bytes: [...readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url))] },
-    ...boardObjectsProofFiles().map((file) => ({ path: file.path, bytes: [...file.bytes] })),
+    ...objectFiles.map((file) => ({ path: file.path, bytes: [...file.bytes] })),
+    { path: SECOND_BOARD, bytes: [...objectFiles.find((file) => file.path === OBJECTS_BOARD)!.bytes] },
   ];
   await page.addInitScript(async ({ files, name }) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true });
@@ -56,7 +64,143 @@ test("board objects render, edit, visit definitions and survive browser save and
   await expect(page.getByLabel("Game title")).toBeVisible();
   const pane = () => page.locator(".tkr-editor-pane:not([hidden])");
   const board = () => pane().locator(".tkr-board");
+  const inspector = () => page.locator(".tkr-board-inspector:visible");
+  const visibleBoards = () => page.locator(".tkr-editor-pane:not([hidden]) .tkr-board");
+  const focusView = async (view: Locator, mode: "tiles" | "sprites" | "vectors"): Promise<void> => {
+    await view.locator(`[data-board-mode="${mode}"]`).click();
+    await expect.poll(() => view.evaluate((element) => element.closest('[data-active-editor-pane="true"]') !== null)).toBe(true);
+  };
+  const settle = () => page.waitForTimeout(80);
+  await openFile(page, OBJECTS_BOARD);
+  await expect(inspector().locator(".tkr-board-inspector-header p")).toHaveAttribute("title", OBJECTS_BOARD);
+  await openFile(page, SECOND_BOARD);
+  await expect(inspector().locator(".tkr-board-inspector-header p")).toHaveAttribute("title", SECOND_BOARD);
+  await openFile(page, OBJECTS_BOARD);
+  const originalBytes = await read(page, OBJECTS_BOARD);
+  await page.locator('[data-command="browser.splitView"]').click();
+  await settle();
+  await expect(visibleBoards()).toHaveCount(2);
+  const firstView = page.locator(".tkr-editor-slot-primary .tkr-editor-pane:not([hidden]) .tkr-board");
+  const secondView = page.locator(".tkr-editor-slot-split .tkr-board");
+  await focusView(firstView, "tiles");
+  await firstView.locator('[data-board-mode="sprites"]').click();
+  await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
+  await firstView.locator(".tkr-board-zoom-in").click();
+  const firstZoom = await firstView.locator(".tkr-board-zoom").innerText();
+  await focusView(secondView, "tiles");
+  await secondView.locator('[data-board-mode="vectors"]').click();
+  await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
+  await secondView.locator(".tkr-board-zoom-in").click();
+  await secondView.locator(".tkr-board-zoom-in").click();
+  const secondZoom = await secondView.locator(".tkr-board-zoom").innerText();
+  expect(secondZoom).not.toBe(firstZoom);
+  await focusView(firstView, "sprites");
+  await expect(inspector().getByLabel("Item definition", { exact: true })).toHaveValue("objects-chest.itm");
+  await expect(firstView.locator(".tkr-board-zoom")).toHaveText(firstZoom);
+  await focusView(secondView, "vectors");
+  await expect(inspector().getByLabel("Type", { exact: true })).toHaveValue("1");
+  await expect(secondView.locator(".tkr-board-zoom")).toHaveText(secondZoom);
+
+  // A real edit saved from one view is undone through the other view's shared document history.
+  await focusView(firstView, "sprites");
+  await inspector().getByLabel("X pixel (bottom-centre)", { exact: true }).fill("208");
+  await inspector().getByRole("button", { name: "Apply", exact: true }).click();
+  await settle();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await settle();
+  await expect(firstView.locator(".tkr-board-state")).toHaveText("All changes saved");
+  const editedBytes = await read(page, OBJECTS_BOARD);
+  expect(editedBytes).not.toEqual(originalBytes);
+  const editedBoard = readBoard(new BinaryReader(editedBytes));
+  if (!editedBoard.ok) throw new Error(editedBoard.error.message);
+  expect(editedBoard.value.sprites[1]?.x).toBe(208);
+  await focusView(secondView, "vectors");
+  await secondView.locator(".tkr-board-undo").click();
+  await settle();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await settle();
+  await expect(secondView.locator(".tkr-board-state")).toHaveText("All changes saved");
+  expect(await read(page, OBJECTS_BOARD)).toEqual(originalBytes);
+  await expect(inspector().getByLabel("Type", { exact: true })).toHaveValue("1");
+
+  // A linked document opened from a split returns to that exact view, not an existing primary tab for the same file.
+  await secondView.locator('[data-board-mode="programs"]').click();
+  await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
+  await inspector().getByRole("button", { name: "Open program", exact: true }).click();
+  await expect(page.getByRole("tab", { name: /objects-link\.prg$/, selected: true })).toBeVisible();
+  await page.getByRole("button", { name: "Return to board", exact: true }).click();
+  await expect(inspector().getByLabel("Program file", { exact: true })).toHaveValue("objects-link.prg");
+  await expect(secondView.locator(".tkr-board-zoom")).toHaveText(secondZoom);
+  await openFile(page, OBJECTS_BOARD);
+  await expect(inspector().getByLabel("Item definition", { exact: true })).toHaveValue("objects-chest.itm");
+
+  // Two different boards stay on screen; keyboard Undo and the header Save target the chosen split, not the tab strip.
+  await page.getByLabel("Board in second pane", { exact: true }).selectOption({ label: SECOND_BOARD });
+  await expect(visibleBoards()).toHaveCount(2);
+  await focusView(secondView, "sprites");
+  await expect(inspector().locator(".tkr-board-inspector-header p")).toHaveAttribute("title", SECOND_BOARD);
+  await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
+  const otherX = inspector().getByLabel("X pixel (bottom-centre)", { exact: true });
+  const originalOtherX = await otherX.inputValue();
+  const originalOtherBytes = await read(page, SECOND_BOARD);
+  await otherX.fill("219");
+  await inspector().getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(secondView.locator(".tkr-board-state")).not.toHaveText("All changes saved");
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect.poll(async () => {
+    const parsed = readBoard(new BinaryReader(await read(page, SECOND_BOARD)));
+    return parsed.ok ? parsed.value.sprites[1]?.x : null;
+  }).toBe(219);
+  expect(await read(page, OBJECTS_BOARD)).toEqual(originalBytes);
+  await focusView(firstView, "sprites");
+  await expect(inspector().locator(".tkr-board-inspector-header p")).toHaveAttribute("title", OBJECTS_BOARD);
+  await focusView(secondView, "sprites");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(otherX).toHaveValue(originalOtherX);
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect.poll(() => read(page, SECOND_BOARD)).toEqual(originalOtherBytes);
+
+  await page.locator('[data-command="browser.closeSplitView"]').click();
+  await settle();
+  await expect(visibleBoards()).toHaveCount(1);
+  await openFile(page, SECOND_BOARD);
+  const secondDocumentBoard = page.locator(".tkr-editor-pane:not([hidden]) .tkr-board");
+  await expect(inspector().locator(".tkr-board-inspector-header p")).toHaveAttribute("title", SECOND_BOARD);
+  await secondDocumentBoard.locator('[data-command="board.showSettings"]').click();
+  await expect(inspector().locator(".tkr-board-properties")).toHaveAttribute("open", "");
+  await expect(secondDocumentBoard.locator("canvas.tkr-board-canvas")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("board-inspector-light-normal.png"), fullPage: true, animations: "disabled" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: testInfo.outputPath("board-inspector-dark.png"), fullPage: true, animations: "disabled" });
+  await page.emulateMedia({ colorScheme: "light", forcedColors: "active" });
+  await page.screenshot({ path: testInfo.outputPath("board-inspector-forced-colors.png"), fullPage: true, animations: "disabled" });
+  await page.emulateMedia({ forcedColors: "none" });
+  await page.locator('[data-command="board.hideInspector"]').click();
+  await expect(inspector()).toHaveCount(0);
+  await expect(secondDocumentBoard.locator("canvas.tkr-board-canvas")).toBeVisible();
+  await secondDocumentBoard.getByRole("button", { name: "Inspector", exact: true }).click();
+  await expect(inspector()).toBeVisible();
+  await expect(inspector().locator(".tkr-board-properties")).toHaveAttribute("open", "");
+
+  await page.setViewportSize({ width: 800, height: 850 });
+  await expect(secondDocumentBoard.locator("canvas.tkr-board-canvas")).toBeVisible();
+  await page.locator('[data-command="board.hideInspector"]').click();
+  await expect(inspector()).toHaveCount(0);
+  await expect(secondDocumentBoard.locator("canvas.tkr-board-canvas")).toBeVisible();
+  await secondDocumentBoard.getByRole("button", { name: "Inspector", exact: true }).click();
+  await expect(inspector()).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("board-inspector-narrow.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.getByRole("button", { name: `Close ${SECOND_BOARD}`, exact: true }).click();
+  await page.getByRole("button", { name: `Close ${OBJECTS_BOARD}`, exact: true }).click();
+  await expect(page.getByRole("tab", { name: SECOND_BOARD, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: OBJECTS_BOARD, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Board inspector", exact: true })).toBeHidden();
+  await openFile(page, OBJECTS_BOARD);
+
   await runBoardObjectsProof({
+    inspector,
     page,
     read: (path) => read(page, path),
     openBoard: async (path) => { await openFile(page, path); await expect(board()).toBeVisible(); return board(); },
@@ -112,6 +256,40 @@ test("board objects render, edit, visit definitions and survive browser save and
     },
     settle: () => page.waitForTimeout(80),
   }, expect);
-  expect(errors).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("board-objects.png"), fullPage: true });
+
+  // Closing the primary tab leaves the split as the last editor. Project switching must still settle its unsaved edit.
+  await page.locator('[data-command="browser.splitView"]').click();
+  await expect(visibleBoards()).toHaveCount(2);
+  await page.getByRole("button", { name: `Close ${OBJECTS_BOARD}`, exact: true }).click();
+  await expect(page.getByRole("tab", { name: OBJECTS_BOARD, exact: true })).toHaveCount(0);
+  const onlySplit = page.locator(".tkr-editor-slot-split .tkr-board");
+  await expect(onlySplit.locator("canvas.tkr-board-canvas")).toBeVisible();
+  await onlySplit.locator('[data-command="board.modeSprites"]').click();
+  await openFile(page, OBJECTS_BOARD, true);
+  await expect(page.getByRole("tab", { name: OBJECTS_BOARD, exact: true })).toHaveCount(0);
+  await expect(onlySplit.locator('[data-command="board.modeSprites"]')).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("tab", { name: OBJECTS_ITEM, exact: true }).click();
+  await expect(page.getByRole("complementary", { name: "Board inspector", exact: true }).getByRole("status")).toHaveText("Focus a board to inspect it.");
+  await onlySplit.locator('[data-command="board.showSettings"]').click();
+  const music = inspector().getByLabel("Background music", { exact: true });
+  await music.fill("split-only.mid");
+  await inspector().locator(".tkr-board-properties").getByRole("button", { name: "Apply", exact: true }).click();
+  const diskBeforeSplitClose = await read(page, OBJECTS_BOARD);
+  const nextSession = page.locator("#open-session");
+  await nextSession.setInputFiles("docs/spec/examples/versions/main/main_minor4.gam");
+  const confirmation = page.getByRole("dialog").filter({ hasText: "Save the changes" });
+  await expect(confirmation).toContainText(OBJECTS_BOARD);
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(onlySplit).toBeVisible();
+  expect(await read(page, OBJECTS_BOARD)).toEqual(diskBeforeSplitClose);
+  await nextSession.setInputFiles("docs/spec/examples/versions/main/main_minor4.gam");
+  await expect(confirmation).toContainText(OBJECTS_BOARD);
+  await confirmation.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "main_minor4.gam", exact: true })).toBeVisible();
+  const persisted = readBoard(new BinaryReader(await read(page, OBJECTS_BOARD)));
+  if (!persisted.ok) throw new Error(persisted.error.message);
+  expect(persisted.value.properties.backgroundMusic).toBe("split-only.mid");
+
+  expect(errors).toEqual([]);
 });

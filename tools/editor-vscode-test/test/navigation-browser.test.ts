@@ -5,6 +5,7 @@ import { deepEqual, equal, match, notEqual, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
 import type { DialogQuestion, DialogService, OutsideFile } from "@tk-reawakened/platform-services";
 import { MemoryDirectory, type WriteControl } from "../conformance/memory-directory.ts";
 import { settle, type Act } from "../conformance/view.ts";
@@ -164,6 +165,77 @@ test("a board's tab shows an unsaved edit, and closing it asks; a refused close 
   bench.dispose();
 });
 
+test("a captured focused split view closes itself after focus moves, and remains the active document after its tab closes", async () => {
+  const { web, element } = project();
+  const bench = await benchFor(web, element);
+  await bench.openPath("Boards/village.brd");
+  await settle(act);
+  const document = web.workspace.documents()[0]!;
+  await click(button(element, "Split editor"));
+  const primaryBoard = element.querySelector(".tkr-editor-slot-primary .tkr-board");
+  const splitBoard = element.querySelector(".tkr-editor-slot-split .tkr-board");
+  ok(primaryBoard !== null && splitBoard !== null, "both live views mount");
+  const splitSprites = splitBoard.querySelector<HTMLElement>('[data-board-mode="sprites"]');
+  ok(splitSprites !== null);
+  await act(() => { splitSprites.focus(); });
+  await click(splitSprites);
+  const capturedSplit = bench.activeView();
+  ok(capturedSplit !== null);
+  equal(capturedSplit.document, document);
+  const primaryTiles = primaryBoard.querySelector<HTMLElement>('[data-board-mode="tiles"]');
+  ok(primaryTiles !== null);
+  await act(() => { primaryTiles.focus(); });
+  await click(primaryTiles);
+  const closedSplit = await capturedSplit.close();
+  ok(closedSplit.closed, "the captured view closes even after focus moves to the primary view");
+  await until(() => element.querySelector(".tkr-editor-slot-split .tkr-board") === null, "the captured split closes");
+  ok(bench.activeDocument() === document, "the primary view stays active");
+
+  await click(button(element, "Split editor"));
+  const primaryClosed = await bench.tabs.close(document.identity.key);
+  ok(primaryClosed.closed);
+  ok(bench.activeDocument() === document, "the split view takes focus when its last primary tab closes");
+  const focusedSplitOnly = bench.activeView();
+  ok(focusedSplitOnly !== null);
+  equal(focusedSplitOnly.document, document);
+  const closedLastView = await focusedSplitOnly.close();
+  ok(closedLastView.closed);
+  equal(bench.activeDocument(), null);
+  bench.dispose();
+});
+
+test("the standalone Tileset brush still belongs to the primary game when a different game's board takes focus", async () => {
+  const { root, web, element } = project();
+  for (const name of ["Alpha", "Beta"]) {
+    const main = writeMainFile({ ...newProjectMainFile(), projectPath: name });
+    ok(main.ok);
+    root.put(`Main/${name}.gam`, main.value);
+  }
+  const tiles = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail1.tst", import.meta.url)));
+  root.put("Game/Alpha/Tiles/alpha.tst", tiles);
+  root.put("Game/Beta/Boards/room.brd", board);
+  const bench = await benchFor(web, element);
+  try {
+    await bench.openPath("Game/Beta/Boards/room.brd");
+    await settle(act);
+    await click(button(element, "Split editor"));
+    await bench.openPath("Main/Alpha.gam");
+    await settle(act);
+    const sprites = element.querySelector<HTMLElement>('.tkr-editor-slot-split [data-board-mode="sprites"]');
+    ok(sprites !== null);
+    await act(() => { sprites.focus(); });
+    await click(sprites);
+    equal(bench.activeDocument()?.identity.path, "Game/Beta/Boards/room.brd");
+    const alphaBrush = '[data-browser-reference="alpha.tst1"] .tkr-tileset-browser-source';
+    await until(() => element.querySelector(alphaBrush) !== null, "the standalone dock lists Alpha tiles");
+    await click(element.querySelector(alphaBrush));
+    equal(web.browserSessionForGame("Main/Alpha.gam").getSnapshot().selection?.reference, "alpha.tst1");
+    equal(web.browserSessionForGame("Main/Beta.gam").getSnapshot().selection, null);
+  } finally {
+    bench.dispose();
+  }
+});
+
 test("a linked visit opens the target in a tab and returns to its origin, reopening it from the file if it was closed", async () => {
   const { web, element, dialogs } = project();
   const bench = await benchFor(web, element);
@@ -190,6 +262,63 @@ test("a linked visit opens the target in a tab and returns to its origin, reopen
   match(reopened.message ?? "", /opened again from its file/);
   await settle(act);
   equal(bench.tabs.getSnapshot().active, reopened.document.identity.key);
+  bench.dispose();
+});
+
+test("a linked return restores its exact live split origin view", async () => {
+  const { web, element } = project();
+  const bench = await benchFor(web, element);
+  await bench.openPath("Boards/village.brd");
+  await settle(act);
+  await click(button(element, "Split editor"));
+  const splitBoard = element.querySelector(".tkr-editor-slot-split .tkr-board");
+  ok(splitBoard !== null);
+  const splitSprites = splitBoard.querySelector<HTMLElement>('[data-board-mode="sprites"]');
+  ok(splitSprites !== null);
+  await act(() => { splitSprites.focus(); });
+  await click(splitSprites);
+  const origin = web.workspace.documents()[0]!;
+
+  const visited = await bench.visit(origin, "Boards/caves/mine.brd");
+  ok(visited.ok);
+  await settle(act);
+  equal(element.querySelector(".tkr-editor-slot-split")?.getAttribute("data-active-editor-pane"), null);
+  const returned = await bench.returnFromVisit();
+  ok(returned.ok && !returned.reopened);
+  await settle(act);
+  equal(element.querySelector(".tkr-editor-slot-split")?.getAttribute("data-active-editor-pane"), "true");
+  equal(element.querySelector(".tkr-editor-slot-primary")?.getAttribute("data-active-editor-pane"), null);
+  const activeView = bench.activeView();
+  ok(activeView !== null);
+  equal(activeView.document, origin);
+  const closed = await activeView.close();
+  ok(closed.closed);
+  await until(() => element.querySelector(".tkr-editor-slot-split .tkr-board") === null, "the returned split closes");
+  ok(bench.tabs.getSnapshot().tabs.some((tab) => tab.key === origin.identity.key), "the primary origin remains open");
+  equal(bench.activeDocument()?.identity.path, "Boards/caves/mine.brd", "closing the split returns focus to the current primary tab");
+  bench.dispose();
+});
+
+test("a dirty split-only document keeps its lease when closing is refused", async () => {
+  const { web, element, dialogs } = project();
+  const bench = await benchFor(web, element);
+  await bench.openPath("Boards/village.brd");
+  await settle(act);
+  const document = web.workspace.documents()[0]!;
+  await click(button(element, "Split editor"));
+  ok(document.apply({ type: "set-tile", layer: 0, x: 0, y: 0, tile: "village.tst2" }).ok);
+  const primaryClosed = await bench.tabs.close(document.identity.key);
+  ok(primaryClosed.closed, "the primary view can close while the split still leases the dirty document");
+  ok(bench.activeDocument() === document);
+  const refused = await bench.closeSplitView();
+  ok(!refused.closed && refused.reason === "cancelled");
+  equal(element.querySelector(".tkr-editor-slot-split .tkr-board") !== null, true);
+  equal(web.workspace.documents().length, 1);
+  equal(document.getSnapshot().dirty, true);
+  dialogs.answers.push("discard");
+  const discarded = await bench.closeSplitView();
+  ok(discarded.closed);
+  equal(web.workspace.documents().length, 0);
   bench.dispose();
 });
 

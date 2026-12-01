@@ -66,6 +66,7 @@ test("board properties, linked-program return and separately owned startup edits
   await expect(page.getByLabel("Game title")).toBeVisible();
   const board = () => page.locator(".tkr-editor-pane:not([hidden]) .tkr-board");
   await runBoardPropertiesProof({
+    inspector: () => page.locator(".tkr-board-inspector:visible"),
     main,
     read: (path) => read(page, path),
     openBoard: async (path) => { await openFile(page, path); await expect(board()).toBeVisible(); return board(); },
@@ -94,9 +95,10 @@ test("board properties, linked-program return and separately owned startup edits
       await expect(board()).toBeVisible();
       return board();
     },
-    setInitial: async (editor, accept) => {
-      await editor.getByRole("button", { name: "Set as initial board", exact: true }).click();
-      const dialog = page.getByRole("dialog");
+    setInitial: async (_editor, accept) => {
+      const shelf = page.locator(".tkr-board-inspector:visible");
+      await shelf.getByRole("button", { name: "Set as initial board", exact: true }).click();
+      const dialog = shelf.getByRole("dialog");
       await expect(dialog).toContainText("properties-origin.brd");
       await dialog.getByRole("button", { name: accept ? "Set initial board" : "Cancel", exact: true }).click();
       await page.waitForTimeout(80);

@@ -179,10 +179,11 @@ export function CommandButton({ command: id, display = "text", children, ...rest
   const { registry, command } = useScopeCommand(id);
   const run = (): void => { registry.execute(id); };
   const shared = { [COMMAND_CONTROL_ATTRIBUTE]: id, disabled: command.disabled === true } as const;
+  const keys = command.keys?.replace(/\bCtrl\+/g, "Control+");
   if (display === "icon" && command.icon !== undefined && isIconName(command.icon)) {
-    return <IconAction {...rest} {...shared} icon={command.icon} label={command.label} {...(command.keys === undefined ? {} : { shortcut: command.keys })} onClick={run} />;
+    return <IconAction {...rest} {...shared} icon={command.icon} label={command.label} {...(keys === undefined ? {} : { shortcut: keys })} onClick={run} />;
   }
-  return <button {...rest} {...shared} type="button" aria-keyshortcuts={command.keys} title={tooltipOf(command)} onClick={run}>
+  return <button {...rest} {...shared} type="button" aria-keyshortcuts={keys} title={tooltipOf(command)} onClick={run}>
     {children ?? command.label}
   </button>;
 }

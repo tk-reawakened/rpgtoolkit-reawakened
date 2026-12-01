@@ -1,4 +1,4 @@
-import { createEditTracker, sameStoredValue } from "@tk-reawakened/editor-model";
+import { BOARD_INSPECTOR_OBJECT_COMMANDS, createEditTracker, sameStoredValue } from "@tk-reawakened/editor-model";
 import type { BoardDocumentSnapshot, BoardObjectKind, BoardObjectSelection, PendingEdits, SetBoardFieldsCommand } from "@tk-reawakened/editor-model";
 import { coordLayout, pixelToTile, tileToPixel } from "@tk-reawakened/core";
 import type { BoardImage, BoardPoint, BoardProgram, BoardSprite, BoardVector } from "@tk-reawakened/core";
@@ -6,12 +6,14 @@ import type { Colorref } from "@tk-reawakened/core";
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { BoardViewDocument } from "./mount.ts";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 let inspectorsMade = 0;
 
 export interface BoardObjectsNavigation {
   open(path: string): Promise<string | null>;
   pickAsset(kind: "program" | "sprite" | "image", current: string): Promise<string | null>;
+  reportNotice?(message: string): void;
 }
 
 export interface BoardObjectsViewProps {
@@ -31,6 +33,7 @@ export interface BoardObjectsViewProps {
   readonly onReorder: (index: number) => Promise<boolean>;
   readonly onPickTransparent: (accept: (colour: Colorref) => void) => void;
   readonly navigation?: BoardObjectsNavigation;
+  readonly isLive?: () => boolean;
 }
 
 type RecordValue = BoardVector | BoardProgram | BoardSprite | BoardImage;
@@ -52,19 +55,24 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   const [draft, setDraft] = useState<RecordValue | null>(source ?? null);
   const [draftOwner, setDraftOwner] = useState({ kind: mode, index: selectedIndex });
   const sourceBaseline = useRef<RecordValue | null>(source ?? null);
+  const draftRevision = useRef(snapshot.revision);
+  const currentSelection = useRef({ mode, index: selectedIndex });
+  currentSelection.current = { mode, index: selectedIndex };
   const [dirty, setDirty] = useState(false);
   const [positionUnits, setPositionUnits] = useState<"pixels" | "tiles">("pixels");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const confirmTarget = useRef<{ readonly mode: BoardObjectKind; readonly index: number; readonly revision: number } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!dirty) {
       sourceBaseline.current = source ?? null;
+      draftRevision.current = snapshot.revision;
       setDraft(source ?? null);
       setDraftOwner({ kind: mode, index: selectedIndex });
     }
-  }, [source, selectedIndex, mode, dirty]);
+  }, [source, selectedIndex, mode, dirty, snapshot.revision]);
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -77,10 +85,11 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   };
   const apply = async (): Promise<void> => {
     if (draft === null || selectedIndex === null || disabled) return;
+    if (props.isLive?.() === false) { setMessage("This board view was closed. Nothing was changed."); return; }
     if (draftOwner.kind !== mode || draftOwner.index !== selectedIndex) { setMessage("Selection changed while this draft was open. Re-select its original object before applying."); return; }
     const latest = doc.getSnapshot();
     const currentSource = latest[mode][selectedIndex];
-    if (sourceBaseline.current === null || currentSource === undefined || !sameStoredValue(currentSource, sourceBaseline.current)) {
+    if (latest.revision !== draftRevision.current || sourceBaseline.current === null || currentSource === undefined || !sameStoredValue(currentSource, sourceBaseline.current)) {
       setMessage("This object changed while the draft was open. Discard the draft or refresh the selection before applying.");
       return;
     }
@@ -98,7 +107,10 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     const finish = submitted.current.begin();
     setSaving(true); setMessage(null);
     try {
-      const result = await doc.apply({ type: "set-board-fields", fields: { [mode]: latest[mode].map((record, index) => index === selectedIndex ? draft : record) } as SetBoardFieldsCommand["fields"] });
+      const result = await doc.apply({
+        type: "set-board-fields",
+        fields: { [mode]: latest[mode].map((record, index) => index === selectedIndex ? draft : record) } as SetBoardFieldsCommand["fields"],
+      }, { expectedRevision: draftRevision.current });
       if (!result.ok) { setMessage(result.rejection.message); return; }
       const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
       onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? `Edit ${labels[mode].toLowerCase()}` });
@@ -112,7 +124,18 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   const check = (label: string, checked: boolean, change: (checked: boolean) => void) => <label><input type="checkbox" aria-label={label} checked={checked} disabled={disabled || saving} onChange={(event) => { setDirty(true); change(event.currentTarget.checked); }} />{label}</label>;
   const linkedInput = async (kind: "program" | "sprite" | "image", value: string, set: (value: string) => void) => {
     const picked = await navigation?.pickAsset(kind, value);
-    if (picked !== null && picked !== undefined) { setDirty(true); set(picked); }
+    if (picked === null || picked === undefined) return;
+    if (props.isLive?.() === false || doc.getSnapshot().revision !== snapshot.revision
+      || currentSelection.current.mode !== mode || currentSelection.current.index !== selectedIndex) {
+      const message = props.isLive?.() === false
+        ? "The original board view closed before the asset was chosen. Nothing was changed."
+        : "The original board selection changed before the asset was chosen. Nothing was changed.";
+      setMessage(message);
+      navigation?.reportNotice?.(message);
+      return;
+    }
+    setDirty(true);
+    set(picked);
   };
   const openLink = async (value: string): Promise<void> => {
     if (value === "" || navigation === undefined) return;
@@ -158,11 +181,44 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     return <>{input("Image file", image.file, (x) => update("file", x as never))}<button type="button" disabled={disabled || saving || !navigation} onClick={() => void linkedInput("image", image.file, (x) => update("file", x as never))}>Choose image</button><button type="button" disabled={disabled || saving || !navigation || !/\.tbm$/i.test(image.file)} onClick={() => void openLink(image.file)}>Open image</button>{image.file !== "" && !/\.tbm$/i.test(image.file) ? <p>Only tile-bitmap (.tbm) images can be opened here. Other picture formats can be replaced with Choose image.</p> : null}{input("Left (pixels)", image.left, (x) => update("left", asInt(x as never)), true)}{input("Top (pixels)", image.top, (x) => update("top", asInt(x as never)), true)}{input("Layer", image.layer, (x) => update("layer", asInt(x as never)), true)}<fieldset><legend>Transparent RGB</legend>{(["r", "g", "b"] as const).map((channel) => input(channel.toUpperCase(), image.transparent[channel], (x) => update("transparent", { ...image.transparent, [channel]: asInt(x) } as never)))}<button type="button" disabled={disabled || saving} onClick={() => onPickTransparent((colour) => { setDirty(true); update("transparent", colour as never); })}>Pick colour from canvas</button></fieldset></>;
   };
   const ownerMatches = draftOwner.kind === mode && draftOwner.index === selectedIndex;
+  const editable = !disabled && !saving;
+  const canRemove = editable && !dirty && selectedIndex !== null && source !== undefined;
+  const commands = useEditorCommands(BOARD_INSPECTOR_OBJECT_COMMANDS, {
+    editable,
+    validDraft: editable && dirty && ownerMatches && source !== undefined,
+    hasDraft: dirty && !saving,
+    canReturn: editable && !ownerMatches && draftOwner.index !== null && draftRevision.current === snapshot.revision,
+    canRemove,
+    canMoveUp: canRemove && selectedIndex! > 0,
+    canMoveDown: canRemove && selectedIndex! < records.length - 1,
+    confirming: confirm,
+    apply: () => { void apply(); },
+    discard: () => { setDirty(false); setMessage(null); },
+    create: () => { void onCreate(); },
+    returnToDraft: () => { if (draftOwner.index !== null) onReturnToDraft({ kind: draftOwner.kind, index: draftOwner.index }); },
+    remove: () => {
+      if (selectedIndex === null) return;
+      confirmTarget.current = { mode, index: selectedIndex, revision: snapshot.revision };
+      setConfirm(true);
+    },
+    moveUp: () => { if (selectedIndex !== null) void onReorder(selectedIndex - 1); },
+    moveDown: () => { if (selectedIndex !== null) void onReorder(selectedIndex + 1); },
+    confirmRemove: () => {
+      setConfirm(false);
+      const target = confirmTarget.current;
+      if (target === null || target.mode !== mode || target.index !== selectedIndex
+        || target.revision !== doc.getSnapshot().revision || props.isLive?.() === false) {
+        setMessage("The original board object changed while confirming removal. Nothing was changed.");
+        return;
+      }
+      void onDelete().then((deleted) => { if (deleted) { setDirty(false); setDraft(null); } });
+    },
+  });
   return (
-    <section class="tkr-board-objects" aria-label={`${labels[mode]} inspector`}>
+    <CommandScope commands={commands} as="section" class="tkr-board-objects" aria-label={`${labels[mode]} inspector`}>
       <header>
         <h2>{labels[mode]}s</h2>
-        <button type="button" disabled={disabled || saving || dirty} onClick={() => void onCreate()}>Add {labels[mode].toLowerCase()}</button>
+        <CommandButton command="board.object.add">Add {labels[mode].toLowerCase()}</CommandButton>
       </header>
       <label>Stored slot
         <select aria-label="Stored slot" value={selectedIndex ?? ""} disabled={disabled || saving || dirty}
@@ -172,32 +228,29 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
         </select>
       </label>
       {dirty && !ownerMatches ? <p role="status">An unapplied {labels[draftOwner.kind].toLowerCase()} draft belongs to stored slot {draftOwner.index}.
-        {draftOwner.index === null ? null : <button type="button" disabled={disabled || saving} onClick={() => onReturnToDraft({ kind: draftOwner.kind, index: draftOwner.index! })}>Return to draft</button>}
+        {draftOwner.index === null ? null : <CommandButton command="board.object.returnToDraft">Return to draft</CommandButton>}
         Or discard this draft.</p> : null}
       {selectedIndex !== null && source ? <>
         <div class="tkr-board-object-actions">
-          <button type="button" disabled={disabled || saving || dirty || selectedIndex === 0} onClick={() => void onReorder(selectedIndex - 1)}>Move up</button>
-          <button type="button" disabled={disabled || saving || dirty || selectedIndex === records.length - 1} onClick={() => void onReorder(selectedIndex + 1)}>Move down</button>
-          <button type="button" disabled={disabled || saving || dirty} onClick={() => setConfirm(true)}>Remove slot and renumber</button>
+          <CommandButton command="board.object.moveUp">Move up</CommandButton>
+          <CommandButton command="board.object.moveDown">Move down</CommandButton>
+          <CommandButton command="board.object.remove">Remove slot and renumber</CommandButton>
         </div>
         <div class="tkr-board-object-form">
           {render()}
-          <button type="button" disabled={disabled || saving || !dirty || !ownerMatches} onClick={() => void apply()}>Apply</button>
+          <CommandButton command="board.object.apply">Apply</CommandButton>
         </div>
       </> : null}
-      {dirty ? <button type="button" disabled={saving} onClick={() => { sourceBaseline.current = source === undefined ? null : structuredClone(source); setDraft(source ?? null); setDirty(false); setMessage(null); }}>Discard draft</button> : null}
+      {dirty ? <CommandButton command="board.object.discard">Discard draft</CommandButton> : null}
       {message === null ? null : <p role="status">{message}</p>}
       <dialog ref={dialog} aria-labelledby={titleId} onClose={() => setConfirm(false)}>
         <h2 id={titleId}>Remove {labels[mode].toLowerCase()} slot?</h2>
         <p>Removing this slot renumbers every later stored {labels[mode].toLowerCase()} index. Undo restores the removed slot and its order.</p>
         <form method="dialog">
           <button type="submit" value="cancel" autofocus>Cancel</button>
-          <button type="button" disabled={disabled || saving} onClick={async () => {
-            setConfirm(false);
-            if (await onDelete()) { setDirty(false); setDraft(null); }
-          }}>Remove and renumber</button>
+          <CommandButton command="board.object.confirmRemove">Remove and renumber</CommandButton>
         </form>
       </dialog>
-    </section>
+    </CommandScope>
   );
 }

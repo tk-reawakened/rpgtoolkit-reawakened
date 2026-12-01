@@ -13,6 +13,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { AuditionControls, AuditionPanel } from "../src/board-audition.ts";
+import type { BoardPropertiesNavigation } from "../src/board-properties-view.tsx";
 import type { BoardViewDocument } from "../src/mount.ts";
 
 const PATH = "Boards/properties.brd";
@@ -37,7 +38,7 @@ interface Setup {
   renderView(): void;
 }
 
-async function setup(audition?: AuditionPanel): Promise<Setup> {
+async function setup(audition?: AuditionPanel, navigation?: BoardPropertiesNavigation): Promise<Setup> {
   const built = buildNewBoard({ name: "properties", coordSystem: "2d", pixelCoordinates: false, width: 4, height: 3, layers: 2, backgroundImage: "", template: null });
   if (!built.ok) throw new Error(built.message);
   const host = createMemoryPlatformServices({ files: { [PATH]: built.bytes } });
@@ -67,6 +68,7 @@ async function setup(audition?: AuditionPanel): Promise<Setup> {
       doc: view,
       disabled: false,
       ...(audition === undefined ? {} : { audition }),
+      ...(navigation === undefined ? {} : { navigation }),
       onEdited: () => undefined,
       onChooseStart: () => undefined,
       onSetStart: async (column, row, layer) => {
@@ -108,6 +110,21 @@ async function click(root: HTMLElement, label: string): Promise<void> {
     await Promise.resolve();
   });
 }
+
+test("an inspector close cancels the initial-board confirmation and lets the user open it again", async () => {
+  const targets: string[] = [];
+  const { root } = await setup(undefined, { setInitialBoard: async (path) => { targets.push(path); return null; } });
+  await click(root, "Set as initial board");
+  const first = root.querySelector<HTMLDialogElement>("dialog[open]");
+  ok(first);
+  await act(() => { first.close(); });
+  equal(root.querySelector("dialog"), null);
+  deepEqual(targets, []);
+  await click(root, "Set as initial board");
+  ok(root.querySelector("dialog[open]"));
+  await click(root, "Set initial board");
+  deepEqual(targets, [PATH]);
+});
 
 async function toggle(root: HTMLElement, label: string): Promise<void> {
   await act(() => {

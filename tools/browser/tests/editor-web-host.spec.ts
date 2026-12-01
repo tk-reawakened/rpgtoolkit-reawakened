@@ -1023,7 +1023,7 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await expect(layer1).not.toBeChecked();
   await layer1.check();
 
-  let properties = board.locator(".tkr-board-properties");
+  let properties = page.locator(".tkr-board-inspector:visible").locator(".tkr-board-properties");
   await properties.locator("summary").click();
   await properties.getByLabel("Start column", { exact: true }).fill("2");
   await properties.getByLabel("Start row", { exact: true }).fill("2");
@@ -1031,8 +1031,10 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await properties.getByRole("button", { name: "Apply player start" }).click();
   await expect(properties.getByRole("status").filter({ hasText: "Player start marker" })).toHaveText(/column 2, row 2, layer 1/);
   await properties.getByRole("button", { name: "Set as initial board" }).click();
-  const confirm = board.getByRole("dialog", { name: "Set initial board" });
-  await confirm.getByRole("button", { name: "Set initial board" }).click();
+  const shelf = page.locator(".tkr-board-inspector:visible");
+  const confirm = shelf.getByRole("dialog", { name: "Set initial board" });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Set initial board", exact: true }).click();
   await expect(properties.getByRole("alert")).toHaveText("Initial board changed in the main game file. Save that file separately.");
 
   const save = page.getByRole("button", { name: "Save active editor", exact: true });
@@ -1060,7 +1062,7 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   if (await boardsFolder.getAttribute("aria-expanded") === "false") await boardsFolder.press("ArrowRight");
   await page.getByRole("treeitem", { name: /^Meadow\.brd,/ }).press("Enter");
   await expect(board.getByRole("button", { name: "Column 1, row 1: starter.tst1", exact: true })).toBeVisible();
-  properties = board.locator(".tkr-board-properties");
+  properties = page.locator(".tkr-board-inspector:visible").locator(".tkr-board-properties");
   await properties.locator("summary").click();
   await expect(properties.getByRole("status").filter({ hasText: "Player start marker" })).toHaveText(/column 2, row 2, layer 1/);
   await expect(page.locator("iframe[title='Running game']")).toHaveCount(0);

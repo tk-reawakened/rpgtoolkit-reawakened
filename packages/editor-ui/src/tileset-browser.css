@@ -1891,6 +1891,21 @@ fieldset.tkr-web-project-controls {
   min-inline-size: 0;
 }
 
+.tkr-board-file-actions,
+.tkr-board-file-actions > [role="toolbar"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.tkr-board-file-actions > p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--tkr-text-xs);
+  color: var(--tkr-fg-muted);
+}
+
 .tkr-board-browser,
 .tkr-bitmap-browser {
   display: flex;
@@ -3717,4 +3732,52 @@ fieldset.tkr-web-project-controls {
 .tkr-panel-toggles .tkr-icon-action > .tkr-action-tooltip {
   inset-inline-start: auto;
   inset-inline-end: 0;
+}
+/* Browser document split: independent editor slots share the available canvas space. */
+.tkr-workbench-tabs {
+  display: flex;
+  min-inline-size: 0;
+  align-items: stretch;
+}
+
+.tkr-primary-tab-strip { flex: 1 1 auto; min-inline-size: 0; }
+.tkr-split-commands { display: flex; flex: 0 0 auto; align-items: center; padding-inline: 0.25rem; }
+.tkr-browser-editor-columns {
+  display: grid;
+  flex: 1 1 0%;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+}
+.tkr-browser-editor-columns[data-split="true"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tkr-browser-editor-columns > .tkr-editor-slot-primary { grid-column: 1; grid-row: 1; }
+.tkr-browser-split-pane {
+  display: flex;
+  flex-direction: column;
+  grid-column: 2;
+  grid-row: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+  border-inline-start: 1px solid var(--tkr-border-subtle);
+}
+.tkr-browser-split-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-block-size: 2rem;
+  padding-inline: 0.5rem;
+  border-block-end: 1px solid var(--tkr-border-subtle);
+}
+.tkr-browser-split-toolbar label { display: flex; align-items: center; gap: 0.375rem; min-inline-size: 0; }
+.tkr-browser-split-toolbar label > span { color: var(--tkr-fg-muted); font-size: var(--tkr-text-xs); }
+.tkr-browser-split-toolbar select { max-inline-size: 16rem; min-inline-size: 0; }
+.tkr-editor-slot-split { flex: 1 1 0%; }
+.tkr-workbench-inspector { min-inline-size: 0; min-block-size: 0; }
+
+@media (max-width: 860px) {
+  .tkr-browser-editor-columns[data-split="true"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(16rem, 1fr) minmax(16rem, 1fr); overflow: auto; }
+  .tkr-browser-split-pane { grid-column: 1; grid-row: 2; border-inline-start: 0; border-block-start: 1px solid var(--tkr-border-subtle); }
 }

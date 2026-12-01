@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { BinaryReader, createEmptyCharacter, createEmptyMainFile, readBoard, writeBoard, writeCharacter, writeMainFile } from "@tk-reawakened/core";
-import { encodeScenePng } from "@tk-reawakened/editor-model";
+import { encodeScenePng, LAUNCH_SETUPS_PATH } from "@tk-reawakened/editor-model";
 import {
   CONNECTED_BOARD,
   CONNECTED_ITEM,
@@ -102,7 +102,8 @@ test("browser connected authoring follows shared graphics and local programs int
   let boardSetupSaved = false;
   await runConnectedAuthoringProof({
     page,
-    launchSetupPath: ".tkr/launch.json",
+    inspector: () => page.locator(".tkr-board-inspector:visible"),
+    launchSetupPath: LAUNCH_SETUPS_PATH,
     read: async (path) => new Uint8Array(await page.evaluate(async (path) => {
       let folder = (window as ProofWindow).__tkrTestFolder!;
       for (const name of path.split("/").slice(0, -1)) folder = await folder.getDirectoryHandle(name);

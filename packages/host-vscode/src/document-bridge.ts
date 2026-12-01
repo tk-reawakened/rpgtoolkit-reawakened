@@ -124,7 +124,7 @@ export type BridgeMessage =
 
 export type EditorHostRequest =
   | { readonly type: "ready" }
-  | { readonly type: "edit"; readonly command: unknown; readonly requestId: string; readonly coalesce?: string }
+  | ({ readonly type: "edit"; readonly command: unknown; readonly requestId: string } & ApplyOptions)
   | { readonly type: "save"; readonly requestId: string }
   | { readonly type: "workbench-history"; readonly requestId: string; readonly direction: HistoryDirection }
   | { readonly type: "resolve-conflict"; readonly choice: ConflictChoice; readonly requestId: string }
@@ -224,7 +224,10 @@ export async function handleEditorHostRequest(
   } else if (request.type === "edit") {
     // A command is data from a webview: it is applied only if it has the shape of this document's kind (never trust a webview).
     const result: ApplyResult = kindById(document.model.kind)?.isCommand(request.command) === true
-      ? document.model.apply(request.command as never, typeof request.coalesce === "string" ? { coalesce: request.coalesce } : undefined)
+      ? document.model.apply(request.command as never, {
+        ...(typeof request.coalesce === "string" ? { coalesce: request.coalesce } : {}),
+        ...(request.expectedRevision === undefined ? {} : { expectedRevision: request.expectedRevision }),
+      })
       : { ok: false, rejection: { reason: "invalid", message: `That is not an edit this ${document.model.kind} document understands.` } };
     // An amended edit continues the gesture whose edit VS Code already holds: its undo callback takes back the whole
     // gesture, and the tab is already unsaved, so no second entry is added (#3385).
@@ -499,7 +502,8 @@ export function isEditorHostRequest(value: unknown): value is EditorHostRequest 
     && (!("id" in value) || typeof value.id === "string")
     && (!("command" in value) || kindById("animation")?.isCommand(value.command) === true)
     && (!("bitmaps" in value) || Array.isArray(value.bitmaps) && value.bitmaps.every((entry: unknown) => typeof entry === "object" && entry !== null && "path" in entry && isProjectPath(entry.path) && "bytes" in entry && entry.bytes instanceof Uint8Array));
-  return value.type === "edit" && "command" in value && typeof value.command === "object" && value.command !== null;
+  return value.type === "edit" && "command" in value && typeof value.command === "object" && value.command !== null
+    && (!("expectedRevision" in value) || typeof value.expectedRevision === "number" && Number.isSafeInteger(value.expectedRevision) && value.expectedRevision >= 0);
 }
 
 /** Extension-host snapshots are read-only to the webview; edits/save are requests routed through this proxy. */
@@ -582,7 +586,7 @@ export class RemoteDocument {
     const requestId = `edit-${++this.nextRequest}`;
     return new Promise((resolve) => {
       this.pendingEditResults.set(requestId, resolve);
-      this.vscode.postMessage({ type: "edit", command, requestId, ...(options?.coalesce === undefined ? {} : { coalesce: options.coalesce }) });
+      this.vscode.postMessage({ type: "edit", command, requestId, ...options });
     });
   }
   readProject(projectId: string, path: string): Promise<PlatformResult<Uint8Array>> {

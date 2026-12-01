@@ -43,10 +43,10 @@ Keep the scene visible while the creator inspects an object or edits board setti
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Rebase on the merged shared frame (#3755 / 11.30) and confirm Epic 12 (#1358) completion in the ticket store. Verify 11.22/11.23 and the 11.31 toolkit (#3750); do not start implementation against an unmerged provider.
-- [ ] Add explicit live view/selection routing and edit-origin checks in `editor-model`; test focus, view teardown, shared undo and stale completion against actual changes to both documents, not the emitted target label.
-- [ ] Compose the canvas, existing adjacent tools and focus-following shelf in `editor-ui`. Put board settings in the shelf, with the canvas still visible. Convert board actions via `command-scope.tsx` and shrink the command allow-list for converted controls; keep one keyboard dispatcher and non-board focus out of the board's command scope.
-- [ ] Bind the workbench and contributed view through `host-web` and `host-vscode`; keep VS Code transport in its host bridge. Extend the browser board proofs and VS Code board-object proof to exercise the matrix in the real hosts.
+- [x] Build on the merged shared frame and the closed Epic 12 prerequisites.
+- [x] Route actions to live views and validate edit origin; prove that independent selections share saved bytes and undo without letting a reused legacy slot receive the old edit.
+- [x] Keep the canvas directly beneath its tools; open settings in a separate shelf. Route board actions through the command registry, including browser keyboard undo and redo.
+- [x] Bind the shared shelf to both hosts. Use native VS Code editor groups and a relocatable inspector; prove the browser's split, linked return and pending edits with real files.
 
 **Acceptance Criteria:**
 - Given either host and two real boards, the cases in the matrix pass by pointer and keyboard. Browsing, selection, and layout changes do not dirty either board. A shared-document split still saves and undoes through one model.
@@ -56,12 +56,21 @@ Keep the scene visible while the creator inspects an object or edits board setti
 
 ## Implementation Notes
 
+- The connected-editor reference made the canvas the first priority. Keep mode and drawing controls immediately above it; less common clipboard and file controls sit below. The browser reserves the same dock tracks when focus changes, and stacks the shelf below the board at narrow widths.
+- In VS Code, use **View: Move View → Board Inspector → New Secondary Side Bar Entry** to place it on the right. Keep native editor groups and accessibility behavior rather than drawing a second set of host chrome.
+
 ## Plan Change Log
 
 - Independent planning review tightened live-panel routing, legacy slot invalidation and the Save/command regression checks.
 
 ## Review Triage Log
 
+- The independent browser and native reviews targeted delayed actions, split-only saves and visits, the scope of toolbar commands, and reopening native inspector sessions. Correctness fixes and reproductions are tracked in the implementation PR.
+
 ## Verification
 
 - Run focused model and command tests, `pnpm editor-ui-toolchain:test`, and the affected browser and VS Code board proof lanes. Perturb the stale-origin guard and confirm the real regression fails before restoring it. Preserve the actual data/undo and visual evidence in the implementation PR.
+
+- Chromium 156.0.8078.4: the existing shared frame placed the board canvas at approximately y=612 in a 1440×960 light viewport; the canvas-first workspace places it at y=275. Reviewed the real light and dark views, plus a 960×900 forced-colour viewport. The browser board properties and board objects proofs exercised actual files, including cancelling a project switch, reopening the same file and saving the split-only board.
+- VS Code Web 1.148.0-insider, Chromium 156.0.8078.4: real native board properties and objects proofs passed, including same-board split, independent view selection, shared save/undo, and moving the inspector to the Secondary Side Bar. The after-design capture recorded eight screenshots (normal and 640px panes in light, dark, HC light and HC dark), with no measured violations.
+- The origin-guard perturbation rejected a weak test result: removing its comparison made the stale edit erroneously succeed and the regression failed; restoring the guard made the same case pass.

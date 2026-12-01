@@ -206,6 +206,8 @@ export interface ApplyOptions {
    * redo) and has not been saved, the command replaces that edit's command and keeps its id.
    */
   readonly coalesce?: string;
+  /** Refuse a delayed edit if anything changed after the view read the document, even if Undo put the old bytes back. */
+  readonly expectedRevision?: number;
 }
 
 /** What a save may carry besides its reason. */
@@ -260,7 +262,7 @@ export interface DocumentCodec<Model, Command, Fields extends object = Record<ne
   /** A short name for a model, shown beside a conflict so the user can tell the versions apart; `null` when it has none. */
   summary(model: Model): string | null;
   /** The snapshot fields this kind adds to the shared ones. */
-  fields(model: Model): Fields;
+  fields(model: Model, revision?: number): Fields;
   /**
    * Why `model` must not be written yet, or `null`. A model may hold work the file cannot store (text typed into a field
    * that is not a value yet): it is part of the document and its history, so the document stays unsaved, but a save or
@@ -411,6 +413,9 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   apply(command: Command, options: ApplyOptions = {}): ApplyResult {
     if (this.#readOnly !== null) {
       return { ok: false, rejection: { reason: "read-only", message: this.#readOnly.message } };
+    }
+    if (options.expectedRevision !== undefined && options.expectedRevision !== this.#generation) {
+      return { ok: false, rejection: { reason: "invalid", message: "The board changed while this edit was open. Recheck the selection before applying. Nothing was changed." } };
     }
     if (!this.#codec.isCommand(command)) {
       return { ok: false, rejection: { reason: "invalid", message: `The ${this.#codec.kind} command is malformed.` } };
@@ -889,7 +894,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
 
   #makeSnapshot(): DocumentSnapshot<Command> & Fields {
     return {
-      ...this.#codec.fields(this.#model),
+      ...this.#codec.fields(this.#model, this.#generation),
       identity: this.identity,
       dirty: this.#savedAt !== this.#applied,
       readOnly: this.#readOnly,

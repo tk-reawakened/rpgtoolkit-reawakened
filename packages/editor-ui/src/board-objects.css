@@ -1,3 +1,97 @@
+.tkr-board-inspector {
+  min-inline-size: 0;
+  min-block-size: 0;
+  color: var(--tkr-fg-primary);
+  background: var(--tkr-bg-panel);
+  font-family: var(--tkr-font-sans);
+}
+
+.tkr-board-inspector-header {
+  display: grid;
+  gap: var(--tkr-space-1);
+  padding: var(--tkr-space-2) var(--tkr-space-3);
+  border-block-end: 1px solid var(--tkr-border-subtle);
+}
+
+.tkr-board-inspector-header h2,
+.tkr-board-inspector-header p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tkr-board-inspector-header h2 {
+  font-size: var(--tkr-text-sm);
+}
+
+.tkr-board-inspector-header p,
+.tkr-board-inspector-hint {
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-xs);
+}
+
+.tkr-board-inspector-hint {
+  padding-inline: var(--tkr-space-3);
+}
+
+.tkr-board-inspector-content .tkr-board-properties {
+  border: 0;
+  border-block-end: 1px solid var(--tkr-border-subtle);
+  border-radius: 0;
+}
+
+.tkr-board-inspector-content :where(input, select, textarea, fieldset) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.tkr-board-controls:has(.tkr-board-open-inspector) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--tkr-space-1);
+}
+
+.tkr-board-controls:has(.tkr-board-open-inspector) > :is(details, p) {
+  flex-basis: 100%;
+}
+
+.tkr-browser-authoring {
+  display: grid;
+  flex: 1 1 0%;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.tkr-browser-authoring:has(> .tkr-workbench-inspector:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) minmax(13rem, 21rem);
+}
+
+.tkr-browser-authoring > .tkr-workbench-inspector {
+  overflow: auto;
+  border-inline-start: 1px solid var(--tkr-border-subtle);
+  background: var(--tkr-bg-panel);
+}
+
+.tkr-board-inspector-dock-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--tkr-space-1) var(--tkr-space-2);
+}
+
+@media (max-width: 1024px) {
+  .tkr-browser-authoring:has(> .tkr-workbench-inspector:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(12rem, 1fr) minmax(0, auto);
+  }
+
+  .tkr-browser-authoring > .tkr-workbench-inspector {
+    max-block-size: min(38vh, 18rem);
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--tkr-border-subtle);
+  }
+}
+
 .tkr-board-objects {
   display: grid;
   gap: 0.65rem;
