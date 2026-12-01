@@ -231,7 +231,9 @@ function canvas(frame: Frame): Locator { return frame.getByRole("img", { name: "
 
 async function setBrush(frame: Frame, color: string): Promise<void> {
   const erase = frame.getByRole("button", { name: "Transparent eraser" });
-  if (await erase.getAttribute("aria-pressed") === "true") await erase.click();
+  if (await erase.getAttribute("aria-pressed") === "true") {
+    await frame.getByRole("button", { name: "Pencil", exact: true }).click();
+  }
   await frame.getByLabel("Brush color", { exact: true }).fill(color);
 }
 

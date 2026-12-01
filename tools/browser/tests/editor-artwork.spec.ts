@@ -359,6 +359,168 @@ test("actual browser art gestures stay private until accepted, share history, an
   await assertCleanSurface(page, errors, testInfo);
 });
 
+test("actual browser drawing keeps freehand segments, shape anchors and transparent brush settings", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  const folder = await setup(page);
+  const main = primary(page);
+  const canvas = surface(main);
+  await main.getByLabel("Brush color").fill("#20b0e0");
+  await beginStroke(page, canvas, 3, 7, 5, 9);
+  const bounds = await canvas.boundingBox();
+  if (bounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.move(bounds.x + 8.5 * bounds.width / 32, bounds.y + 9.5 * bounds.height / 32);
+  await page.mouse.up();
+  for (const [x, y] of [[3, 7], [4, 8], [5, 9], [6, 9], [7, 9], [8, 9]] as const) {
+    await expectPixel(page, canvas, x, y, blue);
+  }
+
+  await main.getByRole("button", { name: "Line", exact: true }).click();
+  const oneToOne = main.getByRole("img", { name: "Tile at 1:1 pixel size" });
+  const previewBeforeShape = await canvasPixel(page, oneToOne, 12, 10);
+  await expect(main.getByLabel("DOS 16 palette").locator("option").nth(2)).toHaveText("0: #000000");
+  await beginStroke(page, canvas, 10, 10);
+  await page.mouse.up();
+  const previewBounds = await canvas.boundingBox();
+  if (previewBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.move(previewBounds.x + 14.5 * previewBounds.width / 32, previewBounds.y + 10.5 * previewBounds.height / 32);
+  await expectPixel(page, oneToOne, 12, 10, blue);
+
+  const pixelX = main.getByLabel("Pixel X");
+  await pixelX.fill("0.5");
+  await expect(pixelX).toHaveValue("1");
+  await pixelX.fill("14");
+  await expectPixel(page, oneToOne, 12, 10, blue);
+  await pixelX.press("Escape");
+  await expectPixel(page, oneToOne, 12, 10, previewBeforeShape);
+
+  await pixelX.fill("10");
+  await canvas.focus();
+  await page.keyboard.press("Space");
+  await pixelX.fill("14");
+  await expectPixel(page, oneToOne, 12, 10, blue);
+  await canvas.focus();
+  await page.keyboard.press("Space");
+  await expectPixel(page, canvas, 12, 10, blue);
+
+  const drawingPixels: PixelChange[] = [
+    { x: 3, y: 7, rgba: blue }, { x: 4, y: 8, rgba: blue }, { x: 5, y: 9, rgba: blue },
+    { x: 6, y: 9, rgba: blue }, { x: 7, y: 9, rgba: blue }, { x: 8, y: 9, rgba: blue },
+    { x: 10, y: 10, rgba: blue }, { x: 11, y: 10, rgba: blue }, { x: 12, y: 10, rgba: blue },
+    { x: 13, y: 10, rgba: blue }, { x: 14, y: 10, rgba: blue },
+  ];
+  await saveArtwork(page);
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(changed(artBytes, drawingPixels));
+
+  const returnedShapePixels = [...drawingPixels, { x: 17, y: 17, rgba: blue }];
+  const dragBounds = await canvas.boundingBox();
+  if (dragBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await beginStroke(page, canvas, 17, 17, 20, 20);
+  await page.mouse.move(dragBounds.x + 17.5 * dragBounds.width / 32, dragBounds.y + 17.5 * dragBounds.height / 32);
+  await page.mouse.up();
+  await expectPixel(page, canvas, 17, 17, blue);
+  await saveArtwork(page);
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(changed(artBytes, returnedShapePixels));
+  await beginStroke(page, canvas, 10, 12);
+  await page.mouse.up();
+  await beginStroke(page, canvas, 14, 12);
+  const heldBounds = await canvas.boundingBox();
+  if (heldBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await canvas.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Save active editor", exact: true })).toBeDisabled();
+  expect(await canvas.boundingBox()).toMatchObject({ x: heldBounds.x, y: heldBounds.y });
+  await page.mouse.up();
+  const keyboardGesturePixels = [
+    ...returnedShapePixels,
+    { x: 10, y: 12, rgba: blue }, { x: 11, y: 12, rgba: blue }, { x: 12, y: 12, rgba: blue },
+    { x: 13, y: 12, rgba: blue }, { x: 14, y: 12, rgba: blue },
+  ];
+  await saveArtwork(page);
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(changed(artBytes, keyboardGesturePixels));
+
+  const beforeCancel = await canvasPixel(page, oneToOne, 19, 18);
+  await beginStroke(page, canvas, 18, 18);
+  await page.mouse.up();
+  const cancelBounds = await canvas.boundingBox();
+  if (cancelBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.move(cancelBounds.x + 19.5 * cancelBounds.width / 32, cancelBounds.y + 18.5 * cancelBounds.height / 32);
+  await expectPixel(page, oneToOne, 19, 18, blue);
+  await main.getByLabel("Brush color").focus();
+  await page.keyboard.press("Escape");
+  await expectPixel(page, oneToOne, 19, 18, beforeCancel);
+
+  const tileSelect = main.getByLabel("Tile", { exact: true });
+  await tileSelect.selectOption("1");
+  const clearTile = main.locator('[data-command="tilesetArt.clear"]');
+  await clearTile.click();
+  const saveButton = page.getByRole("button", { name: "Save active editor", exact: true });
+  if (await saveButton.isEnabled()) await saveArtwork(page);
+  await beginStroke(page, canvas, 18, 18);
+  await page.mouse.up();
+  const clearBounds = await canvas.boundingBox();
+  if (clearBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.move(clearBounds.x + 19.5 * clearBounds.width / 32, clearBounds.y + 18.5 * clearBounds.height / 32);
+  await expectPixel(page, oneToOne, 19, 18, blue);
+  await clearTile.click();
+  await expect(main.getByRole("alert")).toHaveCount(0);
+  await page.mouse.move(clearBounds.x + 20.5 * clearBounds.width / 32, clearBounds.y + 18.5 * clearBounds.height / 32);
+  await expectPixel(page, oneToOne, 19, 18, [0, 0, 0, 0]);
+  await tileSelect.selectOption("0");
+  await main.getByRole("button", { name: "Pencil", exact: true }).click();
+  const resetBounds = await canvas.boundingBox();
+  if (resetBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.click(resetBounds.x + 2.5 * resetBounds.width / 32, resetBounds.y + 2.5 * resetBounds.height / 32);
+  await expectPixel(page, oneToOne, 2, 2, blue);
+  await main.getByLabel("Pixel grid").check();
+  await main.getByLabel("Pixel X").fill("20");
+  await main.getByLabel("Pixel Y").fill("20");
+  const cursorEdge = await canvas.evaluate((surface) => {
+    if (!(surface instanceof HTMLCanvasElement)) throw new Error("The actual pixel surface is not a canvas");
+    const context = surface.getContext("2d", { willReadFrequently: true });
+    if (context === null) throw new Error("The actual editor canvas has no 2D context");
+    return Array.from(context.getImageData(320, 328, 1, 1).data);
+  });
+  expect(cursorEdge).toEqual([255, 255, 255, 255]);
+
+  const target = await oneToOne.evaluate((surface) => {
+
+    if (!(surface instanceof HTMLCanvasElement)) throw new Error("The actual pixel surface is not a canvas");
+    const context = surface.getContext("2d", { willReadFrequently: true });
+    if (context === null) throw new Error("The actual editor canvas has no 2D context");
+    const data = context.getImageData(0, 0, surface.width, surface.height).data;
+    for (let y = 0; y < 32; y += 1) {
+      for (let x = 0; x < 32; x += 1) {
+        const sx = Math.floor((x + 0.5) * surface.width / 32);
+        const sy = Math.floor((y + 0.5) * surface.height / 32);
+        if ((data[(sy * surface.width + sx) * 4 + 3] ?? 0) !== 0) return { x, y };
+      }
+    }
+    return null;
+  });
+  if (target === null) throw new Error("The fixture needs at least one opaque tile pixel");
+  await main.getByRole("button", { name: "Flood Fill", exact: true }).click();
+  await main.getByLabel("DOS 16 palette").selectOption("transparent");
+  await expect(main.getByRole("button", { name: "Flood Fill", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const clickBounds = await canvas.boundingBox();
+  if (clickBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.click(clickBounds.x + (target.x + 0.5) * clickBounds.width / 32, clickBounds.y + (target.y + 0.5) * clickBounds.height / 32);
+  await expectPixel(page, canvas, target.x, target.y, [0, 0, 0, 0]);
+
+  await main.getByLabel("DOS 16 palette").selectOption("custom");
+  await expect(main.getByLabel("Brush color")).toHaveValue(/#[0-9a-f]{6}/i);
+  await main.getByRole("button", { name: "Pencil", exact: true }).click();
+  const repaintBounds = await canvas.boundingBox();
+  if (repaintBounds === null) throw new Error("The actual pixel canvas has no bounds");
+  await page.mouse.click(repaintBounds.x + (target.x + 0.5) * repaintBounds.width / 32, repaintBounds.y + (target.y + 0.5) * repaintBounds.height / 32);
+  await expectPixel(page, canvas, target.x, target.y, blue);
+  await saveArtwork(page);
+  const saved = await savedArtwork(page, folder);
+  expect(saved).not.toEqual(artBytes);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
 test("actual browser art survives exclusive-lock failure, offline saving and reviewed external-file choices", async ({ page }, testInfo) => {
   // These are real browser file-system and input transitions, including a smaller third-party TST; no file port is mocked.
   const errors = observeErrors(page);

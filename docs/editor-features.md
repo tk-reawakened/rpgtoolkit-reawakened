@@ -228,6 +228,17 @@ Choose **Export PNG…** in the board editor, or invoke it from the focused edit
 * Effects: blur, motion blur, **light source** (pick blocker pixels plus an angle and length to cast hard shadows), texturise (random lightness dither), translucentise (pixel-pattern pseudo-transparency).
 * Save: to a new or existing tileset (append), or **into a specific slot** (overwrite).
 
+<a id="tile-artwork-drawing"></a>
+### Drawing on a legacy tile in Reawakened
+
+Use the tools on the enlarged checkerboard, or enter a pixel column and row. Coordinates start at zero. Arrows move the pixel cursor; Space or Enter uses the selected tool there. For a line, rectangle or ellipse, drag between endpoints, or use the tool twice to set the two endpoints. The preview follows the cursor and Escape cancels it. One completed gesture gives one Undo; changing the tool, color, tile or grid does not edit the file.
+
+Fill follows matching pixels through shared edges. Replace starts at the chosen pixel and changes every matching pixel in this tile, even in disconnected areas. Transparent pixels match each other. The eyedropper picks a color, including transparency, without painting. Rectangles include both endpoints; lines and ellipses use the [drawing raster rules](spec/engine/display-input-audio.md#reawakened-light-and-raster-arithmetic). The eraser, a transparent brush swatch and Clear all write transparent pixels.
+
+The DOS swatches use the first sixteen [DOS palette](spec/formats/tiles.md#dos-palette) entries. The brush palette bank holds eight colors, including transparency, for recall while the view is open. Picking or storing a color does not change the file's palette encoding or reduce its colors. If the tile's format cannot store the selected color, the edit is refused rather than approximated.
+
+The 1:1 and isometric previews do not alter the tile. A 16-pixel tile displays at its stored size in the 1:1 preview; the isometric preview doubles it before projecting it, as the runner does. The isometric preview uses the [same 2D-on-iso projection](spec/formats/tiles.md#reawakened-iso2d-projection) as the runner.
+
 **T-37 Tile grabber (image → tiles).** Load an image and overlay a 32×32 (or isometric) grid. Click or drag to select tiles. Right-click moves the grid origin. There is a vertical half-tile grid offset (useful for iso). Pick a transparent colour from the image. Options: ignore blank tiles, ignore partial edge tiles (iso), grid and selection colours. **Batch grab** the selection or the whole image into a tileset at 32×32, isometric, or legacy 16×16 (which is pixel-doubled when used). Edge tiles are padded with transparency.
 
 **T-38 Tileset editor.**
