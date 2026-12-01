@@ -163,6 +163,7 @@ export async function installMobileWasmProvenance(page, {
     window.__tkrMobileFixtureCuePlayAcknowledgement = null;
     window.__tkrMobileReleaseFixtureCue = null;
     window.__tkrMobileOutputGates = [];
+    window.__tkrMobileOutputTapProcessorIds = [];
     window.__tkrMobileAudioNodeAttempts = [];
     window.__tkrMobileNegativeControlMode = false;
     window.AudioWorkletNode = class extends NativeNode {
@@ -231,6 +232,7 @@ export async function installMobileWasmProvenance(page, {
             if (!connectedToDestination) {
               nativeConnect(gate, ...args);
               nativeConnect(analyser);
+              window.__tkrMobileOutputTapProcessorIds.push(processorId);
               gate.connect(destination);
               connectedToDestination = true;
             }
@@ -879,6 +881,12 @@ async function startRenderedPcmSampler(page) {
       || !Number.isFinite(context?.sampleRate) || context.sampleRate <= 0) {
       throw new Error("mobile rendered-PCM analyser window could not be identified");
     }
+    const cueProcessorId = window.__tkrMobileFixtureCuePlayAcknowledgement?.processorId;
+    const outputTapProcessorIds = window.__tkrMobileOutputTapProcessorIds;
+    if (!Number.isInteger(cueProcessorId) || !Array.isArray(outputTapProcessorIds)
+      || !outputTapProcessorIds.includes(cueProcessorId)) {
+      throw new Error(`selected cue processor is not connected to the measured output tap: ${JSON.stringify({ cueProcessorId, outputTapProcessorIds })}`);
+    }
     const audioClockBaseline = context.currentTime;
     const audioClockBaselineAtEpochMs = Date.now();
     const sampler = {
@@ -887,6 +895,8 @@ async function startRenderedPcmSampler(page) {
       bufferDurationMs: analyser.fftSize / context.sampleRate * 1_000,
       sampleRate: context.sampleRate,
       fftSize: analyser.fftSize,
+      cueProcessorId,
+      outputTapProcessorIds: [...outputTapProcessorIds],
       audioClockBaseline,
       audioClockBaselineAtEpochMs,
       error: null,
@@ -936,6 +946,8 @@ async function stopRenderedPcmSampler(page) {
       bufferDurationMs: sampler.bufferDurationMs,
       sampleRate: sampler.sampleRate,
       fftSize: sampler.fftSize,
+      cueProcessorId: sampler.cueProcessorId,
+      outputTapProcessorIds: sampler.outputTapProcessorIds,
       audioClockBaseline: sampler.audioClockBaseline,
       audioClockBaselineAtEpochMs: sampler.audioClockBaselineAtEpochMs,
     };
@@ -952,6 +964,9 @@ function summarizeRenderedCaptureWindow(capture, sampler) {
   const bufferDurationSeconds = bufferDurationMs / 1_000;
   const hasPostMarkClockBaseline = Number.isFinite(audioClockBaseline)
     && Number.isFinite(audioClockBaselineAtEpochMs) && audioClockBaselineAtEpochMs >= start;
+  const cueProcessorId = sampler?.cueProcessorId ?? null;
+  const outputTapProcessorIds = sampler?.outputTapProcessorIds ?? [];
+  const cueProcessorTapped = Number.isInteger(cueProcessorId) && outputTapProcessorIds.includes(cueProcessorId);
   const completeSamples = windowSamples.filter(({ atEpochMs, contextState, currentTime }) => hasPostMarkClockBaseline
     && Number.isFinite(currentTime) && atEpochMs >= audioClockBaselineAtEpochMs
     && atEpochMs >= start + bufferDurationMs && currentTime >= audioClockBaseline + bufferDurationSeconds
@@ -961,7 +976,7 @@ function summarizeRenderedCaptureWindow(capture, sampler) {
   const wallElapsedMs = first === undefined || last === undefined ? 0 : last.atEpochMs - first.atEpochMs;
   const contextElapsedMs = first === undefined || last === undefined ? 0 : (last.currentTime - first.currentTime) * 1_000;
   const audioClockProgressMs = last === undefined ? 0 : (last.currentTime - audioClockBaseline) * 1_000;
-  const contextClockValid = completeSamples.length >= 2 && audioClockProgressMs >= bufferDurationMs
+  const contextClockValid = cueProcessorTapped && completeSamples.length >= 2 && audioClockProgressMs >= bufferDurationMs
     && contextElapsedMs >= bufferDurationMs
     && Math.abs(contextElapsedMs - wallElapsedMs) <= Math.max(100, wallElapsedMs * 0.2);
   return {
@@ -975,6 +990,9 @@ function summarizeRenderedCaptureWindow(capture, sampler) {
     audioClockBaseline,
     audioClockBaselineAtEpochMs,
     audioClockProgressMs,
+    cueProcessorId,
+    outputTapProcessorIds,
+    cueProcessorTapped,
     sampleCount: contextClockValid ? completeSamples.length : 0,
     windowSampleCount: windowSamples.length,
     contextClock: { valid: contextClockValid, wallElapsedMs, contextElapsedMs, audioClockProgressMs },
