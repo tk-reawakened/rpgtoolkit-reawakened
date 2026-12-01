@@ -224,14 +224,15 @@ function mp3Frames(frames: number): Uint8Array {
   return bytes;
 }
 
-function mp3WithLameDelay(frames: number, delay: number): Uint8Array {
+function mp3WithLameDelay(frames: number, delay: number, includeByteCount = true): Uint8Array {
   const bytes = mp3Frames(frames + 1);
   const xing = 36;
   bytes.set([0x58, 0x69, 0x6e, 0x67], xing); // "Xing"
-  bytes[xing + 7] = 2; // byte count present, no frame count
-  const total = bytes.length;
-  for (let index = 0; index < 4; index += 1) bytes[xing + 8 + index] = (total >>> ((3 - index) * 8)) & 0xff;
-  const lame = xing + 12;
+  if (includeByteCount) {
+    bytes[xing + 7] = 2; // byte count present, no frame count
+    new DataView(bytes.buffer).setUint32(xing + 8, bytes.length);
+  }
+  const lame = xing + (includeByteCount ? 12 : 8);
   bytes.set([0x4c, 0x41, 0x4d, 0x45], lame); // "LAME"
   bytes[lame + 21] = delay >> 4;
   bytes[lame + 22] = (delay & 15) << 4;
@@ -280,8 +281,7 @@ test("host decode strips only a retained MP3 Info frame and rejects oversized ou
   const channelData = (frames: number): AudioBuffer => decoded([new Float32Array(frames), new Float32Array(frames)], outputRate);
   const musicFrames = 17_280;
   const fitFrames = 17_600;
-  // Full Info, Info partly consumed by the 529-sample decoder discard, and no Info.
-  for (const infoFrames of [1_728, 934, 0]) {
+  for (const infoFrames of [1_728, 0]) {
     const left = new Float32Array(infoFrames + musicFrames);
     const right = new Float32Array(left.length);
     left.fill(-0.75, 0, infoFrames);
@@ -318,4 +318,39 @@ test("host decode strips only a retained MP3 Info frame and rejects oversized ou
     () => prepareHostDecodedAudio(channelData(19_008), ordinary.value, outputRate),
     (error: unknown) => error instanceof HostAudioDecodeError && error.code === "format.unsupported",
   );
+});
+
+test("the retained tagged MP3 Info frame does not offset the host's shared decoder discard", () => {
+  const rate = 32_000;
+  const musicFrames = 10_415;
+  const infoFrames = 1_152;
+  // Source-rate stereo sentinels from a real FFmpeg paired decode. Changing only the optional byte count yielded
+  // 10,415 frames with the count and 11,567 without it, with the music samples bit-identical after dropping 1,152.
+  const first = [0.0042245336808264256, 0.18605837225914001];
+  const last = [-0.08069625496864319, -0.14890296757221222];
+  const reference = [true, false].map((hasCount) => {
+    const bytes = mp3WithLameDelay(10, 576, hasCount);
+    bytes.set([0x49, 0x6e, 0x66, 0x6f], 36); // "Info"
+    const playback = decodeAudioPlaybackInfo(bytes);
+    if (playback === null || !playback.ok) throw new Error("tagged MP3 should decode its playback metadata");
+    const preroll = hasCount ? 0 : infoFrames;
+    equal(playback.value.leadingDelayFrames, 576);
+    equal(playback.value.retainedInfoFrameSamples, preroll);
+    const channels = first.map((sample, channel) => {
+      const pcm = new Float32Array(preroll + musicFrames);
+      pcm.fill(-0.75, 0, preroll);
+      pcm[preroll] = sample;
+      pcm[pcm.length - 1] = last[channel]!;
+      return pcm;
+    });
+    const prepared = prepareHostDecodedAudio(decoded(channels, rate), playback.value, rate);
+    const { samples } = prepared.prepared;
+    equal(prepared.lengthTicks, 21);
+    equal(samples.length / 2, 11_200);
+    deepEqual([...samples.subarray(0, 2)], first, "first stereo music frame");
+    deepEqual([...samples.subarray((musicFrames - 1) * 2, musicFrames * 2)], last, "last stereo music frame");
+    ok(samples.subarray(musicFrames * 2).every((sample) => sample === 0), "only the fitted tail is padded");
+    return samples;
+  });
+  deepEqual(reference[0], reference[1], "both host decodes fit to the same PCM");
 });

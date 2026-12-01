@@ -112,7 +112,8 @@ function retainedLeadingSamples(decodedLength: number, playback: AudioPlaybackIn
     const includingInfo = encodedFrames + retainedInfoFrameSamples;
     consider(includingInfo, retainedInfoFrameSamples + leadingDelayFrames);
     consider(includingInfo - leadingDelayFrames, retainedInfoFrameSamples);
-    consider(includingInfo - leadingDelayFrames - MP3_DECODER_DELAY_SAMPLES, Math.max(0, retainedInfoFrameSamples - MP3_DECODER_DELAY_SAMPLES));
+    // The 529-sample discard applies with or without the Info frame, so its full length is still the difference.
+    consider(includingInfo - leadingDelayFrames - MP3_DECODER_DELAY_SAMPLES, retainedInfoFrameSamples);
   }
   return trim;
 }
