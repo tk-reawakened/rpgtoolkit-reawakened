@@ -145,6 +145,7 @@ export async function installMobileWasmProvenance(page, {
     const OriginalAudioContext = window.AudioContext;
     if (typeof OriginalAudioContext !== "function") throw new Error("AudioContext is unavailable for mobile provenance instrumentation");
     window.__tkrMobileAudioContextSequence = 0;
+    window.__tkrMobileAudioContextEvents = [];
     window.__tkrMobileAudioContexts = new Map();
     window.__tkrMobileAudioWorkletLoads = [];
     window.__tkrMobileAudioNodes = new Map();
@@ -154,7 +155,14 @@ export async function installMobileWasmProvenance(page, {
         const contextId = ++window.__tkrMobileAudioContextSequence;
         this.__tkrMobileProofContextId = contextId;
         window.__tkrMobileAudioContext = this;
-        window.__tkrMobileAudioContexts.set(contextId, this);
+        this.addEventListener("statechange", () => {
+          if (window.__tkrMobileAudioContextEvents.length < 64) {
+            window.__tkrMobileAudioContextEvents.push({ contextId, seq: ++window.__tkrMobileOutputRecordSequence, state: this.state });
+          } else {
+            window.__tkrMobileAudioContextEventOverflow = true;
+          }
+        });
+        window.__tkrMobileAudioContextEvents.push({ contextId, seq: ++window.__tkrMobileOutputRecordSequence, state: this.state });
         const audioWorklet = this.audioWorklet;
         if (audioWorklet !== undefined && typeof audioWorklet.addModule === "function") {
           const nativeAddModule = audioWorklet.addModule.bind(audioWorklet);
@@ -182,6 +190,9 @@ export async function installMobileWasmProvenance(page, {
     const NativeNode = window.AudioWorkletNode;
     if (typeof NativeNode !== "function") throw new Error("AudioWorkletNode is unavailable for mobile cue capture");
     window.__tkrMobileOutputRecords = [];
+    window.__tkrMobileOutputRecordSequence = 0;
+    window.__tkrMobileOutputRecordOverflow = false;
+    window.__tkrMobileAudioContextEventOverflow = false;
     window.__tkrMobileWorkletProcessors = 0;
     window.__tkrMobilePendingCuePlay = false;
     window.__tkrMobilePendingCueVoice = null;
@@ -214,11 +225,14 @@ export async function installMobileWasmProvenance(page, {
         const nodeIdentity = `${contextId}:${++window.__tkrMobileAudioNodeSequence}`;
         this.__tkrMobileProofNodeIdentity = nodeIdentity;
         window.__tkrMobileAudioNodes.set(nodeIdentity, { context, contextId, nodeIdentity, processorId, node: this });
-        let sequence = 0;
+        const records = window.__tkrMobileOutputRecords;
         const record = (entry) => {
-          const records = window.__tkrMobileOutputRecords;
-          if (records.length >= 512) return null;
-          const stored = { processorId, nodeIdentity, seq: ++sequence, atEpochMs: Date.now(), ...entry };
+          if (records.length >= 512) {
+            window.__tkrMobileOutputRecordOverflow = true;
+            return null;
+          }
+          const stored = { processorId, nodeIdentity, seq: ++window.__tkrMobileOutputRecordSequence,
+            atEpochMs: Date.now(), ...entry };
           records.push(stored);
           return stored;
         };
@@ -242,7 +256,8 @@ export async function installMobileWasmProvenance(page, {
         });
         const gate = context.createGain();
         gate.gain.value = 1;
-        window.__tkrMobileOutputGates.push(gate);
+        const gateEntry = { context, contextId, nodeIdentity, processorId, gain: gate.gain };
+        window.__tkrMobileOutputGates.push(gateEntry);
         const analyser = context.createAnalyser();
         analyser.fftSize = 2048;
         const meterSink = context.createGain();
@@ -284,6 +299,7 @@ export async function installMobileWasmProvenance(page, {
             return connectionGeneration;
           },
         };
+        gateEntry.tap = tap;
         window.__tkrMobileOutputTaps.set(nodeIdentity, tap);
         const nativeConnect = this.connect.bind(this);
         const nativeDisconnect = this.disconnect.bind(this);
@@ -352,15 +368,17 @@ export async function installMobileWasmProvenance(page, {
         let fixtureVoice = null;
         let heldPlay = null;
         this.port.postMessage = (message, ...transfer) => {
-          const payload = message?.kind === "message" ? message.message : message;
+          const preparedEnvelope = message?.kind === "prepared";
+          const payload = preparedEnvelope ? message.message : message?.kind === "message" ? message.message : message;
           if (payload !== null && typeof payload === "object" && typeof payload.kind === "string") {
-            const entry = { direction: "out", kind: payload.kind };
+            const tracedPayload = preparedEnvelope ? { ...payload, kind: "prepared" } : payload;
+            const entry = { direction: "out", kind: tracedPayload.kind };
             for (const key of ["asset", "voice", "track", "cue", "loop", "bankSha"]) {
-              if (payload[key] !== undefined) entry[key] = payload[key];
+              if (tracedPayload[key] !== undefined) entry[key] = tracedPayload[key];
             }
-            if (payload.kind === "load") {
-              entry.dataBytes = payload.data?.byteLength ?? null;
-              if (payload.data instanceof Uint8Array && payload.data.length <= 4096) entry.bytes = Array.from(payload.data);
+            if (tracedPayload.kind === "load") {
+              entry.dataBytes = tracedPayload.data?.byteLength ?? null;
+              if (tracedPayload.data instanceof Uint8Array && tracedPayload.data.length <= 4096) entry.bytes = Array.from(tracedPayload.data);
             }
             const stored = record(entry);
             if (payload?.kind === "play" && window.__tkrMobileNegativeControlMode !== true
@@ -874,11 +892,15 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
   }
   for (const [nodeIdentity, list] of byNodeIdentity) {
     const ordered = [...list].sort((left, right) => left.seq - right.seq);
+    const parsedContextId = Number.parseInt(nodeIdentity.split(":")[0], 10);
     let latestBank = null;
     let accepted = null;
     const voices = new Map();
     const pendingPlays = new Map();
     for (const record of ordered) {
+      if (record.direction === "out" && record.kind === "prepared" && record.asset === expectedMidiAsset) {
+        throw new Error(`fixture MIDI was host-prepared instead of decoded by the selected worklet: ${JSON.stringify(record)}`);
+      }
       if (record.direction === "out" && record.kind === "setBank") {
         latestBank = record;
         accepted = null;
@@ -901,6 +923,7 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
         pendingPlays.set(record.seq, {
           processorId: record.processorId,
           nodeIdentity,
+          contextId: Number.isFinite(parsedContextId) ? parsedContextId : null,
           midiAsset: voice.load.asset,
           midiSha256: voice.load.midiSha256,
           voice: record.voice,
@@ -914,7 +937,6 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
           midiLoadOrder: voice.load.seq,
           workletReadyOrder: voice.ready.seq,
           playOrder: record.seq,
-          playedAtEpochMs: record.atEpochMs,
         });
       } else if (record.direction === "in" && record.kind === "play.acknowledged") {
         const cue = pendingPlays.get(record.requestOrder);
@@ -922,7 +944,6 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
           return {
             ...cue,
             playAcknowledgementOrder: record.seq,
-            acknowledgedAtEpochMs: record.atEpochMs,
           };
         }
         pendingPlays.delete(record.requestOrder);
@@ -1041,17 +1062,13 @@ async function markWorkletCaptureGeneration(page, acknowledgement, generation, a
       if (data?.kind !== "tkr.proof.capture-window-ack" || data.generation !== generation) return;
       clearTimeout(timer);
       node.port.removeEventListener("message", receive);
-      if (data.nodeIdentity !== acknowledgement.nodeIdentity || data.active !== active) {
+      if (data.nodeIdentity !== acknowledgement.nodeIdentity || data.active !== active
+        || !Number.isSafeInteger(data.currentFrame) || !Number.isInteger(data.sampleRate) || data.sampleRate <= 0) {
         reject(new Error(`selected worklet acknowledged the wrong capture context/state: ${JSON.stringify(data)}`));
         return;
       }
-      if (!Number.isSafeInteger(data.currentFrame) || !Number.isInteger(data.sampleRate) || data.sampleRate <= 0
-        || !Number.isFinite(data.clockEpochMs)) {
-        reject(new Error(`selected worklet capture clock is unknown: ${JSON.stringify(data)}`));
-        return;
-      }
       resolve({ generation, active, nodeIdentity: data.nodeIdentity, currentFrame: data.currentFrame,
-        sampleRate: data.sampleRate, clockEpochMs: data.clockEpochMs, acknowledgedAtEpochMs: Date.now() });
+        sampleRate: data.sampleRate });
     };
     node.port.addEventListener("message", receive);
     node.port.start();
@@ -1059,290 +1076,208 @@ async function markWorkletCaptureGeneration(page, acknowledgement, generation, a
   }), { acknowledgement, generation, active });
 }
 
-export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, overwrites) {
-  const start = capture.startedAtEpochMs;
-  const end = start + capture.durationMs;
-  const generation = capture.windowGeneration;
-  const tagged = quanta.filter((quantum) => quantum.captureGeneration === generation);
-  const clockKnown = tagged.length > 0 && tagged.every((quantum) => Number.isSafeInteger(quantum.currentFrame)
-    && Number.isInteger(quantum.sampleRate) && quantum.sampleRate > 0 && Number.isFinite(quantum.clockEpochMs)
-    && Number.isInteger(quantum.frames) && quantum.frames > 0);
-  const workletSampleRate = clockKnown ? tagged[0].sampleRate : null;
-  const clockConsistent = clockKnown && tagged.every((quantum) => quantum.sampleRate === workletSampleRate);
-  const frameClockToleranceMs = 20;
-  const frameClockDurationMs = clockKnown
-    ? (tagged.at(-1).currentFrame + tagged.at(-1).frames - tagged[0].currentFrame) * 1_000 / workletSampleRate : 0;
-  const wallClockDurationMs = clockKnown
-    ? tagged.at(-1).clockEpochMs - tagged[0].clockEpochMs + tagged.at(-1).frames * 1_000 / workletSampleRate : 0;
-  const frameClockDriftRatio = frameClockDurationMs > 0 ? wallClockDurationMs / frameClockDurationMs : 0;
-  let frameSequenceGapCount = 0;
-  let frameClockDiscontinuityCount = 0;
-  let maxFrameClockDeltaErrorMs = 0;
-  if (clockConsistent) {
-    for (let index = 1; index < tagged.length; index += 1) {
-      const quantum = tagged[index];
-      const previous = tagged[index - 1];
-      const frameDelta = quantum.currentFrame - previous.currentFrame;
-      const wallDeltaMs = quantum.clockEpochMs - previous.clockEpochMs;
-      const frameDeltaMs = previous.frames * 1_000 / workletSampleRate;
-      const deltaErrorMs = Math.abs(wallDeltaMs - frameDeltaMs);
-      if (quantum.seq !== previous.seq + 1 || frameDelta !== previous.frames) frameSequenceGapCount += 1;
-      if (wallDeltaMs < 0 || deltaErrorMs > frameClockToleranceMs) frameClockDiscontinuityCount += 1;
-      maxFrameClockDeltaErrorMs = Math.max(maxFrameClockDeltaErrorMs, deltaErrorMs);
+async function setSelectedOutputGate(page, acknowledgement, phaseId, gain, drainFrames = 12_000) {
+  return page.evaluate(({ acknowledgement, phaseId, gain, drainFrames }) => new Promise((resolve, reject) => {
+    const entry = window.__tkrMobileAudioNodes?.get(acknowledgement.nodeIdentity);
+    const gateEntry = window.__tkrMobileOutputGates?.find((candidate) => candidate.nodeIdentity === acknowledgement.nodeIdentity);
+    const tap = window.__tkrMobileOutputTaps?.get(acknowledgement.nodeIdentity);
+    const context = entry?.context;
+    if (entry?.processorId !== acknowledgement.processorId || gateEntry?.processorId !== acknowledgement.processorId
+      || gateEntry?.context !== context || tap?.connectedToDestination !== true || context?.state !== "running"
+      || !Number.isInteger(tap.connectionGeneration) || (gain !== 0 && gain !== 1)
+      || !Number.isInteger(drainFrames) || drainFrames < 12_000) {
+      reject(new Error(`selected cue route cannot enter ${phaseId}: ${JSON.stringify({
+        nodeIdentity: acknowledgement.nodeIdentity, processorId: acknowledgement.processorId,
+        contextState: context?.state ?? null, connectedToDestination: tap?.connectedToDestination ?? false,
+      })}`));
+      return;
     }
-  }
-  const frameClockConsistent = clockConsistent && frameClockDriftRatio >= 0.9 && frameClockDriftRatio <= 1.1
-    && frameSequenceGapCount === 0 && frameClockDiscontinuityCount === 0;
-  const frameClockGuardMs = frameClockToleranceMs;
-  const intervals = clockKnown ? tagged.map((quantum) => {
-    const captureStartFrame = quantum.currentFrame
-      + Math.ceil((start - quantum.clockEpochMs + frameClockGuardMs) * quantum.sampleRate / 1_000);
-    const captureEndFrame = quantum.currentFrame
-      + Math.floor((end - quantum.clockEpochMs - frameClockGuardMs) * quantum.sampleRate / 1_000);
-    const quantumEndFrame = quantum.currentFrame + quantum.frames;
-    const overlaps = quantum.currentFrame < captureEndFrame && quantumEndFrame > captureStartFrame;
-    return { quantum, overlaps, contained: quantum.currentFrame >= captureStartFrame && quantumEndFrame <= captureEndFrame };
-  }) : [];
-  const matching = intervals.filter(({ quantum, contained }) => quantum.nodeIdentity === nodeIdentity && contained)
-    .map(({ quantum }) => quantum);
-  const partialBoundaryQuantumCount = intervals.filter(({ quantum, overlaps, contained }) =>
-    quantum.nodeIdentity === nodeIdentity && overlaps && !contained).length;
-  const frames = matching.reduce((total, quantum) => total + quantum.frames, 0);
-  const expectedFrames = frameClockConsistent ? Math.round(workletSampleRate * capture.durationMs / 1_000) : 0;
-  const coverage = expectedFrames > 0 ? frames / expectedFrames : 0;
-  const nativeExpectedFrames = Math.round(capture.sampleRate * capture.durationMs / 1_000);
-  const nativeFrameCoverage = nativeExpectedFrames > 0 ? capture.frames / nativeExpectedFrames : 0;
-  const sequenceComplete = matching.length > 0 && matching.every((quantum, index) => Number.isInteger(quantum.seq)
-    && (index === 0 || quantum.seq === matching[index - 1].seq + 1));
-  const valid = Number.isInteger(generation) && generation > 0 && typeof nodeIdentity === "string"
-    && Number.isFinite(start) && Number.isFinite(end) && end > start
-    && Number.isInteger(capture.sampleRate) && capture.sampleRate > 0
-    && Number.isInteger(capture.frames) && capture.frames > 0
-    && Number.isInteger(overwrites) && overwrites === 0
-    && nativeFrameCoverage >= 0.95 && nativeFrameCoverage <= 1.05
-    && tagged.length > 0 && tagged.every((quantum) => quantum.nodeIdentity === nodeIdentity)
-    && frameClockConsistent && matching.length > 0 && sequenceComplete && coverage >= 0.95 && coverage <= 1.05
-    && matching.every((quantum) => Number.isInteger(quantum.channels) && quantum.channels > 0
-      && Number.isFinite(quantum.peak) && quantum.peak >= 0);
-  const reason = !Number.isInteger(overwrites) ? "worklet quantum overwrite count is missing or malformed"
-    : overwrites !== 0 ? "worklet quantum ring overflowed"
-      : tagged.length === 0 ? "no worklet quanta carry the native capture generation"
-        : tagged.some((quantum) => quantum.nodeIdentity !== nodeIdentity) ? "capture generation appeared on a different worklet/context"
-          : !clockKnown ? "selected worklet frame clock data is missing or malformed"
-            : !clockConsistent ? "selected worklet sample rate is inconsistent"
-              : frameSequenceGapCount > 0 ? "selected worklet frame sequence has gaps"
-                : frameClockDiscontinuityCount > 0 ? "selected worklet clock has discontinuities"
-                  : frameClockDriftRatio < 0.9 || frameClockDriftRatio > 1.1
-                    ? "selected worklet clock drift is outside the accepted range"
-            : matching.length === 0 ? "no complete selected-worklet quantum falls inside the native capture window"
-              : !sequenceComplete ? "selected-worklet quantum sequence is incomplete"
-                : nativeFrameCoverage < 0.95 || nativeFrameCoverage > 1.05 || coverage < 0.95 || coverage > 1.05
-                  ? "selected-worklet frame coverage does not match native capture duration"
-                  : !valid ? "worklet capture evidence is incomplete or malformed" : null;
-  return {
-    valid,
-    reason,
-    windowGeneration: generation,
-    nodeIdentity,
-    startedAtEpochMs: start,
-    endedAtEpochMs: end,
-    frameClockGuardMs,
-    frameClockDriftRatio,
-    workletSampleRate,
-    expectedFrames,
-    frames,
-    frameSequenceGapCount,
-    frameClockDiscontinuityCount,
-    maxFrameClockDeltaErrorMs,
-    frameCoverage: coverage,
-    partialBoundaryQuantumCount,
-    quantumCount: matching.length,
-    peak: matching.length === 0 ? null : matching.reduce((peak, quantum) => Math.max(peak, quantum.peak), 0),
-    nonzeroQuanta: matching.filter((quantum) => quantum.peak > 0).length,
-    firstQuantumFrame: matching.length === 0 ? null : matching[0].currentFrame,
-    lastQuantumEndFrame: matching.length === 0 ? null : matching.at(-1).currentFrame + matching.at(-1).frames,
-    overwriteCount: overwrites,
-    taggedQuantumCount: tagged.length,
-  };
-}
-async function startRenderedPcmSampler(page, selectedCueAcknowledgement) {
-  return page.evaluate((acknowledgement) => {
-    if (window.__tkrMobileRenderedPcmSampler !== undefined) throw new Error("a rendered-PCM capture sampler is already running");
-    const cueProcessorId = acknowledgement?.processorId;
-    const nodeIdentity = acknowledgement?.nodeIdentity;
-    const cueTrace = window.__tkrMobileOutputRecords?.find((record) => record.direction === "out"
-      && record.kind === "play" && record.voice === acknowledgement?.voice
-      && record.processorId === cueProcessorId && record.nodeIdentity === nodeIdentity);
-    const acknowledgementTrace = window.__tkrMobileOutputRecords?.find((record) => record.direction === "in"
-      && record.kind === acknowledgement?.kind && record.voice === acknowledgement?.voice
-      && record.requestOrder === acknowledgement?.requestOrder && record.processorId === cueProcessorId
-      && record.nodeIdentity === nodeIdentity);
-    if (acknowledgement?.kind !== "tkr.proof.play-ack" || !Number.isInteger(acknowledgement.requestOrder)
-      || !Number.isInteger(cueProcessorId) || typeof nodeIdentity !== "string"
-      || cueTrace === undefined || acknowledgementTrace === undefined) {
-      throw new Error(`selected fixture cue acknowledgement does not match its worklet play trace: ${JSON.stringify({ acknowledgement, cueTrace, acknowledgementTrace })}`);
-    }
-    const outputTap = window.__tkrMobileOutputTaps?.get(nodeIdentity);
-    if (outputTap == null || outputTap.processorId !== cueProcessorId || outputTap.nodeIdentity !== nodeIdentity
-      || outputTap.connectedToDestination !== true || !Number.isInteger(outputTap.connectionGeneration)) {
-      throw new Error(`selected cue processor has no currently connected output tap: ${JSON.stringify({ cueProcessorId, nodeIdentity, outputTapProcessorIds: window.__tkrMobileOutputTapProcessorIds })}`);
-    }
-    const { meter, analyser, context } = outputTap;
-    if (typeof meter !== "function") throw new Error("mobile rendered-PCM meter was not attached to the acknowledged worklet");
-    if (!Number.isInteger(analyser?.fftSize) || analyser.fftSize <= 0
-      || !Number.isFinite(context?.sampleRate) || context.sampleRate <= 0) {
-      throw new Error("mobile rendered-PCM analyser window could not be identified");
-    }
-    const audioClockBaseline = context.currentTime;
-    const audioClockBaselineAtEpochMs = Date.now();
-    const connectionGeneration = outputTap.connectionGeneration;
-    const sampler = {
-      samples: [],
-      nextSampleIndex: 0,
-      bufferDurationMs: analyser.fftSize / context.sampleRate * 1_000,
-      sampleRate: context.sampleRate,
-      fftSize: analyser.fftSize,
-      cueProcessorId,
-      cueNodeIdentity: nodeIdentity,
-      outputTapProcessorIds: [...window.__tkrMobileOutputTapProcessorIds],
-      cueProcessorTapped: true,
-      connectionGeneration,
-      audioClockBaseline,
-      audioClockBaselineAtEpochMs,
-      error: null,
-      timer: null,
-      sample: null,
-    };
-    sampler.sample = () => {
-      try {
-        const atEpochMs = Date.now();
-        const peak = meter();
-        const currentTime = context.currentTime;
-        const entry = {
-          atEpochMs,
-          peak,
-          contextState: context.state,
-          currentTime,
-          outputConnectedToDestination: outputTap.connectedToDestination === true,
-          connectionGeneration: outputTap.connectionGeneration,
-        };
-        if (sampler.samples.length < 256) sampler.samples.push(entry);
-        else {
-          sampler.samples[sampler.nextSampleIndex] = entry;
-          sampler.nextSampleIndex = (sampler.nextSampleIndex + 1) % 256;
-        }
-      } catch (error) {
-        sampler.error = String(error);
-        clearInterval(sampler.timer);
+    const node = entry.node;
+    const sampleRate = context.sampleRate;
+    const targetFrame = Math.ceil(context.currentTime * sampleRate) + 128;
+    const timer = setTimeout(() => {
+      node.port.removeEventListener("message", receive);
+      reject(new Error(`selected worklet did not drain the ${phaseId} output gate transition`));
+    }, 10_000);
+    const receive = ({ data }) => {
+      if (data?.kind === "tkr.proof.gate-phase-error" && data.phaseId === phaseId) {
+        clearTimeout(timer);
+        node.port.removeEventListener("message", receive);
+        reject(new Error(`selected worklet rejected ${phaseId} gate transition: ${data.reason}`));
+        return;
       }
+      if (data?.kind !== "tkr.proof.gate-phase-ack" || data.phaseId !== phaseId) return;
+      clearTimeout(timer);
+      node.port.removeEventListener("message", receive);
+      if (data.nodeIdentity !== acknowledgement.nodeIdentity || data.gain !== gain
+        || data.targetFrame !== targetFrame || data.drainFrames !== drainFrames
+        || data.sampleRate !== sampleRate || data.observedFrame < targetFrame + drainFrames) {
+        reject(new Error(`selected worklet gate-phase acknowledgement is inconsistent: ${JSON.stringify(data)}`));
+        return;
+      }
+      resolve({ phaseId, gain, nodeIdentity: data.nodeIdentity, contextId: entry.contextId,
+        processorId: acknowledgement.processorId, connectionGeneration: tap.connectionGeneration,
+        targetFrame, observedFrame: data.observedFrame, sampleRate, drainFrames });
     };
-    window.__tkrMobileRenderedPcmSampler = sampler;
-    sampler.sample();
-    sampler.timer = setInterval(sampler.sample, 20);
-  }, selectedCueAcknowledgement);
+    node.port.addEventListener("message", receive);
+    node.port.start();
+    gateEntry.gain.cancelScheduledValues(context.currentTime);
+    gateEntry.gain.setValueAtTime(gain, targetFrame / sampleRate);
+    node.port.postMessage({ kind: "tkr.proof.gate-phase", phaseId, gain, targetFrame, drainFrames });
+  }), { acknowledgement, phaseId, gain, drainFrames });
 }
 
-async function stopRenderedPcmSampler(page) {
-  return page.evaluate(() => {
-    const sampler = window.__tkrMobileRenderedPcmSampler;
-    if (sampler === undefined) return null;
-    clearInterval(sampler.timer);
-    sampler.sample();
-    window.__tkrMobileRenderedPcmSampler = undefined;
-    const samples = sampler.samples.length < 256
-      ? sampler.samples.slice()
-      : [...sampler.samples.slice(sampler.nextSampleIndex), ...sampler.samples.slice(0, sampler.nextSampleIndex)];
-    return {
-      samples,
-      bufferDurationMs: sampler.bufferDurationMs,
-      sampleRate: sampler.sampleRate,
-      fftSize: sampler.fftSize,
-      cueProcessorId: sampler.cueProcessorId,
-      cueNodeIdentity: sampler.cueNodeIdentity,
-      outputTapProcessorIds: sampler.outputTapProcessorIds,
-      cueProcessorTapped: sampler.cueProcessorTapped,
-      connectionGeneration: sampler.connectionGeneration,
-      audioClockBaseline: sampler.audioClockBaseline,
-      audioClockBaselineAtEpochMs: sampler.audioClockBaselineAtEpochMs,
-    };
-  });
-}
-
-function summarizeRenderedCaptureWindow(capture, sampler) {
-  const start = capture.startedAtEpochMs;
-  const end = start + capture.durationMs;
-  const windowSamples = (sampler?.samples ?? []).filter(({ atEpochMs }) => atEpochMs >= start && atEpochMs <= end);
-  const bufferDurationMs = sampler?.bufferDurationMs ?? Number.POSITIVE_INFINITY;
-  const audioClockBaseline = sampler?.audioClockBaseline ?? Number.NaN;
-  const audioClockBaselineAtEpochMs = sampler?.audioClockBaselineAtEpochMs ?? Number.NaN;
-  const bufferDurationSeconds = bufferDurationMs / 1_000;
-  const hasPostMarkClockBaseline = Number.isFinite(audioClockBaseline)
-    && Number.isFinite(audioClockBaselineAtEpochMs) && audioClockBaselineAtEpochMs >= start;
-  const cueProcessorId = sampler?.cueProcessorId ?? null;
-  const cueNodeIdentity = sampler?.cueNodeIdentity ?? null;
-  const outputTapProcessorIds = sampler?.outputTapProcessorIds ?? [];
-  const cueProcessorTapped = sampler?.cueProcessorTapped === true;
-  const connectionGeneration = sampler?.connectionGeneration ?? null;
-  const completeSamples = windowSamples.filter(({ atEpochMs, contextState, currentTime, outputConnectedToDestination, connectionGeneration: sampleGeneration }) => cueProcessorTapped
-    && Number.isInteger(connectionGeneration) && outputConnectedToDestination === true
-    && sampleGeneration === connectionGeneration && hasPostMarkClockBaseline
-    && Number.isFinite(currentTime) && atEpochMs >= audioClockBaselineAtEpochMs
-    && atEpochMs >= start + bufferDurationMs && currentTime >= audioClockBaseline + bufferDurationSeconds
-    && contextState === "running");
-  const first = completeSamples[0];
-  const last = completeSamples.at(-1);
-  const wallElapsedMs = first === undefined || last === undefined ? 0 : last.atEpochMs - first.atEpochMs;
-  const contextElapsedMs = first === undefined || last === undefined ? 0 : (last.currentTime - first.currentTime) * 1_000;
-  const audioClockProgressMs = last === undefined ? 0 : (last.currentTime - audioClockBaseline) * 1_000;
-  const contextClockValid = cueProcessorTapped && completeSamples.length >= 2 && audioClockProgressMs >= bufferDurationMs
-    && contextElapsedMs >= bufferDurationMs
-    && Math.abs(contextElapsedMs - wallElapsedMs) <= Math.max(100, wallElapsedMs * 0.2);
+export function summarizeWorkletPhase(quanta, nodeIdentity, generation, overwriteCount) {
+  const tagged = Array.isArray(quanta) ? quanta.filter((quantum) => quantum?.captureGeneration === generation) : [];
+  const sampleRate = tagged.length > 0 ? tagged[0].sampleRate : null;
+  const malformed = tagged.some((quantum) => quantum.nodeIdentity !== nodeIdentity
+    || !Number.isInteger(quantum.seq) || !Number.isSafeInteger(quantum.currentFrame)
+    || !Number.isInteger(quantum.frames) || quantum.frames <= 0 || !Number.isInteger(quantum.channels)
+    || quantum.channels <= 0 || !Number.isInteger(quantum.sampleRate) || quantum.sampleRate <= 0
+    || !Number.isFinite(quantum.peak) || quantum.peak < 0);
+  let sequenceGaps = 0;
+  let frameGaps = 0;
+  for (let index = 1; index < tagged.length; index += 1) {
+    const previous = tagged[index - 1];
+    const current = tagged[index];
+    if (current.seq !== previous.seq + 1) sequenceGaps += 1;
+    if (current.currentFrame !== previous.currentFrame + previous.frames) frameGaps += 1;
+  }
+  const frames = tagged.reduce((total, quantum) => total + quantum.frames, 0);
+  const nonzeroQuanta = tagged.filter((quantum) => quantum.peak > 0).length;
+  const valid = Number.isInteger(generation) && generation > 0 && typeof nodeIdentity === "string"
+    && Number.isInteger(overwriteCount) && overwriteCount === 0 && tagged.length >= 100 && !malformed
+    && tagged.every((quantum) => quantum.sampleRate === sampleRate) && sequenceGaps === 0 && frameGaps === 0
+    && Number.isInteger(sampleRate) && sampleRate > 0 && frames >= sampleRate * 0.9 && nonzeroQuanta >= 2;
+  const reason = !Number.isInteger(overwriteCount) ? "worklet phase overwrite count is missing or malformed"
+    : overwriteCount !== 0 ? "worklet phase evidence overflowed"
+      : tagged.length === 0 ? "selected worklet has no quanta for the native generation"
+        : malformed ? "selected worklet phase evidence is malformed or from another node"
+          : sequenceGaps > 0 ? "selected worklet phase sequence has gaps"
+            : frameGaps > 0 ? "selected worklet phase frame timeline has gaps"
+              : tagged.length < 100 || frames < (sampleRate ?? 0) * 0.9
+                ? "selected worklet did not render across the full phase"
+                : nonzeroQuanta < 2 ? "selected worklet was not nonzero across multiple render quanta" : null;
   return {
-    windowGeneration: capture.windowGeneration,
-    startedAtEpochMs: start,
-    endedAtEpochMs: end,
-    peak: completeSamples.length === 0 ? null : completeSamples.reduce((peak, sample) => Math.max(peak, sample.peak), 0),
-    analyserSampleRate: sampler?.sampleRate ?? null,
-    analyserFftSize: sampler?.fftSize ?? null,
-    bufferDurationMs,
-    audioClockBaseline,
-    audioClockBaselineAtEpochMs,
-    audioClockProgressMs,
-    cueProcessorId,
-    cueNodeIdentity,
-    connectionGeneration,
-    outputTapProcessorIds,
-    cueProcessorTapped,
-    sampleCount: contextClockValid ? completeSamples.length : 0,
-    windowSampleCount: windowSamples.length,
-    contextClock: { valid: contextClockValid, wallElapsedMs, contextElapsedMs, audioClockProgressMs },
-    contextStates: [...new Set(windowSamples.map((sample) => sample.contextState))],
-    samples: windowSamples,
-    samplerError: sampler?.error ?? null,
+    valid, reason, nodeIdentity, windowGeneration: generation, sampleRate, frames, quantumCount: tagged.length,
+    nonzeroQuanta, peak: tagged.length === 0 ? null : tagged.reduce((peak, quantum) => Math.max(peak, quantum.peak), 0),
+    firstFrame: tagged.length === 0 ? null : tagged[0].currentFrame,
+    endFrame: tagged.length === 0 ? null : tagged.at(-1).currentFrame + tagged.at(-1).frames,
+    sequenceGaps, frameGaps, overwriteCount,
   };
 }
 
-
-export function hasAlignedRenderedCapture(nativeAudio) {
-  const selected = nativeAudio.selectedPositiveWindow;
-  const sameAttempt = nativeAudio.positiveWindows?.find((entry) => entry.attempt === selected?.attempt
-    && entry.windowGeneration === selected?.windowGeneration);
-  const worklet = nativeAudio.workletOutputWindows?.find((entry) => entry.attempt === selected?.attempt
-    && entry.windowGeneration === selected?.windowGeneration);
-  const mutedRoute = nativeAudio.mutedOutputRoute;
-  return sameAttempt !== undefined
-    && sameAttempt.capture === nativeAudio.capture
-    && sameAttempt.capture.windowGeneration === selected.windowGeneration
-    && worklet?.windowGeneration === selected.windowGeneration
-    && worklet?.valid === true
-    && worklet?.nodeIdentity === nativeAudio.cuePlayAcknowledgement?.nodeIdentity
-    && worklet?.peak > 0.0001
-    && worklet?.nonzeroQuanta > 0
-    && worklet?.frames >= worklet.expectedFrames * 0.85
-    && sameAttempt.capture.nonzeroSamples > 0
-    && mutedRoute?.nodeIdentity === sameAttempt.rendered?.cueNodeIdentity
-    && mutedRoute.connectedToDestination === true
-    && mutedRoute.connectionGeneration === sameAttempt.rendered?.connectionGeneration;
+export function classifyCausalCueCapture({
+  cue, phases, outputTrace, outputTraceOverflow, contextEvents, contextEventOverflow, workletOverflow,
+  minFrames = 24_000, minDurationMs = 1_000,
+}) {
+  const fail = (reason, detail = undefined) => ({ ok: false, reason, ...(detail === undefined ? {} : { detail }) });
+  const names = ["open-before", "muted", "open-after"];
+  if (!cue || typeof cue.nodeIdentity !== "string" || !Number.isInteger(cue.processorId)
+    || !Number.isInteger(cue.contextId) || !Number.isInteger(cue.voice) || !Number.isInteger(cue.playOrder)
+    || !Number.isInteger(cue.playAcknowledgementOrder) || cue.playAcknowledgementOrder <= cue.playOrder
+    || cue.loop !== true) return fail("selected cue identity or acknowledged loop play is incomplete");
+  if (!Array.isArray(phases) || phases.length !== 3) return fail("the three ordered native capture phases are incomplete");
+  if (!Array.isArray(outputTrace) || outputTrace.length === 0) return fail("complete page AudioWorklet event trace is missing");
+  if (outputTraceOverflow || contextEventOverflow || workletOverflow) {
+    return fail("proof evidence overflowed; event and render trace completeness cannot be established");
+  }
+  if (!Array.isArray(contextEvents) || contextEvents.length === 0) return fail("AudioContext lifecycle trace is missing");
+  if (contextEvents.some((event) => event.contextId !== cue.contextId || event.state === "closed")) {
+    return fail("selected AudioContext was replaced or closed during the cue capture");
+  }
+  const playAck = outputTrace.find((event) => event.direction === "in" && event.kind === "tkr.proof.play-ack"
+    && event.nodeIdentity === cue.nodeIdentity && Number.isInteger(event.seq)
+    && event.voice === cue.voice && event.requestOrder === cue.playOrder);
+  if (playAck === undefined) return fail("page trace does not acknowledge the exact selected cue play");
+  const postCue = outputTrace.filter((event) => event.seq > playAck.seq);
+  const replacement = postCue.find((event) => event.nodeIdentity === cue.nodeIdentity
+    && ((event.direction === "out" && ["load", "prepared"].includes(event.kind)
+      && (event.voice === cue.voice || event.asset === cue.midiAsset))
+      || (event.direction === "out" && event.kind === "setBank")
+      || (event.direction === "in" && ["ended", "error", "decoder.error"].includes(event.kind)
+        && (event.voice === null || event.voice === cue.voice))
+      || (event.direction === "out" && ["stop", "pause", "resume", "setLoop"].includes(event.kind)
+        && event.voice === cue.voice)));
+  if (replacement !== undefined) return fail("selected cue or bank changed after its play acknowledgement", replacement);
+  const competing = postCue.find((event) => event.direction === "out" && ["play", "resume"].includes(event.kind));
+  if (competing !== undefined) return fail("another route or voice started during the causal capture", competing);
+  const active = new Set();
+  for (const event of outputTrace.filter((entry) => entry.seq <= playAck.seq).sort((a, b) => a.seq - b.seq)) {
+    if (event.voice === null || event.voice === undefined || typeof event.nodeIdentity !== "string") continue;
+    const key = `${event.nodeIdentity}:${event.voice}`;
+    if (event.direction === "out" && ["play", "resume"].includes(event.kind)) active.add(key);
+    else if ((event.direction === "out" && ["stop", "pause"].includes(event.kind))
+      || (event.direction === "in" && event.kind === "ended")) active.delete(key);
+  }
+  for (const key of active) if (key !== `${cue.nodeIdentity}:${cue.voice}`) {
+    return fail("another voice was active when the selected cue began", { active: [...active] });
+  }
+  let previousGeneration = null;
+  let previousWorkletEndFrame = null;
+  let previousAckFrame = null;
+  let routeGeneration = null;
+  let sampleRate = null;
+  const summaries = [];
+  for (const [index, name] of names.entries()) {
+    const phase = phases[index];
+    const expectedGain = name === "muted" ? 0 : 1;
+    const capture = phase?.capture;
+    const route = phase?.route;
+    const transition = phase?.transition;
+    const worklet = phase?.worklet;
+    if (phase?.name !== name) return fail(`native capture phases are out of order; expected ${name}`, phase);
+    if (!capture || capture.status !== "recording" || !Number.isInteger(capture.windowGeneration)
+      || !Number.isInteger(capture.frames) || capture.frames < minFrames || capture.durationMs < minDurationMs
+      || capture.sampleRate !== 48_000 || capture.channels !== 2 || !Number.isInteger(capture.readBlocks)
+      || !Number.isInteger(capture.nonzeroBlocks) || capture.readBlocks < 2
+      || !Number.isInteger(capture.targetUid) || capture.targetUid < 0) {
+      return fail(`${name} native capture is incomplete, short, or not scoped to the target UID`, capture);
+    }
+    if (previousGeneration !== null && capture.windowGeneration !== previousGeneration + 1) {
+      return fail("native capture generations are not consecutive and fresh", capture);
+    }
+    previousGeneration = capture.windowGeneration;
+    if (!route || route.nodeIdentity !== cue.nodeIdentity || route.contextId !== cue.contextId
+      || route.processorId !== cue.processorId || route.connectedToDestination !== true
+      || !Number.isInteger(route.connectionGeneration) || route.contextState !== "running" || route.contextCount !== 1
+      || !transition || transition.phaseId !== name || transition.nodeIdentity !== cue.nodeIdentity
+      || transition.contextId !== cue.contextId || transition.processorId !== cue.processorId
+      || transition.gain !== expectedGain || transition.connectionGeneration !== route.connectionGeneration
+      || !Number.isSafeInteger(transition.targetFrame) || !Number.isSafeInteger(transition.observedFrame)
+      || !Number.isInteger(transition.drainFrames) || transition.observedFrame < transition.targetFrame + transition.drainFrames
+      || transition.drainFrames < 12_000 || !Number.isInteger(transition.sampleRate) || transition.sampleRate <= 0) {
+      return fail(`${name} selected-route gain transition was not acknowledged after a same-context drain`, { route, transition });
+    }
+    if (routeGeneration === null) routeGeneration = route.connectionGeneration;
+    if (route.connectionGeneration !== routeGeneration) return fail("selected output route reconnected during capture", route);
+    if (previousAckFrame !== null && (transition.targetFrame <= previousAckFrame
+      || transition.observedFrame <= previousAckFrame)) return fail("selected worklet gate phases are not causally ordered", transition);
+    previousAckFrame = transition.observedFrame;
+    if (capture.windowGeneration !== worklet?.windowGeneration || worklet.nodeIdentity !== cue.nodeIdentity
+      || worklet.valid !== true || worklet.quantumCount < 100 || worklet.nonzeroQuanta < 2
+      || worklet.sampleRate !== transition.sampleRate || worklet.endFrame <= worklet.firstFrame
+      || (previousWorkletEndFrame !== null && worklet.firstFrame <= previousWorkletEndFrame)) {
+      return fail(`${name} selected worklet render witness is missing, discontinuous, or from the wrong generation`, worklet);
+    }
+    if (sampleRate === null) sampleRate = worklet.sampleRate;
+    if (worklet.sampleRate !== sampleRate) return fail("selected worklet sample rate changed between phases", worklet);
+    previousWorkletEndFrame = worklet.endFrame;
+    if (expectedGain === 1) {
+      if (!(capture.nonzeroSamples > 0) || !(capture.peakNormalized > 0) || !(capture.rmsNormalized > 0)
+        || capture.nonzeroBlocks < 2) return fail(`${name} native PCM was not nonzero across multiple capture blocks`, capture);
+    } else if (capture.nonzeroSamples !== 0 || capture.peakNormalized !== 0 || capture.rmsNormalized !== 0
+      || capture.nonzeroBlocks !== 0) return fail("muted selected-route native control was not exactly silent", capture);
+    summaries.push({ name, generation: capture.windowGeneration, gain: expectedGain, nativeFrames: capture.frames,
+      nativeBlocks: capture.readBlocks, nativeNonzeroBlocks: capture.nonzeroBlocks,
+      workletFrames: worklet.frames, workletNonzeroQuanta: worklet.nonzeroQuanta,
+      firstFrame: worklet.firstFrame, endFrame: worklet.endFrame });
+  }
+  if (contextEvents.some((event) => event.seq > playAck.seq && event.state !== "running")) {
+    return fail("selected AudioContext changed state after cue play");
+  }
+  return { ok: true, phases: summaries, selectedNodeIdentity: cue.nodeIdentity, selectedVoice: cue.voice,
+    routeGeneration, sampleRate };
 }
 
 export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, playerAppLabel, captureApk, enterBoard, evidenceFile }) {
@@ -1350,171 +1285,132 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
   adb("shell", "pm", "clear", captureAppId);
   adb("shell", "pm", "grant", captureAppId, "android.permission.RECORD_AUDIO");
   adb("shell", "am", "start", "-n", `${captureAppId}/.CaptureActivity`);
-  const consentAction = await approveMediaProjection({ adb, runAdb, playerAppLabel, evidenceFile });
-  await page.waitForFunction(() => document.visibilityState === "visible", null, { timeout: 10_000 });
-  const before = await page.evaluate(() => ({ timeOrigin: performance.timeOrigin, tick: window.__mobile?.tick ?? -1, board: window.__mobile?.board ?? null }));
-  const board = await enterBoard(page);
+  let captureStopped = false;
+  const stopCapture = () => {
+    const result = runAdb("shell", "am", "broadcast", "-a", "com.tkreawakened.audiocapture.STOP", "-p", captureAppId);
+    if (result.status !== 0) throw new Error(`could not stop the Android audio capture service: ${result.stderr || result.stdout}`);
+    captureStopped = true;
+  };
   try {
-    await page.waitForFunction(() => window.__tkrMobilePendingCuePlay === true, null, { timeout: 30_000 });
-  } catch (error) {
-    const diagnostic = await page.evaluate(() => ({
-      board: window.__mobile?.board ?? null,
-      tick: window.__mobile?.tick ?? null,
-      audioContextState: window.__tkrMobileAudioContext?.state ?? null,
-      workletLoads: window.__tkrWasmProvenance?.workletLoads ?? null,
-      processors: window.__tkrMobileWorkletProcessors ?? null,
-      audioNodeAttempts: window.__tkrMobileAudioNodeAttempts ?? null,
-      outputGateCount: window.__tkrMobileOutputGates?.length ?? null,
-      records: window.__tkrMobileOutputRecords ?? null,
-    })).catch((diagnosticError) => ({ diagnosticError: String(diagnosticError) }));
-    throw new Error(`fixture MIDI cue was not held before native capture: ${String(error)}; cue diagnostic=${JSON.stringify(diagnostic)}`);
-  }
-  const releasedCueVoice = await page.evaluate(() => {
-    if (typeof window.__tkrMobileReleaseFixtureCue !== "function") throw new Error("fixture MIDI cue release hook is missing");
-    const voice = window.__tkrMobilePendingCueVoice;
-    if (voice === null) throw new Error("fixture MIDI cue voice is missing");
-    window.__tkrMobileReleaseFixtureCue();
-    return voice;
-  });
-  await page.waitForFunction((voice) => {
-    const acknowledgement = window.__tkrMobileFixtureCuePlayAcknowledgement;
-    return acknowledgement?.voice === voice && Number.isFinite(acknowledgement.atEpochMs);
-  }, releasedCueVoice, { timeout: 10_000 });
-  const cuePlayAcknowledgement = await page.evaluate(() => window.__tkrMobileFixtureCuePlayAcknowledgement);
-  if (cuePlayAcknowledgement.kind !== "tkr.proof.play-ack" || cuePlayAcknowledgement.voice !== releasedCueVoice
-    || !Number.isInteger(cuePlayAcknowledgement.processorId) || typeof cuePlayAcknowledgement.nodeIdentity !== "string"
-    || !Number.isInteger(cuePlayAcknowledgement.requestOrder) || !Number.isFinite(cuePlayAcknowledgement.atEpochMs)) {
-    throw new Error(`fixture cue play acknowledgement did not identify the selected processor and released voice: ${JSON.stringify(cuePlayAcknowledgement)}`);
-  }
-  const positiveWindows = [];
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const previousWindow = captureReport(runAdb);
-    if (previousWindow?.status !== "recording" || !Number.isInteger(previousWindow.windowGeneration)) {
-      throw new Error(`cannot prepare selected worklet for native SF3 capture: ${JSON.stringify(previousWindow)}`);
-    }
-    const expectedGeneration = previousWindow.windowGeneration + 1;
-    let sampler = null;
-    let generationActive = false;
-    let generationStarted;
-    let generationStopped;
-    let windowInfo;
+    const consentAction = await approveMediaProjection({ adb, runAdb, playerAppLabel, evidenceFile });
+    await page.waitForFunction(() => document.visibilityState === "visible", null, { timeout: 10_000 });
+    const before = await page.evaluate(() => ({ timeOrigin: performance.timeOrigin, tick: window.__mobile?.tick ?? -1, board: window.__mobile?.board ?? null }));
+    const board = await enterBoard(page);
     try {
-      generationStarted = await markWorkletCaptureGeneration(page, cuePlayAcknowledgement, expectedGeneration, true);
-      generationActive = true;
-      windowInfo = await markAudioCaptureWindow(runAdb, `isolated SF3 cue capture window ${attempt + 1}`);
+      await page.waitForFunction(() => window.__tkrMobilePendingCuePlay === true, null, { timeout: 30_000 });
+    } catch (error) {
+      const diagnostic = await page.evaluate(() => ({
+        board: window.__mobile?.board ?? null,
+        tick: window.__mobile?.tick ?? null,
+        audioContextState: window.__tkrMobileAudioContext?.state ?? null,
+        workletLoads: window.__tkrWasmProvenance?.workletLoads ?? null,
+        processors: window.__tkrMobileWorkletProcessors ?? null,
+        audioNodeAttempts: window.__tkrMobileAudioNodeAttempts ?? null,
+        outputGateCount: window.__tkrMobileOutputGates?.length ?? null,
+        records: window.__tkrMobileOutputRecords ?? null,
+      })).catch((diagnosticError) => ({ diagnosticError: String(diagnosticError) }));
+      throw new Error(`fixture MIDI cue was not held before native capture: ${String(error)}; cue diagnostic=${JSON.stringify(diagnostic)}`);
+    }
+    const releasedCueVoice = await page.evaluate(() => {
+      if (typeof window.__tkrMobileReleaseFixtureCue !== "function") throw new Error("fixture MIDI cue release hook is missing");
+      const voice = window.__tkrMobilePendingCueVoice;
+      if (voice === null) throw new Error("fixture MIDI cue voice is missing");
+      window.__tkrMobileReleaseFixtureCue();
+      return voice;
+    });
+    await page.waitForFunction((voice) => {
+      const acknowledgement = window.__tkrMobileFixtureCuePlayAcknowledgement;
+      return acknowledgement?.voice === voice && Number.isInteger(acknowledgement.seq);
+    }, releasedCueVoice, { timeout: 10_000 });
+    const cuePlayAcknowledgement = await page.evaluate(() => {
+      const acknowledgement = window.__tkrMobileFixtureCuePlayAcknowledgement;
+      const entry = window.__tkrMobileAudioNodes?.get(acknowledgement?.nodeIdentity);
+      return { ...acknowledgement, contextId: entry?.contextId ?? null,
+        contextState: entry?.context?.state ?? null, contextCount: window.__tkrMobileAudioContexts?.size ?? 0 };
+    });
+    if (cuePlayAcknowledgement.kind !== "tkr.proof.play-ack" || cuePlayAcknowledgement.voice !== releasedCueVoice
+      || !Number.isInteger(cuePlayAcknowledgement.processorId) || typeof cuePlayAcknowledgement.nodeIdentity !== "string"
+      || !Number.isInteger(cuePlayAcknowledgement.requestOrder) || !Number.isInteger(cuePlayAcknowledgement.contextId)
+      || cuePlayAcknowledgement.contextState !== "running" || cuePlayAcknowledgement.contextCount !== 1) {
+      throw new Error(`fixture cue play acknowledgement did not identify the selected running processor/context and released voice: ${JSON.stringify(cuePlayAcknowledgement)}`);
+    }
+    const phases = [];
+    const phasePlan = [{ name: "open-before", gain: 1 }, { name: "muted", gain: 0 }, { name: "open-after", gain: 1 }];
+    for (const { name, gain } of phasePlan) {
+      const previousWindow = captureReport(runAdb);
+      if (previousWindow?.status !== "recording" || !Number.isInteger(previousWindow.windowGeneration)) {
+        throw new Error(`cannot prepare selected worklet for ${name} native capture: ${JSON.stringify(previousWindow)}`);
+      }
+      const expectedGeneration = previousWindow.windowGeneration + 1;
+      const transition = await setSelectedOutputGate(page, cuePlayAcknowledgement, name, gain);
+      const started = await markWorkletCaptureGeneration(page, cuePlayAcknowledgement, expectedGeneration, true);
+      const windowInfo = await markAudioCaptureWindow(runAdb, `${name} selected-cue capture window`);
       if (windowInfo.windowGeneration !== expectedGeneration) {
-        throw new Error(`native SF3 capture generation changed while preparing selected worklet: ${JSON.stringify({ expectedGeneration, windowInfo, previousWindow })}`);
+        throw new Error(`native capture generation changed while preparing selected worklet: ${JSON.stringify({ expectedGeneration, windowInfo, previousWindow })}`);
       }
-      if (generationStarted.acknowledgedAtEpochMs > windowInfo.startedAtEpochMs) {
-        throw new Error(`selected worklet generation was not active when native capture started: ${JSON.stringify({ generationStarted, windowInfo })}`);
-      }
-      if (windowInfo.startedAtEpochMs < cuePlayAcknowledgement.atEpochMs) {
-        throw new Error(`native SF3 capture window started before the selected worklet acknowledged play: ${JSON.stringify({ windowInfo, cuePlayAcknowledgement })}`);
-      }
-      await startRenderedPcmSampler(page, cuePlayAcknowledgement);
       const capture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
         && report.windowGeneration === windowInfo.windowGeneration && report.durationMs >= 1_000,
-      `measuring isolated SF3 cue PCM window ${attempt + 1}`, 20_000);
-      generationStopped = await markWorkletCaptureGeneration(page, cuePlayAcknowledgement, windowInfo.windowGeneration, false);
-      generationActive = false;
-      sampler = await stopRenderedPcmSampler(page);
-      const rendered = summarizeRenderedCaptureWindow(capture, sampler);
-      positiveWindows.push({
-        attempt: attempt + 1,
-        windowGeneration: windowInfo.windowGeneration,
-        capture,
-        rendered,
-        workletGenerationMarkers: { started: generationStarted, stopped: generationStopped },
-      });
-    } finally {
-      if (generationActive) await markWorkletCaptureGeneration(page, cuePlayAcknowledgement, expectedGeneration, false).catch(() => null);
-      if (sampler === null) await stopRenderedPcmSampler(page).catch(() => null);
+      `measuring ${name} selected-cue PCM`, 20_000);
+      const stopped = await markWorkletCaptureGeneration(page, cuePlayAcknowledgement, windowInfo.windowGeneration, false);
+      const route = await page.evaluate((nodeIdentity) => {
+        const entry = window.__tkrMobileAudioNodes?.get(nodeIdentity);
+        const tap = window.__tkrMobileOutputTaps?.get(nodeIdentity);
+        return {
+          nodeIdentity: tap?.nodeIdentity ?? null,
+          processorId: tap?.processorId ?? null,
+          contextId: entry?.contextId ?? null,
+          contextState: entry?.context?.state ?? null,
+          contextCount: window.__tkrMobileAudioContexts?.size ?? 0,
+          connectedToDestination: tap?.connectedToDestination === true,
+          connectionGeneration: tap?.connectionGeneration ?? null,
+        };
+      }, cuePlayAcknowledgement.nodeIdentity);
+      phases.push({ name, capture, route, transition, workletGenerationMarkers: { started, stopped } });
+    }
+    const after = await page.evaluate(() => {
+      window.__tkrDiagnostics?.(true);
+      return {
+        timeOrigin: performance.timeOrigin,
+        tick: window.__mobile?.tick ?? -1,
+        board: window.__mobile?.board ?? null,
+        fatalError: window.__mobile?.error ?? null,
+        statusText: document.querySelector("#live-status")?.textContent ?? "",
+      };
+    });
+    if (after.timeOrigin !== before.timeOrigin) throw new Error(`Android playback changed the instrumented WebView session: ${before.timeOrigin} -> ${after.timeOrigin}`);
+    if (after.board === null || after.tick <= before.tick) throw new Error(`SF3 playback did not advance the same mobile live session: ${JSON.stringify({ before, after })}`);
+    if (after.fatalError !== null || after.statusText.toLowerCase().includes("audio")) {
+      throw new Error(`mobile player reported an audio failure during SF3 playback: ${JSON.stringify(after)}`);
+    }
+    const pageTrace = await page.evaluate(() => ({
+      outputTrace: window.__tkrMobileOutputRecords.map(({ bytes, ...record }) => record),
+      outputTraceOverflow: window.__tkrMobileOutputRecordOverflow === true,
+      contextEvents: window.__tkrMobileAudioContextEvents ?? [],
+      contextEventOverflow: window.__tkrMobileAudioContextEventOverflow === true,
+    }));
+    stopCapture();
+    const finalCapture = await waitForCaptureReport(runAdb, (report) => report.status === "complete",
+      "finishing Android playback capture", 10_000);
+    if (finalCapture.targetPackage !== playerAppId || finalCapture.targetUid < 0) {
+      throw new Error(`playback capture was not scoped to the shipped player UID: ${JSON.stringify(finalCapture)}`);
+    }
+    if (finalCapture.targetSdkVersion < 29) {
+      throw new Error(`native playback capture did not verify the player's target SDK policy: ${JSON.stringify(finalCapture)}`);
+    }
+    return {
+      consentAction,
+      phases,
+      cuePlayAcknowledgement,
+      outputTrace: pageTrace.outputTrace,
+      outputTraceOverflow: pageTrace.outputTraceOverflow,
+      contextEvents: pageTrace.contextEvents,
+      contextEventOverflow: pageTrace.contextEventOverflow,
+      sameSession: { before, after, boardEntry: board },
+      rawPcmPersisted: false,
+    };
+  } finally {
+    if (!captureStopped) {
+      try { stopCapture(); } catch {}
     }
   }
-  const pairedWindows = positiveWindows.filter((entry) => entry.capture.nonzeroSamples > 0
-    && entry.rendered.peak > 0.0001 && entry.rendered.sampleCount > 0 && entry.rendered.contextClock.valid);
-  const candidates = pairedWindows.length > 0 ? pairedWindows : positiveWindows;
-  const selectedPositiveWindow = candidates.reduce((best, entry) => entry.capture.nonzeroSamples > best.capture.nonzeroSamples
-    || (entry.capture.nonzeroSamples === best.capture.nonzeroSamples && entry.rendered.peak > best.rendered.peak)
-    ? entry : best);
-  const positiveCapture = selectedPositiveWindow.capture;
-  const renderedPeak = selectedPositiveWindow.rendered.peak;
-  const gateCount = await page.evaluate(() => {
-    const gates = window.__tkrMobileOutputGates;
-    if (!Array.isArray(gates) || gates.length === 0) throw new Error("mobile output gain gate was not connected to the production PCM worklet");
-    for (const gate of gates) gate.gain.setValueAtTime(0, gate.context.currentTime);
-    return gates.length;
-  });
-  const mutedWindow = await markAudioCaptureWindow(runAdb, "muted SF3 cue negative control");
-  let mutedControlCapture;
-  let mutedRouteState;
-  try {
-    mutedControlCapture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
-      && report.windowGeneration === mutedWindow.windowGeneration && report.durationMs >= 1_000,
-    "measuring muted SF3 cue output", 20_000);
-    mutedRouteState = await page.evaluate((nodeIdentity) => {
-      const tap = window.__tkrMobileOutputTaps?.get(nodeIdentity);
-      return {
-        processorId: tap?.processorId ?? null,
-        nodeIdentity: tap?.nodeIdentity ?? null,
-        connectedToDestination: tap?.connectedToDestination === true,
-        connectionGeneration: tap?.connectionGeneration ?? null,
-      };
-    }, cuePlayAcknowledgement.nodeIdentity);
-  } finally {
-    await page.evaluate(() => {
-      for (const gate of window.__tkrMobileOutputGates ?? []) gate.gain.setValueAtTime(1, gate.context.currentTime);
-    });
-  }
-  if (mutedRouteState.nodeIdentity !== selectedPositiveWindow.rendered.cueNodeIdentity
-    || mutedRouteState.connectedToDestination !== true
-    || mutedRouteState.connectionGeneration !== selectedPositiveWindow.rendered.connectionGeneration) {
-    throw new Error(`selected cue output route disconnected or changed generation during muted control: ${JSON.stringify({
-      selectedNodeIdentity: selectedPositiveWindow.rendered.cueNodeIdentity,
-      mutedRouteState,
-      connectionGeneration: selectedPositiveWindow.rendered.connectionGeneration,
-    })}`);
-  }
-  const after = await page.evaluate(() => {
-    window.__tkrDiagnostics?.(true);
-    return {
-      timeOrigin: performance.timeOrigin,
-      tick: window.__mobile?.tick ?? -1,
-      board: window.__mobile?.board ?? null,
-      fatalError: window.__mobile?.error ?? null,
-      statusText: document.querySelector("#live-status")?.textContent ?? "",
-      observedAtEpochMs: Date.now(),
-    };
-  });
-  if (after.timeOrigin !== before.timeOrigin) throw new Error(`Android playback changed the instrumented WebView session: ${before.timeOrigin} -> ${after.timeOrigin}`);
-  if (after.board === null || after.tick <= before.tick) throw new Error(`SF3 playback did not advance the same mobile live session: ${JSON.stringify({ before, after })}`);
-  if (after.fatalError !== null || after.statusText.toLowerCase().includes("audio")) {
-    throw new Error(`mobile player reported an audio failure during SF3 playback: ${JSON.stringify(after)}`);
-  }
-  const stop = runAdb("shell", "am", "broadcast", "-a", "com.tkreawakened.audiocapture.STOP", "-p", captureAppId);
-  if (stop.status !== 0) throw new Error(`could not stop the Android audio capture service: ${stop.stderr || stop.stdout}`);
-  const finalCapture = await waitForCaptureReport(runAdb, (report) => report.status === "complete", "finishing Android playback capture", 10_000);
-  if (finalCapture.targetPackage !== playerAppId || finalCapture.targetUid < 0) {
-    throw new Error(`playback capture was not scoped to the shipped player UID: ${JSON.stringify(finalCapture)}`);
-  }
-  if (finalCapture.targetSdkVersion < 29) {
-    throw new Error(`native playback capture did not verify the player's target SDK policy: ${JSON.stringify(finalCapture)}`);
-  }
-  return {
-    consentAction,
-    capture: positiveCapture,
-    selectedPositiveWindow: {
-      attempt: selectedPositiveWindow.attempt,
-      windowGeneration: selectedPositiveWindow.windowGeneration,
-    },
-    positiveWindows,
-    cuePlayAcknowledgement,
-    renderedCuePeak: renderedPeak,
-    renderedCueWindowGeneration: selectedPositiveWindow.rendered.windowGeneration,
-    mutedControlCapture,
-    mutedOutputRoute: mutedRouteState,
-    outputGateCount: gateCount,
-    sameSession: { before, after, boardEntry: board },
-    rawPcmPersisted: false,
-  };
 }

@@ -117,6 +117,8 @@ public final class CaptureService extends Service {
         long sampleCount = 0;
         long nonzeroSamples = 0;
         long sumSquares = 0;
+        long readBlocks = 0;
+        long nonzeroBlocks = 0;
         int peak = 0;
         String errorText = null;
         long startedAt = System.currentTimeMillis();
@@ -146,7 +148,8 @@ public final class CaptureService extends Service {
             }
             recorder.startRecording();
             recordingState = recorder.getRecordingState();
-            writeReport("recording", targetPackage, targetUid, sampleCount, nonzeroSamples, sumSquares, peak, 0, startedAt, null);
+            writeReport("recording", targetPackage, targetUid, sampleCount, nonzeroSamples, sumSquares, peak,
+                    readBlocks, nonzeroBlocks, 0, startedAt, null);
             short[] buffer = new short[Math.max(1024, minBuffer / 2)];
             long deadline = startedElapsed + MAX_CAPTURE_MS;
             long lastReport = startedElapsed;
@@ -157,6 +160,8 @@ public final class CaptureService extends Service {
                     sampleCount = 0;
                     readCalls = 0;
                     zeroReads = 0;
+                    readBlocks = 0;
+                    nonzeroBlocks = 0;
                     nonzeroSamples = 0;
                     sumSquares = 0;
                     peak = 0;
@@ -165,23 +170,32 @@ public final class CaptureService extends Service {
                     lastReport = startedElapsed;
                     windowGeneration += 1;
                     writeReport("recording", targetPackage, targetUid, sampleCount, nonzeroSamples,
-                            sumSquares, peak, 0, startedAt, null);
+                            sumSquares, peak, readBlocks, nonzeroBlocks, 0, startedAt, null);
                 }
                 int read = recorder.read(buffer, 0, buffer.length, AudioRecord.READ_NON_BLOCKING);
                 readCalls += 1;
                 if (read == 0) zeroReads += 1;
                 if (read < 0) throw new IllegalStateException("AudioRecord.read failed with code " + read);
+                long blockNonzeroSamples = 0;
                 for (int index = 0; index < read; index++) {
                     int value = buffer[index];
                     int absolute = Math.abs(value);
                     if (absolute > peak) peak = absolute;
-                    if (value != 0) nonzeroSamples += 1;
+                    if (value != 0) {
+                        nonzeroSamples += 1;
+                        blockNonzeroSamples += 1;
+                    }
                     sumSquares += (long) value * value;
+                }
+                if (read > 0) {
+                    readBlocks += 1;
+                    if (blockNonzeroSamples > 0) nonzeroBlocks += 1;
                 }
                 sampleCount += read;
                 long now = SystemClock.elapsedRealtime();
                 if (now - lastReport >= 1_000) {
-                    writeReport("recording", targetPackage, targetUid, sampleCount, nonzeroSamples, sumSquares, peak, now - startedElapsed, startedAt, null);
+                    writeReport("recording", targetPackage, targetUid, sampleCount, nonzeroSamples, sumSquares, peak,
+                            readBlocks, nonzeroBlocks, now - startedElapsed, startedAt, null);
                     lastReport = now;
                 }
                 if (read == 0) SystemClock.sleep(10);
@@ -196,7 +210,7 @@ public final class CaptureService extends Service {
             }
             String status = errorText == null ? "complete" : "failed";
             writeReport(status, targetPackage, targetUid, sampleCount, nonzeroSamples, sumSquares, peak,
-                    SystemClock.elapsedRealtime() - startedElapsed, startedAt, errorText);
+                    readBlocks, nonzeroBlocks, SystemClock.elapsedRealtime() - startedElapsed, startedAt, errorText);
             if (projection != null) {
                 try { projection.stop(); } catch (RuntimeException ignored) {}
                 projection = null;
@@ -209,11 +223,12 @@ public final class CaptureService extends Service {
     }
 
     private void writeReport(String status, String targetPackage, int targetUid, long samples,
-                             long nonzeroSamples, long sumSquares, int peak, long durationMs, long startedAt, String error) {
+                             long nonzeroSamples, long sumSquares, int peak, long blocks, long nonzeroBlocks,
+                             long durationMs, long startedAt, String error) {
         try {
             double rms = samples == 0 ? 0 : Math.sqrt((double) sumSquares / samples) / 32768.0;
             JSONObject report = new JSONObject()
-                    .put("schema", 1)
+                    .put("schema", 2)
                     .put("windowGeneration", windowGeneration)
                     .put("status", status)
                     .put("targetPackage", targetPackage)
@@ -231,7 +246,9 @@ public final class CaptureService extends Service {
                     .put("startedAtEpochMs", startedAt)
                     .put("recordingState", recordingState)
                     .put("readCalls", readCalls)
-                    .put("zeroReads", zeroReads);
+                    .put("zeroReads", zeroReads)
+                    .put("readBlocks", blocks)
+                    .put("nonzeroBlocks", nonzeroBlocks);
             if (error != null) report.put("error", error);
             AtomicFile file = new AtomicFile(new File(getFilesDir(), "capture.json"));
             FileOutputStream stream = file.startWrite();

@@ -24,7 +24,7 @@ import { probeScreenshotStages } from "./proof-telemetry.mjs";
 import { scheduleEmulatorCleanup } from "./proof-cleanup.mjs";
 import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./proof-tap.mjs";
 import { observePageLifecycle } from "./proof-lifecycle.mjs";
-import { classifyCueCapture, hasAlignedRenderedCapture, installMobileWasmProvenance, runAndroidAudioCapture, summarizeWorkletQuantumOutput, verifyMobileApkPair } from "./native-audio-proof.mjs";
+import { classifyCausalCueCapture, installMobileWasmProvenance, runAndroidAudioCapture, summarizeWorkletPhase, verifyMobileApkPair } from "./native-audio-proof.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
@@ -588,101 +588,30 @@ async function main() {
             capture: proof.nativeAudio.sameSession.after,
           })}`);
         }
-        const cue = proof.wasmProvenance.cuePlayback;
-        const cueAt = cue.playedAtEpochMs;
         const cueAcknowledgement = proof.nativeAudio.cuePlayAcknowledgement;
-        const windows = proof.nativeAudio.positiveWindows;
-        proof.nativeAudio.workletOutputWindows = windows.map(({ attempt, capture }) => ({
-          attempt,
-          ...summarizeWorkletQuantumOutput(
-            proof.wasmProvenance.workletOutputCaptureWindows?.[String(capture.windowGeneration)]?.audioQuanta ?? [],
-            cue.nodeIdentity,
-            capture,
-            proof.wasmProvenance.workletOutputCaptureWindows?.[String(capture.windowGeneration)]?.overwriteCount,
-          ),
-        }));
-        const verifiedWorkletWindows = proof.nativeAudio.workletOutputWindows.filter((entry) => entry.valid
-          && entry.peak > 0.0001 && entry.nonzeroQuanta > 0
-          && windows.find((window) => window.attempt === entry.attempt
-            && window.windowGeneration === entry.windowGeneration)?.capture.nonzeroSamples > 0);
-        const selectedWorkletWindow = verifiedWorkletWindows.reduce((best, entry) => best === undefined
-          || windows.find((window) => window.attempt === entry.attempt).capture.nonzeroSamples
-            > windows.find((window) => window.attempt === best.attempt).capture.nonzeroSamples ? entry : best, undefined);
-        if (selectedWorkletWindow !== undefined) {
-          const selectedEntry = windows.find((window) => window.attempt === selectedWorkletWindow.attempt
-            && window.windowGeneration === selectedWorkletWindow.windowGeneration);
-          proof.nativeAudio.selectedPositiveWindow = {
-            attempt: selectedEntry.attempt,
-            windowGeneration: selectedEntry.windowGeneration,
-          };
-          proof.nativeAudio.capture = selectedEntry.capture;
-          proof.nativeAudio.renderedCuePeak = selectedWorkletWindow.peak;
-          proof.nativeAudio.renderedCueWindowGeneration = selectedWorkletWindow.windowGeneration;
+        const observedCue = proof.wasmProvenance.cuePlayback;
+        const cue = { ...observedCue, processorId: cueAcknowledgement.processorId, contextId: cueAcknowledgement.contextId };
+        if (cue.nodeIdentity !== cueAcknowledgement.nodeIdentity || cue.voice !== cueAcknowledgement.voice
+          || cue.playOrder !== cueAcknowledgement.requestOrder || cue.playAcknowledgementOrder <= cue.playOrder) {
+          throw new Error(`worklet and page traces do not identify the same fixture cue play: ${JSON.stringify({ cue, cueAcknowledgement })}`);
         }
-        const captureStart = Math.min(...windows.map(({ capture }) => capture.startedAtEpochMs));
-        if (!Number.isFinite(cueAt) || !Number.isFinite(cueAcknowledgement?.atEpochMs)
-          || cueAcknowledgement.voice !== cue.voice || cueAcknowledgement.requestOrder !== cue.playOrder
-          || cueAcknowledgement.nodeIdentity !== cue.nodeIdentity
-          || cueAcknowledgement.atEpochMs < cueAt || !cue.loop || windows.length === 0
-          || windows.some(({ capture }) => capture.startedAtEpochMs < cueAcknowledgement.atEpochMs)) {
-          throw new Error(`native output capture did not start after acknowledgement of the exact SF3 fixture MIDI cue: ${JSON.stringify({
-            cueAt,
-            cueAcknowledgement,
-            captureStart,
-            windows,
-          })}`);
+        const phases = proof.nativeAudio.phases;
+        for (const phase of phases) {
+          const captured = proof.wasmProvenance.workletOutputCaptureWindows?.[String(phase.capture.windowGeneration)];
+          phase.worklet = summarizeWorkletPhase(captured?.audioQuanta, cue.nodeIdentity,
+            phase.capture.windowGeneration, captured?.overwriteCount);
         }
-        const verdict = classifyCueCapture({
-          positive: proof.nativeAudio.capture,
-          muted: proof.nativeAudio.mutedControlCapture,
+        const verdict = classifyCausalCueCapture({
+          cue,
+          phases,
+          outputTrace: proof.nativeAudio.outputTrace,
+          outputTraceOverflow: proof.nativeAudio.outputTraceOverflow,
+          contextEvents: proof.nativeAudio.contextEvents,
+          contextEventOverflow: proof.nativeAudio.contextEventOverflow,
+          workletOverflow: proof.wasmProvenance.workletOutputQuantumOverwrites !== 0,
         });
-        if (!verdict.ok) throw new Error(`native SF3 cue capture did not prove audible output: ${verdict.reason}`);
-        const muted = proof.nativeAudio.mutedControlCapture;
-        if (!proof.wasmProvenance.cuePlayback.loop) throw new Error("isolated SF3 cue must remain looped through the muted negative-control window");
-        const mutedEnd = muted.startedAtEpochMs + muted.durationMs;
-        const relevant = proof.wasmProvenance.audioEvents;
-        if (relevant.plays.some((play) => play.playedAtEpochMs >= captureStart && play.playedAtEpochMs <= mutedEnd
-          && (play.nodeIdentity !== cue.nodeIdentity || play.voice !== cue.voice))) {
-          throw new Error(`another MIDI voice overlapped the isolated SF3 cue and muted-control windows: ${JSON.stringify(relevant.plays)}`);
-        }
-        if (relevant.controls.some((control) => control.kind === "resume"
-          && control.atEpochMs >= captureStart && control.atEpochMs <= mutedEnd
-          && (control.nodeIdentity !== cue.nodeIdentity || control.voice !== cue.voice))) {
-          throw new Error(`another MIDI voice resumed during the SF3 capture or muted-control window: ${JSON.stringify(relevant.controls)}`);
-        }
-        const active = new Set();
-        const beforeWindow = [
-          ...relevant.plays.map((play) => ({ ...play, kind: "play", atEpochMs: play.playedAtEpochMs })),
-          ...relevant.controls,
-        ].filter((event) => event.atEpochMs <= captureStart).sort((left, right) => left.atEpochMs - right.atEpochMs);
-        for (const event of beforeWindow) {
-          const key = `${event.nodeIdentity}:${event.voice}`;
-          if (event.kind === "play" || event.kind === "resume") active.add(key);
-          else if (["stop", "pause", "ended"].includes(event.kind)) active.delete(key);
-        }
-        const targetVoice = `${cue.nodeIdentity}:${cue.voice}`;
-        if ([...active].some((voice) => voice !== targetVoice)) {
-          throw new Error(`another MIDI voice was active at the start of the isolated SF3 cue window: ${JSON.stringify([...active])}`);
-        }
-        if (relevant.controls.some((control) => control.nodeIdentity === cue.nodeIdentity
-          && (["setBank", "decoder.error"].includes(control.kind)
-            || (control.voice === cue.voice && ["stop", "pause", "ended", "setLoop"].includes(control.kind)))
-          && control.order > cue.playOrder && control.atEpochMs <= mutedEnd)) {
-          throw new Error("the exact SF3 fixture cue or its bank changed before the muted-cue negative control completed");
-        }
-        const selectedWindow = proof.nativeAudio.selectedPositiveWindow;
-        const sameAttempt = windows.find((entry) => entry.attempt === selectedWindow?.attempt
-          && entry.windowGeneration === selectedWindow?.windowGeneration);
-        if (!hasAlignedRenderedCapture(proof.nativeAudio)) {
-          throw new Error(`native capture and selected-worklet PCM did not both pass in the same generated SF3 capture window: ${JSON.stringify({
-            cue,
-            selectedWindow,
-            sameAttempt,
-            nativeCapture: proof.nativeAudio.capture,
-            workletOutputWindows: proof.nativeAudio.workletOutputWindows,
-            mutedControlCapture: muted,
-          })}`);
-        }
+        proof.nativeAudio.causalCaptureVerdict = verdict;
+        if (!verdict.ok) throw new Error(`causal native SF3 capture did not prove selected-route output: ${JSON.stringify(verdict)}`);
 
       } finally {
         await wasmProof.dispose();
