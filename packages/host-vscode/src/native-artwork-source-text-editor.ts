@@ -51,7 +51,7 @@ export function createNativeArtworkSourceTextEditorProvider(
     const key = keyFor(document);
     return {
       identity, dirty: document.isDirty, readOnly: null, canUndo: false, canRedo: false, edits: [],
-      saving: savingDocuments.has(key), saveError: null, conflict: null, artwork: parsed.value.artwork,
+      saving: savingDocuments.has(key), saveError: null, conflict: null, artwork: parsed.value.artwork, revision: document.version,
     };
   };
   const checkBacking = async (document: vscode.TextDocument): Promise<void> => {
@@ -129,6 +129,7 @@ export function createNativeArtworkSourceTextEditorProvider(
     const invalid = (message: string): ApplyResult => ({ ok: false, rejection: { reason: "invalid", message } });
     if (unreadableBacking.has(keyFor(document))) return invalid("The artwork source file could not be verified from disk.");
     if (kindForPath(document.uri.path)?.id !== "artwork-source" || !artworkSourceCodec.isCommand(command)) return invalid("That is not an edit this native artwork source understands.");
+    if (command.type === "apply-artwork-cel-effect") return invalid("Native pixel effects are only available in the browser editor.");
     const currentText = document.getText();
     const parsed = artworkSourceCodec.read(encoder.encode(currentText), identityFor(document).path);
     if (!parsed.ok) return invalid("The source is invalid. Correct the YAML before making a visual edit.");

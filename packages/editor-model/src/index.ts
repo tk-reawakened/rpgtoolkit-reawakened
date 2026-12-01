@@ -54,7 +54,7 @@ export {
   type TilesetArtTransform,
   type TilesetArtTransformOperation,
 } from "./tileset-art-tools.ts";
-export { applyArtworkEffect, artworkEffectChanges, type ArtworkEffect, type ArtworkEffectRaster } from "./artwork-effects.ts";
+export { applyArtworkEffect, artworkEffectChanges, artworkEffectDirection, type ArtworkEffect, type ArtworkEffectRaster } from "./artwork-effects.ts";
 export {
   DEFAULT_NEW_PROJECT,
   MAIN_FOLDER,
@@ -234,6 +234,8 @@ export {
   type ArtworkSourceOpenResult,
   type ArtworkSourceSnapshot,
 } from "./artwork-source-document.ts";
+export { artworkSourceReferences } from "@tk-reawakened/native-data";
+export type { ArtworkSource } from "@tk-reawakened/native-data";
 export {
   createNativeSkinDocument,
   nativeSkinCodec,
@@ -389,6 +391,7 @@ export { createSceneBuildOwnership, createSceneBuildOwnershipStorage, type Scene
 export { registerTerrainSceneConflictReview } from "./terrain-scene-save.ts";
 export { reviewTerrainSceneConflicts, terrainSceneBoardPath, type TerrainSceneConflictDialogs, type TerrainSceneConflictChoice, type TerrainSceneRecoveryReview } from "./terrain-scene-conflicts.ts";
 export { encodeScenePng } from "./scene-png.ts";
+export { imageDimensions, inspectCanonicalArtworkPng } from "@tk-reawakened/native-data";
 export {
   createProgramDocument,
   openProgramDocument,

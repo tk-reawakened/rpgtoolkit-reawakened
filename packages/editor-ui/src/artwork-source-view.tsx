@@ -2,6 +2,7 @@ import { createEditTracker, type ArtworkSourceCommand, type ArtworkSourceSnapsho
 import type { Capability, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ViewDocument } from "./mount.ts";
+import { ArtworkCelEditor, type ArtworkPixelAccess } from "./artwork-cel-editor.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 export type ArtworkSourceViewDocument = ViewDocument<ArtworkSourceSnapshot, ArtworkSourceCommand>;
@@ -10,13 +11,14 @@ export interface ArtworkSourceViewProps {
   readonly capabilities: ReadonlySet<Capability>;
   readonly pendingEdits: PendingEdits;
   readonly onEdited: (event: DocumentEdited) => void;
+  readonly artworkPixels?: ArtworkPixelAccess;
 }
 type Drafts = Readonly<Record<string, string>>;
 const draftKey = (recordId: string, property: string): string => JSON.stringify([recordId, property]);
 const problem = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 /** Edits approved scalar artwork-source fields through the shared document lifecycle; pixels and recipes are not authored here. */
-export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }: ArtworkSourceViewProps) {
+export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, artworkPixels }: ArtworkSourceViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const submitted = useRef(createEditTracker());
   const queue = useRef(Promise.resolve());
@@ -51,6 +53,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   const resolve = async (choice: "keep-local" | "reload"): Promise<void> => {
     setResolving(true);
     try {
+      const settled = await pendingEdits.settle("guard");
+      if (!settled.ok) { setMessage(settled.message); return; }
       const result = await doc.resolveConflict(choice);
       if (!result.ok) setMessage(result.message);
       else if (choice === "keep-local" && capabilities.has("conflictAutoSave")) {
@@ -92,7 +96,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
       <h1>Native artwork source</h1>
       <button type="button" data-editor-save="true" disabled={snapshot.saving || snapshot.readOnly !== null || Object.keys(drafts).length > 0} onClick={() => void save()}>Save</button>
       <p>Contract: artwork-source · version: 1.0.0-pre.1</p>
-      <p>Source records are editable here. Pixel drawing, recipes and generated outputs are not authored by this view.</p>
+      <p>{artworkPixels === undefined ? "Source records are editable here. Pixel drawing, recipes and generated outputs are not authored by this view." : "Select a frame and layer to preview an effect on its editable pixels."}</p>
     </header>
     {snapshot.readOnly !== null && <p role="status">Read only: {snapshot.readOnly.message}</p>}
     {snapshot.conflict !== null && <section role="alert">
@@ -102,6 +106,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
     </section>}
     {Object.keys(drafts).length > 0 && <p role="status">Unapplied field changes will not be saved. <button type="button" onClick={() => setDrafts({})}>Discard unapplied changes</button></p>}
     <section aria-label="Artwork canvas"><h2>Canvas</h2><p>{artwork.canvas[0]} × {artwork.canvas[1]} pixels</p></section>
+    {artworkPixels !== undefined && <ArtworkCelEditor doc={doc} snapshot={snapshot} pixels={artworkPixels} pendingEdits={pendingEdits} onEdited={onEdited} />}
     <section aria-label="Artwork layers"><h2>Layers ({artwork.layers.length})</h2><ol>{artwork.layers.map((layer) => <li key={layer.id}>
       <fieldset><legend>{layer.name} ({layer.id})</legend>
         {field("layers", layer.id, "name", "Name", layer.name)}

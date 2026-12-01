@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { Buffer } from "node:buffer";
 import { deflateSync } from "node:zlib";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { boardToScreen, clampViewport, type Viewport } from "@tk-reawakened/editor-model";
+import { artworkSourceCodec, boardToScreen, clampViewport, type Viewport } from "@tk-reawakened/editor-model";
 import { BinaryReader, createEmptyBoard, expandTileToRgba, readBoard, readTileset, tilesetDetail, writeBoard, writeTileset } from "@tk-reawakened/core";
 
 type ProofWindow = Window & typeof globalThis & {
@@ -1157,7 +1157,7 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   await page.getByRole("button", { name: "Open project folder" }).click();
   await openFile(page, fixture.path);
   const editor = page.getByRole("main", { name: "Native artwork source" });
-  await expect(editor.getByText("Source records are editable here. Pixel drawing, recipes and generated outputs are not authored by this view.", { exact: true })).toBeVisible();
+  await expect(editor.getByText("Select a frame and layer to preview an effect on its editable pixels.", { exact: true })).toBeVisible();
   await expect(editor.getByRole("heading", { name: "Frames (2)" })).toBeVisible();
   const firstLayer = editor.getByRole("region", { name: "Artwork layers" }).getByRole("listitem").first();
   await firstLayer.getByLabel("Name").fill("Ink revised");
@@ -1217,6 +1217,90 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   await openFile(page, fixture.path);
   await expect(editor.getByRole("region", { name: "Artwork layers" }).getByLabel("Name").first()).toHaveValue("Ink revised");
   await expect(editor.getByRole("region", { name: "Artwork layers" }).getByLabel("Opacity").first()).toHaveValue("255");
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("browser native effects save editable cel pixels without changing other frames", async ({ page }, testInfo) => {
+  page.setDefaultTimeout(10_000);
+  const errors = observeErrors(page);
+  const fixture = artworkCheckpointFixture();
+  const folder = await installProject(page, fixture.files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, fixture.path);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  const original = artworkSourceCodec.read(new TextEncoder().encode(fixture.source), fixture.path);
+  expect(original.ok).toBe(true);
+  if (!original.ok) throw new Error("Invalid authored artwork fixture");
+  const originalCel = original.value.artwork.frames[0]!.cels[0]!;
+  await editor.getByRole("button", { name: "Preview effect" }).click();
+  const panel = editor.getByRole("region", { name: "Tile effects" });
+  await panel.getByRole("combobox", { name: "Effect", exact: true }).press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(editor.getByRole("button", { name: "Preview effect" })).toBeFocused();
+  await editor.getByRole("button", { name: "Preview effect" }).click();
+  await panel.getByRole("combobox", { name: "Effect", exact: true }).selectOption("grayscale");
+  await expectPixel(page, panel.getByRole("img", { name: "Effect preview" }), 0, 0, [87, 87, 87, 255], 1);
+  expect(await storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(fixture.source)));
+  await page.screenshot({ path: testInfo.outputPath("native-artwork-cel-preview.png"), animations: "disabled" });
+  await panel.getByRole("button", { name: "Apply Tile Effect" }).click();
+  await expect(editor.getByText("Effect applied. Save to publish the edited pixels.")).toBeVisible();
+  await page.getByRole("button", { name: "Save active editor" }).click();
+  await expect(editor.getByText("Artwork source saved.", { exact: true })).toBeVisible();
+  const savedText = new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, fixture.path)));
+  const saved = artworkSourceCodec.read(new TextEncoder().encode(savedText), fixture.path);
+  expect(saved.ok).toBe(true);
+  if (!saved.ok) throw new Error("Saved artwork is invalid");
+  const editedCel = saved.value.artwork.frames[0]!.cels.find((cel) => cel.layer === originalCel.layer)!;
+  expect(editedCel.png).not.toBe(originalCel.png);
+  const backup = saved.value.artwork.layers.find((layer) => !layer.visible && layer.id !== originalCel.layer)!;
+  expect(backup.opacity).toBe(original.value.artwork.layers[0]!.opacity);
+  expect(saved.value.artwork.frames[0]!.cels.find((cel) => cel.layer === backup.id)).toEqual({ ...originalCel, layer: backup.id });
+  expect(saved.value.artwork.frames[1]).toEqual(original.value.artwork.frames[1]);
+  expect(saved.value.artwork.regions).toEqual(original.value.artwork.regions);
+  expect(await storedBytes(page, folder, originalCel.png)).toEqual(fixture.payloads.get(originalCel.png));
+  const bytes = await storedBytes(page, folder, editedCel.png);
+  expect(createHash("sha256").update(new Uint8Array(bytes)).digest("hex")).toBe(editedCel.png.split("/").at(-1)!.replace(".png", ""));
+  expect(await page.evaluate(async (png) => {
+    const bitmap = await createImageBitmap(new Blob([new Uint8Array(png)], { type: "image/png" }));
+    const canvas = document.createElement("canvas"); canvas.width = bitmap.width; canvas.height = bitmap.height;
+    const context = canvas.getContext("2d")!; context.drawImage(bitmap, 0, 0);
+    return Array.from(context.getImageData(0, 0, 1, 1).data);
+  }, bytes)).toEqual([87, 87, 87, 255]);
+  const groups = await savedCheckpointGroups(page, folder);
+  expect(groups.some((group) => group.reason === "named" && group.files.some((file) => file.path === fixture.path))).toBe(true);
+  await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
+  await openFile(page, fixture.path);
+  await expect(editor.getByRole("combobox", { name: "Layer", exact: true })).toContainText("(hidden)");
+  await editor.getByRole("combobox", { name: "Layer", exact: true }).selectOption(backup.id);
+  await editor.getByRole("button", { name: "Show layer", exact: true }).click();
+  await expect(editor.getByRole("button", { name: "Hide layer", exact: true })).toBeEnabled();
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("browser native effects refuse a new PNG safely when create-only publication is unavailable", async ({ page }, testInfo) => {
+  page.setDefaultTimeout(10_000);
+  const errors = observeErrors(page);
+  const fixture = artworkCheckpointFixture();
+  const folder = await installProject(page, fixture.files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, fixture.path);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  await editor.getByRole("button", { name: "Preview effect" }).click();
+  const panel = editor.getByRole("region", { name: "Tile effects" });
+  await panel.getByRole("combobox", { name: "Effect", exact: true }).selectOption("grayscale");
+  await expectPixel(page, panel.getByRole("img", { name: "Effect preview" }), 0, 0, [87, 87, 87, 255], 1);
+  await page.screenshot({ path: testInfo.outputPath("native-artwork-cel-preview.png"), animations: "disabled" });
+  await panel.getByRole("button", { name: "Apply Tile Effect" }).click();
+  await expect(editor.getByText("Effect applied. Save to publish the edited pixels.")).toBeVisible();
+  await page.getByRole("button", { name: "Save active editor" }).click();
+  await expect(editor.getByRole("status").filter({ hasText: "no collision-safe create-only write" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes` })).toBeVisible();
+  expect(await storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(fixture.source)));
+  for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
   await assertCleanSurface(page, errors, testInfo);
 });
 

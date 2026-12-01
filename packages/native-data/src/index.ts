@@ -82,6 +82,7 @@ export {
   type AssetPack, type AssetPackProblem, type AssetPackReadResult,
 } from "./asset-pack.ts";
 export { checkProjectArtAssets } from "./project-art-assets.ts";
+export { imageDimensions, inspectCanonicalArtworkPng } from "./artwork-png.ts";
 export {
   setAssetPackGeometry, setTileGeometry,
   type GeometryEditResult, type GeometryPoint, type GeometryProblem, type GeometrySolid, type GeometryUnder, type OwnerGeometry,
@@ -124,8 +125,8 @@ export {
 } from "./skin.ts";
 export {
   ARTWORK_SOURCE_CONTRACT, ARTWORK_SOURCE_VERSION,
-  readArtworkSource, writeArtworkSource, setArtworkSourceProperty, artworkSourceReferences,
-  type ArtworkPath, type ArtworkProblem, type ArtworkSource, type ArtworkSourceReadResult, type ArtworkSourceWriteResult,
+  readArtworkSource, writeArtworkSource, setArtworkSourceProperty, replaceArtworkCelWithEffect, artworkSourceReferences,
+  type ArtworkPath, type ArtworkProblem, type ArtworkSource, type ArtworkSourceReadResult, type ArtworkSourceWriteResult, type ArtworkSourceEditResult,
   type ArtworkLayer, type ArtworkRegion, type ArtworkFrame, type ArtworkCel, type ArtworkRegionRect,
   type ArtworkSample, type ArtworkRecipe, type ArtworkPatch,
 } from "./artwork-source.ts";

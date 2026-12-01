@@ -34,6 +34,7 @@ import { NativeSkinView, type NativeSkinViewDocument } from "./skin-view.tsx";
 import { NativeGeometryView, type NativeGeometryViewDocument } from "./native-geometry-view.tsx";
 import { ArtworkSourceView, type ArtworkSourceViewDocument } from "./artwork-source-view.tsx";
 import type { OutsideFile, PlatformResult, PlatformServices } from "@tk-reawakened/platform-services";
+import type { ArtworkPixelAccess } from "./artwork-cel-editor.tsx";
 import { createElement, Fragment, render } from "preact";
 import { AssetPickerView, type AssetPickerViewProps } from "./asset-picker-view.tsx";
 import { AssetRefreshContext } from "./asset-refresh.ts";
@@ -160,6 +161,7 @@ export interface ViewContext {
   readonly audition?: AuditionPanel;
   /** Choose a still image outside the project for import into one legacy tile. */
   readonly pickTileImage?: () => Promise<PlatformResult<OutsideFile | null>>;
+  readonly artworkPixels?: ArtworkPixelAccess;
 }
 /** The handle a host keeps to a mounted view. */
 export interface ViewHandle {
@@ -328,7 +330,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
   } else if (isNativeClipView(document)) {
     view = createElement(NativeClipView, { doc: document, pendingEdits, capabilities, onEdited });
   } else if (isArtworkSourceView(document)) {
-    view = createElement(ArtworkSourceView, { doc: document, pendingEdits, capabilities, onEdited });
+    view = createElement(ArtworkSourceView, { doc: document, pendingEdits, capabilities, onEdited, ...(ctx.artworkPixels === undefined ? {} : { artworkPixels: ctx.artworkPixels }) });
   } else if (isNativeSkinView(document)) {
     view = createElement(NativeSkinView, {
       doc: document,

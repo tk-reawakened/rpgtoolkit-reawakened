@@ -221,6 +221,8 @@ export interface SaveOptions {
  * store; a document opened without one keeps no history.
  */
 export interface DocumentHistorySink {
+  /** Prepare host-owned dependencies before a manifest publication; failure leaves the manifest and draft untouched. */
+  prepareDocumentWrite?(path: string, outgoing: Uint8Array, previous: Uint8Array | null, reason: HistoryReason, groupId?: string | null): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
   /** Before a file is replaced: keep the bytes about to be replaced unless history holds them. A failure stops the write. */
   keepBeforeWrite(path: string, previous: Uint8Array | null, reason: HistoryReason, groupId?: string | null): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
   /** After a durable write: record the new content. A failure is reported by the sink and does not undo the write. */
@@ -641,6 +643,10 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     } catch (thrown) {
       return { ok: false, failure: { document: destination, kind: "write", code: null, message: `Could not save ${destination}: its existing content could not be checked: ${thrown instanceof Error ? thrown.message : String(thrown)}` } };
     }
+    if (storage.history !== undefined) {
+      const prepared = await storage.history.prepareDocumentWrite?.(destination, bytes, previousBytes, "checkpoint", null);
+      if (prepared !== undefined && !prepared.ok) return { ok: false, failure: { document: destination, kind: "write", code: null, message: `Could not save ${destination}: ${prepared.message}` } };
+    }
     if (storage.history !== undefined && previousBytes !== null) {
       const kept = await storage.history.keepBeforeWrite(destination, previousBytes, "checkpoint", null);
       if (!kept.ok) return { ok: false, failure: { document: destination, kind: "write", code: null, message: `Could not save ${destination}: history could not keep the version it would replace, so nothing was written: ${kept.message}` } };
@@ -681,6 +687,12 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       // Seeing our failed write's bytes is not proof of durability: retry the host write.
       const matchesFailedWrite = this.#failedWriteMatchesBaseline && onDisk.bytes !== null && this.#failedWrite !== null
         && sameBytes(onDisk.bytes, this.#failedWrite);
+      let prepared = false;
+      if (this.#storage.history !== undefined) {
+        const ready = await this.#storage.history.prepareDocumentWrite?.(path, bytes, onDisk.bytes, reason, groupId);
+        if (ready !== undefined && !ready.ok) return this.#fail({ document: path, kind: "write", code: null, message: `Could not save ${path}: ${ready.message}` });
+        prepared = true;
+      }
       if (!sameContent(onDisk.bytes, this.#disk) && !matchesFailedWrite) {
         if (this.#failedWrite === null && onDisk.bytes !== null && sameBytes(onDisk.bytes, bytes)) {
           // An equal external revision is a valid baseline, but recovery still needs its own successful write.
@@ -697,6 +709,10 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       }
       const sink = this.#storage.history;
       if (sink !== undefined && onDisk.bytes !== null) {
+        if (!prepared) {
+          const ready = await sink.prepareDocumentWrite?.(path, bytes, onDisk.bytes, reason, groupId);
+          if (ready !== undefined && !ready.ok) return this.#fail({ document: path, kind: "write", code: null, message: `Could not save ${path}: ${ready.message}` });
+        }
         const kept = await sink.keepBeforeWrite(path, onDisk.bytes, this.#keptLocalOverExternal ? "before-conflict-resolution" : "checkpoint", groupId);
         if (!kept.ok) return this.#fail({ document: path, kind: "write", code: null, message: `Could not save ${path}: history could not keep the version it would replace, so nothing was written: ${kept.message}` });
       }

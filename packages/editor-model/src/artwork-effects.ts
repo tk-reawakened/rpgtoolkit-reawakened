@@ -29,7 +29,7 @@ function copyRaster(raster: ArtworkEffectRaster): Uint8Array {
   return result;
 }
 
-function direction(angle: number, length: number): readonly [number, number] {
+export function artworkEffectDirection(angle: number, length: number): readonly [number, number] {
   const degrees = ((angle % 360) + 360) % 360;
   const radians = toRadians(degrees);
   // At whole-degree angles these are the only exact half components. Keep
@@ -119,7 +119,7 @@ export function applyArtworkEffect(raster: ArtworkEffectRaster, effect: ArtworkE
     }
     case "motion-blur": {
       const length = clamp(Math.round(effect.length), 1, 32);
-      const [dx, dy] = direction(effect.angle, length);
+      const [dx, dy] = artworkEffectDirection(effect.angle, length);
       const offsets = linePixels(0, 0, dx, dy);
       for (let y = 0; y < height; y += 1) {
         for (let x = 0; x < width; x += 1) {
@@ -151,7 +151,7 @@ export function applyArtworkEffect(raster: ArtworkEffectRaster, effect: ArtworkE
       const length = clamp(Math.round(effect.length), 1, 32);
       const strength = clamp(effect.strength, 0, 100);
       if (strength === 0 || effect.blockers.length === 0) return result;
-      const [dx, dy] = direction(effect.angle, length);
+      const [dx, dy] = artworkEffectDirection(effect.angle, length);
       const blockers = new Uint8Array(pixelCount);
       const affected = new Uint8Array(pixelCount);
       for (const [x, y] of effect.blockers) {

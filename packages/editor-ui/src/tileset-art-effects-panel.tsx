@@ -3,23 +3,30 @@ import {
   artworkEffectChanges,
   defineCommands,
   type ArtworkEffect,
-  type TilesetArtTile,
+  type ArtworkEffectRaster,
   type TilesetPixelChange,
 } from "@tk-reawakened/editor-model";
-import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { blurArtworkPreview, motionBlurArtworkPreview } from "./artwork-blur-preview.ts";
 
-export interface TilesetArtEffectsPanelProps {
+interface SharedEffectPanelProps {
   readonly id: string;
-  readonly tiles: readonly TilesetArtTile[];
+  readonly tiles: readonly ArtworkEffectRaster[];
   /** Zero-based target slot. */
   readonly tile: number;
   readonly stale: boolean;
   readonly busy: boolean;
   readonly applying: boolean;
-  readonly onApply: (changes: readonly TilesetPixelChange[]) => void;
+  readonly onApply?: (changes: readonly TilesetPixelChange[]) => void;
+  readonly onApplyRaster?: (result: Uint8Array) => void;
   readonly onCancel: () => void;
+  readonly celNames?: readonly string[];
 }
+export type TilesetArtEffectsPanelProps = SharedEffectPanelProps & (
+  | { readonly onApply: (changes: readonly TilesetPixelChange[]) => void; readonly onApplyRaster?: never }
+  | { readonly onApply?: never; readonly onApplyRaster: (result: Uint8Array) => void }
+);
 
 type EffectKind = "overlay" | "shade" | "grayscale" | "blur" | "motion-blur" | "shadow" | "texture" | "pattern";
 type FieldValues = Record<string, string>;
@@ -56,7 +63,7 @@ function numericInput(id: string, label: string, value: string, min: number, max
   </label>;
 }
 
-export function TilesetArtEffectsPanel({ id, tiles, tile, stale, busy, applying, onApply, onCancel }: TilesetArtEffectsPanelProps) {
+export function TilesetArtEffectsPanel({ id, tiles, tile, stale, busy, applying, onApply, onApplyRaster, onCancel, celNames }: TilesetArtEffectsPanelProps) {
   const source = tiles[tile];
   const matchingTile = tiles.findIndex((candidate, index) => index !== tile && candidate.width === source?.width && candidate.height === source?.height);
   const [kind, setKind] = useState<EffectKind>("shade");
@@ -96,9 +103,10 @@ export function TilesetArtEffectsPanel({ id, tiles, tile, stale, busy, applying,
     if (source === undefined) return null;
     switch (kind) {
       case "overlay": {
-        const overlay = tiles[parse(fields, "overlayTile")];
+        const overlayIndex = parse(fields, "overlayTile");
+        const overlay = tiles[overlayIndex];
         const opacity = parse(fields, "opacity");
-        if (overlay !== undefined && overlay !== source && overlay.width === source.width && overlay.height === source.height && inRange(opacity, 0, 100)) {
+        if (overlay !== undefined && overlayIndex !== tile && overlay.width === source.width && overlay.height === source.height && inRange(opacity, 0, 100)) {
           return { kind, source: overlay, opacity };
         }
         break;
@@ -140,16 +148,47 @@ export function TilesetArtEffectsPanel({ id, tiles, tile, stale, busy, applying,
     return null;
   }, [blockers, fields, kind, source, tiles]);
 
-  const result = useMemo(() => source === undefined || effect === null ? null : applyArtworkEffect(source, effect), [effect, source]);
-  const changes = useMemo(() => source === undefined || result === null ? [] : artworkEffectChanges(source, result), [result, source]);
+  const deferred = useRef<{ readonly source: ArtworkEffectRaster; readonly effect: ArtworkEffect; readonly pixels: Uint8Array } | null>(null);
+  const [, refreshDeferred] = useState(0);
+  const deferredEffect = onApplyRaster !== undefined;
+  useEffect(() => {
+    if (!deferredEffect || source === undefined || effect === null) return undefined;
+    let cancelled = false;
+    const calculating = effect.kind === "blur"
+      ? blurArtworkPreview(source, effect.radius, () => cancelled)
+      : effect.kind === "motion-blur"
+        ? motionBlurArtworkPreview(source, effect.angle, effect.length, () => cancelled)
+        : Promise.resolve().then(() => cancelled ? null : applyArtworkEffect(source, effect));
+    void calculating.then((pixels) => {
+      if (!cancelled && pixels !== null) { deferred.current = { source, effect, pixels }; refreshDeferred((value) => value + 1); }
+    });
+    return () => { cancelled = true; };
+  }, [deferredEffect, effect, source]);
+  if (deferred.current !== null && (deferred.current.source !== source || deferred.current.effect !== effect)) deferred.current = null;
+  const immediate = useMemo(() => source === undefined || effect === null || deferredEffect ? null : applyArtworkEffect(source, effect), [deferredEffect, effect, source]);
+  const result = deferredEffect ? deferred.current !== null && deferred.current.source === source && deferred.current.effect === effect ? deferred.current.pixels : null : immediate;
+  const resultRef = useRef<Uint8Array | null>(null);
+  resultRef.current = result;
+  const changes = useMemo(() => source === undefined || result === null || onApplyRaster !== undefined ? [] : artworkEffectChanges(source, result), [result, source, onApplyRaster]);
+  const changedCount = useMemo(() => {
+    if (source === undefined || result === null) return 0;
+    if (onApplyRaster === undefined) return changes.length;
+    let count = 0;
+    for (let i = 0; i < result.length; i += 4) {
+      const before = source.pixels[i + 3] ?? 0;
+      const after = result[i + 3]!;
+      if (before !== after || (before !== 0 && (source.pixels[i] !== result[i] || source.pixels[i + 1] !== result[i + 1] || source.pixels[i + 2] !== result[i + 2]))) count += 1;
+    }
+    return count;
+  }, [source, result, changes, onApplyRaster]);
   const blockerX = parse(fields, "blockerX"), blockerY = parse(fields, "blockerY");
   const canAddBlocker = kind === "shadow" && source !== undefined && inRange(blockerX, 0, source.width - 1)
     && inRange(blockerY, 0, source.height - 1) && !blockers.some(([x, y]) => x === blockerX && y === blockerY);
   const canRemoveBlocker = kind === "shadow" && blockers[blockerSelected] !== undefined;
-  const canApply = previewAvailable && !stale && !busy && effect !== null && changes.length > 0;
+  const canApply = previewAvailable && !stale && !busy && effect !== null && changedCount > 0;
   const commands = useEditorCommands(TILESET_EFFECT_COMMANDS, {
     canApply, canAddBlocker, canRemoveBlocker, applying,
-    apply: () => { if (canApply) onApply(changes); },
+    apply: () => { const output = resultRef.current; if (canApply && output !== null) { if (onApplyRaster !== undefined) onApplyRaster(output); else onApply?.(changes); } },
     cancel: onCancel,
     addBlocker: () => {
       if (!canAddBlocker) return;
@@ -185,9 +224,10 @@ export function TilesetArtEffectsPanel({ id, tiles, tile, stale, busy, applying,
     : busy ? "The tile is busy; wait before applying this preview."
     : !previewAvailable ? "The effect preview is unavailable."
     : effect === null ? "Enter valid values within the stated ranges."
-    : changes.length === 0 ? "This effect would not change any pixels."
-    : `${changes.length} changed pixel${changes.length === 1 ? "" : "s"}.`;
-  return <CommandScope commands={commands} as="section" aria-label="Tile effects">
+    : deferredEffect && result === null ? "Calculating the effect preview…"
+    : changedCount === 0 ? "This effect would not change any pixels."
+    : `${changedCount} changed pixel${changedCount === 1 ? "" : "s"}.`;
+  return <CommandScope commands={commands} as="section" class={celNames === undefined ? undefined : "tkr-native-cel-preview"} aria-label="Tile effects">
     <h2>Tile effects</h2>
     <label for={`${id}-effect`}>Effect
     <select ref={kindSelector} id={`${id}-effect`} value={kind} onChange={(event) => setKind(event.currentTarget.value as EffectKind)}>
@@ -201,11 +241,11 @@ export function TilesetArtEffectsPanel({ id, tiles, tile, stale, busy, applying,
       <option value="pattern">Patterned transparency</option>
     </select></label>
     {kind === "overlay" && <fieldset><legend>Layer another tile</legend>
-      <label for={`${id}-overlayTile`}>Source tile
+      <label for={`${id}-overlayTile`}>{celNames === undefined ? "Source tile" : "Source cel"}
         <select id={`${id}-overlayTile`} value={fields.overlayTile} onChange={(event) => setField("overlayTile", event.currentTarget.value)}>
-          {matchingTile < 0 && <option value={String(tile)}>No other tile of this size</option>}
+          {matchingTile < 0 && <option value={String(tile)}>{celNames === undefined ? "No other tile of this size" : "No other cel of this size"}</option>}
           {tiles.map((candidate, index) => index !== tile && candidate.width === source?.width && candidate.height === source.height
-            ? <option key={index} value={String(index)}>{index + 1}</option> : null)}
+            ? <option key={index} value={String(index)}>{celNames?.[index] ?? index + 1}</option> : null)}
         </select>
       </label>
       {setNumeric("opacity", "Opacity (%)", 0, 100)}
@@ -236,7 +276,8 @@ export function TilesetArtEffectsPanel({ id, tiles, tile, stale, busy, applying,
     {kind === "pattern" && <fieldset><legend>Patterned transparency</legend>{setNumeric("coverage", "Coverage (%)", 0, 100)}</fieldset>}
     <figure>
       <figcaption>Effect preview</figcaption>
-      {source !== undefined && <canvas ref={preview} aria-label="Effect preview" role="img" width={source.width} height={source.height} />}
+      {source !== undefined && <canvas ref={preview} aria-label="Effect preview" role="img" width={source.width} height={source.height}
+        {...(celNames === undefined ? {} : { style: { width: `min(100%, calc(min(55vh, 24rem) * ${source.width / source.height}))` } })} />}
     </figure>
     <p role="status">{status}</p>
     <CommandButton command="tilesetEffects.apply" aria-label="Apply Tile Effect">Apply</CommandButton>

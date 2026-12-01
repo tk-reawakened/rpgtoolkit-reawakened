@@ -1,3 +1,5 @@
+import { createArtworkSourcePixels } from "./artwork-source-pixels.ts";
+import { prepareArtworkSourcePublication } from "./artwork-source-publication.ts";
 import { checkpointArtworkSourceRevision } from "./artwork-source-checkpoint.ts";
 import { webCheckpointEnvironment } from "./checkpoints.ts";
 import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileBitmap, resolveDocumentPath, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
@@ -25,6 +27,8 @@ export interface WebProject {
   readonly services: PlatformServices;
   readonly project: ProjectHandle;
   readonly sessionCopy: boolean;
+  /** Native cel pixel access exists only for writable folder projects, never for session copies or snapshots. */
+  readonly artworkPixels?: ViewContext["artworkPixels"];
   readonly workspace: DocumentWorkspace;
   /** Default browser state for views without an owning game; game views use `browserSessionForGame`. */
   readonly browserSession: BrowserSession;
@@ -203,6 +207,7 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
   // The language service learns of every write through the same door the documents save through.
   let written: (path: string) => void = () => {};
   const files = createWebFileSystem(root, project.id);
+  const artworkPixels = createArtworkSourcePixels({ read: (path, maxBytes) => readBoundedWebProjectFile(root, path, maxBytes) });
   // A language service, supplied or worker-backed, learns of writes through the same door the documents save through. A
   // supplied one may not watch them (a test's in-process server reads a fresh project per request), so only the worker's
   // own service is told.
@@ -235,33 +240,40 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
   preferences.subscribe(() => { policy = historyPolicyOf(preferences); });
   void preferences.refresh().then(() => { policy = historyPolicyOf(preferences); });
   let artworkCheckpoints: CheckpointGroups | null = null;
+  const artworkCheckpointPort = {
+    async resolveProjectPath(dependency: string) {
+      const resolved = await resolveDocumentPath(fs, dependency);
+      if (!resolved.ok) {
+        const detail = resolved.kind === "case-conflict" ? resolved.message : resolved.error.message;
+        throw new Error(`Could not resolve artwork dependency ${dependency}: ${detail}`);
+      }
+      return { path: resolved.path, exists: resolved.exists };
+    },
+    async statProject(dependency: string) {
+      const stat = await fs.statProject(project.id, dependency);
+      if (stat.ok) return stat.value;
+      if (stat.error.code === "not-found") return null;
+      throw new Error(`Could not stat artwork dependency ${dependency}: ${stat.error.message}`);
+    },
+    readProjectBounded: (dependency: string, maxBytes: number) => readBoundedWebProjectFile(root, dependency, maxBytes),
+    async createNamedCheckpoint(name: string, targets: Parameters<CheckpointGroups["createNamedCheckpoint"]>[1]) {
+      if (artworkCheckpoints === null) return { ok: false as const, error: { message: "The browser project recovery store is not ready." } };
+      const result = await artworkCheckpoints.createNamedCheckpoint(name, targets);
+      return result.ok ? { ok: true as const, value: { files: result.value.files } } : result;
+    },
+  };
   const workspace = createDocumentWorkspace({
     projectId: project.id,
     services: { fs, dialogs, capabilities },
     historyPolicy: () => policy,
     beforeDocumentWrite: async (path, previous, reason, groupId) => {
       if (groupId !== null || (reason !== "checkpoint" && reason !== "before-conflict-resolution") || !/\.tkrart$/i.test(path)) return { ok: true };
-      const checkpoints = artworkCheckpoints;
-      if (checkpoints === null) return { ok: false, message: "The browser project recovery store is not ready; nothing was saved." };
-      const captured = await checkpointArtworkSourceRevision(path, previous, {
-        async resolveProjectPath(dependency) {
-          const resolved = await resolveDocumentPath(fs, dependency);
-          if (!resolved.ok) {
-            const detail = resolved.kind === "case-conflict" ? resolved.message : resolved.error.message;
-            throw new Error(`Could not resolve artwork dependency ${dependency}: ${detail}`);
-          }
-          return { path: resolved.path, exists: resolved.exists };
-        },
-        async statProject(dependency) {
-          const stat = await fs.statProject(project.id, dependency);
-          if (stat.ok) return stat.value;
-          if (stat.error.code === "not-found") return null;
-          throw new Error(`Could not stat artwork dependency ${dependency}: ${stat.error.message}`);
-        },
-        readProjectBounded: (dependency, maxBytes) => readBoundedWebProjectFile(root, dependency, maxBytes),
-        createNamedCheckpoint: (name, targets) => checkpoints.createNamedCheckpoint(name, targets),
-      });
-      return captured;
+      if (artworkCheckpoints === null) return { ok: false, message: "The browser project recovery store is not ready; nothing was saved." };
+      return await checkpointArtworkSourceRevision(path, previous, artworkCheckpointPort);
+    },
+    prepareDocumentWrite: async (path, outgoing, previous, _reason, groupId) => {
+      if (groupId !== null || !/\.tkrart$/i.test(path)) return { ok: true };
+      return await prepareArtworkSourcePublication(path, outgoing, previous, artworkCheckpointPort, artworkPixels);
     },
   });
   const services: PlatformServices = {
@@ -285,7 +297,7 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
     ...(language === undefined ? {} : { language }),
   };
   const browserSession = createBrowserSession();
-  const made = { services, project, sessionCopy: false, workspace, browserSession, browserSessionForGame: browserSessionResolver(project.id, browserSession), codeEditor: options.codeEditor ?? null, setRunPresenter: (presenter: RunPresenter | null) => { runPresenter = presenter; }, deactivate: () => { active = false; workspace.dispose(); } };
+  const made = { services, project, sessionCopy: false, artworkPixels, workspace, browserSession, browserSessionForGame: browserSessionResolver(project.id, browserSession), codeEditor: options.codeEditor ?? null, setRunPresenter: (presenter: RunPresenter | null) => { runPresenter = presenter; }, deactivate: () => { active = false; workspace.dispose(); } };
   // Use a disk-backed checkpoint environment: the workspace's history view may expose the open document's unsaved text.
   artworkCheckpoints = createCheckpointGroups(webCheckpointEnvironment(made));
   projectPreferenceModels.set(made, preferences);
@@ -612,6 +624,7 @@ export function mountDocumentView(
       services: project.services,
       browser: { session: project.browserSessionForGame(main), fs: project.services.fs, layout: browserLayout, ...(openSource === undefined ? {} : { openSource }) },
       boardPreferences: boardPreferencesFor(project),
+      ...(document.kind === "artwork-source" && project.artworkPixels !== undefined ? { artworkPixels: project.artworkPixels } : {}),
       ...(resolveLayout === undefined ? {} : { resolveLayout }),
       ...(document.kind !== "animation" ? {} : { animationAuthoring: createAnimationAuthoring(webCheckpointEnvironment(project, document.identity.key), asAnimationDocument(document), async () => {
         const saved = await document.save();

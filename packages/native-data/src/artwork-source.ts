@@ -1,7 +1,7 @@
 /** Native editable artwork source contract (docs/spec/formats/native-artwork-source.md). */
-import { isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument, type Document, type Node, type Pair } from "yaml";
+import { isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument, type Document, type Node, type Pair, type Scalar, type YAMLMap, type YAMLSeq } from "yaml";
 import { validatePluginData, type PluginBlockProblem } from "./plugin-data.ts";
-import { applySplices, type Splice } from "./splice.ts";
+import { applySplices, scalarText, type Splice } from "./splice.ts";
 
 export const ARTWORK_SOURCE_CONTRACT = "artwork-source";
 export const ARTWORK_SOURCE_VERSION = "1.0.0-pre.1";
@@ -220,6 +220,7 @@ function scanYaml(root: Node, lines: LineCounter, problems: ArtworkProblem[]): b
         }
         if (seen.has(key)) problems.push({ kind: "shape", path: key, message: `duplicate key ${key}`, line: keyRange == null ? null : lines.linePos(keyRange[0]).line });
         seen.add(key);
+        if (keyNode !== null && keyNode !== undefined) pending.push(keyNode as Node);
         if (pair.value !== null && pair.value !== undefined) pending.push(pair.value as Node);
       }
     } else if (isSeq(node)) {
@@ -229,7 +230,7 @@ function scanYaml(root: Node, lines: LineCounter, problems: ArtworkProblem[]): b
   return unsupportedYaml;
 }
 
-function parseSource(source: string): { document: Document.Parsed; value: unknown; problems: ArtworkProblem[]; pluginProblems: readonly PluginBlockProblem[]; lines: LineCounter } {
+function parseSource(source: string, keepSourceTokens = false): { document: Document.Parsed; value: unknown; problems: ArtworkProblem[]; pluginProblems: readonly PluginBlockProblem[]; lines: LineCounter } {
   const lines = new LineCounter();
   if (utf8Length(source) > MAX_YAML_BYTES) {
     return {
@@ -240,7 +241,7 @@ function parseSource(source: string): { document: Document.Parsed; value: unknow
       lines,
     };
   }
-  const document = parseDocument(source, { version: "1.2", schema: "core", lineCounter: lines, uniqueKeys: false });
+  const document = parseDocument(source, { version: "1.2", schema: "core", lineCounter: lines, uniqueKeys: false, keepSourceTokens });
   const problems: ArtworkProblem[] = [];
   for (const error of document.errors) problems.push({ kind:"shape", path:"", message:error.message, line:error.linePos?.[0]?.line ?? null });
   if (!document.contents || !isMap(document.contents)) problems.push(report([], "expected one YAML mapping"));
@@ -284,7 +285,7 @@ export function writeArtworkSource(artwork: ArtworkSource, source?: string): Art
 
 function editablePropertyPath(path: ArtworkPath): boolean {
   if (path.length !== 3 || typeof path[1] !== "number" || !Number.isInteger(path[1]) || path[1] < 0) return false;
-  return path[0] === "layers" && (path[2] === "name" || path[2] === "opacity")
+  return path[0] === "layers" && (path[2] === "name" || path[2] === "visible" || path[2] === "opacity")
     || path[0] === "regions" && path[2] === "name"
     || path[0] === "frames" && (path[2] === "name" || path[2] === "durationMs");
 }
@@ -308,6 +309,142 @@ export function setArtworkSourceProperty(source: string, path: ArtworkPath, valu
   const textResult = applySplices(source,[splice]);
   const checked = readArtworkSource(textResult);
   return checked.ok ? {ok:true,text:textResult} : {ok:false,problems:checked.problems};
+}
+
+function editRefusal(path: ArtworkPath, message: string): ArtworkSourceEditResult {
+  return { ok: false, problems: [{ kind: "edit", path: pathText(path), message, line: null }] };
+}
+
+function originalLayerId(artwork: ArtworkSource, layerId: string): string {
+  const taken = new Set(artwork.retired.layers);
+  for (const layer of artwork.layers) taken.add(layer.id);
+  for (let i = 1; ; i++) {
+    const suffix = i === 1 ? "-original" : `-original-${i}`;
+    const id = `${layerId.slice(0, 64 - suffix.length)}${suffix}`;
+    if (!taken.has(id)) return id;
+  }
+}
+
+/** A block scalar's header can carry a comment. Replace just the path on its content line. */
+function replacePayloadScalar(source: string, node: Scalar, oldPng: string, png: string): Splice | null {
+  if (node.range == null) return null;
+  const [start, end] = node.range;
+  if (node.type !== "BLOCK_LITERAL" && node.type !== "BLOCK_FOLDED") {
+    return { start, end, text: scalarText(png, node) };
+  }
+  const headerEnd = source.indexOf("\n", start);
+  const at = headerEnd < 0 ? -1 : source.indexOf(oldPng, headerEnd + 1);
+  return at >= 0 && at + oldPng.length <= end ? { start: at, end: at + oldPng.length, text: png } : null;
+}
+
+function beforeYamlComments(source: string, start: number): number {
+  let at = start;
+  while (at > 0) {
+    const previous = source.lastIndexOf("\n", at - 2) + 1;
+    if (!/^[ \t]*#/.test(source.slice(previous, at))) break;
+    at = previous;
+  }
+  return at;
+}
+function mappingEntryLine(source: string, pair: Pair, key: Scalar): number {
+  const sourceToken = (pair as Pair & { srcToken?: { start?: readonly { type: string; offset: number }[] } }).srcToken;
+  const indicator = sourceToken?.start?.find((token) => token.type === "explicit-key-ind");
+  const entryStart = indicator?.offset ?? key.range![0];
+  return source.lastIndexOf("\n", entryStart - 1) + 1;
+}
+function appendArtworkRecord(
+  source: string, lines: LineCounter, parent: YAMLMap, list: YAMLSeq, entry: string, splices: Splice[],
+): boolean {
+  const last = list.items.at(-1);
+  if (list.range == null || !isMap(last) || last.range == null) return false;
+  const [start, end] = list.range;
+  if (list.flow === true) {
+    const close = end - 1;
+    const [, valueEnd, itemEnd] = last.range;
+    const comment = source.indexOf("#", valueEnd);
+    if (comment < 0 || comment >= close) {
+      splices.push({ start: valueEnd, end: valueEnd, text: `, ${entry}` });
+      return true;
+    }
+
+    // Keep the old item's comment at the end of its own line. In a block parent,
+    // `]` may be less indented than a flow item, so a new item needs its own indent.
+    const trailingComma = source[itemEnd] === ",";
+    if (!trailingComma) splices.push({ start: valueEnd, end: valueEnd, text: "," });
+    const lineStart = source.lastIndexOf("\n", close - 1) + 1;
+    const prefix = source.slice(lineStart, close);
+    const record = trailingComma ? `${entry},` : entry;
+    if (/^[ \t]*$/.test(prefix)) {
+      const newline = source[lineStart - 2] === "\r" ? "\r\n" : "\n";
+      const indent = /^ */.exec(prefix)![0];
+      splices.push({ start: lineStart, end: lineStart, text: `${indent}  ${record}${newline}` });
+    } else {
+      // The original trailing comma is on the same line as the closer.
+      splices.push({ start: close, end: close, text: ` ${record}` });
+    }
+    return true;
+  }
+
+  const pairIndex = parent.items.findIndex((pair) => pair.value === list);
+  const nextPair = pairIndex < 0 ? undefined : parent.items.slice(pairIndex + 1).find((pair) => isScalar(pair.key));
+  const nextKey = nextPair?.key;
+  if (parent.flow === true || nextPair === undefined || !isScalar(nextKey) || nextKey.range == null) return false;
+  const fieldLine = mappingEntryLine(source, nextPair, nextKey);
+  const at = beforeYamlComments(source, fieldLine);
+  const newline = source[at - 2] === "\r" ? "\r\n" : "\n";
+  const indent = " ".repeat(lines.linePos(start).col - 1);
+  splices.push({ start: at, end: at, text: `${indent}- ${entry}${newline}` });
+  return true;
+}
+
+function yamlQuotedText(value: string): string {
+  return JSON.stringify(value).replace(/[\u007f-\u009f\ufffe\uffff]/g, (character) =>
+    `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
+/** Replace one cel's pixels and preserve its original pixels in a new hidden layer in that frame. */
+export function replaceArtworkCelWithEffect(source: string, frameId: string, layerId: string, png: string): ArtworkSourceEditResult {
+  const parsed = parseSource(source, true);
+  if (parsed.problems.length !== 0) return { ok: false, problems: parsed.problems };
+  const root = parsed.document.contents;
+  if (!isMap(root) || !isObject(parsed.value)) return editRefusal([], "document is not editable");
+  const artwork = parsed.value as unknown as ArtworkSource;
+
+  const frameIndex = artwork.frames.findIndex(({ id }) => id === frameId);
+  const frame = artwork.frames[frameIndex];
+  if (frame === undefined) return editRefusal(["frames"], `frame ${JSON.stringify(frameId)} is missing`);
+  const layer = artwork.layers.find(({ id }) => id === layerId);
+  if (layer === undefined) return editRefusal(["layers"], `layer ${JSON.stringify(layerId)} is missing`);
+  const celsPath: ArtworkPath = ["frames", frameIndex, "cels"];
+  const celIndex = frame.cels.findIndex(({ layer }) => layer === layerId);
+  const cel = frame.cels[celIndex];
+  if (cel === undefined) return editRefusal(celsPath, `frame has no cel for layer ${JSON.stringify(layerId)}`);
+  const pngPath: ArtworkPath = [...celsPath, celIndex, "png"];
+  const problems: ArtworkProblem[] = [];
+  if (!cleanPath(png, pngPath, problems, true)) return { ok: false, problems };
+  if (png === cel.png) return editRefusal(pngPath, "effect leaves the cel PNG unchanged");
+
+  const layers = root.get("layers", true);
+  const frames = root.get("frames", true);
+  const frameNode = isSeq(frames) ? frames.items[frameIndex] : null;
+  const cels = isMap(frameNode) ? frameNode.get("cels", true) : null;
+  if (!isSeq(layers) || !isSeq(cels) || !isMap(frameNode)) return editRefusal(celsPath, "cannot locate the layer or cel sequence");
+  const celNode = cels.items[celIndex];
+  const pngNode = isMap(celNode) ? celNode.get("png", true) : null;
+  const replacement = isScalar(pngNode) ? replacePayloadScalar(source, pngNode, cel.png, png) : null;
+  if (replacement === null) return editRefusal(pngPath, "cannot locate the existing PNG scalar");
+
+  const id = originalLayerId(artwork, layerId);
+  const splices = [replacement];
+  const originalLayer = `{id: ${id}, name: ${yamlQuotedText(`${layer.name} (original)`)}, visible: false, opacity: ${layer.opacity}}`;
+  if (!appendArtworkRecord(source, parsed.lines, root, layers, originalLayer, splices)) return editRefusal(["layers"], "cannot append the original layer in place");
+  const originalCel = `{layer: ${id}, png: ${cel.png}, offset: [${cel.offset[0]}, ${cel.offset[1]}]}`;
+  if (!appendArtworkRecord(source, parsed.lines, frameNode, cels, originalCel, splices)) return editRefusal(celsPath, "cannot append the original cel in place");
+
+  const edited = applySplices(source, splices);
+  const checked = readArtworkSource(edited);
+  return checked.ok ? { ok: true, text: edited } : checked;
 }
 
 /** Project-relative references in a valid manifest; missing targets are not rewritten or guessed. */

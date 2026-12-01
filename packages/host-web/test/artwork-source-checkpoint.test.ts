@@ -116,3 +116,18 @@ test("artwork checkpoints reject an oversized dependency before opening it", asy
   ok(checkpoint.message.includes("134217728-byte"));
   equal(didRead, false);
 });
+
+test("artwork checkpoints reject unsafe intended payload paths before capture", async () => {
+  let captured = false;
+  const result = await checkpointArtworkSourceRevision(outerPath, null, {
+    async resolveProjectPath(path) { return { path, exists: false }; },
+    async statProject() { return null; },
+    async readProjectBounded() { throw new Error("unsafe paths must not be read"); },
+    async createNamedCheckpoint() {
+      captured = true;
+      return { ok: true, value: { files: [] } };
+    },
+  }, ["../outside.png"]);
+  ok(!result.ok);
+  equal(captured, false);
+});

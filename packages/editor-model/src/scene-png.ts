@@ -24,23 +24,24 @@ function chunk(type: string, data: Uint8Array): Uint8Array {
 }
 
 /** Encode top-first straight RGBA pixels as a deterministic, lossless PNG. */
-export function encodeScenePng(image: DecodedTexture): Uint8Array {
+export function encodeScenePng(image: DecodedTexture, mode: "auto" | "rgba" = "auto"): Uint8Array {
   const { w, h, rgba } = image;
   if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w <= 0 || h <= 0 || w * h > MAX_PIXELS) {
     throw new RangeError("PNG dimensions must be positive integers with at most 100000000 pixels");
   }
   if (rgba.length !== w * h * 4) throw new RangeError("PNG RGBA length must match dimensions");
 
-  // First occurrence defines the palette order. Alpha is part of the colour, including when it is zero.
   const palette = new Map<number, number>();
-  for (let i = 0; i < rgba.length; i += 4) {
-    const key = ((rgba[i]! << 24) | (rgba[i + 1]! << 16) | (rgba[i + 2]! << 8) | rgba[i + 3]!) >>> 0;
-    if (!palette.has(key)) {
-      palette.set(key, palette.size);
-      if (palette.size > 256) break;
+  if (mode === "auto") {
+    for (let i = 0; i < rgba.length; i += 4) {
+      const key = ((rgba[i]! << 24) | (rgba[i + 1]! << 16) | (rgba[i + 2]! << 8) | rgba[i + 3]!) >>> 0;
+      if (!palette.has(key)) {
+        palette.set(key, palette.size);
+        if (palette.size > 256) break;
+      }
     }
   }
-  const indexed = palette.size <= 256;
+  const indexed = mode === "auto" && palette.size <= 256;
   const stride = w * (indexed ? 1 : 4);
   const scan = new Uint8Array((stride + 1) * h);
   for (let y = 0; y < h; y += 1) {

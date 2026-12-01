@@ -191,6 +191,8 @@ export interface WorkspaceOptions {
   readonly externalHistory?: ExternalHistoryAdapter;
   /** Host-owned recovery that must be durable before a saved document is replaced. */
   readonly beforeDocumentWrite?: (path: string, previous: Uint8Array, reason: HistoryReason, groupId?: string | null) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+  /** Prepare outgoing host-owned dependencies before the authoritative document write. */
+  readonly prepareDocumentWrite?: (path: string, outgoing: Uint8Array, previous: Uint8Array | null, reason: HistoryReason, groupId?: string | null) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
 }
 
 function sameBytes(a: Uint8Array | null, b: Uint8Array | null): boolean {
@@ -226,6 +228,13 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   const historyConfiguration = historyOptions(options);
   const historyStore = createDocumentHistoryStore(historyConfiguration);
   const sink: DocumentHistorySink = {
+    async prepareDocumentWrite(path, outgoing, previous, reason, groupId) {
+      try {
+        return await options.prepareDocumentWrite?.(path, outgoing, previous, reason, groupId) ?? { ok: true };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : String(error) };
+      }
+    },
     async keepBeforeWrite(path, previous, reason, groupId) {
       if (previous === null) return { ok: true };
       try {

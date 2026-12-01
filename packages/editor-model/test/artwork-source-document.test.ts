@@ -58,6 +58,36 @@ test("artwork source preserves records through edit, undo, redo, save and reopen
   equal(reopened.document.getSnapshot().artwork.frames[0]?.id, "rest");
   equal(reopened.document.getSnapshot().artwork.frames[0]?.cels[0]?.png, ".tkr-artwork-pixels/1111111111111111111111111111111111111111111111111111111111111111.png");
 });
+
+test("a native cel effect keeps the original as an editable hidden layer and undoes as one edit", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(TWO_FRAME_SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  const original = ".tkr-artwork-pixels/" + "1".repeat(64) + ".png";
+  const changed = ".tkr-artwork-pixels/" + "2".repeat(64) + ".png";
+  const applied = document.apply({ type: "apply-artwork-cel-effect", frameId: "rest", layerId: "shingles", original, png: changed });
+  ok(applied.ok);
+  const artwork = document.getSnapshot().artwork;
+  equal(artwork.layers[0]?.id, "shingles");
+  equal(artwork.layers[0]?.opacity, 255);
+  const preserved = artwork.layers.find((layer) => layer.id !== "shingles");
+  ok(preserved);
+  equal(preserved.visible, false);
+  equal(preserved.opacity, 255);
+  deepEqual(artwork.frames[0]?.cels, [], "other frame retains its original empty cels");
+  deepEqual(artwork.frames[1]?.cels, [
+    { layer: "shingles", png: changed, offset: [0, 0] },
+    { layer: preserved.id, png: original, offset: [0, 0] },
+  ]);
+  equal(artwork.regions[0]?.id, "roof-west");
+  const stale = document.apply({ type: "apply-artwork-cel-effect", frameId: "rest", layerId: "shingles", original, png: changed });
+  equal(stale.ok, false);
+  ok(document.undo(applied.editId).ok);
+  deepEqual(document.serialize(), utf8Encode(TWO_FRAME_SOURCE));
+  ok(document.redo(applied.editId).ok);
+  equal(document.getSnapshot().artwork.frames[1]?.cels[0]?.png, changed);
+});
 test("artwork source commands resolve stable record IDs rather than array positions", async () => {
   const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(TWO_FRAME_SOURCE) } });
   const opened = await openArtworkSourceDocument(host.fs, IDENTITY);

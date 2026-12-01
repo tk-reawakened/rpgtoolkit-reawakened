@@ -1,8 +1,10 @@
-import { artworkSourceCodec, type ArtworkSourceSnapshot, type CheckpointTarget } from "@tk-reawakened/editor-model";
+import { decodeTexture } from "@tk-reawakened/core";
+import { artworkSourceCodec, sha256Hex, type ArtworkSourceSnapshot, type CheckpointTarget } from "@tk-reawakened/editor-model";
 
 const MAX_ARTWORK_SOURCE_BYTES = 4 * 1024 * 1024;
-const MAX_DEPENDENCY_BYTES = 128 * 1024 * 1024;
 const MAX_TOTAL_PAYLOAD_BYTES = 512 * 1024 * 1024;
+const MAX_DEPENDENCY_BYTES = 128 * 1024 * 1024;
+const PAYLOAD_PATH = /^\.tkr-artwork-pixels\/([a-f0-9]{64})\.png$/;
 
 function foldProjectPath(path: string): string {
   return path.replace(/[A-Z]/g, (character) => String.fromCharCode(character.charCodeAt(0) + 32));
@@ -50,15 +52,16 @@ export async function checkpointArtworkSourceRevision(
   sourcePath: string,
   previousManifest: Uint8Array | null,
   port: ArtworkCheckpointPort,
+  intendedPaths: readonly string[] = [],
 ): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }> {
-  if (previousManifest === null) return { ok: true };
+  if (previousManifest === null && intendedPaths.length === 0) return { ok: true };
   try {
     const requestedSource = projectPath(sourcePath);
     const resolvedSource = await port.resolveProjectPath(requestedSource);
-    if (!resolvedSource.exists) throw new Error(`The saved artwork source ${requestedSource} no longer exists.`);
+    if (previousManifest !== null && !resolvedSource.exists) throw new Error(`The saved artwork source ${requestedSource} no longer exists.`);
     const source = resolvedSource.path;
-    if (previousManifest.byteLength > MAX_ARTWORK_SOURCE_BYTES) throw new Error(`Artwork source exceeds the ${MAX_ARTWORK_SOURCE_BYTES}-byte checkpoint limit: ${source}.`);
-    const pending: { path: string; bytes: Uint8Array | null; followsSource: boolean }[] = [{ path: source, bytes: previousManifest, followsSource: true }];
+    if (previousManifest !== null && previousManifest.byteLength > MAX_ARTWORK_SOURCE_BYTES) throw new Error(`Artwork source exceeds the ${MAX_ARTWORK_SOURCE_BYTES}-byte checkpoint limit: ${source}.`);
+    const pending: { path: string; bytes: Uint8Array | null; followsSource: boolean }[] = previousManifest === null ? [] : [{ path: source, bytes: previousManifest, followsSource: true }];
     const scheduled = new Set([foldProjectPath(source)]);
     const targets: CheckpointTarget[] = [];
     let totalPayloadBytes = 0;
@@ -93,6 +96,18 @@ export async function checkpointArtworkSourceRevision(
         if (!reference.source) totalPayloadBytes += bytes.byteLength;
         pending.push({ path, bytes, followsSource: reference.source });
       }
+    }
+    for (const intended of intendedPaths) {
+      const authoredPath = projectPath(intended);
+      const resolved = await port.resolveProjectPath(authoredPath);
+      const path = resolved.path;
+      const identity = foldProjectPath(path);
+      if (scheduled.has(identity)) continue;
+      scheduled.add(identity);
+      const stat = resolved.exists ? await port.statProject(path) : null;
+      if (resolved.exists && (stat === null || stat.kind !== "file")) throw new Error(`Immutable artwork destination is not a file: ${path}.`);
+      const before = stat === null ? null : await port.readProjectBounded(path, MAX_DEPENDENCY_BYTES);
+      targets.push({ path, bytes: null, expectedBefore: before });
     }
     targets.sort((left, right) => left.path < right.path ? -1 : left.path > right.path ? 1 : 0);
     const name = `Previous saved artwork source revision: ${source}`;
