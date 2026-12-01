@@ -40,6 +40,19 @@ hitl = true
 risk = "high"
 references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/docs/1359-artwork-story-refinement/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-editable-artwork-source-and-interchange-contracts-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md"]
 refine = true
+notes = [
+  """Closure audit at `11289cd97c79f75823ff4460ac6b8c7f635682fb`; GitHub #2320 is closed by the owner:
+
+| Clause | Accepted artifact / running test | Result |
+|---|---|---|
+| Owner-approved source/interchange wire | Merged PR #3681; `native-artwork-source.md` and `artwork-interchange.md` | Approved docs-only contract; no implementation claim |
+| Roof, water, kitbash, terrain, three-face and odd-grid examples | `docs/spec/formats/artwork-interchange.md` worked examples; native roof manifest | Present; illustrative payload digests are not supplied fixtures |
+| Preservation, recovery and unresolved references | `native-artwork-source.md` save/recovery rules; `node --test packages/native-data/test/artwork-source.test.ts` | 14/14 passed (586 ms) |
+| Existing runtime outputs and explicit timing | `artwork-interchange.md` runtime-lowering table; `node --test packages/editor-model/test/scene-build.test.ts` | 8/8 passed (588 ms), including compiled two-cel playback boundaries |
+| Hash mismatch disposition | #3681 keeps the `meta.image` mismatch question explicit | No matching rule inferred; no Hash importer implemented or used |
+
+Not claimed: Hash import behavior, connected-animation synchronization/phase, or a new raised-isometric projection rule. Reproduction: run the two `node --test` commands above at the pinned revision."""
+]
 
 [[entry]]
 id = 22
@@ -48,6 +61,12 @@ type = "story"
 title = "Persistent editable artwork documents"
 description = "Implement the approved source contract through the existing native-data and editor document services, preserving layers, frames, recipes, original sources and stable region identities separately from generated outputs."
 verify = "Save and reopen a layered animated source with recipes, then edit one property and exercise undo, save refusal, missing sources and checkpoint recovery without flattening the source, losing unrelated data or misreporting output freshness."
+notes = [
+  "Evidence pinned to 11289cd97c79f75823ff4460ac6b8c7f635682fb: native-data 14/14 and editor-model test typecheck passed; the scoped Browser acceptance tests passed 2/2; both opt-in VS Code Web artwork proofs passed.",
+  "The VS Code proof captures and restores an explicit saved-revision checkpoint (not unsaved hot exit), restores the nested source/payload closure after later edits, preserves a later-created file absent from the snapshot, keeps a missing-source reference, and proves actual EACCES save refusal leaves the local edit available.",
+  "The Browser proof verifies prior saved source/payload recovery after payload corruption, preserves unrelated Notes/keep.txt, and verifies checkpoint-write refusal. Both source views explicitly avoid authoring generated outputs; the artwork snapshot has no output-freshness state.",
+  "No Hash importer was introduced or used; this story makes no output-freshness claim."
+]
 covers = ["CAP-16"]
 after = [1, 21, "27.13", "27.6", "11.14"]
 hitl = false

@@ -3,7 +3,7 @@ type: feature
 title: "Persistent editable artwork documents"
 ticket: 22
 created: '2026-11-30'
-status: in-progress
+status: done
 baseline_revision: '1fa61582d848ea490d6e751853fb0b727db95b71'
 route: full
 route_source: auto
@@ -62,7 +62,7 @@ context:
 - [x] `packages/native-data/src/artwork-source.ts`, `index.ts`, and focused tests — implement contract reading, checking, safe writing and source-preserving property edits, including bounds, IDs, paths, payload references, plugin data and precise errors.
 - [x] `packages/native-data/src/check.ts` and CLI tests — integrate artwork diagnostics and source/reference checks with existing project scans; keep missing references authored and visible.
 - [x] `packages/editor-model` source document adapter and tests — use existing edit identity, undo/save/conflict and checkpoint groups; expose stable source/frame/region data to later tools without inventing output freshness.
-- [ ] Host-facing artwork source view and real-host proof — demonstrate open, one-property edit/undo, save/reopen, refusal, missing source and checkpoint recovery through the authoritative host.
+- [x] Host-facing artwork source view and real-host proof — demonstrate open, one-property edit/undo, save/reopen, refusal, missing source and checkpoint recovery through the authoritative host.
 
 **Acceptance Criteria:**
 - Given the normative layered animated example and valid referenced payloads, when opened, edited, saved and reopened, then layers, frames, recipes, regions, IDs, source text and payloads remain intact.
@@ -79,8 +79,10 @@ Source-contract approval evidence is ADR 0046, the pinned owner-approved packet 
 **Commands:**
 - `node --experimental-strip-types --test packages/native-data/test/artwork-source.test.ts` — source validation/edit/refusal cases pass.
 - `pnpm --filter @tk-reawakened/editor-model typecheck:tests` — source adapter tests typecheck.
-- Targeted host proof for the new `.tkrart` view — save/reopen, undo, refused save and checkpoint outcomes match the matrix.
-- Current real-host evidence is VS Code Web only; no separate Browser/PWA lifecycle proof is claimed. Keep #2321 open if the shared-authoring acceptance requires it.
+- `TKR_VSCODE_NATIVE_ARTWORK_SOURCE_PROOF=1 node tools/editor-vscode-test/run.mjs --extension extensions/editor --workspace docs/spec/examples/game --game Main/example.gam` — real VS Code Web proof for save/reopen, undo/redo, saved-revision source/payload checkpoint restoration, missing source and actual EACCES refusal with local edits retained.
+- `TKR_VSCODE_NATIVE_ARTWORK_CHECKPOINT_REFUSAL_PROOF=1 node tools/editor-vscode-test/run.mjs --extension extensions/editor --workspace docs/spec/examples/game --game Main/example.gam` — checkpoint-write refusal preserves saved bytes and local dirty edits.
+- `TKR_BROWSER_SUITE=editor-web PLAYWRIGHT_PORT=4813 pnpm exec playwright test tools/browser/tests/editor-artwork.spec.ts --grep 'browser artwork saves checkpoint|browser artwork save refuses visibly'` — two scoped Browser acceptance tests: saved-closure recovery and checkpoint-write refusal.
+- Browser proof is separate from VS Code host proof; no cross-host lifecycle parity is claimed.
 
 **Manual checks:**
 - Confirm the changed source view delegates text edits and saves to the existing host authority; confirm no Hash import, new history store or output-current claim was introduced.
