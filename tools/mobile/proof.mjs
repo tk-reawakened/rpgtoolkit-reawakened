@@ -578,10 +578,10 @@ async function main() {
         proof.nativeAudio.workletOutputWindows = windows.map(({ attempt, capture }) => ({
           attempt,
           ...summarizeWorkletQuantumOutput(
-            proof.wasmProvenance.workletOutputQuanta ?? [],
+            proof.wasmProvenance.workletOutputCaptureWindows?.[String(capture.windowGeneration)]?.audioQuanta ?? [],
             cue.nodeIdentity,
             capture,
-            proof.wasmProvenance.workletOutputQuantumOverwrites,
+            proof.wasmProvenance.workletOutputCaptureWindows?.[String(capture.windowGeneration)]?.overwriteCount,
           ),
         }));
         const verifiedWorkletWindows = proof.nativeAudio.workletOutputWindows.filter((entry) => entry.valid

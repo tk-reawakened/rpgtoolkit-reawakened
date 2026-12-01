@@ -521,6 +521,7 @@ export async function installMobileWasmProvenance(page, {
         let workletUses;
         let workletAudioQuanta = [];
         let workletAudioQuantumOverwrites;
+        let workletAudioCaptureWindows;
         try {
           const audio = await request("audio-events", (data) => data?.kind === "audio-events");
           if (audio.overflow) throw new Error("worklet audio observer overflowed before negative controls");
@@ -593,6 +594,7 @@ export async function installMobileWasmProvenance(page, {
           const finalAudio = await request("audio-events", (data) => data?.kind === "audio-events");
           workletAudioQuanta = finalAudio.audioQuanta ?? [];
           workletAudioQuantumOverwrites = finalAudio.audioQuantumOverwrites;
+          workletAudioCaptureWindows = finalAudio.audioCaptureWindows;
           if (finalAudio.overflow) throw new Error("worklet audio observer overflowed during negative controls");
           records = await Promise.all(finalAudio.events.map(async ({ bankBytes, midiBytes, ...entry }) => ({
             ...entry,
@@ -737,6 +739,7 @@ export async function installMobileWasmProvenance(page, {
         workletRuntimeUses,
         workletOutputQuanta: observed.workletAudioQuanta.filter((quantum) => quantum.nodeIdentity === selectedNodeIdentity),
         workletOutputQuantumOverwrites: observed.workletAudioQuantumOverwrites,
+        workletOutputCaptureWindows: observed.workletAudioCaptureWindows,
         audioEvents: { plays, controls },
         cuePlayback: cue,
       };
