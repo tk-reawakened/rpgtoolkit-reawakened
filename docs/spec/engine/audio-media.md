@@ -1186,9 +1186,13 @@ so waits and loops land on the same tick on every device. Technically:
    Layer III decoder delay of 529 source samples before its first output frame
    ([ISO/IEC 11172-3](https://www.iso.org/standard/22412.html)); when the file
    is MP3, the lower bound also subtracts those 529 samples converted to output
-   frames. This tolerance still permits the runner to pad a short decode to the
-   rounded tick length. Unknown-length assets (`lengthTicks: null`) have no
-   header-derived frame bound.
+   frames. A Xing/Info frame with neither a nonzero frame count nor a nonzero
+   byte count is excluded from the header duration but may be retained by the
+   host decoder ([FFmpeg MP3 demuxer](https://github.com/FFmpeg/FFmpeg/blob/n7.1/libavformat/mp3dec.c#L337-L350)).
+   For that MP3 case only, the upper bound also adds one MPEG frame's sample
+   count converted to output frames, rounded up. This tolerance does not change
+   the rounded tick length or the existing trim and fit. Unknown-length assets
+   (`lengthTicks: null`) have no header-derived frame bound.
 
 <a id="r-70-vorbis-duration-profile"></a>
 <!-- OWNER: 6.3/R-70 — owner-directed scope decision, 2026-11-30. -->
