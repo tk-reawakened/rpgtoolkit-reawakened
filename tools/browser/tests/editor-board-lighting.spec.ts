@@ -155,12 +155,19 @@ test("production browser workbench: paint shading, move and bake a light, undo, 
     expect(lit.value.shadeLayers).toHaveLength(1);
   }
 
-  await page.getByRole("button", { name: "Close Boards/glow.brd", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Board", exact: true })).toHaveCount(0);
   const boards = page.getByRole("treeitem", { name: /^Boards, folder/ });
   if (!await boards.isVisible()) await page.getByRole("button", { name: "Files", exact: true }).click();
   if (await boards.getAttribute("aria-expanded") !== "true") await boards.dblclick();
-  await page.getByRole("treeitem", { name: /^glow\.brd,/ }).dblclick();
+  const boardRow = page.getByRole("treeitem", { name: /^glow\.brd,/ });
+  await expect(boardRow).toHaveAccessibleName(/, open$/);
+  await page.getByRole("button", { name: "Close Boards/glow.brd", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Board", exact: true })).toHaveCount(0);
+  // Rebuild the Files rows from the workspace: a hidden tab is not proof the document was released.
+  await boards.dblclick();
+  await expect(boards).toHaveAttribute("aria-expanded", "false");
+  await boards.dblclick();
+  await expect(boardRow).toHaveAccessibleName(/^glow\.brd, [^,]+$/);
+  await boardRow.dblclick();
   await expect(centreX).toHaveValue("96");
   await expect(state(page)).toHaveText("All changes saved");
 });
