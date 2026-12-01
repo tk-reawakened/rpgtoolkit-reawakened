@@ -112,28 +112,59 @@ test("selects only worklet module loads from the acknowledged node's AudioContex
   deepEqual(selectShippedWorkletLoads(loads, 4), []);
 });
 
-test("correlates bounded worklet output quanta to the exact native capture window and node", () => {
-  const capture = { windowGeneration: 7, startedAtEpochMs: 1_000, durationMs: 1_000 };
-  const samples = [
-    { atEpochMs: 999, nodeIdentity: "ctx-a:node-1", peak: 0.5, frames: 128 },
-    { atEpochMs: 1_000, nodeIdentity: "ctx-b:node-1", peak: 0.25, frames: 128 },
-    { atEpochMs: 1_010, nodeIdentity: "ctx-a:node-1", peak: 0, frames: 128 },
-    { atEpochMs: 1_020, nodeIdentity: "ctx-a:node-1", peak: 0, frames: 128 },
-    { atEpochMs: 2_000, nodeIdentity: "ctx-a:node-1", peak: 0.75, frames: 128 },
-  ];
-  deepEqual(summarizeWorkletQuantumOutput(samples, "ctx-a:node-1", capture), {
-    windowGeneration: 7,
+test("correlates complete generated worklet frames to the exact native capture window and node", () => {
+  const capture = { windowGeneration: 7, startedAtEpochMs: 1_000, durationMs: 1_000, sampleRate: 48_000, frames: 48_000 };
+  const quanta = Array.from({ length: 375 }, (_, index) => ({
+    seq: index + 1,
+    atEpochMs: 1_001 + index * (128 / 48),
     nodeIdentity: "ctx-a:node-1",
-    startedAtEpochMs: 1_000,
-    endedAtEpochMs: 2_000,
-    quantumCount: 2,
-    frames: 256,
-    peak: 0,
-    nonzeroQuanta: 0,
-    firstQuantumAtEpochMs: 1_010,
-    lastQuantumAtEpochMs: 1_020,
-  });
-  equal(summarizeWorkletQuantumOutput([], "ctx-a:node-1", capture).peak, null);
+    captureGeneration: 7,
+    peak: index === 12 ? 0.25 : 0,
+    frames: 128,
+    channels: 2,
+  }));
+  const summary = summarizeWorkletQuantumOutput(quanta, "ctx-a:node-1", capture);
+  equal(summary.valid, true);
+  equal(summary.windowGeneration, 7);
+  equal(summary.quantumCount, 375);
+  equal(summary.frames, 48_000);
+  equal(summary.expectedFrames, 48_000);
+  equal(summary.frameCoverage, 1);
+  equal(summary.peak, 0.25);
+  equal(summary.nonzeroQuanta, 1);
+  equal(summarizeWorkletQuantumOutput([], "ctx-a:node-1", capture).valid, false);
+  equal(summarizeWorkletQuantumOutput(quanta, "ctx-a:node-1", capture, 1).reason, "worklet quantum ring overflowed");
+  equal(summarizeWorkletQuantumOutput(quanta.map((quantum) => ({ ...quantum, captureGeneration: 8 })),
+    "ctx-a:node-1", capture).valid, false);
+  equal(summarizeWorkletQuantumOutput(quanta.map((quantum) => ({ ...quantum, nodeIdentity: "ctx-b:node-1" })),
+    "ctx-a:node-1", capture).reason, "capture generation appeared on a different worklet/context");
+  equal(summarizeWorkletQuantumOutput(quanta.slice(0, 100), "ctx-a:node-1", capture).reason,
+    "selected-worklet frame coverage does not match native capture duration");
+});
+test("accepts only worklet output bound to the selected native generation and cue processor", () => {
+  const capture = { windowGeneration: 4, nonzeroSamples: 200, frames: 48_128 };
+  const entry = { attempt: 1, windowGeneration: 4, capture };
+  const worklet = {
+    attempt: 1,
+    windowGeneration: 4,
+    valid: true,
+    nodeIdentity: "ctx:node",
+    peak: 0.01,
+    nonzeroQuanta: 2,
+    frames: 48_128,
+    expectedFrames: 48_000,
+  };
+  const nativeAudio = {
+    capture,
+    positiveWindows: [entry],
+    selectedPositiveWindow: entry,
+    cuePlayAcknowledgement: { nodeIdentity: "ctx:node" },
+    workletOutputWindows: [worklet],
+  };
+  equal(hasAlignedRenderedCapture(nativeAudio), true);
+  equal(hasAlignedRenderedCapture({ ...nativeAudio, workletOutputWindows: [] }), false);
+  equal(hasAlignedRenderedCapture({ ...nativeAudio, workletOutputWindows: [{ ...worklet, nodeIdentity: "other:node" }] }), false);
+  equal(hasAlignedRenderedCapture({ ...nativeAudio, workletOutputWindows: [{ ...worklet, windowGeneration: 5 }] }), false);
 });
 
 const window = (overrides = {}) => ({
@@ -243,6 +274,7 @@ test("worklet observer reports each node's shared identity on that node's port",
   const second = new Processor();
   first.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-a:node-1" } });
   second.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-b:node-1" } });
+  first.port.onmessage({ data: { kind: "tkr.proof.capture-window", generation: 7, active: true } });
   first.process([], [[Float32Array.of(0.25, -0.5)]], {});
   second.process([], [[Float32Array.of(0, 0)]], {});
   first.port.postMessage({ kind: "ready", voice: 1 });
@@ -253,12 +285,16 @@ test("worklet observer reports each node's shared identity on that node's port",
   const events = probe.port.sent.find((message) => message.kind === "audio-events").events;
   const audioMessage = probe.port.sent.find((message) => message.kind === "audio-events");
   equal(audioMessage.audioQuanta.length, 2);
-  deepEqual(JSON.parse(JSON.stringify(audioMessage.audioQuanta.map(({ nodeIdentity, peak, frames, channels }) => ({ nodeIdentity, peak, frames, channels })))), [
-    { nodeIdentity: "context-a:node-1", peak: 0.5, frames: 2, channels: 1 },
-    { nodeIdentity: "context-b:node-1", peak: 0, frames: 2, channels: 1 },
+  deepEqual(JSON.parse(JSON.stringify(audioMessage.audioQuanta.map(({ nodeIdentity, peak, frames, channels, captureGeneration }) => ({
+    nodeIdentity, peak, frames, channels, captureGeneration,
+  })))), [
+    { nodeIdentity: "context-a:node-1", peak: 0.5, frames: 2, channels: 1, captureGeneration: 7 },
+    { nodeIdentity: "context-b:node-1", peak: 0, frames: 2, channels: 1, captureGeneration: null },
   ]);
   equal(first.port.sent[0].kind, "tkr.proof.node-identity-ack");
   equal(first.port.sent[0].nodeIdentity, "context-a:node-1");
+  equal(first.port.sent[1].kind, "tkr.proof.capture-window-ack");
+  equal(first.port.sent[1].generation, 7);
   equal(second.port.sent[0].kind, "tkr.proof.node-identity-ack");
   equal(second.port.sent[0].nodeIdentity, "context-b:node-1");
   const readyEvents = events.filter((event) => event.kind === "ready");
@@ -499,6 +535,22 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, 
   let markCount = 0;
   let pendingMark = null;
   let currentScenario = null;
+  const proofPortListeners = new Set();
+  const proofPort = {
+    addEventListener(_type, listener) { proofPortListeners.add(listener); },
+    removeEventListener(_type, listener) { proofPortListeners.delete(listener); },
+    start() {},
+    postMessage(message) {
+      for (const listener of [...proofPortListeners]) listener({ data: {
+        kind: "tkr.proof.capture-window-ack",
+        generation: message.generation,
+        active: message.active,
+        nodeIdentity: "context-1:node-1",
+      } });
+    },
+  };
+  const proofNode = { port: proofPort };
+  const proofContext = { contextId: 1, processorId: 1, nodeIdentity: "context-1:node-1", node: proofNode };
   const window = {
     __mobile: { tick: 1, board: "title", error: null },
     __tkrMobilePendingCuePlay: true,
@@ -516,6 +568,7 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, 
       processorId: 1,
       nodeIdentity: "context-1:node-1",
     },
+    __tkrMobileAudioNodes: new Map([["context-1:node-1", proofContext]]),
     __tkrMobileRenderedPcmSampler: undefined,
   };
   const analyserHistoryMs = 2_048 / 48_000 * 1_000;
@@ -708,8 +761,7 @@ test("rendered page PCM excludes analyser history before the native capture wind
   equal(rendered.cueProcessorTapped, true);
   equal(rendered.audioClockProgressMs >= rendered.bufferDurationMs, true);
   equal(result.selectedPositiveWindow.windowGeneration, result.capture.windowGeneration);
-  equal(result.renderedCueWindowGeneration, result.capture.windowGeneration);
-  equal(hasAlignedRenderedCapture(result), true);
+  equal(hasAlignedRenderedCapture(result), false, "analyser-only evidence cannot pass without generated worklet output");
   equal(result.mutedControlCapture.nonzeroSamples, 0);
   equal(result.outputGateCount, 1);
 });
@@ -773,7 +825,7 @@ test("the acknowledged cue processor remains pinned across a same-voice second-p
   equal(result.cuePlayAcknowledgement.processorId, 1);
   equal(result.positiveWindows[0].rendered.cueProcessorId, 1);
   equal(result.positiveWindows[0].rendered.peak, 0.5);
-  equal(hasAlignedRenderedCapture(result), true);
+  equal(hasAlignedRenderedCapture(result), false);
 });
 
 test("analyser history stays ineligible through a clock stall until full audio-time recovery", async () => {
@@ -788,7 +840,7 @@ test("analyser history stays ineligible through a clock stall until full audio-t
   equal(rendered.peak, 0.5);
   equal(rendered.samples.filter((sample) => sample.currentTime - rendered.audioClockBaseline >= bufferSeconds)
     .every((sample) => sample.peak === 0.5), true);
-  equal(hasAlignedRenderedCapture(result), true);
+  equal(hasAlignedRenderedCapture(result), false);
 });
 
 test("a native-only positive attempt does not prevent retrying for a paired result", async () => {
@@ -803,7 +855,7 @@ test("a native-only positive attempt does not prevent retrying for a paired resu
   equal(result.positiveWindows[0].rendered.peak, 0);
   equal(result.selectedPositiveWindow.attempt, 2);
   equal(result.renderedCuePeak, 0.5);
-  equal(hasAlignedRenderedCapture(result), true);
+  equal(hasAlignedRenderedCapture(result), false);
 });
 
 test("native and rendered PCM from different attempts cannot combine into a pass", async () => {
