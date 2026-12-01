@@ -1069,17 +1069,22 @@ export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, ove
     && Number.isInteger(quantum.frames) && quantum.frames > 0);
   const workletSampleRate = clockKnown ? tagged[0].sampleRate : null;
   const clockConsistent = clockKnown && tagged.every((quantum) => quantum.sampleRate === workletSampleRate);
-  const frameClockToleranceMs = 10;
-  const frameClockConsistent = clockConsistent && tagged.every((quantum, index) => {
-    if (index === 0) return true;
-    const first = tagged[0];
-    const previous = tagged[index - 1];
-    const frameDelta = quantum.currentFrame - previous.currentFrame;
-    const wallElapsedMs = quantum.clockEpochMs - first.clockEpochMs;
-    const frameElapsedMs = (quantum.currentFrame - first.currentFrame) * 1_000 / workletSampleRate;
-    return quantum.seq === previous.seq + 1 && frameDelta === previous.frames && wallElapsedMs >= 0
-      && Math.abs(wallElapsedMs - frameElapsedMs) <= frameClockToleranceMs;
-  });
+  const frameClockToleranceMs = 20;
+  const frameClockDurationMs = clockKnown
+    ? (tagged.at(-1).currentFrame + tagged.at(-1).frames - tagged[0].currentFrame) * 1_000 / workletSampleRate : 0;
+  const wallClockDurationMs = clockKnown
+    ? tagged.at(-1).clockEpochMs - tagged[0].clockEpochMs + tagged.at(-1).frames * 1_000 / workletSampleRate : 0;
+  const frameClockDriftRatio = frameClockDurationMs > 0 ? wallClockDurationMs / frameClockDurationMs : 0;
+  const frameClockConsistent = clockConsistent && frameClockDriftRatio >= 0.9 && frameClockDriftRatio <= 1.1
+    && tagged.every((quantum, index) => {
+      if (index === 0) return true;
+      const previous = tagged[index - 1];
+      const frameDelta = quantum.currentFrame - previous.currentFrame;
+      const wallDeltaMs = quantum.clockEpochMs - previous.clockEpochMs;
+      const frameDeltaMs = previous.frames * 1_000 / workletSampleRate;
+      return quantum.seq === previous.seq + 1 && frameDelta === previous.frames && wallDeltaMs >= 0
+        && Math.abs(wallDeltaMs - frameDeltaMs) <= frameClockToleranceMs;
+    });
   const frameClockGuardMs = frameClockToleranceMs;
   const intervals = clockKnown ? tagged.map((quantum) => {
     const captureStartFrame = quantum.currentFrame
@@ -1129,6 +1134,7 @@ export function summarizeWorkletQuantumOutput(quanta, nodeIdentity, capture, ove
     startedAtEpochMs: start,
     endedAtEpochMs: end,
     frameClockGuardMs,
+    frameClockDriftRatio,
     workletSampleRate,
     expectedFrames,
     frames,

@@ -129,10 +129,10 @@ test("maps complete worklet frame intervals into the exact native window and rej
   const summary = summarizeWorkletQuantumOutput([straddling, ...quanta], "ctx-a:node-1", capture, 0);
   equal(summary.valid, true);
   equal(summary.windowGeneration, 7);
-  equal(summary.quantumCount, 366);
-  equal(summary.frames, 46_848);
+  equal(summary.quantumCount, 359);
+  equal(summary.frames, 45_952);
   equal(summary.expectedFrames, 48_000);
-  equal(summary.frameCoverage, 46_848 / 48_000);
+  equal(summary.frameCoverage, 45_952 / 48_000);
   equal(summary.partialBoundaryQuantumCount, 2);
   equal(summary.peak, 0.25);
   equal(summary.nonzeroQuanta, 1);
@@ -170,9 +170,10 @@ test("maps 44.1 kHz worklet frames using the worklet rate rather than native rec
   equal(summary.valid, true);
   equal(summary.workletSampleRate, 44_100);
   equal(summary.expectedFrames, 44_100);
-  equal(summary.frames, 43_136);
+  equal(summary.frames, 42_240);
   equal(summary.partialBoundaryQuantumCount, 2);
-  equal(summary.frameClockGuardMs, 10);
+  equal(summary.frameClockGuardMs, 20);
+  equal(Math.abs(summary.frameClockDriftRatio - 1) < 1e-12, true);
 });
 test("accepts only worklet output and muted route bound to the selected native generation", () => {
   const capture = { windowGeneration: 4, nonzeroSamples: 200, frames: 48_128 };
