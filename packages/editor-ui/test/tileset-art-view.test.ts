@@ -376,6 +376,8 @@ test("transform completion does not steal focus after the user moves away", asyn
     if (originalBodyTabIndex === null) document.body.removeAttribute("tabindex");
     else document.body.setAttribute("tabindex", originalBodyTabIndex);
     other.remove();
+    await act(() => handle?.dispose());
+    el.remove();
     restoreCanvas();
   }
 });
