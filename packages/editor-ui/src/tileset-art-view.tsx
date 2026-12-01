@@ -34,7 +34,6 @@ interface Gesture {
   readonly tool: TilesetArtTool;
   readonly rgba: readonly [number, number, number, number];
   readonly changes: Set<number>;
-  readonly finish: () => void;
   moved: boolean;
   readonly startX: number;
   readonly startY: number;
@@ -224,7 +223,6 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       const target = canvas.current;
       if (target?.hasPointerCapture(current.pointerId)) target.releasePointerCapture(current.pointerId);
       setPreviewVersion((version) => version + 1);
-      current.finish();
     }
     if (clearAnchor) setShapeAnchor(null);
   };
@@ -880,7 +878,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
             }
             const shaped = isShapeTool(tool);
             const start = shaped && shapeAnchor !== null ? shapeAnchor : [point.x, point.y] as const;
-            const current: Gesture = { pointerId: event.pointerId, tile: selectedTile, baseTiles: tiles, tool, rgba: paintRgba(tool, color, transparentBrush), changes: new Set(), finish: submitted.current.begin(), startX: start[0], startY: start[1], lastX: point.x, lastY: point.y, lastClientX: event.clientX, lastClientY: event.clientY, moved: false };
+            const current: Gesture = { pointerId: event.pointerId, tile: selectedTile, baseTiles: tiles, tool, rgba: paintRgba(tool, color, transparentBrush), changes: new Set(), startX: start[0], startY: start[1], lastX: point.x, lastY: point.y, lastClientX: event.clientX, lastClientY: event.clientY, moved: false };
             gesture.current = current;
             event.currentTarget.setPointerCapture(event.pointerId);
             stage(current, point.x, point.y);
@@ -925,11 +923,10 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
             if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
             if (shaped && !shapeMoved && shapeAnchor === null) {
               setShapeAnchor([current.startX, current.startY]);
-              current.finish();
               return;
             }
             if (shaped) setShapeAnchor(null);
-            submit(changes, active, current.finish);
+            submit(changes, active, submitted.current.begin());
           }}
           onPointerCancel={() => cancelGesture(false)}
           onLostPointerCapture={() => { if (gesture.current !== null) cancelGesture(false); }}

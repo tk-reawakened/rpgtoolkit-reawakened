@@ -488,21 +488,21 @@ test("queued transform refuses a clean reload after an unchanged transform", asy
     restoreCanvas();
   }
 });
-test("save waits for an active stroke to finish before writing the tileset", async () => {
+test("save preserves accepted pixels while an active stroke preview stays private", async () => {
   const initial = exampleTileset();
   const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
   const opened = createTilesetArtDocument(host.fs, identity, initial);
   ok(opened.ok);
   const doc = opened.document;
   ok(paint(doc, 255).ok);
+  const acceptedBytes = doc.serialize();
   const pendingEdits = createPendingEdits();
-  let saveFinished!: () => void;
-  const finished = new Promise<void>((resolve) => { saveFinished = resolve; });
+  let resolveSave!: () => void;
   let saves = 0;
   const decorated = realViewDocument(doc, async () => {
     saves += 1;
     const result = await doc.save();
-    saveFinished();
+    resolveSave();
     return result;
   });
   const el = document.createElement("div");
@@ -523,16 +523,39 @@ test("save waits for an active stroke to finish before writing the tileset", asy
     await act(() => {
       canvas.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, button: 0, clientX: 0, clientY: 0, bubbles: true }));
     });
-    await act(() => save.click());
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    equal(saves, 0, "save waits while the pointer stroke is still active");
+    const firstSaveFinished = new Promise<void>((resolve) => { resolveSave = resolve; });
+    await act(async () => {
+      save.click();
+      await firstSaveFinished;
+    });
+    equal(saves, 1, "save completes without waiting for the active pointer");
+    equal(doc.getSnapshot().dirty, false);
+    deepEqual(doc.serialize(), acceptedBytes, "the private stroke is not applied to the document by save");
+    const savedWhileHeld = await host.fs.readProject(identity.projectId, PATH);
+    ok(savedWhileHeld.ok);
+    deepEqual(savedWhileHeld.value, acceptedBytes, "save writes only previously accepted pixels");
+
     await act(async () => {
       canvas.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, button: 0, clientX: 0, clientY: 0, bubbles: true }));
-      await finished;
+      ok((await pendingEdits.settle("explicit")).ok);
     });
-    equal(saves, 1);
+    equal(doc.getSnapshot().dirty, true, "pointerup commits the stroke separately");
+    deepEqual(doc.getSnapshot().tiles[0]?.pixels.slice(0, 4), [0, 0, 0, 255]);
+    const savedBeforeSecondSave = await host.fs.readProject(identity.projectId, PATH);
+    ok(savedBeforeSecondSave.ok);
+    deepEqual(savedBeforeSecondSave.value, acceptedBytes, "the separately committed stroke remains unsaved");
+
+    const committedBytes = doc.serialize();
+    const secondSaveFinished = new Promise<void>((resolve) => { resolveSave = resolve; });
+    await act(async () => {
+      save.click();
+      await secondSaveFinished;
+    });
+    equal(saves, 2);
     equal(doc.getSnapshot().dirty, false);
-    deepEqual(doc.getSnapshot().tiles[0]?.pixels.slice(0, 4), [0, 0, 0, 255], "the completed stroke is included in the save");
+    const savedAfterPointerUp = await host.fs.readProject(identity.projectId, PATH);
+    ok(savedAfterPointerUp.ok);
+    deepEqual(savedAfterPointerUp.value, committedBytes, "a later save persists the pointerup-committed stroke");
   } finally {
     await act(() => handle?.dispose());
     el.remove();
