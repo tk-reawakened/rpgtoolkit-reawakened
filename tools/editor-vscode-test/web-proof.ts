@@ -2449,18 +2449,31 @@ export async function showVscodeBoardInspector(page: Page, expect: Expect): Prom
   return frame.locator(".tkr-board-inspector:visible");
 }
 
+function nativeBoardSelector(path: string): string {
+  return `.tkr-board[data-board-path=${JSON.stringify(path)}]:visible`;
+}
+
+async function nativeFrameOnScreen(frame: Frame): Promise<boolean> {
+  for (let owner = frame; owner.parentFrame() !== null; owner = owner.parentFrame()!) {
+    const element = await owner.frameElement();
+    try {
+      if (!await element.isVisible()) return false;
+    } finally {
+      await element.dispose();
+    }
+  }
+  return true;
+}
+
 /** Inner iframe focus can stay on Quick Open or the tab strip; prove the actual visible board and exact path instead. */
 async function nativeBoardForPath(page: Page, path: string): Promise<Locator> {
-  const selector = `.tkr-board[data-board-path=${JSON.stringify(path)}]:visible`;
+  const selector = nativeBoardSelector(path);
   const outcome = await pollPageFrames<Frame, { readonly focused: boolean }>({
     label: `Visible native board for ${path}`,
     frames: () => page.frames(),
     describe: (frame) => `${frame.name()} (${frame.url()})`,
     probe: async (frame) => {
-      if (await frame.locator(selector).count() !== 1) return null;
-      for (let owner = frame; owner.parentFrame() !== null; owner = owner.parentFrame()!) {
-        if (!await (await owner.frameElement()).isVisible()) return null;
-      }
+      if (await frame.locator(selector).count() !== 1 || !await nativeFrameOnScreen(frame)) return null;
       return { focused: await frame.evaluate(() => document.hasFocus()) };
     },
     accept: (reports) => reports.length === 1 || reports.filter(({ value }) => value.focused).length === 1,
@@ -2470,15 +2483,22 @@ async function nativeBoardForPath(page: Page, path: string): Promise<Locator> {
   return report.frame.locator(selector);
 }
 
-async function visibleNativeBoards(page: Page, expectedCount: number): Promise<Frame[]> {
-  const outcome = await pollPageFrames<Frame, true>({
-    label: `${expectedCount} visible native board editors`,
+/** Earlier proof lanes may leave other board webviews alive; require this file in two visible groups. */
+async function nativeBoardSplit(page: Page, path: string): Promise<readonly [Locator, Locator]> {
+  const selector = nativeBoardSelector(path);
+  const outcome = await pollPageFrames<Frame, number>({
+    label: `Two visible native editor groups for ${path}`,
     frames: () => page.frames(),
     describe: (frame) => `${frame.name()} (${frame.url()})`,
-    probe: async (frame) => await frame.locator(".tkr-board:visible").count() > 0 ? true : null,
-    accept: (reports) => reports.length === expectedCount,
+    probe: async (frame) => {
+      const board = frame.locator(selector);
+      if (await board.count() !== 1 || !await nativeFrameOnScreen(frame)) return null;
+      return (await board.boundingBox())?.x ?? null;
+    },
+    accept: (reports) => reports.length === 2 && reports[0]!.value !== reports[1]!.value,
   });
-  return outcome.reports.map(({ frame }) => frame);
+  const [left, right] = [...outcome.reports].sort((a, b) => a.value - b.value);
+  return [left!.frame.locator(selector), right!.frame.locator(selector)];
 }
 
 /**
@@ -3174,17 +3194,15 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
   }, expect);
   await open(PROPERTIES_BOARD);
   await runCommand(page, expect, "View: Split Editor Right");
-  const splitFrames = await visibleNativeBoards(page, 2);
-  const leftBoard = splitFrames[0]!.locator(".tkr-board");
-  const rightBoard = splitFrames[1]!.locator(".tkr-board");
+  const [leftBoard, rightBoard] = await nativeBoardSplit(page, PROPERTIES_BOARD);
   // Select by grid coordinates, not by tile contents: this fixture's board state can evolve independently of this proof.
   const cellAt = (board: Locator, column: number, row: number): Locator =>
     board.locator(`[role="grid"] [role="row"][aria-rowindex="${row}"] [role="gridcell"][aria-colindex="${column}"] > button`);
   const leftSelection = cellAt(leftBoard, 2, 3);
   const rightSelection = cellAt(rightBoard, 6, 3);
   const sharedBytes = await readBacking(PROPERTIES_BOARD);
-  await expect(leftSelection).toHaveCount(1);
-  await expect(rightSelection).toHaveCount(1);
+  await expect(leftSelection).toBeEnabled();
+  await expect(rightSelection).toBeEnabled();
   await leftSelection.click();
   await rightSelection.click();
   await expect(leftSelection).toHaveAttribute("tabindex", "0");

@@ -93,7 +93,12 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
     const surface = canvas(); await surface.scrollIntoViewIfNeeded();
     const viewport = await canvasViewport();
     const bounds = await surface.boundingBox(); if (bounds === null) throw new Error("The board canvas is not visible");
-    return (x: number, y: number) => { const point = boardToScreen(viewport, x, y); return { x: bounds.x + point.x, y: bounds.y + point.y }; };
+    const scaleX = bounds.width / viewport.width;
+    const scaleY = bounds.height / viewport.height;
+    return (x: number, y: number) => {
+      const point = boardToScreen(viewport, x, y);
+      return { x: bounds.x + point.x * scaleX, y: bounds.y + point.y * scaleY };
+    };
   };
   const dragAndUndo = async (kind: "vectors" | "programs" | "sprites" | "images", x: number, y: number, storedDelta: { readonly x: number; readonly y: number }) => {
     const original = await decode();
