@@ -221,3 +221,16 @@ after = [4]
 hitl = false
 risk = "low"
 references = ["docs/spec/formats/item.md#layout", "docs/spec/formats/README.md#bytes-after-the-last-documented-field"]
+
+[[entry]]
+id = 20
+tracker_id = "#3761"
+type = "story"
+title = "Prove tile bitmap and native board edits in both fresh-project creator journeys"
+description = "Extend the existing 12.14 journeys with the retained authoring steps missing from the original exact-package proof."
+verify = "Both real hosts edit and reopen a tile bitmap, use it as a whole stamp, author a native scene change with explicit build ownership, and verify its result in the exact reviewed package; the browser also checks reopened animation and board data."
+covers = ["CAP-15"]
+after = [8, 16, 17]
+hitl = false
+risk = "medium"
+references = ["docs/editor-features.md", "docs/spec/formats/native-scene.md#import-from-a-board-to-a-scene"]
