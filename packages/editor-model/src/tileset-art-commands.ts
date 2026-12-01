@@ -4,6 +4,8 @@ import type { TilesetArtScrollDirection, TilesetArtTool, TilesetArtTransform } f
 export interface TilesetArtCommandContext {
   readonly selected: TilesetArtTool;
   readonly enabled: boolean;
+  readonly transformEnabled: boolean;
+  readonly scrollEnabled: boolean;
   readonly select: (tool: TilesetArtTool) => void;
   readonly clear: () => void;
   readonly transform: (operation: TilesetArtTransform) => void;
@@ -16,7 +18,11 @@ function enabledTool(context: TilesetArtCommandContext, tool: TilesetArtTool, la
 }
 
 function enabledTransform(context: TilesetArtCommandContext): true | string {
-  return context.enabled || "The tileset cannot be edited now";
+  return context.transformEnabled || "The tileset cannot be edited now";
+}
+function enabledScroll(context: TilesetArtCommandContext): true | string {
+  if (!context.transformEnabled) return "The tileset cannot be edited now";
+  return context.scrollEnabled || "Enter a whole wrap-scroll amount between 1 and the tile width";
 }
 
 export const TILESET_ART_COMMANDS = defineCommands<TilesetArtCommandContext>([
@@ -43,10 +49,10 @@ export const TILESET_ART_COMMANDS = defineCommands<TilesetArtCommandContext>([
   { id: "tilesetArt.skewLeftWrap", label: "Skew Left (Wrap)", description: "Skew rows left by their row number, wrapping pixels at the edge.", category: "Edit", enabled: enabledTransform, run: (context) => context.transform("skew-left-wrap") },
   { id: "tilesetArt.skewRightBroken", label: "Skew Right (Broken)", description: "Skew rows right by their row number; pixels shifted beyond the edge become transparent.", category: "Edit", enabled: enabledTransform, run: (context) => context.transform("skew-right-broken") },
   { id: "tilesetArt.skewLeftBroken", label: "Skew Left (Broken)", description: "Skew rows left by their row number; pixels shifted beyond the edge become transparent.", category: "Edit", enabled: enabledTransform, run: (context) => context.transform("skew-left-broken") },
-  { id: "tilesetArt.scrollNorth", label: "Wrap-scroll North", description: "Move this tile's pixels north by the selected amount, wrapping at the edge.", category: "Edit", enabled: enabledTransform, run: (context) => context.scroll("north") },
-  { id: "tilesetArt.scrollSouth", label: "Wrap-scroll South", description: "Move this tile's pixels south by the selected amount, wrapping at the edge.", category: "Edit", enabled: enabledTransform, run: (context) => context.scroll("south") },
-  { id: "tilesetArt.scrollEast", label: "Wrap-scroll East", description: "Move this tile's pixels east by the selected amount, wrapping at the edge.", category: "Edit", enabled: enabledTransform, run: (context) => context.scroll("east") },
-  { id: "tilesetArt.scrollWest", label: "Wrap-scroll West", description: "Move this tile's pixels west by the selected amount, wrapping at the edge.", category: "Edit", enabled: enabledTransform, run: (context) => context.scroll("west") },
+  { id: "tilesetArt.scrollNorth", label: "Wrap-scroll North", description: "Move this tile's pixels north by the selected amount, wrapping at the edge.", category: "Edit", enabled: enabledScroll, run: (context) => context.scroll("north") },
+  { id: "tilesetArt.scrollSouth", label: "Wrap-scroll South", description: "Move this tile's pixels south by the selected amount, wrapping at the edge.", category: "Edit", enabled: enabledScroll, run: (context) => context.scroll("south") },
+  { id: "tilesetArt.scrollEast", label: "Wrap-scroll East", description: "Move this tile's pixels east by the selected amount, wrapping at the edge.", category: "Edit", enabled: enabledScroll, run: (context) => context.scroll("east") },
+  { id: "tilesetArt.scrollWest", label: "Wrap-scroll West", description: "Move this tile's pixels west by the selected amount, wrapping at the edge.", category: "Edit", enabled: enabledScroll, run: (context) => context.scroll("west") },
   { id: "tilesetArt.clear", label: "Clear Tile", description: "Make every pixel on this tile transparent as one undoable edit.", category: "Edit", keys: "Ctrl+Shift+Backspace", enabled: (context) => context.enabled || "The tileset cannot be edited now", run: (context) => context.clear() },
 ]);
 

@@ -134,6 +134,7 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
   const [shapeAnchor, setShapeAnchor] = useState<readonly [number, number] | null>(null);
   const [previewVersion, setPreviewVersion] = useState(0);
   const [scrollAmount, setScrollAmount] = useState(1);
+  const [scrollAmountInput, setScrollAmountInput] = useState("1");
   const [showGrid, setShowGrid] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [savePending, setSavePending] = useState(false);
@@ -165,7 +166,11 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
   const selectedTile = hasTiles ? Math.min(tile, tiles.length - 1) : -1;
   const active = selectedTile < 0 ? undefined : tiles[selectedTile];
   const readOnly = snapshot.readOnly !== null;
-  const canPaint = hasTiles && !readOnly && snapshot.conflict === null && canvasIssue === null && !applyPending;
+  const canTransform = hasTiles && !readOnly && snapshot.conflict === null && canvasIssue === null;
+  const canPaint = canTransform && !applyPending;
+  const scrollAmountValue = Number(scrollAmountInput);
+  const scrollAmountValid = active !== undefined && scrollAmountInput !== ""
+    && Number.isInteger(scrollAmountValue) && scrollAmountValue > 0 && scrollAmountValue <= active.width;
 
   const cancelGesture = (clearAnchor = true): void => {
     const current = gesture.current;
@@ -193,6 +198,12 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
     });
     setRefusal(null);
     setScrollAmount((current) => Math.max(1, Math.min(current, active?.width ?? 1)));
+    setScrollAmountInput((current) => {
+      const amount = Number(current);
+      return current === "" || !Number.isFinite(amount)
+        ? current
+        : String(Math.max(1, Math.min(active?.width ?? 1, Math.round(amount))));
+    });
   }, [doc, tiles, selectedTile, snapshot.conflict, snapshot.readOnly]);
 
   useEffect(() => {
@@ -492,22 +503,23 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
     applyCommand({ type: "transform-tileset-pixels", tile: selectedTile, operation: { type: "transform", transform: operation } });
   };
   const scroll = (direction: TilesetArtScrollDirection): void => {
+    if (!scrollAmountValid) return;
     cancelGesture();
     setShapeAnchor(null);
     const currentTile = doc.getSnapshot().tiles[selectedTile];
     if (currentTile === undefined) return;
-    const amount = Math.max(1, Math.min(currentTile.width, Math.round(scrollAmount)));
-    applyCommand({ type: "transform-tileset-pixels", tile: selectedTile, operation: { type: "scroll", direction, amount } });
+    applyCommand({ type: "transform-tileset-pixels", tile: selectedTile, operation: { type: "scroll", direction, amount: scrollAmountValue } });
   };
   const commands = useEditorCommands(TILESET_ART_COMMANDS, {
     selected: tool,
     enabled: canPaint,
+    transformEnabled: canTransform,
+    scrollEnabled: scrollAmountValid,
     select: chooseTool,
     clear,
     transform,
     scroll,
   });
-
   return (
     <CommandScope as="section" commands={commands} class="tkr-tileset-art" aria-label="Tileset artwork" onKeyDown={(event) => {
       if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey && shapeAnchor !== null) {
@@ -619,9 +631,15 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
           <CommandButton command="tilesetArt.skewRightBroken" />
           <CommandButton command="tilesetArt.skewLeftBroken" />
           <label for={`${ids}-scroll-amount`}>Wrap-scroll pixels</label>
-          <input id={`${ids}-scroll-amount`} aria-label="Wrap-scroll pixels" type="number" min="1" max={String(active?.width ?? 1)} step="1" value={String(Math.max(1, Math.min(active?.width ?? 1, scrollAmount)))} disabled={!canPaint} onInput={(event) => {
+          <input id={`${ids}-scroll-amount`} aria-label="Wrap-scroll pixels" type="number" min="1" max={String(active?.width ?? 1)} step="1" value={scrollAmountInput} disabled={!canPaint} onInput={(event) => {
+            const raw = event.currentTarget.value;
+            setScrollAmountInput(raw);
             const value = event.currentTarget.valueAsNumber;
-            if (Number.isFinite(value)) setScrollAmount(Math.max(1, Math.min(active?.width ?? 1, Math.round(value))));
+            if (Number.isFinite(value)) {
+              const next = Math.max(1, Math.min(active?.width ?? 1, Math.round(value)));
+              setScrollAmount(next);
+              setScrollAmountInput(String(next));
+            }
           }} />
           <CommandButton command="tilesetArt.scrollNorth" />
           <CommandButton command="tilesetArt.scrollSouth" />

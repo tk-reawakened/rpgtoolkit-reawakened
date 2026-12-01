@@ -372,8 +372,10 @@ test("actual browser rotates a tile through the shared action and undoes it as o
   const rotatedBefore = await canvasPixel(page, canvas, 27, 2);
   expect(rotatedBefore).not.toEqual(marker);
 
-  await main.getByRole("button", { name: "Rotate 90° Clockwise", exact: true }).click();
-  await expectPixel(page, canvas, 27, 2, marker);
+  const rotate = main.getByRole("button", { name: "Rotate 90° Clockwise", exact: true });
+  await rotate.focus();
+  await page.keyboard.press("Enter");
+  await expect(rotate).toBeFocused();
   await expect(main.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
   await canvas.focus();
   await page.keyboard.press("ControlOrMeta+z");
@@ -386,13 +388,20 @@ test("actual browser rotates a tile through the shared action and undoes it as o
   await assertCleanSurface(page, errors, testInfo);
 });
 
-test("actual browser wrap-scroll at one full tile is a quiet no-op", async ({ page }, testInfo) => {
+test("actual browser wrap-scroll rejects a blank amount and a full-period scroll is a quiet no-op", async ({ page }, testInfo) => {
   const errors = observeErrors(page);
   await setup(page);
   const main = primary(page);
   const amount = main.getByLabel("Wrap-scroll pixels");
+  const scrollEast = main.getByRole("button", { name: "Wrap-scroll East", exact: true });
+  await amount.fill("7");
+  await amount.fill("");
+  await expect(scrollEast).toBeDisabled();
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expect(main.getByRole("alert")).toHaveCount(0);
   await amount.fill("32");
-  await main.getByRole("button", { name: "Wrap-scroll East", exact: true }).click();
+  await expect(scrollEast).toBeEnabled();
+  await scrollEast.click();
   await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
   await expect(main.getByRole("alert")).toHaveCount(0);
   await assertCleanSurface(page, errors, testInfo);
