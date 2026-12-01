@@ -1172,6 +1172,19 @@ so waits and loops land on the same tick on every device. Technically:
      and [FFmpeg's MP3 demuxer](https://ffmpeg.org/doxygen/5.1/mp3dec_8c_source.html#l299).
    A tick length outside the exact integer range of `AudioInfo` is a
    `FormatError`.
+3. **Host-decoded sample count.** Before allocating interleaved PCM, a runner
+   MUST reject a decoded buffer whose frame count is implausible for the header
+   duration and codec trim metadata, reporting `format.unsupported`. For a
+   non-null `lengthTicks`, let `S` be the header sample rate, or
+   `outputRateHz` if the source rate is absent. Let `P = max(1,
+   floor((lengthTicks * outputRateHz + 30) / 60))`, `R = ceil(outputRateHz /
+   60)`, and `T = ceil((leadingDelayFrames + trailingPaddingFrames) *
+   outputRateHz / S)`. The decoded frame count MUST be in `[max(0, P - R), P +
+   R + T]`, inclusive. `R` allows one tick for conversion between rounded tick
+   duration and sample frames; `T` allows the host decoder to retain either or
+   both codec trim regions. This tolerance still permits the runner to pad a
+   short decode to the rounded tick length. Unknown-length assets
+   (`lengthTicks: null`) have no header-derived frame bound.
 
 <a id="r-70-vorbis-duration-profile"></a>
 <!-- OWNER: 6.3/R-70 — owner-directed scope decision, 2026-11-30. -->
