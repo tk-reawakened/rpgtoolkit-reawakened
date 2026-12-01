@@ -155,6 +155,7 @@ export async function installMobileWasmProvenance(page, {
         const contextId = ++window.__tkrMobileAudioContextSequence;
         this.__tkrMobileProofContextId = contextId;
         window.__tkrMobileAudioContext = this;
+        window.__tkrMobileAudioContexts.set(contextId, this);
         this.addEventListener("statechange", () => {
           if (window.__tkrMobileAudioContextEvents.length < 64) {
             window.__tkrMobileAudioContextEvents.push({ contextId, seq: ++window.__tkrMobileOutputRecordSequence, state: this.state });
@@ -895,10 +896,15 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
     let latestBank = null;
     let accepted = null;
     const voices = new Map();
+    const preparedVoices = new Set();
     const pendingPlays = new Map();
     for (const record of ordered) {
-      if (record.direction === "out" && record.kind === "prepared" && record.asset === expectedMidiAsset) {
-        throw new Error(`fixture MIDI was host-prepared instead of decoded by the selected worklet: ${JSON.stringify(record)}`);
+      if (record.direction === "out" && record.kind === "prepared") {
+        if (record.asset === expectedMidiAsset) {
+          throw new Error(`fixture MIDI was host-prepared instead of decoded by the selected worklet: ${JSON.stringify(record)}`);
+        }
+        if (Number.isInteger(record.voice)) preparedVoices.add(record.voice);
+        continue;
       }
       if (record.direction === "out" && record.kind === "setBank") {
         latestBank = record;
@@ -917,6 +923,9 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
         }
       } else if (record.direction === "out" && record.kind === "play") {
         const voice = voices.get(record.voice);
+        if (preparedVoices.has(record.voice)) {
+          throw new Error(`fixture MIDI voice ${record.voice} was host-prepared instead of decoded by the selected worklet`);
+        }
         if (!voice?.ready || accepted === null || voice.accepted !== accepted || accepted.requestOrder !== record.activeBankOrder
           || voice.load.asset !== expectedMidiAsset || voice.load.midiSha256 !== expectedMidiSha256) continue;
         pendingPlays.set(record.seq, {
@@ -1168,6 +1177,7 @@ export function summarizeWorkletPhase(quanta, nodeIdentity, generation, overwrit
 
 export function classifyCausalCueCapture({
   cue, phases, outputTrace, outputTraceOverflow, contextEvents, contextEventOverflow, workletOverflow,
+  workletDiagnosticRingOverwrites = 0,
   minFrames = 24_000, minDurationMs = 1_000,
 }) {
   const fail = (reason, detail = undefined) => ({ ok: false, reason, ...(detail === undefined ? {} : { detail }) });
@@ -1276,7 +1286,7 @@ export function classifyCausalCueCapture({
     return fail("selected AudioContext changed state after cue play");
   }
   return { ok: true, phases: summaries, selectedNodeIdentity: cue.nodeIdentity, selectedVoice: cue.voice,
-    routeGeneration, sampleRate };
+    routeGeneration, sampleRate, workletDiagnosticRingOverwrites };
 }
 
 export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, playerAppLabel, captureApk, enterBoard, evidenceFile }) {

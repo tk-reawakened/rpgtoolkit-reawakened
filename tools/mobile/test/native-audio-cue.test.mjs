@@ -50,6 +50,12 @@ test("selects the exact fixture cue under the expected SF3 bank", () => {
   });
 });
 
+test("rejects a different prepared asset replacing the fixture voice before held play", () => {
+  const events = records();
+  events.splice(4, 0, { ...events[0], seq: 4.5, direction: "out", kind: "prepared", voice: 1, asset: "media/other.mid" });
+  throws(() => selectExactCue(events, expected), /voice 1 was host-prepared/);
+});
+
 test("rejects a cue sent while a different bank is active", () => {
   throws(() => selectExactCue(records({ bankSha: "c".repeat(64) }), expected), /did not send the exact fixture MIDI cue/);
 });
@@ -227,6 +233,18 @@ test("accepts only causal selected-route open, muted, reopened native windows", 
   deepEqual(verdict.phases.map(({ name, gain }) => [name, gain]), [
     ["open-before", 1], ["muted", 0], ["open-after", 1],
   ]);
+});
+
+test("accepts complete generation captures when only the diagnostic quantum ring wraps", () => {
+  const evidence = causalEvidence();
+  const verdict = classifyCausalCueCapture({ ...evidence, outputTraceOverflow: false, contextEventOverflow: false,
+    workletOverflow: false, workletDiagnosticRingOverwrites: 4096 });
+  equal(verdict.ok, true, JSON.stringify(verdict));
+  equal(verdict.workletDiagnosticRingOverwrites, 4096);
+  evidence.phases[1].worklet.valid = false;
+  const invalidGeneration = classifyCausalCueCapture({ ...evidence, outputTraceOverflow: false,
+    contextEventOverflow: false, workletOverflow: false, workletDiagnosticRingOverwrites: 4096 });
+  equal(invalidGeneration.ok, false);
 });
 
 test("rejects a same-slot prepared replacement after the selected cue acknowledgement", () => {
@@ -643,7 +661,21 @@ test("production worklet taps bind shared identities to their own AudioContext a
   class NativeAudioWorkletNode {
     constructor(context) {
       this.context = context;
-      this.port = { addEventListener() {}, postMessage() {}, start() {} };
+      const listeners = new Map();
+      this.port = {
+        sent: [],
+        addEventListener(type, listener) {
+          if (!listeners.has(type)) listeners.set(type, []);
+          listeners.get(type).push(listener);
+        },
+        postMessage(message) {
+          this.sent.push(message);
+        },
+        dispatch(data) {
+          for (const listener of listeners.get("message") ?? []) listener({ data });
+        },
+        start() {},
+      };
     }
 
     connect(destination) {
@@ -669,9 +701,22 @@ test("production worklet taps bind shared identities to their own AudioContext a
   runInNewContext(`(${initScripts[2][0].toString()})(${JSON.stringify(ASSET.toLowerCase())})`, { window: fakeWindow });
   const firstContext = new fakeWindow.AudioContext();
   const relaunchedContext = new fakeWindow.AudioContext();
+  equal(fakeWindow.__tkrMobileAudioContexts.size, 2);
+  equal(fakeWindow.__tkrMobileAudioContexts.get(1), firstContext);
+  equal(fakeWindow.__tkrMobileAudioContexts.get(2), relaunchedContext);
   const first = new fakeWindow.AudioWorkletNode(firstContext, "tkr-pcm-processor");
   const firstTap = fakeWindow.__tkrMobileOutputTaps.get(first.__tkrMobileProofNodeIdentity);
   first.connect(firstContext.destination);
+  first.port.postMessage({ kind: "load", asset: ASSET, voice: 21, data: new Uint8Array([1]) });
+  first.port.postMessage({ kind: "play", voice: 21 });
+  equal(fakeWindow.__tkrMobilePendingCuePlay, true);
+  const playOrder = fakeWindow.__tkrMobileOutputRecords.find((record) => record.direction === "out" && record.kind === "play").seq;
+  fakeWindow.__tkrMobileReleaseFixtureCue();
+  first.port.dispatch({ kind: "tkr.proof.play-ack", voice: 21, requestOrder: playOrder,
+    nodeIdentity: first.__tkrMobileProofNodeIdentity });
+  const acknowledgement = fakeWindow.__tkrMobileFixtureCuePlayAcknowledgement;
+  equal(acknowledgement.kind, "tkr.proof.play-ack");
+  equal(fakeWindow.__tkrMobileAudioNodes.get(acknowledgement.nodeIdentity).context, firstContext);
   const connectedGeneration = firstTap.connectionGeneration;
   equal(firstTap.connectedToDestination, true);
   const second = new fakeWindow.AudioWorkletNode(firstContext, "tkr-pcm-processor");

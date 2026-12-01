@@ -608,7 +608,8 @@ async function main() {
           outputTraceOverflow: proof.nativeAudio.outputTraceOverflow,
           contextEvents: proof.nativeAudio.contextEvents,
           contextEventOverflow: proof.nativeAudio.contextEventOverflow,
-          workletOverflow: proof.wasmProvenance.workletOutputQuantumOverwrites !== 0,
+          workletOverflow: false,
+          workletDiagnosticRingOverwrites: proof.wasmProvenance.workletOutputQuantumOverwrites,
         });
         proof.nativeAudio.causalCaptureVerdict = verdict;
         if (!verdict.ok) throw new Error(`causal native SF3 capture did not prove selected-route output: ${JSON.stringify(verdict)}`);
