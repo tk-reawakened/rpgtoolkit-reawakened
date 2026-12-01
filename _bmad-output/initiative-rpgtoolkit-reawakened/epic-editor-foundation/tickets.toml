@@ -377,10 +377,23 @@ id = 30
 tracker_id = "#3745"
 type = "story"
 title = "Arrange the editor frame as the design language places it"
-description = "Bring the browser workbench's frame in line with the approved design language and the connected-editor mockup: one header with the project name, search, Save All and Run Game; one left navigator that switches between Game and Files; and the Files button grid replaced by registered commands reached from a New menu, context menus, the project menu and the palette. Owner-approved on 2026-12-01 to start ahead of the Epic 12/13 sequencing gate; it changes the shared frame only, not board or definition editors."
+description = "Bring the browser workbench's frame in line with the approved design language and the connected-editor mockup: one header with the project name, search, Save All and Run Game; one left navigator that switches between Game and Files; and the Files button grid replaced by registered commands (built with the 11.31 toolkit) reached from a New menu, context menus, the project menu and the palette. Owner-approved on 2026-12-01 to start ahead of the Epic 12/13 sequencing gate; it changes the shared frame only, not board or definition editors."
 verify = "Every former Files button is a registered command with a palette entry and no action code in its button (ADR 0038); one navigator switches Game and Files and keeps each view's expansion and selection; Open, Rename and Delete are on item context menus and shortcuts, creation is under one New menu, Package game and Project recovery are in the project menu; the header shows project name, search, Save All and Run Game, with start-up choice on Run's menu; layout changes go through editor-model layout and tabs with stable panel identifiers and no docking library; VS Code keeps its native explorer and gains any new command; every moved action works by keyboard and screen reader in light, dark and system themes; the PR records before and after screenshots at normal and narrow widths and the editor browser specs pass."
 covers = ["CAP-15", "CAP-18"]
 references = ["docs/design/editor-design-language.md#where-things-live", "docs/design/connected-editor/README.md", "Decision: ADR 0038 (every editor action is a registered command)", "Decision: ADR 0022 D7.3 (one layout model without a docking library; ADR 0028 not adopted)"]
+after = [22, 23, 31]
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 31
+tracker_id = "#3746"
+type = "story"
+title = "Build the shared editor command toolkit and its check"
+description = "Implement ADR 0038 as amended on 2026-12-01: editors declare commands once (stable id, label, description, category, shortcut, icon, enabled-or-reason, action) in editor-model; the focused editor contributes them to the registry; buttons, icon buttons, menu items and context menus are drawn from a command id; one dispatcher handles shortcuts; and a check with a shrinking allow-list stops new controls with their own click handlers. The DOM-reading adapter from #2936 stays as a fallback until every editor is converted."
+verify = "Command definitions are unit-tested in Node; a disabled command shows its reason in the palette; an editor's commands appear only while it has focus, follow focus across split views and never act on a document that lost focus; controls drawn from an id agree with the palette on label, icon, shortcut and enabled state, and icon-only controls are named for screen readers; shortcuts do not fire inside text fields, Monaco or dialogs; the check fails on a new control with its own click handler and on duplicate or undescribed ids, with today's files on a logged allow-list that may only shrink; the adapter registers no duplicate for a converted control; one small real editor (suggested: document history) works from buttons, palette and shortcuts in the browser host; docs/editor-ecosystem gains an adding-a-command section."
+covers = ["CAP-15", "CAP-18"]
+references = ["docs/adr/0038-every-editor-action-is-a-registered-command.md#amendment-2026-12-01-editors-declare-their-commands-the-focused-editor-contributes-them", "Decision: ADR 0026 (kind registry carries the command set once it exists)", "docs/editor-features.md#focused-editor-actions"]
 after = [22, 23]
 hitl = false
 risk = "medium"
