@@ -174,6 +174,16 @@ test("the transform command boundary rejects malformed operations", () => {
   ok(!tilesetArtCodec.isCommand({ ...command, operation: { type: "scroll", direction: "north", amount: 0 } }));
 });
 
+test("direct apply rejects an invalid scroll amount without changing indexed tile bytes", () => {
+  const pixels = new Uint8Array(32 * 32).fill(7);
+  const original = bytesOf(3, [pixels]);
+  const doc = open(original);
+  const result = doc.apply(transform({ type: "scroll", direction: "east", amount: 0 }));
+  ok(!result.ok);
+  deepEqual(doc.serialize(), original);
+  equal(doc.getSnapshot().edits.length, 0);
+});
+
 test("the command boundary rejects malformed, sparse, and oversized pixel gestures", () => {
   const valid = { type: "paint-tileset-pixels", tile: 0, changes: [{ x: 0, y: 0, rgba: [1, 2, 3, 255] }] };
   ok(tilesetArtCodec.isCommand(valid));

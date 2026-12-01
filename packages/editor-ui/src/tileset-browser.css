@@ -522,6 +522,11 @@ fieldset.tkr-web-project-controls {
   gap: 0.25rem;
   max-block-size: calc(100dvh - 6rem);
 }
+@supports (max-block-size: calc(100dvh - attr(data-anchor-bottom type(<length>)) - 1rem)) {
+  .tkr-app-menu-popup {
+    max-block-size: max(0px, calc(100dvh - attr(data-anchor-bottom type(<length>)) - 1rem));
+  }
+}
 @supports (position-anchor: --tkr-app-menu-anchor) and (inset-block-start: anchor(bottom)) {
   .tkr-app-menu-wrap { anchor-scope: --tkr-app-menu-anchor; }
   .tkr-app-menu-button { anchor-name: --tkr-app-menu-anchor; }
@@ -531,7 +536,7 @@ fieldset.tkr-web-project-controls {
     inset-block-start: anchor(bottom);
     inset-block-end: 1rem;
     inset-inline-start: anchor(left);
-    max-block-size: calc(100dvh - 3rem);
+    max-block-size: max(0px, calc(100dvh - attr(data-anchor-bottom type(<length>)) - 1rem));
   }
 }
 

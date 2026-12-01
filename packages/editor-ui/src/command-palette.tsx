@@ -93,10 +93,35 @@ export function WorkbenchCommandBar({
   const [helpNotice, setHelpNotice] = useState<string | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuWrapRef = useRef<HTMLDivElement>(null);
+  const menuPopupRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const invokerRef = useRef<HTMLElement | null>(null);
   const lastProgramViewRef = useRef<HTMLElement | null>(null);
   const helpInvokerRef = useRef<HTMLElement | null>(null) as HelpInvokerRef;
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    const button = menuButtonRef.current;
+    const popup = menuPopupRef.current;
+    if (button === null || popup === null) return;
+    const updateAnchor = (): void => {
+      const bottom = `${button.getBoundingClientRect().bottom}px`;
+      if (popup.dataset.anchorBottom !== bottom) popup.dataset.anchorBottom = bottom;
+    };
+    updateAnchor();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateAnchor);
+    let ancestor: HTMLElement | null = menuWrapRef.current;
+    for (let depth = 0; observer !== null && ancestor !== null && depth < 4; depth += 1, ancestor = ancestor.parentElement) {
+      observer.observe(ancestor);
+    }
+    window.addEventListener("resize", updateAnchor);
+    document.addEventListener("scroll", updateAnchor, true);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", updateAnchor);
+      document.removeEventListener("scroll", updateAnchor, true);
+    };
+  }, [menuOpen]);
+
   useEffect(() => {
     const rememberProgramView = (event: FocusEvent): void => {
       if (!(event.target instanceof Element)) return;
@@ -380,7 +405,7 @@ export function WorkbenchCommandBar({
           <span class="tkr-app-menu-icon" aria-hidden="true">☰</span>
         </button>
         {menuOpen ? (
-          <div class="tkr-app-menu-popup" role="menu" aria-label="Application menu">
+          <div ref={menuPopupRef} class="tkr-app-menu-popup" role="menu" aria-label="Application menu">
             <div class="tkr-app-menu-categories">
               {COMMAND_CATEGORIES.map((category) => (
                 <button

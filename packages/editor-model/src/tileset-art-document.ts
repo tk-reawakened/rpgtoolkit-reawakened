@@ -331,8 +331,10 @@ export const tilesetArtCodec: DocumentCodec<Tileset, TilesetArtCommand, TilesetA
   write: writeTileset,
   readOnlyReason,
   isCommand,
-  apply: applyCommand,
-  refuse,
+  apply: (model, command) => isCommand(command) ? applyCommand(model, command) : model,
+  refuse: (next, command, previous) => isCommand(command)
+    ? refuse(next, command, previous)
+    : { reason: "invalid", message: "The tileset artwork command is malformed." },
   label: (command) => command.type === "paint-tileset-pixels"
     ? `Paint ${command.changes.length} pixel${command.changes.length === 1 ? "" : "s"} on tile ${command.tile + 1}`
     : `${transformName(command.operation)} on tile ${command.tile + 1}`,
