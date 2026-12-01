@@ -128,14 +128,9 @@ export async function installMobileWasmProvenance(page, {
   const responseReadFailures = [];
   const scans = [];
   const context = page.context();
-  const rawWasmControlPath = "/__tkr_mobile_raw_wasm_control__";
+  const rawWasmControlPath = "/apps/mobile/raw-wasm-control.wasm?run=proof";
   const rawWasmControlUrl = new URL(rawWasmControlPath, page.url()).href;
   let rawWasmControlDetected = false;
-  const rawWasmControlRoute = (route) => route.fulfill({
-    status: 200,
-    headers: { "content-type": "application/wasm" },
-    body: Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]),
-  });
   await context.addInitScript(installWasmProvenance, "page");
   await context.addInitScript(() => {
     const OriginalAudioContext = window.AudioContext;
@@ -292,7 +287,6 @@ export async function installMobileWasmProvenance(page, {
     })());
   };
   context.on("response", onResponse);
-  await context.route(rawWasmControlUrl, rawWasmControlRoute);
   await page.reload();
   return {
     async collect() {
@@ -303,13 +297,13 @@ export async function installMobileWasmProvenance(page, {
         return {
           ok: response.ok,
           contentType: response.headers.get("content-type") ?? "",
+          url: response.url,
           hasWasmMagic: bytes.length >= 4 && bytes[0] === 0 && bytes[1] === 97 && bytes[2] === 115 && bytes[3] === 109,
         };
       }, rawWasmControlPath);
       await Promise.all(scans);
-      if (!rawWasmControl.ok || !rawWasmControl.contentType.includes("application/wasm") || !rawWasmControl.hasWasmMagic
-        || !rawWasmControlDetected) {
-        throw new Error(`Android response observer did not detect the raw-Wasm download control: ${JSON.stringify({ rawWasmControl, rawWasmControlDetected })}`);
+      if (!rawWasmControl.ok || rawWasmControl.url !== rawWasmControlUrl || !rawWasmControl.contentType.includes("application/wasm") || !rawWasmControl.hasWasmMagic || !rawWasmControlDetected) {
+        throw new Error(`Android response observer did not detect the exact raw-Wasm control response: ${JSON.stringify({ expectedUrl: rawWasmControlUrl, rawWasmControl, rawWasmControlDetected })}`);
       }
       if (responseReadFailures.length > 0) throw new Error(`runtime response scan failed closed: ${JSON.stringify(responseReadFailures)}`);
       if (rawWasmResponses.length > 0) throw new Error(`runtime Wasm download response detected: ${JSON.stringify(rawWasmResponses)}`);
@@ -568,7 +562,6 @@ export async function installMobileWasmProvenance(page, {
     },
     async dispose() {
       context.off("response", onResponse);
-      await context.unroute(rawWasmControlUrl, rawWasmControlRoute);
     },
   };
 }

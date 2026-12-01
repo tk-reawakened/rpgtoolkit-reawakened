@@ -84,6 +84,8 @@ if (process.env.MOBILE_PROVENANCE_INSTRUMENT === "1") {
   writeNow(workletPath, instrumented);
   const manifestPath = join(mobile, "dist", "apps", "mobile", "audio-worklet.provenance.json");
   writeNow(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  // Give Android's native asset loader a real raw-Wasm response to observe in the proof-only APK.
+  writeNow(join(mobile, "dist", "apps", "mobile", "raw-wasm-control.wasm"), Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]));
   console.log(`instrumented mobile worklet for proof only: ${manifest.instrumentedSha256} (unmodified ${manifest.unmodifiedSha256})`);
 }
 
