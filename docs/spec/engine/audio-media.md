@@ -1182,9 +1182,13 @@ so waits and loops land on the same tick on every device. Technically:
    outputRateHz / S)`. The decoded frame count MUST be in `[max(0, P - R), P +
    R + T]`, inclusive. `R` allows one tick for conversion between rounded tick
    duration and sample frames; `T` allows the host decoder to retain either or
-   both codec trim regions. This tolerance still permits the runner to pad a
-   short decode to the rounded tick length. Unknown-length assets
-   (`lengthTicks: null`) have no header-derived frame bound.
+   both codec trim regions. A host MP3 decoder additionally discards the
+   Layer III decoder delay of 529 source samples before its first output frame
+   ([ISO/IEC 11172-3](https://www.iso.org/standard/22412.html)); when the file
+   is MP3, the lower bound also subtracts those 529 samples converted to output
+   frames. This tolerance still permits the runner to pad a short decode to the
+   rounded tick length. Unknown-length assets (`lengthTicks: null`) have no
+   header-derived frame bound.
 
 <a id="r-70-vorbis-duration-profile"></a>
 <!-- OWNER: 6.3/R-70 — owner-directed scope decision, 2026-11-30. -->
