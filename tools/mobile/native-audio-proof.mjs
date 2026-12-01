@@ -879,12 +879,16 @@ async function startRenderedPcmSampler(page) {
       || !Number.isFinite(context?.sampleRate) || context.sampleRate <= 0) {
       throw new Error("mobile rendered-PCM analyser window could not be identified");
     }
+    const audioClockBaseline = context.currentTime;
+    const audioClockBaselineAtEpochMs = Date.now();
     const sampler = {
       samples: [],
       nextSampleIndex: 0,
       bufferDurationMs: analyser.fftSize / context.sampleRate * 1_000,
       sampleRate: context.sampleRate,
       fftSize: analyser.fftSize,
+      audioClockBaseline,
+      audioClockBaselineAtEpochMs,
       error: null,
       timer: null,
       sample: null,
@@ -932,7 +936,8 @@ async function stopRenderedPcmSampler(page) {
       bufferDurationMs: sampler.bufferDurationMs,
       sampleRate: sampler.sampleRate,
       fftSize: sampler.fftSize,
-      error: sampler.error,
+      audioClockBaseline: sampler.audioClockBaseline,
+      audioClockBaselineAtEpochMs: sampler.audioClockBaselineAtEpochMs,
     };
   });
 }
@@ -942,13 +947,22 @@ function summarizeRenderedCaptureWindow(capture, sampler) {
   const end = start + capture.durationMs;
   const windowSamples = (sampler?.samples ?? []).filter(({ atEpochMs }) => atEpochMs >= start && atEpochMs <= end);
   const bufferDurationMs = sampler?.bufferDurationMs ?? Number.POSITIVE_INFINITY;
-  const completeSamples = windowSamples.filter(({ atEpochMs, contextState, currentTime }) => atEpochMs >= start + bufferDurationMs
-    && contextState === "running" && Number.isFinite(currentTime));
+  const audioClockBaseline = sampler?.audioClockBaseline ?? Number.NaN;
+  const audioClockBaselineAtEpochMs = sampler?.audioClockBaselineAtEpochMs ?? Number.NaN;
+  const bufferDurationSeconds = bufferDurationMs / 1_000;
+  const hasPostMarkClockBaseline = Number.isFinite(audioClockBaseline)
+    && Number.isFinite(audioClockBaselineAtEpochMs) && audioClockBaselineAtEpochMs >= start;
+  const completeSamples = windowSamples.filter(({ atEpochMs, contextState, currentTime }) => hasPostMarkClockBaseline
+    && Number.isFinite(currentTime) && atEpochMs >= audioClockBaselineAtEpochMs
+    && atEpochMs >= start + bufferDurationMs && currentTime >= audioClockBaseline + bufferDurationSeconds
+    && contextState === "running");
   const first = completeSamples[0];
   const last = completeSamples.at(-1);
   const wallElapsedMs = first === undefined || last === undefined ? 0 : last.atEpochMs - first.atEpochMs;
   const contextElapsedMs = first === undefined || last === undefined ? 0 : (last.currentTime - first.currentTime) * 1_000;
-  const contextClockValid = completeSamples.length >= 2 && contextElapsedMs >= bufferDurationMs
+  const audioClockProgressMs = last === undefined ? 0 : (last.currentTime - audioClockBaseline) * 1_000;
+  const contextClockValid = completeSamples.length >= 2 && audioClockProgressMs >= bufferDurationMs
+    && contextElapsedMs >= bufferDurationMs
     && Math.abs(contextElapsedMs - wallElapsedMs) <= Math.max(100, wallElapsedMs * 0.2);
   return {
     windowGeneration: capture.windowGeneration,
@@ -958,9 +972,12 @@ function summarizeRenderedCaptureWindow(capture, sampler) {
     analyserSampleRate: sampler?.sampleRate ?? null,
     analyserFftSize: sampler?.fftSize ?? null,
     bufferDurationMs,
+    audioClockBaseline,
+    audioClockBaselineAtEpochMs,
+    audioClockProgressMs,
     sampleCount: contextClockValid ? completeSamples.length : 0,
     windowSampleCount: windowSamples.length,
-    contextClock: { valid: contextClockValid, wallElapsedMs, contextElapsedMs },
+    contextClock: { valid: contextClockValid, wallElapsedMs, contextElapsedMs, audioClockProgressMs },
     contextStates: [...new Set(windowSamples.map((sample) => sample.contextState))],
     samples: windowSamples,
     samplerError: sampler?.error ?? null,
@@ -1038,7 +1055,7 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
       sampler = await stopRenderedPcmSampler(page);
       const rendered = summarizeRenderedCaptureWindow(capture, sampler);
       positiveWindows.push({ attempt: attempt + 1, windowGeneration: windowInfo.windowGeneration, capture, rendered });
-      if (capture.nonzeroSamples > 0) break;
+      if (capture.nonzeroSamples > 0 && rendered.peak > 0.0001 && rendered.sampleCount > 0 && rendered.contextClock.valid) break;
     } finally {
       if (sampler === null) await stopRenderedPcmSampler(page).catch(() => null);
     }
