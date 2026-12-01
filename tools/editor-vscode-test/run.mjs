@@ -876,6 +876,7 @@ async function runCreatorAcceptanceLane({ root, harness, extension, port }) {
     page.on("pageerror", (error) => { if (diagnostics.length < 100) diagnostics.push(`[pageerror] ${error.stack ?? error.message}`); });
     page.on("requestfailed", (request) => { if (diagnostics.length < 100) diagnostics.push(`[requestfailed] ${request.url()}: ${request.failure()?.errorText ?? "unknown failure"}`); });
 
+    let creatorInspectorFrame;
     const artifact = await runVscodeCreatorAcceptanceProof(page, expect, workbenchUrl, {
       readBacking: async (path) => new Uint8Array(await persistentFs.observe(() => readFile(join(laneWorkspace, path)))),
       writeBacking: async (path, bytes) => {
@@ -887,6 +888,11 @@ async function runCreatorAcceptanceLane({ root, harness, extension, port }) {
         try { await stat(join(laneWorkspace, path)); return true; }
         catch (error) { if (error?.code === "ENOENT") return false; throw error; }
       },
+      inspector: () => {
+        if (creatorInspectorFrame === undefined) throw new Error("The contributed board inspector is not open");
+        return creatorInspectorFrame.locator(".tkr-board-inspector:visible");
+      },
+      setInspectorFrame: (frame) => { creatorInspectorFrame = frame; },
     });
     console.log("vscode.dev fresh project authoring, reopen and reviewed export proof passed");
 

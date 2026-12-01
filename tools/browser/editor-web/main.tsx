@@ -384,6 +384,8 @@ async function openProjectGame(project: WebProject, request: number): Promise<vo
 fileInput.addEventListener("change", () => {
   const file = fileInput.files?.[0];
   if (!file) return;
+  // Retrying the same file after declining an unsaved-changes prompt must fire change again.
+  fileInput.value = "";
   const request = beginProjectOpen(`Opening ${file.name}…`);
   void (async () => {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -441,7 +443,14 @@ async function showProject(project: WebProject, path: string, request: number): 
   element.hidden = true;
   settings.append(element);
   const projectLayout = await projectLayoutOfMain(project.services.fs, project.project.id, path);
-  const workbench = createWorkbench(project, element, { projectLayout, main: path, helpCommands: tutorialCommands });
+  const workbench = createWorkbench(project, element, {
+    projectLayout,
+    main: path,
+    helpCommands: tutorialCommands,
+    onActiveBoardView: () => {
+      if (shown?.project.workspace === project.workspace) updateActions(shown);
+    },
+  });
   let candidate!: Shown;
   const unsubscribeTabs = workbench.tabs.subscribe(() => updateActions(candidate));
   candidate = { project, workbench, element, unsubscribeTabs, projectLayout, main: path };
@@ -481,6 +490,7 @@ async function showProject(project: WebProject, path: string, request: number): 
       }
 
       if (previous !== null) {
+        const splitPath = previous.workbench.splitDocument()?.identity.path ?? path;
         const closedPaths: string[] = [];
         try {
           for (const tab of [...previous.workbench.tabs.getSnapshot().tabs]) {
@@ -496,6 +506,16 @@ async function showProject(project: WebProject, path: string, request: number): 
               return;
             }
             closedPaths.push(tab.path);
+          }
+          const splitClosed = await previous.workbench.closeSplitView();
+          if (!splitClosed.closed || request !== openRequest) {
+            await restoreClosedTabs(previous, closedPaths);
+            if (request === openRequest && !splitClosed.closed) {
+              status.textContent = splitClosed.reason === "cancelled"
+                ? `${splitPath} is still open; ${path} was not opened.`
+                : `${splitPath} is still open: ${splitClosed.failure.message}`;
+            }
+            return;
           }
         } catch (error) {
           await restoreClosedTabs(previous, closedPaths);
@@ -667,10 +687,7 @@ function replaceShown(next: Shown | null): void {
 }
 
 function activeDocument(current: Shown | null): AnyDocument | null {
-  if (current === null) return null;
-  const active = current.workbench.tabs.getSnapshot().active;
-  if (active === null) return null;
-  return current.project.workspace.documents().find((candidate) => candidate.identity.key === active) ?? null;
+  return current?.workbench.activeDocument() ?? null;
 }
 
 function updateActions(current: Shown): void {
@@ -795,13 +812,14 @@ window.addEventListener("keydown", (event) => {
   else redoActive();
 });
 onActive("#save-as", async (current, active) => {
+  const sourceView = current.workbench.activeView();
+  if (sourceView === null || sourceView.document !== active) return "The active document view is no longer available.";
   const saved = await current.project.workspace.saveAs(active);
   if (!saved.ok) return saved.reason === "cancelled" ? null : saved.failure.message;
   if (shown !== current) return null;
-  const sourceTab = active.identity.key;
   const sourceClosed = saved.document === active
     ? { closed: true }
-    : await current.workbench.tabs.close(sourceTab);
+    : await sourceView.close();
   if (shown !== current) return null;
   const openProblem = await current.workbench.openDocument(saved.document);
   if (openProblem !== null) return openProblem;
@@ -827,18 +845,17 @@ onActive("#revert", async (current, active) => {
 });
 document.querySelector<HTMLButtonElement>("#close")!.addEventListener("click", () => {
   const current = shown;
-  const active = activeDocument(current);
-  if (current === null || active === null) return;
-  void current.workbench.tabs.close(active.identity.key).then((closed) => {
+  const view = current?.workbench.activeView() ?? null;
+  if (current === null || view === null) return;
+  const active = view.document;
+  void view.close().then((closed) => {
     if (shown !== current) return;
     if (!closed.closed) {
       if (closed.reason !== "cancelled") status.textContent = `${active.identity.path} is still open: ${closed.failure.message}`;
       return;
     }
-    if (current.workbench.tabs.getSnapshot().tabs.length === 0) {
-      status.textContent = "No document open.";
-      actions.hidden = true;
-    }
+    updateActions(current);
+    if (current.workbench.activeDocument() === null) status.textContent = "No document open.";
   }).catch((error: unknown) => { if (shown === current) showFailure(error); });
 });
 

@@ -93,7 +93,7 @@ export function registerBoardInspector(context: vscode.ExtensionContext, html: (
         && "action" in value && isInspectorAction(value.action) && "context" in value && isInspectorState(value.context)) {
         const request = value as Extract<BoardShelfRequest, { type: "board-shelf-action" }>;
         if (route === undefined) { rejectAction(request.view, request.requestId, CLOSED, from); return; }
-        if (!inCurrentProject(route) || route.state === null || !sameInspectorTarget(request.context, route.state)) {
+        if (ensureOrigin(route, request.context.revision) !== null || route.state === null || !sameInspectorTarget(request.context, route.state)) {
           rejectAction(request.view, request.requestId, CHANGED, from);
           return;
         }

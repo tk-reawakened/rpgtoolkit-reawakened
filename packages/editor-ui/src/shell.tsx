@@ -26,6 +26,8 @@ type ShellWorkspace = DocumentWorkspace & { readonly historyPanel?: ShellHistory
 interface SplitPaneState {
   readonly viewKey: string;
   readonly documentKey: string;
+  readonly documentPath: string | null;
+  readonly focused: boolean;
 }
 interface SplitPaneSource {
   getSnapshot(): SplitPaneState | null;
@@ -161,11 +163,16 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
-  const active = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
-  const activeDocHasEmbeddedBrowser = active !== null && /\.(brd|tbm)$/i.test(active);
+  const hasSplitCommand = extraCommands?.some((command) => command.id === "browser.splitView") === true;
+  const hasCloseSplitCommand = extraCommands?.some((command) => command.id === "browser.closeSplitView") === true;
+  const splitAvailable = splitState !== undefined && hasSplitCommand && hasCloseSplitCommand;
+  const primary = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
+  const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
+  // Keep dock widths stable when clicking across panes. The standalone browser supplements the primary editor.
+  const primaryHasEmbeddedBrowser = primary !== null && /\.(brd|tbm)$/i.test(primary);
   const activeLayout = projectLayoutForPath?.(active) ?? projectLayout;
   const activeMain = mainForPath === undefined ? main ?? null : mainForPath(active);
-  const activeBrowser = browser === undefined ? undefined : { ...browser, layout: activeLayout };
+  const browserForPrimary = browser === undefined ? undefined : { ...browser, layout: projectLayoutForPath?.(primary) ?? projectLayout };
   const runLayout = activeMain === null ? projectLayout : activeLayout;
   const runMain = activeMain ?? main ?? null;
   const [returnMessage, setReturnMessage] = useState<string | null>(null);
@@ -193,11 +200,12 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       layout={layout}
       tabs={
         <div class="tkr-workbench-tabs">
-          <TabStrip tabs={tabs} />
-          <div class="tkr-split-commands" role="toolbar" aria-label="Editor view commands">
-            <CommandButton command="browser.splitView" display="icon" />
-            {splitPane == null ? null : <CommandButton command="browser.closeSplitView" display="icon" />}
+          <div class="tkr-primary-tab-strip" onPointerDownCapture={() => onEditorFocus?.("primary")} onFocusCapture={() => onEditorFocus?.("primary")}>
+            <TabStrip tabs={tabs} />
           </div>
+          {splitAvailable ? <div class="tkr-split-commands" role="toolbar" aria-label="Editor view commands">
+            <CommandButton command="browser.splitView" display="icon" />
+          </div> : null}
         </div>
       }
       groupActions={{
@@ -242,7 +250,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       panels={{
         files: <FilesView tree={tree} onOpened={onOpened} {...(onImportBoard === undefined ? {} : { onImportBoard })} />,
         game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} />,
-        ...(activeBrowser === undefined ? {} : { tileset: activeDocHasEmbeddedBrowser ? null : <TilesetBrowser context={activeBrowser} /> }),
+        ...(browserForPrimary === undefined ? {} : { tileset: primaryHasEmbeddedBrowser ? null : <TilesetBrowser context={browserForPrimary} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
         ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
       }}
@@ -250,14 +258,16 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       {returnMessage === null ? null : <p class="tkr-visit-message" role="status">{returnMessage}</p>}
       {packageOpenings === 0 ? null : <PackageDialog open={packageOpen} opened={packageOpenings} fs={fs} onPackage={onPackage} onDownload={onDownload} onClose={() => setPackageOpen(false)} />}
       <div class="tkr-browser-authoring">
-      <div class="tkr-browser-editor-columns" data-split={splitPane == null ? "false" : "true"}>
+      <div class="tkr-browser-editor-columns" data-split={splitAvailable && splitPane != null ? "true" : "false"}>
         <EditorSlot onElement={onEditorElement} className="tkr-editor-slot tkr-editor-slot-primary" onFocus={() => onEditorFocus?.("primary")} />
-        {splitPane == null ? null : (
+        {splitAvailable && splitPane != null ? (
           <section class="tkr-browser-split-pane" aria-label="Second editor pane">
             <div class="tkr-browser-split-toolbar">
               <label>
                 <span>Board view</span>
                 <select aria-label="Board in second pane" value={splitPane.documentKey} onChange={(event) => onSelectSplitDocument?.((event.currentTarget as HTMLSelectElement).value)}>
+                  {splitPane.documentPath === null || tabsSnapshot.tabs.some((tab) => tab.key === splitPane.documentKey) ? null
+                    : <option value={splitPane.documentKey}>{splitPane.documentPath}</option>}
                   {tabsSnapshot.tabs.filter((tab) => tab.kind === "board").map((tab) => (
                     <option key={tab.key} value={tab.key}>{tab.path}</option>
                   ))}
@@ -267,7 +277,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
             </div>
             <EditorSlot onElement={onSplitEditorElement ?? (() => {})} className="tkr-editor-slot tkr-editor-slot-split" onFocus={() => onEditorFocus?.("split")} />
           </section>
-        )}
+        ) : null}
       </div>
       {onInspectorElement === undefined ? null : <InspectorSlot onElement={onInspectorElement} />}
       </div>

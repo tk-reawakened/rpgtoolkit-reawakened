@@ -324,7 +324,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   const canvasBox = await canvas.boundingBox();
   if (canvasBox === null) throw new Error("the board canvas is not visible");
   await page.mouse.click(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2);
-  const inspector = board.locator(".tkr-board-objects:visible");
+  const inspector = page.locator(".tkr-board-inspector:visible");
   await expect(inspector.getByLabel("Stored slot", { exact: true })).toHaveValue("0");
   await inspector.getByLabel("Item definition", { exact: true }).fill("");
   await inspector.getByRole("button", { name: "Choose item", exact: true }).click();
@@ -392,8 +392,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await saveActive(page, FIELD_BOARD);
 
   // Edit board properties before converting it. Once built, the native scene owns the generated board.
-  await fieldBoard.locator("summary", { hasText: "Board properties" }).click();
-  const properties = fieldBoard.locator(".tkr-board-properties");
+  await page.locator(".tkr-board-inspector:visible").locator("summary", { hasText: "Board properties" }).click();
+  const properties = page.locator(".tkr-board-inspector:visible").locator(".tkr-board-properties");
   await properties.getByLabel("Start column", { exact: true }).fill("2");
   await properties.getByLabel("Start row", { exact: true }).fill("2");
   await properties.getByLabel("Start layer", { exact: true }).fill("1");
@@ -405,8 +405,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await saveActive(page, FIELD_BOARD);
   await closeSaved(page, FIELD_BOARD);
   await openFile(page, FIELD_BOARD);
-  await fieldBoard.locator("summary", { hasText: "Board properties" }).click();
-  await expect(fieldBoard.locator(".tkr-board-properties").getByLabel("North link", { exact: true })).toHaveValue("start.brd");
+  await page.locator(".tkr-board-inspector:visible").locator("summary", { hasText: "Board properties" }).click();
+  await expect(page.locator(".tkr-board-inspector:visible").locator(".tkr-board-properties").getByLabel("North link", { exact: true })).toHaveValue("start.brd");
   const authoredFieldBoard = decodeBoard(await readProjectFile(page, folder, FIELD_BOARD), FIELD_BOARD);
   expect(authoredFieldBoard.properties.start).toMatchObject({ x: 48, y: 63, layer: 1 });
   expect(authoredFieldBoard.links).toEqual({ north: "start.brd", south: "start.brd", east: "start.brd", west: "start.brd" });

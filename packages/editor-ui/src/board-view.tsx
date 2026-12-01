@@ -776,7 +776,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   };
 
   return (
-    <CommandScope commands={commands} as="section" class="tkr-board" aria-label="Board" onKeyDown={onBoardKeyDown}>
+    <CommandScope commands={commands} as="section" class="tkr-board" aria-label="Board" data-board-path={doc.identity.path} onKeyDown={onBoardKeyDown}>
       <div class="tkr-board-workspace">
       <div class="tkr-board-main">
       {snapshot.readOnly === null ? null : <p class="tkr-board-readonly" role="note">Read only: {snapshot.readOnly.message}</p>}
@@ -1172,6 +1172,11 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       {workspace?.kind === "local" ? createPortal(
         <BoardInspector doc={doc} state={inspector.projection} run={inspector.run} isLive={inspector.isLive}
           onEdited={onEdited} pendingEdits={pendingEdits} commands={commands} onKeyDown={onBoardKeyDown}
+          reportNotice={(message) => {
+            if (workspace.inspector.isConnected && workspace.inspector.closest("[hidden]") === null) return false;
+            workspace.reportNotice(message);
+            return true;
+          }}
           {...(navigation === undefined ? {} : { navigation })}
           {...(objectNavigation === undefined ? {} : { objectNavigation })}
           {...(audition === undefined ? {} : { audition })} />,

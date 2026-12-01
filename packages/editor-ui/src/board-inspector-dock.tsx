@@ -47,14 +47,17 @@ export function mountBoardInspectorDock(element: HTMLElement): BoardInspectorDoc
     render(<Dock target={target} hide={hide} notice={notice} />, element);
   };
   const hide = (): void => {
-    const activePane = element.ownerDocument.querySelector<HTMLElement>('.tkr-editor-slot[data-active-editor-pane="true"]');
-    const previousPane = previousFocus?.closest('[data-active-editor-pane="true"]');
-    const returnFocus = previousPane !== null && previousPane !== undefined && previousFocus?.closest("[hidden]") === null
-      ? previousFocus
-      : activePane?.querySelector<HTMLElement>(
-        '.tkr-board-open-inspector, [data-tkr-editor] button:not(:disabled), [data-tkr-editor] input:not(:disabled), [data-tkr-editor] select:not(:disabled), [data-tkr-editor] textarea:not(:disabled), [data-tkr-editor] [tabindex]:not([tabindex="-1"])',
-      ) ?? activePane;
-    returnFocus?.focus();
+    const workbench = element.closest(".tkr-browser-authoring") ?? element.ownerDocument;
+    const activePane = workbench.querySelector<HTMLElement>('.tkr-editor-slot[data-active-editor-pane="true"]');
+    if (activePane !== null) {
+      const previous = previousFocus !== null && activePane.contains(previousFocus) && previousFocus.closest("[hidden]") === null
+        ? previousFocus : null;
+      const controls = activePane.querySelectorAll<HTMLElement>(
+        '.tkr-board-open-inspector, [data-tkr-editor] :is(button, input, select, textarea):not(:disabled), [data-tkr-editor] [tabindex]:not([tabindex="-1"])',
+      );
+      (previous ?? Array.from(controls).find((control) => control.closest("[hidden]") === null))?.focus();
+      if (!activePane.contains(element.ownerDocument.activeElement)) activePane.focus();
+    }
     opened = false;
     display();
   };

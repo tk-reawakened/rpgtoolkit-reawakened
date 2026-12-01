@@ -14,6 +14,8 @@ export interface VisitEntry {
   readonly originPath: string;
   /** The project-relative path visited. */
   readonly targetPath: string;
+  /** The exact mounted origin view, or `null` for hosts that do not own view identities. */
+  readonly originViewKey: string | null;
 }
 
 export interface VisitSnapshot {
@@ -28,7 +30,7 @@ export type VisitResult =
 
 export type ReturnResult =
   /** The origin is open again in front. `reopened` is true when it had been closed and was read from its file. */
-  | { readonly ok: true; readonly document: AnyDocument; readonly reopened: boolean; readonly message: string | null }
+  | { readonly ok: true; readonly document: AnyDocument; readonly reopened: boolean; readonly message: string | null; readonly originViewKey: string | null }
   | { readonly ok: false; readonly reason: "nothing-to-return-to" | "origin-lost"; readonly message: string };
 
 export interface Visits {
@@ -37,16 +39,16 @@ export interface Visits {
   /**
    * Open `targetPath` (one model per document, so a document already open is the same one) and remember `origin`. A
    * visit to the origin itself, or to a document that is already the latest visit's target from the same origin, is
-   * not recorded twice.
+   * not recorded twice. Hosts with multiple views pass the view that initiated the visit.
    */
-  visit(origin: AnyDocument, targetPath: string): Promise<VisitResult>;
+  visit(origin: AnyDocument, targetPath: string, originViewKey?: string): Promise<VisitResult>;
   /** Go back to the origin of the latest visit. */
   returnFromVisit(): Promise<ReturnResult>;
   /**
    * Record a visit without opening anything, for a host that opens documents itself (VS Code's workbench opens its own
    * editors). The same rules as `visit` apply to repeats; a visit to the origin itself is not recorded.
    */
-  begin(originPath: string, targetPath: string): void;
+  begin(originPath: string, targetPath: string, originViewKey?: string): void;
   /** Take the latest visit off the stack and give it, without opening anything; `null` when there is none. */
   end(): VisitEntry | null;
 }
@@ -70,9 +72,11 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
 
   const record = (entry: VisitEntry): void => {
     const last = stack.at(-1);
-    const same = foldPath(entry.originPath) === foldPath(entry.targetPath)
-      || (last !== undefined && foldPath(last.originPath) === foldPath(entry.originPath) && foldPath(last.targetPath) === foldPath(entry.targetPath));
-    if (!same) publish([...stack, entry]);
+    const sameOriginAndTarget = last !== undefined
+      && foldPath(last.originPath) === foldPath(entry.originPath)
+      && foldPath(last.targetPath) === foldPath(entry.targetPath)
+      && last.originViewKey === entry.originViewKey;
+    if (foldPath(entry.originPath) !== foldPath(entry.targetPath) && !sameOriginAndTarget) publish([...stack, entry]);
   };
 
   return {
@@ -81,14 +85,14 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    async visit(origin, targetPath) {
+    async visit(origin, targetPath, originViewKey) {
       const opened = await workspace.open(targetPath);
       if (!opened.ok) return opened;
-      record({ originPath: origin.identity.path, targetPath: opened.document.identity.path });
+      record({ originPath: origin.identity.path, targetPath: opened.document.identity.path, originViewKey: originViewKey ?? null });
       return { ok: true, document: opened.document };
     },
-    begin(originPath, targetPath) {
-      record({ originPath, targetPath });
+    begin(originPath, targetPath, originViewKey) {
+      record({ originPath, targetPath, originViewKey: originViewKey ?? null });
     },
     end() {
       const entry = stack.at(-1);
@@ -102,7 +106,7 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
       const open = workspace.documents().find((document) => foldPath(document.identity.path) === foldPath(entry.originPath));
       if (open !== undefined) {
         publish(stack.slice(0, -1));
-        return { ok: true, document: open, reopened: false, message: null };
+        return { ok: true, document: open, reopened: false, message: null, originViewKey: entry.originViewKey };
       }
       // The origin was closed while the visit was open. Reopen it from its file: this reads, and changes nothing.
       const reopened = await workspace.open(entry.originPath);
@@ -121,6 +125,7 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
         document: reopened.document,
         reopened: true,
         message: `${entry.originPath} had been closed, so it was opened again from its file. Edits that were not saved before it closed are not in it.`,
+        originViewKey: entry.originViewKey,
       };
     },
   };

@@ -216,7 +216,8 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
       {dirtyDraft ? <CommandButton command="board.settings.discard">Discard properties draft</CommandButton> : null}
       {navigation?.setInitialBoard && <CommandButton command="board.settings.setInitial">Set as initial board</CommandButton>}
       {confirmInitial && (
-        <dialog ref={initialDialog} aria-labelledby={initialTitle} onCancel={(event) => { event.preventDefault(); commands.execute("board.settings.cancelInitial"); }}>
+        <dialog ref={initialDialog} aria-labelledby={initialTitle} onClose={() => setConfirmInitial(false)}
+          onCancel={(event) => { event.preventDefault(); commands.execute("board.settings.cancelInitial"); }}>
           <h2 id={initialTitle}>Set initial board</h2>
           <p>Change the owning game file's initial board to {doc.identity.path}? This edits the game file separately from this board.</p>
           <CommandButton command="board.settings.confirmInitial">Set initial board</CommandButton>

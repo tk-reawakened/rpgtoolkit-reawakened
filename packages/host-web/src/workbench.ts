@@ -70,6 +70,7 @@ import {
   type ProjectLayoutOwner,
   foldPath,
   type DocumentViewLease,
+  type CloseResult,
 } from "@tk-reawakened/editor-model";
 import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, mountCheckpoints, mountAssetPicker, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type BattleBackgroundAuditionTarget, type LanguageLease, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { mountDocumentView, programPreferencesModelFor, type DocumentView, type WebProject } from "./index.ts";
@@ -122,6 +123,14 @@ export interface Workbench {
   readonly tabs: Tabs;
   readonly layout: LayoutModel;
   readonly visits: Visits;
+  /** The document in the pane that currently owns editor focus. */
+  activeDocument(): AnyDocument | null;
+  /** Capture the precise view owning focus so an async action can close that same view later. */
+  activeView(): { readonly document: AnyDocument; close(): Promise<CloseResult> } | null;
+  /** The document attached to the split pane, independently of which pane owns focus. */
+  splitDocument(): AnyDocument | null;
+  /** Close the optional split view through its view lease, asking before its last view loses unsaved work. */
+  closeSplitView(): Promise<CloseResult>;
   /** Open the file the way its route says; a Toolkit document opens in a tab (or comes to the front, if it is open). */
   openPath(path: string): Promise<void>;
   /** Open an already loaded document after resolving and caching its owning game layout. */
@@ -240,6 +249,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   let lastPrimaryTab: string | null = null;
   let nextViewId = 1;
   const views = new Map<string, { readonly viewKey: string; readonly document: AnyDocument; readonly view: DocumentView; shownIn: HTMLElement | null }>();
+  const activeDocument = (): AnyDocument | null => {
+    if (focusedPane === "split") return splitEntry?.document ?? null;
+    const active = tabs.getSnapshot().active;
+    return active === null ? null : views.get(active)?.document
+      ?? workspace.documents().find((candidate) => candidate.identity.key === active)
+      ?? null;
+  };
   const mountView = options.mountDocumentView ?? mountDocumentView;
   const boardInspectorElements = new Map<string, HTMLElement>();
   let boardInspectorDock: BoardInspectorDock | null = null;
@@ -252,6 +268,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     boardInspectorElements.set(key, inspector);
     return { kind: "local", inspector, reveal: () => {
       if (activeBoardViewKey === key) boardInspectorDock?.reveal();
+    }, reportNotice: (message) => {
+      if (boardInspectorDock?.reportNotice(message) !== true) void tell(message);
     } };
   };
   let declaredLayouts: Promise<readonly BrowserProjectLayoutOwner[]> | null = null;
@@ -308,24 +326,26 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     subscribe(listener) {
       let current = sessionForActiveGame();
       let unsubscribeSession = current.subscribe(listener);
-      const unsubscribeTabs = tabs.subscribe(() => {
+      const refresh = (): void => {
         const next = sessionForActiveGame();
         if (next === current) return;
         unsubscribeSession();
         current = next;
         unsubscribeSession = current.subscribe(listener);
         listener([]);
-      });
+      };
+      const unsubscribeTabs = tabs.subscribe(refresh);
+      const unsubscribeSplit = splitState.subscribe(refresh);
       return () => {
         unsubscribeTabs();
+        unsubscribeSplit();
         unsubscribeSession();
       };
     },
   };
   function sessionForActiveGame(): BrowserSession {
-    const active = tabs.getSnapshot().active;
-    const document = active === null ? undefined : views.get(active)?.document;
-    if (document === undefined) return project.browserSessionForGame(main);
+    const document = activeDocument();
+    if (document === null) return project.browserSessionForGame(main);
     const { key, path } = document.identity;
     if (document.kind === "battle-background") return project.browserSessionForGame(shellOwnerForPath(path).mainPath);
     const owner = ownersByDocument.get(key) ?? fallbackOwnerForPath(path);
@@ -456,7 +476,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   const mountLiveView = (document: AnyDocument, container: HTMLElement, owner: ProjectLayoutOwner, viewKey: string): DocumentView => {
     const boardWorkspace = boardWorkspaceFor(viewKey, document);
     return mountView(project, document, container, owner.layout, async (visit) => {
-      const result = await visits.visit(document, visit.path);
+      const result = await visits.visit(document, visit.path, viewKey);
       if (!result.ok) return "message" in result.error ? result.error.message : result.error.error.message;
       await show(result.document);
       revealSourceTile(result.document, visit.tile);
@@ -471,7 +491,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         if (!isLinkedEditorKind(kind)) return "This value is inline code or has no linked asset editor. Its text has not been changed.";
         // Battle-data forms pass an already-resolved project path; other callers pass stored references.
         if (document.kind === "special-move" || document.kind === "status-effect" || document.kind === "battle-background") {
-          const checked = await visits.visit(document, path);
+          const checked = await visits.visit(document, path, viewKey);
           if (!checked.ok) return "message" in checked.error ? checked.error.message : checked.error.error.message;
           await show(checked.document);
           return null;
@@ -479,7 +499,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         const folder = kind === "board" ? "boards" : kind === "program" ? "programs" : kind === "item" ? "items" : kind === "character" ? "characters" : kind === "tile-bitmap" ? "bitmaps" : kind === "special-move" ? "specialMoves" : kind === "status-effect" ? "statusEffects" : "animations";
         const inFolder = path.toLowerCase().startsWith(referencePath(layout, folder, "").toLowerCase());
         const target = kind === "animation" || (kind === "tile-bitmap" && inFolder) || ((kind === "special-move" || kind === "status-effect" || kind === "program") && inFolder) ? path : referencePath(layout, folder, path);
-        const visited = await visits.visit(document, target);
+        const visited = await visits.visit(document, target, viewKey);
         if (!visited.ok) return "message" in visited.error ? visited.error.message : visited.error.error.message;
         await show(visited.document);
         return null;
@@ -487,8 +507,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       returnFromVisit: async () => {
         const returned = await visits.returnFromVisit();
         if (!returned.ok) return returned.message;
-        await show(returned.document);
-        return returned.message;
+        const problem = await showReturnedVisit(returned.document, returned.originViewKey);
+        return problem ?? returned.message;
       },
       setInitialBoard: async (boardPath) => {
         if (owner.mainPath === null) return "No owning main game file is available, so this board cannot be made the initial board.";
@@ -525,7 +545,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     const snapshot = tabs.getSnapshot();
     if (snapshot.active !== lastPrimaryTab) {
       lastPrimaryTab = snapshot.active;
-      focusedPane = "primary";
+      focusedPane = snapshot.active === null && splitEntry !== null ? "split" : "primary";
     }
     const open = new Set(snapshot.tabs.map((tab) => tab.key));
     for (const [key, entry] of [...views]) {
@@ -595,6 +615,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     if (splitSlot !== null && split === null) splitSlot.replaceChildren();
     if (focusedPane === "split" && splitEntry === null) focusedPane = "primary";
     markActivePane();
+    splitState.setFocused(focusedPane === "split");
     publishActiveView();
     for (const pane of [...slot.children]) if (pane.childNodes.length === 0) pane.remove();
   };
@@ -612,6 +633,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   const setFocusedPane = (pane: "primary" | "split"): void => {
     focusedPane = pane;
     markActivePane();
+    splitState.setFocused(pane === "split");
     publishActiveView();
   };
 
@@ -622,9 +644,26 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       return `Could not resolve the owning game's layout for ${document.identity.path}: ${error instanceof Error ? error.message : String(error)}`;
     }
     if (disposed) return "The workbench is closed.";
+    if (splitEntry?.document === document && !tabs.getSnapshot().tabs.some((tab) => tab.key === document.identity.key)) {
+      setFocusedPane("split");
+      splitSlot?.focus();
+      return null;
+    }
     tabs.open(document);
+    setFocusedPane("primary");
     version += 1;
     return null;
+  };
+  const showReturnedVisit = async (document: AnyDocument, originViewKey: string | null): Promise<string | null> => {
+    if (originViewKey !== null && splitEntry?.viewKey === originViewKey && splitEntry.document === document) {
+      focusedPane = "split";
+      markActivePane();
+      splitState.setFocused(true);
+      publishActiveView();
+      splitSlot?.focus({ preventScroll: true });
+      return null;
+    }
+    return show(document);
   };
   const openDocument = async (document: AnyDocument): Promise<string | null> => {
     try {
@@ -797,9 +836,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     return snapshot.dirty || snapshot.saving || snapshot.conflict !== null || workspace.pendingEdits(document).busy();
   };
   const activeBoardDocument = (): AnyDocument | null => {
-    if (focusedPane === "split") return splitEntry?.document.kind === "board" ? splitEntry.document : null;
-    const active = tabs.getSnapshot().active;
-    return active === null ? null : workspace.documents().find((document) => document.identity.key === active && document.kind === "board") ?? null;
+    const document = activeDocument();
+    return document?.kind === "board" ? document : null;
   };
   const upgradeCopy = async (boardPath: string, operation: "stacked-to-rotated" | "tile-to-pixel" | "pre-vector", isPending: () => boolean): Promise<void> => {
     const owner = await ownerForPath(boardPath).catch(async (error: unknown) => {
@@ -1139,19 +1177,42 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     },
   });
   const launcher = createLauncher({ services, workspace });
-  const closeSplitPane = async (): Promise<void> => {
-    const lease = splitEntry?.lease;
-    if (lease !== undefined) {
-      const result = await lease.close();
-      if (!result.closed) {
-        await tell(result.reason === "cancelled" ? "The split view was not closed." : `The split view was not closed: ${result.failure.message}`);
-        return;
-      }
-    }
+  const closeSplitView = async (): Promise<CloseResult> => {
+    const entry = splitEntry;
+    const result = entry === null ? { closed: true as const } : await entry.lease.close();
+    if (!result.closed) return result;
+    if (entry !== null && splitEntry !== entry) return result;
     focusedPane = "primary";
     splitState.close();
     slot?.focus();
     publishActiveView();
+    return result;
+  };
+  const activeView = (): { readonly document: AnyDocument; close(): Promise<CloseResult> } | null => {
+    const document = activeDocument();
+    if (document === null) return null;
+    if (focusedPane === "split") {
+      const entry = splitEntry;
+      if (entry === null || entry.document !== document) return null;
+      return {
+        document,
+        close: async () => splitEntry === entry ? closeSplitView() : { closed: true },
+      };
+    }
+    const key = tabs.getSnapshot().active;
+    const entry = key === null ? undefined : views.get(key);
+    if (key === null || entry === undefined || entry.document !== document) return null;
+    return {
+      document,
+      close: async () => views.get(key) === entry ? tabs.close(key) : { closed: true },
+    };
+  };
+  const splitDocument = (): AnyDocument | null => splitEntry?.document ?? null;
+  const closeSplitPane = async (): Promise<void> => {
+    const result = await closeSplitView();
+    if (!result.closed) {
+      await tell(result.reason === "cancelled" ? "The split view was not closed." : `The split view was not closed: ${result.failure.message}`);
+    }
   };
   const splitCommands: readonly WorkbenchCommand[] = [
     {
@@ -1159,14 +1220,15 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       category: "View",
       label: "Split editor",
       run: async () => {
-        const current = primaryDocument();
+        if (splitState.getSnapshot() !== null) return;
+        const current = activeDocument();
         const board = current?.kind === "board" ? current : workspace.documents().find((candidate) => candidate.kind === "board");
         if (board === undefined) {
           await tell("Open a board before splitting the editor.");
           return;
         }
         focusedPane = "primary";
-        splitState.open(board.identity.key);
+        splitState.open(board.identity.key, board.identity.path);
       },
     },
     {
@@ -1186,7 +1248,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         return;
       }
     }
-    splitState.open(document.identity.key);
+    splitState.open(document.identity.key, document.identity.path);
   };
   const shellWorkspace = {
     ...workspace,
@@ -1238,9 +1300,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     onReturnFromVisit: async () => {
       const returned = await visits.returnFromVisit();
       if (!returned.ok) return returned.message;
-      const problem = await show(returned.document);
-      if (problem !== null) return problem;
-      return returned.message;
+      const problem = await showReturnedVisit(returned.document, returned.originViewKey);
+      return problem ?? returned.message;
     },
     version,
     onOpened: (result) => {
@@ -1287,12 +1348,19 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     tabs,
     layout,
     visits,
+    activeDocument,
+    activeView,
+    splitDocument,
+    closeSplitView,
     openPath,
     openDocument,
     ownerForDocumentPath: ownerForPath,
     auditionForDocument,
     async visit(origin, path) {
-      const result = await visits.visit(origin, path);
+      const originViewKey = activeDocument() === origin
+        ? focusedPane === "split" ? splitEntry?.viewKey : views.get(origin.identity.key)?.viewKey
+        : undefined;
+      const result = await visits.visit(origin, path, originViewKey);
       if (result.ok) {
         const problem = await show(result.document);
         if (problem !== null) await tell(problem);
@@ -1302,7 +1370,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     async returnFromVisit() {
       const result = await visits.returnFromVisit();
       if (result.ok) {
-        const problem = await show(result.document);
+        const problem = await showReturnedVisit(result.document, result.originViewKey);
         if (problem !== null) await tell(problem);
       }
       return result;

@@ -23,6 +23,7 @@ test("hiding the inspector returns focus to the active non-board editor pane", a
   const active = document.createElement("div");
   active.className = "tkr-editor-slot";
   active.dataset.activeEditorPane = "true";
+  active.innerHTML = '<div hidden><section data-tkr-editor="Board"><button class="tkr-board-open-inspector">Hidden Board</button></section></div>';
   const editor = document.createElement("section");
   editor.dataset.tkrEditor = "Script";
   const editorControl = document.createElement("input");

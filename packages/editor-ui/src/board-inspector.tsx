@@ -16,6 +16,7 @@ export interface BoardInspectorProps {
   readonly onEdited: (event: DocumentEdited) => void;
   readonly run: (action: BoardInspectorAction, state: BoardInspectorState) => Promise<BoardInspectorResult>;
   readonly isLive?: () => boolean;
+  readonly reportNotice?: (message: string) => boolean;
   readonly navigation?: BoardPropertiesNavigation;
   readonly objectNavigation?: BoardObjectsNavigation;
   readonly audition?: AuditionPanel;
@@ -29,15 +30,18 @@ export function BoardInspector(props: BoardInspectorProps) {
   const snapshot = useDocumentSnapshot(doc);
   const [message, setMessage] = useState<string | null>(null);
   const disabled = snapshot.readOnly !== null || state.busy || state.revision !== snapshot.revision;
+  const refuse = (why: string): void => {
+    if (props.reportNotice?.(why) !== true) setMessage(why);
+  };
   const invoke = async (action: BoardInspectorAction): Promise<BoardInspectorResult> => {
     setMessage(null);
     try {
       const result = await run(action, state);
-      if (!result.ok) setMessage(result.message);
+      if (!result.ok) refuse(result.message);
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      setMessage(message);
+      refuse(message);
       return { ok: false, message };
     }
   };

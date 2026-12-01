@@ -206,6 +206,13 @@ const menuItem = async (el: HTMLElement, menu: string, item: string): Promise<vo
   await click(found);
 };
 
+test("hosts without split commands do not render split chrome", async () => {
+  const s = await setup();
+  equal(s.el.querySelector(".tkr-split-commands"), null);
+  equal(s.el.querySelector(".tkr-browser-split-pane"), null);
+});
+
+
 test("the Files panel lists the project, is one tab stop, and moves, expands and opens with the keyboard", async () => {
   const s = await setup();
   equal(s.el.querySelector('[role="tree"]')?.getAttribute("aria-label"), "Project files");
