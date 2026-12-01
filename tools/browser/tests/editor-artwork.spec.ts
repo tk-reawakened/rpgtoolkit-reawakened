@@ -621,6 +621,91 @@ test("actual browser imports a pixel into an editable tileset session copy", asy
   await expect(page.getByRole("tab", { name: "standalone.tst, unsaved changes" })).toBeVisible();
 });
 
+test("actual browser appends a reviewed tile to populated and empty legacy sets", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  const detail16 = tilesetDetail(2);
+  if (detail16 === undefined) throw new Error("The authored empty 16px TST detail is unavailable");
+  const empty = writeTileset({ version: 20, detail: detail16, tiles: [], residue: new Uint8Array([0x71]) });
+  if (!empty.ok) throw empty.error;
+  const emptyBytes = Array.from(empty.value);
+  const cropColor = (x: number, y: number): Rgba => x === 1 && y === 3 ? blue : x === 6 && y === 1 ? [0, 0, 0, 0] : pink;
+  const image = proofPng(32, 32, cropColor);
+  await page.addInitScript((bytes) => {
+    Object.defineProperty(window, "showOpenFilePicker", { configurable: true, value: async () => [
+      { getFile: async () => new File([new Uint8Array(bytes)], "proof.png", { type: "image/png" }) },
+    ] });
+  }, image);
+  const folder = await installProject(page, [
+    { path: "Main/example.gam", bytes: mainBytes },
+    { path: "Tiles/art.tst", bytes: artBytes },
+    { path: "Tiles/other.tst", bytes: otherBytes },
+    { path: "Tiles/empty.tst", bytes: emptyBytes },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, "Tiles/art.tst");
+  const main = primary(page).getByRole("region", { name: "Tileset artwork", exact: true });
+  const launcher = main.getByRole("button", { name: "Import Tile Image", exact: true });
+  const region = main.getByRole("region", { name: "Tile image import" });
+  const crop = main.getByRole("img", { name: "Tile image crop", exact: true });
+  const destination = main.getByRole("combobox", { name: "Import destination", exact: true });
+  const append = async (before: readonly number[], nextSlot: number, path: string, size: 16 | 32): Promise<void> => {
+    const tab = page.getByRole("tab", { name: new RegExp(`^${path.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
+    await launcher.click();
+    await expect(crop).toBeVisible();
+    if (nextSlot === 1) await expect(destination).toHaveValue("append");
+    else await destination.selectOption("append");
+    const apply = region.getByRole("button", { name: `Append Tile ${nextSlot}`, exact: true });
+    await expect(apply).toBeVisible();
+    await expectPixel(page, crop, 1, 3, blue, size);
+    await expectPixel(page, crop, 6, 1, [0, 0, 0, 0], size);
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(tab).toHaveAttribute("aria-label", path);
+    await region.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect.poll(() => storedBytes(page, folder, path)).toEqual(before);
+
+    await launcher.click();
+    await expect(crop).toBeVisible();
+    await destination.selectOption("append");
+    const nextApply = region.getByRole("button", { name: `Append Tile ${nextSlot}`, exact: true });
+    await expect(nextApply).toBeVisible();
+    await nextApply.click();
+    const addedBlock: number[] = [];
+    for (let x = 0; x < size; x += 1) {
+      for (let y = 0; y < size; y += 1) {
+        const color = cropColor(x, y);
+        addedBlock.push(...(color[3] === 0 ? [0, 1, 2] : color.slice(0, 3)));
+      }
+    }
+    // Keep the previous header (except the two-byte count), exact old blocks,
+    // and trailing residue; the new block precedes the residue.
+    const blockEnd = 6 + (nextSlot - 1) * size * size * 3;
+    const expected = [...before.slice(0, blockEnd), ...addedBlock, ...before.slice(blockEnd)];
+    expected[2] = nextSlot & 255;
+    expected[3] = nextSlot >>> 8;
+    await expect(main.getByLabel("Tile", { exact: true })).toHaveValue(String(nextSlot - 1));
+    const save = page.getByRole("button", { name: "Save active editor", exact: true });
+    await expect(tab).toHaveAttribute("aria-label", `${path}, unsaved changes`);
+    await save.click();
+    await expect.poll(() => storedBytes(page, folder, path)).toEqual(expected);
+    const canvas = surface(main);
+    await expectPixel(page, canvas, 1, 3, blue, size);
+    await canvas.focus();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(tab).toHaveAttribute("aria-label", `${path}, unsaved changes`);
+    await save.click();
+    await expect.poll(() => storedBytes(page, folder, path)).toEqual(before);
+  };
+
+  await append(artBytes, ORIGINAL.value.tiles.length + 1, "Tiles/art.tst", 32);
+  await openFile(page, "Tiles/empty.tst");
+  await expect(page.getByRole("tab", { name: "Tiles/empty.tst", exact: true })).toHaveAttribute("aria-selected", "true");
+  await append(emptyBytes, 1, "Tiles/empty.tst", 16);
+  expect(await storedBytes(page, folder, "Tiles/other.tst")).toEqual(otherBytes);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
 test("actual browser queues distinct transforms activated during a pending edit", async ({ page }, testInfo) => {
   const errors = observeErrors(page);
   await setup(page);

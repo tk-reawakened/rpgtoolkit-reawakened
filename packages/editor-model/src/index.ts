@@ -28,6 +28,7 @@ export {
   createTilesetArtDocument,
   openTilesetArtDocument,
   tilesetArtCodec,
+  type AppendTilesetTileCommand,
   type PaintTilesetPixelsCommand,
   type TransformTilesetPixelsCommand,
   type TilesetArtCommand,
