@@ -40,7 +40,12 @@ export type Mp3PlaybackInfo = {
   readonly encodedFrames: number;
   readonly leadingDelayFrames: number;
   readonly trailingPaddingFrames: number;
-  readonly retainedInfoFrameSamples: number;
+  /** Validated MPEG audio payload after excluding a recognized first metadata frame. */
+  readonly mp3Audio: {
+    readonly startByte: number;
+    readonly endByte: number;
+    readonly hasEncoderTrim: boolean;
+  } | null;
 };
 export function decodeMp3(bytes: Uint8Array): Result<AudioInfo> {
   const result = decodeMp3PlaybackInfo(bytes);
@@ -73,7 +78,7 @@ export function decodeMp3PlaybackInfo(bytes: Uint8Array): Result<Mp3PlaybackInfo
   }
   let end=bytes.length, offset=start, first:Frame|null=null, count=0, xingFrame=false, vbriFrame=false, xingCount:number|null=null, trimDelay=0,trimPadding=0;
   const scratch: Frame = {version:1,rate:0,channels:0,bytes:0,samples:0,side:0,crc:0};
-  let retainedInfoFrameSamples = 0;
+  let hasEncoderTrim = false;
   while(offset+4<=end){
     if(!frame(bytes,offset,scratch)){if(offset+128===end&&ascii(bytes,offset,"TAG")){end=offset;break;}if(offset===start)return audioError(offset,"expected an MPEG Layer III frame");return audioError(offset,"invalid MPEG Layer III frame sequence");}
     if(first&&(scratch.version!==first.version||scratch.rate!==first.rate||scratch.channels!==first.channels)) return audioError(offset,"MPEG version, sample rate and channels must stay constant");
@@ -86,12 +91,11 @@ export function decodeMp3PlaybackInfo(bytes: Uint8Array): Result<Mp3PlaybackInfo
         const flags=((bytes[xing+4]??0)*0x1000000)+((bytes[xing+5]??0)<<16)+((bytes[xing+6]??0)<<8)+(bytes[xing+7]??0);
         let p=xing+8;
         if(flags&1){if(p+4>offset+scratch.bytes)return audioError(p,"truncated Xing frame count");xingCount=((bytes[p]??0)*0x1000000)+((bytes[p+1]??0)<<16)+((bytes[p+2]??0)<<8)+(bytes[p+3]??0);p+=4;}
-        const xingBytesOffset = flags & 2 ? p : null;
-        if(xingBytesOffset!==null)p+=4;if(flags&4)p+=100;if(flags&8)p+=4;
+        if(flags&2)p+=4;if(flags&4)p+=100;if(flags&8)p+=4;
         if(p>offset+scratch.bytes)return audioError(p,"truncated Xing optional fields");
-        if (xingCount === null && (xingBytesOffset === null || u32be(bytes, xingBytesOffset) === 0)) retainedInfoFrameSamples = scratch.samples;
         if (ascii(bytes,p,"LAME") || ascii(bytes,p,"Lavf") || ascii(bytes,p,"Lavc")) {
           if (p+36>offset+scratch.bytes)return audioError(p,"truncated Xing encoder information record");
+          hasEncoderTrim = true;
           trimDelay=((bytes[p+21]??0)<<4)|((bytes[p+22]??0)>>4);
           trimPadding=(((bytes[p+22]??0)&15)<<8)|(bytes[p+23]??0);
         }
@@ -123,7 +127,7 @@ export function decodeMp3PlaybackInfo(bytes: Uint8Array): Result<Mp3PlaybackInfo
       encodedFrames: audioFrames * first.samples,
       leadingDelayFrames: trimDelay,
       trailingPaddingFrames: trimPadding,
-      retainedInfoFrameSamples,
+      mp3Audio: xingFrame || vbriFrame ? { startByte: start + first.bytes, endByte: end, hasEncoderTrim } : null,
     },
     warnings: [],
   };

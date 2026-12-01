@@ -91,31 +91,13 @@ export function isHostDecodedAudio(bytes: Uint8Array, key: AssetKey): boolean {
 
 /** Compare host lengths before rounding to the playback tick duration. */
 function retainedLeadingSamples(decodedLength: number, playback: AudioPlaybackInfo, outputFrames: (samples: number) => number): number {
-  const { encodedFrames, leadingDelayFrames, trailingPaddingFrames, retainedInfoFrameSamples } = playback;
-  if (encodedFrames <= 0) return 0;
-  const distance = (sourceFrames: number): number => sourceFrames < 0 ? Number.POSITIVE_INFINITY : Math.min(
-    Math.abs(decodedLength - outputFrames(sourceFrames)),
-    Math.abs(decodedLength - outputFrames(sourceFrames - trailingPaddingFrames)),
+  const { encodedFrames, leadingDelayFrames, trailingPaddingFrames } = playback;
+  if (encodedFrames <= 0 || leadingDelayFrames === 0) return 0;
+  const distance = (samples: number): number => Math.min(
+    Math.abs(decodedLength - outputFrames(samples)),
+    Math.abs(decodedLength - outputFrames(samples - trailingPaddingFrames)),
   );
-  let nearestDistance = distance(encodedFrames - leadingDelayFrames);
-  let trim = 0;
-  const consider = (sourceFrames: number, leadingSamples: number): void => {
-    const delta = distance(sourceFrames);
-    if (delta < nearestDistance || (delta === nearestDistance && leadingSamples < trim)) {
-      nearestDistance = delta;
-      trim = leadingSamples;
-    }
-  };
-  if (leadingDelayFrames > 0) consider(encodedFrames, leadingDelayFrames);
-  if (retainedInfoFrameSamples > 0) {
-    consider(encodedFrames - leadingDelayFrames - MP3_DECODER_DELAY_SAMPLES, 0);
-    const includingInfo = encodedFrames + retainedInfoFrameSamples;
-    consider(includingInfo, retainedInfoFrameSamples + leadingDelayFrames);
-    consider(includingInfo - leadingDelayFrames, retainedInfoFrameSamples);
-    // The 529-sample discard applies with or without the Info frame, so its full length is still the difference.
-    consider(includingInfo - leadingDelayFrames - MP3_DECODER_DELAY_SAMPLES, retainedInfoFrameSamples);
-  }
-  return trim;
+  return distance(encodedFrames) < distance(encodedFrames - leadingDelayFrames) ? leadingDelayFrames : 0;
 }
 
 /**
@@ -140,16 +122,29 @@ export function prepareHostDecodedAudio(decoded: DecodedAudio, playback: AudioPl
   }
   const sourceRate = info.sampleRateHz ?? outputRateHz;
   const outputFrames = (sourceFrames: number): number => Math.floor(sourceFrames * outputRateHz / sourceRate);
-  const delayFrames = playback.leadingDelayFrames;
-  const paddingFrames = playback.trailingPaddingFrames;
-  if (lengthTicks !== null) {
+  const { mp3Audio, encodedFrames, leadingDelayFrames, trailingPaddingFrames } = playback;
+  let leadingFrame = 0;
+  let endFrame = decoded.length;
+  if (mp3Audio !== null) {
+    const mp3OutputFrame = (sourceFrame: number): number => Math.round(sourceFrame * outputRateHz / sourceRate);
+    const fullLengthDelta = Math.abs(decoded.length - mp3OutputFrame(encodedFrames));
+    const reducedLengthDelta = Math.abs(decoded.length - mp3OutputFrame(encodedFrames - MP3_DECODER_DELAY_SAMPLES));
+    if (!Number.isSafeInteger(decoded.length) || Math.min(fullLengthDelta, reducedLengthDelta) > 1) {
+      throw new HostAudioDecodeError("format.unsupported", `host decoder returned ${decoded.length} frames for ${encodedFrames} MPEG audio samples at ${sourceRate} Hz`);
+    }
+    if (mp3Audio.hasEncoderTrim) {
+      const removedDecoderDelay = reducedLengthDelta < fullLengthDelta ? MP3_DECODER_DELAY_SAMPLES : 0;
+      leadingFrame = mp3OutputFrame(leadingDelayFrames + MP3_DECODER_DELAY_SAMPLES - removedDecoderDelay);
+      const trailingTrim = Math.max(0, trailingPaddingFrames - MP3_DECODER_DELAY_SAMPLES);
+      endFrame = Math.min(decoded.length, mp3OutputFrame(encodedFrames - removedDecoderDelay - trailingTrim));
+    }
+  } else if (lengthTicks !== null) {
     const toleranceFrames = Math.ceil(outputRateHz / TICKS_PER_SECOND);
-    const trimFrames = Math.ceil((delayFrames + paddingFrames) * outputRateHz / sourceRate);
+    const trimFrames = Math.ceil((leadingDelayFrames + trailingPaddingFrames) * outputRateHz / sourceRate);
     const decoderDelayFrames = info.format === "audio.mp3" ? MP3_DECODER_DELAY_SAMPLES : 0;
     const decoderDelay = Math.ceil(decoderDelayFrames * outputRateHz / sourceRate);
     const minimumFrames = Math.max(0, expectedFrames - toleranceFrames - decoderDelay);
-    const retainedInfoFrames = Math.ceil(playback.retainedInfoFrameSamples * outputRateHz / sourceRate);
-    const maximumFrames = expectedFrames + toleranceFrames + trimFrames + retainedInfoFrames;
+    const maximumFrames = expectedFrames + toleranceFrames + trimFrames;
     if (!Number.isSafeInteger(decoded.length) || decoded.length < minimumFrames || decoded.length > maximumFrames) {
       throw new HostAudioDecodeError(
         "format.unsupported",
@@ -157,16 +152,16 @@ export function prepareHostDecodedAudio(decoded: DecodedAudio, playback: AudioPl
       );
     }
   }
+  if (mp3Audio === null) leadingFrame = outputFrames(retainedLeadingSamples(decoded.length, playback, outputFrames));
   if (expectedFrames * channels > 0x7fff_ffff) {
     throw new HostAudioDecodeError("format.unsupported", "decoded audio exceeds the host PCM allocation limit");
   }
-  const leadingDelay = Math.min(outputFrames(retainedLeadingSamples(decoded.length, playback, outputFrames)), decoded.length);
   const samples = new Float32Array(expectedFrames * channels);
-  const frames = Math.min(expectedFrames, Math.max(0, decoded.length - leadingDelay));
+  const frames = Math.min(expectedFrames, Math.max(0, endFrame - leadingFrame));
   const left = decoded.getChannelData(0);
   const right = channels === 2 ? decoded.getChannelData(1) : left;
   for (let frame = 0; frame < frames; frame += 1) {
-    const sourceFrame = frame + leadingDelay;
+    const sourceFrame = frame + leadingFrame;
     samples[frame * channels] = left[sourceFrame] ?? 0;
     if (channels === 2) samples[frame * 2 + 1] = right[sourceFrame] ?? 0;
   }
@@ -179,12 +174,14 @@ export function prepareHostDecodedAudio(decoded: DecodedAudio, playback: AudioPl
   };
 }
 
-/** Decode original media bytes with the host AudioContext and prepare them for the existing PCM voice. */
+/** Decode original audio payload bytes with the host AudioContext and prepare them for the existing PCM voice. */
 export async function decodeHostAudio(context: BaseAudioContext, bytes: Uint8Array, key: AssetKey): Promise<HostDecodedAudio | null> {
   const info = decoderFor(bytes, key);
   if (info === null) return null;
   try {
-    const audio = await context.decodeAudioData(bytes.slice().buffer as ArrayBuffer);
+    const span = info.mp3Audio;
+    const audioBytes = span === null ? bytes : bytes.subarray(span.startByte, span.endByte);
+    const audio = await context.decodeAudioData(new Uint8Array(audioBytes).buffer);
     return prepareHostDecodedAudio(audio, info, context.sampleRate);
   } catch (error) {
     if (error instanceof HostAudioDecodeError) throw error;

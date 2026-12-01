@@ -8,6 +8,7 @@ import {
   createEmptyBoard,
   createEmptyCharacter,
   createEmptyMainFile,
+  decodeAudioPlaybackInfo,
   deriveGameId,
   derivePackageIdentity,
   loadPackage,
@@ -21,7 +22,7 @@ import {
 } from "@tk-reawakened/core";
 import { runMatchingHeadlessPackage } from "./host-audio-headless.ts";
 import { advanceHostAudioSession, findOutputCaptureGaps, installHostAudioProbe, readHostAudioProbe } from "./host-audio-probe.ts";
-import { decodeAuthoredHostAudioReference, HOST_AUDIO_FORMATS, HOST_AUDIO_LOSSY_MAX_ERROR, HOST_AUDIO_REFERENCE_TICKS, HOST_AUDIO_RESAMPLING_MAX_ERROR, makeHostAudioPackage, maximumPcmError, shiftPcmFrames } from "./host-audio-package.ts";
+import { decodeAuthoredHostAudioReference, HOST_AUDIO_FORMATS, HOST_AUDIO_LOSSY_MAX_ERROR, HOST_AUDIO_MP3_MAX_ERROR, HOST_AUDIO_REFERENCE_TICKS, HOST_AUDIO_RESAMPLING_MAX_ERROR, makeHostAudioPackage, maximumPcmError, shiftPcmFrames } from "./host-audio-package.ts";
 import { createWorkletTapAsset } from "./host-audio-worklet-tap.ts";
 
 const root = resolve(fileURLToPath(new URL("../../../", import.meta.url)));
@@ -1473,10 +1474,13 @@ test("make-package live player renders named host music with exact trim, tick le
       expect(prepared?.samples.length, format).toBe(reference.samples.length);
       if (prepared === undefined) throw new Error(`${format} host PCM was not prepared`);
       const trimAndTickError = maximumPcmError(prepared.samples, reference.samples);
-      const pcmTolerance = format.endsWith(".ogg") || format.endsWith(".mp3") ? HOST_AUDIO_LOSSY_MAX_ERROR : HOST_AUDIO_RESAMPLING_MAX_ERROR;
+      const pcmTolerance = format.endsWith(".mp3") ? HOST_AUDIO_MP3_MAX_ERROR
+        : format.endsWith(".ogg") ? HOST_AUDIO_LOSSY_MAX_ERROR : HOST_AUDIO_RESAMPLING_MAX_ERROR;
       expect(trimAndTickError, `${format} prepared PCM keeps the authored frame-zero boundary and exact tick length`).toBeLessThanOrEqual(pcmTolerance);
-      const wrongFirstSample = shiftPcmFrames(prepared.samples, prepared.channels, 1);
-      expect(maximumPcmError(wrongFirstSample, reference.samples), `${format} a one-frame wrong-leading-trim mutation is rejected`).toBeGreaterThan(pcmTolerance);
+      for (const shift of format.endsWith(".mp3") ? [-1, 1] : [1]) {
+        const wrongFirstSample = shiftPcmFrames(prepared.samples, prepared.channels, shift);
+        expect(maximumPcmError(wrongFirstSample, reference.samples), `${format} a ${shift}-frame wrong-leading-trim mutation is rejected`).toBeGreaterThan(pcmTolerance);
+      }
 
       const outputProbe = await readHostAudioProbe(page);
       expect(outputProbe.workletAssetPath, `${format} exact packaged worklet identity`).toBe(tapAsset.productionPath);
@@ -1565,6 +1569,72 @@ test("make-package live player renders named host music with exact trim, tick le
     tapAsset.cleanup();
   }
 });
+
+test("native-rate Chromium MP3 playback is independent of Xing counts", async ({ page }) => {
+  const original = readFileSync(resolve(root, "tools/browser/fixtures/host-audio/host-mp3.mp3"));
+  const metadata = decodeAudioPlaybackInfo(original);
+  if (metadata === null || !metadata.ok || metadata.value.mp3Audio === null) throw new Error("fixture has no MP3 information frame");
+  const { startByte } = metadata.value.mp3Audio;
+  const xing = original.indexOf("Xing");
+  const encoder = original.indexOf("Lavc", xing + 8);
+  expect(xing).toBeGreaterThanOrEqual(0);
+  expect(encoder).toBeGreaterThan(xing + 8);
+  expect(encoder + 36).toBeLessThanOrEqual(startByte);
+  expect(original.readUInt32BE(xing + 4) & 1).toBe(1);
+  const variants = [{ name: "counted", bytes: original }];
+  for (const flags of [0, 2]) {
+    const withoutCount = Buffer.from(original);
+    withoutCount.fill(0, xing + 4, startByte);
+    withoutCount.writeUInt32BE(flags, xing + 4);
+    original.copy(withoutCount, xing + (flags === 0 ? 8 : 12), encoder, encoder + 36);
+    variants.push({ name: flags === 0 ? "omitted" : "zero-byte-count", bytes: withoutCount });
+  }
+
+  const sampleRate = 48_000;
+  const [left, right] = await page.evaluate(async ({ bytes, rate }) => {
+    const context = new OfflineAudioContext(2, 1, rate);
+    const result = await context.decodeAudioData(Uint8Array.from(bytes).buffer);
+    return Array.from({ length: result.numberOfChannels }, (_, channel) => Array.from(result.getChannelData(channel)));
+  }, { bytes: [...original], rate: sampleRate });
+  if (left === undefined || right === undefined) throw new Error("fixture did not decode as stereo");
+  expect(left.length).toBe(24_000);
+  const expected = left.flatMap((sample, frame) => [sample, right[frame]!]);
+  await page.addInitScript((rate) => {
+    const NativeAudioContext = window.AudioContext;
+    window.AudioContext = class extends NativeAudioContext {
+      constructor(options?: AudioContextOptions) {
+        super({ ...options, sampleRate: rate });
+      }
+    };
+  }, sampleRate);
+  const tapAsset = createWorkletTapAsset("browser");
+  const asset = "media/host-mp3.mp3";
+  try {
+    await installHostAudioProbe(page, tapAsset);
+    for (const variant of variants) {
+      const fixture = makeHostAudioPackage("host-mp3.mp3", variant);
+      try {
+        await servePackage(page, fixture);
+        await page.goto(`/packages/runner-web/app/index.html?package=fixtures/packages/${fixture.name}`);
+        await advanceHostAudioSession(page, 95);
+        await page.waitForFunction((key) => window.__hostAudioProbe?.prepared.some((entry) => entry.asset === key), asset);
+        const prepared = await page.evaluate((key) => window.__hostAudioProbe?.prepared.find((entry) => entry.asset === key), asset);
+        if (prepared === undefined) throw new Error(`no prepared MP3 for ${variant.name}`);
+        expect(prepared.outputRateHz, variant.name).toBe(sampleRate);
+        expect(prepared.channels, variant.name).toBe(2);
+        expect(prepared.lengthTicks, variant.name).toBe(30);
+        expect(prepared.samples.slice(0, 2), variant.name).toEqual(expected.slice(0, 2));
+        expect(prepared.samples.slice(-2), variant.name).toEqual(expected.slice(-2));
+        expect(maximumPcmError(prepared.samples, expected), variant.name).toBe(0);
+      } finally {
+        fixture.cleanup();
+      }
+    }
+  } finally {
+    tapAsset.cleanup();
+  }
+});
+
 test("make-package live host format failures retain a located audio diagnostic", async ({ page }) => {
   const fixture = makeHostAudioPackage("host-opus.ogg");
   try {

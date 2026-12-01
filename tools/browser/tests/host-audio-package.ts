@@ -17,6 +17,7 @@ export const HOST_AUDIO_FORMATS: readonly HostAudioFormat[] = formats;
 
 export const HOST_AUDIO_REFERENCE_TICKS = 30;
 export const HOST_AUDIO_LOSSY_MAX_ERROR = 0.018;
+export const HOST_AUDIO_MP3_MAX_ERROR = 0.015;
 export const HOST_AUDIO_RESAMPLING_MAX_ERROR = 0.001;
 
 export type HostAudioPcmReference = {
@@ -105,16 +106,17 @@ export function maximumPcmError(actual: readonly number[], expected: readonly nu
 
 /** Return a wrong-leading-trim mutation of actual interleaved PCM. */
 export function shiftPcmFrames(samples: readonly number[], channels: number, frames: number): number[] {
-  if (!Number.isSafeInteger(channels) || channels < 1 || !Number.isSafeInteger(frames) || frames < 1) {
-    throw new Error("PCM trim mutation requires positive integral channels and frames");
+  if (!Number.isSafeInteger(channels) || channels < 1 || !Number.isSafeInteger(frames) || frames === 0) {
+    throw new Error("PCM trim mutation requires positive integral channels and a nonzero integral shift");
   }
-  const offset = channels * frames;
-  return samples.slice(offset).concat(new Array<number>(Math.min(offset, samples.length)).fill(0));
+  const offset = Math.min(channels * Math.abs(frames), samples.length);
+  const silence = new Array<number>(offset).fill(0);
+  return frames > 0 ? samples.slice(offset).concat(silence) : silence.concat(samples.slice(0, samples.length - offset));
 }
 
 /** Build an actual distribution package through make-package, with one host-decode track as board music. */
-export function makeHostAudioPackage(format: HostAudioFormat) {
-  const name = `host-audio-${format.replaceAll(".", "-")}`;
+export function makeHostAudioPackage(format: HostAudioFormat, variant: { readonly name: string; readonly bytes: Uint8Array } | null = null) {
+  const name = `host-audio-${format.replaceAll(".", "-")}${variant === null ? "" : `-${variant.name}`}`;
   const directory = mkdtempSync(join(tmpdir(), `${name}-`));
   const packagePath = join(directory, `${name}.tpk`);
   try {
@@ -128,7 +130,7 @@ export function makeHostAudioPackage(format: HostAudioFormat) {
     const updated = writeBoard({ ...board.value, properties: { ...board.value.properties, backgroundMusic: `Media/${format}` } });
     if (!updated.ok) throw new Error(updated.error.message);
     files[boardIndex] = { path: "Boards/start.brd", bytes: updated.value };
-    const assetBytes = new Uint8Array(readFileSync(join(root, "tools/browser/fixtures/host-audio", format)));
+    const assetBytes = variant?.bytes ?? new Uint8Array(readFileSync(join(root, "tools/browser/fixtures/host-audio", format)));
     files.push({ path: `Media/${format}`, bytes: assetBytes });
     const pathKeys = new Set<string>();
     for (const file of files) {

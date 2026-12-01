@@ -43,7 +43,7 @@ function highDepthWav(): Uint8Array {
 }
 
 function playback(info: AudioInfo, encodedFrames: number, leadingDelayFrames = 0, trailingPaddingFrames = 0) {
-  return { info, encodedFrames, leadingDelayFrames, trailingPaddingFrames, retainedInfoFrameSamples: 0 };
+  return { info, encodedFrames, leadingDelayFrames, trailingPaddingFrames, mp3Audio: null };
 }
 function overdeclaredFlacSampleCount(): Uint8Array {
   const bytes = new Uint8Array(readFileSync(join(packagedAudioFiles, "host-flac.flac")));
@@ -224,133 +224,141 @@ function mp3Frames(frames: number): Uint8Array {
   return bytes;
 }
 
-function mp3WithLameDelay(frames: number, delay: number, includeByteCount = true): Uint8Array {
+function mp3WithInfo(frames: number, counts: "omitted" | "zero-bytes" | "bytes" | "frames", delay: number, padding: number): Uint8Array {
   const bytes = mp3Frames(frames + 1);
   const xing = 36;
-  bytes.set([0x58, 0x69, 0x6e, 0x67], xing); // "Xing"
-  if (includeByteCount) {
-    bytes[xing + 7] = 2; // byte count present, no frame count
-    new DataView(bytes.buffer).setUint32(xing + 8, bytes.length);
+  bytes.set([0x49, 0x6e, 0x66, 0x6f], xing); // "Info"
+  const view = new DataView(bytes.buffer);
+  let lame = xing + 8;
+  if (counts !== "omitted") {
+    bytes[xing + 7] = counts === "frames" ? 1 : 2;
+    view.setUint32(lame, counts === "bytes" ? bytes.length : counts === "frames" ? frames : 0);
+    lame += 4;
   }
-  const lame = xing + (includeByteCount ? 12 : 8);
   bytes.set([0x4c, 0x41, 0x4d, 0x45], lame); // "LAME"
   bytes[lame + 21] = delay >> 4;
-  bytes[lame + 22] = (delay & 15) << 4;
-  bytes[lame + 23] = 0;
+  bytes[lame + 22] = ((delay & 15) << 4) | (padding >> 8);
+  bytes[lame + 23] = padding & 255;
   return bytes;
 }
 
-test("host decode accepts the MP3 decoder delay without weakening the shortfall bound", () => {
-  const bytes = mp3WithLameDelay(10, 576);
-  const playbackInfo = decodeAudioPlaybackInfo(bytes);
-  if (playbackInfo === null || !playbackInfo.ok) throw new Error("MP3 fixture should decode its playback metadata");
-  equal(playbackInfo.value.info.lengthTicks, 21);
-  equal(playbackInfo.value.retainedInfoFrameSamples, 0);
-  const channels = playbackInfo.value.info.channels;
-  if (channels === null) throw new Error("MP3 fixture should declare channels");
-  const channelData = (frames: number): AudioBuffer => decoded(
-    Array.from({ length: channels }, () => new Float32Array(frames)),
-    48_000,
-  );
-  // 10 × 1152 encoded frames − 576 Xing delay − 529 decoder delay = 10,415 source frames at 32 kHz ≈ 15,622 at 48 kHz.
-  const ffmpegFrames = 15_622;
-  const prepared = prepareHostDecodedAudio(channelData(ffmpegFrames), playbackInfo.value, 48_000);
-  equal(prepared.prepared.samples.length, 16_800 * channels);
-  // 21 ticks round to 16,800 frames; one tick of rounding plus the 529-sample decoder delay is the documented floor.
-  throws(
-    () => prepareHostDecodedAudio(channelData(15_205), playbackInfo.value, 48_000),
-    (error: unknown) => error instanceof HostAudioDecodeError && /header duration and codec trim allow/.test(error.message),
-  );
-  throws(
-    () => prepareHostDecodedAudio(channelData(18_465), playbackInfo.value, 48_000),
-    (error: unknown) => error instanceof HostAudioDecodeError && /header duration and codec trim allow/.test(error.message),
-  );
-});
+function id3Wrapped(frames: Uint8Array): Uint8Array {
+  const bytes = new Uint8Array(10 + frames.length + 128);
+  bytes.set([0x49, 0x44, 0x33, 4], 0); // empty ID3v2.4
+  bytes.set(frames, 10);
+  bytes.set([0x54, 0x41, 0x47], 10 + frames.length); // trailing ID3v1
+  return bytes;
+}
 
-test("host decode strips only a retained MP3 Info frame and rejects oversized output", () => {
-  const bytes = mp3Frames(11);
-  bytes.set([0x49, 0x6e, 0x66, 0x6f], 36); // "Info" with no optional counts
-  const playbackInfo = decodeAudioPlaybackInfo(bytes);
-  if (playbackInfo === null || !playbackInfo.ok) throw new Error("MP3 fixture should decode its playback metadata");
-  const { value } = playbackInfo;
-  equal(value.info.lengthTicks, 22);
-  equal(value.encodedFrames, 10 * 1_152);
-  equal(value.retainedInfoFrameSamples, 1_152);
-
-  const outputRate = 48_000;
-  const channelData = (frames: number): AudioBuffer => decoded([new Float32Array(frames), new Float32Array(frames)], outputRate);
-  const musicFrames = 17_280;
-  const fitFrames = 17_600;
-  for (const infoFrames of [1_728, 0]) {
-    const left = new Float32Array(infoFrames + musicFrames);
-    const right = new Float32Array(left.length);
-    left.fill(-0.75, 0, infoFrames);
-    right.fill(0.75, 0, infoFrames);
-    left[infoFrames] = 0.25;
-    right[infoFrames] = 0.5;
-    left[left.length - 1] = -0.5;
-    right[right.length - 1] = -0.25;
-    const prepared = prepareHostDecodedAudio(decoded([left, right], outputRate), value, outputRate);
-    const { samples } = prepared.prepared;
-    equal(prepared.lengthTicks, 22);
-    equal(samples.length, fitFrames * 2);
-    deepEqual([...samples.subarray(0, 2)], [0.25, 0.5], `first music frame with ${infoFrames} retained Info output frames`);
-    deepEqual([...samples.subarray((musicFrames - 1) * 2, musicFrames * 2)], [-0.5, -0.25], `last music frame with ${infoFrames} retained Info output frames`);
-    ok(samples.subarray(musicFrames * 2).every((sample) => sample === 0), "only the rounded tick tail is padded");
-  }
-  // 22 ticks + one tick of rounding + one retained MPEG frame = 20,128 frames.
-  equal(prepareHostDecodedAudio(channelData(20_128), value, outputRate).lengthTicks, 22);
-  throws(
-    () => prepareHostDecodedAudio(channelData(20_129), value, outputRate),
-    (error: unknown) => error instanceof HostAudioDecodeError && error.code === "format.unsupported",
-  );
-
-  bytes[43] = 2; // An explicitly zero byte count also provides no usable count.
-  const zeroByteCount = decodeAudioPlaybackInfo(bytes);
-  if (zeroByteCount === null || !zeroByteCount.ok) throw new Error("zero byte count should decode its playback metadata");
-  equal(zeroByteCount.value.retainedInfoFrameSamples, 1_152);
-
-  const ordinary = decodeAudioPlaybackInfo(mp3Frames(10));
-  if (ordinary === null || !ordinary.ok) throw new Error("ordinary MP3 should decode its playback metadata");
-  equal(ordinary.value.info.lengthTicks, value.info.lengthTicks);
-  equal(ordinary.value.retainedInfoFrameSamples, 0);
-  throws(
-    () => prepareHostDecodedAudio(channelData(19_008), ordinary.value, outputRate),
-    (error: unknown) => error instanceof HostAudioDecodeError && error.code === "format.unsupported",
-  );
-});
-
-test("the retained tagged MP3 Info frame does not offset the host's shared decoder discard", () => {
-  const rate = 32_000;
-  const musicFrames = 10_415;
-  const infoFrames = 1_152;
-  // Source-rate stereo sentinels from a real FFmpeg paired decode. Changing only the optional byte count yielded
-  // 10,415 frames with the count and 11,567 without it, with the music samples bit-identical after dropping 1,152.
-  const first = [0.0042245336808264256, 0.18605837225914001];
-  const last = [-0.08069625496864319, -0.14890296757221222];
-  const reference = [true, false].map((hasCount) => {
-    const bytes = mp3WithLameDelay(10, 576, hasCount);
-    bytes.set([0x49, 0x6e, 0x66, 0x6f], 36); // "Info"
+test("MP3 host decode receives only MPEG audio frames after a recognized metadata frame", async () => {
+  const variants = (["omitted", "zero-bytes", "bytes", "frames"] as const)
+    .map((counts) => mp3WithInfo(10, counts, 900, 277));
+  const vbri = mp3Frames(11);
+  vbri.set([0x56, 0x42, 0x52, 0x49, 0, 1], 36); // VBRI version 1
+  const vbriView = new DataView(vbri.buffer);
+  vbriView.setUint32(46, vbri.length);
+  vbriView.setUint32(50, 10);
+  for (const frames of [...variants, vbri]) {
+    frames[576 + 100] = 0x42; // keep opaque MPEG audio bytes unchanged
+    const bytes = id3Wrapped(frames);
+    const original = bytes.slice();
     const playback = decodeAudioPlaybackInfo(bytes);
-    if (playback === null || !playback.ok) throw new Error("tagged MP3 should decode its playback metadata");
-    const preroll = hasCount ? 0 : infoFrames;
-    equal(playback.value.leadingDelayFrames, 576);
-    equal(playback.value.retainedInfoFrameSamples, preroll);
-    const channels = first.map((sample, channel) => {
-      const pcm = new Float32Array(preroll + musicFrames);
-      pcm.fill(-0.75, 0, preroll);
-      pcm[preroll] = sample;
-      pcm[pcm.length - 1] = last[channel]!;
-      return pcm;
-    });
-    const prepared = prepareHostDecodedAudio(decoded(channels, rate), playback.value, rate);
-    const { samples } = prepared.prepared;
-    equal(prepared.lengthTicks, 21);
-    equal(samples.length / 2, 11_200);
-    deepEqual([...samples.subarray(0, 2)], first, "first stereo music frame");
-    deepEqual([...samples.subarray((musicFrames - 1) * 2, musicFrames * 2)], last, "last stereo music frame");
-    ok(samples.subarray(musicFrames * 2).every((sample) => sample === 0), "only the fitted tail is padded");
-    return samples;
-  });
-  deepEqual(reference[0], reference[1], "both host decodes fit to the same PCM");
+    if (playback === null || !playback.ok) throw new Error("expected MP3 metadata");
+    equal(playback.value.encodedFrames, 11_520);
+    deepEqual(playback.value.mp3Audio, { startByte: 586, endByte: bytes.length - 128, hasEncoderTrim: frames !== vbri });
+    let calls = 0;
+    const context = {
+      sampleRate: 32_000,
+      decodeAudioData(input: ArrayBuffer) {
+        calls += 1;
+        deepEqual(new Uint8Array(input), frames.subarray(576));
+        return Promise.resolve(decoded([new Float32Array(11_520), new Float32Array(11_520)], 32_000));
+      },
+    } as BaseAudioContext;
+    const result = await decodeHostAudio(context, bytes, "media/tagged.mp3" as AssetKey);
+    equal(calls, 1);
+    equal(result?.lengthTicks, playback.value.info.lengthTicks);
+    deepEqual(bytes, original);
+  }
+});
+
+test("ordinary MP3 and an unrecognized VBRI marker pass the complete original bytes to the host", async () => {
+  for (const marker of [[], [0x56, 0x42, 0x52, 0x49, 0, 2]]) {
+    const frames = mp3Frames(10);
+    frames.set(marker, 36); // VBRI v2 is not a recognized information frame
+    const bytes = id3Wrapped(frames);
+    let calls = 0;
+    const context = {
+      sampleRate: 32_000,
+      decodeAudioData(input: ArrayBuffer) {
+        calls += 1;
+        deepEqual(new Uint8Array(input), bytes);
+        return Promise.resolve(decoded([new Float32Array(11_520), new Float32Array(11_520)], 32_000));
+      },
+    } as BaseAudioContext;
+    equal((await decodeHostAudio(context, bytes, "media/normal.mp3" as AssetKey))?.lengthTicks, 22);
+    equal(calls, 1);
+  }
+});
+
+test("bare MPEG decode applies encoder trim and compensates only missing host decoder delay", () => {
+  const rate = 32_000;
+  const rawFrames = 11_520;
+  const decoderDelay = 529;
+  const encoderDelay = 900;
+  // 277 is the FFmpeg length-ambiguity counterexample; 720 exercises tail trim beyond decoder delay.
+  for (const [encoderPadding, musicFrames] of [[277, 10_091], [720, 9_900]] as const) {
+    const playback = decodeAudioPlaybackInfo(mp3WithInfo(10, "omitted", encoderDelay, encoderPadding));
+    if (playback === null || !playback.ok) throw new Error("expected MP3 metadata");
+    const first = [0.13543136417865753, 0.18053625524044037] as const;
+    const last = [-0.08069625496864319, -0.14890296757221222] as const;
+    for (const removed of [0, decoderDelay]) {
+      const musicStart = encoderDelay + decoderDelay - removed;
+      const musicEnd = musicStart + musicFrames;
+      const channels = first.map((sample, channel) => {
+        const pcm = new Float32Array(rawFrames - removed);
+        pcm.fill(-0.75, 0, musicStart);
+        pcm.fill(0.75, musicEnd);
+        pcm[musicStart] = sample;
+        pcm[musicEnd - 1] = last[channel]!;
+        return pcm;
+      });
+      const prepared = prepareHostDecodedAudio(decoded(channels, rate), playback.value, rate);
+      const { samples } = prepared.prepared;
+      equal(prepared.lengthTicks, 19);
+      equal(samples.length / 2, 10_133);
+      deepEqual([...samples.subarray(0, 2)], first, "first stereo music frame");
+      deepEqual([...samples.subarray((musicFrames - 1) * 2, musicFrames * 2)], last, "last stereo music frame");
+      ok(samples.subarray(musicFrames * 2).every((sample) => sample === 0), "only the fitted tail is padded");
+    }
+  }
+});
+
+test("normalized MP3 rejects the former retained frame and an implausibly short raw decode", () => {
+  const playback = decodeAudioPlaybackInfo(mp3WithInfo(10, "omitted", 900, 277));
+  if (playback === null || !playback.ok) throw new Error("expected MP3 metadata");
+  const channelData = (frames: number): AudioBuffer => decoded([new Float32Array(frames), new Float32Array(frames)], 32_000);
+  for (const invalid of [12_672, 11_522, 10_989]) {
+    throws(
+      () => prepareHostDecodedAudio(channelData(invalid), playback.value, 32_000),
+      (error: unknown) => error instanceof HostAudioDecodeError && error.code === "format.unsupported",
+    );
+  }
+  for (const rounded of [11_521, 10_990]) {
+    equal(prepareHostDecodedAudio(channelData(rounded), playback.value, 32_000).lengthTicks, 19);
+  }
+});
+
+test("MP3 trim rounds a fractional source boundary to the nearest mixer frame", () => {
+  const playback = decodeAudioPlaybackInfo(mp3WithInfo(10, "omitted", 900, 277));
+  if (playback === null || !playback.ok) throw new Error("expected MP3 metadata");
+  const left = new Float32Array(17_280);
+  const right = new Float32Array(left.length);
+  // (900 + 529) * 48,000 / 32,000 = 2,143.5.
+  left[2_143] = -0.5;
+  right[2_143] = 0.5;
+  left[2_144] = 0.25;
+  right[2_144] = -0.25;
+  const prepared = prepareHostDecodedAudio(decoded([left, right], 48_000), playback.value, 48_000);
+  deepEqual([...prepared.prepared.samples.subarray(0, 2)], [0.25, -0.25]);
 });

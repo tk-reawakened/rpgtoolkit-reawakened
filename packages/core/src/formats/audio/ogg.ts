@@ -23,7 +23,7 @@ export type OggPlaybackInfo = {
   readonly encodedFrames: number;
   readonly leadingDelayFrames: number;
   readonly trailingPaddingFrames: number;
-  readonly retainedInfoFrameSamples: 0;
+  readonly mp3Audio: null;
 };
 type OpusTagsState = "vendor-length" | "vendor" | "comment-count" | "comment-length" | "comment" | "done";
 type VorbisCommentsState = "vendor-length" | "vendor" | "comment-count" | "comment-length" | "comment" | "framing" | "done";
@@ -505,7 +505,7 @@ export function oggPlaybackInfo(bytes: Uint8Array, codec: "opus" | "vorbis", id:
       encodedFrames: Number(encodedFrames),
       leadingDelayFrames: Number(leadingDelay),
       trailingPaddingFrames: Number(trailingPadding),
-      retainedInfoFrameSamples: 0,
+      mp3Audio: null,
     },
     warnings: [],
   };

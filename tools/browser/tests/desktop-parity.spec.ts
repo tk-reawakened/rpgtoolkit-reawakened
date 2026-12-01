@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { deriveGameId, derivePackageIdentity, writeDistributionPackage } from "@tk-reawakened/core";
 import { prepareGameSetup } from "@tk-reawakened/editor-model";
-import { decodeAuthoredHostAudioReference, HOST_AUDIO_FORMATS, HOST_AUDIO_LOSSY_MAX_ERROR, HOST_AUDIO_REFERENCE_TICKS, HOST_AUDIO_RESAMPLING_MAX_ERROR, makeHostAudioPackage, maximumPcmError, shiftPcmFrames } from "./host-audio-package.ts";
+import { decodeAuthoredHostAudioReference, HOST_AUDIO_FORMATS, HOST_AUDIO_LOSSY_MAX_ERROR, HOST_AUDIO_MP3_MAX_ERROR, HOST_AUDIO_REFERENCE_TICKS, HOST_AUDIO_RESAMPLING_MAX_ERROR, makeHostAudioPackage, maximumPcmError, shiftPcmFrames } from "./host-audio-package.ts";
 import { advanceHostAudioSession, findOutputCaptureGaps, installHostAudioProbe, readHostAudioProbe, type HostAudioProbe, type LiveHostAudioResult } from "./host-audio-probe.ts";
 import { runMatchingHeadlessPackage } from "./host-audio-headless.ts";
 import { createWorkletTapAsset } from "./host-audio-worklet-tap.ts";
@@ -361,10 +361,13 @@ test("make-package Electron player renders named host music through its real wor
         expect(prepared.channels, format).toBe(reference.channels);
         expect(prepared.samples.length, format).toBe(reference.samples.length);
         const trimAndTickError = maximumPcmError(prepared.samples, reference.samples);
-        const pcmTolerance = format.endsWith(".ogg") || format.endsWith(".mp3") ? HOST_AUDIO_LOSSY_MAX_ERROR : HOST_AUDIO_RESAMPLING_MAX_ERROR;
+        const pcmTolerance = format.endsWith(".mp3") ? HOST_AUDIO_MP3_MAX_ERROR
+          : format.endsWith(".ogg") ? HOST_AUDIO_LOSSY_MAX_ERROR : HOST_AUDIO_RESAMPLING_MAX_ERROR;
         expect(trimAndTickError, `${format} prepared PCM keeps the authored frame-zero boundary and exact tick length`).toBeLessThanOrEqual(pcmTolerance);
-        const wrongFirstSample = shiftPcmFrames(prepared.samples, prepared.channels, 1);
-        expect(maximumPcmError(wrongFirstSample, reference.samples), `${format} a one-frame wrong-leading-trim mutation is rejected`).toBeGreaterThan(pcmTolerance);
+        for (const shift of format.endsWith(".mp3") ? [-1, 1] : [1]) {
+          const wrongFirstSample = shiftPcmFrames(prepared.samples, prepared.channels, shift);
+          expect(maximumPcmError(wrongFirstSample, reference.samples), `${format} a ${shift}-frame wrong-leading-trim mutation is rejected`).toBeGreaterThan(pcmTolerance);
+        }
         const outputProbe = await readHostAudioProbe(window);
         expect(outputProbe.workletAssetPath, `${format} exact packaged worklet identity`).toBe(tapAsset.productionPath);
         expect(outputProbe.workletAssetSha256, `${format} exact packaged AudioWorklet bytes`).toBe(tapAsset.productionSha256);
