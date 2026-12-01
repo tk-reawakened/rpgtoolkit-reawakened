@@ -24,6 +24,7 @@ export function observeWorkletAudio() {
           return;
         }
         const processorId = ++processorCount;
+        let nodeIdentity = null;
         const requests = new WeakMap();
         let clearRequest = null;
         let applied = null;
@@ -35,35 +36,40 @@ export function observeWorkletAudio() {
             return null;
           }
           const seq = events.length + 1;
-          events.push({ ...fields, processorId, seq, atEpochMs: Date.now() });
+          events.push({ ...fields, nodeIdentity, processorId, seq, atEpochMs: Date.now() });
           return seq;
         };
         this.port.onmessage = (event) => {
-        let playRequest = null;
-        if (event.data?.kind === "message") {
-          const message = event.data.message;
-          if (message.kind === "setBank") {
-            const order = record({ direction: "out", kind: "setBank", bankId: message.bank?.id ?? null,
-              bankSha: message.bankSha ?? null, bankBytes: bytes(message.bankBytes) });
-            if (message.bank === null) clearRequest = order;
-            else requests.set(message.bank, { order, bytes: message.bankBytes });
-          } else if (message.kind === "load") {
-            record({ direction: "out", kind: "load", asset: message.asset, voice: message.voice,
-              track: message.track, midiBytes: bytes(message.data) });
-          } else if (["play", "stop", "pause", "resume", "setLoop"].includes(message.kind)) {
-            const order = record({ direction: "out", kind: message.kind, voice: message.voice, track: message.track,
-              cue: message.cue ?? null, loop: message.loop ?? null, activeBankOrder: activeBankOrder() });
-            if (message.kind === "play") playRequest = { order, voice: message.voice ?? null };
+          if (event.data?.kind === "tkr.proof.node-identity" && typeof event.data.nodeIdentity === "string") {
+            nodeIdentity = event.data.nodeIdentity;
+            send({ kind: "tkr.proof.node-identity-ack", nodeIdentity });
+            return;
           }
-        }
-        const handled = receive.call(this.port, event);
-        if (playRequest !== null && playRequest.order !== null) {
-          record({ direction: "in", kind: "play.acknowledged", requestOrder: playRequest.order,
-            voice: playRequest.voice, activeBankOrder: activeBankOrder() });
-          send({ kind: "tkr.proof.play-ack", requestOrder: playRequest.order, voice: playRequest.voice });
-        }
-        return handled;
-      };
+          let playRequest = null;
+          if (event.data?.kind === "message") {
+            const message = event.data.message;
+            if (message.kind === "setBank") {
+              const order = record({ direction: "out", kind: "setBank", bankId: message.bank?.id ?? null,
+                bankSha: message.bankSha ?? null, bankBytes: bytes(message.bankBytes) });
+              if (message.bank === null) clearRequest = order;
+              else requests.set(message.bank, { order, bytes: message.bankBytes });
+            } else if (message.kind === "load") {
+              record({ direction: "out", kind: "load", asset: message.asset, voice: message.voice,
+                track: message.track, midiBytes: bytes(message.data) });
+            } else if (["play", "stop", "pause", "resume", "setLoop"].includes(message.kind)) {
+              const order = record({ direction: "out", kind: message.kind, voice: message.voice, track: message.track,
+                cue: message.cue ?? null, loop: message.loop ?? null, activeBankOrder: activeBankOrder() });
+              if (message.kind === "play") playRequest = { order, voice: message.voice ?? null };
+            }
+          }
+          const handled = receive.call(this.port, event);
+          if (playRequest !== null && playRequest.order !== null) {
+            record({ direction: "in", kind: "play.acknowledged", requestOrder: playRequest.order,
+              voice: playRequest.voice, activeBankOrder: activeBankOrder() });
+            send({ kind: "tkr.proof.play-ack", requestOrder: playRequest.order, voice: playRequest.voice, nodeIdentity });
+          }
+          return handled;
+        };
         this.port.postMessage = (message, ...transfer) => {
           if (message.kind === "bank.accepted") {
             // Production can emit an acknowledgement even if validation kept the previous bank. The

@@ -144,10 +144,16 @@ export async function installMobileWasmProvenance(page, {
   await context.addInitScript(() => {
     const OriginalAudioContext = window.AudioContext;
     if (typeof OriginalAudioContext !== "function") throw new Error("AudioContext is unavailable for mobile provenance instrumentation");
+    window.__tkrMobileAudioContextSequence = 0;
+    window.__tkrMobileAudioContexts = new Map();
+    window.__tkrMobileAudioNodes = new Map();
     window.AudioContext = class extends OriginalAudioContext {
       constructor(...args) {
         super(...args);
+        const contextId = ++window.__tkrMobileAudioContextSequence;
+        this.__tkrMobileProofContextId = contextId;
         window.__tkrMobileAudioContext = this;
+        window.__tkrMobileAudioContexts.set(contextId, this);
       }
     };
   });
@@ -165,6 +171,7 @@ export async function installMobileWasmProvenance(page, {
     window.__tkrMobileOutputGates = [];
     window.__tkrMobileOutputTapProcessorIds = [];
     window.__tkrMobileOutputTaps = new Map();
+    window.__tkrMobileAudioNodeSequence = 0;
     window.__tkrMobileAudioNodeAttempts = [];
     window.__tkrMobileNegativeControlMode = false;
     window.AudioWorkletNode = class extends NativeNode {
@@ -182,16 +189,22 @@ export async function installMobileWasmProvenance(page, {
         }
         if (name !== "tkr-pcm-processor") return;
         const processorId = (window.__tkrMobileWorkletProcessors += 1);
+        const contextId = context.__tkrMobileProofContextId;
+        if (!Number.isInteger(contextId)) throw new Error("production PCM worklet has no instrumented AudioContext identity");
+        const nodeIdentity = `${contextId}:${++window.__tkrMobileAudioNodeSequence}`;
+        this.__tkrMobileProofNodeIdentity = nodeIdentity;
+        window.__tkrMobileAudioNodes.set(nodeIdentity, { context, contextId, nodeIdentity, processorId, node: this });
         let sequence = 0;
         const record = (entry) => {
           const records = window.__tkrMobileOutputRecords;
           if (records.length >= 512) return null;
-          const stored = { processorId, seq: ++sequence, atEpochMs: Date.now(), ...entry };
+          const stored = { processorId, nodeIdentity, seq: ++sequence, atEpochMs: Date.now(), ...entry };
           records.push(stored);
           return stored;
         };
         this.port.addEventListener("message", (event) => {
           const data = event.data;
+          if (data?.kind === "tkr.proof.node-identity-ack") return;
           if (data === null || typeof data !== "object" || typeof data.kind !== "string") return;
           const stored = record({
             direction: "in",
@@ -202,7 +215,8 @@ export async function installMobileWasmProvenance(page, {
             bankSha: data.bankSha ?? null,
             code: data.code ?? null,
           });
-          if (data.kind === "tkr.proof.play-ack" && data.voice === window.__tkrMobileFixtureCueVoice) {
+          if (data.kind === "tkr.proof.play-ack" && data.voice === window.__tkrMobileFixtureCueVoice
+            && data.nodeIdentity === nodeIdentity) {
             window.__tkrMobileFixtureCuePlayAcknowledgement = stored;
           }
         });
@@ -230,6 +244,7 @@ export async function installMobileWasmProvenance(page, {
         };
         const tap = {
           processorId,
+          nodeIdentity,
           context,
           analyser,
           gate,
@@ -249,7 +264,7 @@ export async function installMobileWasmProvenance(page, {
             return connectionGeneration;
           },
         };
-        window.__tkrMobileOutputTaps.set(processorId, tap);
+        window.__tkrMobileOutputTaps.set(nodeIdentity, tap);
         const nativeConnect = this.connect.bind(this);
         const nativeDisconnect = this.disconnect.bind(this);
         this.connect = (destination, ...args) => {
@@ -313,6 +328,7 @@ export async function installMobileWasmProvenance(page, {
           return result;
         };
         const nativePost = this.port.postMessage.bind(this.port);
+        nativePost({ kind: "tkr.proof.node-identity", nodeIdentity });
         let fixtureVoice = null;
         let heldPlay = null;
         this.port.postMessage = (message, ...transfer) => {
@@ -377,7 +393,7 @@ export async function installMobileWasmProvenance(page, {
   context.on("response", onResponse);
   await page.reload();
   return {
-    async collect() {
+    async collect(selectedNodeIdentity) {
       await page.waitForTimeout(100);
       const rawWasmControl = await page.evaluate(async (path) => {
         const response = await fetch(path);
@@ -428,7 +444,7 @@ export async function installMobileWasmProvenance(page, {
         })}`);
       }
       if (responseReadFailures.length > 0) throw new Error(`runtime response scan failed closed: ${JSON.stringify(responseReadFailures)}`);
-      const observed = await page.evaluate(async ({ expectedBankSha256, expectedMidiSha256, expectedMidiAsset, alternateBankBytes, alternateMidiBytes }) => {
+      const observed = await page.evaluate(async ({ expectedBankSha256, expectedMidiSha256, expectedMidiAsset, alternateBankBytes, alternateMidiBytes, selectedNodeIdentity }) => {
         const provenance = window.__tkrWasmProvenance;
         if (provenance === undefined) throw new Error("page Wasm provenance hook did not install");
         provenance.probeUnknown();
@@ -446,8 +462,13 @@ export async function installMobileWasmProvenance(page, {
           negativeControl: use.negativeControl === true,
         })));
         let records = [];
-        const audioContext = window.__tkrMobileAudioContext;
-        if (audioContext === undefined) throw new Error("the mobile player's AudioContext was not observed");
+        const selectedAudioNode = window.__tkrMobileAudioNodes?.get(selectedNodeIdentity);
+        if (typeof selectedNodeIdentity !== "string" || selectedNodeIdentity.length === 0
+          || selectedAudioNode?.nodeIdentity !== selectedNodeIdentity || selectedAudioNode.node?.__tkrMobileProofNodeIdentity !== selectedNodeIdentity
+          || selectedAudioNode.context?.__tkrMobileProofContextId !== selectedAudioNode.contextId) {
+          throw new Error(`the acknowledged production worklet node has no matching instrumented AudioContext: ${JSON.stringify({ selectedNodeIdentity })}`);
+        }
+        const audioContext = selectedAudioNode.context;
         let probe;
         try {
           probe = new AudioWorkletNode(audioContext, "tkr-wasm-source-probe");
@@ -480,9 +501,11 @@ export async function installMobileWasmProvenance(page, {
         try {
           const audio = await request("audio-events", (data) => data?.kind === "audio-events");
           if (audio.overflow) throw new Error("worklet audio observer overflowed before negative controls");
-          const bankEvent = audio.events.find((event) => event.direction === "out" && event.kind === "setBank"
+          const bankEvent = audio.events.find((event) => event.nodeIdentity === selectedNodeIdentity
+            && event.direction === "out" && event.kind === "setBank"
             && event.bankSha === expectedBankSha256 && event.bankBytes instanceof Uint8Array);
-          const midiEvent = audio.events.find((event) => event.direction === "out" && event.kind === "load"
+          const midiEvent = audio.events.find((event) => event.nodeIdentity === selectedNodeIdentity
+            && event.direction === "out" && event.kind === "load"
             && String(event.asset).replaceAll("\\", "/").toLowerCase() === expectedMidiAsset
             && event.midiBytes instanceof Uint8Array);
           if (bankEvent === undefined || midiEvent === undefined) {
@@ -573,7 +596,7 @@ export async function installMobileWasmProvenance(page, {
           session: { timeOrigin: performance.timeOrigin, tick: window.__mobile?.tick ?? -1, board: window.__mobile?.board ?? null },
           processors: window.__tkrMobileWorkletProcessors ?? 0,
           nodeAttempts: window.__tkrMobileAudioNodeAttempts ?? [],
-          contextState: window.__tkrMobileAudioContext?.state ?? null,
+          contextState: audioContext.state,
           records,
           pageUses,
           workletUses,
@@ -585,6 +608,7 @@ export async function installMobileWasmProvenance(page, {
         expectedMidiAsset: midiAssetKey,
         alternateBankBytes: alternateProofBankBytes,
         alternateMidiBytes: alternateProofMidiBytes,
+        selectedNodeIdentity,
       });
       await Promise.all(scans);
       if (responseReadFailures.length > 0) throw new Error(`runtime response scan failed closed: ${JSON.stringify(responseReadFailures)}`);
@@ -603,16 +627,16 @@ export async function installMobileWasmProvenance(page, {
       const pageUnknownWasmControls = requireUnknownWasmControlRejected("page", observed.pageUses, assertMobilePageDecoderUses);
       const pageRuntimeUses = assertMobilePageDecoderUses(observed.pageUses, observed.probeError ?? null);
       const workletUnknownWasmControls = requireUnknownWasmControlRejected("worklet", observed.workletUses, assertMobileWorkletDecoderUses);
-      const negativeBankMarker = observed.records.find((record) => record.direction === "out"
-        && record.kind === "setBank" && record.bankId === "tkr-mobile-negative-wrong-bank");
-      const negativeCueMarker = observed.records.find((record) => record.direction === "out"
-        && record.kind === "setBank" && record.bankId === "tkr-mobile-negative-wrong-cue");
+      const negativeBankMarker = observed.records.find((record) => record.nodeIdentity !== selectedNodeIdentity
+        && record.direction === "out" && record.kind === "setBank" && record.bankId === "tkr-mobile-negative-wrong-bank");
+      const negativeCueMarker = observed.records.find((record) => record.nodeIdentity !== selectedNodeIdentity
+        && record.direction === "out" && record.kind === "setBank" && record.bankId === "tkr-mobile-negative-wrong-cue");
       if (negativeBankMarker === undefined || negativeCueMarker === undefined
-        || negativeBankMarker.processorId !== negativeCueMarker.processorId) {
+        || negativeBankMarker.nodeIdentity !== negativeCueMarker.nodeIdentity) {
         throw new Error("the live worklet did not report both isolated cue-negative-control bank requests");
       }
       const assertControlTrace = (marker, voice, expectedBankSha, expectedBankBytesSha, expectedMidiSha, expectedAsset, endOrder = Infinity) => {
-        const trace = observed.records.filter((record) => record.processorId === marker.processorId
+        const trace = observed.records.filter((record) => record.nodeIdentity === marker.nodeIdentity
           && record.seq >= marker.seq && record.seq < endOrder);
         const accepted = trace.find((record) => record.direction === "in" && record.kind === "bank.accepted"
           && record.requestOrder === marker.seq && record.bankId === marker.bankId);
@@ -632,7 +656,7 @@ export async function installMobileWasmProvenance(page, {
       assertControlTrace(negativeBankMarker, 9871, expectedBankSha256, alternateProofBankSha256, expectedMidiSha256, midiAssetKey, negativeCueMarker.seq);
       assertControlTrace(negativeCueMarker, 9872, expectedBankSha256, expectedBankSha256, alternateProofMidiSha256, midiAssetKey);
       const rejectedByCueSelector = (marker, endOrder = Infinity) => {
-        const trace = observed.records.filter((record) => record.processorId === marker.processorId
+        const trace = observed.records.filter((record) => record.nodeIdentity === marker.nodeIdentity
           && record.seq >= marker.seq && record.seq < endOrder);
         try {
           selectExactCue(trace, { expectedBankSha256, expectedMidiSha256, expectedMidiAsset: midiAssetKey });
@@ -645,20 +669,20 @@ export async function installMobileWasmProvenance(page, {
         wrongBank: { ...rejectedByCueSelector(negativeBankMarker, negativeCueMarker.seq), bankBytesSha256: alternateProofBankSha256 },
         wrongCue: { ...rejectedByCueSelector(negativeCueMarker), midiSha256: alternateProofMidiSha256 },
       };
-      const cue = selectExactCue(observed.records, {
+      const cue = selectExactCue(observed.records.filter((record) => record.nodeIdentity === selectedNodeIdentity), {
         expectedBankSha256,
         expectedMidiSha256,
         expectedMidiAsset: midiAssetKey,
       });
       const plays = observed.records
         .filter((record) => record.direction === "out" && record.kind === "play")
-        .map(({ processorId, seq, voice, track, cue: cueId, loop, atEpochMs }) => ({
-          processorId, order: seq, voice, track, cue: cueId ?? null, loop: loop === true, playedAtEpochMs: atEpochMs,
+        .map(({ processorId, nodeIdentity, seq, voice, track, cue: cueId, loop, atEpochMs }) => ({
+          processorId, nodeIdentity, order: seq, voice, track, cue: cueId ?? null, loop: loop === true, playedAtEpochMs: atEpochMs,
         }));
       const controls = observed.records
         .filter((record) => (record.direction === "out" && ["setBank", "stop", "pause", "resume", "setLoop"].includes(record.kind))
           || (record.direction === "in" && ["ended", "decoder.error"].includes(record.kind)))
-        .map(({ processorId, seq, voice, kind, atEpochMs }) => ({ processorId, order: seq, voice, kind, atEpochMs }));
+        .map(({ processorId, nodeIdentity, seq, voice, kind, atEpochMs }) => ({ processorId, nodeIdentity, order: seq, voice, kind, atEpochMs }));
       const workletRuntimeUses = assertMobileWorkletDecoderUses(observed.workletUses, observed.probeError ?? null);
       const evidence = {
         session: observed.session,
@@ -785,13 +809,14 @@ export function selectShippedWorkletLoads(loads) {
 
 // An acknowledgement identifies the received bank request, not the sender's claimed active bank.
 export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256, expectedMidiAsset }) {
-  const byProcessor = new Map();
+  const byNodeIdentity = new Map();
   for (const record of records) {
-    const list = byProcessor.get(record.processorId) ?? [];
+    if (typeof record.nodeIdentity !== "string" || record.nodeIdentity.length === 0) continue;
+    const list = byNodeIdentity.get(record.nodeIdentity) ?? [];
     list.push(record);
-    byProcessor.set(record.processorId, list);
+    byNodeIdentity.set(record.nodeIdentity, list);
   }
-  for (const [processorId, list] of byProcessor) {
+  for (const [nodeIdentity, list] of byNodeIdentity) {
     const ordered = [...list].sort((left, right) => left.seq - right.seq);
     let latestBank = null;
     let accepted = null;
@@ -818,7 +843,8 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
         if (!voice?.ready || accepted === null || voice.accepted !== accepted || accepted.requestOrder !== record.activeBankOrder
           || voice.load.asset !== expectedMidiAsset || voice.load.midiSha256 !== expectedMidiSha256) continue;
         pendingPlays.set(record.seq, {
-          processorId,
+          processorId: record.processorId,
+          nodeIdentity,
           midiAsset: voice.load.asset,
           midiSha256: voice.load.midiSha256,
           voice: record.voice,
@@ -946,20 +972,23 @@ async function startRenderedPcmSampler(page, selectedCueAcknowledgement) {
   return page.evaluate((acknowledgement) => {
     if (window.__tkrMobileRenderedPcmSampler !== undefined) throw new Error("a rendered-PCM capture sampler is already running");
     const cueProcessorId = acknowledgement?.processorId;
+    const nodeIdentity = acknowledgement?.nodeIdentity;
     const cueTrace = window.__tkrMobileOutputRecords?.find((record) => record.direction === "out"
       && record.kind === "play" && record.voice === acknowledgement?.voice
-      && record.processorId === cueProcessorId);
+      && record.processorId === cueProcessorId && record.nodeIdentity === nodeIdentity);
     const acknowledgementTrace = window.__tkrMobileOutputRecords?.find((record) => record.direction === "in"
       && record.kind === acknowledgement?.kind && record.voice === acknowledgement?.voice
-      && record.requestOrder === acknowledgement?.requestOrder && record.processorId === cueProcessorId);
+      && record.requestOrder === acknowledgement?.requestOrder && record.processorId === cueProcessorId
+      && record.nodeIdentity === nodeIdentity);
     if (acknowledgement?.kind !== "tkr.proof.play-ack" || !Number.isInteger(acknowledgement.requestOrder)
-      || !Number.isInteger(cueProcessorId) || cueTrace === undefined || acknowledgementTrace === undefined) {
+      || !Number.isInteger(cueProcessorId) || typeof nodeIdentity !== "string"
+      || cueTrace === undefined || acknowledgementTrace === undefined) {
       throw new Error(`selected fixture cue acknowledgement does not match its worklet play trace: ${JSON.stringify({ acknowledgement, cueTrace, acknowledgementTrace })}`);
     }
-    const outputTap = window.__tkrMobileOutputTaps?.get(cueProcessorId);
-    if (outputTap == null || outputTap.processorId !== cueProcessorId
+    const outputTap = window.__tkrMobileOutputTaps?.get(nodeIdentity);
+    if (outputTap == null || outputTap.processorId !== cueProcessorId || outputTap.nodeIdentity !== nodeIdentity
       || outputTap.connectedToDestination !== true || !Number.isInteger(outputTap.connectionGeneration)) {
-      throw new Error(`selected cue processor has no currently connected output tap: ${JSON.stringify({ cueProcessorId, outputTapProcessorIds: window.__tkrMobileOutputTapProcessorIds })}`);
+      throw new Error(`selected cue processor has no currently connected output tap: ${JSON.stringify({ cueProcessorId, nodeIdentity, outputTapProcessorIds: window.__tkrMobileOutputTapProcessorIds })}`);
     }
     const { meter, analyser, context } = outputTap;
     if (typeof meter !== "function") throw new Error("mobile rendered-PCM meter was not attached to the acknowledged worklet");
@@ -977,6 +1006,7 @@ async function startRenderedPcmSampler(page, selectedCueAcknowledgement) {
       sampleRate: context.sampleRate,
       fftSize: analyser.fftSize,
       cueProcessorId,
+      cueNodeIdentity: nodeIdentity,
       outputTapProcessorIds: [...window.__tkrMobileOutputTapProcessorIds],
       cueProcessorTapped: true,
       connectionGeneration,
@@ -1031,6 +1061,7 @@ async function stopRenderedPcmSampler(page) {
       sampleRate: sampler.sampleRate,
       fftSize: sampler.fftSize,
       cueProcessorId: sampler.cueProcessorId,
+      cueNodeIdentity: sampler.cueNodeIdentity,
       outputTapProcessorIds: sampler.outputTapProcessorIds,
       cueProcessorTapped: sampler.cueProcessorTapped,
       connectionGeneration: sampler.connectionGeneration,
@@ -1051,6 +1082,7 @@ function summarizeRenderedCaptureWindow(capture, sampler) {
   const hasPostMarkClockBaseline = Number.isFinite(audioClockBaseline)
     && Number.isFinite(audioClockBaselineAtEpochMs) && audioClockBaselineAtEpochMs >= start;
   const cueProcessorId = sampler?.cueProcessorId ?? null;
+  const cueNodeIdentity = sampler?.cueNodeIdentity ?? null;
   const outputTapProcessorIds = sampler?.outputTapProcessorIds ?? [];
   const cueProcessorTapped = sampler?.cueProcessorTapped === true;
   const connectionGeneration = sampler?.connectionGeneration ?? null;
@@ -1080,6 +1112,7 @@ function summarizeRenderedCaptureWindow(capture, sampler) {
     audioClockBaselineAtEpochMs,
     audioClockProgressMs,
     cueProcessorId,
+    cueNodeIdentity,
     connectionGeneration,
     outputTapProcessorIds,
     cueProcessorTapped,
@@ -1146,8 +1179,8 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
   }, releasedCueVoice, { timeout: 10_000 });
   const cuePlayAcknowledgement = await page.evaluate(() => window.__tkrMobileFixtureCuePlayAcknowledgement);
   if (cuePlayAcknowledgement.kind !== "tkr.proof.play-ack" || cuePlayAcknowledgement.voice !== releasedCueVoice
-    || !Number.isInteger(cuePlayAcknowledgement.processorId) || !Number.isInteger(cuePlayAcknowledgement.requestOrder)
-    || !Number.isFinite(cuePlayAcknowledgement.atEpochMs)) {
+    || !Number.isInteger(cuePlayAcknowledgement.processorId) || typeof cuePlayAcknowledgement.nodeIdentity !== "string"
+    || !Number.isInteger(cuePlayAcknowledgement.requestOrder) || !Number.isFinite(cuePlayAcknowledgement.atEpochMs)) {
     throw new Error(`fixture cue play acknowledgement did not identify the selected processor and released voice: ${JSON.stringify(cuePlayAcknowledgement)}`);
   }
   const positiveWindows = [];
@@ -1191,26 +1224,27 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
     mutedControlCapture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
       && report.windowGeneration === mutedWindow.windowGeneration && report.durationMs >= 1_000,
     "measuring muted SF3 cue output", 20_000);
-    mutedRouteState = await page.evaluate((processorId) => {
-      const tap = window.__tkrMobileOutputTaps?.get(processorId);
+    mutedRouteState = await page.evaluate((nodeIdentity) => {
+      const tap = window.__tkrMobileOutputTaps?.get(nodeIdentity);
       return {
         processorId: tap?.processorId ?? null,
+        nodeIdentity: tap?.nodeIdentity ?? null,
         connectedToDestination: tap?.connectedToDestination === true,
         connectionGeneration: tap?.connectionGeneration ?? null,
       };
-    }, cuePlayAcknowledgement.processorId);
+    }, cuePlayAcknowledgement.nodeIdentity);
   } finally {
     await page.evaluate(() => {
       for (const gate of window.__tkrMobileOutputGates ?? []) gate.gain.setValueAtTime(1, gate.context.currentTime);
     });
   }
-  if (mutedRouteState.processorId !== selectedPositiveWindow.rendered.cueProcessorId
+  if (mutedRouteState.nodeIdentity !== selectedPositiveWindow.rendered.cueNodeIdentity
     || mutedRouteState.connectedToDestination !== true
     || mutedRouteState.connectionGeneration !== selectedPositiveWindow.rendered.connectionGeneration) {
     throw new Error(`selected cue output route disconnected or changed generation during muted control: ${JSON.stringify({
-      selectedProcessorId: selectedPositiveWindow.rendered.cueProcessorId,
-      selectedGeneration: selectedPositiveWindow.rendered.connectionGeneration,
+      selectedNodeIdentity: selectedPositiveWindow.rendered.cueNodeIdentity,
       mutedRouteState,
+      connectionGeneration: selectedPositiveWindow.rendered.connectionGeneration,
     })}`);
   }
   const after = await page.evaluate(() => {

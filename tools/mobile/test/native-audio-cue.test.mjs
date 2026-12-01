@@ -8,29 +8,30 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, classifyRawWasmResponse, hasAlignedRenderedCapture, installMobileWasmProvenance, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, runAndroidAudioCapture, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
-import { mobileWorkletProofPrefix } from "../worklet-proof-observer.mjs";
+import { mobileWorkletProofPrefix, observeWorkletAudio } from "../worklet-proof-observer.mjs";
 
 const BANK = "a".repeat(64);
 const MIDI = "b".repeat(64);
 const ASSET = "media/test.mid";
 const expected = { expectedBankSha256: BANK, expectedMidiSha256: MIDI, expectedMidiAsset: ASSET };
 
-const records = ({ bankSha = BANK, bankBytesSha256 = bankSha, midiSha256 = MIDI, readyAfterLoad = true, processorId = 1, applied = true, includeAcknowledgement = true } = {}) => {
+const records = ({ bankSha = BANK, bankBytesSha256 = bankSha, midiSha256 = MIDI, readyAfterLoad = true, processorId = 1, nodeIdentity = "context-a:node-1", applied = true, includeAcknowledgement = true } = {}) => {
   const playOrder = readyAfterLoad ? 5 : 2.5;
   const events = [
-    { processorId, seq: 1, direction: "out", kind: "setBank", bankSha, bankBytesSha256, bankId: "fixture", atEpochMs: 10 },
-    { processorId, seq: 2, direction: "in", kind: "bank.accepted", requestOrder: 1, bankId: "fixture", applied, atEpochMs: 15 },
-    { processorId, seq: 3, direction: "out", kind: "load", asset: ASSET, midiSha256, voice: 1, track: "music", atEpochMs: 20 },
-    { processorId, seq: 4, direction: "in", kind: "ready", voice: 1, activeBankOrder: 1, atEpochMs: 30 },
-    { processorId, seq: playOrder, direction: "out", kind: "play", voice: 1, cue: 3, loop: true, activeBankOrder: 1, atEpochMs: 40 },
+    { processorId, nodeIdentity, seq: 1, direction: "out", kind: "setBank", bankSha, bankBytesSha256, bankId: "fixture", atEpochMs: 10 },
+    { processorId, nodeIdentity, seq: 2, direction: "in", kind: "bank.accepted", requestOrder: 1, bankId: "fixture", applied, atEpochMs: 15 },
+    { processorId, nodeIdentity, seq: 3, direction: "out", kind: "load", asset: ASSET, midiSha256, voice: 1, track: "music", atEpochMs: 20 },
+    { processorId, nodeIdentity, seq: 4, direction: "in", kind: "ready", voice: 1, activeBankOrder: 1, atEpochMs: 30 },
+    { processorId, nodeIdentity, seq: playOrder, direction: "out", kind: "play", voice: 1, cue: 3, loop: true, activeBankOrder: 1, atEpochMs: 40 },
   ];
-  if (includeAcknowledgement) events.push({ processorId, seq: 6, direction: "in", kind: "play.acknowledged", requestOrder: playOrder, voice: 1, activeBankOrder: 1, atEpochMs: 45 });
+  if (includeAcknowledgement) events.push({ processorId, nodeIdentity, seq: 6, direction: "in", kind: "play.acknowledged", requestOrder: playOrder, voice: 1, activeBankOrder: 1, atEpochMs: 45 });
   return events;
 };
 
 test("selects the exact fixture cue under the expected SF3 bank", () => {
   deepEqual(selectExactCue(records(), expected), {
     processorId: 1,
+    nodeIdentity: "context-a:node-1",
     midiAsset: ASSET,
     midiSha256: MIDI,
     voice: 1,
@@ -84,10 +85,20 @@ test("requires an observed worklet acknowledgement for the selected cue play", (
 
 test("does not borrow another processor's matching load", () => {
   const mixed = [
-    ...records({ processorId: 1 }).slice(0, 2),
-    ...records({ processorId: 2 }).slice(2),
+    ...records({ processorId: 1, nodeIdentity: "context-a:node-1" }).slice(0, 2),
+    ...records({ processorId: 2, nodeIdentity: "context-a:node-2" }).slice(2),
   ];
   throws(() => selectExactCue(mixed, expected), /did not send the exact fixture MIDI cue/);
+});
+
+test("selects a cue by shared node identity when worklet-local processor IDs reset across contexts", () => {
+  const selectedIdentity = "context-b:node-1";
+  const validCue = records({ processorId: 1, nodeIdentity: selectedIdentity });
+  const staleContextCue = records({ processorId: 1, nodeIdentity: "context-a:node-1" })
+    .map((record) => ({ ...record, bankSha: "c".repeat(64), bankBytesSha256: "c".repeat(64) }));
+  const selected = selectExactCue([...staleContextCue, ...validCue], expected);
+  equal(selected.processorId, 1);
+  equal(selected.nodeIdentity, selectedIdentity);
 });
 
 test("matches the shipped worklet recorded as a root-relative URL", () => {
@@ -180,6 +191,50 @@ test("rejects a forged observer prefix even when the supplied digests match", ()
   match(verdict.reason, /does not start with the checked-in provenance probe/);
 });
 
+
+test("worklet observer reports each node's shared identity on that node's port", () => {
+  const registrations = new Map();
+  const sandbox = {
+    registerProcessor(name, Processor) {
+      registrations.set(name, Processor);
+    },
+  };
+  runInNewContext(`(${observeWorkletAudio.toString()})()`, sandbox);
+  class NativeProcessor {
+    constructor() {
+      this.sink = { currentBank: null, currentBankBytes: null };
+      this.port = {
+        sent: [],
+        onmessage() {},
+        postMessage(message) {
+          this.sent.push(message);
+        },
+      };
+    }
+  }
+  sandbox.registerProcessor("tkr-pcm-processor", NativeProcessor);
+  const Processor = registrations.get("tkr-pcm-processor");
+  const first = new Processor();
+  const second = new Processor();
+  first.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-a:node-1" } });
+  second.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-b:node-1" } });
+  first.port.postMessage({ kind: "ready", voice: 1 });
+  second.port.postMessage({ kind: "ready", voice: 2 });
+  sandbox.registerProcessor("tkr-wasm-source-probe", NativeProcessor);
+  const probe = new (registrations.get("tkr-wasm-source-probe"))();
+  probe.port.onmessage({ data: "audio-events" });
+  const events = probe.port.sent.find((message) => message.kind === "audio-events").events;
+  equal(first.port.sent[0].kind, "tkr.proof.node-identity-ack");
+  equal(first.port.sent[0].nodeIdentity, "context-a:node-1");
+  equal(second.port.sent[0].kind, "tkr.proof.node-identity-ack");
+  equal(second.port.sent[0].nodeIdentity, "context-b:node-1");
+  const readyEvents = events.filter((event) => event.kind === "ready");
+  equal(readyEvents.length, 2);
+  equal(readyEvents[0].nodeIdentity, "context-a:node-1");
+  equal(readyEvents[0].voice, 1);
+  equal(readyEvents[1].nodeIdentity, "context-b:node-1");
+  equal(readyEvents[1].voice, 2);
+});
 test("requires the pinned worklet decoder and refuses unidentifiable or foreign Wasm", () => {
   const approved = readFileSync(new URL("../../../packages/runner-web/test/approved-decoder-wasm.sha256", import.meta.url), "utf8").trim();
   const use = { source: "https://localhost/apps/mobile/audio-worklet.js", sha256: approved, unknownBytes: false };
@@ -419,13 +474,14 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, 
     __tkrMobileOutputGates: [{ context: { currentTime: 4 }, gain: { setValueAtTime() {} } }],
     __tkrMobileOutputTapProcessorIds: [...outputTapProcessorIds],
     __tkrMobileOutputTaps: new Map(),
-    __tkrMobileOutputRecords: [{ direction: "out", kind: "play", voice: 1, processorId: 1 }],
+    __tkrMobileOutputRecords: [{ direction: "out", kind: "play", voice: 1, processorId: 1, nodeIdentity: "context-1:node-1" }],
     __tkrMobileFixtureCuePlayAcknowledgement: {
       kind: "tkr.proof.play-ack",
       voice: 1,
       requestOrder: 3,
       atEpochMs: Date.now(),
       processorId: 1,
+      nodeIdentity: "context-1:node-1",
     },
     __tkrMobileRenderedPcmSampler: undefined,
   };
@@ -439,7 +495,7 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, 
     const baseline = sampler?.audioClockBaseline ?? window.__tkrMobileAudioContext.currentTime;
     const elapsedMs = now - window.__tkrMobileCaptureStartedAtEpochMs;
     const audioElapsedMs = Math.max(0, elapsedMs - (currentScenario.contextStallMs ?? 0));
-    const tap = window.__tkrMobileOutputTaps.get(processorId);
+    const tap = window.__tkrMobileOutputTaps.get(`context-1:node-${processorId}`);
     if (processorId === 1 && !tapDisconnected && Number.isFinite(currentScenario.disconnectTapAtMs)
       && elapsedMs >= currentScenario.disconnectTapAtMs && tap.connectedToDestination) {
       tap.connectedToDestination = false;
@@ -458,8 +514,10 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, 
       : (currentScenario[`pagePeak${processorId}`] ?? currentScenario.pagePeak);
   };
   for (const processorId of new Set(outputTapProcessorIds)) {
-    window.__tkrMobileOutputTaps.set(processorId, {
+    const nodeIdentity = `context-1:node-${processorId}`;
+    window.__tkrMobileOutputTaps.set(nodeIdentity, {
       processorId,
+      nodeIdentity,
       context: window.__tkrMobileAudioContext,
       analyser: { fftSize: 2_048 },
       meter: meter(processorId),
@@ -474,6 +532,7 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, 
       requestOrder: 3,
       atEpochMs: Date.now(),
       processorId: 1,
+      nodeIdentity: "context-1:node-1",
     };
     window.__tkrMobileFixtureCuePlayAcknowledgement = acknowledgement;
     window.__tkrMobileOutputRecords.push({ direction: "in", ...acknowledgement });
@@ -525,7 +584,7 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, 
         window.__tkrMobileCaptureStartedAtEpochMs = report.startedAtEpochMs;
         if (Number.isInteger(currentScenario.supersedeCueProcessorId)) {
           const processorId = currentScenario.supersedeCueProcessorId;
-          const tap = window.__tkrMobileOutputTaps.get(processorId);
+          const tap = window.__tkrMobileOutputTaps.get(`context-1:node-${processorId}`);
           tap.connectedToDestination = true;
           tap.connectionGeneration += 1;
           const acknowledgement = {
@@ -535,9 +594,10 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, 
             requestOrder: 4,
             atEpochMs: Date.now(),
             processorId,
+            nodeIdentity: `context-1:node-${processorId}`,
           };
           window.__tkrMobileOutputRecords.push(
-            { direction: "out", kind: "play", voice: 1, processorId },
+            { direction: "out", kind: "play", voice: 1, processorId, nodeIdentity: `context-1:node-${processorId}` },
             acknowledgement,
           );
           window.__tkrMobileFixtureCuePlayAcknowledgement = acknowledgement;
@@ -557,7 +617,7 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, 
           report.rmsNormalized = currentScenario.nonzeroSamples > 0 ? 0.003 : 0;
         }
         if (disconnectDuringMutedControl && report.windowGeneration > positiveWindows.length) {
-          const tap = window.__tkrMobileOutputTaps.get(1);
+          const tap = window.__tkrMobileOutputTaps.get("context-1:node-1");
           if (tap.connectedToDestination) {
             tap.connectedToDestination = false;
             tap.connectionGeneration += 1;
@@ -745,24 +805,34 @@ test("a native mark delayed beyond five seconds still yields aligned rendered PC
   equal(result.renderedCuePeak, 0.5);
   equal(result.positiveWindows[0].rendered.contextClock.valid, true);
 });
-test("production worklet taps retain per-node meters and track disconnect/reconnect generations", async () => {
+test("production worklet taps bind shared identities to their own AudioContext across relaunches", async () => {
   const initScripts = [];
-  const context = {
-    destination: {},
+  const browserContext = {
     addInitScript(...args) {
       initScripts.push(args);
     },
     on() {},
     off() {},
+  };
+  class NativeAudioContext {
+    constructor() {
+      this.destination = {};
+      this.state = "running";
+      this.currentTime = 0;
+      this.sampleRate = 48_000;
+    }
+
     createGain() {
       return { gain: { value: 0, setValueAtTime() {} }, connect() {}, disconnect() {} };
-    },
+    }
+
     createAnalyser() {
       return { fftSize: 0, getFloatTimeDomainData(samples) { samples.fill(0); }, connect() {} };
-    },
-  };
+    }
+  }
   class NativeAudioWorkletNode {
-    constructor() {
+    constructor(context) {
+      this.context = context;
       this.port = { addEventListener() {}, postMessage() {}, start() {} };
     }
 
@@ -772,9 +842,9 @@ test("production worklet taps retain per-node meters and track disconnect/reconn
 
     disconnect() {}
   }
-  const fakeWindow = { AudioWorkletNode: NativeAudioWorkletNode };
+  const fakeWindow = { AudioContext: NativeAudioContext, AudioWorkletNode: NativeAudioWorkletNode };
   const page = {
-    context: () => context,
+    context: () => browserContext,
     url: () => "https://localhost/",
     reload: async () => {},
   };
@@ -785,21 +855,28 @@ test("production worklet taps retain per-node meters and track disconnect/reconn
     expectedMidiSha256: MIDI,
     expectedMidiAsset: ASSET,
   });
+  runInNewContext(`(${initScripts[1][0].toString()})()`, { window: fakeWindow });
   runInNewContext(`(${initScripts[2][0].toString()})(${JSON.stringify(ASSET.toLowerCase())})`, { window: fakeWindow });
-  const first = new fakeWindow.AudioWorkletNode(context, "tkr-pcm-processor");
-  const firstTap = fakeWindow.__tkrMobileOutputTaps.get(1);
-  first.connect(context.destination);
+  const firstContext = new fakeWindow.AudioContext();
+  const relaunchedContext = new fakeWindow.AudioContext();
+  const first = new fakeWindow.AudioWorkletNode(firstContext, "tkr-pcm-processor");
+  const firstTap = fakeWindow.__tkrMobileOutputTaps.get(first.__tkrMobileProofNodeIdentity);
+  first.connect(firstContext.destination);
   const connectedGeneration = firstTap.connectionGeneration;
   equal(firstTap.connectedToDestination, true);
-  const second = new fakeWindow.AudioWorkletNode(context, "tkr-pcm-processor");
-  const secondTap = fakeWindow.__tkrMobileOutputTaps.get(2);
+  const second = new fakeWindow.AudioWorkletNode(firstContext, "tkr-pcm-processor");
+  const secondTap = fakeWindow.__tkrMobileOutputTaps.get(second.__tkrMobileProofNodeIdentity);
   equal(secondTap.connectedToDestination, false);
   equal(firstTap.meter === secondTap.meter, false);
-  equal(fakeWindow.__tkrMobileOutputTapProcessorIds.includes(2), false);
+  const relaunchedNode = new fakeWindow.AudioWorkletNode(relaunchedContext, "tkr-pcm-processor");
+  const relaunchedTap = fakeWindow.__tkrMobileOutputTaps.get(relaunchedNode.__tkrMobileProofNodeIdentity);
+  equal(relaunchedTap.context, relaunchedContext);
+  equal(relaunchedNode.__tkrMobileProofNodeIdentity === first.__tkrMobileProofNodeIdentity, false);
+  equal(fakeWindow.__tkrMobileAudioNodes.get(relaunchedNode.__tkrMobileProofNodeIdentity).context, relaunchedContext);
   first.disconnect();
   equal(firstTap.connectedToDestination, false);
   equal(firstTap.connectionGeneration > connectedGeneration, true);
-  first.connect(context.destination);
+  first.connect(firstContext.destination);
   equal(firstTap.connectedToDestination, true);
   equal(firstTap.connectionGeneration, connectedGeneration + 2);
   await instrumentation.dispose();
