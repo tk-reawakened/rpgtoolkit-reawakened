@@ -1,6 +1,6 @@
 import { deepEqual, throws } from "node:assert/strict";
 import { test } from "node:test";
-import { selectExactCue, selectShippedWorkletLoads } from "../native-audio-proof.mjs";
+import { classifyCueCapture, selectExactCue, selectShippedWorkletLoads } from "../native-audio-proof.mjs";
 
 const BANK = "a".repeat(64);
 const MIDI = "b".repeat(64);
@@ -64,4 +64,37 @@ test("matches the shipped worklet recorded as a root-relative URL", () => {
     { url: "/apps/mobile/audio-worklet.js", error: null },
     { url: "https://localhost/apps/mobile/audio-worklet.js", error: null },
   ]);
+});
+
+const window = (overrides = {}) => ({
+  frames: 48_128,
+  nonzeroSamples: 3_934,
+  peakNormalized: 0.01416015625,
+  rmsNormalized: 0.0020203011024942205,
+  ...overrides,
+});
+
+test("accepts a quiet but non-silent cue against an exactly silent muted window", () => {
+  deepEqual(classifyCueCapture({ positive: window(), muted: window({ nonzeroSamples: 0, peakNormalized: 0, rmsNormalized: 0 }) }), { ok: true });
+});
+
+test("rejects a silent positive window even when the muted window is silent", () => {
+  const verdict = classifyCueCapture({ positive: window({ nonzeroSamples: 0, peakNormalized: 0, rmsNormalized: 0 }), muted: window({ nonzeroSamples: 0, peakNormalized: 0, rmsNormalized: 0 }) });
+  deepEqual(verdict.ok, false);
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /positive window silent/);
+});
+
+test("rejects a positive peak below one 16-bit step", () => {
+  const verdict = classifyCueCapture({ positive: window({ peakNormalized: 1 / 65536 }), muted: window({ nonzeroSamples: 0, peakNormalized: 0, rmsNormalized: 0 }) });
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /below one 16-bit step/);
+});
+
+test("rejects a muted window that still carries audio", () => {
+  const verdict = classifyCueCapture({ positive: window(), muted: window({ nonzeroSamples: 2 }) });
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /muted window not silent/);
+});
+
+test("rejects a window shorter than one second of frames", () => {
+  const verdict = classifyCueCapture({ positive: window({ frames: 12_000 }), muted: window({ nonzeroSamples: 0, peakNormalized: 0, rmsNormalized: 0 }) });
+  throws(() => { if (!verdict.ok) throw new Error(verdict.reason); }, /positive window too short/);
 });
