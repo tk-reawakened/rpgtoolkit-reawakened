@@ -604,6 +604,7 @@ async function main() {
             deviceModel: proof.deviceModel,
             webView: proof.webView,
             records: proof.wasmProvenance.records,
+            hostAudioDecodeInputs: proof.wasmProvenance.hostAudioDecodeInputs,
             loopCaptures: proof.wasmProvenance.workletAudioLoopCaptures,
             invalidAudioSilenceCaptures: proof.wasmProvenance.workletAudioSilenceCaptures,
             invalidAudioWarning,

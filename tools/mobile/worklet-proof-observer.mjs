@@ -334,6 +334,17 @@ export function observeWorkletAudio() {
         const gateDiagnostics = this.__tkrProofGateDiagnostics;
         const currentFrame = globalThis.currentFrame;
         const sampleRate = globalThis.sampleRate;
+        for (const capture of activeHostAudioCaptures.values()) {
+          if (capture.capturedFrames < capture.targetFrames && capture.nodeIdentity === this.__tkrProofNodeIdentity
+            && !soleActiveVoice(capture.nodeIdentity, capture.voice)) {
+            capture.soleContributor = false;
+          }
+        }
+        for (const capture of activeInvalidAudioSilenceCaptures.values()) {
+          if (capture.nodeIdentity === this.__tkrProofNodeIdentity && !noActiveVoice(capture.nodeIdentity)) {
+            capture.isolated = false;
+          }
+        }
         const result = super.process(inputs, outputs, parameters);
         gateDiagnostics.processCallCount += 1;
         const channels = outputs?.[0] ?? [];
@@ -354,7 +365,6 @@ export function observeWorkletAudio() {
         }
         for (const capture of activeHostAudioCaptures.values()) {
           if (capture.capturedFrames >= capture.targetFrames || capture.nodeIdentity !== this.__tkrProofNodeIdentity) continue;
-          if (!soleActiveVoice(capture.nodeIdentity, capture.voice)) capture.soleContributor = false;
           if (frames <= 0) continue;
           const offset = Math.max(0, capture.startFrame - currentFrame);
           if (offset >= frames) continue;
@@ -414,7 +424,6 @@ export function observeWorkletAudio() {
           }
         }
         for (const capture of activeInvalidAudioSilenceCaptures.values()) {
-          if (!noActiveVoice(capture.nodeIdentity)) capture.isolated = false;
           if (capture.nodeIdentity !== this.__tkrProofNodeIdentity || frames <= 0) continue;
           const offset = Math.max(0, capture.startFrame - currentFrame);
           if (offset >= frames) continue;

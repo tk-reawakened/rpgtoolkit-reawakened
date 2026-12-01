@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import type { AssetKey } from "@tk-reawakened/core";
 import { connectSinkToGraph, defaultWorkletUrl, PcmSink, ticksToSeconds } from "../src/audio-sink.ts";
+import { decodeHostAudio, isHostDecodedAudio } from "../src/host-audio.ts";
 import type { SinkEvent } from "../src/audio-sink.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -555,6 +556,67 @@ test("host-prepared PCM stays pending until the worklet reports ready", async ()
     deepEqual(events, []);
     onmessage({ data: { kind: "ready", voice: 4, lengthTicks: 15 } } as MessageEvent);
     deepEqual(events, [{ kind: "ready", voice: 4, lengthTicks: 15 }]);
+    graph.disconnect();
+  } finally {
+    FakeWorkletNode.onPrepared = originalPrepared;
+    if (original === undefined) delete (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode;
+    else (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode = original;
+  }
+});
+
+test("host decoder receives the original large WAV bytes through decodeHostAudio", async () => {
+  const original = (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode;
+  const originalPrepared = FakeWorkletNode.onPrepared;
+  (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode = FakeWorkletNode;
+  const asset = "media/host-pcm32.wav" as AssetKey;
+  const sourceBytes = new Uint8Array(readFileSync(resolve(here, "..", "..", "..", "tools", "browser", "fixtures", "host-audio", "host-pcm32.wav")));
+  let decoderInput: Uint8Array | undefined;
+  let decodeAudioCalls = 0;
+  const context = fakeContext({
+    decodeAudioData: async (buffer: ArrayBuffer) => {
+      decodeAudioCalls += 1;
+      decoderInput = new Uint8Array(buffer);
+      return {
+        numberOfChannels: 2,
+        length: 4_000,
+        sampleRate: 8_000,
+        getChannelData: () => new Float32Array(4_000),
+      };
+    },
+  });
+  let resolvePrepared!: () => void;
+  let rejectPrepared!: (error: Error) => void;
+  const preparedSent = new Promise<void>((resolve, reject) => {
+    resolvePrepared = resolve;
+    rejectPrepared = reject;
+  });
+  try {
+    const graph = await connectSinkToGraph(context, sink({ onEvent: (event) => {
+      if (event.kind === "error") rejectPrepared(new Error(event.detail));
+    } }), {
+      hostAudio: {
+        isCandidate: isHostDecodedAudio,
+        decode: async (decodeContext, bytes, key) => decodeHostAudio(decodeContext, bytes, key),
+      },
+    });
+    const node = FakeWorkletNode.last;
+    ok(node !== null && node.port.onmessage !== null);
+    const onmessage = node.port.onmessage;
+    FakeWorkletNode.onPrepared = resolvePrepared;
+    graph.send({ kind: "load", voice: 4, track: "music", asset, data: sourceBytes });
+    await preparedSent;
+    ok(sourceBytes.byteLength > 65_536, "the real WAV fixture exceeds the former observer limit");
+    ok(decoderInput !== undefined);
+    deepEqual(decoderInput, sourceBytes, "the production host decoder receives the unmodified original bytes");
+    equal(decodeAudioCalls, 1, "the production decodeHostAudio path reached decodeAudioData exactly once");
+    const prepared = node.port.messages.at(-1);
+    ok(typeof prepared === "object" && prepared !== null && "kind" in prepared);
+    equal(prepared.kind, "prepared");
+    ok("message" in prepared && typeof prepared.message === "object" && prepared.message !== null && "kind" in prepared.message);
+    equal(prepared.message.kind, "load");
+    ok("data" in prepared.message && prepared.message.data instanceof Uint8Array);
+    equal(prepared.message.data.byteLength, 0, "the worklet envelope omits original bytes after host decode");
+    onmessage({ data: { kind: "ready", voice: 4, lengthTicks: 30 } } as MessageEvent);
     graph.disconnect();
   } finally {
     FakeWorkletNode.onPrepared = originalPrepared;

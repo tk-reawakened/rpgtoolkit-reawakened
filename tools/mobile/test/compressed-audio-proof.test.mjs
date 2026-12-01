@@ -40,14 +40,17 @@ const compressedAudio = {
 
 function observedProof() {
   const records = [];
+  const hostAudioDecodeInputs = [];
   const loopCaptures = [];
   const periodFrames = 24_000;
-  const nodeIdentity = "context-1:node-1";
+  const nodeIdentity = "1:1";
   for (const [index, fixture] of compressedAudio.fixtures.entries()) {
     const voice = index + 1;
     const sequence = index * 4 + 1;
-    records.push({ direction: "out", kind: "load", asset: fixture.asset.toLowerCase(), voice, seq: sequence, nodeIdentity,
-      track: "music", currentFrame: 100, assetDataByteLength: fixture.size, assetBytesSha256: fixture.sha256 });
+    hostAudioDecodeInputs.push({
+      nodeIdentity, contextId: 1, seq: sequence,
+      byteLength: fixture.size, sha256: fixture.sha256,
+    });
     records.push({ direction: "out", kind: "prepared", asset: fixture.asset.toLowerCase(), voice, seq: sequence + 1, nodeIdentity,
       lengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS, periodFrames, outputRateHz: 48_000, sampleRate: 48_000, track: "music" });
     records.push({ direction: "in", kind: "ready", asset: fixture.asset.toLowerCase(), voice, seq: sequence + 2, nodeIdentity,
@@ -85,6 +88,7 @@ function observedProof() {
     deviceModel: "Pixel 2",
     webView: { package: "com.google.android.webview", version: "140.0.7339.0" },
     records,
+    hostAudioDecodeInputs,
     loopCaptures,
     invalidAudioSilenceCaptures: [{
       nodeIdentity, voice: invalidVoice, asset: INVALID_AUDIO_ASSET.toLowerCase(), track: "music",
@@ -188,9 +192,16 @@ test("compressed-audio proof rejects wrong-source periodic output, node/frame ga
   assert.throws(() => validateCompressedAudioProof(wrongSource), /does not match the selected prepared PCM/);
 
   const wrongInputBytes = observedProof();
-  wrongInputBytes.records.find((record) => record.kind === "load" && record.asset === compressedAudio.fixtures[0].asset.toLowerCase())
-    .assetBytesSha256 = sha("f");
-  assert.throws(() => validateCompressedAudioProof(wrongInputBytes), /input bytes, ready, playback, and output/);
+  wrongInputBytes.hostAudioDecodeInputs[0].sha256 = sha("f");
+  assert.throws(() => validateCompressedAudioProof(wrongInputBytes), /exactly one observed input/);
+
+  const wrongInputNode = observedProof();
+  wrongInputNode.hostAudioDecodeInputs[0].nodeIdentity = "another-node";
+  assert.throws(() => validateCompressedAudioProof(wrongInputNode), /original host-decoder bytes/);
+
+  const missingInput = observedProof();
+  missingInput.hostAudioDecodeInputs.splice(0, 1);
+  assert.throws(() => validateCompressedAudioProof(missingInput), /host decoder input evidence is incomplete/);
 
   const mixedVoice = observedProof();
   mixedVoice.loopCaptures[0].soleContributor = false;

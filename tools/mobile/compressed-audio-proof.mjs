@@ -65,6 +65,7 @@ export function validateCompressedAudioProof({
   deviceModel,
   webView,
   records,
+  hostAudioDecodeInputs,
   loopCaptures,
   invalidAudioSilenceCaptures,
   invalidAudioWarning,
@@ -79,6 +80,7 @@ export function validateCompressedAudioProof({
   requireCondition(Array.isArray(records), "mobile worklet event trace is missing");
   requireCondition(Array.isArray(loopCaptures), "mobile worklet loop-capture trace is missing");
   requireCondition(Array.isArray(invalidAudioSilenceCaptures), "invalid-media isolated-silence trace is missing");
+  requireCondition(Array.isArray(hostAudioDecodeInputs), "original host decoder input evidence is missing");
   requireCondition(Array.isArray(packagedAssetIntegrity), "compressed-audio APK asset integrity evidence is missing");
 
   const integrityByFormat = new Map();
@@ -91,6 +93,8 @@ export function validateCompressedAudioProof({
     `packaged APK audio asset integrity rows are incomplete: ${[...integrityByFormat.keys()].join(", ")}`);
 
   const fixtures = [];
+  requireCondition(hostAudioDecodeInputs.length === manifest.fixtures.length,
+    `host decoder input evidence is incomplete or has unexpected assets: ${hostAudioDecodeInputs.length}`);
   for (const expected of manifest.fixtures) {
     const expectedAsset = assetKey(expected.asset);
     const integrity = integrityByFormat.get(expected.format);
@@ -99,8 +103,7 @@ export function validateCompressedAudioProof({
       && integrity.formatIdentity === expected.format,
     `${expected.format} fixture bytes in the packaged APK do not match their format/size/SHA identity: ${JSON.stringify(integrity)}`);
 
-    const loads = records.filter((record) => record.direction === "out" && record.kind === "load"
-      && assetKey(record.asset) === expectedAsset);
+    const inputs = hostAudioDecodeInputs.filter((input) => input.byteLength === expected.size && input.sha256 === expected.sha256);
     const prepared = records.filter((record) => record.direction === "out" && record.kind === "prepared"
       && assetKey(record.asset) === expectedAsset);
     const readyEvents = records.filter((record) => record.direction === "in" && record.kind === "ready"
@@ -108,12 +111,12 @@ export function validateCompressedAudioProof({
     const plays = records.filter((record) => record.direction === "out" && record.kind === "play"
       && assetKey(record.asset) === expectedAsset);
     const captures = loopCaptures.filter((capture) => assetKey(capture.asset) === expectedAsset);
-    requireCondition(loads.length === 1, `${expected.format} must have exactly one actual decoder input load event; got ${loads.length}`);
+    requireCondition(inputs.length === 1, `${expected.format} must have exactly one observed input at the host decoder boundary; got ${inputs.length}`);
     requireCondition(prepared.length === 1, `${expected.format} must have exactly one real prepared-PCM event; got ${prepared.length}`);
     requireCondition(readyEvents.length === 1, `${expected.format} must have exactly one actual worklet ready event; got ${readyEvents.length}`);
     requireCondition(plays.length === 1, `${expected.format} must have exactly one real playback cue; got ${plays.length}`);
     requireCondition(captures.length === 1, `${expected.format} must have exactly one output-loop capture; got ${captures.length}`);
-    const [load] = loads;
+    const [input] = inputs;
     const [preparation] = prepared;
     const [ready] = readyEvents;
     const [play] = plays;
@@ -127,14 +130,16 @@ export function validateCompressedAudioProof({
     const lengthFrames = Math.floor((expected.expectedLengthTicks * preparation.outputRateHz + 30) / 60);
     requireCondition(preparation.periodFrames === lengthFrames,
       `${expected.format} prepared PCM duration is not the header-derived tick length: ${preparation.periodFrames} != ${lengthFrames}`);
-    requireCondition(load.nodeIdentity === preparation.nodeIdentity && preparation.nodeIdentity === ready.nodeIdentity
+    requireCondition(typeof input.nodeIdentity === "string" && input.nodeIdentity === preparation.nodeIdentity
+      && Number.isSafeInteger(input.contextId) && input.nodeIdentity.startsWith(`${input.contextId}:`)
+      && preparation.nodeIdentity === ready.nodeIdentity
       && ready.nodeIdentity === play.nodeIdentity && play.nodeIdentity === capture.nodeIdentity
-      && load.voice === preparation.voice && preparation.voice === ready.voice && ready.voice === play.voice
-      && play.voice === capture.voice && load.track === "music" && Number.isSafeInteger(load.seq)
+      && preparation.voice === ready.voice && ready.voice === play.voice
+      && play.voice === capture.voice && preparation.track === "music" && Number.isSafeInteger(input.seq)
       && Number.isSafeInteger(preparation.seq) && Number.isSafeInteger(ready.seq) && Number.isSafeInteger(play.seq)
-      && load.seq < preparation.seq && preparation.seq < ready.seq && ready.seq < play.seq
-      && load.assetDataByteLength === expected.size && load.assetBytesSha256 === expected.sha256,
-    `${expected.format} input bytes, ready, playback, and output are not bound to one selected worklet node/voice and fixture`);
+      && input.seq < preparation.seq && preparation.seq < ready.seq && ready.seq < play.seq
+      && input.byteLength === expected.size && input.sha256 === expected.sha256,
+    `${expected.format} original host-decoder bytes, ready, playback, and output are not bound to one selected worklet node/voice and fixture`);
     requireCondition(play.track === "music" && play.loop === true
       && Number.isSafeInteger(play.cue) && play.cue > 0
       && Number.isSafeInteger(play.positionTicks) && play.positionTicks >= 0 && play.positionTicks < ready.lengthTicks,

@@ -240,6 +240,9 @@ export async function installMobileWasmProvenance(page, {
     window.__tkrMobileAudioContexts = new Map();
     window.__tkrMobileAudioWorkletLoads = [];
     window.__tkrMobileAudioNodes = new Map();
+    window.__tkrMobileHostAudioDecodeInputs = [];
+    window.__tkrMobileHostAudioDecodeTasks = [];
+    window.__tkrMobileHostAudioDecodeInputOverflow = false;
     window.AudioContext = class extends OriginalAudioContext {
       constructor(...args) {
         super(...args);
@@ -247,6 +250,31 @@ export async function installMobileWasmProvenance(page, {
         this.__tkrMobileProofContextId = contextId;
         window.__tkrMobileAudioContext = this;
         window.__tkrMobileAudioContexts.set(contextId, this);
+        const nativeDecodeAudioData = this.decodeAudioData;
+        this.decodeAudioData = (...args) => {
+          const input = args[0];
+          const matchingNodes = [...window.__tkrMobileAudioNodes.values()].filter((entry) =>
+            entry.context === this && entry.processorName === "tkr-pcm-processor");
+          if (matchingNodes.length === 1) {
+            const sequence = ++window.__tkrMobileOutputRecordSequence;
+            if (!(input instanceof ArrayBuffer) || input.byteLength > 1_048_576
+              || window.__tkrMobileHostAudioDecodeTasks.length >= 128) {
+              window.__tkrMobileHostAudioDecodeInputOverflow = true;
+            } else {
+              const nodeIdentity = matchingNodes[0].nodeIdentity;
+              const task = crypto.subtle.digest("SHA-256", input).then((digest) => {
+                const sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+                window.__tkrMobileHostAudioDecodeInputs.push({
+                  nodeIdentity, contextId, seq: sequence, byteLength: input.byteLength, sha256,
+                });
+              }).catch(() => {
+                window.__tkrMobileHostAudioDecodeInputOverflow = true;
+              });
+              window.__tkrMobileHostAudioDecodeTasks.push(task);
+            }
+          }
+          return nativeDecodeAudioData.apply(this, args);
+        };
         this.addEventListener("statechange", () => {
           if (window.__tkrMobileAudioContextEvents.length < 64) {
             window.__tkrMobileAudioContextEvents.push({ contextId, seq: ++window.__tkrMobileOutputRecordSequence, state: this.state });
@@ -316,7 +344,9 @@ export async function installMobileWasmProvenance(page, {
         if (!Number.isInteger(contextId)) throw new Error("production PCM worklet has no instrumented AudioContext identity");
         const nodeIdentity = `${contextId}:${++window.__tkrMobileAudioNodeSequence}`;
         this.__tkrMobileProofNodeIdentity = nodeIdentity;
-        window.__tkrMobileAudioNodes.set(nodeIdentity, { context, contextId, nodeIdentity, processorId, node: this });
+        window.__tkrMobileAudioNodes.set(nodeIdentity, {
+          context, contextId, nodeIdentity, processorId, processorName: name, node: this,
+        });
         const records = window.__tkrMobileOutputRecords;
         const record = (entry) => {
           if (records.length >= 512) {
@@ -784,6 +814,10 @@ export async function installMobileWasmProvenance(page, {
           probe.disconnect();
           mute.disconnect();
         }
+        await Promise.all(window.__tkrMobileHostAudioDecodeTasks);
+        if (!Array.isArray(window.__tkrMobileHostAudioDecodeInputs) || window.__tkrMobileHostAudioDecodeInputOverflow === true) {
+          throw new Error("host-audio decoder-input proof evidence is absent or overflowed");
+        }
         return {
           session: { timeOrigin: performance.timeOrigin, tick: window.__mobile?.tick ?? -1, board: window.__mobile?.board ?? null },
           selectedContextId: selectedAudioNode.contextId,
@@ -793,6 +827,7 @@ export async function installMobileWasmProvenance(page, {
           records,
           pageUses,
           workletUses,
+          hostAudioDecodeInputs: window.__tkrMobileHostAudioDecodeInputs,
           workletLoads: window.__tkrMobileAudioWorkletLoads.map(({ contextId, url, error }) => ({ contextId, url, error })),
           workletAudioQuanta,
           workletAudioLoopCaptures,
@@ -905,6 +940,7 @@ export async function installMobileWasmProvenance(page, {
         cueNegativeControls,
         pageRuntimeUses,
         workletRuntimeUses,
+        hostAudioDecodeInputs: observed.hostAudioDecodeInputs,
         workletOutputQuanta: observed.workletAudioQuanta.filter((quantum) => quantum.nodeIdentity === selectedNodeIdentity),
         workletOutputQuantumOverwrites: observed.workletAudioQuantumOverwrites,
         workletOutputCaptureWindows: observed.workletAudioCaptureWindows,

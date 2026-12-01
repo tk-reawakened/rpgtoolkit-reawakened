@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { runInNewContext } from "node:vm";
 import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
-import { createHash } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -707,30 +707,45 @@ test("worklet rejects a matching prepared signal while another voice can contrib
   runInNewContext(`(${observeWorkletAudio.toString()})()`, sandbox);
   class NativeProcessor {
     constructor() {
+      this.ended = false;
       this.port = { sent: [], onmessage() {}, postMessage(message) { this.sent.push(message); } };
     }
-    process() { return true; }
+    process(_inputs, outputs) {
+      const channel = outputs?.[0]?.[0];
+      if (!this.ended) {
+        if (channel !== undefined) {
+          for (let frame = 0; frame < channel.length; frame += 1) channel[frame] += 0.0001;
+        }
+        this.ended = true;
+        this.port.postMessage({ kind: "ended", voice: 12 });
+      }
+      return true;
+    }
   }
   sandbox.registerProcessor("tkr-pcm-processor", NativeProcessor);
-  const processor = new (registrations.get("tkr-pcm-processor"))();
+  const WorkletProcessor = registrations.get("tkr-pcm-processor");
+  equal(typeof WorkletProcessor, "function");
+  const processor = new WorkletProcessor();
   processor.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-a:node-1" } });
   const selectedSamples = Float32Array.from({ length: 256 }, (_, frame) => Math.sin(frame * Math.PI / 16) * 0.2);
   const otherSamples = Float32Array.from({ length: 256 }, (_, frame) => Math.cos(frame * Math.PI / 32) * 0.3);
   const prepare = (voice, asset, data, samples) => {
     processor.port.onmessage({ data: { kind: "message", message: { kind: "load", voice, asset, track: "music", data } } });
-    processor.port.postMessage({ kind: "ready", voice, lengthTicks: 30 });
     processor.port.onmessage({ data: {
       kind: "prepared",
       message: { kind: "load", voice, asset, track: "music" },
       prepared: { channels: 1, samples, outputRateHz: 48_000 },
       lengthTicks: 30,
     } });
+    processor.port.postMessage({ kind: "ready", voice, lengthTicks: 30 });
   };
   prepare(11, "Media/host-opus.ogg", Uint8Array.of(1), selectedSamples);
-  prepare(12, "Media/host-vorbis.ogg", Uint8Array.of(2), otherSamples);
   processor.port.onmessage({ data: { kind: "message", message: {
     kind: "play", voice: 11, track: "music", cue: 11, loop: true, positionTicks: 0,
   } } });
+  // Start the competing finite voice after capture begins; its last samples and `ended` notification occur
+  // inside the same render quantum, so only a pre-render active-voice snapshot can detect the contribution.
+  prepare(12, "Media/host-vorbis.ogg", Uint8Array.of(2), otherSamples);
   processor.port.onmessage({ data: { kind: "message", message: {
     kind: "play", voice: 12, track: "music", cue: 12, loop: false, positionTicks: 0,
   } } });
@@ -745,7 +760,8 @@ test("worklet rejects a matching prepared signal while another voice can contrib
   const capture = probe.port.sent.find((message) => message.kind === "audio-events").hostAudioLoopCaptures[0];
   equal(capture.capturedFrames, 1024);
   equal(capture.repeatMaxError, 0);
-  equal(capture.sourceMaxError, 0);
+  equal(capture.sourceMaxError > 0, true, "the competing voice contributed a nonzero sample");
+  equal(capture.sourceMaxError < 0.001, true, "the competitor stays within the selected-PCM error tolerance");
   equal(capture.soleContributor, false);
 });
 
@@ -1237,6 +1253,10 @@ test("production worklet taps bind shared identities to their own AudioContext a
       this.currentTime = 0;
       this.sampleRate = 48_000;
     }
+    decodeAudioData(input) {
+      this.lastDecodeInput = input;
+      return Promise.resolve({ decoded: true });
+    }
     addEventListener() {}
 
     createGain() {
@@ -1286,14 +1306,27 @@ test("production worklet taps bind shared identities to their own AudioContext a
     expectedMidiSha256: MIDI,
     expectedMidiAsset: ASSET,
   });
-  runInNewContext(`(${initScripts[1][0].toString()})()`, { window: fakeWindow });
-  runInNewContext(`(${initScripts[2][0].toString()})(${JSON.stringify(ASSET.toLowerCase())})`, { window: fakeWindow });
+  const initScriptGlobals = { window: fakeWindow, crypto: webcrypto, Uint8Array, ArrayBuffer };
+  runInNewContext(`(${initScripts[1][0].toString()})()`, initScriptGlobals);
+  runInNewContext(`(${initScripts[2][0].toString()})(${JSON.stringify(ASSET.toLowerCase())})`, initScriptGlobals);
   const firstContext = new fakeWindow.AudioContext();
   const relaunchedContext = new fakeWindow.AudioContext();
   equal(fakeWindow.__tkrMobileAudioContexts.size, 2);
   equal(fakeWindow.__tkrMobileAudioContexts.get(1), firstContext);
   equal(fakeWindow.__tkrMobileAudioContexts.get(2), relaunchedContext);
   const first = new fakeWindow.AudioWorkletNode(firstContext, "tkr-pcm-processor");
+  const decoderBytes = Uint8Array.of(0, 1, 2, 255);
+  const decoded = await firstContext.decodeAudioData(decoderBytes.buffer);
+  deepEqual(decoded, { decoded: true });
+  deepEqual(new Uint8Array(firstContext.lastDecodeInput), decoderBytes, "the wrapper forwards the original buffer to the native decoder");
+  await Promise.all(fakeWindow.__tkrMobileHostAudioDecodeTasks);
+  deepEqual(JSON.parse(JSON.stringify(fakeWindow.__tkrMobileHostAudioDecodeInputs)), [{
+    nodeIdentity: first.__tkrMobileProofNodeIdentity,
+    contextId: 1,
+    seq: 3,
+    byteLength: decoderBytes.length,
+    sha256: sha(decoderBytes),
+  }]);
   const firstTap = fakeWindow.__tkrMobileOutputTaps.get(first.__tkrMobileProofNodeIdentity);
   first.connect(firstContext.destination);
   first.port.postMessage({ kind: "load", asset: ASSET, voice: 21, data: new Uint8Array([1]) });
