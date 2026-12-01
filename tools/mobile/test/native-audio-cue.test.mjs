@@ -1,12 +1,13 @@
-import { deepEqual, equal, match, throws } from "node:assert/strict";
+import { deepEqual, equal, match, rejects, throws } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { runInNewContext } from "node:vm";
 import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, classifyRawWasmResponse, hasAlignedRenderedCapture, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, runAndroidAudioCapture, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
+import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, classifyRawWasmResponse, hasAlignedRenderedCapture, installMobileWasmProvenance, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, runAndroidAudioCapture, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
 import { mobileWorkletProofPrefix } from "../worklet-proof-observer.mjs";
 
 const BANK = "a".repeat(64);
@@ -388,7 +389,7 @@ test("a failed proof mobile build leaves workspace outputs untouched and cleans 
   }
   deepEqual(existsSync(isolatedRoot), false, "the temporary build root is removed after failure");
 });
-async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, outputTapProcessorIds = [1] }) {
+async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, outputTapProcessorIds = [1], disconnectDuringMutedControl = false }) {
   const originalWindow = globalThis.window;
   const originalDocument = globalThis.document;
   const scenarios = [
@@ -415,31 +416,67 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, 
     __tkrMobilePendingCuePlay: true,
     __tkrMobilePendingCueVoice: 1,
     __tkrMobileAudioContext: { state: "running", currentTime: 0, sampleRate: 48_000 },
-    __tkrMobileCueAnalyser: { fftSize: 2_048 },
     __tkrMobileOutputGates: [{ context: { currentTime: 4 }, gain: { setValueAtTime() {} } }],
     __tkrMobileOutputTapProcessorIds: [...outputTapProcessorIds],
+    __tkrMobileOutputTaps: new Map(),
+    __tkrMobileOutputRecords: [{ direction: "out", kind: "play", voice: 1, processorId: 1 }],
+    __tkrMobileFixtureCuePlayAcknowledgement: {
+      kind: "tkr.proof.play-ack",
+      voice: 1,
+      requestOrder: 3,
+      atEpochMs: Date.now(),
+      processorId: 1,
+    },
     __tkrMobileRenderedPcmSampler: undefined,
   };
   const analyserHistoryMs = 2_048 / 48_000 * 1_000;
-  window.__tkrMobileCueMeter = () => {
+  let tapDisconnected = false;
+  let tapReconnected = false;
+  const meter = (processorId) => () => {
     const now = Date.now();
     if (currentScenario === null) return 0;
     const sampler = window.__tkrMobileRenderedPcmSampler;
     const baseline = sampler?.audioClockBaseline ?? window.__tkrMobileAudioContext.currentTime;
     const elapsedMs = now - window.__tkrMobileCaptureStartedAtEpochMs;
     const audioElapsedMs = Math.max(0, elapsedMs - (currentScenario.contextStallMs ?? 0));
+    const tap = window.__tkrMobileOutputTaps.get(processorId);
+    if (processorId === 1 && !tapDisconnected && Number.isFinite(currentScenario.disconnectTapAtMs)
+      && elapsedMs >= currentScenario.disconnectTapAtMs && tap.connectedToDestination) {
+      tap.connectedToDestination = false;
+      tap.connectionGeneration += 1;
+      tapDisconnected = true;
+    }
+    if (processorId === 1 && !tapReconnected && Number.isFinite(currentScenario.reconnectTapAtMs)
+      && elapsedMs >= currentScenario.reconnectTapAtMs && !tap.connectedToDestination) {
+      tap.connectedToDestination = true;
+      tap.connectionGeneration += 1;
+      tapReconnected = true;
+    }
     window.__tkrMobileAudioContext.currentTime = baseline + audioElapsedMs / 1_000;
     return audioElapsedMs < (sampler?.bufferDurationMs ?? analyserHistoryMs)
       ? currentScenario.preWindowPeak
-      : currentScenario.pagePeak;
+      : (currentScenario[`pagePeak${processorId}`] ?? currentScenario.pagePeak);
   };
+  for (const processorId of new Set(outputTapProcessorIds)) {
+    window.__tkrMobileOutputTaps.set(processorId, {
+      processorId,
+      context: window.__tkrMobileAudioContext,
+      analyser: { fftSize: 2_048 },
+      meter: meter(processorId),
+      connectedToDestination: processorId === 1,
+      connectionGeneration: processorId === 1 ? 1 : 0,
+    });
+  }
   window.__tkrMobileReleaseFixtureCue = () => {
-    window.__tkrMobileFixtureCuePlayAcknowledgement = {
+    const acknowledgement = {
+      kind: "tkr.proof.play-ack",
       voice: 1,
       requestOrder: 3,
       atEpochMs: Date.now(),
       processorId: 1,
     };
+    window.__tkrMobileFixtureCuePlayAcknowledgement = acknowledgement;
+    window.__tkrMobileOutputRecords.push({ direction: "in", ...acknowledgement });
   };
   const page = {
     async waitForFunction(predicate, argument) {
@@ -478,12 +515,33 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, 
         }
         report.windowGeneration += 1;
         currentScenario = scenarios[report.windowGeneration - 1] ?? { nonzeroSamples: 0, pagePeak: 0, preWindowPeak: 0 };
+        tapDisconnected = false;
+        tapReconnected = false;
         window.__tkrMobileAudioContext.state = currentScenario.contextState ?? "running";
         report.samples = 0;
         report.nonzeroSamples = 0;
         report.durationMs = 0;
         report.startedAtEpochMs = Date.now();
         window.__tkrMobileCaptureStartedAtEpochMs = report.startedAtEpochMs;
+        if (Number.isInteger(currentScenario.supersedeCueProcessorId)) {
+          const processorId = currentScenario.supersedeCueProcessorId;
+          const tap = window.__tkrMobileOutputTaps.get(processorId);
+          tap.connectedToDestination = true;
+          tap.connectionGeneration += 1;
+          const acknowledgement = {
+            direction: "in",
+            kind: "tkr.proof.play-ack",
+            voice: 1,
+            requestOrder: 4,
+            atEpochMs: Date.now(),
+            processorId,
+          };
+          window.__tkrMobileOutputRecords.push(
+            { direction: "out", kind: "play", voice: 1, processorId },
+            acknowledgement,
+          );
+          window.__tkrMobileFixtureCuePlayAcknowledgement = acknowledgement;
+        }
         reportReads = 0;
         pendingMark = null;
         appliedMark = true;
@@ -497,6 +555,13 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, 
           report.nonzeroSamples = currentScenario.nonzeroSamples;
           report.peakNormalized = currentScenario.nonzeroSamples > 0 ? 0.02 : 0;
           report.rmsNormalized = currentScenario.nonzeroSamples > 0 ? 0.003 : 0;
+        }
+        if (disconnectDuringMutedControl && report.windowGeneration > positiveWindows.length) {
+          const tap = window.__tkrMobileOutputTaps.get(1);
+          if (tap.connectedToDestination) {
+            tap.connectedToDestination = false;
+            tap.connectionGeneration += 1;
+          }
         }
       }
       return { status: 0, stdout: JSON.stringify(report), stderr: "" };
@@ -566,7 +631,56 @@ test("the selected cue must use the worklet connected to the rendered analyser t
   } catch (error) {
     failure = String(error);
   }
-  equal(failure.includes("selected cue processor is not connected to the measured output tap"), true);
+  equal(failure.includes("selected cue processor has no currently connected output tap"), true);
+});
+
+test("an unconnected later processor cannot replace the acknowledged cue processor meter", async () => {
+  const result = await runFakeAndroidAudioCapture({
+    positiveWindows: [{ nonzeroSamples: 12, pagePeak1: 0.5, pagePeak2: 0.99, preWindowPeak: 0.9 }],
+    outputTapProcessorIds: [1, 2],
+  });
+  const rendered = result.positiveWindows[0].rendered;
+  equal(rendered.peak, 0.5, `meter from an unconnected processor replaced the acknowledged cue tap: ${JSON.stringify(rendered)}`);
+  equal(rendered.cueProcessorId, 1);
+  equal(rendered.cueProcessorTapped, true);
+  equal(rendered.contextClock.valid, true);
+});
+
+test("an output disconnect and reconnect invalidates analyser history from the earlier route", async () => {
+  const result = await runFakeAndroidAudioCapture({
+    positiveWindows: [{
+      nonzeroSamples: 12,
+      pagePeak1: 0.5,
+      preWindowPeak: 0.9,
+      disconnectTapAtMs: 0,
+      reconnectTapAtMs: 100,
+    }, { nonzeroSamples: 12, pagePeak: 0.5 }],
+  });
+  const rendered = result.positiveWindows[0].rendered;
+  equal(rendered.samples.some((sample) => sample.peak === 0.5
+    && sample.outputConnectedToDestination === true
+    && sample.connectionGeneration !== rendered.connectionGeneration), true);
+  equal(rendered.peak, 0);
+  equal(rendered.sampleCount, 0);
+  equal(rendered.contextClock.valid, false);
+  equal(result.selectedPositiveWindow.attempt, 2);
+});
+
+test("the acknowledged cue processor remains pinned across a same-voice second-processor ack", async () => {
+  const result = await runFakeAndroidAudioCapture({
+    positiveWindows: [{
+      nonzeroSamples: 12,
+      pagePeak1: 0.5,
+      pagePeak2: 0.99,
+      preWindowPeak: 0.9,
+      supersedeCueProcessorId: 2,
+    }],
+    outputTapProcessorIds: [1, 2],
+  });
+  equal(result.cuePlayAcknowledgement.processorId, 1);
+  equal(result.positiveWindows[0].rendered.cueProcessorId, 1);
+  equal(result.positiveWindows[0].rendered.peak, 0.5);
+  equal(hasAlignedRenderedCapture(result), true);
 });
 
 test("analyser history stays ineligible through a clock stall until full audio-time recovery", async () => {
@@ -630,4 +744,69 @@ test("a native mark delayed beyond five seconds still yields aligned rendered PC
   });
   equal(result.renderedCuePeak, 0.5);
   equal(result.positiveWindows[0].rendered.contextClock.valid, true);
+});
+test("production worklet taps retain per-node meters and track disconnect/reconnect generations", async () => {
+  const initScripts = [];
+  const context = {
+    destination: {},
+    addInitScript(...args) {
+      initScripts.push(args);
+    },
+    on() {},
+    off() {},
+    createGain() {
+      return { gain: { value: 0, setValueAtTime() {} }, connect() {}, disconnect() {} };
+    },
+    createAnalyser() {
+      return { fftSize: 0, getFloatTimeDomainData(samples) { samples.fill(0); }, connect() {} };
+    },
+  };
+  class NativeAudioWorkletNode {
+    constructor() {
+      this.port = { addEventListener() {}, postMessage() {}, start() {} };
+    }
+
+    connect(destination) {
+      return destination;
+    }
+
+    disconnect() {}
+  }
+  const fakeWindow = { AudioWorkletNode: NativeAudioWorkletNode };
+  const page = {
+    context: () => context,
+    url: () => "https://localhost/",
+    reload: async () => {},
+  };
+  const instrumentation = await installMobileWasmProvenance(page, {
+    apkPair: {},
+    apkSha256: "artifact",
+    expectedBankSha256: BANK,
+    expectedMidiSha256: MIDI,
+    expectedMidiAsset: ASSET,
+  });
+  runInNewContext(`(${initScripts[2][0].toString()})(${JSON.stringify(ASSET.toLowerCase())})`, { window: fakeWindow });
+  const first = new fakeWindow.AudioWorkletNode(context, "tkr-pcm-processor");
+  const firstTap = fakeWindow.__tkrMobileOutputTaps.get(1);
+  first.connect(context.destination);
+  const connectedGeneration = firstTap.connectionGeneration;
+  equal(firstTap.connectedToDestination, true);
+  const second = new fakeWindow.AudioWorkletNode(context, "tkr-pcm-processor");
+  const secondTap = fakeWindow.__tkrMobileOutputTaps.get(2);
+  equal(secondTap.connectedToDestination, false);
+  equal(firstTap.meter === secondTap.meter, false);
+  equal(fakeWindow.__tkrMobileOutputTapProcessorIds.includes(2), false);
+  first.disconnect();
+  equal(firstTap.connectedToDestination, false);
+  equal(firstTap.connectionGeneration > connectedGeneration, true);
+  first.connect(context.destination);
+  equal(firstTap.connectedToDestination, true);
+  equal(firstTap.connectionGeneration, connectedGeneration + 2);
+  await instrumentation.dispose();
+});
+test("a route disconnected after positive samples cannot validate the muted control", async () => {
+  await rejects(runFakeAndroidAudioCapture({
+    positiveWindows: [{ nonzeroSamples: 12, pagePeak: 0.5 }],
+    disconnectDuringMutedControl: true,
+  }), /selected cue output route disconnected or changed generation during muted control/);
 });

@@ -164,6 +164,7 @@ export async function installMobileWasmProvenance(page, {
     window.__tkrMobileReleaseFixtureCue = null;
     window.__tkrMobileOutputGates = [];
     window.__tkrMobileOutputTapProcessorIds = [];
+    window.__tkrMobileOutputTaps = new Map();
     window.__tkrMobileAudioNodeAttempts = [];
     window.__tkrMobileNegativeControlMode = false;
     window.AudioWorkletNode = class extends NativeNode {
@@ -210,35 +211,106 @@ export async function installMobileWasmProvenance(page, {
         window.__tkrMobileOutputGates.push(gate);
         const analyser = context.createAnalyser();
         analyser.fftSize = 2048;
-        window.__tkrMobileCueAnalyser = analyser;
         const meterSink = context.createGain();
         meterSink.gain.value = 0;
         analyser.connect(meterSink);
         meterSink.connect(context.destination);
         const meterBuffer = new Float32Array(analyser.fftSize);
-        window.__tkrMobileCueMeter = () => {
-          analyser.getFloatTimeDomainData(meterBuffer);
-          let peak = 0;
-          for (const sample of meterBuffer) {
-            const magnitude = sample < 0 ? -sample : sample;
-            if (magnitude > peak) peak = magnitude;
-          }
-          return peak;
-        };
-        const nativeConnect = this.connect.bind(this);
+        let connectedToTapInput = false;
+        let connectedToAnalyser = false;
+        let gateConnectedToDestination = false;
         let connectedToDestination = false;
+        let connectionGeneration = 0;
+        const updateConnectionState = () => {
+          const connected = connectedToTapInput && connectedToAnalyser && gateConnectedToDestination;
+          if (connected !== connectedToDestination) {
+            connectedToDestination = connected;
+            connectionGeneration += 1;
+          }
+        };
+        const tap = {
+          processorId,
+          context,
+          analyser,
+          gate,
+          meter() {
+            analyser.getFloatTimeDomainData(meterBuffer);
+            let peak = 0;
+            for (const sample of meterBuffer) {
+              const magnitude = sample < 0 ? -sample : sample;
+              if (magnitude > peak) peak = magnitude;
+            }
+            return peak;
+          },
+          get connectedToDestination() {
+            return connectedToDestination;
+          },
+          get connectionGeneration() {
+            return connectionGeneration;
+          },
+        };
+        window.__tkrMobileOutputTaps.set(processorId, tap);
+        const nativeConnect = this.connect.bind(this);
+        const nativeDisconnect = this.disconnect.bind(this);
         this.connect = (destination, ...args) => {
           if (destination === context.destination) {
-            if (!connectedToDestination) {
+            if (!connectedToTapInput) {
               nativeConnect(gate, ...args);
-              nativeConnect(analyser);
-              window.__tkrMobileOutputTapProcessorIds.push(processorId);
-              gate.connect(destination);
-              connectedToDestination = true;
+              connectedToTapInput = true;
             }
+            if (!connectedToAnalyser) {
+              nativeConnect(analyser);
+              connectedToAnalyser = true;
+            }
+            if (!gateConnectedToDestination) {
+              gate.connect(destination);
+              gateConnectedToDestination = true;
+            }
+            if (!window.__tkrMobileOutputTapProcessorIds.includes(processorId)) {
+              window.__tkrMobileOutputTapProcessorIds.push(processorId);
+            }
+            updateConnectionState();
             return destination;
           }
           return nativeConnect(destination, ...args);
+        };
+        this.disconnect = (...args) => {
+          if (args.length === 0) {
+            const result = nativeDisconnect();
+            if (gateConnectedToDestination) gate.disconnect();
+            connectedToTapInput = false;
+            connectedToAnalyser = false;
+            gateConnectedToDestination = false;
+            updateConnectionState();
+            return result;
+          }
+          if (args[0] === context.destination) {
+            if (connectedToTapInput) nativeDisconnect(gate);
+            if (connectedToAnalyser) nativeDisconnect(analyser);
+            if (gateConnectedToDestination) gate.disconnect(context.destination);
+            connectedToTapInput = false;
+            connectedToAnalyser = false;
+            gateConnectedToDestination = false;
+            updateConnectionState();
+            return;
+          }
+          const result = nativeDisconnect(...args);
+          if (args[0] === gate) {
+            connectedToTapInput = false;
+            if (gateConnectedToDestination) gate.disconnect();
+            gateConnectedToDestination = false;
+          } else if (args[0] === analyser) {
+            connectedToAnalyser = false;
+            if (gateConnectedToDestination) gate.disconnect();
+            gateConnectedToDestination = false;
+          } else if (typeof args[0] === "number") {
+            connectedToTapInput = false;
+            connectedToAnalyser = false;
+            if (gateConnectedToDestination) gate.disconnect();
+            gateConnectedToDestination = false;
+          }
+          updateConnectionState();
+          return result;
         };
         const nativePost = this.port.postMessage.bind(this.port);
         let fixtureVoice = null;
@@ -870,25 +942,34 @@ async function markAudioCaptureWindow(runAdb, description) {
   return waitForCaptureReport(runAdb, (report) => report.status === "recording"
     && report.windowGeneration > previous.windowGeneration && report.samples === 0, `starting ${description}`);
 }
-async function startRenderedPcmSampler(page) {
-  return page.evaluate(() => {
+async function startRenderedPcmSampler(page, selectedCueAcknowledgement) {
+  return page.evaluate((acknowledgement) => {
     if (window.__tkrMobileRenderedPcmSampler !== undefined) throw new Error("a rendered-PCM capture sampler is already running");
-    const meter = window.__tkrMobileCueMeter;
-    const analyser = window.__tkrMobileCueAnalyser;
-    const context = window.__tkrMobileAudioContext;
-    if (typeof meter !== "function") throw new Error("mobile rendered-PCM meter was not attached to the production worklet");
+    const cueProcessorId = acknowledgement?.processorId;
+    const cueTrace = window.__tkrMobileOutputRecords?.find((record) => record.direction === "out"
+      && record.kind === "play" && record.voice === acknowledgement?.voice
+      && record.processorId === cueProcessorId);
+    const acknowledgementTrace = window.__tkrMobileOutputRecords?.find((record) => record.direction === "in"
+      && record.kind === acknowledgement?.kind && record.voice === acknowledgement?.voice
+      && record.requestOrder === acknowledgement?.requestOrder && record.processorId === cueProcessorId);
+    if (acknowledgement?.kind !== "tkr.proof.play-ack" || !Number.isInteger(acknowledgement.requestOrder)
+      || !Number.isInteger(cueProcessorId) || cueTrace === undefined || acknowledgementTrace === undefined) {
+      throw new Error(`selected fixture cue acknowledgement does not match its worklet play trace: ${JSON.stringify({ acknowledgement, cueTrace, acknowledgementTrace })}`);
+    }
+    const outputTap = window.__tkrMobileOutputTaps?.get(cueProcessorId);
+    if (outputTap == null || outputTap.processorId !== cueProcessorId
+      || outputTap.connectedToDestination !== true || !Number.isInteger(outputTap.connectionGeneration)) {
+      throw new Error(`selected cue processor has no currently connected output tap: ${JSON.stringify({ cueProcessorId, outputTapProcessorIds: window.__tkrMobileOutputTapProcessorIds })}`);
+    }
+    const { meter, analyser, context } = outputTap;
+    if (typeof meter !== "function") throw new Error("mobile rendered-PCM meter was not attached to the acknowledged worklet");
     if (!Number.isInteger(analyser?.fftSize) || analyser.fftSize <= 0
       || !Number.isFinite(context?.sampleRate) || context.sampleRate <= 0) {
       throw new Error("mobile rendered-PCM analyser window could not be identified");
     }
-    const cueProcessorId = window.__tkrMobileFixtureCuePlayAcknowledgement?.processorId;
-    const outputTapProcessorIds = window.__tkrMobileOutputTapProcessorIds;
-    if (!Number.isInteger(cueProcessorId) || !Array.isArray(outputTapProcessorIds)
-      || !outputTapProcessorIds.includes(cueProcessorId)) {
-      throw new Error(`selected cue processor is not connected to the measured output tap: ${JSON.stringify({ cueProcessorId, outputTapProcessorIds })}`);
-    }
     const audioClockBaseline = context.currentTime;
     const audioClockBaselineAtEpochMs = Date.now();
+    const connectionGeneration = outputTap.connectionGeneration;
     const sampler = {
       samples: [],
       nextSampleIndex: 0,
@@ -896,7 +977,9 @@ async function startRenderedPcmSampler(page) {
       sampleRate: context.sampleRate,
       fftSize: analyser.fftSize,
       cueProcessorId,
-      outputTapProcessorIds: [...outputTapProcessorIds],
+      outputTapProcessorIds: [...window.__tkrMobileOutputTapProcessorIds],
+      cueProcessorTapped: true,
+      connectionGeneration,
       audioClockBaseline,
       audioClockBaselineAtEpochMs,
       error: null,
@@ -904,16 +987,17 @@ async function startRenderedPcmSampler(page) {
       sample: null,
     };
     sampler.sample = () => {
-      const context = window.__tkrMobileAudioContext;
       try {
         const atEpochMs = Date.now();
         const peak = meter();
-        const currentTime = context?.currentTime ?? null;
+        const currentTime = context.currentTime;
         const entry = {
           atEpochMs,
           peak,
-          contextState: context?.state ?? null,
+          contextState: context.state,
           currentTime,
+          outputConnectedToDestination: outputTap.connectedToDestination === true,
+          connectionGeneration: outputTap.connectionGeneration,
         };
         if (sampler.samples.length < 256) sampler.samples.push(entry);
         else {
@@ -928,7 +1012,7 @@ async function startRenderedPcmSampler(page) {
     window.__tkrMobileRenderedPcmSampler = sampler;
     sampler.sample();
     sampler.timer = setInterval(sampler.sample, 20);
-  });
+  }, selectedCueAcknowledgement);
 }
 
 async function stopRenderedPcmSampler(page) {
@@ -948,6 +1032,8 @@ async function stopRenderedPcmSampler(page) {
       fftSize: sampler.fftSize,
       cueProcessorId: sampler.cueProcessorId,
       outputTapProcessorIds: sampler.outputTapProcessorIds,
+      cueProcessorTapped: sampler.cueProcessorTapped,
+      connectionGeneration: sampler.connectionGeneration,
       audioClockBaseline: sampler.audioClockBaseline,
       audioClockBaselineAtEpochMs: sampler.audioClockBaselineAtEpochMs,
     };
@@ -966,8 +1052,11 @@ function summarizeRenderedCaptureWindow(capture, sampler) {
     && Number.isFinite(audioClockBaselineAtEpochMs) && audioClockBaselineAtEpochMs >= start;
   const cueProcessorId = sampler?.cueProcessorId ?? null;
   const outputTapProcessorIds = sampler?.outputTapProcessorIds ?? [];
-  const cueProcessorTapped = Number.isInteger(cueProcessorId) && outputTapProcessorIds.includes(cueProcessorId);
-  const completeSamples = windowSamples.filter(({ atEpochMs, contextState, currentTime }) => hasPostMarkClockBaseline
+  const cueProcessorTapped = sampler?.cueProcessorTapped === true;
+  const connectionGeneration = sampler?.connectionGeneration ?? null;
+  const completeSamples = windowSamples.filter(({ atEpochMs, contextState, currentTime, outputConnectedToDestination, connectionGeneration: sampleGeneration }) => cueProcessorTapped
+    && Number.isInteger(connectionGeneration) && outputConnectedToDestination === true
+    && sampleGeneration === connectionGeneration && hasPostMarkClockBaseline
     && Number.isFinite(currentTime) && atEpochMs >= audioClockBaselineAtEpochMs
     && atEpochMs >= start + bufferDurationMs && currentTime >= audioClockBaseline + bufferDurationSeconds
     && contextState === "running");
@@ -991,6 +1080,7 @@ function summarizeRenderedCaptureWindow(capture, sampler) {
     audioClockBaselineAtEpochMs,
     audioClockProgressMs,
     cueProcessorId,
+    connectionGeneration,
     outputTapProcessorIds,
     cueProcessorTapped,
     sampleCount: contextClockValid ? completeSamples.length : 0,
@@ -1055,8 +1145,10 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
     return acknowledgement?.voice === voice && Number.isFinite(acknowledgement.atEpochMs);
   }, releasedCueVoice, { timeout: 10_000 });
   const cuePlayAcknowledgement = await page.evaluate(() => window.__tkrMobileFixtureCuePlayAcknowledgement);
-  if (cuePlayAcknowledgement.voice !== releasedCueVoice || !Number.isFinite(cuePlayAcknowledgement.requestOrder)) {
-    throw new Error(`fixture cue play acknowledgement did not identify the released voice: ${JSON.stringify(cuePlayAcknowledgement)}`);
+  if (cuePlayAcknowledgement.kind !== "tkr.proof.play-ack" || cuePlayAcknowledgement.voice !== releasedCueVoice
+    || !Number.isInteger(cuePlayAcknowledgement.processorId) || !Number.isInteger(cuePlayAcknowledgement.requestOrder)
+    || !Number.isFinite(cuePlayAcknowledgement.atEpochMs)) {
+    throw new Error(`fixture cue play acknowledgement did not identify the selected processor and released voice: ${JSON.stringify(cuePlayAcknowledgement)}`);
   }
   const positiveWindows = [];
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -1066,7 +1158,7 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
     }
     let sampler = null;
     try {
-      await startRenderedPcmSampler(page);
+      await startRenderedPcmSampler(page, cuePlayAcknowledgement);
       const capture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
         && report.windowGeneration === windowInfo.windowGeneration && report.durationMs >= 1_000,
       `measuring isolated SF3 cue PCM window ${attempt + 1}`, 20_000);
@@ -1093,12 +1185,34 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
     return gates.length;
   });
   const mutedWindow = await markAudioCaptureWindow(runAdb, "muted SF3 cue negative control");
-  const mutedControlCapture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
-    && report.windowGeneration === mutedWindow.windowGeneration && report.durationMs >= 1_000,
-  "measuring muted SF3 cue output", 20_000);
-  await page.evaluate(() => {
-    for (const gate of window.__tkrMobileOutputGates ?? []) gate.gain.setValueAtTime(1, gate.context.currentTime);
-  });
+  let mutedControlCapture;
+  let mutedRouteState;
+  try {
+    mutedControlCapture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
+      && report.windowGeneration === mutedWindow.windowGeneration && report.durationMs >= 1_000,
+    "measuring muted SF3 cue output", 20_000);
+    mutedRouteState = await page.evaluate((processorId) => {
+      const tap = window.__tkrMobileOutputTaps?.get(processorId);
+      return {
+        processorId: tap?.processorId ?? null,
+        connectedToDestination: tap?.connectedToDestination === true,
+        connectionGeneration: tap?.connectionGeneration ?? null,
+      };
+    }, cuePlayAcknowledgement.processorId);
+  } finally {
+    await page.evaluate(() => {
+      for (const gate of window.__tkrMobileOutputGates ?? []) gate.gain.setValueAtTime(1, gate.context.currentTime);
+    });
+  }
+  if (mutedRouteState.processorId !== selectedPositiveWindow.rendered.cueProcessorId
+    || mutedRouteState.connectedToDestination !== true
+    || mutedRouteState.connectionGeneration !== selectedPositiveWindow.rendered.connectionGeneration) {
+    throw new Error(`selected cue output route disconnected or changed generation during muted control: ${JSON.stringify({
+      selectedProcessorId: selectedPositiveWindow.rendered.cueProcessorId,
+      selectedGeneration: selectedPositiveWindow.rendered.connectionGeneration,
+      mutedRouteState,
+    })}`);
+  }
   const after = await page.evaluate(() => {
     window.__tkrDiagnostics?.(true);
     return {
@@ -1136,6 +1250,7 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
     renderedCuePeak: renderedPeak,
     renderedCueWindowGeneration: selectedPositiveWindow.rendered.windowGeneration,
     mutedControlCapture,
+    mutedOutputRoute: mutedRouteState,
     outputGateCount: gateCount,
     sameSession: { before, after, boardEntry: board },
     rawPcmPersisted: false,
