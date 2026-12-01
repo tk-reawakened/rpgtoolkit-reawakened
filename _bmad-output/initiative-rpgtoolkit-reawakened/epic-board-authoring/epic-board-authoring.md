@@ -3,7 +3,7 @@ type: epic
 title: "Build playable places through connected board authoring"
 parent: initiative-rpgtoolkit-reawakened
 covers: ["CAP-15", "CAP-16", "CAP-18"]
-after: ["epic-editor-assets-p0", "epic-editor-p1"]
+after: ["epic-editor-assets-p0"]
 assignee: ""
 risk: high
 stepsCompleted: ["input-selection", "requirements", "ownership-map", "story-breakdown"]
@@ -49,7 +49,9 @@ Cross-cutting nonfunctional requirements: single document authority and host-own
 
 ## Delivery sequence
 
-**Owner sequencing, 2026-11-16: finish Epics 12 and 13 before implementation starts in Epics 29 and 30.** Both completion gates are recorded in this epic's frontmatter. Planning does not start implementation; neither earlier epic waits back on 29/30. This does not require all of 29 to finish before all of 30: consuming stories still wait for their actual definition providers.
+**Owner sequencing, 2026-11-16: finish Epics 12 and 13 before implementation starts in Epics 29 and 30.** 
+
+**Owner relaxation, 2026-12-01: 30.1 and 30.2 may start once Epic 12 is complete and the shared frame story 11.30 (#3745) has landed; they no longer wait for Epic 13.** The rest of this epic still waits for Epic 13: 30.3, 30.4 and 30.6 carry 13.19 (#1743) directly, 30.5 and 30.7 inherit it through them, and 30.8 keeps its own 12.14/13.19 pins. The epic frontmatter therefore keeps only the Epic 12 gate. Planning does not start implementation; neither earlier epic waits back on 29/30. This does not require all of 29 to finish before all of 30: consuming stories still wait for their actual definition providers.
 
 1. **30.1 (#2974) — Establish the board workspace and focus-following inspector.** First vertical slice in real VS Code and web hosts; establish the common targeting and shelf contract.
 2. **30.2 (#2976) — Select and shape the scene through an outline and readable overlays.** Preserve precise geometry and runtime semantics while making selection and visibility understandable.
@@ -82,7 +84,7 @@ Cross-cutting nonfunctional requirements: single document authority and host-own
 | #2961 | Known publisher area-classification bug; publish this epic with an explicit editor-ui map override, as Epic 29 did. No tool fix is included here. |
 | [Shared project organization and friendly names](../../../docs/design/editor-project-metadata.md) / Epic 11 stories 11.25–11.29 | The 2026-11-18 native direction settles ownership: native documents and scene elements own presentation, while the project owns groups and external-resource presentation. 27.16 specifies fields; 11.25 rules lifecycle/fallback and 11.26/11.28/11.29 implement shared services. 30.8 applies them to scene elements without inventing another store. Game-drawer grouping and possible labels remain outside this epic. |
 
-The owner's full Epic 12/13 completion gates apply before implementation. Additional dependencies remain capability-specific, including shared language/styles in 11.22/11.23 and actual definition providers from Epic 29. At implementation inception, pin the current revision and reconcile provider status and overlap before editing shared components. Missing providers retain their existing owning issue; the integration story cannot call a disabled control a completed journey. Broader event builders, new encounter/runtime mechanics, arbitrary code interpretation, new formats, a universal database and wholesale shell replacement are out of scope.
+The owner's Epic 12/13 completion gates apply before implementation, except that 30.1 and 30.2 wait only for Epic 12 and 11.30 (owner, 2026-12-01). Additional dependencies remain capability-specific, including shared language/styles in 11.22/11.23 and actual definition providers from Epic 29. At implementation inception, pin the current revision and reconcile provider status and overlap before editing shared components. Missing providers retain their existing owning issue; the integration story cannot call a disabled control a completed journey. Broader event builders, new encounter/runtime mechanics, arbitrary code interpretation, new formats, a universal database and wholesale shell replacement are out of scope.
 
 ## Done when
 

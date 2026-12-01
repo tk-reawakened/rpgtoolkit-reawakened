@@ -371,3 +371,16 @@ after = [4, 26, 28]
 hitl = true
 risk = "high"
 plan_checkpoint = true
+
+[[entry]]
+id = 30
+tracker_id = "#3745"
+type = "story"
+title = "Arrange the editor frame as the design language places it"
+description = "Bring the browser workbench's frame in line with the approved design language and the connected-editor mockup: one header with the project name, search, Save All and Run Game; one left navigator that switches between Game and Files; and the Files button grid replaced by registered commands reached from a New menu, context menus, the project menu and the palette. Owner-approved on 2026-12-01 to start ahead of the Epic 12/13 sequencing gate; it changes the shared frame only, not board or definition editors."
+verify = "Every former Files button is a registered command with a palette entry and no action code in its button (ADR 0038); one navigator switches Game and Files and keeps each view's expansion and selection; Open, Rename and Delete are on item context menus and shortcuts, creation is under one New menu, Package game and Project recovery are in the project menu; the header shows project name, search, Save All and Run Game, with start-up choice on Run's menu; layout changes go through editor-model layout and tabs with stable panel identifiers and no docking library; VS Code keeps its native explorer and gains any new command; every moved action works by keyboard and screen reader in light, dark and system themes; the PR records before and after screenshots at normal and narrow widths and the editor browser specs pass."
+covers = ["CAP-15", "CAP-18"]
+references = ["docs/design/editor-design-language.md#where-things-live", "docs/design/connected-editor/README.md", "Decision: ADR 0038 (every editor action is a registered command)", "Decision: ADR 0022 D7.3 (one layout model without a docking library; ADR 0028 not adopted)"]
+after = [22, 23]
+hitl = false
+risk = "medium"
