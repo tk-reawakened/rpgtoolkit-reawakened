@@ -292,8 +292,8 @@ function isCommand(value: unknown): value is TilesetArtCommand {
         "skew-right-broken", "skew-left-broken",
       ].includes(operation.transform);
     }
-    return operation.type === "scroll" && "direction" in operation
-      && ["north", "south", "east", "west"].includes(String(operation.direction))
+    return operation.type === "scroll" && "direction" in operation && typeof operation.direction === "string"
+      && ["north", "south", "east", "west"].includes(operation.direction)
       && "amount" in operation && typeof operation.amount === "number" && Number.isInteger(operation.amount)
       && operation.amount > 0 && operation.amount <= 32;
   }

@@ -386,6 +386,32 @@ test("actual browser rotates a tile through the shared action and undoes it as o
   await assertCleanSurface(page, errors, testInfo);
 });
 
+test("actual browser wrap-scroll at one full tile is a quiet no-op", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  await setup(page);
+  const main = primary(page);
+  const amount = main.getByLabel("Wrap-scroll pixels");
+  await amount.fill("32");
+  await main.getByRole("button", { name: "Wrap-scroll East", exact: true }).click();
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expect(main.getByRole("alert")).toHaveCount(0);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("actual browser application menu stays within the available space below its trigger", async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 720, height: 480 });
+  const trigger = page.getByRole("button", { name: "Application menu" });
+  await trigger.click();
+  const popup = page.locator(".tkr-app-menu-popup");
+  await expect(popup).toBeVisible();
+  const triggerBox = await trigger.boundingBox();
+  const popupBox = await popup.boundingBox();
+  if (triggerBox === null || popupBox === null) throw new Error("Application menu geometry is unavailable");
+  expect(popupBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
+  expect(popupBox.y + popupBox.height).toBeLessThanOrEqual(480);
+});
+
 test("actual browser drawing keeps freehand segments, shape anchors and transparent brush settings", async ({ page }, testInfo) => {
   const errors = observeErrors(page);
   const folder = await setup(page);

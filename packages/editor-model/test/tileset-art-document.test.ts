@@ -169,6 +169,7 @@ test("the transform command boundary rejects malformed operations", () => {
   const command = transform({ type: "transform", transform: "rotate-180" });
   ok(tilesetArtCodec.isCommand(command));
   ok(!tilesetArtCodec.isCommand({ ...command, operation: { type: "transform", transform: "rotate-45" } }));
+  ok(!tilesetArtCodec.isCommand({ ...command, operation: { type: "scroll", direction: ["north"], amount: 1 } }));
   ok(!tilesetArtCodec.isCommand({ ...command, operation: { type: "scroll", direction: "north", amount: 33 } }));
   ok(!tilesetArtCodec.isCommand({ ...command, operation: { type: "scroll", direction: "north", amount: 0 } }));
 });

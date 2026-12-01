@@ -367,7 +367,8 @@ export function TilesetArtView({ doc, capabilities, onEdited, onRevealReady }: T
     setApplyPending(true);
     void Promise.resolve().then(() => doc.apply(command)).then((result) => {
       if (!result.ok) {
-        setRefusal(result.rejection.message);
+        if (result.rejection.unchanged === true) setRefusal(null);
+        else setRefusal(result.rejection.message);
         return;
       }
       setRefusal(null);
