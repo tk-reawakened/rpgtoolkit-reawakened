@@ -1,10 +1,11 @@
-import { TILESET_ART_COMMANDS, createEditTracker, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ConflictChoice, type PendingEdits, type TilesetArtCommand, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform } from "@tk-reawakened/editor-model";
-import { DOS_PALETTE, isoSourceOffset } from "@tk-reawakened/core";
-import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
+import { TILESET_ART_COMMANDS, createEditTracker, decodeTilesetImport, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ArtworkEffectRaster, type ConflictChoice, type PendingEdits, type TilesetArtCommand, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform } from "@tk-reawakened/editor-model";
+import { DOS_PALETTE, isoSourceOffset, type DecodedTexture } from "@tk-reawakened/core";
+import type { Capabilities, DocumentEdited, OutsideFile, PlatformResult } from "@tk-reawakened/platform-services";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { TilesetArtEffectsPanel } from "./tileset-art-effects-panel.tsx";
+import { TilesetArtImportPanel } from "./tileset-art-import-panel.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 const CANVAS_SIZE = 512;
@@ -18,9 +19,20 @@ export interface TilesetArtViewProps {
   readonly capabilities: Capabilities;
   readonly pendingEdits: PendingEdits;
   readonly onEdited: (event: DocumentEdited) => void;
+  readonly pickTileImage?: () => Promise<PlatformResult<OutsideFile | null>>;
   /** Navigation only: bind the one-based tile selector; `null` retires it on disposal. */
   readonly onRevealReady?: (reveal: ((tile: number) => void) | null) => void;
 }
+
+interface TilePreviewBase {
+  readonly document: TilesetArtViewProps["doc"];
+  readonly revision: number;
+  readonly tile: number;
+}
+type TilePreview = TilePreviewBase & (
+  | { readonly kind: "effects"; readonly tiles: TilesetArtSnapshot["tiles"] }
+  | { readonly kind: "image"; readonly fileName: string; readonly image: DecodedTexture; readonly baseline: ArtworkEffectRaster }
+);
 
 interface Pixel {
   readonly x: number;
@@ -132,7 +144,7 @@ function sameTiles(left: TilesetArtSnapshot["tiles"], right: TilesetArtSnapshot[
 }
 
 /** A tileset pixel editor whose only editable authority is the host's tileset document. */
-export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRevealReady }: TilesetArtViewProps) {
+export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRevealReady, pickTileImage }: TilesetArtViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -149,10 +161,13 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const [shapeAnchor, setShapeAnchor] = useState<readonly [number, number] | null>(null);
   const [previewVersion, setPreviewVersion] = useState(0);
   const [scrollAmountInput, setScrollAmountInput] = useState("1");
-  const [effectOrigin, setEffectOrigin] = useState<{ document: typeof doc; revision: number; tile: number; tiles: TilesetArtSnapshot["tiles"] } | null>(null);
+  const [previewOrigin, setPreviewOrigin] = useState<TilePreview | null>(null);
+  const [pickingImage, setPickingImage] = useState(false);
+  const pickingImageRef = useRef(false);
   const effectsTrigger = useRef<HTMLSpanElement>(null);
-  const effectsPanel = useRef<HTMLDivElement>(null);
-  const restoreEffectsFocus = useRef(false);
+  const imageTrigger = useRef<HTMLSpanElement>(null);
+  const previewPanel = useRef<HTMLDivElement>(null);
+  const restorePreviewFocus = useRef<TilePreview["kind"] | null>(null);
   const [showGrid, setShowGrid] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [savePending, setSavePending] = useState(false);
@@ -217,21 +232,22 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const canTransform = hasTiles && !readOnly && snapshot.conflict === null && canvasIssue === null;
   const canStartEdit = canTransform && !pendingEditsLocked && !savePending;
   const canPaint = canStartEdit && !applyPending;
-  const staleEffect = effectOrigin !== null && (effectOrigin.document !== doc || effectOrigin.revision !== snapshot.revision
-    || effectOrigin.tile !== selectedTile || !canTransform);
+  const stalePreview = previewOrigin !== null && (previewOrigin.document !== doc || previewOrigin.revision !== snapshot.revision
+    || previewOrigin.tile !== selectedTile || !canTransform);
   useLayoutEffect(() => {
-    if (effectOrigin !== null || !restoreEffectsFocus.current || applyPending) return;
+    const kind = restorePreviewFocus.current;
+    if (previewOrigin !== null || kind === null || applyPending || pickingImage) return;
     // The command registry republishes the now-enabled launcher after this render.
     const previousFocus = document.activeElement;
     const frame = requestAnimationFrame(() => {
-      restoreEffectsFocus.current = false;
+      restorePreviewFocus.current = null;
       if (document.activeElement !== previousFocus && document.activeElement !== document.body) return;
-      const button = effectsTrigger.current?.querySelector("button");
+      const button = (kind === "effects" ? effectsTrigger : imageTrigger).current?.querySelector("button");
       if (button?.disabled === false) button.focus();
       else canvas.current?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [applyPending, effectOrigin]);
+  }, [applyPending, pickingImage, previewOrigin]);
   const scrollAmountValue = Number(scrollAmountInput);
   const scrollAmountValid = active !== undefined && scrollAmountInput !== ""
     && Number.isInteger(scrollAmountValue) && scrollAmountValue > 0 && scrollAmountValue <= active.width;
@@ -726,28 +742,67 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     applyCommand({ type: "transform-tileset-pixels", tile: selectedTile, operation: { type: "scroll", direction, amount: scrollAmountValue } });
   };
   const openEffects = (): void => {
-    if (!canPaint || effectOrigin !== null) return;
+    if (!canPaint || previewOrigin !== null || pickingImageRef.current) return;
     cancelGesture();
     setRefusal(null);
-    setEffectOrigin({ document: doc, revision: snapshot.revision, tile: selectedTile, tiles });
+    setPreviewOrigin({ kind: "effects", document: doc, revision: snapshot.revision, tile: selectedTile, tiles });
   };
-  const closeEffects = (): void => {
-    restoreEffectsFocus.current = effectsPanel.current?.matches(":focus-within") === true;
-    setEffectOrigin(null);
+  const openImageImport = (): void => {
+    if (!canPaint || previewOrigin !== null || pickingImageRef.current || pickTileImage === undefined || active === undefined) return;
+    cancelGesture();
+    setRefusal(null);
+    pickingImageRef.current = true;
+    setPickingImage(true);
+    const ownedFocus = imageTrigger.current?.matches(":focus-within") === true;
+    void (async () => {
+      let opened = false;
+      try {
+        const picked = await pickTileImage();
+        if (!mountedRef.current || currentDocumentRef.current !== doc) return;
+        if (!picked.ok) {
+          setRefusal(picked.error.message);
+        } else if (picked.value !== null) {
+          const decoded = decodeTilesetImport(picked.value);
+          if (!decoded.ok) setRefusal(decoded.error.message);
+          else {
+            setPreviewOrigin({ kind: "image", document: doc, revision: snapshot.revision, tile: selectedTile,
+              fileName: picked.value.name, image: decoded.value, baseline: active });
+            opened = true;
+          }
+        }
+      } catch (error) {
+        if (mountedRef.current && currentDocumentRef.current === doc) {
+          setRefusal(`Could not choose an image: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      } finally {
+        pickingImageRef.current = false;
+        if (mountedRef.current) {
+          if (!opened && ownedFocus && currentDocumentRef.current === doc
+              && (document.activeElement === document.body || imageTrigger.current?.matches(":focus-within") === true)) {
+            restorePreviewFocus.current = "image";
+          }
+          setPickingImage(false);
+        }
+      }
+    })();
   };
-  const applyEffect = (changes: readonly Pixel[]): void => {
-    if (effectOrigin === null || staleEffect || !canPaint || applyPendingRef.current || pendingEditsLockedRef.current || savePendingRef.current) return;
-    if (effectOrigin.revision !== doc.getSnapshot().revision) {
-      setRefusal("The tileset changed. Open a fresh effect preview before applying it.");
+  const closePreview = (): void => {
+    if (previewOrigin !== null && previewPanel.current?.matches(":focus-within") === true) restorePreviewFocus.current = previewOrigin.kind;
+    setPreviewOrigin(null);
+  };
+  const applyPreview = (changes: readonly Pixel[]): void => {
+    if (previewOrigin === null || stalePreview || !canPaint || applyPendingRef.current || pendingEditsLockedRef.current || savePendingRef.current) return;
+    if (previewOrigin.revision !== doc.getSnapshot().revision) {
+      setRefusal("The tileset changed. Open a fresh preview before applying it.");
       return;
     }
-    const ownedFocus = effectsPanel.current?.matches(":focus-within") === true;
-    applyCommand({ type: "paint-tileset-pixels", tile: effectOrigin.tile, changes }, undefined, () => {
+    const ownedFocus = previewPanel.current?.matches(":focus-within") === true;
+    applyCommand({ type: "paint-tileset-pixels", tile: previewOrigin.tile, changes }, undefined, () => {
       if (!mountedRef.current || currentDocumentRef.current !== doc) return;
-      if (ownedFocus && (document.activeElement === document.body || effectsPanel.current?.matches(":focus-within") === true)) {
-        restoreEffectsFocus.current = true;
+      if (ownedFocus && (document.activeElement === document.body || previewPanel.current?.matches(":focus-within") === true)) {
+        restorePreviewFocus.current = previewOrigin.kind;
       }
-      setEffectOrigin((current) => current === effectOrigin ? null : current);
+      setPreviewOrigin((current) => current === previewOrigin ? null : current);
     });
   };
   const commands = useEditorCommands(TILESET_ART_COMMANDS, {
@@ -759,15 +814,17 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     clear,
     transform,
     scroll,
-    effectsOpen: effectOrigin !== null,
+    previewOpen: previewOrigin !== null || pickingImage,
     openEffects,
+    imageImportAvailable: pickTileImage !== undefined,
+    openImageImport,
   });
   return (
     <CommandScope as="section" commands={commands} class="tkr-tileset-art" aria-label="Tileset artwork" onKeyDown={(event) => {
       if (event.defaultPrevented) return;
-      if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey && effectOrigin !== null) {
+      if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey && previewOrigin !== null) {
         event.preventDefault();
-        closeEffects();
+        closePreview();
         return;
       }
       if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey && shapeAnchor !== null) {
@@ -911,9 +968,12 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           }} />
         </>}
         <CommandButton command="tilesetArt.clear" />
-        <span ref={effectsTrigger}><CommandButton command="tilesetArt.openEffects" aria-expanded={effectOrigin !== null} aria-controls={effectOrigin === null ? undefined : `${ids}-effects`} /></span>
+        <span ref={effectsTrigger}><CommandButton command="tilesetArt.openEffects" aria-expanded={previewOrigin?.kind === "effects"}
+          aria-controls={previewOrigin?.kind === "effects" ? `${ids}-preview` : undefined} /></span>
+        <span ref={imageTrigger}><CommandButton command="tilesetArt.importImage" aria-expanded={previewOrigin?.kind === "image"}
+          aria-controls={previewOrigin?.kind === "image" ? `${ids}-preview` : undefined} /></span>
       </div> : <p class="tkr-tileset-art-empty" role="status">This tileset contains no tiles.</p>}
-      <div class={effectOrigin === null ? undefined : "tkr-tileset-art-effect-layout"}>
+      <div class={previewOrigin === null ? undefined : "tkr-tileset-art-effect-layout"}>
       {active === undefined ? null : <div class="tkr-tileset-art-canvas-wrap">
         <canvas
           ref={canvas}
@@ -1045,9 +1105,12 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         </div>
         <p id={`${ids}-instructions`} class="tkr-tileset-art-instructions">{active.width} × {active.height} pixels, enlarged for editing. Arrows move the cursor; Space or Enter activates the selected tool; shape tools use two clicks/presses. Escape cancels.</p>
       </div>}
-      {effectOrigin === null ? null : <div id={`${ids}-effects`} class="tkr-tileset-art-effect-panel" ref={effectsPanel}>
-        <TilesetArtEffectsPanel id={`${ids}-effect`} tiles={effectOrigin.tiles} tile={effectOrigin.tile}
-          stale={staleEffect} busy={!canPaint} onApply={applyEffect} onCancel={closeEffects} />
+      {previewOrigin === null ? null : <div id={`${ids}-preview`} class="tkr-tileset-art-effect-panel" ref={previewPanel}>
+        {previewOrigin.kind === "effects"
+          ? <TilesetArtEffectsPanel id={`${ids}-effect`} tiles={previewOrigin.tiles} tile={previewOrigin.tile}
+            stale={stalePreview} busy={!canPaint} onApply={applyPreview} onCancel={closePreview} />
+          : <TilesetArtImportPanel id={`${ids}-import`} fileName={previewOrigin.fileName} image={previewOrigin.image}
+            tile={previewOrigin.baseline} slot={previewOrigin.tile + 1} stale={stalePreview} busy={!canPaint} onApply={applyPreview} onCancel={closePreview} />}
       </div>}
       </div>
       {canvasIssue === null ? null : <p class="tkr-tileset-art-error" role="alert">Pixel canvas unavailable: {canvasIssue}</p>}

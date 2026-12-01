@@ -1,5 +1,5 @@
 import { boardPreviewRootForLayout, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ProjectLayout, createAnimationAuthoring, asAnimationDocument, asMainDocument, importSavedBoardAsScene, linkFor, projectLayoutOfMain, referencePath, type AnimationCommand, type AnimationBitmap, type CheckpointEntry, type CheckpointGroup, type CheckpointEnvironment, DEFAULT_EDITOR_PREFERENCES, createAssetPicker, createDocumentIdentity, createDocumentWorkspace, createVisits, kindForPath, previewBoard, previewTileBitmap, resolveDocumentPath, sameRevision, type AnyDocument, type BoardPicture, type BoardPreviewRequest, type ConflictChoice, type ConflictResult, type DocumentWorkspace, type EditorPreferences, type PickOutcome, type SaveResult, type Visits } from "@tk-reawakened/editor-model";
-import { platformOk, platformError, type Capability, type DialogService, type FileSystemService, type PlatformResult } from "@tk-reawakened/platform-services";
+import { platformOk, platformError, type Capability, type DialogService, type FileSystemService, type OutsideFile, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserSession } from "@tk-reawakened/editor-ui/browser-session";
 import { encodeBackup, recoverDocument, resolveRecoveryConflict } from "./document-backup.ts";
 import { handleEditorHostRequest, isEditorHostRequest, isNativeVisitPath, scopeEditorHostRequest, type AssetPickRequest, type BridgedDocument, type BridgeMessage, type ReturnOutcome, type VisitOutcome } from "./document-bridge.ts";
@@ -483,6 +483,17 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     const folder = this.#port.folderOf(this.uri);
     if (folder === undefined || this.#port.saveImage === undefined) return Promise.resolve(platformError("unavailable", "This host cannot save PNG exports."));
     return this.#port.saveImage(folder, fileName, bytes);
+  }
+  async pickTileImage(): Promise<PlatformResult<OutsideFile | null>> {
+    if (this.model.kind !== "tileset") return platformError("invalid-request", "Open a legacy tileset to choose an image for a tile.");
+    const folder = this.#port.folderOf(this.uri);
+    const dialogs = folder === undefined ? undefined : this.#port.dialogs(folder);
+    if (dialogs?.pickFile === undefined) return platformError("unavailable", "This host cannot choose an image from outside the project.");
+    try {
+      return platformOk(await dialogs.pickFile({ title: "Choose tile image", extensions: [] }));
+    } catch {
+      return platformError("io-error", "Could not choose or read the tile image.");
+    }
   }
   /** Read a project-relative preview asset through this document's project-bound host filesystem. */
   readProject(path: string): Promise<PlatformResult<Uint8Array>> {

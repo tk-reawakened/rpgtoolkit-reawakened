@@ -8,7 +8,7 @@ route_source: pinned
 review: quick
 review_source: pinned
 lenses_ran: [arithmetic, host]
-status: in-review
+status: in-progress
 risk: high
 ---
 
@@ -38,8 +38,9 @@ Prerequisites: 1, 2, 22. Apply the epic Notes, format specs, AD-18/19/20/22/29 a
 - Keep editable result pixels and opacity in existing native artwork layers. Preserve the original raster as a hidden editable layer; do not introduce persisted effect operators or parameters. In the edited layer, replace only the chosen frame's cel. Preserve unrelated frames, layers and region identities.
 
 </frozen-after-approval>
+- Owner decision (2026-12-01): keep the VS Code `TextDocument` authoritative for `.tkrart` under ADR 0022. Defer new native pixel editing in VS Code while native save routes cannot veto a write whose recovery checkpoint failed (#3742). This does not change the legacy or browser save contracts.
 - Drawing and previews landed in #3778; stored transforms and wrap-scroll landed in #3792. Keep their accepted-gesture boundary: Save during a held pointer preview writes only the already accepted pixels; release commits the stroke separately. Permanent isometric conversion is tracked in a separate worktree; do not duplicate it.
-- **Effects:** Given a saved tile, when a creator chooses another tile as an overlay or adjusts RGB shade, grayscale, blur, directional motion blur, cast shadow, texture dither or patterned transparency, show the candidate beside the pixel canvas before Apply. Parameter changes and Cancel leave document bytes/history alone. Apply changes the selected pixels as one document edit; Undo restores the exact old pixels. Blockers for a cast shadow are selectable by pixel coordinates with keyboard/numeric access. The accepted raster result and the preview must match for the same settings.
+- **Effects:** Legacy preview, all eight operations, exact pixels and one-step undo shipped in #3815. The accepted raster result and the preview match for the same settings. The native source-layer behavior remains separate.
 - **Import and saving:** Given a supported image, review its pixels before replacing the current tile or using an explicit append/overwrite target. Treat undecodable inputs, formats the editor does not import, and colors or alpha the selected target cannot represent as named refusals, without changing accepted pixels or unrelated slots. Keep the original image untouched. Multi-tile extraction belongs to 13.4, not to this tool.
 - **Shared artwork:** A successful native-source effect must not flatten other layers, replace the original file, or change existing region references. Use the approved `.tkrart` storage and history. 13.23 consumes the same raster operation service on a sheet selection, not a separate set of algorithms.
 
@@ -55,10 +56,10 @@ Prerequisites: 1, 2, 22. Apply the epic Notes, format specs, AD-18/19/20/22/29 a
 
 ## Remaining proof
 
-- [ ] Document effect parameters, alpha and palette refusal, source-layer ownership and the import format/crop matrix before code.
-- [ ] Prove each effect with independent pixel fixtures, including transparent edges, directional movement, stable texture replay and one-step Apply/Undo; test stale previews between two views and Save before and after Apply.
+- [x] Document effect parameters, alpha and palette refusal, source-layer ownership and the single-tile import format/crop rules before code.
+- [x] Prove legacy effects with independent pixel fixtures, stale split previews, one-step Apply/Undo and exact saved bytes in Chromium and packaged VS Code Web (#3815).
 - [ ] Prove supported import and named refusal, existing source/layer preservation, and chosen legacy slot or new destination using actual saved bytes.
-- [ ] Verify the connected workflow in Chromium and packaged VS Code Web; reopen native layers and render the edited legacy tile through the runner. Reconcile the independent permanent-iso slice and close #1728 only after the complete acceptance map is green.
+- [ ] Render edited legacy tiles through the runner; reconcile permanent isometric conversion, destination writes and broader native-layer acceptance before closing this story.
 
 ## Review Triage Log
 

@@ -33,7 +33,7 @@ import { BattleBackgroundView, type BattleBackgroundViewDocument } from "./battl
 import { NativeSkinView, type NativeSkinViewDocument } from "./skin-view.tsx";
 import { NativeGeometryView, type NativeGeometryViewDocument } from "./native-geometry-view.tsx";
 import { ArtworkSourceView, type ArtworkSourceViewDocument } from "./artwork-source-view.tsx";
-import type { PlatformResult, PlatformServices } from "@tk-reawakened/platform-services";
+import type { OutsideFile, PlatformResult, PlatformServices } from "@tk-reawakened/platform-services";
 import { createElement, Fragment, render } from "preact";
 import { AssetPickerView, type AssetPickerViewProps } from "./asset-picker-view.tsx";
 import { AssetRefreshContext } from "./asset-refresh.ts";
@@ -158,6 +158,8 @@ export interface ViewContext {
   readonly codeEditor?: CodeEditorContext;
   /** The board's background-music audition and the palette commands that drive it, owned by the host that mounts the board's document view. */
   readonly audition?: AuditionPanel;
+  /** Choose a still image outside the project for import into one legacy tile. */
+  readonly pickTileImage?: () => Promise<PlatformResult<OutsideFile | null>>;
 }
 /** The handle a host keeps to a mounted view. */
 export interface ViewHandle {
@@ -272,6 +274,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
           handler(request);
         }
       },
+      ...(ctx.pickTileImage === undefined ? {} : { pickTileImage: ctx.pickTileImage }),
     });
   } else if (isTileBitmapView(document)) {
     view = createElement(TileBitmapView, {
