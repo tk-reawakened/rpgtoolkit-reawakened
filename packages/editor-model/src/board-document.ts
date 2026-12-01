@@ -793,7 +793,7 @@ export const boardCodec: DocumentCodec<Board, BoardCommand, BoardDocumentFields>
         && (fields.images === undefined || isBoardObjectRecords(fields.images, "images"))
         && (fields.lights === undefined || isLights(fields.lights))
         && (fields.shadeLayers === undefined || isShadeLayers(fields.shadeLayers))
-        && (fields.coordType === undefined || Number.isInteger(fields.coordType) && (fields.coordType as number) >= 0 && (fields.coordType as number) <= 32_767)
+        && (fields.coordType === undefined || Number.isInteger(fields.coordType) && (fields.coordType as number) >= -32_768 && (fields.coordType as number) <= 32_767)
         && (fields.tileMatrix === undefined || Array.isArray(fields.tileMatrix) && fields.tileMatrix.length <= BOARD_MAX_CELLS && fields.tileMatrix.every((index: unknown) => Number.isInteger(index) && (index as number) >= 0 && (index as number) < MAX_LUT_ENTRIES))
         && (fields.tileRuns === undefined || Array.isArray(fields.tileRuns) && fields.tileRuns.length <= BOARD_MAX_CELLS && fields.tileRuns.every(isBoardTileRun));
     }

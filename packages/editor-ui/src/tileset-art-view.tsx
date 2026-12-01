@@ -34,6 +34,7 @@ interface Gesture {
   readonly tool: TilesetArtTool;
   readonly rgba: readonly [number, number, number, number];
   readonly changes: Set<number>;
+  readonly finish: () => void;
   moved: boolean;
   readonly startX: number;
   readonly startY: number;
@@ -167,6 +168,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     readonly command: TilesetArtCommand;
     readonly finish: () => void;
   }[]>([]);
+  const pendingCommandBaselineRef = useRef<{ readonly document: typeof doc; readonly tiles: TilesetArtSnapshot["tiles"] } | null>(null);
   const applyCommandRef = useRef<(command: TilesetArtCommand, finish?: () => void) => void>(() => undefined);
   const pendingFocusRef = useRef<PendingFocus | null>(null);
   useLayoutEffect(() => {
@@ -220,6 +222,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       const target = canvas.current;
       if (target?.hasPointerCapture(current.pointerId)) target.releasePointerCapture(current.pointerId);
       setPreviewVersion((version) => version + 1);
+      current.finish();
     }
     if (clearAnchor) setShapeAnchor(null);
   };
@@ -266,6 +269,10 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         return;
       }
       if (pending.target.matches(":disabled")) {
+        if (!canTransform || (!pendingEditsLocked && !savePending)) {
+          clear();
+          return;
+        }
         frame = requestAnimationFrame(restore);
         return;
       }
@@ -274,7 +281,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     };
     frame = requestAnimationFrame(restore);
     return () => cancelAnimationFrame(frame);
-  }, [applyPending]);
+  }, [applyPending, canTransform, pendingEditsLocked, savePending]);
   useEffect(() => {
     const onWindowBlur = (): void => cancelGesture(false);
     window.addEventListener("blur", onWindowBlur);
@@ -452,7 +459,10 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       if (candidate.document === currentDocumentRef.current) next = candidate;
       else candidate.finish();
     }
-    if (next === undefined) return;
+    if (next === undefined) {
+      if (!applyPendingRef.current) pendingCommandBaselineRef.current = null;
+      return;
+    }
     queueMicrotask(() => {
       if (next.document !== currentDocumentRef.current) {
         next.finish();
@@ -464,6 +474,9 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   };
   const applyCommand = (command: TilesetArtCommand, finishPending?: () => void): void => {
     if (finishPending === undefined && (!canTransform || pendingEditsLockedRef.current || savePendingRef.current)) return;
+    if (pendingCommandBaselineRef.current?.document !== doc) {
+      pendingCommandBaselineRef.current = { document: doc, tiles: doc.getSnapshot().tiles };
+    }
     const finish = finishPending ?? submitted.current.begin();
     if (finishPending !== undefined) {
       if (doc !== currentDocumentRef.current) {
@@ -474,6 +487,13 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       const current = doc.getSnapshot();
       if (current.conflict !== null || current.readOnly !== null || current.tiles.length === 0 || canvasIssue !== null) {
         setRefusal("The tileset is no longer editable; the queued artwork command was not applied.");
+        finish();
+        drainPendingCommands();
+        return;
+      }
+      const baseline = pendingCommandBaselineRef.current;
+      if (baseline !== null && !sameTiles(baseline.tiles, current.tiles)) {
+        setRefusal("The tileset changed while artwork commands were waiting; the queued artwork command was not applied.");
         finish();
         drainPendingCommands();
         return;
@@ -501,12 +521,21 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     }
     applyPendingRef.current = true;
     setApplyPending(true);
-    void Promise.resolve().then(() => doc.apply(command)).then((result) => {
+    void Promise.resolve().then(() => {
+      const baseline = pendingCommandBaselineRef.current;
+      if (baseline?.document !== doc || !sameTiles(baseline.tiles, doc.getSnapshot().tiles)) {
+        setRefusal("The tileset changed while artwork commands were waiting; the queued artwork command was not applied.");
+        return null;
+      }
+      return doc.apply(command);
+    }).then((result) => {
+      if (result === null) return;
       if (!result.ok) {
         if (result.rejection.unchanged === true) setRefusal(null);
         else setRefusal(result.rejection.message);
         return;
       }
+      pendingCommandBaselineRef.current = { document: doc, tiles: doc.getSnapshot().tiles };
       setRefusal(null);
       setEditNotice(null);
       try {
@@ -575,19 +604,29 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     }).catch((error: unknown) => setResolveError(error instanceof Error ? error.message : String(error))).finally(() => setResolving(false));
   };
 
-  const submit = (changes: readonly Pixel[], baseline: TilesetArtSnapshot["tiles"][number] | undefined = active): void => {
-    if (changes.length === 0 || selectedTile < 0 || !canPaint || baseline === undefined) return;
+  const submit = (
+    changes: readonly Pixel[],
+    baseline: TilesetArtSnapshot["tiles"][number] | undefined = active,
+    finishPending?: () => void,
+  ): void => {
+    if (changes.length === 0 || selectedTile < 0 || baseline === undefined || (finishPending === undefined ? !canPaint : !canTransform)) {
+      finishPending?.();
+      return;
+    }
     const effective = changes.filter(({ x, y, rgba }) => {
       const offset = (y * baseline.width + x) * 4;
       return baseline.pixels[offset + 3] !== rgba[3]
         || (rgba[3] !== 0 && (baseline.pixels[offset] !== rgba[0] || baseline.pixels[offset + 1] !== rgba[1] || baseline.pixels[offset + 2] !== rgba[2]));
     });
-    if (effective.length === 0) return;
+    if (effective.length === 0) {
+      finishPending?.();
+      return;
+    }
     applyCommand({
       type: "paint-tileset-pixels",
       tile: selectedTile,
       changes: effective,
-    });
+    }, finishPending);
   };
   const conflict = snapshot.conflict;
   const saveDisabled = readOnly || savePending || snapshot.saving || conflict !== null || !snapshot.dirty;
@@ -839,7 +878,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
             }
             const shaped = isShapeTool(tool);
             const start = shaped && shapeAnchor !== null ? shapeAnchor : [point.x, point.y] as const;
-            const current: Gesture = { pointerId: event.pointerId, tile: selectedTile, baseTiles: tiles, tool, rgba: paintRgba(tool, color, transparentBrush), changes: new Set(), startX: start[0], startY: start[1], lastX: point.x, lastY: point.y, lastClientX: event.clientX, lastClientY: event.clientY, moved: false };
+            const current: Gesture = { pointerId: event.pointerId, tile: selectedTile, baseTiles: tiles, tool, rgba: paintRgba(tool, color, transparentBrush), changes: new Set(), finish: submitted.current.begin(), startX: start[0], startY: start[1], lastX: point.x, lastY: point.y, lastClientX: event.clientX, lastClientY: event.clientY, moved: false };
             gesture.current = current;
             event.currentTarget.setPointerCapture(event.pointerId);
             stage(current, point.x, point.y);
@@ -854,7 +893,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
               return;
             }
             if (current.pointerId !== event.pointerId) return;
-            if (!canPaint || active === undefined || current.baseTiles !== tiles) {
+            if (!canTransform || active === undefined || current.tile !== selectedTile || current.baseTiles !== tiles) {
               cancelGesture();
               return;
             }
@@ -868,7 +907,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           onPointerUp={(event) => {
             const current = gesture.current;
             if (current === null || current.pointerId !== event.pointerId) return;
-            if (!canPaint || active === undefined || current.baseTiles !== tiles) {
+            if (!canTransform || active === undefined || current.tile !== selectedTile || current.baseTiles !== tiles) {
               cancelGesture();
               return;
             }
@@ -884,10 +923,11 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
             if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
             if (shaped && !shapeMoved && shapeAnchor === null) {
               setShapeAnchor([current.startX, current.startY]);
+              current.finish();
               return;
             }
             if (shaped) setShapeAnchor(null);
-            submit(changes);
+            submit(changes, active, current.finish);
           }}
           onPointerCancel={() => cancelGesture(false)}
           onLostPointerCapture={() => { if (gesture.current !== null) cancelGesture(false); }}

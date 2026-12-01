@@ -164,6 +164,19 @@ void test("tile-to-pixel marks the board and leaves object coordinates and scrip
   const alreadyPixels = planBoardCoordinateUpgrade(result.value.board, "tile-to-pixel");
   ok(!alreadyPixels.ok);
 });
+test("tile-to-pixel upgrades preserve signed coordinate flag bits", async () => {
+  const template = decoded(exampleBoard(4)).board;
+  const original = writeBoard({ ...template, coordType: -32_768 });
+  ok(original.ok, original.ok ? "" : original.error.message);
+  const host = createMemoryPlatformServices({ files: { [sourcePath]: original.value } });
+  const opened = await openBoardDocument(host.fs, createDocumentIdentity("memory-project", sourcePath));
+  ok(opened.ok);
+  const command = createBoardCoordinateUpgradeCommand(opened.document.serialize(), "tile-to-pixel");
+  ok(command.ok, command.ok ? "" : command.message);
+  const applied = opened.document.apply(command.value);
+  ok(applied.ok, applied.ok ? "" : applied.rejection.message);
+  equal(decoded(opened.document.serialize()).board.coordType, -32_764);
+});
 void test("stacked-to-rotated refuses destination grids beyond board limits", () => {
   const template = decoded(exampleBoard(4)).board;
   const oversized = planBoardCoordinateUpgrade({
