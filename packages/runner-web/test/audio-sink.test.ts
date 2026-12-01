@@ -400,24 +400,60 @@ test("ScriptProcessor fallback gates only pending-bank MIDI and honors immediate
   graph.disconnect();
 });
 
-test("ScriptProcessor fallback reports blocked SF3 selection, retains the previous SF2, and keeps playing", async () => {
+test("ScriptProcessor fallback keeps SF2 MIDI and host-prepared PCM after a compressed SF3 decoder failure", async () => {
   const events: SinkEvent[] = [];
   const sf3 = new Uint8Array(readFileSync(join(here, "..", "..", "synth", "test", "fixtures", "test-minimal.sf3")));
+  const decoderReady = Promise.withResolvers<void>();
   const goodBank = { source: "user", id: "good.sf2", sha256: null } as const;
   const compressedBank = { source: "user", id: "compressed.sf3", sha256: null } as const;
+  const hostAsset = "media/host.opus" as AssetKey;
+  let hostDecodeCalls = 0;
+  let scriptNode: ScriptProcessorNode | null = null;
+  const context = fakeContext({
+    audioWorklet: undefined,
+    createScriptProcessor: (bufferSize: number) => {
+      const node = {
+        bufferSize,
+        connect(): void {},
+        disconnect(): void {},
+        onaudioprocess: null,
+      } as unknown as ScriptProcessorNode;
+      scriptNode = node;
+      return node;
+    },
+  });
   const made = new PcmSink({
     readAsset: (asset) => asset === `media/${MIDI}` ? wav(MIDI) : null,
     readBank: (bank) => bank.id === goodBank.id ? bundledBank() : sf3,
     outputRateHz: 8_000,
     onEvent: (event) => events.push(event),
   });
-  const graph = await connectSinkToGraph(fakeContext({ audioWorklet: undefined }), made, {
-    decoderReady: Promise.reject(new Error("WebAssembly blocked by CSP")),
+  const graph = await connectSinkToGraph(context, made, {
+    decoderReady: decoderReady.promise,
+    hostAudio: {
+      isCandidate: (_data, asset) => asset === hostAsset,
+      decode: async () => {
+        hostDecodeCalls += 1;
+        return {
+          prepared: {
+            kind: "pcm" as const,
+            channels: 1,
+            outputRateHz: 8_000,
+            samples: Float32Array.of(0.5, -0.5, 0.25, -0.25),
+            sourceRate: 8_000,
+            sourceFrames: 4,
+          },
+          lengthTicks: 15,
+        };
+      },
+    },
   });
   graph.send({ kind: "setBank", bankKind: "soundfont", bank: goodBank });
   const previousBytes = made.currentBankBytes;
   const previousSha = made.currentBankSha;
   graph.send({ kind: "setBank", bankKind: "soundfont", bank: compressedBank });
+  decoderReady.reject(new Error("WebAssembly blocked by CSP"));
+  await decoderReady.promise.catch(() => undefined);
   const failure = events.find((event): event is Extract<SinkEvent, { kind: "error" }> =>
     event.kind === "error" && event.code === "audio.decoder-unavailable");
   ok(failure !== undefined, "the selected compressed bank reports the blocked decoder");
@@ -426,11 +462,28 @@ test("ScriptProcessor fallback reports blocked SF3 selection, retains the previo
   equal(made.currentBankBytes, previousBytes);
   equal(made.currentBankSha, previousSha);
 
+  const renderGraph = (): Float32Array => {
+    const left = new Float32Array(8_192);
+    const right = new Float32Array(left.length);
+    const node = scriptNode;
+    ok(node !== null && node.onaudioprocess !== null, "the ScriptProcessor graph has its render callback");
+    const outputBuffer = {
+      length: left.length,
+      getChannelData: (channel: number) => channel === 0 ? left : right,
+    } as AudioBuffer;
+    node.onaudioprocess.call(node, { outputBuffer } as AudioProcessingEvent);
+    return left;
+  };
   graph.send({ kind: "load", voice: 7, track: "music", asset: `media/${MIDI}` as AssetKey, data: wav(MIDI) });
   graph.send({ kind: "play", voice: 7, cue: 12, loop: false, volume: 100, positionTicks: 0 });
-  const left = new Float32Array(8_192);
-  made.render(left, new Float32Array(left.length), left.length);
-  ok(PcmSink.energy(left, left.length) > 0, "the retained SF2 still renders audible MIDI");
+  ok(PcmSink.energy(renderGraph(), 8_192) > 0, "the retained SF2 still renders MIDI through this ScriptProcessor graph");
+
+  graph.send({ kind: "load", voice: 8, track: "music", asset: hostAsset, data: new Uint8Array([1]) });
+  equal(hostDecodeCalls, 1, "the ScriptProcessor graph invokes the selected host decoder");
+  await Promise.resolve();
+  ok(events.some((event) => event.kind === "ready" && event.voice === 8), "the host-prepared PCM is installed on the sink");
+  graph.send({ kind: "play", voice: 8, cue: 13, loop: true, volume: 100, positionTicks: 0 });
+  ok(PcmSink.energy(renderGraph(), 8_192) > 0, "host-prepared PCM renders through the same ScriptProcessor graph");
   graph.disconnect();
 });
 

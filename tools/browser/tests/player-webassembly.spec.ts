@@ -618,7 +618,7 @@ test("the production player plays SF3 and proves every runtime Wasm source acros
     page.context().off("response", onResponse);
   }
 });
-test("the browser provenance switch instruments only the exact production AudioWorklet asset", async ({ request }) => {
+test("the browser provenance switch instruments only an explicitly flagged production AudioWorklet asset", async ({ request }) => {
   const playerPage = await request.get("/packages/runner-web/app/index.html");
   expect(playerPage.status()).toBe(200);
   expect(await playerPage.text()).not.toContain("__tkrWasmProvenance");
@@ -628,7 +628,8 @@ test("the browser provenance switch instruments only the exact production AudioW
   expect(await ordinaryPlayer.text()).not.toContain("__tkrWasmProvenance");
   const productionWorklet = await request.get("/apps/browser/audio-worklet.js");
   expect(productionWorklet.status()).toBe(200);
-  expect(await productionWorklet.text()).toContain("__tkrWasmProvenance");
+  expect(await productionWorklet.body()).toEqual(readFileSync(resolve("apps/browser/audio-worklet.js")));
+  expect(await productionWorklet.text()).not.toContain("__tkrWasmProvenance");
 
   const rejectedPlayer = await request.get(`/apps/browser/player.js?${WORKLET_PROVENANCE_FLAG}=1`);
   expect(rejectedPlayer.status(), "the test-only worklet flag is rejected for a page bundle").toBe(400);

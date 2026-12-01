@@ -22,6 +22,25 @@ function apkEntries(apkPath) {
 function readApkMember(apkPath, member) {
   return execFileSync("unzip", ["-p", apkPath, member.replaceAll("[", "[[]").replaceAll("*", "[*]").replaceAll("?", "[?]")], { maxBuffer: 32 * 1024 * 1024 });
 }
+export function verifyMobileApkFixture(apkPath, fixture) {
+  const packageMember = `assets/public/${fixture.package.file}`;
+  const descriptorMember = `${packageMember}.json`;
+  const packageBytes = readApkMember(apkPath, packageMember);
+  const descriptor = JSON.parse(readApkMember(apkPath, descriptorMember).toString("utf8"));
+  const packageSha256 = hash(packageBytes);
+  if (packageSha256 !== fixture.package.sha256 || descriptor.file !== fixture.package.file
+    || descriptor.sha256 !== packageSha256 || descriptor.size !== packageBytes.length
+    || descriptor.gameId !== fixture.package.gameId) {
+    throw new Error(`APK SF3 fixture package or descriptor does not match independent metadata: ${JSON.stringify({
+      packageSha256,
+      packageSize: packageBytes.length,
+      descriptor,
+      expected: fixture.package,
+    })}`);
+  }
+  return { packageMember, descriptorMember, packageSha256, packageSize: packageBytes.length, gameId: descriptor.gameId };
+}
+
 
 /**
  * Verify a proof-only instrumented worklet: the packaged bytes must be the recorded instrumented digest, and removing
@@ -49,7 +68,7 @@ export function verifyInstrumentedWorklet(bytes, manifest) {
   return { ok: true, recoveredSha256, instrumentedSha256: manifest.instrumentedSha256 };
 }
 
-export function verifyMobileApkPair(instrumentedApkPath, baselineApkPath) {
+export function verifyMobileApkPair(instrumentedApkPath, baselineApkPath, fixture) {
   const baselineEntries = apkEntries(baselineApkPath);
   const instrumentedEntries = apkEntries(instrumentedApkPath);
   if (baselineEntries.includes(manifestMember) || !instrumentedEntries.includes(manifestMember)
@@ -57,6 +76,7 @@ export function verifyMobileApkPair(instrumentedApkPath, baselineApkPath) {
     throw new Error("native SF3 proof requires an instrumented APK and a separate uninstrumented APK");
   }
   const instrumented = readApkMember(instrumentedApkPath, workletMember);
+  const fixtureIdentity = verifyMobileApkFixture(instrumentedApkPath, fixture);
   const manifest = JSON.parse(readApkMember(instrumentedApkPath, manifestMember).toString("utf8"));
   const verified = verifyInstrumentedWorklet(instrumented, manifest);
   if (!verified.ok) throw new Error(verified.reason);
@@ -84,6 +104,7 @@ export function verifyMobileApkPair(instrumentedApkPath, baselineApkPath) {
     prefixBytes: manifest.prefixBytes,
     baselineApkSha256: hash(readFileSync(baselineApkPath)),
     matchingPayloadMembers: ordinary.length,
+    fixtureIdentity,
     unmodifiedSha256: verified.recoveredSha256,
     instrumentedSha256: verified.instrumentedSha256,
     recoveredSha256: verified.recoveredSha256,
@@ -121,6 +142,9 @@ export async function installMobileWasmProvenance(page, {
     window.__tkrMobileOutputRecords = [];
     window.__tkrMobileWorkletProcessors = 0;
     window.__tkrMobilePendingCuePlay = false;
+    window.__tkrMobilePendingCueVoice = null;
+    window.__tkrMobileFixtureCueVoice = null;
+    window.__tkrMobileFixtureCuePlayAcknowledgement = null;
     window.__tkrMobileReleaseFixtureCue = null;
     window.__tkrMobileOutputGates = [];
     window.__tkrMobileAudioNodeAttempts = [];
@@ -150,14 +174,18 @@ export async function installMobileWasmProvenance(page, {
         this.port.addEventListener("message", (event) => {
           const data = event.data;
           if (data === null || typeof data !== "object" || typeof data.kind !== "string") return;
-          record({
+          const stored = record({
             direction: "in",
             kind: data.kind,
             voice: data.voice ?? null,
+            requestOrder: data.requestOrder ?? null,
             lengthTicks: data.lengthTicks ?? null,
             bankSha: data.bankSha ?? null,
             code: data.code ?? null,
           });
+          if (data.kind === "tkr.proof.play-ack" && data.voice === window.__tkrMobileFixtureCueVoice) {
+            window.__tkrMobileFixtureCuePlayAcknowledgement = stored;
+          }
         });
         const gate = context.createGain();
         gate.gain.value = 1;
@@ -212,11 +240,13 @@ export async function installMobileWasmProvenance(page, {
               if (!firstHeld) throw new Error("fixture MIDI cue play was posted more than once before capture");
               heldPlay = { message, transfer, record: stored };
               window.__tkrMobilePendingCuePlay = true;
+              window.__tkrMobilePendingCueVoice = payload.voice;
               window.__tkrMobileReleaseFixtureCue = () => {
                 if (heldPlay === null) throw new Error("fixture MIDI cue play is not pending");
                 const pending = heldPlay;
                 heldPlay = null;
                 window.__tkrMobilePendingCuePlay = false;
+                window.__tkrMobilePendingCueVoice = null;
                 window.__tkrMobileReleaseFixtureCue = null;
                 if (pending.record !== null) pending.record.atEpochMs = Date.now();
                 nativePost(pending.message, ...pending.transfer);
@@ -224,7 +254,10 @@ export async function installMobileWasmProvenance(page, {
               return;
             }
           }
-          if (payload?.kind === "load" && normalize(payload.asset) === fixtureMidiKey) fixtureVoice = payload.voice;
+          if (payload?.kind === "load" && normalize(payload.asset) === fixtureMidiKey) {
+            fixtureVoice = payload.voice;
+            window.__tkrMobileFixtureCueVoice = payload.voice;
+          }
           nativePost(message, ...transfer);
         };
       }
@@ -454,6 +487,7 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
     let latestBank = null;
     let accepted = null;
     const voices = new Map();
+    const pendingPlays = new Map();
     for (const record of ordered) {
       if (record.direction === "out" && record.kind === "setBank") {
         latestBank = record;
@@ -470,13 +504,11 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
           voice.ready = record;
           voice.accepted = accepted?.requestOrder === record.activeBankOrder ? accepted : null;
         }
-      } else if (record.kind === "stop" || record.kind === "ended" || record.kind === "error") {
-        voices.delete(record.voice);
       } else if (record.direction === "out" && record.kind === "play") {
         const voice = voices.get(record.voice);
         if (!voice?.ready || accepted === null || voice.accepted !== accepted || accepted.requestOrder !== record.activeBankOrder
           || voice.load.asset !== expectedMidiAsset || voice.load.midiSha256 !== expectedMidiSha256) continue;
-        return {
+        pendingPlays.set(record.seq, {
           processorId,
           midiAsset: voice.load.asset,
           midiSha256: voice.load.midiSha256,
@@ -486,16 +518,30 @@ export function selectExactCue(records, { expectedBankSha256, expectedMidiSha256
           bankId: accepted.bankId,
           bankSha256: latestBank.bankSha,
           bankBytesSha256: latestBank.bankBytesSha256,
+          bankRequestOrder: latestBank.seq,
           bankAcceptedOrder: accepted.seq,
           midiLoadOrder: voice.load.seq,
           workletReadyOrder: voice.ready.seq,
           playOrder: record.seq,
           playedAtEpochMs: record.atEpochMs,
-        };
+        });
+      } else if (record.direction === "in" && record.kind === "play.acknowledged") {
+        const cue = pendingPlays.get(record.requestOrder);
+        if (cue !== undefined && record.voice === cue.voice && record.activeBankOrder === cue.bankRequestOrder) {
+          return {
+            ...cue,
+            playAcknowledgementOrder: record.seq,
+            acknowledgedAtEpochMs: record.atEpochMs,
+          };
+        }
+        pendingPlays.delete(record.requestOrder);
+      } else if (record.kind === "stop" || record.kind === "ended" || record.kind === "error") {
+        voices.delete(record.voice);
+        for (const [order, cue] of pendingPlays) if (cue.voice === record.voice) pendingPlays.delete(order);
       }
     }
   }
-  throw new Error(`the shipped page did not send the exact fixture MIDI cue under the expected SF3 bank: ${JSON.stringify(records)}`);
+  throw new Error(`the shipped page did not send the exact fixture MIDI cue under the expected SF3 bank or its play acknowledgement: ${JSON.stringify(records)}`);
 }
 
 function captureReport(runAdb) {
@@ -612,13 +658,27 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
     })).catch((diagnosticError) => ({ diagnosticError: String(diagnosticError) }));
     throw new Error(`fixture MIDI cue was not held before native capture: ${String(error)}; cue diagnostic=${JSON.stringify(diagnostic)}`);
   }
-  await page.evaluate(() => {
+  const releasedCueVoice = await page.evaluate(() => {
     if (typeof window.__tkrMobileReleaseFixtureCue !== "function") throw new Error("fixture MIDI cue release hook is missing");
+    const voice = window.__tkrMobilePendingCueVoice;
+    if (voice === null) throw new Error("fixture MIDI cue voice is missing");
     window.__tkrMobileReleaseFixtureCue();
+    return voice;
   });
+  await page.waitForFunction((voice) => {
+    const acknowledgement = window.__tkrMobileFixtureCuePlayAcknowledgement;
+    return acknowledgement?.voice === voice && Number.isFinite(acknowledgement.atEpochMs);
+  }, releasedCueVoice, { timeout: 10_000 });
+  const cuePlayAcknowledgement = await page.evaluate(() => window.__tkrMobileFixtureCuePlayAcknowledgement);
+  if (cuePlayAcknowledgement.voice !== releasedCueVoice || !Number.isFinite(cuePlayAcknowledgement.requestOrder)) {
+    throw new Error(`fixture cue play acknowledgement did not identify the released voice: ${JSON.stringify(cuePlayAcknowledgement)}`);
+  }
   const positiveWindows = [];
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const windowInfo = await markAudioCaptureWindow(runAdb, `isolated SF3 cue capture window ${attempt + 1}`);
+    if (windowInfo.startedAtEpochMs < cuePlayAcknowledgement.atEpochMs) {
+      throw new Error(`native SF3 capture window started before the selected worklet acknowledged play: ${JSON.stringify({ windowInfo, cuePlayAcknowledgement })}`);
+    }
     const capture = await waitForCaptureReport(runAdb, (report) => report.status === "recording"
       && report.windowGeneration === windowInfo.windowGeneration && report.durationMs >= 1_000,
     `measuring isolated SF3 cue PCM window ${attempt + 1}`, 20_000);
@@ -683,6 +743,7 @@ export async function runAndroidAudioCapture({ adb, runAdb, page, playerAppId, p
     consentAction,
     capture: positiveCapture,
     positiveWindows,
+    cuePlayAcknowledgement,
     renderedCuePeak: renderedPeak,
     mutedControlCapture,
     outputGateCount: gateCount,

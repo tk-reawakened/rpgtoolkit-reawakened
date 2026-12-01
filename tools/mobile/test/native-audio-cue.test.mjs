@@ -10,13 +10,18 @@ const MIDI = "b".repeat(64);
 const ASSET = "media/test.mid";
 const expected = { expectedBankSha256: BANK, expectedMidiSha256: MIDI, expectedMidiAsset: ASSET };
 
-const records = ({ bankSha = BANK, bankBytesSha256 = bankSha, midiSha256 = MIDI, readyAfterLoad = true, processorId = 1, applied = true } = {}) => [
-  { processorId, seq: 1, direction: "out", kind: "setBank", bankSha, bankBytesSha256, bankId: "fixture", atEpochMs: 10 },
-  { processorId, seq: 2, direction: "in", kind: "bank.accepted", requestOrder: 1, bankId: "fixture", applied, atEpochMs: 15 },
-  { processorId, seq: 3, direction: "out", kind: "load", asset: ASSET, midiSha256, voice: 1, track: "music", atEpochMs: 20 },
-  { processorId, seq: 4, direction: "in", kind: "ready", voice: 1, activeBankOrder: 1, atEpochMs: 30 },
-  { processorId, seq: readyAfterLoad ? 5 : 2.5, direction: "out", kind: "play", voice: 1, cue: 3, loop: true, activeBankOrder: 1, atEpochMs: 40 },
-];
+const records = ({ bankSha = BANK, bankBytesSha256 = bankSha, midiSha256 = MIDI, readyAfterLoad = true, processorId = 1, applied = true, includeAcknowledgement = true } = {}) => {
+  const playOrder = readyAfterLoad ? 5 : 2.5;
+  const events = [
+    { processorId, seq: 1, direction: "out", kind: "setBank", bankSha, bankBytesSha256, bankId: "fixture", atEpochMs: 10 },
+    { processorId, seq: 2, direction: "in", kind: "bank.accepted", requestOrder: 1, bankId: "fixture", applied, atEpochMs: 15 },
+    { processorId, seq: 3, direction: "out", kind: "load", asset: ASSET, midiSha256, voice: 1, track: "music", atEpochMs: 20 },
+    { processorId, seq: 4, direction: "in", kind: "ready", voice: 1, activeBankOrder: 1, atEpochMs: 30 },
+    { processorId, seq: playOrder, direction: "out", kind: "play", voice: 1, cue: 3, loop: true, activeBankOrder: 1, atEpochMs: 40 },
+  ];
+  if (includeAcknowledgement) events.push({ processorId, seq: 6, direction: "in", kind: "play.acknowledged", requestOrder: playOrder, voice: 1, activeBankOrder: 1, atEpochMs: 45 });
+  return events;
+};
 
 test("selects the exact fixture cue under the expected SF3 bank", () => {
   deepEqual(selectExactCue(records(), expected), {
@@ -29,11 +34,14 @@ test("selects the exact fixture cue under the expected SF3 bank", () => {
     bankId: "fixture",
     bankSha256: BANK,
     bankBytesSha256: BANK,
+    bankRequestOrder: 1,
     bankAcceptedOrder: 2,
     midiLoadOrder: 3,
     workletReadyOrder: 4,
     playOrder: 5,
     playedAtEpochMs: 40,
+    playAcknowledgementOrder: 6,
+    acknowledgedAtEpochMs: 45,
   });
 });
 
@@ -64,6 +72,10 @@ test("rejects a cue whose MIDI bytes are not the fixture", () => {
 test("requires the worklet to report the voice ready before the play is released", () => {
   throws(() => selectExactCue(records({ readyAfterLoad: false }), expected), /did not send the exact fixture MIDI cue/);
 });
+test("requires an observed worklet acknowledgement for the selected cue play", () => {
+  throws(() => selectExactCue(records({ includeAcknowledgement: false }), expected), /did not send the exact fixture MIDI cue/);
+});
+
 
 test("does not borrow another processor's matching load", () => {
   const mixed = [

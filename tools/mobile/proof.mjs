@@ -543,7 +543,7 @@ async function main() {
       if (proof.sf3Fixture === null) throw new Error("native SF3 playback proof requires generated fixture metadata");
       const parityApk = process.env.MOBILE_APK_PARITY;
       if (!parityApk) throw new Error("native SF3 playback proof requires MOBILE_APK_PARITY pointing to the uninstrumented APK");
-      const apkPair = verifyMobileApkPair(apk, resolve(root, parityApk));
+      const apkPair = verifyMobileApkPair(apk, resolve(root, parityApk), proof.sf3Fixture);
       proof.buildParity = apkPair;
       const wasmProof = await installMobileWasmProvenance(page, {
         apkPair,
@@ -571,13 +571,18 @@ async function main() {
             capture: proof.nativeAudio.sameSession.after,
           })}`);
         }
-        const cueAt = proof.wasmProvenance.cuePlayback.playedAtEpochMs;
+        const cue = proof.wasmProvenance.cuePlayback;
+        const cueAt = cue.playedAtEpochMs;
+        const cueAcknowledgement = proof.nativeAudio.cuePlayAcknowledgement;
         const windows = proof.nativeAudio.positiveWindows;
-        const captureStart = Math.min(...windows.map(({ capture }) => capture.startedAtEpochMs), cueAt);
-        if (!Number.isFinite(cueAt) || !proof.wasmProvenance.cuePlayback.loop || windows.length === 0
-          || windows.some(({ capture }) => cueAt > capture.startedAtEpochMs + capture.durationMs)) {
-          throw new Error(`native output capture did not overlap the exact SF3 fixture MIDI cue: ${JSON.stringify({
+        const captureStart = Math.min(...windows.map(({ capture }) => capture.startedAtEpochMs));
+        if (!Number.isFinite(cueAt) || !Number.isFinite(cueAcknowledgement?.atEpochMs)
+          || cueAcknowledgement.voice !== cue.voice || cueAcknowledgement.requestOrder !== cue.playOrder
+          || cueAcknowledgement.atEpochMs < cueAt || !cue.loop || windows.length === 0
+          || windows.some(({ capture }) => capture.startedAtEpochMs < cueAcknowledgement.atEpochMs)) {
+          throw new Error(`native output capture did not start after acknowledgement of the exact SF3 fixture MIDI cue: ${JSON.stringify({
             cueAt,
+            cueAcknowledgement,
             captureStart,
             windows,
           })}`);
@@ -590,7 +595,6 @@ async function main() {
         const muted = proof.nativeAudio.mutedControlCapture;
         if (!proof.wasmProvenance.cuePlayback.loop) throw new Error("isolated SF3 cue must remain looped through the muted negative-control window");
         const mutedEnd = muted.startedAtEpochMs + muted.durationMs;
-        const cue = proof.wasmProvenance.cuePlayback;
         const relevant = proof.wasmProvenance.audioEvents;
         if (relevant.plays.some((play) => play.playedAtEpochMs >= captureStart && play.playedAtEpochMs <= mutedEnd
           && (play.processorId !== cue.processorId || play.voice !== cue.voice))) {

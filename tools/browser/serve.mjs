@@ -133,7 +133,7 @@ export function handleRequest(request, response) {
   }
   const { relative, full } = served;
   const type = TYPES[extname(full)] ?? "application/octet-stream";
-  const instrumentedWorklet = relative === "apps/browser/audio-worklet.js" && workletProvenanceBanner !== null;
+  const instrumentedWorklet = relative === "apps/browser/audio-worklet.js" && hasWorkletProvenanceFlag && workletProvenanceBanner !== null;
   const servedBytes = instrumentedWorklet
     ? Buffer.concat([workletProvenanceBanner, Buffer.from("\n"), readFileSync(full)])
     : null;
