@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, classifyRawWasmResponse, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, runAndroidAudioCapture, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
+import { assertMobilePageDecoderUses, assertMobileWorkletDecoderUses, classifyCueCapture, classifyRawWasmResponse, hasAlignedRenderedCapture, isRawWasmControlResponse, isRawWasmResponse, requireNoUnexpectedRawWasmResponses, requireUnknownWasmControlRejected, runAndroidAudioCapture, selectExactCue, selectShippedWorkletLoads, verifyInstrumentedWorklet, verifyMobileApkFixture, verifyMobileApkPair } from "../native-audio-proof.mjs";
 import { mobileWorkletProofPrefix } from "../worklet-proof-observer.mjs";
 
 const BANK = "a".repeat(64);
@@ -388,9 +388,13 @@ test("a failed proof mobile build leaves workspace outputs untouched and cleans 
   }
   deepEqual(existsSync(isolatedRoot), false, "the temporary build root is removed after failure");
 });
-test("rendered page PCM is measured only inside the positive native capture window", async () => {
+async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0 }) {
   const originalWindow = globalThis.window;
   const originalDocument = globalThis.document;
+  const scenarios = [
+    ...positiveWindows,
+    { nonzeroSamples: 0, pagePeak: 0, preWindowPeak: 0 },
+  ];
   const report = {
     status: "recording",
     windowGeneration: 0,
@@ -403,16 +407,29 @@ test("rendered page PCM is measured only inside the positive native capture wind
     targetSdkVersion: 36,
   };
   let reportReads = 0;
+  let markCount = 0;
+  let pendingMark = null;
+  let currentScenario = null;
+  let previousMeterAt = Date.now();
   const window = {
     __mobile: { tick: 1, board: "title", error: null },
     __tkrMobilePendingCuePlay: true,
     __tkrMobilePendingCueVoice: 1,
-    __tkrMobileAudioContext: { state: "running", currentTime: 4 },
+    __tkrMobileAudioContext: { state: "running", currentTime: 0, sampleRate: 48_000 },
+    __tkrMobileCueAnalyser: { fftSize: 2_048 },
     __tkrMobileOutputGates: [{ context: { currentTime: 4 }, gain: { setValueAtTime() {} } }],
     __tkrMobileRenderedPcmSampler: undefined,
-    testRenderedPeak: 0.9,
   };
-  window.__tkrMobileCueMeter = () => window.testRenderedPeak;
+  const analyserHistoryMs = 2_048 / 48_000 * 1_000;
+  window.__tkrMobileCueMeter = () => {
+    const now = Date.now();
+    window.__tkrMobileAudioContext.currentTime += (now - previousMeterAt) / 1_000;
+    previousMeterAt = now;
+    if (currentScenario === null) return 0;
+    return now - window.__tkrMobileCaptureStartedAtEpochMs < (currentScenario.historyMs ?? analyserHistoryMs)
+      ? currentScenario.preWindowPeak
+      : currentScenario.pagePeak;
+  };
   window.__tkrMobileReleaseFixtureCue = () => {
     window.__tkrMobileFixtureCuePlayAcknowledgement = {
       voice: 1,
@@ -439,13 +456,8 @@ test("rendered page PCM is measured only inside the positive native capture wind
       };
     }
     if (args.includes("com.tkreawakened.audiocapture.MARK")) {
-      report.windowGeneration += 1;
-      report.samples = 0;
-      report.nonzeroSamples = 0;
-      report.durationMs = 0;
-      report.startedAtEpochMs = Date.now() + 50;
-      reportReads = 0;
-      if (report.windowGeneration === 1) window.testRenderedPeak = 0.5;
+      pendingMark = { delayRemaining: markCount === 0 ? lateMarkPolls : 0 };
+      markCount += 1;
       return { status: 0, stdout: "", stderr: "" };
     }
     if (args.includes("com.tkreawakened.audiocapture.STOP")) {
@@ -454,15 +466,33 @@ test("rendered page PCM is measured only inside the positive native capture wind
       return { status: 0, stdout: "", stderr: "" };
     }
     if (args.includes("files/capture.json")) {
-      if (report.status === "recording" && report.windowGeneration > 0) {
+      let appliedMark = false;
+      if (pendingMark !== null) {
+        if (pendingMark.delayRemaining > 0) {
+          pendingMark.delayRemaining -= 1;
+          return { status: 0, stdout: JSON.stringify(report), stderr: "" };
+        }
+        report.windowGeneration += 1;
+        currentScenario = scenarios[report.windowGeneration - 1] ?? { nonzeroSamples: 0, pagePeak: 0, preWindowPeak: 0 };
+        window.__tkrMobileAudioContext.state = currentScenario.contextState ?? "running";
+        report.samples = 0;
+        report.nonzeroSamples = 0;
+        report.durationMs = 0;
+        report.startedAtEpochMs = Date.now();
+        window.__tkrMobileCaptureStartedAtEpochMs = report.startedAtEpochMs;
+        reportReads = 0;
+        pendingMark = null;
+        appliedMark = true;
+      }
+      if (!appliedMark && report.status === "recording" && report.windowGeneration > 0) {
         reportReads += 1;
-        const readyRead = report.windowGeneration === 1 ? 3 : 2;
+        const readyRead = report.windowGeneration > positiveWindows.length ? 2 : 3;
         if (reportReads >= readyRead) {
           report.durationMs = 1_000;
           report.samples = 48_128;
-          report.nonzeroSamples = report.windowGeneration === 1 ? 12 : 0;
-          report.peakNormalized = report.windowGeneration === 1 ? 0.02 : 0;
-          report.rmsNormalized = report.windowGeneration === 1 ? 0.003 : 0;
+          report.nonzeroSamples = currentScenario.nonzeroSamples;
+          report.peakNormalized = currentScenario.nonzeroSamples > 0 ? 0.02 : 0;
+          report.rmsNormalized = currentScenario.nonzeroSamples > 0 ? 0.003 : 0;
         }
       }
       return { status: 0, stdout: JSON.stringify(report), stderr: "" };
@@ -475,7 +505,7 @@ test("rendered page PCM is measured only inside the positive native capture wind
     querySelector: () => ({ textContent: "" }),
   };
   try {
-    const result = await runAndroidAudioCapture({
+    return await runAndroidAudioCapture({
       adb,
       runAdb,
       page,
@@ -488,15 +518,64 @@ test("rendered page PCM is measured only inside the positive native capture wind
         return { board: "demo" };
       },
     });
-    equal(result.renderedCuePeak, 0.5, "the pre-window 0.9 peak must not contribute");
-    equal(result.positiveWindows[0].rendered.sampleCount > 0, true);
-    equal(result.positiveWindows[0].rendered.contextStates[0], "running");
-    equal(result.mutedControlCapture.nonzeroSamples, 0);
-    equal(result.outputGateCount, 1);
   } finally {
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;
     if (originalDocument === undefined) delete globalThis.document;
     else globalThis.document = originalDocument;
   }
+}
+
+test("rendered page PCM excludes analyser history before the native capture window", async () => {
+  const result = await runFakeAndroidAudioCapture({
+    positiveWindows: [{ nonzeroSamples: 12, pagePeak: 0.5, preWindowPeak: 0.9 }],
+  });
+  const rendered = result.positiveWindows[0].rendered;
+  equal(rendered.peak, 0.5, `pre-window analyser history leaked into the capture: ${JSON.stringify(rendered)}`);
+  equal(rendered.samples.some((sample) => sample.atEpochMs >= rendered.startedAtEpochMs
+    && sample.atEpochMs < rendered.startedAtEpochMs + rendered.bufferDurationMs && sample.peak === 0.9), true);
+  equal(rendered.samples.filter((sample) => sample.atEpochMs >= rendered.startedAtEpochMs + rendered.bufferDurationMs
+    && sample.atEpochMs <= rendered.endedAtEpochMs).every((sample) => sample.peak === 0.5), true);
+  equal(result.positiveWindows[0].rendered.bufferDurationMs, 2_048 / 48_000 * 1_000);
+  equal(result.positiveWindows[0].rendered.contextClock.valid, true);
+  equal(rendered.analyserFftSize, 2_048);
+  equal(rendered.analyserSampleRate, 48_000);
+  equal(result.selectedPositiveWindow.windowGeneration, result.capture.windowGeneration);
+  equal(result.renderedCueWindowGeneration, result.capture.windowGeneration);
+  equal(hasAlignedRenderedCapture(result), true);
+  equal(result.mutedControlCapture.nonzeroSamples, 0);
+  equal(result.outputGateCount, 1);
+});
+
+test("native and rendered PCM from different attempts cannot combine into a pass", async () => {
+  const result = await runFakeAndroidAudioCapture({
+    positiveWindows: [
+      { nonzeroSamples: 0, pagePeak: 0.5, preWindowPeak: 0.9 },
+      { nonzeroSamples: 12, pagePeak: 0, preWindowPeak: 0 },
+    ],
+  });
+  deepEqual(result.positiveWindows.map((entry) => [entry.capture.nonzeroSamples, entry.rendered.peak]), [[0, 0.5], [12, 0]]);
+  equal(result.selectedPositiveWindow.windowGeneration, result.positiveWindows[1].windowGeneration);
+  equal(result.capture.windowGeneration, result.renderedCueWindowGeneration);
+  equal(result.renderedCuePeak, 0);
+  equal(hasAlignedRenderedCapture(result), false);
+});
+
+test("a suspended Web Audio context cannot pass the rendered PCM gate", async () => {
+  const result = await runFakeAndroidAudioCapture({
+    positiveWindows: [{ nonzeroSamples: 12, pagePeak: 0.5, preWindowPeak: 0, contextState: "suspended" }],
+  });
+  equal(result.positiveWindows[0].rendered.contextStates.includes("suspended"), true);
+  equal(result.positiveWindows[0].rendered.contextClock.valid, false);
+  equal(result.renderedCuePeak, 0);
+  equal(hasAlignedRenderedCapture(result), false);
+});
+
+test("a native mark delayed beyond five seconds still yields aligned rendered PCM", async () => {
+  const result = await runFakeAndroidAudioCapture({
+    positiveWindows: [{ nonzeroSamples: 12, pagePeak: 0.5, preWindowPeak: 0.9 }],
+    lateMarkPolls: 11,
+  });
+  equal(result.renderedCuePeak, 0.5);
+  equal(result.positiveWindows[0].rendered.contextClock.valid, true);
 });
