@@ -563,7 +563,14 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
       // player and the sink read assets synchronously). The simulation never waits on this chain, and a stall in the
       // chain cannot reorder cues, because each report's cues run only after the previous report's.
       const cues = report.audioCues;
-      for (const cue of cues) options.onAudioCue?.(cue);
+      for (const cue of cues) {
+        if (options.onAudioCue === undefined) continue;
+        try {
+          options.onAudioCue({ ...cue });
+        } catch (error) {
+          console.error("live audio cue observer failed", error);
+        }
+      }
       const reachedTick = report.tickAfter;
       cueChain = cueChain.then(async () => {
         if (closed) return;

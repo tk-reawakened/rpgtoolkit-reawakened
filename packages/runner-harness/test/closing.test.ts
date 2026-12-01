@@ -113,6 +113,27 @@ test("interactive headless profile uses the live phase bootstrap without changin
   deepEqual(interactive.batchProblems, []);
   ok(plain.record.checkpoints[0]?.stateHash !== interactive.record.checkpoints[0]?.stateHash);
 });
+test("interactive closing preserves a pre-tick boot failure", () => {
+  const preTickPlan = { ...PLAN, maxTicks: 0, frames: [{ label: "boot", tick: 0 }] };
+  const run = runClosingGame(preTickPlan, GAME, authoredFiles({ withPlayer: false }), bundled, {
+    interactiveRuntime: {
+      features: { touch: false, pointer: "none", keyboard: false, gamepad: false, haptics: false, orientation: null },
+      displayGeometry: {
+        content: { width: PLAN.width, height: PLAN.height },
+        game: { x: 0, y: 0, width: PLAN.width, height: PLAN.height },
+        safeArea: { top: 0, right: 0, bottom: 0, left: 0 },
+      },
+    },
+  });
+  equal(run.record.outcome, "stopped");
+  equal(run.record.ticks, 0);
+});
+
+test("ordinary closing runs do not parse unused stock package manifests", () => {
+  const bundledWithInvalidStock = new Map(bundled);
+  bundledWithInvalidStock.set("stock/stock_menu/manifest.json", utf8Encode("{"));
+  equal(runClosingGame(PLAN, GAME, authoredFiles(), bundledWithInvalidStock).record.outcome, "boots");
+});
 
 test("closing frames keep the installed faces from their own capture, even when a later main-file switch clears them", () => {
   const files = authoredFiles();

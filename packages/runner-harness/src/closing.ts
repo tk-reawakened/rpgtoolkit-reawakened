@@ -358,7 +358,9 @@ function runOnce(plan: ClosingPlan, files: ReadonlyMap<AssetKey, Uint8Array>, bu
     maxTicks: plan.maxTicks,
     include: INCLUDE,
     bundled: bundledFiles,
-    packageCatalogue: packageCatalogueFromBundled(bundledFiles),
+    ...(interactiveRuntime === null ? {} : {
+      packageCatalogue: packageCatalogueFromBundled(bundledFiles),
+    }),
     ...(interactiveRuntime === null ? doubles!.options : {
       input: interactiveRuntime.input,
       resetRegistrations: interactiveRuntime.resetRegistrations,
@@ -443,7 +445,7 @@ function runOnce(plan: ClosingPlan, files: ReadonlyMap<AssetKey, Uint8Array>, bu
   advance(0);
   if (!stalled && tick < last) stalled = true;
   // The state is only visible once a tick has run; an engine that never advanced stopped during boot.
-  const state = interactiveRuntime?.observed() ?? doubles!.observed();
+  const state = interactiveRuntime === null ? doubles!.observed() : interactiveRuntime.observed();
   return {
     ...(census === undefined ? {} : { census: census.result() }),
     ticks: tick,

@@ -192,7 +192,15 @@ export async function installHostAudioProbe(page: Page, tapAsset: WorkletTapAsse
       workletOutputConnected: false,
     };
     window.__hostAudioProbe = capture as unknown as HostAudioProbe;
-    window.__tkrAudioCueObserver = (cue: AudioCue): void => { capture.audioCues.push(cue); };
+    let firstCueObserved = false;
+    window.__tkrAudioCueObserver = (cue: AudioCue): void => {
+      capture.audioCues.push({ ...cue });
+      if (!firstCueObserved) {
+        firstCueObserved = true;
+        Object.assign(cue, { cueId: -1 });
+        throw new Error("intentional first-cue observer failure");
+      }
+    };
     const audioWorkletType = (globalThis as unknown as {
       AudioWorklet?: { prototype?: { addModule?: (this: object, moduleURL: string | URL, options?: WorkletOptions) => Promise<void> } };
     }).AudioWorklet;

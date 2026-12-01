@@ -1320,6 +1320,7 @@ test.describe("make-package audio playback", () => {
 
 function outputMatchesPreparedLoop(
   output: readonly number[],
+  outputRight: readonly number[],
   outputBlocks: readonly { readonly firstSample: number; readonly inputTimeSeconds: number; readonly frames: number }[],
   samples: readonly number[],
   channels: number,
@@ -1334,7 +1335,8 @@ function outputMatchesPreparedLoop(
   }
   const captureStartFrame = Math.round(firstBlock.inputTimeSeconds * rateHz);
   const playSample = workletPlayFrame - captureStartFrame;
-  if (!Number.isSafeInteger(playSample) || playSample < 0 || output.length < playSample + periodFrames * 2) {
+  if (!Number.isSafeInteger(playSample) || playSample < 0
+    || output.length < playSample + periodFrames * 2 || outputRight.length < playSample + periodFrames * 2) {
     throw new Error("the host audio graph did not capture two complete loop periods after the worklet play command");
   }
   const initialFrame = Math.floor(positionTicks * rateHz / 60) % periodFrames;
@@ -1354,14 +1356,17 @@ function outputMatchesPreparedLoop(
   let maximumSampleError = 0;
   let maximumSampleFrame = 0;
   for (let frame = 0; frame < periodFrames; frame += 1) {
-    const expected = (samples[((initialFrame + frame) % periodFrames) * channels] ?? 0) * gain;
-    const first = output[playSample + frame] ?? 0;
-    const repeated = output[playSample + periodFrames + frame] ?? 0;
-    maximumError = Math.max(maximumError, Math.abs(repeated - first));
-    const sampleError = Math.abs(first - expected);
-    if (sampleError > maximumSampleError) {
-      maximumSampleError = sampleError;
-      maximumSampleFrame = frame;
+    for (let channel = 0; channel < channels; channel += 1) {
+      const expected = (samples[((initialFrame + frame) % periodFrames) * channels + channel] ?? 0) * gain;
+      const outputChannel = channel === 0 ? output : outputRight;
+      const first = outputChannel[playSample + frame] ?? 0;
+      const repeated = outputChannel[playSample + periodFrames + frame] ?? 0;
+      maximumError = Math.max(maximumError, Math.abs(repeated - first));
+      const sampleError = Math.abs(first - expected);
+      if (sampleError > maximumSampleError) {
+        maximumSampleError = sampleError;
+        maximumSampleFrame = frame;
+      }
     }
   }
   if (maximumSampleError > 0.001) {
@@ -1393,6 +1398,11 @@ test("make-package live player renders named host music with exact trim, tick le
         displayGeometry: live.displayGeometry,
       }, root, 95);
       expect(live.gameId, `${format} package identity`).toBe(headless.gameId);
+      expect(headless.audioCues[0], `${format} tick-zero boot cue`).toMatchObject({
+        cueId: 1,
+        tick: 0,
+        kind: "soundfont.set",
+      });
       if (JSON.stringify(live.checkpoints) !== JSON.stringify(headless.checkpoints)) {
         parityMismatches.push(`${format} live/headless checkpoints: live=${JSON.stringify(live.checkpoints)} headless=${JSON.stringify(headless.checkpoints)}`);
       }
@@ -1507,12 +1517,12 @@ test("make-package live player renders named host music with exact trim, tick le
       ).toEqual([]);
       if (format === HOST_AUDIO_FORMATS[0]) {
         const silence = new Array<number>(outputProbe.outputSamples.length).fill(0);
-        expect(() => outputMatchesPreparedLoop(silence, outputProbe.outputBlocks, prepared.samples, prepared.channels, reference.rate, workletPlayControl.positionTicks, workletPlayControl.currentFrame), "silence cannot satisfy the prepared-PCM output proof")
+        expect(() => outputMatchesPreparedLoop(silence, silence, outputProbe.outputBlocks, prepared.samples, prepared.channels, reference.rate, workletPlayControl.positionTicks, workletPlayControl.currentFrame), "silence cannot satisfy the prepared-PCM output proof")
           .toThrow(/no scheduled named-voice PCM fingerprint/);
         const wronglyTrimmed = shiftPcmFrames(prepared.samples, prepared.channels, Math.floor(reference.rate * 6 / 60));
-        expect(() => outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputBlocks, wronglyTrimmed, prepared.channels, reference.rate, workletPlayControl.positionTicks, workletPlayControl.currentFrame), "a six-tick wrongly trimmed reference cannot pass worklet sample selection")
+        expect(() => outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputSamplesRight, outputProbe.outputBlocks, wronglyTrimmed, prepared.channels, reference.rate, workletPlayControl.positionTicks, workletPlayControl.currentFrame), "a six-tick wrongly trimmed reference cannot pass worklet sample selection")
           .toThrow(/no scheduled named-voice PCM fingerprint|does not match its scheduled full PCM period/);
-        expect(() => outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputBlocks, prepared.samples, prepared.channels, reference.rate, workletPlayControl.positionTicks, workletPlayControl.currentFrame + (outputProbe.workletQuantumFrames ?? 128)), "a one-quantum late control frame cannot pass exact cue alignment")
+        expect(() => outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputSamplesRight, outputProbe.outputBlocks, prepared.samples, prepared.channels, reference.rate, workletPlayControl.positionTicks, workletPlayControl.currentFrame + (outputProbe.workletQuantumFrames ?? 128)), "a one-quantum late control frame cannot pass exact cue alignment")
           .toThrow(/no scheduled named-voice PCM fingerprint|does not match its scheduled full PCM period|did not capture two complete loop periods/);
       }
       if (format === HOST_AUDIO_FORMATS[0]) {
@@ -1533,7 +1543,7 @@ test("make-package live player renders named host music with exact trim, tick le
           playControls: outputProbe.workletPlayControls,
         }));
       }
-      const rendered = outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputBlocks, prepared.samples, prepared.channels, reference.rate, workletPlayControl.positionTicks, workletPlayControl.currentFrame);
+      const rendered = outputMatchesPreparedLoop(outputProbe.outputSamples, outputProbe.outputSamplesRight, outputProbe.outputBlocks, prepared.samples, prepared.channels, reference.rate, workletPlayControl.positionTicks, workletPlayControl.currentFrame);
       expect(rendered.periodFrames, format).toBe(Math.floor(reference.rate * HOST_AUDIO_REFERENCE_TICKS / 60));
       expect(rendered.maximumSampleError, `${format} worklet output matches the prepared PCM through the full loop period`).toBeLessThan(0.001);
       const graphPeak = outputProbe.outputSamples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
