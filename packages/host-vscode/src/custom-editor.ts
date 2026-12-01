@@ -1,3 +1,4 @@
+import { createTileDestinationService, withTilesetProjectWriteLock, type TileDestinationService, type TilesetArtDocument } from "@tk-reawakened/editor-model";
 import { boardPreviewRootForLayout, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ProjectLayout, createAnimationAuthoring, asAnimationDocument, asMainDocument, importSavedBoardAsScene, linkFor, projectLayoutOfMain, referencePath, type AnimationCommand, type AnimationBitmap, type CheckpointEntry, type CheckpointGroup, type CheckpointEnvironment, DEFAULT_EDITOR_PREFERENCES, createAssetPicker, createDocumentIdentity, createDocumentWorkspace, createVisits, kindForPath, previewBoard, previewTileBitmap, resolveDocumentPath, sameRevision, type AnyDocument, type BoardPicture, type BoardPreviewRequest, type ConflictChoice, type ConflictResult, type DocumentWorkspace, type EditorPreferences, type PickOutcome, type SaveResult, type Visits } from "@tk-reawakened/editor-model";
 import { platformOk, platformError, type Capability, type DialogService, type FileSystemService, type OutsideFile, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserSession } from "@tk-reawakened/editor-ui/browser-session";
@@ -62,6 +63,7 @@ export interface GameEditorPort<Uri extends UriLike> {
   readonly capabilities: readonly Capability[];
   folderOf(uri: Uri): WorkspaceFolderLike<Uri> | undefined;
   fileSystem(folder: WorkspaceFolderLike<Uri>): FileSystemService;
+  canWriteProject?(folder: WorkspaceFolderLike<Uri>): boolean;
   /** The folder's `dialogs`. The workbench asks its own questions on close and Save As, so the provider never shows one. */
   dialogs(folder: WorkspaceFolderLike<Uri>): DialogService;
   saveImage?(folder: WorkspaceFolderLike<Uri>, fileName: string, bytes: Uint8Array): Promise<PlatformResult<boolean>>;
@@ -72,6 +74,7 @@ export interface GameEditorPort<Uri extends UriLike> {
   /** Native text documents live outside the shared model workspace; replacement/removal must refuse while one is open. */
   isTextDocumentOpen?(uri: Uri): boolean;
   hasDirtyTextDocument?(uri: Uri): boolean;
+  isCustomDocumentOpen?(uri: Uri): boolean;
   /** Snapshot and restore a normal VS Code text editor through its native buffer and undo stack. */
   nativeTextDocument?(uri: Uri): Promise<{ readonly bytes: Uint8Array; readonly dirty: boolean } | null>;
   restoreNativeTextDocument?(uri: Uri, bytes: Uint8Array | null, expected: Uint8Array | null, groupId: string): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string } | null>;
@@ -211,6 +214,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   readonly #views = new Set<SettleTarget>();
   /** The one-based tile the latest source visit asked for, kept for a view that is created later. */
   #sourceTile: number | null;
+  #destinationAuthority: { readonly projectFolder: string; readonly service: TileDestinationService } | undefined;
   #nextSettle = 0;
   /** How many `saveCustomDocument` calls have finished, and the last one's result. */
   #saves = 0;
@@ -495,6 +499,45 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
       return platformError("io-error", error instanceof Error ? error.message : "Could not choose or read the tile image.");
     }
   }
+  tileDestinationAvailable(): boolean {
+    const folder = this.#port.folderOf(this.uri);
+    return this.model.kind === "tileset" && this.model.getSnapshot().readOnly === null
+      && folder !== undefined && folder.key === this.model.identity.projectId && this.#port.canWriteProject?.(folder) === true;
+  }
+  readonly tileDestination: TileDestinationService = async (request) => {
+    if (this.model.kind !== "tileset") return platformError("invalid-request", "Open a legacy tileset to save a tile into another tileset.");
+    const folder = this.#port.folderOf(this.uri);
+    const projectId = this.model.identity.projectId;
+    if (folder === undefined || folder.key !== projectId) return platformError("unavailable", "The tileset's project is unavailable.");
+    if (!this.tileDestinationAvailable()) return platformError("permission-denied", "This tileset's project is not writable.");
+    const layout = await owningProjectLayout(this.#fs, projectId, this.model.identity.path);
+    if (this.#destinationAuthority?.projectFolder !== layout.projectFolder) {
+      const destinationRefusal = (path: string): string | null => {
+        const key = createDocumentIdentity(projectId, path).key;
+        const uri = this.#port.uriFor(folder, path);
+        return this.#port.isTextDocumentOpen?.(uri) === true || this.#port.isCustomDocumentOpen?.(uri) === true
+          || this.#workspace.documents().some((open) => open.identity.key === key)
+          ? `Close ${path} before saving a tile into it.` : null;
+      };
+      this.#destinationAuthority = {
+        projectFolder: layout.projectFolder,
+        service: createTileDestinationService({
+          source: this.model as unknown as TilesetArtDocument,
+          layout,
+          isCurrent: () => this.tileDestinationAvailable() && this.#workspace.documents().includes(this.model),
+          destinationRefusal,
+          checkpoint: {
+            fs: this.#fs, projectId,
+            hash: async (bytes) => [...new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", bytes.slice().buffer))].map((byte) => byte.toString(16).padStart(2, "0")).join(""),
+            newId: () => globalThis.crypto.randomUUID(), time: () => new Date().toISOString(),
+            guard: async (path) => destinationRefusal(path),
+            consent: async () => false, // The shared inspector confirms the exact file and slot, without a second prompt.
+          },
+        }),
+      };
+    }
+    return this.#destinationAuthority.service(request);
+  };
   /** Read a project-relative preview asset through this document's project-bound host filesystem. */
   readProject(path: string): Promise<PlatformResult<Uint8Array>> {
     return this.#fs.readProject(this.model.identity.projectId, path);
@@ -1011,23 +1054,25 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
           throw new Error(`${nameOf(destination)} is in another workspace folder (${nameOf(folder.uri) || folder.uri.path}); Save As saves inside the project of ${document.model.identity.path}. Nothing was written.`);
         }
         const project = projectIn(folder, destination);
-        const resolved = await resolveDocumentPath(project.fs, project.path);
-        if (!resolved.ok) throw new Error(resolved.kind === "case-conflict" ? resolved.message : `Could not check ${project.path}: ${resolved.error.message}`);
-        const identity = createDocumentIdentity(folder.key, resolved.path);
-        if (project.workspace.documents().some((open) => open.identity.key === identity.key && open !== document.model)) {
-          throw new Error(`${resolved.path} is open in another editor; close it before saving another document over it. Nothing was written.`);
-        }
-        const copied = document.model.getSnapshot();
-        // Workspace storage retains an existing destination's prior bytes in history (D12.10 items 4 and 6).
-        const result = await document.model.saveAs(project.workspace.storage, identity);
-        if (!result.ok) throw new Error(result.failure.message);
-        // VS Code replaces the source tab once this resolves. Compare revisions after settlement, which can deliver an
-        // accepted edit that the copy doesn't hold (#2201).
-        const late = await document.settleViewsOutcome("guard", saveLock);
-        if (late.message !== null) throw new Error(`${resolved.path} was written, but ${document.model.identity.path} ${late.refused ? "still holds text typed during Save As" : "could not hand over its latest edits"} and remains open: ${late.message.replace(/\.+$/, "")}.`);
-        if (!sameRevision(document.model.getSnapshot(), copied)) {
-          throw new Error(`${resolved.path} was written, but ${document.model.identity.path} changed during Save As and remains open with its work.`);
-        }
+        const copy = async (): Promise<void> => {
+          const resolved = await resolveDocumentPath(project.fs, project.path);
+          if (!resolved.ok) throw new Error(resolved.kind === "case-conflict" ? resolved.message : `Could not check ${project.path}: ${resolved.error.message}`);
+          const identity = createDocumentIdentity(folder.key, resolved.path);
+          if (project.workspace.documents().some((open) => open.identity.key === identity.key && open !== document.model)) {
+            throw new Error(`${resolved.path} is open in another editor; close it before saving another document over it. Nothing was written.`);
+          }
+          const copied = document.model.getSnapshot();
+          // Workspace storage retains an existing destination's prior bytes in history (D12.10 items 4 and 6).
+          const result = await document.model.saveAs(project.workspace.storage, identity);
+          if (!result.ok) throw new Error(result.failure.message);
+          // VS Code replaces the source tab once this resolves. Late settlement can hand over an edit the copy lacks.
+          const late = await document.settleViewsOutcome("guard", saveLock);
+          if (late.message !== null) throw new Error(`${resolved.path} was written, but ${document.model.identity.path} ${late.refused ? "still holds text typed during Save As" : "could not hand over its latest edits"} and remains open: ${late.message.replace(/\.+$/, "")}.`);
+          if (!sameRevision(document.model.getSnapshot(), copied)) {
+            throw new Error(`${resolved.path} was written, but ${document.model.identity.path} changed during Save As and remains open with its work.`);
+          }
+        };
+        return kindForPath(project.path)?.id === "tileset" ? withTilesetProjectWriteLock(folder.key, copy) : copy();
       });
     },
     async revertCustomDocument(document) {

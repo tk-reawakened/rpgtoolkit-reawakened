@@ -17,3 +17,8 @@ export async function withProjectPathWriteLock<T>(projectId: string, path: strin
     if (pendingWrites.get(key) === current) pendingWrites.delete(key);
   }
 }
+
+/** A host may treat two different Unicode path spellings as the same file. Open and publish legacy tilesets in one project lane. */
+export function withTilesetProjectWriteLock<T>(projectId: string, action: () => Promise<T>): Promise<T> {
+  return withProjectPathWriteLock(projectId, ".tkr-history/tileset-authoring", action);
+}

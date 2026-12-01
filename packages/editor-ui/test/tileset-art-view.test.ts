@@ -6,7 +6,7 @@ import { tilesetDetail, writeTileset } from "@tk-reawakened/core";
 import { after, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createDocumentIdentity, createPendingEdits, createTilesetArtDocument, encodeScenePng, type TilesetArtCommand, type TilesetArtDocument } from "@tk-reawakened/editor-model";
+import { createDocumentIdentity, createPendingEdits, createTilesetArtDocument, encodeScenePng, type TileDestinationRequest, type TileDestinationService, type TilesetArtCommand, type TilesetArtDocument } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { mount as mountEditor, TilesetArtViewDocument, ViewHandle } from "../src/mount.ts";
 import { exampleTileset } from "./fixtures.ts";
@@ -309,6 +309,87 @@ test("a tile-image preview cannot be cancelled after submission until the host r
     deepEqual(doc.serialize(), initial);
   } finally {
     rejectApply({ ok: false, rejection: { reason: "invalid", message: transportMessage } });
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
+});
+test("another-tileset image crops require explicit destination review before saving", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  const requests: TileDestinationRequest[] = [];
+  let acceptSave!: () => void;
+  const tileDestination: TileDestinationService = async (request) => {
+    requests.push(request);
+    if (request.action === "review") return { ok: true, value: { path: "Tiles/other.tst", revision: "a".repeat(64), tileCount: 32767, reviewId: "review-1" } };
+    return new Promise((resolve) => { acceptSave = () => resolve({ ok: true, value: request.review }); });
+  };
+  const rgba = new Uint8Array(32 * 32 * 4);
+  rgba.set([47, 12, 199, 255]);
+  const png = encodeScenePng({ w: 32, h: 32, rgba });
+  const el = document.createElement("div");
+  document.body.append(el);
+  const restoreCanvas = installTestCanvas();
+  let handle: ViewHandle | undefined;
+  try {
+    await act(() => {
+      handle = mount(el, { document: realViewDocument(doc, () => doc.save()), services: host,
+        pickTileImage: async () => ({ ok: true, value: { name: "art.png", bytes: png } }), tileDestination });
+    });
+    const directDestination = el.querySelector<HTMLButtonElement>('[data-command="tilesetDestination.open"]');
+    ok(directDestination && directDestination.textContent?.includes("Save Tile to Tileset"));
+    await act(() => directDestination.click());
+    ok(el.querySelector('[aria-label="Another tileset destination"]'));
+    const destinationCancel = el.querySelector<HTMLButtonElement>('[data-command="tilesetDestination.cancel"]');
+    ok(destinationCancel);
+    await act(() => destinationCancel.click());
+    const launch = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.importImage"]');
+    ok(launch && !launch.disabled);
+    await act(async () => { launch.click(); await Promise.resolve(); });
+    const destination = el.querySelector<HTMLSelectElement>('select[id$="-destination"]');
+    ok(destination);
+    await act(() => {
+      destination.value = "another";
+      destination.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const crop = el.querySelector<HTMLCanvasElement>('canvas[aria-label="Tile image crop"]');
+    const filename = el.querySelector<HTMLInputElement>('input[name="tilesetFilename"]');
+    const reviewButton = el.querySelector<HTMLButtonElement>('[data-command="tilesetDestination.review"]');
+    ok(crop && filename && reviewButton && reviewButton.disabled);
+    equal(el.querySelector('[data-command="tilesetDestination.save"]'), null);
+    await act(() => {
+      filename.value = "OTHER.TST";
+      filename.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    equal(reviewButton.disabled, false);
+    await act(async () => { reviewButton.click(); await new Promise<void>((resolve) => setImmediate(resolve)); });
+    deepEqual(requests[0], { action: "review", fileName: "OTHER.TST", sourceRevision: doc.getSnapshot().revision, sourceTile: 0 });
+    const slot = el.querySelector<HTMLInputElement>('input[name="destinationTile"]');
+    const save = el.querySelector<HTMLButtonElement>('[data-command="tilesetDestination.save"]');
+    ok(slot && save && save.disabled);
+    equal(slot.value, "", "a full tileset must not preselect a tile to overwrite");
+    equal(slot.max, "32767");
+    await act(() => {
+      slot.value = "42";
+      slot.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    equal(save.disabled, false);
+    equal(el.querySelectorAll('select[id$="-destination"] option').length, 3);
+    await act(async () => { save.click(); await new Promise<void>((resolve) => setImmediate(resolve)); });
+    equal(requests.length, 2);
+    const submitted = requests[1];
+    ok(submitted?.action === "save");
+    equal(submitted.slot, 42);
+    equal(submitted.rgba.length, 32 * 32 * 4);
+    equal(submitted.rgba[0], 47);
+    await act(() => { ok(paint(doc, 217).ok); });
+    await act(async () => { acceptSave(); await new Promise<void>((resolve) => setImmediate(resolve)); });
+    ok(el.textContent?.includes("Saved tile 42 to Tiles/other.tst."), "a later source edit does not hide an already durable result");
+    equal(el.querySelector('[aria-label="Tile image import"]'), null);
+  } finally {
     await act(() => handle?.dispose());
     el.remove();
     restoreCanvas();

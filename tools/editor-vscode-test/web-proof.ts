@@ -335,7 +335,10 @@ export async function runVscodeBoardUpgradeProof(
   await acceptedLegacyPreview.getByRole("button", { name: "Choose copy destination…", exact: true }).click();
   const legacySavePath = page.getByRole("textbox", { name: "Folder path" });
   await expect(legacySavePath).toBeVisible({ timeout: 15_000 });
-  await legacySavePath.fill(`/${legacyCopyPath}`);
+  // The real picker is initialized asynchronously from the board's suggested URI. Typing a full path while
+  // that initialization is still running can append it beneath the same Boards folder (#3738).
+  // Wait for the exact suggested destination rather than rewriting the filename or relaxing the saved-byte proof.
+  await expect(legacySavePath).toHaveValue(`/${legacyCopyPath}`);
   await page.getByRole("button", { name: "OK", exact: true }).click();
   let lastLegacySaveRead: { path: string; layout: string | null; error: string | null } = {
     path: legacyCopyPath, layout: null, error: null,
