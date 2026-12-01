@@ -388,7 +388,7 @@ test("a failed proof mobile build leaves workspace outputs untouched and cleans 
   }
   deepEqual(existsSync(isolatedRoot), false, "the temporary build root is removed after failure");
 });
-async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0 }) {
+async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0, outputTapProcessorIds = [1] }) {
   const originalWindow = globalThis.window;
   const originalDocument = globalThis.document;
   const scenarios = [
@@ -417,6 +417,7 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0 }
     __tkrMobileAudioContext: { state: "running", currentTime: 0, sampleRate: 48_000 },
     __tkrMobileCueAnalyser: { fftSize: 2_048 },
     __tkrMobileOutputGates: [{ context: { currentTime: 4 }, gain: { setValueAtTime() {} } }],
+    __tkrMobileOutputTapProcessorIds: [...outputTapProcessorIds],
     __tkrMobileRenderedPcmSampler: undefined,
   };
   const analyserHistoryMs = 2_048 / 48_000 * 1_000;
@@ -437,6 +438,7 @@ async function runFakeAndroidAudioCapture({ positiveWindows, lateMarkPolls = 0 }
       voice: 1,
       requestOrder: 3,
       atEpochMs: Date.now(),
+      processorId: 1,
     };
   };
   const page = {
@@ -543,12 +545,28 @@ test("rendered page PCM excludes analyser history before the native capture wind
   equal(rendered.analyserFftSize, 2_048);
   equal(rendered.analyserSampleRate, 48_000);
   equal(rendered.audioClockBaselineAtEpochMs >= rendered.startedAtEpochMs, true);
+  equal(rendered.cueProcessorId, 1);
+  deepEqual(rendered.outputTapProcessorIds, [1]);
+  equal(rendered.cueProcessorTapped, true);
   equal(rendered.audioClockProgressMs >= rendered.bufferDurationMs, true);
   equal(result.selectedPositiveWindow.windowGeneration, result.capture.windowGeneration);
   equal(result.renderedCueWindowGeneration, result.capture.windowGeneration);
   equal(hasAlignedRenderedCapture(result), true);
   equal(result.mutedControlCapture.nonzeroSamples, 0);
   equal(result.outputGateCount, 1);
+});
+
+test("the selected cue must use the worklet connected to the rendered analyser tap", async () => {
+  let failure = "";
+  try {
+    await runFakeAndroidAudioCapture({
+      positiveWindows: [{ nonzeroSamples: 12, pagePeak: 0.5, preWindowPeak: 0.9 }],
+      outputTapProcessorIds: [2],
+    });
+  } catch (error) {
+    failure = String(error);
+  }
+  equal(failure.includes("selected cue processor is not connected to the measured output tap"), true);
 });
 
 test("analyser history stays ineligible through a clock stall until full audio-time recovery", async () => {
