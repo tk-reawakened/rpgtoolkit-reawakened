@@ -6,7 +6,7 @@ import { tilesetDetail, writeTileset } from "@tk-reawakened/core";
 import { after, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createDocumentIdentity, createTilesetArtDocument, type TilesetArtDocument } from "@tk-reawakened/editor-model";
+import { createDocumentIdentity, createPendingEdits, createTilesetArtDocument, type TilesetArtCommand, type TilesetArtDocument } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { mount as mountEditor, TilesetArtViewDocument, ViewHandle } from "../src/mount.ts";
 import { exampleTileset } from "./fixtures.ts";
@@ -25,14 +25,18 @@ before(async () => {
 });
 after(() => GlobalRegistrator.unregister());
 
-function realViewDocument(doc: TilesetArtDocument, save: () => Promise<never>): TilesetArtViewDocument {
+function realViewDocument(
+  doc: TilesetArtDocument,
+  save: TilesetArtViewDocument["save"],
+  apply: TilesetArtViewDocument["apply"] = (command) => doc.apply(command),
+): TilesetArtViewDocument {
   // Explicit forwarding is intentional: spreading a private-field model instance breaks its methods' receiver.
   return {
     kind: doc.kind,
     identity: doc.identity,
     getSnapshot: () => doc.getSnapshot(),
     subscribe: (listener) => doc.subscribe(listener),
-    apply: (command) => doc.apply(command),
+    apply,
     save,
     resolveConflict: (choice) => doc.resolveConflict(choice),
   };
@@ -43,6 +47,48 @@ const paint = (doc: TilesetArtDocument, red: number) => doc.apply({
   tile: 0,
   changes: [{ x: 0, y: 0, rgba: [red, 255 - red, 0, 255] }],
 });
+
+function installTestCanvas(): () => void {
+  const contextDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext");
+  const imageDataDescriptor = Object.getOwnPropertyDescriptor(globalThis, "ImageData");
+  const context = {
+    clearRect: () => undefined,
+    drawImage: () => undefined,
+    putImageData: () => undefined,
+    strokeRect: () => undefined,
+    beginPath: () => undefined,
+    moveTo: () => undefined,
+    lineTo: () => undefined,
+    stroke: () => undefined,
+  } as unknown as CanvasRenderingContext2D;
+  Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+    configurable: true,
+    writable: true,
+    value: () => context,
+  });
+  if (typeof globalThis.ImageData === "undefined") {
+    Object.defineProperty(globalThis, "ImageData", {
+      configurable: true,
+      writable: true,
+      value: class {
+        readonly data: Uint8ClampedArray;
+        readonly width: number;
+        readonly height: number;
+        constructor(width: number, height: number) {
+          this.width = width;
+          this.height = height;
+          this.data = new Uint8ClampedArray(width * height * 4);
+        }
+      },
+    });
+  }
+  return () => {
+    if (contextDescriptor === undefined) Reflect.deleteProperty(HTMLCanvasElement.prototype, "getContext");
+    else Object.defineProperty(HTMLCanvasElement.prototype, "getContext", contextDescriptor);
+    if (imageDataDescriptor === undefined) Reflect.deleteProperty(globalThis, "ImageData");
+    else Object.defineProperty(globalThis, "ImageData", imageDataDescriptor);
+  };
+}
 
 test("keep-local reports a rejected auto-save after the real conflict clears", async () => {
   const initialBytes = exampleTileset();
@@ -171,6 +217,51 @@ test("the drawing and transform actions are shared with the workbench", async ()
     }
   } finally { disconnect(); await act(() => handle?.dispose()); el.remove(); }
 
+});
+
+test("tileset transforms stay pending through acknowledgements and respect the host save lock", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  const pendingEdits = createPendingEdits();
+  let release!: () => void;
+  const acknowledgment = new Promise<void>((resolve) => { release = resolve; });
+  const decorated = realViewDocument(doc, () => doc.save(), async (command: TilesetArtCommand) => {
+    await acknowledgment;
+    return doc.apply(command);
+  });
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  const restoreCanvas = installTestCanvas();
+  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  try {
+    const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
+    const mirror = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.mirrorHorizontal"]');
+    ok(rotate && mirror && !rotate.disabled && !mirror.disabled, "canvas supports editing in this host");
+    await act(() => {
+      rotate.click();
+      mirror.click();
+    });
+    const settled = pendingEdits.settle("explicit");
+    let didSettle = false;
+    void settled.then(() => { didSettle = true; });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    equal(didSettle, false, "host settlement waits for queued commands to reach the document");
+    await act(() => { pendingEdits.lock(true); });
+    ok(rotate.disabled && mirror.disabled, "the host save lock blocks new artwork actions");
+    release();
+    const outcome = await settled;
+    ok(outcome.ok);
+    equal(doc.getSnapshot().edits.length, 2, "both already accepted transforms reach the document while locked");
+  } finally {
+    pendingEdits.lock(false);
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
 });
 test("wrap-scroll amount clamps to the reloaded tile dimensions", async () => {
   const initial = exampleTileset();

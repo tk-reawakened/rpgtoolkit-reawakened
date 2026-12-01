@@ -174,14 +174,25 @@ test("the transform command boundary rejects malformed operations", () => {
   ok(!tilesetArtCodec.isCommand({ ...command, operation: { type: "scroll", direction: "north", amount: 0 } }));
 });
 
-test("direct apply rejects an invalid scroll amount without changing indexed tile bytes", () => {
+test("direct apply rejects invalid scroll amounts, including during coalescing", () => {
   const pixels = new Uint8Array(32 * 32).fill(7);
+  pixels[0] = 8;
   const original = bytesOf(3, [pixels]);
   const doc = open(original);
-  const result = doc.apply(transform({ type: "scroll", direction: "east", amount: 0 }));
+  const invalid = transform({ type: "scroll", direction: "east", amount: 0 });
+  const result = doc.apply(invalid);
   ok(!result.ok);
   deepEqual(doc.serialize(), original);
   equal(doc.getSnapshot().edits.length, 0);
+
+  const valid = transform({ type: "transform", transform: "mirror-horizontal" });
+  ok(doc.apply(valid, { coalesce: "tile-transform" }).ok);
+  const afterTransform = doc.serialize();
+  const coalesced = doc.apply(invalid, { coalesce: "tile-transform" });
+  ok(!coalesced.ok);
+  deepEqual(doc.serialize(), afterTransform);
+  equal(doc.getSnapshot().edits.length, 1);
+  deepEqual(doc.getSnapshot().edits[0]?.command, valid);
 });
 
 test("the command boundary rejects malformed, sparse, and oversized pixel gestures", () => {

@@ -412,6 +412,9 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     if (this.#readOnly !== null) {
       return { ok: false, rejection: { reason: "read-only", message: this.#readOnly.message } };
     }
+    if (!this.#codec.isCommand(command)) {
+      return { ok: false, rejection: { reason: "invalid", message: `The ${this.#codec.kind} command is malformed.` } };
+    }
     const amended = this.#amend(command, options.coalesce);
     if (amended !== null) return amended;
     const next = this.#codec.apply(this.#model, command);

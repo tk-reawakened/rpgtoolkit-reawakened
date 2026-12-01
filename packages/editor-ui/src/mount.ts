@@ -257,6 +257,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
     view = createElement(TilesetArtView, {
       doc: document,
       capabilities,
+      pendingEdits,
       onEdited,
       onRevealReady: (handler) => {
         revealTile = handler;
