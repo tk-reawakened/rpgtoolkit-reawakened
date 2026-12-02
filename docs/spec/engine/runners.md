@@ -537,7 +537,8 @@ This covers the browser, mobile and desktop player pages, decoder measurement
 pages, browser-editor audio audition and the VS Code game-player webview. It
 does not cover ordinary editor, visual-authoring or saved-tests webviews, whose
 bundles remain WebAssembly-free with nonce-only script policy. `'unsafe-eval'`
-is never allowed, and script origins, nonces and `connect-src` are unchanged.
+is never allowed, and script origins, nonces and `connect-src` are unchanged,
+except for the one VS Code game-player worklet URL described below.
 A decoder-bearing page instantiates only WebAssembly that ships in its own
 bundle from a G6-cleared dependency; nothing downloads a module at run time.
 
@@ -562,6 +563,41 @@ the browser, `/apps/mobile/audio-worklet.js` on mobile (including Capacitor's HT
 build-output check rejects any path claimed by multiple host builds. The browser service worker retains its registered
 `/apps/service-worker.js` URL for existing clients; its precache manifest and all other browser artifacts are under
 `apps/browser/`. The browser lane loads its module under the real CSP; the desktop smoke does the same over `app://`.
+
+<a id="vscode-worklet-url"></a>
+**The VS Code game player is the one cross-origin case.** A VS Code webview document and its resources have different
+origins: the player loads `dist/audio-worklet.js` from the extension through `webview.asWebviewUri`, whose origin is the
+host's webview resource origin (`webview.cspSource`), not the document's. The game-player webview's `script-src`
+therefore lists, in addition to its nonce and `'wasm-unsafe-eval'`, **exactly one** extra source, built from the
+`asWebviewUri` URL of that worklet file:
+
+- **Host part.** The URL's own scheme, host and port when its host can be written in a CSP source expression (letters,
+  digits, `-` and `.`). Desktop VS Code serves resources from a host such as `file+.vscode-resource.vscode-cdn.net`,
+  and `+` is not a CSP host character, so a source naming that host is invalid and ignored. In that case the host part
+  is the `webview.cspSource` host-source that matches the URL (for example `https://*.vscode-cdn.net`). If no
+  `cspSource` entry matches, there is no worklet allowance.
+- **Path part.** Always the URL's exact path, without its query or fragment. CSP matches a source whose path does not
+  end in `/` against that one path only, so no other file on the resource host, or on any host a wildcard covers,
+  becomes a script source.
+
+The policy **MUST NOT** add a source without that exact path, such as the bare resource origin (`webview.cspSource`),
+and **MUST NOT** add `blob:`, `data:`, any other URL or `'strict-dynamic'`. A worklet path containing a character that
+cannot appear in a CSP source expression (ASCII whitespace, `;`, `,` or `'`) is refused, and the page then has no
+worklet allowance. Only the game-player webview gets
+this source; every other VS Code webview keeps its nonce-only `script-src`
+([ADR 0047](../../adr/0047-players-and-editor-webviews-allow-bundled-webassembly.md#amendment-vs-code-worklet-url)).
+
+Chromium reports a worklet module that CSP blocks only as an `AbortError` ("Failed to load worklet module script")
+from `addModule`. It raises no `securitypolicyviolation` event and logs no CSP message for it, so a test **MUST NOT**
+take the absence of violation events as proof that the worklet was allowed. It proves the worklet path by the
+`addModule` result and the created `tkr-pcm-processor` node. If `addModule` still fails, the player takes the
+ScriptProcessor fallback and logs it, as on any host.
+
+An AudioWorklet realm has no `fetch` or `Response`, so a worklet provenance control can only exercise the
+`WebAssembly.Module`/`Instance` (and promise `compile`/`instantiate`) entry points; the streaming entry points are
+controlled in the page and worker realms only. When the worklet runs the synthesizer, the worklet realm instantiates the
+bank decoder, so a test may require a page or worker decoder instantiation only where its scenario actually uses one
+there (the ScriptProcessor fallback, or a decode-worker load).
 
 <a id="conformance-lane"></a>
 ## Conformance: the schema and the vector kit
