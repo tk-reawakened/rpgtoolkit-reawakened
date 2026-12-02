@@ -256,6 +256,14 @@ export async function runVscodeNativeArtworkSourceProof(
   await save();
   await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
   await assertSavedArtworkSaveDoesNotClaimOutputFreshness();
+  await command("View: Close Editor");
+  await openNativeQuickOpenFile(page, expect, path);
+  const immediatelyReopenedInk = (await editor()).getByRole("region", { name: "Artwork layers" }).getByRole("group", { name: /\(ink\)$/ });
+  await expect(immediatelyReopenedInk.getByLabel("Name")).toHaveValue("Saved Ink");
+  const savedCrop = await cropRegion();
+  await expect(savedCrop.getByLabel("X")).toHaveValue("1");
+  await expect(savedCrop.getByLabel("Width")).toHaveValue("3");
+  await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
 
   // The saved revision group includes transitive sources, unique payloads, and the absent referenced source.
   const checkpointPrefix = `Previous saved artwork source revision: ${path}`;

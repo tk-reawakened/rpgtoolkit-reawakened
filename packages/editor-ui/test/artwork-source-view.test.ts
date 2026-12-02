@@ -2,7 +2,7 @@ import { after, before, test } from "node:test";
 import { equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createDocumentIdentity, openArtworkSourceDocument, type ArtworkSourceCommand, type ArtworkSourceDocument } from "@tk-reawakened/editor-model";
-import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { ArtworkSourceViewDocument } from "../src/artwork-source-view.tsx";
 import type { mount as mountEditor, ViewHandle } from "../src/index.ts";
 
@@ -54,6 +54,8 @@ interface Setup {
   readonly name: HTMLInputElement;
   readonly apply: HTMLButtonElement;
   readonly save: HTMLButtonElement;
+  readonly view: ArtworkSourceViewDocument;
+  readonly services: MemoryPlatformServices;
 }
 
 async function setup(): Promise<Setup> {
@@ -87,7 +89,7 @@ async function setup(): Promise<Setup> {
   ok(apply !== undefined);
   const save = root.querySelector<HTMLButtonElement>('button[data-editor-save="true"]');
   ok(save !== null);
-  return { model, root, handle, gate, name, apply, save };
+  return { model, root, handle, gate, name, apply, save, view, services: host };
 }
 
 async function type(input: HTMLInputElement, value: string): Promise<void> {
@@ -178,45 +180,55 @@ test("registered crop commands preserve every axis draft edited during delayed a
   }
 });
 
-test("a crop edit pending while another panel changes geometry is rejected", async () => {
+test("a stale crop draft survives a second view's geometry edit until registered discard", async () => {
   const s = await setup();
+  let secondHandle: ViewHandle | undefined;
+  const secondRoot = document.createElement("div");
+  document.body.append(secondRoot);
   try {
-    const regions = s.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"]');
-    ok(regions !== null);
-    const crop = [...regions.querySelectorAll("fieldset")].find((field) => field.textContent?.includes("bank crop"));
-    ok(crop !== undefined);
-    const x = crop.querySelector<HTMLInputElement>('input[name="x"]');
-    const width = crop.querySelector<HTMLInputElement>('input[name="width"]');
-    const apply = [...crop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply crop");
-    ok(x !== null);
-    ok(width !== null);
-    ok(apply !== undefined);
-    await type(x, "0");
-    await type(width, "3");
-    await act(() => apply.click());
-    await settleUntil(() => s.gate.release !== undefined);
-    await act(async () => {
-      const external = await s.model.apply({
-        type: "set-artwork-source-region-rect",
-        frameId: "still",
-        regionId: "bank",
-        previousRect: [0, 0, 4, 4],
-        rect: [1, 0, 3, 4],
-      });
-      ok(external.ok);
-    });
-    await act(() => s.gate.release!());
+    const firstCrop = [...s.root.querySelectorAll<HTMLElement>('section[aria-label="Artwork frames"] fieldset')]
+      .find((field) => field.textContent?.includes("bank crop"));
+    ok(firstCrop !== undefined);
+    const firstX = firstCrop.querySelector<HTMLInputElement>('input[name="x"]');
+    const firstWidth = firstCrop.querySelector<HTMLInputElement>('input[name="width"]');
+    const firstApply = [...firstCrop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply crop");
+    ok(firstX !== null);
+    ok(firstWidth !== null);
+    ok(firstApply !== undefined);
+    await type(firstX, "0");
+    await type(firstWidth, "3");
+
+    s.gate.delayed = false;
+    await act(() => { secondHandle = mount(secondRoot, { document: s.view, services: s.services }); });
+    ok(secondHandle !== undefined);
+    const secondCrop = [...secondRoot.querySelectorAll<HTMLElement>('section[aria-label="Artwork frames"] fieldset')]
+      .find((field) => field.textContent?.includes("bank crop"));
+    ok(secondCrop !== undefined);
+    const secondX = secondCrop.querySelector<HTMLInputElement>('input[name="x"]');
+    const secondWidth = secondCrop.querySelector<HTMLInputElement>('input[name="width"]');
+    const secondApply = [...secondCrop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply crop");
+    ok(secondX !== null);
+    ok(secondWidth !== null);
+    ok(secondApply !== undefined);
+    await type(secondX, "1");
+    await type(secondWidth, "3");
+    await act(() => secondApply.click());
+    await settleUntil(() => s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString() === "1,0,3,4");
+
+    await act(() => firstApply.click());
     await settleUntil(() => [...s.root.querySelectorAll<HTMLElement>('[role="status"]')].some((status) => /draft is preserved/i.test(status.textContent ?? "")));
     equal(s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString(), "1,0,3,4");
-    equal(x.value, "0", "stale X draft is preserved for an explicit user decision");
-    equal(width.value, "3", "stale width draft is preserved for an explicit user decision");
-    const discard = [...crop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Discard stale crop draft");
+    equal(firstX.value, "0", "the first view's stale X draft remains available");
+    equal(firstWidth.value, "3", "the first view's stale width draft remains available");
+    const discard = [...firstCrop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Discard stale crop draft");
     ok(discard !== undefined);
     await act(() => discard.click());
-    equal(x.value, "1");
-    equal(width.value, "3");
+    equal(firstCrop.querySelector<HTMLInputElement>('input[name="x"]')?.value, "1");
+    equal(firstCrop.querySelector<HTMLInputElement>('input[name="width"]')?.value, "3");
     ok([...s.root.querySelectorAll<HTMLElement>('[role="status"]')].some((status) => /crop draft was discarded/i.test(status.textContent ?? "")));
   } finally {
+    secondHandle?.dispose();
+    secondRoot.remove();
     s.handle.dispose();
     s.root.remove();
   }
