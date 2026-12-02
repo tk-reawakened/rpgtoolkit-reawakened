@@ -3,7 +3,7 @@ import { build } from "esbuild";
 import { randomUUID } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { evaluateSf2AfterDecoderRejection } from "../../packages/runner-web/test/worklet-decoder-verdict.mjs";
+import { evaluateSf2Playback } from "../../packages/runner-web/test/worklet-decoder-verdict.mjs";
 
 export async function probeDesktopCsp(page, evaluate, root, sleep) {
   const id = randomUUID();
