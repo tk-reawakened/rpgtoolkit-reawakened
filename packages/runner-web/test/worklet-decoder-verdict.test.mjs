@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { evaluateSf2AfterDecoderRejection } from "./worklet-decoder-verdict.mjs";
+import { evaluateSf2Playback } from "./worklet-decoder-verdict.mjs";
 
 function passingPlayback() {
   return {
@@ -10,19 +10,37 @@ function passingPlayback() {
     firstWindowFrames: 24_000,
     lateWindowEnergy: 0,
     energy: 1,
+    sampleRate: 44_100,
+    captureFrames: 132_300,
+    meterArmedFrame: 900,
+    playHandledFrame: 1000,
+    capturePlayFrame: 1000,
+    firstNonzero: { frame: 1005 },
     playToCaptureFrames: 128,
     renderQuantumSize: 128,
     workletDecoderFailure: { code: "audio.decoder-unavailable" },
   };
 }
 
-test("acceptance rejects late-only PCM in the same capture", () => {
+test("acceptance rejects a meter first-window miss despite prompt output onset", () => {
   const playback = passingPlayback();
   playback.firstWindowEnergy = 0;
   playback.lateWindowEnergy = 1;
-  const verdict = evaluateSf2AfterDecoderRejection({ decoderStillPending: true, playback });
+  playback.energy = 1;
+  playback.firstNonzero = { frame: 1005 };
+  const verdict = evaluateSf2Playback({ pageDecoderPending: true, playback });
   assert.equal(verdict.ok, false);
   assert.ok(verdict.failures.includes("first-window-pcm-silent"));
+});
+
+test("acceptance rejects late onset even when first-window and full-capture energy are positive", () => {
+  const playback = passingPlayback();
+  playback.lateWindowEnergy = 1;
+  playback.energy = 2;
+  playback.firstNonzero = { frame: 2000 };
+  const verdict = evaluateSf2Playback({ pageDecoderPending: true, playback });
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.failures.includes("sf2-pcm-onset-missing-or-late"));
 });
 
 test("acceptance rejects an all-silent capture", () => {
@@ -31,20 +49,30 @@ test("acceptance rejects an all-silent capture", () => {
   playback.firstWindowEnergy = 0;
   playback.lateWindowEnergy = 0;
   playback.energy = 0;
-  const verdict = evaluateSf2AfterDecoderRejection({ decoderStillPending: true, playback });
+  playback.firstNonzero = null;
+  const verdict = evaluateSf2Playback({ pageDecoderPending: true, playback });
   assert.equal(verdict.ok, false);
   assert.ok(verdict.failures.includes("baseline-pcm-silent"));
   assert.ok(verdict.failures.includes("first-window-pcm-silent"));
   assert.ok(verdict.failures.includes("capture-pcm-silent"));
+  assert.ok(verdict.failures.includes("sf2-pcm-onset-missing-or-late"));
 });
 
 test("acceptance rejects a missing meter reply", () => {
-  const verdict = evaluateSf2AfterDecoderRejection({ decoderStillPending: true, playback: null });
+  const verdict = evaluateSf2Playback({ pageDecoderPending: true, playback: null });
   assert.equal(verdict.ok, false);
   assert.deepEqual(verdict.failures, ["missing-playback-measurement"]);
 });
 
-test("acceptance accepts audible first-window PCM only with a worklet-side capture marker", () => {
-  const verdict = evaluateSf2AfterDecoderRejection({ decoderStillPending: true, playback: passingPlayback() });
+test("acceptance rejects a missing or out-of-order worklet play acknowledgement", () => {
+  const playback = passingPlayback();
+  playback.meterArmedFrame = null;
+  const verdict = evaluateSf2Playback({ pageDecoderPending: true, playback });
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.failures.includes("worklet-play-ack-missing-or-misordered"));
+});
+
+test("acceptance accepts an early PCM onset with a pre-armed worklet capture", () => {
+  const verdict = evaluateSf2Playback({ pageDecoderPending: true, playback: passingPlayback() });
   assert.deepEqual(verdict, { ok: true, failures: [] });
 });

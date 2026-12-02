@@ -61,7 +61,7 @@ test("armed meter starts at the worklet play marker and reports voice cursor, MI
       const [left, right] = outputs[0];
       left.fill(0);
       right.fill(0);
-      left[5] = 0.5;
+      right[5] = 0.5;
       source.position += left.length;
       return true;
     }
@@ -69,8 +69,10 @@ test("armed meter starts at the worklet play marker and reports voice cursor, MI
   worklet.registerProcessor("tkr-pcm-processor", FakePcmProcessor);
   const processor = new (processors.get("tkr-pcm-processor"))();
   const meter = new (processors.get("decoder-probe-meter"))();
+  worklet.currentFrame = 0;
   meter.port.onmessage({ data: { kind: "arm", frames: 256, firstWindowFrames: 128 } });
   assert.equal(meter.port.messages.at(-1).kind, "armed");
+  assert.equal(meter.port.messages.at(-1).frame, 0);
 
   const silence = () => [[new Float32Array(128), new Float32Array(128)]];
   worklet.currentFrame = 0;

@@ -79,8 +79,10 @@ registerProcessor = (name, processor) => {
         const source = this.sink.voices?.get(probeSelectedVoice)?.source;
         const cursorAfter = Number.isFinite(source?.position) ? source.position : null;
         for (let i = 0; i < frames; i++) {
-          const sample = left?.[i] ?? right?.[i] ?? 0;
-          if (sample === 0) continue;
+          const leftSample = left?.[i] ?? 0;
+          const rightSample = right?.[i] ?? 0;
+          if (leftSample === 0 && rightSample === 0) continue;
+          const sample = leftSample !== 0 ? leftSample : rightSample;
           const cursorAtSample = cursorAfter === null ? null : Math.max(0, cursorAfter - frames + i);
           this.port.postMessage({
             kind: "probe.first-nonzero",
@@ -163,7 +165,7 @@ registerProcessor("decoder-probe-meter", class extends AudioWorkletProcessor {
         this.renderQuantumSize = 128;
         this.control = null;
         this.waitingForPlay = true;
-        this.port.postMessage({ kind: "armed", frames: data.frames });
+        this.port.postMessage({ kind: "armed", frames: data.frames, frame: currentFrame });
       } else if (data.kind === "measure" || data.kind === "measure-control") {
         this.remaining = data.frames;
         this.energy = 0;

@@ -536,7 +536,7 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
     const firstWindowFrames = Math.min(afterFailureFrames, 24_000);
     const armed = waitMessage(meter.port, "armed");
     meter.port.postMessage({ kind: "arm", frames: afterFailureFrames, firstWindowFrames });
-    await armed;
+    const armedTiming = await armed;
     const captureTimeoutMs = Math.max(5000, Math.ceil(afterFailureFrames / context.sampleRate * 1000 * 3));
     const captureResult = waitMessage(meter.port, "measured", captureTimeoutMs);
     const playHandled = waitMessage(graph.node.port, "probe.play-handled", 5000, (event) => event.voice === 2);
@@ -563,6 +563,11 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
       lateWindowEnergy: capture.lateWindowEnergy,
       firstWindowFrames: capture.firstWindowFrames,
       afterFailureFrames,
+      meterArmedFrame: armedTiming.frame,
+      sampleRate: context.sampleRate,
+      captureFrames: capture.frames,
+      capturePlayFrame: capture.playHandledFrame,
+      playToFirstNonzeroFrames: firstNonzero === null ? null : firstNonzero.frame - playTiming.frame,
       playHandledFrame: playTiming.frame,
       playPositionTicks: playTiming.positionTicks,
       voiceAtPlay: {
