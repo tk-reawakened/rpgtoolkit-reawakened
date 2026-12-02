@@ -402,6 +402,14 @@ export class PcmSink {
     this.installVoice(message, new SilentVoice(lengthTicks, this.outputRateHz));
   }
 
+  /**
+   * The worklet handled a load whose voice was stopped before its `ready` arrived. Compare its instruments as any handled
+   * load is compared (docs/spec/engine/audio-media.md#midi-bank-fallback item 4), but install no voice.
+   */
+  notifyStoppedWorkletReady(message: Extract<AudioMessage, { kind: "load" }>): void {
+    this.reportMissingPatches(message.asset, message.data);
+  }
+
   /** Install host-decoded audio through the same PCM voice as worker-prepared and legacy WAV audio. */
   loadPrepared(message: Extract<AudioMessage, { kind: "load" }>, prepared: PreparedPcm, lengthTicks: number | null): void {
     const source = openPrepared(prepared, { outputRateHz: this.outputRateHz, bank: this.bankRef });
@@ -519,6 +527,8 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
   const fallbackBufferSize = options.fallbackBufferSize ?? 2048;
 
   const pendingLoads = new Map<number, Extract<AudioMessage, { kind: "load" }>>();
+  // MIDI loads stopped before the worklet's `ready`, kept only so that `ready` can still compare their instruments.
+  const stoppedLoads = new Map<number, Extract<AudioMessage, { kind: "load" }>>();
   if (context.audioWorklet !== undefined) {
     try {
       await context.audioWorklet.addModule(workletUrl);
@@ -535,9 +545,16 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
           if (load !== undefined) {
             pendingLoads.delete(data.voice);
             sink.notifyWorkletReady(load, data.lengthTicks);
+          } else {
+            const stopped = stoppedLoads.get(data.voice);
+            if (stopped !== undefined) {
+              stoppedLoads.delete(data.voice);
+              sink.notifyStoppedWorkletReady(stopped);
+            }
           }
         } else if (data.kind === "ended") sink.notifyEnded(data.voice);
         else if (data.kind === "error" && data.voice !== null) {
+          stoppedLoads.delete(data.voice);
           if (pendingLoads.delete(data.voice)) sink.notifyWorkletFailure(data.voice, data.code, data.detail);
         } else if (data.kind === "decoder.error") sink.notifyDecoderFailure(data.detail);
       };
@@ -546,6 +563,7 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
         node,
         disconnect: () => {
           pendingLoads.clear();
+          stoppedLoads.clear();
           node.port.onmessage = null;
           node.disconnect();
         },
@@ -555,10 +573,10 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
             sendHostLoad(context, sink, adapter, message, pendingLoads, (load, result) => {
               const workletMessage = { ...load, data: new Uint8Array() };
               node.port.postMessage({ kind: "prepared", message: workletMessage, ...result }, [result.prepared.samples.buffer]);
-            }, (load) => forwardToWorklet(node, sink, load, pendingLoads));
+            }, (load) => forwardToWorklet(node, sink, load, pendingLoads, stoppedLoads));
             return;
           }
-          forwardToWorklet(node, sink, message, pendingLoads);
+          forwardToWorklet(node, sink, message, pendingLoads, stoppedLoads);
         },
         latency: () => workletLatency(context, node),
       };
@@ -708,7 +726,16 @@ function sendHostLoad(
   }
 }
 
-function forwardToWorklet(node: AudioWorkletNode, sink: PcmSink, message: AudioMessage, pendingLoads: Map<number, Extract<AudioMessage, { kind: "load" }>>): void {
+/** At most this many stopped MIDI loads wait for a `ready` that a worklet which dropped them will never send. */
+const STOPPED_LOADS_KEPT = 32;
+
+function forwardToWorklet(
+  node: AudioWorkletNode,
+  sink: PcmSink,
+  message: AudioMessage,
+  pendingLoads: Map<number, Extract<AudioMessage, { kind: "load" }>>,
+  stoppedLoads: Map<number, Extract<AudioMessage, { kind: "load" }>>,
+): void {
   if (message.kind === "setBank") {
     if (message.bank === null) {
       node.port.postMessage({ kind: "message", message: { kind: "setBank", bankKind: message.bankKind, bank: null, bankBytes: null, bankSha: null } });
@@ -724,7 +751,14 @@ function forwardToWorklet(node: AudioWorkletNode, sink: PcmSink, message: AudioM
   } else {
     if (message.kind === "load") pendingLoads.set(message.voice, message);
     else {
-      if (message.kind === "stop") pendingLoads.delete(message.voice);
+      if (message.kind === "stop") {
+        const load = pendingLoads.get(message.voice);
+        pendingLoads.delete(message.voice);
+        if (load !== undefined && isMidiBytes(load.data)) {
+          stoppedLoads.set(message.voice, load);
+          if (stoppedLoads.size > STOPPED_LOADS_KEPT) stoppedLoads.delete(stoppedLoads.keys().next().value!);
+        }
+      }
       sink.handle(message);
     }
     node.port.postMessage({ kind: "message", message });
@@ -754,4 +788,8 @@ export const USER_BANK_SIZE_CEILING = BANK_SIZE_CEILING;
 /** Ticks as seconds at 60 Hz, for a length the lane reports next to the core's `AudioInfo.lengthTicks`. */
 export function ticksToSeconds(ticks: number): number {
   return ticks / TICKS_PER_SECOND;
+}
+
+function isMidiBytes(bytes: Uint8Array): boolean {
+  return bytes.length >= 4 && bytes[0] === 0x4d && bytes[1] === 0x54 && bytes[2] === 0x68 && bytes[3] === 0x64;
 }

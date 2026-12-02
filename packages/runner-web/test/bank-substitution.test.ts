@@ -8,7 +8,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import type { AssetKey } from "@tk-reawakened/core";
-import { PcmSink } from "../src/audio-sink.ts";
+import { connectSinkToGraph, PcmSink } from "../src/audio-sink.ts";
 import type { SinkEvent } from "../src/audio-sink.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -134,4 +134,78 @@ test("with no bank, or a non-MIDI asset, nothing is logged", () => {
   const { load, substitutions } = harness({});
   load(1, "media/one.mid", midi([0, 48, null, 60]));
   equal(substitutions().length, 0);
+});
+
+// ---------------------------------------------------------------- both renderer paths (#3924)
+// docs/spec/engine/audio-media.md#midi-bank-fallback item 4: the comparison happens when the renderer handles the load,
+// and a `stop` sent before the worklet's `ready` does not cancel it.
+
+/** A worklet node that records what the graph posts; the test answers for the worklet in the order it received them. */
+class EchoWorkletNode {
+  static last: EchoWorkletNode | null = null;
+  readonly posted: { kind: string; message: { kind: string; voice?: number; bank?: unknown } }[] = [];
+  readonly port = {
+    onmessage: null as ((event: { data: unknown }) => void) | null,
+    postMessage: (message: unknown): void => { this.posted.push(message as EchoWorkletNode["posted"][number]); },
+    addEventListener(): void {},
+    removeEventListener(): void {},
+  };
+  connect(): void {}
+  disconnect(): void {}
+  constructor() { EchoWorkletNode.last = this; }
+  /** Reply as the processor does: `bank.accepted` for a bank, `ready` for each load it handled. */
+  answer(handled: (voice: number) => boolean = () => true): void {
+    for (const { message } of this.posted.splice(0)) {
+      if (message.kind === "setBank") this.port.onmessage?.({ data: { kind: "bank.accepted", bank: message.bank } });
+      else if (message.kind === "load" && handled(message.voice!)) {
+        this.port.onmessage?.({ data: { kind: "ready", voice: message.voice, lengthTicks: 480 } });
+      }
+    }
+  }
+}
+
+function graphContext(worklet: boolean): AudioContext {
+  return {
+    sampleRate: 8_000,
+    baseLatency: 0.016,
+    destination: { connect(): void {}, disconnect(): void {} },
+    audioWorklet: worklet ? { addModule: async (): Promise<void> => undefined } : undefined,
+    createScriptProcessor: (bufferSize: number) => ({ bufferSize, connect(): void {}, disconnect(): void {}, onaudioprocess: null }),
+  } as unknown as AudioContext;
+}
+
+async function stoppedBeforeReady(worklet: boolean, handled: boolean) {
+  const previous = (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode;
+  (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode = EchoWorkletNode;
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const { sink, events, substitutions } = harness({ a: GUITAR_ONLY() });
+    const graph = await connectSinkToGraph(graphContext(worklet), sink, { decoderReady: Promise.resolve() });
+    graph.send({ kind: "setBank", bankKind: "soundfont", bank: { source: "user", id: "a", sha256: null } });
+    graph.send({ kind: "load", voice: 2, track: "music", asset: "media/title.mid" as AssetKey, data: midi([0, 48, null, 60]) });
+    graph.send({ kind: "stop", voice: 2 }); // the game moves on before a slow worklet answers
+    if (worklet) EchoWorkletNode.last!.answer(() => handled);
+    graph.disconnect();
+    return { sink, events, substitutions };
+  } finally {
+    console.warn = warn;
+    (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode = previous;
+  }
+}
+
+test("a MIDI stopped before the worklet's ready still reports its missing instrument, as the fallback does", async () => {
+  const fallback = await stoppedBeforeReady(false, true);
+  const worklet = await stoppedBeforeReady(true, true);
+  equal(fallback.substitutions().length, 1, "the ScriptProcessor path compares at load");
+  deepEqual(worklet.substitutions().map((s) => [s.request.program, s.asset]), [[48, "media/title.mid"]],
+    "the AudioWorklet path compares when the stopped load is reported ready");
+  equal(worklet.events.filter((e) => e.kind === "ready").length, 0, "the stopped voice is not installed or reported ready");
+  equal(worklet.sink.open.length, 0);
+});
+
+test("a stopped load the worklet never handled is not compared", async () => {
+  const { substitutions, events } = await stoppedBeforeReady(true, false);
+  equal(substitutions().length, 0);
+  equal(events.filter((e) => e.kind === "ready").length, 0);
 });
