@@ -185,6 +185,9 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm desktop:measure:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      # These AudioWorklet acceptance tests are `.mjs`, outside the `.test.ts` shard discovery.
+      - run: pnpm desktop:audio-probe:test
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm icons:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       # The editor-ui toolchain (ADR 0025): JSX options agree between tsc and esbuild, .tsx is read by lint and the
