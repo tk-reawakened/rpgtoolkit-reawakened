@@ -1106,6 +1106,71 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await assertCleanSurface(page, errors, testInfo);
 });
 
+test("actual browser recalls palette-bank colors and paints an eyedropper sample without altering the source pixel", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  const source = changed(artBytes, [{ x: 3, y: 7, rgba: green }]);
+  const folder = await setup(page, source);
+  const main = primary(page);
+  const bank = main.getByLabel("Palette bank", { exact: true });
+  const color = main.getByLabel("Brush color", { exact: true });
+  const canvas = surface(main);
+  const original = main.getByRole("img", { name: "Tile at 1:1 pixel size" });
+  const dosRed: Rgba = [168, 0, 0, 255]; // Spec palette entry 4.
+  const tab = page.getByRole("tab", { name: /^Tiles\/art\.tst(?:, unsaved changes)?$/ });
+  const place = async (x: number, y: number): Promise<void> => {
+    await main.getByLabel("Pixel X", { exact: true }).fill(String(x));
+    await main.getByLabel("Pixel Y", { exact: true }).fill(String(y));
+    await canvas.press("Space");
+  };
+
+  await main.getByLabel("DOS 16 palette", { exact: true }).selectOption("4");
+  await bank.selectOption("1");
+  await color.fill("#20b0e0");
+  await bank.selectOption("0");
+  await expect(color).toHaveValue("#a80000");
+  await expect(tab).toHaveAttribute("aria-label", "Tiles/art.tst");
+  await place(4, 7);
+  await expectPixel(page, original, 4, 7, dosRed);
+  await bank.selectOption("1");
+  await expect(color).toHaveValue("#20b0e0");
+  await place(5, 7);
+  await expectPixel(page, original, 5, 7, blue);
+  const painted = changed(source, [{ x: 4, y: 7, rgba: dosRed }, { x: 5, y: 7, rgba: blue }]);
+  await saveArtwork(page);
+  expect(await savedArtwork(page, folder)).toEqual(painted);
+
+  await main.getByRole("button", { name: "Eyedropper", exact: true }).click();
+  await place(3, 7);
+  await expect(color).toHaveValue("#31c098");
+  await expect(tab).toHaveAttribute("aria-label", "Tiles/art.tst");
+  await expect(main.getByRole("button", { name: "Pencil", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await place(6, 7);
+  await expectPixel(page, original, 6, 7, green);
+
+  await main.getByRole("button", { name: "Filled Rectangle", exact: true }).click();
+  await place(10, 10);
+  await place(12, 12);
+  await expectPixel(page, original, 11, 11, green);
+  await main.getByRole("button", { name: "Ellipse", exact: true }).click();
+  await place(16, 10);
+  await place(18, 12);
+  await expectPixel(page, original, 17, 10, green);
+  await expectPixel(page, original, 17, 11, rgbaAt(decoded(source, "Tiles/art.tst"), 17, 11));
+  await main.getByRole("button", { name: "Transparent Eraser", exact: true }).click();
+  await place(10, 10);
+  await expectPixel(page, original, 10, 10, [0, 0, 0, 0]);
+  await expectPixel(page, original, 11, 10, green);
+
+  const extra: PixelChange[] = [{ x: 6, y: 7, rgba: green }, { x: 10, y: 10, rgba: [0, 0, 0, 0] }];
+  for (const [x, y] of [
+    [11, 10], [12, 10], [10, 11], [11, 11], [12, 11], [10, 12], [11, 12], [12, 12], // filled rectangle except erased corner
+    [17, 10], [16, 11], [18, 11], [17, 12], // outline only
+  ] as const) extra.push({ x, y, rgba: green });
+  await saveArtwork(page);
+  expect(await savedArtwork(page, folder)).toEqual(changed(painted, extra));
+  await assertCleanSurface(page, errors, testInfo);
+});
+
 test("actual browser art survives exclusive-lock failure, offline saving and reviewed external-file choices", async ({ page }, testInfo) => {
   // These are real browser file-system and input transitions, including a smaller third-party TST; no file port is mocked.
   const errors = observeErrors(page);

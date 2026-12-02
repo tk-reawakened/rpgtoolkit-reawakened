@@ -8,7 +8,7 @@ route_source: pinned
 review: quick
 review_source: pinned
 lenses_ran: [arithmetic, host]
-status: in-progress
+status: done
 risk: high
 ---
 
@@ -64,7 +64,19 @@ Prerequisites: 1, 2, 22. Apply the epic Notes, format specs, AD-18/19/20/22/29 a
 - [x] Prove append to the opened set, including an empty 16×16 set, from actual saved bytes; Undo restores original bytes and slot count (#3821).
 - [x] Prove new and existing alternate legacy destinations, including recovery and stale review refusal (#3837), and render the saved tile through the runner.
 - [x] Export a separate isometric tileset, decode exact saved pixels at multiple tile slots, and render that exported file through the runner (#3876).
-- [ ] Reconcile the rest of the retained T-36 acceptance against merged evidence before closing the story. New native artwork pixel publication and native effect save/reopen proof moved to 15.11 (#3858).
+- [x] Reconcile retained acceptance against the evidence below. New native artwork pixel publication and native effect save/reopen proof moved to 15.11 (#3858); VS Code native pixel ownership remains #3742.
+
+### Retained acceptance evidence
+
+Baseline `8b8e4d9a7e5015e16110ab25811a0d64186b3f4e` plus the palette regression in this closeout:
+
+| Outcome | Proof |
+| --- | --- |
+| Drawing, grid and pixel cursor, keyboard/numeric routes, transparency, cancel and stroke undo | `editor-artwork.spec.ts` («art gestures stay private», «drawing keeps freehand segments») checks independent canvas pixels, untouched previews, Escape, exact source bytes and split-view Undo. «Recalls palette-bank colors» also asserts exact saved pixels after a filled rectangle, outline ellipse and the dedicated eraser. `tileset-art-tools.test.ts` adds independent shape masks, connected fill and global replace. |
+| Brush palette, stored color and eyedropper | `editor-artwork.spec.ts` («recalls palette-bank colors», #3886) recalls separate DOS/custom slots, samples a known color without an edit, and proves both saved byte sequences. `tileset-art-document.test.ts` independently asserts indexed colors, transparency and exact undo. |
+| Transforms, 1:1 and iso previews, permanent conversion | #3792 tests stored transforms and integer scroll; #3876/#3879 decode exact derived pixels, retain original/preview, render the downloaded `.iso`, and reject a key collision without a write. |
+| Legacy effects, import refusal and destination publication | #3815, #3817, #3821, #3837; the independent expected pixels and save/undo cases above retain recovery, source bytes and unrelated slots. |
+| Shared use, return to board, supported editable-source reopen | #3885 shows the shared-source warning before editing project artwork, but not for session copies. Its real board journey returns to the board and observes the changed tile while board bytes stay unchanged. #3752/#3767 (13.22) exercise the retained existing-payload save/reopen and checkpoint contract; new native effect pixel publication remains deferred, not passed. |
 
 ## Review Triage Log
 
