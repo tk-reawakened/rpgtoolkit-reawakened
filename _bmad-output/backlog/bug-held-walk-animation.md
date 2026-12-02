@@ -33,6 +33,7 @@ Completing each short step marks the character as waiting before the animation p
 2. Given a moving character, when input is released or movement is blocked, then movement finishes or stops under the existing rules and the character returns to standing and subsequently idle animation. Turning selects the correct directional walk.
 3. Given focused regression checks, when they run, then they cover continuous walking, release, blocking, turning and idle timing, fail for the original defect and finish under the ordinary test time limit.
 4. Alternatively, if current main already behaves correctly, record reproducible proof that no fix is needed.
+5. Verify the animation on the actual browser player surface, using normal held-direction input. The owner's exact running game and mode were not inspected; report the tested fixture and do not claim that it was the owner's session.
 
 ## Boundaries
 
@@ -42,6 +43,7 @@ Keep movement distances, collision rules, script wait completion, phase order an
 
 - report — https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3914
 - specification — docs/spec/engine/movement-and-collision.md#e-21
+- focused checks — [implementation plan](bug-held-walk-animation-plan.md#verification)
 
 ## Notes
 

@@ -3,14 +3,14 @@ title: 'Keep walking animation continuous across step boundaries'
 type: bugfix
 ticket: 69
 created: 2026-12-02
-status: in-progress
+status: built
 baseline_revision: 5cd9756c83fbb1fa0e131f769650c034b858fdbb
 route: oneshot
 route_source: auto
 risk: medium
 review: quick
 review_source: pinned
-lenses_ran: []
+lenses_ran: [runtime-correctness, oracle-and-test-quality]
 context:
   - docs/guardrails.md
   - docs/spec/engine/movement-and-collision.md
@@ -38,4 +38,12 @@ Clarify the final-displacement tick in E-21 before implementing it. Regenerate a
 - `node --test tools/fixtures/test/movement.test.mjs`
 - Focused lint and core test typechecking.
 - Ticket-store validation and issue preflight with stock agreement.
-- A temporary rendered authored walk proof if an actual game surface is unavailable.
+- Run the actual browser player with the fetched demo package, hold a direction, and inspect its displayed walking poses. Record the fixture and the limit that the owner's original session was not attached.
+
+## Results
+
+- 104 focused tests passed; core test typecheck and focused ESLint passed. New boundary cases finish in milliseconds.
+- Six in-memory perturbations produced the expected assertion failures: original step reset, stationary deferred completion, same-tick placement, immediate fallback idle, blocked idle restart and stale oracle timing.
+- Two independent reviews completed with no remaining findings after corrections. Candidate defects are tracked in #3916, #3917, #3918 and #3919 and fixed by this change.
+- Real browser player, rebuilt from final sources, entered the fetched demo's `boards/start.brd` through its normal menu. Holding Right displayed distinct walking poses while x advanced through 221, 241, 253 and 269; release settled at x=277 and remained there. No runtime diagnostics. The owner's original session was not attached.
+- Reduced before/after gameplay measurements and machine details are in `tools/perf/README.md`; the short samples support no performance claim. Added work is constant scalar comparisons and assignments, without extra allocations or serialized state.
