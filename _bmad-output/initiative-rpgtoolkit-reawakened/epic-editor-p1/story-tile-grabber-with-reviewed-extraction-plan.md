@@ -68,7 +68,7 @@ Focused verification passed on the candidate worktree:
 - `pnpm exec tsc -b packages/editor-model packages/editor-ui`
 - `pnpm --filter @tk-reawakened/host-web typecheck:tests`
 - `pnpm --filter @tk-reawakened/runner-harness typecheck:tests`
-- `node --test packages/editor-model/test/tile-grabber.test.ts packages/editor-model/test/tileset-art-destination.test.ts packages/editor-ui/test/tile-grabber-panel.test.ts packages/editor-ui/test/tileset-art-view.test.ts packages/runner-harness/test/tile-grabber-runner.test.ts` — 65/65 passed, including selected-only extraction lookup, fractional canvas coordinates, preset fit reset, clamped keyboard navigation, selected-editor-tile independence, and one-copy destination preparation regressions.
+- `node --test packages/editor-model/test/tile-grabber.test.ts packages/editor-model/test/tileset-art-destination.test.ts packages/editor-ui/test/tile-grabber-panel.test.ts packages/editor-ui/test/tileset-art-view.test.ts packages/runner-harness/test/tile-grabber-runner.test.ts` — 67/67 passed, including selected-only extraction lookup, retained selection after grid shrink, duplicate-palette-byte preservation, fractional canvas coordinates, preset fit reset, clamped keyboard navigation, selected-editor-tile independence, and one-copy destination preparation regressions.
 - `pnpm exec playwright test tools/browser/tests/editor-artwork.spec.ts --grep='actual browser aligns an odd sheet|actual browser saves ISO and legacy-16 tiles' --workers=1` — 2/2 passed. The browser writes each format, then its exact saved bytes are reopened and consumed by `runTracerScene`; the standard keyed pixel remains transparent, ISO uses its saved diamond, and all four runner pixels for the selected 16×16 sample match.
 
 ## Plan Change Log
@@ -107,6 +107,8 @@ Focused verification passed on the candidate worktree:
 | A one-cell selection still scanned every grid coordinate. | **Fixed:** validate selected coordinates, sort their linear indexes into row-major order and process only selected cells; a 512×512 model test asserts zero full-grid `Set.has` lookups. |
 | Switching to a mode preset retained nearest-neighbor fit from custom dimensions. | **Fixed:** mode presets clear fit when restoring exact dimensions; panel test verifies the isometric preset becomes valid with fit disabled. |
 | Arrow navigation after grid shrink moved from the stale off-grid cursor. | **Fixed:** navigate from the currently clamped visible active cell; panel regression shrinks an eight-column grid and verifies Space toggles the visible cell. |
+| Shrinking the grid rejected retained selected cells outside its new bounds. | **Fixed:** validate selected coordinate syntax but process only cells currently in-grid; panel and model regressions confirm remaining selected cells can still be reviewed after geometry changes. |
+| Re-encoding a visually unchanged indexed TST tile changed duplicate palette indices and caused an unnecessary write. | **Fixed:** retain existing raw pixel bytes wherever reviewed RGBA is visually identical, while encoding only changed pixels; destination test verifies a duplicate-index no-op and a one-pixel edit preserving neighboring indices. |
 
 
 ## Verification

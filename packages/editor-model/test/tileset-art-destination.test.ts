@@ -490,6 +490,31 @@ test("unchanged batch save reports no changes and creates no checkpoint or file 
   equal(issuedIds(), 1);
   deepEqual(await stored(host.fs, "Tiles/same.tst"), original);
 });
+test("batch overwrites preserve equivalent indexed palette bytes", async () => {
+  const original = bytesOf(3, [new Uint8Array(32 * 32).fill(16)]);
+  const { host, service, issuedIds } = harness({ "Tiles/indexed.tst": original });
+  const identicalItems = [batchItem(1, [0, 0, 0, 255])];
+  const identicalReview = await service({ action: "review-batch", fileName: "indexed.tst", sourceRevision: 0, items: identicalItems });
+  ok(identicalReview.ok);
+  const unchanged = await service({ action: "save-batch", review: identicalReview.value, sourceRevision: 0, items: identicalItems });
+  ok(!unchanged.ok);
+  ok(unchanged.error.message.startsWith("No changes needed;"));
+  equal(issuedIds(), 1);
+  deepEqual(await stored(host.fs, "Tiles/indexed.tst"), original);
+
+  const editedPixels = rgba(32, [0, 0, 0, 255]);
+  editedPixels.splice(0, 4, 168, 0, 0, 255);
+  const editedItems = [{ ...batchItem(1, [0, 0, 0, 255]), rgba: editedPixels }];
+  const editedReview = await service({ action: "review-batch", fileName: "indexed.tst", sourceRevision: 0, items: editedItems });
+  ok(editedReview.ok, editedReview.ok ? "" : editedReview.error.message);
+  const saved = await service({ action: "save-batch", review: editedReview.value, sourceRevision: 0, items: editedItems });
+  ok(saved.ok, saved.ok ? "" : saved.error.message);
+  const decoded = readTileset(await stored(host.fs, "Tiles/indexed.tst"));
+  ok(decoded.ok);
+  const expected = new Uint8Array(32 * 32).fill(16);
+  expected[0] = 4;
+  deepEqual(decoded.value.tiles[0]!.pixels, expected);
+});
 
 
 function isoRgba(color: readonly [number, number, number], hole: readonly [number, number] | null = null): number[] {

@@ -157,6 +157,33 @@ function sameCells(left: readonly TileDestinationBatchItem[], right: readonly Ti
 }
 
 const NO_BATCH_CHANGES = "No changes needed; the destination already contains these tiles.";
+function preserveEquivalentTstPixels(
+  destination: Tileset,
+  existing: Tileset["tiles"][number],
+  replacement: Tileset["tiles"][number],
+  rgba: readonly number[],
+): Tileset["tiles"][number] {
+  const size = destination.detail.size;
+  const bytesPerPixel = destination.detail.bytesPerPixel;
+  const existingView = tilesetArtCodec.fields({ ...destination, tiles: [existing] }).tiles[0]!;
+  const pixels = replacement.pixels.slice();
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const rgbaOffset = (y * size + x) * 4;
+      const alpha = rgba[rgbaOffset + 3]!;
+      if (existingView.pixels[rgbaOffset + 3] !== alpha ||
+        (alpha !== 0 && (existingView.pixels[rgbaOffset] !== rgba[rgbaOffset] ||
+          existingView.pixels[rgbaOffset + 1] !== rgba[rgbaOffset + 1] ||
+          existingView.pixels[rgbaOffset + 2] !== rgba[rgbaOffset + 2]))) continue;
+      const storedOffset = (x * size + y) * bytesPerPixel;
+      for (let byte = 0; byte < bytesPerPixel; byte += 1) {
+        pixels[storedOffset + byte] = existing.pixels[storedOffset + byte]!;
+      }
+    }
+  }
+  return { ...replacement, pixels };
+}
+
 
 function prepareBatch(destination: Tileset, items: readonly TileDestinationBatchItem[], shape: BatchShape): { readonly model: Tileset; readonly changed: boolean } | string {
   const size: 16 | 32 = shape.kind === "tst" ? shape.width as 16 | 32 : 32;
@@ -190,9 +217,12 @@ function prepareBatch(destination: Tileset, items: readonly TileDestinationBatch
     if (rejected !== null) return rejected.message;
     const replacement = encoded.tiles[0];
     if (replacement === undefined) return "Could not encode the imported TST tile.";
-    const existing = append ? undefined : tiles[item.slot - 1]!.pixels;
-    if (existing !== undefined && firstDifference(existing, replacement.pixels) === null) continue;
-    if (append) tiles.push(replacement); else tiles[item.slot - 1] = replacement;
+    const existing = append ? undefined : tiles[item.slot - 1]!;
+    const installed = existing === undefined
+      ? replacement
+      : preserveEquivalentTstPixels(destination, existing, replacement, item.rgba);
+    if (existing !== undefined && firstDifference(existing.pixels, installed.pixels) === null) continue;
+    if (append) tiles.push(installed); else tiles[item.slot - 1] = installed;
     changed = true;
   }
   return changed ? { model: { ...destination, tiles }, changed: true } : { model: destination, changed: false };

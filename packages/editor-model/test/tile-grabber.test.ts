@@ -85,4 +85,9 @@ test("oversized grids refuse batch materialization but allow a bounded selection
  equal(selected.value.cells.length, 1);
  equal(selected.value.cells[0]!.column, 511);
  equal(selected.value.cells[0]!.row, 511);
+ const afterGridShrink = extractTileGrab(src, grid({ width: 1, height: 1, marginRight: 510 }), options({ fit: true }), new Set(["2,0", "1,0"]));
+ if (!afterGridShrink.ok) throw new Error(afterGridShrink.error.message);
+ equal(afterGridShrink.value.cells.length, 1);
+ equal(afterGridShrink.value.cells[0]!.column, 1);
+ equal(afterGridShrink.value.cells[0]!.row, 0);
 });

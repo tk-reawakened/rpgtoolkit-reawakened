@@ -145,9 +145,10 @@ export function extractTileGrab(
       const column = Number(columnText);
       const row = Number(rowText);
       if (!Number.isSafeInteger(column) || String(column) !== columnText || column < 0 ||
-        column >= columns || !Number.isSafeInteger(row) || String(row) !== rowText || row < 0 || row >= rows) {
-        return platformError("invalid-request", "A selected source cell is outside the extraction grid.");
+        !Number.isSafeInteger(row) || String(row) !== rowText || row < 0) {
+        return platformError("invalid-request", "Selected source cells must use non-negative safe grid coordinates.");
       }
+      if (column >= columns || row >= rows) continue;
       selectedIndices.push(row * columns + column);
     }
     selectedIndices.sort((left, right) => left - right);

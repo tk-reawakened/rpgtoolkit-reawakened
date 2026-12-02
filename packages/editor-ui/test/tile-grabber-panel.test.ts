@@ -280,3 +280,35 @@ test("keyboard navigation clamps from the visible active cell after grid shrink"
  equal(reviewed[0]!.cells.length, 1);
  equal(reviewed[0]!.cells[0]!.column, 1);
 });
+test("selected cells outside a shrunken grid stay selected only where still visible", async () => {
+ const rgba = new Uint8Array(96 * 32 * 4);
+ for (let offset = 0; offset < rgba.length; offset += 4) rgba.set([19, 29, 39, 255], offset);
+ const reviewed: TileGrabResult[] = [];
+ await act(() => render(createElement(TileGrabberPanel, {
+  id: "selection-grid-shrink", image: { w: 96, h: 32, rgba }, onReview: (result) => reviewed.push(result), onCancel: () => undefined,
+ }), root));
+ const canvas = root.querySelector<HTMLCanvasElement>('canvas[role="grid"]');
+ const rightMargin = root.querySelectorAll<HTMLInputElement>('input[type="number"]')[6];
+ ok(canvas && rightMargin);
+ Object.defineProperties(canvas, {
+  getBoundingClientRect: { configurable: true, value: () => ({ left: 0, top: 0, width: 96, height: 32, right: 96, bottom: 32, x: 0, y: 0, toJSON: () => ({}) }) },
+  setPointerCapture: { configurable: true, value: () => undefined },
+  hasPointerCapture: { configurable: true, value: () => false },
+ });
+ await act(() => canvas.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 1, clientY: 1 })));
+ await act(() => canvas.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 65, clientY: 1 })));
+ await act(() => canvas.dispatchEvent(new MouseEvent("pointerup", { bubbles: true })));
+ equal(canvas.getAttribute("aria-colcount"), "3");
+ await act(() => {
+  rightMargin.value = "32";
+  rightMargin.dispatchEvent(new Event("input", { bubbles: true }));
+ });
+ equal(canvas.getAttribute("aria-colcount"), "2");
+ const review = [...root.querySelectorAll("button")].find((button) => button.textContent === "Review extraction");
+ ok(review && !review.disabled, "remaining selected cells can still be reviewed");
+ await act(() => review.click());
+ equal(reviewed.length, 1);
+ equal(reviewed[0]!.cells.length, 2);
+ equal(reviewed[0]!.cells[0]!.column, 0);
+ equal(reviewed[0]!.cells[1]!.column, 1);
+});
