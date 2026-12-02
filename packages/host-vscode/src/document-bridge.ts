@@ -1,6 +1,6 @@
 import type { AnimationAuthoring, AnimationCommand, AnimationBitmap, CheckpointEntry, CheckpointGroup } from "@tk-reawakened/editor-model";
 import { ASSET_FOLDERS, DEFAULT_EDITOR_PREFERENCES, createPendingEdits, kindById, kindForPath, type AnyDocument, type AssetKind, type ApplyOptions, type ApplyResult, type BoardPicture, type BoardPreviewRequest, type EditorPreferences, type PendingEdits, type SettleFailureKind, type SettleReason, type ConflictChoice, type ConflictResult, type DocumentSnapshot, type HistoryResult, type PickOutcome, type SaveResult, type SpriteDocumentSnapshot } from "@tk-reawakened/editor-model";
-import { isTileDestinationRequest, type TileDestinationRequest, type TileDestinationReview, type TileDestinationService } from "@tk-reawakened/editor-model";
+import { isTileDestinationRequest, type SavedTilesetSheetBrush, type TileDestinationRequest, type TileDestinationReview, type TileDestinationService, type TilesetSheetBrushAction, type TilesetSheetGrowthAction, type TilesetSheetSelection } from "@tk-reawakened/editor-model";
 import { platformError, type Capability, type DirectoryEntry, type OutsideFile, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserSession, type BrowserState, type BrowserStatePatch } from "@tk-reawakened/editor-ui/browser-session";
 
@@ -120,6 +120,8 @@ export type BridgeMessage =
   | { readonly type: "save-image-result"; readonly requestId: string; readonly result: PlatformResult<boolean> }
   | { readonly type: "pick-tile-image-result"; readonly requestId: string; readonly result: PlatformResult<OutsideFile | null> }
   | { readonly type: "tile-destination-result"; readonly requestId: string; readonly result: PlatformResult<TileDestinationReview> }
+  | { readonly type: "tileset-sheet-grow-result"; readonly requestId: string; readonly result: PlatformResult<CheckpointGroup> }
+  | { readonly type: "tileset-sheet-brush-result"; readonly requestId: string; readonly result: PlatformResult<SavedTilesetSheetBrush> }
   /** The extension host is about to save, back up, revert or move the document: the webview answers `settled` once every edit it accepted has reached it (#2613). */
   | { readonly type: "settle"; readonly requestId: string; readonly reason?: SettleReason; readonly saveLock?: number }
   /** The save the host locked this view for is over: text entry is allowed again. */
@@ -150,6 +152,8 @@ export type EditorHostRequest =
   | { readonly type: "save-image"; readonly requestId: string; readonly fileName: string; readonly bytes: Uint8Array }
   | { readonly type: "pick-tile-image"; readonly requestId: string }
   | { readonly type: "tile-destination"; readonly requestId: string; readonly request: TileDestinationRequest }
+  | { readonly type: "tileset-sheet-grow"; readonly requestId: string; readonly bitmapPath: string; readonly width: number; readonly height: number }
+  | { readonly type: "tileset-sheet-brush"; readonly requestId: string; readonly bitmapPath: string; readonly fileName: string; readonly selection: TilesetSheetSelection; readonly references: readonly string[] }
   /** The answer to `settle`. It is sent after every edit the webview accepted, so the channel's order puts those edits before it. */
   | { readonly type: "settled"; readonly requestId: string; readonly ok?: boolean; readonly message?: string; readonly kind?: SettleFailureKind };
 
@@ -190,6 +194,8 @@ export interface BridgedDocument {
   pickTileImage?(): Promise<PlatformResult<OutsideFile | null>>;
   tileDestinationAvailable?(): boolean;
   readonly tileDestination?: TileDestinationService;
+  readonly growSheet?: TilesetSheetGrowthAction;
+  readonly saveSheetBrush?: TilesetSheetBrushAction;
   readProject(path: string): Promise<PlatformResult<Uint8Array>>;
   /** A webview answered a `settle` request: every edit it had accepted has reached this document (#2613). */
   viewSettled?(requestId: string, settled?: boolean, message?: string, kind?: SettleFailureKind): void;
@@ -297,6 +303,26 @@ export async function handleEditorHostRequest(
       result = platformError("io-error", error instanceof Error ? error.message : String(error));
     }
     await postMessage({ type: "tile-destination-result", requestId: request.requestId, result });
+  } else if (request.type === "tileset-sheet-grow") {
+    let result: PlatformResult<CheckpointGroup>;
+    try {
+      result = document.growSheet === undefined || document.tileDestinationAvailable?.() !== true
+        ? platformError("unavailable", "This document cannot grow a sheet.")
+        : await document.growSheet(request.bitmapPath, request.width, request.height);
+    } catch (error) {
+      result = platformError("io-error", error instanceof Error ? error.message : String(error));
+    }
+    await postMessage({ type: "tileset-sheet-grow-result", requestId: request.requestId, result });
+  } else if (request.type === "tileset-sheet-brush") {
+    let result: PlatformResult<SavedTilesetSheetBrush>;
+    try {
+      result = document.saveSheetBrush === undefined || document.tileDestinationAvailable?.() !== true
+        ? platformError("unavailable", "This document cannot save a region brush.")
+        : await document.saveSheetBrush(request.bitmapPath, request.fileName, request.selection, request.references);
+    } catch (error) {
+      result = platformError("io-error", error instanceof Error ? error.message : String(error));
+    }
+    await postMessage({ type: "tileset-sheet-brush-result", requestId: request.requestId, result });
   } else if (request.type === "preview") {
     await postMessage({ type: "preview-result", requestId: request.requestId, picture: await document.preview(request.request) });
   } else if (request.type === "visit" || request.type === "visit-reference") {
@@ -376,6 +402,10 @@ export async function handleHistoryPreviewRequest(
     await postMessage({ type: "pick-tile-image-result", requestId: request.requestId, result: platformError("permission-denied", denied) });
   } else if (request.type === "tile-destination") {
     await postMessage({ type: "tile-destination-result", requestId: request.requestId, result: platformError("permission-denied", denied) });
+  } else if (request.type === "tileset-sheet-grow") {
+    await postMessage({ type: "tileset-sheet-grow-result", requestId: request.requestId, result: platformError("permission-denied", denied) });
+  } else if (request.type === "tileset-sheet-brush") {
+    await postMessage({ type: "tileset-sheet-brush-result", requestId: request.requestId, result: platformError("permission-denied", denied) });
   } else if (request.type === "edit") {
     await postMessage({
       type: "edit-result",
@@ -527,6 +557,17 @@ export function isEditorHostRequest(value: unknown): value is EditorHostRequest 
   if (value.type === "pick-asset") return "request" in value && isAssetPickRequest(value.request);
   if (value.type === "pick-tile-image") return true;
   if (value.type === "tile-destination") return "request" in value && isTileDestinationRequest(value.request);
+  if (value.type === "tileset-sheet-grow") return "bitmapPath" in value && isProjectPath(value.bitmapPath)
+    && "width" in value && typeof value.width === "number" && Number.isInteger(value.width)
+    && "height" in value && typeof value.height === "number" && Number.isInteger(value.height);
+  if (value.type === "tileset-sheet-brush") {
+    if (!("bitmapPath" in value) || !isProjectPath(value.bitmapPath) || !("fileName" in value) || typeof value.fileName !== "string"
+      || !("references" in value) || !Array.isArray(value.references) || value.references.length > 1600
+      || !value.references.every((entry: unknown) => typeof entry === "string")
+      || !("selection" in value) || typeof value.selection !== "object" || value.selection === null) return false;
+    const selection = value.selection as Record<string, unknown>;
+    return ["x0", "y0", "x1", "y1"].every((key) => typeof selection[key] === "number" && Number.isInteger(selection[key]));
+  }
   if (value.type === "resolve-conflict") return "choice" in value && (value.choice === "keep-local" || value.choice === "reload");
   if (value.type === "animation-action") return "action" in value && ["commit", "list", "retry", "restore", "delete", "ignore"].includes(String(value.action))
     && (!("id" in value) || typeof value.id === "string")
@@ -561,6 +602,8 @@ export class RemoteDocument {
   private readonly pendingImports = new Map<string, (result: PlatformResult<void>) => void>();
   private readonly pendingTileImagePicks = new Map<string, (result: PlatformResult<OutsideFile | null>) => void>();
   private readonly pendingTileDestinations = new Map<string, (result: PlatformResult<TileDestinationReview>) => void>();
+  private readonly pendingSheetGrowth = new Map<string, (result: PlatformResult<CheckpointGroup>) => void>();
+  private readonly pendingSheetBrushes = new Map<string, (result: PlatformResult<SavedTilesetSheetBrush>) => void>();
   private nextRequest = 0;
   private readonly vscode: VscodeApi;
   /**
@@ -571,6 +614,8 @@ export class RemoteDocument {
   readonly runUpgradeCommand?: (operation: "stacked-to-rotated" | "tile-to-pixel" | "pre-vector") => void;
   readonly pickTileImage?: () => Promise<PlatformResult<OutsideFile | null>>;
   readonly tileDestination?: TileDestinationService;
+  readonly growSheet?: TilesetSheetGrowthAction;
+  readonly saveSheetBrush?: TilesetSheetBrushAction;
   readonly undo?: () => Promise<WorkbenchHistoryResult>;
   readonly redo?: () => Promise<WorkbenchHistoryResult>;
   /**
@@ -611,6 +656,20 @@ export class RemoteDocument {
         return new Promise((resolve) => {
           this.pendingTileDestinations.set(requestId, resolve);
           this.vscode.postMessage({ type: "tile-destination", requestId, request });
+        });
+      };
+      this.growSheet = (bitmapPath, width, height) => {
+        const requestId = `tileset-sheet-grow-${++this.nextRequest}`;
+        return new Promise((resolve) => {
+          this.pendingSheetGrowth.set(requestId, resolve);
+          this.vscode.postMessage({ type: "tileset-sheet-grow", requestId, bitmapPath, width, height });
+        });
+      };
+      this.saveSheetBrush = (bitmapPath, fileName, selection, references) => {
+        const requestId = `tileset-sheet-brush-${++this.nextRequest}`;
+        return new Promise((resolve) => {
+          this.pendingSheetBrushes.set(requestId, resolve);
+          this.vscode.postMessage({ type: "tileset-sheet-brush", requestId, bitmapPath, fileName, selection, references });
         });
       };
     }
@@ -844,6 +903,8 @@ export class RemoteDocument {
       this.settle(this.pendingTileDestinations, message.requestId, message.result);
       return;
     }
+    if (message.type === "tileset-sheet-grow-result") return void this.settle(this.pendingSheetGrowth, message.requestId, message.result);
+    if (message.type === "tileset-sheet-brush-result") return void this.settle(this.pendingSheetBrushes, message.requestId, message.result);
     if (message.type === "preview-result") {
       const pending = this.pendingPreviews.has(message.requestId);
       this.settle(this.pendingPreviews, message.requestId, message.picture);

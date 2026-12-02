@@ -104,6 +104,8 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
           session: remote.browserSession,
           fs: { list: (path) => remote.browserList(path), read: (path) => remote.browserRead(path) },
           layout: browserLayout,
+          ...(remote.growSheet === undefined ? {} : { growSheet: remote.growSheet }),
+          ...(remote.saveSheetBrush === undefined ? {} : { saveSheetBrush: remote.saveSheetBrush }),
           // A linked visit: the extension host opens the file in its own editor, remembers the way back, and selects the tile.
           openSource: async (visit) => {
             const outcome = visit.tile === null ? await remote.visit(visit.path) : await remote.visitSource(visit.path, visit.tile);

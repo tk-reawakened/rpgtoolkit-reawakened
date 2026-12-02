@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { deepEqual, equal, ok } from "node:assert/strict";
+import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { test } from "node:test";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { platformError, type FileSystemService } from "@tk-reawakened/platform-services";
@@ -105,7 +105,11 @@ test("tile destination appends and creates a new regular version-20 tileset", as
 
   const restored = await createCheckpointGroups({ ...checkpoint, newId: () => "tile-destination-restore" }).restore("tile-destination-2");
   ok(restored.ok, restored.ok ? "" : restored.error.message);
-  deepEqual(await stored(host.fs, "Tiles/append.tst"), original);
+  equal(restored.value.files[0]?.status, "already-as-wanted");
+  match(restored.value.files[0]?.message ?? "", /Kept saved tile slot 2/);
+  const retained = readTileset(await stored(host.fs, "Tiles/append.tst"));
+  ok(retained.ok);
+  deepEqual(retained.value, appended.value);
 
   const fresh = harness();
   const newReview = await review(fresh.service, "new.tst");
@@ -116,6 +120,15 @@ test("tile destination appends and creates a new regular version-20 tileset", as
   equal(created.value.version, 20);
   equal(created.value.tiles.length, 1);
   deepEqual(created.value.tiles[0]!.pixels, rgbTile(32, [44, 55, 66]));
+  const recover = createCheckpointGroups({ ...fresh.checkpoint, newId: () => "new-tileset-restore" });
+  const pending = await recover.retry("tile-destination-2");
+  ok(pending.ok);
+  const restoreNew = await recover.restore("tile-destination-2");
+  ok(restoreNew.ok);
+  equal(restoreNew.value.files[0]?.status, "kept-uncertain");
+  const stillSaved = readTileset(await stored(fresh.host.fs, "Tiles/new.tst"));
+  ok(stillSaved.ok);
+  deepEqual(stillSaved.value, created.value);
 });
 
 test("a named checkpoint failure leaves the reviewed destination unchanged", async () => {
@@ -373,7 +386,12 @@ test("batch import writes overwrites and appends in one guarded write with one c
   deepEqual(decoded.value.residue, new Uint8Array([0xde, 0xad]));
   const restored = await createCheckpointGroups({ ...checkpoint, newId: () => "batch-restore" }).restore("tile-destination-2");
   ok(restored.ok, restored.ok ? "" : restored.error.message);
-  deepEqual(await stored(host.fs, "Tiles/batch.tst"), original);
+  equal(restored.value.files[0]?.status, "written");
+  match(restored.value.files[0]?.message ?? "", /Kept saved tile slots 3–4/);
+  const recovered = readTileset(await stored(host.fs, "Tiles/batch.tst"));
+  const originalTiles = readTileset(original);
+  ok(recovered.ok && originalTiles.ok);
+  deepEqual(recovered.value.tiles, [...originalTiles.value.tiles, ...decoded.value.tiles.slice(2)]);
 });
 
 test("batch import creates a new tileset from slot 1 and is single-use", async () => {

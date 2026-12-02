@@ -1,4 +1,4 @@
-import { createTileDestinationService, withTilesetProjectWriteLock, type TileDestinationService, type TilesetArtDocument } from "@tk-reawakened/editor-model";
+import { createTileDestinationService, growTilesetSheet, saveTilesetSheetBrush, withTilesetProjectWriteLock, type TileDestinationService, type TilesetArtDocument, type TilesetSheetBrushAction, type TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
 import { boardPreviewRootForLayout, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ProjectLayout, createAnimationAuthoring, asAnimationDocument, asMainDocument, importSavedBoardAsScene, linkFor, projectLayoutOfMain, referencePath, type AnimationCommand, type AnimationBitmap, type CheckpointEntry, type CheckpointGroup, type CheckpointEnvironment, DEFAULT_EDITOR_PREFERENCES, createAssetPicker, createDocumentIdentity, createDocumentWorkspace, createVisits, kindForPath, previewBoard, previewTileBitmap, resolveDocumentPath, sameRevision, type AnyDocument, type BoardPicture, type BoardPreviewRequest, type ConflictChoice, type ConflictResult, type DocumentWorkspace, type EditorPreferences, type PickOutcome, type SaveResult, type Visits } from "@tk-reawakened/editor-model";
 import { platformOk, platformError, type Capability, type DialogService, type FileSystemService, type OutsideFile, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserSession } from "@tk-reawakened/editor-ui/browser-session";
@@ -538,6 +538,28 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     }
     return this.#destinationAuthority.service(request);
   };
+  readonly growSheet: TilesetSheetGrowthAction = async (bitmapPath, width, height) => {
+    const { projectId, path: tilesetPath } = this.model.identity;
+    const layout = await owningProjectLayout(this.#fs, projectId, tilesetPath);
+    if (!this.tileDestinationAvailable() || !this.#workspace.documents().includes(this.model)) {
+      return platformError("unavailable", "This tileset is not open in a writable project.");
+    }
+    return growTilesetSheet({
+      fs: this.#fs, projectId, layout, checkpoints: this.#workspace.checkpoints,
+      request: { tilesetPath, bitmapPath, width, height },
+    });
+  };
+  readonly saveSheetBrush: TilesetSheetBrushAction = async (bitmapPath, fileName, selection, references) => {
+    const { projectId, path: tilesetPath } = this.model.identity;
+    const layout = await owningProjectLayout(this.#fs, projectId, tilesetPath);
+    if (!this.tileDestinationAvailable() || !this.#workspace.documents().includes(this.model)) {
+      return platformError("unavailable", "This tileset is not open in a writable project.");
+    }
+    return saveTilesetSheetBrush({
+      fs: this.#fs, projectId, layout, checkpoints: this.#workspace.checkpoints,
+      tilesetPath, bitmapPath, fileName, selection, references,
+    });
+  };
   /** Read a project-relative preview asset through this document's project-bound host filesystem. */
   readProject(path: string): Promise<PlatformResult<Uint8Array>> {
     return this.#fs.readProject(this.model.identity.projectId, path);
@@ -734,6 +756,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       projectId: folder.key,
       services: { fs, dialogs: port.dialogs(folder), capabilities: new Set(port.capabilities) },
       ...(policy === undefined ? {} : { historyPolicy: () => policy.call(port, folder) }),
+      isExternalCustomEditorOpen: (path) => port.isCustomDocumentOpen?.(port.uriFor(folder, path)) === true,
       externalHistory: {
         current: async (path) => await port.nativeTextDocument?.(port.uriFor(folder, path)) ?? null,
         apply: async (path, bytes, expected, groupId) => await port.restoreNativeTextDocument?.(port.uriFor(folder, path), bytes, expected, groupId) ?? null,

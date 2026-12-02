@@ -317,6 +317,14 @@ export function markHistoryPreview(document: EditorDocument<DocumentSnapshot<unk
   if (!(document instanceof BinaryDocument)) throw new Error("A history preview requires a document created by the editor model.");
   document.markPreview(message);
 }
+/** @internal Retire a saved structural edit and its predecessors without dropping edits made after that save. */
+export function retireSavedDocumentUndo<Snapshot extends DocumentSnapshot<Command>, Command>(
+  document: EditorDocument<Snapshot, Command>,
+  structuralEditId: string,
+): boolean {
+  if (!(document instanceof BinaryDocument)) throw new Error("Checkpoint recovery requires a document created by the editor model.");
+  return document.retireSavedUndo(structuralEditId);
+}
 
 export function firstDifference(a: Uint8Array, b: Uint8Array): number | null {
   const shared = Math.min(a.length, b.length);
@@ -393,6 +401,26 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     this.#recoveryRequiresWrite = true;
     this.#savedAt = null;
     this.#publish();
+  }
+  retireSavedUndo(structuralEditId: string): boolean {
+    const index = this.#stack.findIndex((record) => record.editId === structuralEditId);
+    const boundary = index + 1;
+    if (this.#readOnly !== null || index < 0 || this.#applied < boundary || this.#savedAt !== boundary
+      || this.#pending !== 0 || this.#external !== null || this.#recoveryRequiresWrite
+      || this.#failedWrite !== null || this.#disk === null) return false;
+    const baseline = this.#replayTo(boundary);
+    const encoded = this.#codec.write(baseline);
+    if (!encoded.ok || !sameBytes(encoded.value, this.#disk)) return false;
+    this.#base = baseline;
+    this.#opened = encoded.value.slice();
+    this.#stack = this.#stack.slice(boundary);
+    this.#applied -= boundary;
+    this.#savedAt = 0;
+    this.#sealedAt = this.#sealedAt === null ? null : Math.max(0, this.#sealedAt - boundary);
+    this.#model = this.#replay();
+    this.#generation += 1;
+    this.#publish();
+    return true;
   }
 
   serialize(): Uint8Array {

@@ -1,4 +1,5 @@
 import { autotileSource, createTileSourcePreviewer, kindForPath, LEGACY_AUTOTILE_SLOTS, legacyAutotileGaps, legacyAutotileShape, listCandidates, normalizeAutotileSource, type AssetCandidate, type ProjectLayout, type TilePreviewPixels } from "@tk-reawakened/editor-model";
+import type { TilesetSheetBrushAction, TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { BrowserSession, BrowserAssetKind, BrowserSelection } from "./brush.ts";
@@ -36,6 +37,9 @@ export interface TilesetBrowserContext {
    * the editor opened and with a reason otherwise. A host with no tab to open leaves it out, and the browser then says so.
    */
   readonly openSource?: (visit: SourceVisit) => Promise<string | null>;
+  /** Grow a saved sheet bound to the host's current tileset; only writable live views expose this action. */
+  readonly growSheet?: TilesetSheetGrowthAction;
+  readonly saveSheetBrush?: TilesetSheetBrushAction;
 }
 
 export interface TilesetBrowserProps {

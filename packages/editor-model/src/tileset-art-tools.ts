@@ -76,9 +76,9 @@ export function tilesetArtFill(tile: TilesetArtTile, startX: number, startY: num
 }
 
 /** Replace every pixel matching the sampled opaque RGB or transparency in this tile. */
-export function tilesetArtReplace(tile: TilesetArtTile, startX: number, startY: number, rgba: PixelRgba): TilesetPixelChange[] {
-  if (!Number.isInteger(startX) || !Number.isInteger(startY) || startX < 0 || startY < 0 || startX >= tile.width || startY >= tile.height) return [];
-  const target = colorAt(tile, startX, startY);
+export function tilesetArtReplace(tile: TilesetArtTile, startX: number, startY: number, rgba: PixelRgba, sampled?: PixelRgba): TilesetPixelChange[] {
+  if (sampled === undefined && (!Number.isInteger(startX) || !Number.isInteger(startY) || startX < 0 || startY < 0 || startX >= tile.width || startY >= tile.height)) return [];
+  const target = sampled ?? colorAt(tile, startX, startY);
   if (sameColor(target, rgba)) return [];
   const changes: TilesetPixelChange[] = [];
   for (let y = 0; y < tile.height; y += 1) {

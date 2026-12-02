@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { DOS_PALETTE, readTileset, tilesetDetail, writeTileset } from "@tk-reawakened/core";
 import { createDocumentIdentity } from "../src/identity.ts";
-import { createTilesetArtDocument, openTilesetArtDocument, tilesetArtCodec, type AppendTilesetTileCommand, type PaintTilesetPixelsCommand, type TransformTilesetPixelsCommand } from "../src/tileset-art-document.ts";
+import { retireSavedDocumentUndo } from "../src/binary-document.ts";
+import { createTilesetArtDocument, openTilesetArtDocument, tilesetArtCodec, type AppendTilesetTileCommand, type PaintTilesetPixelsCommand, type PaintTilesetSheetPixelsCommand, type TransformTilesetPixelsCommand } from "../src/tileset-art-document.ts";
 
 const PATH = "Tiles/art.tst";
 const identity = createDocumentIdentity("memory-project", PATH);
@@ -29,6 +30,10 @@ function append(size: 16 | 32, rgba: readonly number[]): AppendTilesetTileComman
 
 function paint(changes: PaintTilesetPixelsCommand["changes"], tile = 0): PaintTilesetPixelsCommand {
   return { type: "paint-tileset-pixels", tile, changes };
+}
+
+function paintSheet(changes: PaintTilesetSheetPixelsCommand["changes"]): PaintTilesetSheetPixelsCommand {
+  return { type: "paint-tileset-sheet-pixels", changes };
 }
 
 function transform(operation: TransformTilesetPixelsCommand["operation"], tile = 0): TransformTilesetPixelsCommand {
@@ -218,6 +223,33 @@ test("TST pixel fields are row-major and one gesture saves through the original 
   deepEqual(doc.serialize(), original);
 });
 
+test("a cross-cell sheet gesture changes stable legacy slots atomically and undoes as one edit", () => {
+  const firstTile = new Uint8Array(32 * 32 * 3);
+  const secondTile = new Uint8Array(32 * 32 * 3);
+  const original = bytesOf(1, [firstTile, secondTile]);
+  const doc = open(original);
+  const accepted = doc.apply(paintSheet([
+    { tile: 0, x: 31, y: 31, rgba: [9, 8, 7, 255] },
+    { tile: 1, x: 0, y: 0, rgba: [6, 5, 4, 255] },
+  ]));
+  ok(accepted.ok);
+  equal(doc.getSnapshot().edits.length, 1);
+  const saved = readTileset(doc.serialize());
+  ok(saved.ok);
+  deepEqual(Array.from(saved.value.tiles[0]!.pixels.slice((31 * 32 + 31) * 3, (31 * 32 + 31) * 3 + 3)), [9, 8, 7]);
+  deepEqual(Array.from(saved.value.tiles[1]!.pixels.slice(0, 3)), [6, 5, 4]);
+  ok(doc.undo(accepted.editId).ok);
+  deepEqual(doc.serialize(), original);
+
+  const rejected = doc.apply(paintSheet([
+    { tile: 0, x: 1, y: 1, rgba: [9, 8, 7, 255] },
+    { tile: 1, x: 32, y: 0, rgba: [6, 5, 4, 255] },
+  ]));
+  ok(!rejected.ok);
+  deepEqual(doc.serialize(), original);
+  equal(doc.getSnapshot().edits.length, 0);
+});
+
 test("16-pixel and indexed details retain exact storage colors and transparency", () => {
   for (const code of [2, 3, 4, 5, 6]) {
     const detail = tilesetDetail(code);
@@ -376,4 +408,71 @@ test("the command boundary rejects malformed, sparse, and oversized pixel gestur
   const oversizedChannel = new Array<number>(16 * 16 * 4).fill(0);
   oversizedChannel[3] = 256;
   ok(!tilesetArtCodec.isCommand({ ...validAppend, rgba: oversizedChannel }));
+});
+
+test("ordered recovery retires only its saved edit and preserves later undo and redo across a delayed write", async () => {
+  const original = bytesOf(2, [new Uint8Array(16 * 16 * 3).fill(1)]);
+  const structuralBytes = bytesOf(2, [new Uint8Array(16 * 16 * 3).fill(2)]);
+  const host = createMemoryPlatformServices({ files: { [PATH]: original } });
+  let startWrite!: () => void;
+  let releaseWrite!: () => void;
+  const writeStarted = new Promise<void>((resolve) => { startWrite = resolve; });
+  const writeGate = new Promise<void>((resolve) => { releaseWrite = resolve; });
+  const documentStorage = {
+    readProject: host.fs.readProject.bind(host.fs),
+    async writeProject(projectId: string, path: string, bytes: Uint8Array) {
+      if (path === PATH) {
+        startWrite();
+        await writeGate;
+      }
+      return host.fs.writeProject(projectId, path, bytes);
+    },
+  };
+  const opened = createTilesetArtDocument(documentStorage, identity, original);
+  ok(opened.ok);
+  const document = opened.document;
+  const structural = document.restoreVersion(structuralBytes, "Ordered checkpoint recovery");
+  ok(structural.ok);
+  const saving = document.save();
+  await writeStarted;
+  const laterPaint = document.apply(paint([{ x: 0, y: 0, rgba: [255, 0, 0, 255] }]));
+  ok(laterPaint.ok);
+  const laterRedo = document.apply(paint([{ x: 1, y: 0, rgba: [0, 0, 255, 255] }]));
+  ok(laterRedo.ok);
+  ok(document.undo(laterRedo.editId).ok);
+  try {
+    ok(document.getSnapshot().dirty);
+  } finally {
+    releaseWrite();
+  }
+  ok((await saving).ok);
+  ok(document.getSnapshot().dirty);
+  ok(retireSavedDocumentUndo(document, structural.editId));
+  deepEqual(document.getSnapshot().edits.map(({ editId }) => editId), [laterPaint.editId]);
+  ok(document.getSnapshot().canRedo);
+  ok(document.undo(laterPaint.editId).ok);
+  deepEqual(document.serialize(), structuralBytes);
+  equal(document.getSnapshot().dirty, false);
+  ok(document.redo(laterPaint.editId).ok);
+  ok(document.getSnapshot().dirty);
+  ok(document.redo(laterRedo.editId).ok);
+  deepEqual(document.getSnapshot().edits.map(({ editId }) => editId), [laterPaint.editId, laterRedo.editId]);
+});
+
+test("ordered recovery does not retire an edit that was undone before retirement", async () => {
+  const original = bytesOf(2, [new Uint8Array(16 * 16 * 3)]);
+  const structuralBytes = bytesOf(2, [new Uint8Array(16 * 16 * 3).fill(3)]);
+  const host = createMemoryPlatformServices({ files: { [PATH]: original } });
+  const opened = createTilesetArtDocument(host.fs, identity, original);
+  ok(opened.ok);
+  const document = opened.document;
+  const structural = document.restoreVersion(structuralBytes, "Ordered checkpoint recovery");
+  ok(structural.ok);
+  ok((await document.save()).ok);
+  ok(document.undo(structural.editId).ok);
+  const before = document.getSnapshot();
+  const bytesBefore = document.serialize();
+  equal(retireSavedDocumentUndo(document, structural.editId), false);
+  equal(document.getSnapshot(), before);
+  deepEqual(document.serialize(), bytesBefore);
 });
