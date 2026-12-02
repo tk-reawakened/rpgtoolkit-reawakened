@@ -1,4 +1,4 @@
-import { deepEqual, equal } from "node:assert/strict";
+import { deepEqual, equal, throws } from "node:assert/strict";
 import { test } from "node:test";
 import { expandTileToRgba, readTileset } from "@tk-reawakened/core";
 import { convertTilesetArtToIso } from "../src/tileset-art-iso-conversion.ts";
@@ -68,4 +68,13 @@ test("16-pixel TST artwork is doubled before applying the 32-pixel conversion", 
   const reopened = openPixels(convertTilesetArtToIso(snapshot(pixels, 16)));
   // The doubled source contributes the same primary and companion values at (31,0).
   deepEqual([...reopened.slice((31 * 32) * 4, (31 * 32) * 4 + 4)], [77, 88, 99, 255]);
+});
+test("permanent conversion rejects an opaque pixel that collides with the ISO transparency key", () => {
+  const pixels = blank(32);
+  put(pixels, 32, 0, 0, [0, 0, 1, 255]);
+  put(pixels, 32, 1, 0, [0, 8, 9, 255]);
+  throws(
+    () => convertTilesetArtToIso(snapshot(pixels)),
+    /opaque ISO pixel matches the \(0,1,2\) transparency key/,
+  );
 });

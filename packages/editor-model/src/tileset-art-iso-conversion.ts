@@ -80,6 +80,9 @@ function convertTile(tile: TilesetArtTile, size: 16 | 32): TilesetTile {
     for (let y = 0; y < 32; y += 1) {
       if (!isInsideIsoDiamond(x, y)) continue;
       const rgba = rows[y]![x]!;
+      if (rgba[3] !== 0 && rgba[0] === 0 && rgba[1] === 1 && rgba[2] === 2) {
+        throw new Error("An opaque ISO pixel matches the (0,1,2) transparency key and cannot be represented without losing coverage.");
+      }
       const offset = stored * 3;
       pixels[offset] = rgba[3] === 0 ? 0 : rgba[0];
       pixels[offset + 1] = rgba[3] === 0 ? 1 : rgba[1];

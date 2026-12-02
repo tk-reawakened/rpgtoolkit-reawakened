@@ -1029,7 +1029,6 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           <CommandButton command="tilesetArt.scrollWest" />
         </fieldset>
         <label><input type="checkbox" checked={showGrid} onChange={(event) => setShowGrid(event.currentTarget.checked)} /> Pixel grid</label>
-        <CommandButton command="tilesetArt.exportIso" />
         {active === undefined ? null : <>
           <label for={`${ids}-x`}>Pixel X</label>
           <input id={`${ids}-x`} aria-label="Pixel X" type="number" min="0" max={String(active.width - 1)} step="1" value={String(cursor.x)} onInput={(event) => {
@@ -1061,6 +1060,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         <p class="tkr-tileset-art-empty" role="status">This tileset contains no tiles.</p>
         {importButton}
       </div>}
+      <CommandButton command="tilesetArt.exportIso" />
       <div class={previewOrigin === null ? undefined : "tkr-tileset-art-effect-layout"}>
       {active === undefined ? null : <div class="tkr-tileset-art-canvas-wrap">
         <canvas
