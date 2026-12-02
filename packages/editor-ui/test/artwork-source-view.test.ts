@@ -138,27 +138,39 @@ test("an equal-text artwork draft keeps its unapplied state after an earlier ack
   }
 });
 
-test("native frame region crops are edited as validated geometry without implying a pixel edit", async () => {
+test("registered crop commands preserve every axis draft edited during delayed acceptance", async () => {
   const s = await setup();
   try {
     const regions = s.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"]');
     ok(regions !== null);
     const crop = [...regions.querySelectorAll("fieldset")].find((field) => field.textContent?.includes("bank crop"));
     ok(crop !== undefined);
-    const x = crop.querySelector<HTMLInputElement>('input[name="x"]');
-    const width = crop.querySelector<HTMLInputElement>('input[name="width"]');
+    const inputs = Object.fromEntries(["x", "y", "width", "height"].map((axis) => {
+      const input = crop.querySelector<HTMLInputElement>(`input[name="${axis}"]`);
+      ok(input !== null);
+      return [axis, input];
+    })) as Record<string, HTMLInputElement>;
     const apply = [...crop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply crop");
-    ok(x !== null);
-    ok(width !== null);
     ok(apply !== undefined);
-    await type(x, "1");
-    await type(width, "3");
-    await act(() => apply.click());
-    await settleUntil(() => s.gate.release !== undefined);
-    await act(() => s.gate.release!());
-    await settleUntil(() => s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect[0] === 1);
-    equal(s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString(), "1,0,3,4");
+    const steps = [
+      { submittedAxis: "width", submitted: "3", pendingAxis: "x", pending: "1", rect: "0,0,3,4" },
+      { submittedAxis: "height", submitted: "3", pendingAxis: "y", pending: "1", rect: "1,0,3,3" },
+      { submittedAxis: "width", submitted: "2", pendingAxis: "height", pending: "2", rect: "1,1,2,3" },
+      { submittedAxis: "height", submitted: "2", pendingAxis: "width", pending: "1", rect: "1,1,2,2" },
+    ] as const;
+    for (const step of steps) {
+      s.gate.delayed = true;
+      s.gate.release = undefined;
+      await type(inputs[step.submittedAxis]!, step.submitted);
+      await act(() => apply.click());
+      await settleUntil(() => s.gate.release !== undefined);
+      await type(inputs[step.pendingAxis]!, step.pending);
+      await act(() => s.gate.release!());
+      await settleUntil(() => s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString() === step.rect);
+      equal(inputs[step.pendingAxis]!.value, step.pending, `a newer ${step.pendingAxis} draft must survive the earlier acknowledgment`);
+    }
     ok(s.root.textContent?.includes("Pixel drawing, recipes and generated outputs are not authored by this view."));
+    equal(s.save.disabled, true, "the remaining unapplied axis draft blocks Save");
   } finally {
     s.handle.dispose();
     s.root.remove();

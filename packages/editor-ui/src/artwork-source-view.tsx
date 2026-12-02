@@ -1,6 +1,7 @@
-import { createEditTracker, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
+import { createEditTracker, defineCommands, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
 import type { Capability, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 
@@ -14,6 +15,62 @@ export interface ArtworkSourceViewProps {
 type Drafts = Readonly<Record<string, string>>;
 const draftKey = (recordId: string, property: string): string => JSON.stringify([recordId, property]);
 const problem = (error: unknown): string => error instanceof Error ? error.message : String(error);
+
+interface RegionCropContext {
+  readonly enabled: boolean;
+  readonly apply: () => void;
+}
+const REGION_CROP_COMMANDS = defineCommands<RegionCropContext>([
+  { id: "artworkSource.applyRegionCrop", label: "Apply artwork region crop", description: "Save the edited bounds of this frame's existing artwork region.", category: "Edit",
+    enabled: (context) => context.enabled || "The artwork source cannot be edited now", run: (context) => context.apply() },
+]);
+
+interface RegionCropEditorProps {
+  readonly frameId: string;
+  readonly regionId: string;
+  readonly rect: readonly [number, number, number, number];
+  readonly canvas: readonly [number, number];
+  readonly disabled: boolean;
+  readonly value: (axis: string, actual: number) => string;
+  readonly revision: (axis: string) => number;
+  readonly setValue: (axis: string, value: string) => void;
+  readonly run: (command: ArtworkSourceCommand) => Promise<boolean>;
+  readonly clearUnchanged: (axis: string, revision: number) => void;
+  readonly report: (message: string) => void;
+}
+function RegionCropEditor({ frameId, regionId, rect, canvas, disabled, value, revision, setValue, run, clearUnchanged, report }: RegionCropEditorProps) {
+  const axes = ["X", "Y", "Width", "Height"] as const;
+  const apply = (): void => {
+    const next = axes.map((axis, index) => {
+      const raw = value(axis, rect[index]!);
+      return raw.trim() === "" || !Number.isInteger(Number(raw)) ? null : Number(raw);
+    });
+    if (next.some((coordinate) => coordinate === null) || next[2]! < 1 || next[3]! < 1
+      || next[0]! + next[2]! > canvas[0] || next[1]! + next[3]! > canvas[1]) {
+      report(`The ${regionId} crop must have a positive size wholly within the canvas.`);
+      return;
+    }
+    const revisions = axes.map(revision);
+    const command: ArtworkSourceCommand = {
+      type: "set-artwork-source-region-rect", frameId, regionId,
+      previousRect: rect,
+      rect: next as unknown as readonly [number, number, number, number],
+    };
+    void run(command).then((accepted) => {
+      if (accepted) axes.forEach((axis, index) => clearUnchanged(axis, revisions[index]!));
+    });
+  };
+  const commands = useEditorCommands(REGION_CROP_COMMANDS, { enabled: !disabled, apply });
+  return <CommandScope as="fieldset" commands={commands}>
+    <legend>{regionId} crop</legend>
+    {axes.map((axis, index) => <label key={axis}>
+      {axis}{" "}<input type="number" name={axis.toLowerCase()} min={axis === "Width" || axis === "Height" ? 1 : 0}
+        max={canvas[axis === "X" || axis === "Width" ? 0 : 1]}
+        value={value(axis, rect[index]!)} disabled={disabled} onInput={(event) => setValue(axis, event.currentTarget.value)} />
+    </label>)}
+    <CommandButton command="artworkSource.applyRegionCrop">Apply crop</CommandButton>
+  </CommandScope>;
+}
 
 /** Edits approved scalar artwork-source fields through the shared document lifecycle; pixels and recipes are not authored here. */
 export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }: ArtworkSourceViewProps) {
@@ -66,46 +123,24 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   const disabled = snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving;
   const artwork = snapshot.artwork;
   const value = (recordId: string, property: string, actual: string | number): string => drafts[draftKey(recordId, property)] ?? String(actual);
-  const regionRect = (frameId: string, regionId: string, rect: readonly number[]) => <fieldset key={`${frameId}:${regionId}`}>
-    <legend>{regionId} crop</legend>
-    {(["X", "Y", "Width", "Height"] as const).map((label, index) => {
-      const key = draftKey(`${frameId}:${regionId}`, label);
-      return <label key={label}>
-        {label}{" "}<input type="number" name={label.toLowerCase()} min={label === "Width" || label === "Height" ? 1 : 0}
-          max={artwork.canvas[label === "X" || label === "Width" ? 0 : 1]}
-          value={value(`${frameId}:${regionId}`, label, rect[index]!)} disabled={disabled}
-          onInput={(event) => {
-            revisions.current[key] = (revisions.current[key] ?? 0) + 1;
-            setDrafts((previous) => ({ ...previous, [key]: event.currentTarget.value }));
-          }} />
-      </label>;
-    })}
-    <button type="button" disabled={disabled} onClick={() => {
-      const next = (["X", "Y", "Width", "Height"] as const).map((axis, index) => {
-        const raw = value(`${frameId}:${regionId}`, axis, rect[index]!);
-        return raw.trim() === "" || !Number.isInteger(Number(raw)) ? null : Number(raw);
-      });
-      if (next.some((coordinate) => coordinate === null) || next[2]! < 1 || next[3]! < 1
-        || next[0]! + next[2]! > artwork.canvas[0] || next[1]! + next[3]! > artwork.canvas[1]) {
-        setMessage(`The ${regionId} crop must have a positive size wholly within the canvas.`);
-        return;
-      }
-      const key = draftKey(`${frameId}:${regionId}`, "Width");
-      const revision = revisions.current[key] ?? 0;
-      const command: ArtworkSourceCommand = {
-        type: "set-artwork-source-region-rect", frameId, regionId,
-        previousRect: rect as unknown as readonly [number, number, number, number],
-        rect: next as unknown as readonly [number, number, number, number],
-      };
-      void run(command).then((accepted) => {
-        if (accepted && (revisions.current[key] ?? 0) === revision) setDrafts((previous) => {
-          const updated = { ...previous };
-          for (const axis of ["X", "Y", "Width", "Height"]) delete updated[draftKey(`${frameId}:${regionId}`, axis)];
-          return updated;
-        });
-      });
-    }}>Apply crop</button>
-  </fieldset>;
+  const regionRect = (frameId: string, regionId: string, rect: readonly [number, number, number, number]) =>
+    <RegionCropEditor key={`${frameId}:${regionId}`} frameId={frameId} regionId={regionId} rect={rect}
+      canvas={artwork.canvas} disabled={disabled}
+      value={(axis, actual) => value(`${frameId}:${regionId}`, axis, actual)}
+      revision={(axis) => revisions.current[draftKey(`${frameId}:${regionId}`, axis)] ?? 0}
+      setValue={(axis, nextValue) => {
+        const key = draftKey(`${frameId}:${regionId}`, axis);
+        revisions.current[key] = (revisions.current[key] ?? 0) + 1;
+        setDrafts((previous) => ({ ...previous, [key]: nextValue }));
+      }}
+      run={run}
+      clearUnchanged={(axis, submittedRevision) => {
+        const key = draftKey(`${frameId}:${regionId}`, axis);
+        if ((revisions.current[key] ?? 0) === submittedRevision) {
+          setDrafts((previous) => { const updated = { ...previous }; delete updated[key]; return updated; });
+        }
+      }}
+      report={setMessage} />;
   const field = (collection: "layers" | "regions" | "frames", recordId: string, property: string, label: string, actual: string | number) => <label>
     {label}{" "}<input type="text" value={value(recordId, property, actual)} disabled={disabled} onInput={(event) => {
       const key = draftKey(recordId, property);
