@@ -248,9 +248,9 @@ The 1:1 and isometric previews do not alter the tile. A 16-pixel tile displays a
 <a id="permanent-iso-conversion"></a>
 ### Permanently convert a `.tst` tileset to `.iso`
 
-This editor operation exports a complete `.tst` tileset as a separate `.iso` file in the existing version-30, detail-150 format, preserving tile count and order without changing the source file or the runner/preview projection. Its normative geometry, transparent `x=32` backing policy, fresh-open legacy-parity limit, and opaque transparency-key refusal are specified in [the permanent 2D-to-ISO conversion contract](spec/formats/tiles.md#reawakened-permanent-iso-conversion) and implemented by [PR #3876](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3876).
+Choose **Export Tileset as .iso** to save the open `.tst` tileset to a separate `.iso` file. This does not edit the source.
 
-The `.iso` encoding uses RGB `(0,1,2)` as its transparent key. If a converted opaque pixel has that exact color, it cannot be represented without becoming transparent on reopen. Conversion is refused, names the one-based source tile, and does not write an output file.
+The export preserves tile count and order in the existing version-30, detail-150 format and leaves the runner/preview projection unchanged. Its conversion rules, including transparent `x=32` and refusal cases, are defined by [the permanent 2D-to-ISO conversion contract](spec/formats/tiles.md#reawakened-permanent-iso-conversion) and implemented by [PR #3876](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3876).
 
 ### Preview tile effects before applying
 
