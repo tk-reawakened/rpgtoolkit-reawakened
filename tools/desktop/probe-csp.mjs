@@ -26,7 +26,13 @@ export async function verifySf2AfterDecoderRejection(evaluate, runnerFilename, w
       pageDecoderPending, pageDecoderLifecycle, pendingPhase, playback,
     })}`);
   }
-  return playback;
+  return {
+    playback,
+    pageDecoderPendingBeforeMeasurement,
+    pageDecoderLifecycleBeforeMeasurement,
+    pageDecoderPending,
+    pageDecoderLifecycle,
+  };
 }
 
 export async function probeDesktopCsp(page, evaluate, root, sleep) {
@@ -192,29 +198,42 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
       };
       const original = WebAssembly.instantiate;
       const lifecycle = window.__decoderProbeLifecycle = {
-        attempts: 0, pending: 0, released: 0, rejected: 0, events: [],
+        calls: 0, attempts: 0, pending: 0, released: 0, rejected: 0, passedThrough: 0, decoderCallsite: null, events: [],
       };
-      WebAssembly.instantiate = (...args) => new Promise((resolve, reject) => {
-        const attempt = { id: ++lifecycle.attempts, state: 'pending' };
-        lifecycle.events.push(attempt);
-        lifecycle.pending += 1;
-        window.__decoderProbePending = lifecycle.pending > 0;
-        const settle = (state) => {
-          if (attempt.state !== 'pending') throw new Error('decoder probe request settled more than once');
-          attempt.state = state;
-          lifecycle.pending -= 1;
-          lifecycle[state] += 1;
+      WebAssembly.instantiate = (...args) => {
+        const stack = new Error('decoder probe WebAssembly.instantiate').stack?.split('\\n').slice(1, 7).join('\\n') ?? null;
+        const callsite = stack?.split('\\n')[1]?.trim() ?? null;
+        if (callsite === null) throw new Error('decoder probe could not identify the WebAssembly callsite');
+        const id = ++lifecycle.calls;
+        if (lifecycle.decoderCallsite !== null && callsite !== lifecycle.decoderCallsite) {
+          lifecycle.passedThrough += 1;
+          lifecycle.events.push({ id, state: 'passed-through', callsite, stack });
+          return original(...args);
+        }
+        lifecycle.decoderCallsite ??= callsite;
+        return new Promise((resolve, reject) => {
+          const attempt = { id, state: 'pending', callsite, stack };
+          lifecycle.attempts += 1;
+          lifecycle.events.push(attempt);
+          lifecycle.pending += 1;
           window.__decoderProbePending = lifecycle.pending > 0;
-        };
-        window.__resolveWasmProbe = () => {
-          settle('released');
-          original(...args).then(resolve, reject);
-        };
-        window.__rejectWasmProbe = () => {
-          settle('rejected');
-          reject(new Error('decoder-probe-failure'));
-        };
-      });
+          const settle = (state) => {
+            if (attempt.state !== 'pending') throw new Error('decoder probe request settled more than once');
+            attempt.state = state;
+            lifecycle.pending -= 1;
+            lifecycle[state] += 1;
+            window.__decoderProbePending = lifecycle.pending > 0;
+          };
+          window.__resolveWasmProbe = () => {
+            settle('released');
+            original(...args).then(resolve, reject);
+          };
+          window.__rejectWasmProbe = () => {
+            settle('rejected');
+            reject(new Error('decoder-probe-failure'));
+          };
+        });
+      };
     }` });
     await page.send("Page.reload");
     await waitFor("typeof window.__resolveWasmProbe === 'function'");
@@ -226,13 +245,17 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
     }
     const sf2WhilePending = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`);
     const decoderStillPending = await evaluate("window.__decoderProbePending");
+    const decoderLifecycleStillPending = await evaluate("window.__decoderProbeLifecycle");
     const sf2WhilePendingVerdict = evaluateSf2Playback({
       pageDecoderPending: decoderStillPending,
       expectedPageDecoderPending: true,
       playback: sf2WhilePending,
     });
-    if (!sf2WhilePendingVerdict.ok) {
-      throw new Error(`SF2 production PCM did not play after the rendering worklet decoder rejected while the page decoder remained pending: ${JSON.stringify({ verdict: sf2WhilePendingVerdict, decoderStillPending, sf2WhilePending })}`);
+    if (!sf2WhilePendingVerdict.ok || decoderLifecycleStillPending?.pending < 1
+      || decoderLifecycleStillPending?.rejected !== 0) {
+      throw new Error(`SF2 production PCM did not play after the rendering worklet decoder rejected while the page decoder remained pending: ${JSON.stringify({
+        verdict: sf2WhilePendingVerdict, decoderStillPending, decoderLifecycleStillPending, sf2WhilePending,
+      })}`);
     }
     await evaluate("window.__resolveWasmProbe(); true");
     await waitFor("window.__desktopPassedDecoderGate === true");
@@ -252,11 +275,18 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
     if (rejected.error !== undefined || rejected.audioError !== null || rejected.tick <= beforeReject) {
       throw new Error(`ordinary desktop game did not remain playable after decoder rejection: ${JSON.stringify(rejected)}`);
     }
-    const sf2AfterRejection = await verifySf2AfterDecoderRejection(evaluate, runnerFilename, workletFilename, sf2WhilePending);
+    const sf2AfterRejection = await verifySf2AfterDecoderRejection(evaluate, runnerFilename, workletFilename, {
+      pageDecoderPending: decoderStillPending,
+      pageDecoderLifecycle: decoderLifecycleStillPending,
+      playback: sf2WhilePending,
+    });
     return {
       inline, energy: sound.energy, evalBlocked: sound.evalBlocked, readinessWaited: true,
       pageDecoderRejectionNonfatal: true, workletRace: race, workletFailureVisible: true,
-      audioErrorPresentation, sf2WhilePending, sf2AfterRejection,
+      audioErrorPresentation,
+      pageDecoderPendingWhilePending: decoderStillPending,
+      pageDecoderLifecycleWhilePending: decoderLifecycleStillPending,
+      sf2WhilePending, sf2AfterRejection,
     };
   } finally {
     rmSync(output, { force: true });

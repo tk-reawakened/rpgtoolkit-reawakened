@@ -47,7 +47,12 @@ test("decoder-rejection probe measures SF2 and verifies the raw rejected-page li
     return responses[calls.length - 1];
   };
 
-  assert.equal(await verifySf2AfterDecoderRejection(evaluate, "runner.js", "worklet.js", passingPlayback()), playback);
+  const result = await verifySf2AfterDecoderRejection(evaluate, "runner.js", "worklet.js", passingPlayback());
+  assert.equal(result.playback, playback);
+  assert.equal(result.pageDecoderPendingBeforeMeasurement, false);
+  assert.equal(result.pageDecoderPending, false);
+  assert.deepEqual(result.pageDecoderLifecycleBeforeMeasurement, lifecycle);
+  assert.deepEqual(result.pageDecoderLifecycle, lifecycle);
   assert.equal(calls[0], "window.__decoderProbePending");
   assert.equal(calls[1], "window.__decoderProbeLifecycle");
   assert.match(calls[2], /probeSf2WhileDecoderPending/);
