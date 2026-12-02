@@ -27,30 +27,84 @@ function passingPlayback() {
   };
 }
 
-test("decoder-rejection probe measures SF2 then verifies raw rejected-page state", async () => {
+function rejectedPageDecoder() {
+  return {
+    attempts: 1,
+    pending: 0,
+    released: 0,
+    rejected: 1,
+    events: [{ id: 1, state: "rejected" }],
+  };
+}
+
+test("decoder-rejection probe measures SF2 and verifies the raw rejected-page lifecycle", async () => {
   const calls = [];
   const playback = passingPlayback();
+  const lifecycle = rejectedPageDecoder();
+  const responses = [false, lifecycle, playback, false, lifecycle];
   const evaluate = async (expression) => {
     calls.push(expression);
-    return calls.length === 1 ? playback : false;
+    return responses[calls.length - 1];
   };
 
-  assert.equal(await verifySf2AfterDecoderRejection(evaluate, "runner.js", "worklet.js"), playback);
-  assert.match(calls[0], /probeSf2WhileDecoderPending\('\/apps\/desktop\/worklet\.js'\)/);
-  assert.equal(calls[1], "window.__decoderProbePending");
+  assert.equal(await verifySf2AfterDecoderRejection(evaluate, "runner.js", "worklet.js", passingPlayback()), playback);
+  assert.equal(calls[0], "window.__decoderProbePending");
+  assert.equal(calls[1], "window.__decoderProbeLifecycle");
+  assert.match(calls[2], /probeSf2WhileDecoderPending/);
+  assert.ok(calls[2].includes("'/apps/desktop/worklet.js'"));
+  assert.equal(calls[3], "window.__decoderProbePending");
+  assert.equal(calls[4], "window.__decoderProbeLifecycle");
 });
 
 test("decoder-rejection probe rejects an absent raw page state instead of coercing it", async () => {
   const calls = [];
+  const responses = [false, rejectedPageDecoder(), passingPlayback(), undefined, rejectedPageDecoder()];
   const evaluate = async (expression) => {
     calls.push(expression);
-    return calls.length === 1 ? passingPlayback() : undefined;
+    return responses[calls.length - 1];
   };
 
   await assert.rejects(
-    verifySf2AfterDecoderRejection(evaluate, "runner.js", "worklet.js"),
+    verifySf2AfterDecoderRejection(evaluate, "runner.js", "worklet.js", passingPlayback()),
     /page-decoder-state-mismatch/,
   );
-  assert.equal(calls.length, 2);
-  assert.equal(calls[1], "window.__decoderProbePending");
+  assert.equal(calls.length, 5);
+  assert.equal(calls[0], "window.__decoderProbePending");
+  assert.equal(calls[1], "window.__decoderProbeLifecycle");
+  assert.match(calls[2], /probeSf2WhileDecoderPending/);
+  assert.equal(calls[3], "window.__decoderProbePending");
+  assert.equal(calls[4], "window.__decoderProbeLifecycle");
 });
+
+test("decoder-rejection probe rejects a still-pending decoder request after SF2 measurement", async () => {
+  const calls = [];
+  const lifecycle = rejectedPageDecoder();
+  const responses = [false, lifecycle, passingPlayback(), true, { ...lifecycle, pending: 1 }];
+  const evaluate = async (expression) => {
+    calls.push(expression);
+    return responses[calls.length - 1];
+  };
+
+  await assert.rejects(
+    verifySf2AfterDecoderRejection(evaluate, "runner.js", "worklet.js", passingPlayback()),
+    /page-decoder-state-mismatch/,
+  );
+  assert.equal(calls.length, 5);
+});
+
+test("decoder-rejection probe requires captured evidence of a rejected page request", async () => {
+  const calls = [];
+  const lifecycle = { ...rejectedPageDecoder(), rejected: 0, events: [{ id: 1, state: "pending" }] };
+  const responses = [false, lifecycle, passingPlayback(), false, lifecycle];
+  const evaluate = async (expression) => {
+    calls.push(expression);
+    return responses[calls.length - 1];
+  };
+
+  await assert.rejects(
+    verifySf2AfterDecoderRejection(evaluate, "runner.js", "worklet.js", passingPlayback()),
+    /SF2 production PCM failed after the page decoder was rejected/,
+  );
+  assert.equal(calls.length, 5);
+});
+

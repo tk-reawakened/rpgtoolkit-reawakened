@@ -5,16 +5,26 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { evaluateSf2Playback } from "./worklet-decoder-verdict.mjs";
 
-export async function verifySf2AfterDecoderRejection(evaluate, runnerFilename, workletFilename) {
+export async function verifySf2AfterDecoderRejection(evaluate, runnerFilename, workletFilename, pendingPhase) {
+  const pageDecoderPendingBeforeMeasurement = await evaluate("window.__decoderProbePending");
+  const pageDecoderLifecycleBeforeMeasurement = await evaluate("window.__decoderProbeLifecycle");
   const playback = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`);
   const pageDecoderPending = await evaluate("window.__decoderProbePending");
+  const pageDecoderLifecycle = await evaluate("window.__decoderProbeLifecycle");
   const verdict = evaluateSf2Playback({
     pageDecoderPending,
     expectedPageDecoderPending: false,
     playback,
   });
-  if (!verdict.ok) {
-    throw new Error(`SF2 production PCM failed after the page decoder was rejected: ${JSON.stringify({ verdict, playback })}`);
+  if (!verdict.ok || pageDecoderPendingBeforeMeasurement !== false
+    || pageDecoderLifecycleBeforeMeasurement?.rejected < 1
+    || pageDecoderLifecycleBeforeMeasurement?.pending !== 0
+    || pageDecoderLifecycleBeforeMeasurement?.events?.some(({ state }) => state === "rejected") !== true
+    || pageDecoderPending !== false || pageDecoderLifecycle?.pending !== 0) {
+    throw new Error(`SF2 production PCM failed after the page decoder was rejected: ${JSON.stringify({
+      verdict, pageDecoderPendingBeforeMeasurement, pageDecoderLifecycleBeforeMeasurement,
+      pageDecoderPending, pageDecoderLifecycle, pendingPhase, playback,
+    })}`);
   }
   return playback;
 }
@@ -181,10 +191,29 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
         return query.call(this, selector);
       };
       const original = WebAssembly.instantiate;
+      const lifecycle = window.__decoderProbeLifecycle = {
+        attempts: 0, pending: 0, released: 0, rejected: 0, events: [],
+      };
       WebAssembly.instantiate = (...args) => new Promise((resolve, reject) => {
-        window.__decoderProbePending = true;
-        window.__resolveWasmProbe = () => { window.__decoderProbePending = false; original(...args).then(resolve, reject); };
-        window.__rejectWasmProbe = () => { window.__decoderProbePending = false; reject(new Error('decoder-probe-failure')); };
+        const attempt = { id: ++lifecycle.attempts, state: 'pending' };
+        lifecycle.events.push(attempt);
+        lifecycle.pending += 1;
+        window.__decoderProbePending = lifecycle.pending > 0;
+        const settle = (state) => {
+          if (attempt.state !== 'pending') throw new Error('decoder probe request settled more than once');
+          attempt.state = state;
+          lifecycle.pending -= 1;
+          lifecycle[state] += 1;
+          window.__decoderProbePending = lifecycle.pending > 0;
+        };
+        window.__resolveWasmProbe = () => {
+          settle('released');
+          original(...args).then(resolve, reject);
+        };
+        window.__rejectWasmProbe = () => {
+          settle('rejected');
+          reject(new Error('decoder-probe-failure'));
+        };
       });
     }` });
     await page.send("Page.reload");
@@ -223,7 +252,7 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
     if (rejected.error !== undefined || rejected.audioError !== null || rejected.tick <= beforeReject) {
       throw new Error(`ordinary desktop game did not remain playable after decoder rejection: ${JSON.stringify(rejected)}`);
     }
-    const sf2AfterRejection = await verifySf2AfterDecoderRejection(evaluate, runnerFilename, workletFilename);
+    const sf2AfterRejection = await verifySf2AfterDecoderRejection(evaluate, runnerFilename, workletFilename, sf2WhilePending);
     return {
       inline, energy: sound.energy, evalBlocked: sound.evalBlocked, readinessWaited: true,
       pageDecoderRejectionNonfatal: true, workletRace: race, workletFailureVisible: true,
