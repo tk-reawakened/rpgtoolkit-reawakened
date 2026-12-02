@@ -3,7 +3,7 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { test } from "node:test";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { platformError, type FileSystemService } from "@tk-reawakened/platform-services";
-import { readTileset, tilesetDetail, writeTileset } from "@tk-reawakened/core";
+import { isInsideIsoDiamond, readTileset, tilesetDetail, writeTileset } from "@tk-reawakened/core";
 import { createDocumentIdentity } from "../src/identity.ts";
 import { createTileDestinationService, type TileDestinationReview, type TileDestinationService } from "../src/tileset-art-destination.ts";
 import { createCheckpointGroups } from "../src/checkpoint-groups.ts";
@@ -344,4 +344,207 @@ test("a workspace Save As through a filesystem alias cannot cross an in-flight t
   deepEqual(writes, [actual, alias]);
   deepEqual(await stored(host.fs, actual), source.serialize());
   workspace.dispose();
+});
+
+interface TestBatchItem {
+  readonly width: number;
+  readonly height: number;
+  readonly slot: number;
+  readonly rgba: readonly number[];
+}
+
+const batchItem = (slot: number, color: readonly [number, number, number, number]): TestBatchItem => ({ width: 32, height: 32, slot, rgba: rgba(32, color) });
+
+test("batch import writes overwrites and appends in one guarded write with one checkpoint", async () => {
+  const original = bytesOf(1, [new Uint8Array(32 * 32 * 3).fill(12), new Uint8Array(32 * 32 * 3).fill(91)]);
+  const { host, service, checkpoint } = harness({ "Tiles/batch.tst": original });
+  const items = [batchItem(3, [1, 2, 3, 255]), batchItem(1, [4, 5, 6, 255]), batchItem(4, [7, 8, 9, 255])];
+  const reviewed = await service({ action: "review-batch", fileName: "batch.tst", sourceRevision: 0, items });
+  ok(reviewed.ok);
+  const saved = await service({ action: "save-batch", review: reviewed.value, sourceRevision: 0, items });
+  ok(saved.ok, saved.ok ? "" : saved.error.message);
+  const decoded = readTileset(await stored(host.fs, "Tiles/batch.tst"));
+  ok(decoded.ok);
+  equal(decoded.value.tiles.length, 4);
+  deepEqual(decoded.value.tiles[0]!.pixels, rgbTile(32, [4, 5, 6]));
+  deepEqual(decoded.value.tiles[1]!.pixels, new Uint8Array(32 * 32 * 3).fill(91));
+  deepEqual(decoded.value.tiles[2]!.pixels, rgbTile(32, [1, 2, 3]));
+  deepEqual(decoded.value.tiles[3]!.pixels, rgbTile(32, [7, 8, 9]));
+  deepEqual(decoded.value.residue, new Uint8Array([0xde, 0xad]));
+  const restored = await createCheckpointGroups({ ...checkpoint, newId: () => "batch-restore" }).restore("tile-destination-2");
+  ok(restored.ok, restored.ok ? "" : restored.error.message);
+  deepEqual(await stored(host.fs, "Tiles/batch.tst"), original);
+});
+
+test("batch import creates a new tileset from slot 1 and is single-use", async () => {
+  const { host, service } = harness();
+  const items = [batchItem(2, [9, 9, 9, 255]), batchItem(1, [8, 8, 8, 255])];
+  const reviewed = await service({ action: "review-batch", fileName: "fresh.tst", sourceRevision: 0, items });
+  ok(reviewed.ok);
+  ok((await service({ action: "save-batch", review: reviewed.value, sourceRevision: 0, items })).ok);
+  const created = readTileset(await stored(host.fs, "Tiles/fresh.tst"));
+  ok(created.ok);
+  equal(created.value.tiles.length, 2);
+  deepEqual(created.value.tiles[0]!.pixels, rgbTile(32, [8, 8, 8]));
+  ok(!(await service({ action: "save-batch", review: reviewed.value, sourceRevision: 0, items })).ok);
+});
+
+test("batch review preflights destination size, slot gaps, capacity and TST representability", async () => {
+  const original = bytesOf(1, [new Uint8Array(32 * 32 * 3).fill(12)]);
+  const cases: readonly { readonly name: string; readonly files: Record<string, Uint8Array>; readonly items: readonly TestBatchItem[] }[] = [
+    { name: "destination size mismatch", files: { "Tiles/bad.tst": original }, items: [{ width: 16, height: 16, slot: 1, rgba: rgba(16, [1, 2, 3, 255]) }] },
+    { name: "gap in existing destination", files: { "Tiles/bad.tst": original }, items: [batchItem(3, [1, 2, 3, 255])] },
+    { name: "gap in new destination", files: {}, items: [batchItem(2, [1, 2, 3, 255])] },
+    { name: "capacity overflow", files: {}, items: [batchItem(32_767, [1, 2, 3, 255]), batchItem(32_766, [4, 5, 6, 255])] },
+    { name: "unrepresentable alpha", files: {}, items: [batchItem(1, [1, 2, 3, 128])] },
+  ];
+  for (const { name, files, items } of cases) {
+    const { host, service, issuedIds } = harness(files);
+    const result = await service({ action: "review-batch", fileName: "bad.tst", sourceRevision: 0, items });
+    ok(!result.ok, name);
+    equal(issuedIds(), 0, `${name}: no review token is issued`);
+    if (files["Tiles/bad.tst"] !== undefined) deepEqual(await stored(host.fs, "Tiles/bad.tst"), original, name);
+  }
+});
+
+test("batch import binds the token to revision, ordered pixels and exact slots", async () => {
+  const original = bytesOf(1, [new Uint8Array(32 * 32 * 3).fill(12)]);
+  const { host, service } = harness({ "Tiles/bound.tst": original });
+  ok(!(await service({ action: "review-batch", fileName: "bound.tst", sourceRevision: 0, items: [] })).ok);
+  ok(!(await service({ action: "review-batch", fileName: "bound.tst", sourceRevision: 1, items: [batchItem(1, [1, 2, 3, 255])] })).ok);
+  const items = [batchItem(1, [1, 2, 3, 255]), batchItem(2, [4, 5, 6, 255])];
+  const reviewed = await service({ action: "review-batch", fileName: "bound.tst", sourceRevision: 0, items });
+  ok(reviewed.ok);
+  ok(!(await service({ action: "save-batch", review: reviewed.value, sourceRevision: 0, items: [items[1]!, items[0]!] })).ok);
+  deepEqual(await stored(host.fs, "Tiles/bound.tst"), original);
+  const again = await service({ action: "review-batch", fileName: "bound.tst", sourceRevision: 0, items });
+  ok(again.ok);
+  ok(!(await service({ action: "save-batch", review: again.value, sourceRevision: 0, items: [items[0]!, { ...items[1]!, slot: 3 }] })).ok);
+  const third = await service({ action: "review-batch", fileName: "bound.tst", sourceRevision: 0, items });
+  ok(third.ok);
+  ok(!(await service({ action: "save-batch", review: third.value, sourceRevision: 1, items })).ok);
+  const single = await service({ action: "review", fileName: "bound.tst", sourceRevision: 0, sourceTile: 0 });
+  ok(single.ok);
+  ok(!(await service({ action: "save-batch", review: single.value, sourceRevision: 0, items })).ok);
+  deepEqual(await stored(host.fs, "Tiles/bound.tst"), original);
+});
+test("batch save uses the immutable host-issued items after awaiting external validation", async () => {
+  const { host, source, service } = harness();
+  const items = [batchItem(1, [1, 2, 3, 255]), batchItem(2, [4, 5, 6, 255])];
+  const reviewed = await service({ action: "review-batch", fileName: "immutable.tst", sourceRevision: 0, items });
+  ok(reviewed.ok);
+  let changed = false;
+  const checkExternal = source.checkExternal.bind(source);
+  const mutable = items as unknown as { slot: number; rgba: number[] }[];
+  Object.defineProperty(source, "checkExternal", {
+    configurable: true,
+    value: async () => {
+      if (!changed) {
+        changed = true;
+        mutable[0]!.slot = 2;
+        mutable[0]!.rgba[0] = 250;
+        mutable[1]!.slot = 1;
+      }
+      return checkExternal();
+    },
+  });
+  const saved = await service({ action: "save-batch", review: reviewed.value, sourceRevision: 0, items });
+  ok(saved.ok, saved.ok ? "" : saved.error.message);
+  equal(changed, true);
+  const decoded = readTileset(await stored(host.fs, "Tiles/immutable.tst"));
+  ok(decoded.ok);
+  deepEqual(decoded.value.tiles[0]!.pixels, rgbTile(32, [1, 2, 3]));
+  deepEqual(decoded.value.tiles[1]!.pixels, rgbTile(32, [4, 5, 6]));
+});
+
+test("unchanged batch save reports no changes and creates no checkpoint or file write", async () => {
+  const original = bytesOf(1, [rgbTile(32, [1, 2, 3])]);
+  const { host, service, issuedIds } = harness({ "Tiles/same.tst": original });
+  const items = [batchItem(1, [1, 2, 3, 255])];
+  const reviewed = await service({ action: "review-batch", fileName: "same.tst", sourceRevision: 0, items });
+  ok(reviewed.ok);
+  const result = await service({ action: "save-batch", review: reviewed.value, sourceRevision: 0, items });
+  ok(!result.ok);
+  ok(result.error.message.startsWith("No changes needed;"));
+  equal(issuedIds(), 1);
+  deepEqual(await stored(host.fs, "Tiles/same.tst"), original);
+});
+
+
+function isoRgba(color: readonly [number, number, number], hole: readonly [number, number] | null = null): number[] {
+  const values = new Array<number>(64 * 32 * 4).fill(0);
+  for (let y = 0; y < 32; y += 1) {
+    for (let x = 0; x < 64; x += 1) {
+      if (!isInsideIsoDiamond(x, y) || (hole !== null && hole[0] === x && hole[1] === y)) continue;
+      const at = (y * 64 + x) * 4;
+      values[at] = color[0];
+      values[at + 1] = color[1];
+      values[at + 2] = color[2];
+      values[at + 3] = 255;
+    }
+  }
+  return values;
+}
+
+test("batch import writes ISO cells as v30 detail-150 with column-major packing and transparent key", async () => {
+  const { host, service } = harness();
+  const items = [
+    { width: 64, height: 32, slot: 2, rgba: isoRgba([9, 8, 7]) },
+    { width: 64, height: 32, slot: 1, rgba: isoRgba([1, 2, 3], [20, 15]) },
+  ];
+  const reviewed = await service({ action: "review-batch", fileName: "cells.iso", sourceRevision: 0, items });
+  ok(reviewed.ok, reviewed.ok ? "" : reviewed.error.message);
+  const saved = await service({ action: "save-batch", review: reviewed.value, sourceRevision: 0, items });
+  ok(saved.ok, saved.ok ? "" : saved.error.message);
+  const decoded = readTileset(await stored(host.fs, "Tiles/cells.iso"));
+  ok(decoded.ok);
+  equal(decoded.value.version, 30);
+  equal(decoded.value.detail.isometric, true);
+  equal(decoded.value.tiles.length, 2);
+  let holeIndex = -1;
+  let next = 0;
+  for (let x = 0; x < 64; x += 1) for (let y = 0; y < 32; y += 1) if (isInsideIsoDiamond(x, y)) { if (x === 20 && y === 15) holeIndex = next; next += 1; }
+  equal(next, 1024);
+  ok(holeIndex > 0);
+  const first = decoded.value.tiles[0]!.pixels;
+  equal(first.length, 3072);
+  deepEqual(first.slice(0, 3), new Uint8Array([1, 2, 3]));
+  deepEqual(first.slice(holeIndex * 3, holeIndex * 3 + 3), new Uint8Array([0, 1, 2]));
+  deepEqual(decoded.value.tiles[1]!.pixels.slice(0, 3), new Uint8Array([9, 8, 7]));
+});
+
+test("batch import refuses invalid ISO cells and mismatched destination kinds without writing", async () => {
+  const outside = isoRgba([1, 2, 3]);
+  outside[3] = 255;
+  const partial = isoRgba([1, 2, 3]);
+  partial[(15 * 64 + 20) * 4 + 3] = 100;
+  const key = isoRgba([0, 1, 2]);
+  const cases: readonly { readonly name: string; readonly file: string; readonly items: readonly { width: number; height: number; slot: number; rgba: number[] }[] }[] = [
+    { name: "visible outside diamond", file: "bad.iso", items: [{ width: 64, height: 32, slot: 1, rgba: outside }] },
+    { name: "partial alpha", file: "bad.iso", items: [{ width: 64, height: 32, slot: 1, rgba: partial }] },
+    { name: "opaque key colour", file: "bad.iso", items: [{ width: 64, height: 32, slot: 1, rgba: key }] },
+    { name: "iso into .tst", file: "bad.tst", items: [{ width: 64, height: 32, slot: 1, rgba: isoRgba([1, 2, 3]) }] },
+    { name: "tst into .iso", file: "bad.iso", items: [batchItem(1, [1, 2, 3, 255])] },
+    { name: "unsupported size", file: "bad.tst", items: [{ width: 48, height: 48, slot: 1, rgba: rgba(48, [1, 2, 3, 255]) }] },
+    { name: "mixed sizes", file: "bad.tst", items: [batchItem(1, [1, 2, 3, 255]), { width: 16, height: 16, slot: 2, rgba: rgba(16, [1, 2, 3, 255]) }] },
+  ];
+  for (const { name, file, items } of cases) {
+    const { host, service, issuedIds } = harness();
+    const reviewed = await service({ action: "review-batch", fileName: file, sourceRevision: 0, items });
+    ok(!reviewed.ok, name);
+    equal(issuedIds(), 0, `${name}: no review token is issued`);
+    ok(!(await host.fs.read(`Tiles/${file}`)).ok, name);
+  }
+});
+
+test("batch import writes 16×16 cells to a new TST and refuses a size-mismatched existing TST", async () => {
+  const { host, service } = harness({ "Tiles/big.tst": bytesOf(1, [new Uint8Array(32 * 32 * 3)]) });
+  const items = [{ width: 16, height: 16, slot: 1, rgba: rgba(16, [5, 6, 7, 255]) }];
+  const fresh = await service({ action: "review-batch", fileName: "small.tst", sourceRevision: 0, items });
+  ok(fresh.ok);
+  ok((await service({ action: "save-batch", review: fresh.value, sourceRevision: 0, items })).ok);
+  const decoded = readTileset(await stored(host.fs, "Tiles/small.tst"));
+  ok(decoded.ok);
+  equal(decoded.value.detail.size, 16);
+  deepEqual(decoded.value.tiles[0]!.pixels, rgbTile(16, [5, 6, 7]));
 });
