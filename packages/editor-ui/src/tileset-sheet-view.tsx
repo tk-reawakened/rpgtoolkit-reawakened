@@ -11,7 +11,7 @@ interface SheetGesture {
   readonly rgba: PixelRgba;
   readonly start: readonly [number, number];
   last: readonly [number, number];
-  readonly changes: Map<string, TilesetSheetPixelChange>;
+  readonly changes: Map<number, TilesetSheetPixelChange>;
 }
 
 interface SelectionGesture {
@@ -52,7 +52,7 @@ const SHEET_COMMANDS = defineCommands<SheetCommandContext>([
     enabled: selectedEdit, run: (context) => context.transform("mirror-horizontal") },
   { id: "tilesetSheet.flipCells", label: "Flip selected cells", description: "Flip selected sheet cells and their local pixels as one undoable artwork edit.", category: "Edit",
     enabled: selectedEdit, run: (context) => context.transform("flip-vertical") },
-  { id: "tilesetSheet.grow", label: "Grow sheet", description: "Append transparent legacy tile slots, then publish the selected bitmap's larger cell layout.", category: "Edit",
+  { id: "tilesetSheet.grow", label: "Grow sheet", description: "Add paintable cells without changing existing tile numbers. Saves the tileset before the larger layout; restore both in project History.", category: "Edit",
     enabled: (context) => context.canGrow || "Choose a saved tile bitmap in a writable tileset", run: (context) => context.grow() },
   { id: "tilesetSheet.saveBrush", label: "Save selection as brush", description: "Persist the selected sheet cells as a new legacy bitmap brush.", category: "File",
     enabled: (context) => context.canSaveBrush || "Select sheet cells, name the brush, and choose a writable bitmap", run: (context) => context.saveBrush() },
@@ -75,7 +75,7 @@ export interface TilesetSheetViewProps {
   readonly tool: TilesetArtTool;
   readonly rgba: PixelRgba;
   readonly enabled: boolean;
-  readonly onPaint: (changes: readonly TilesetSheetPixelChange[]) => void;
+  readonly onPaint: (changes: readonly TilesetSheetPixelChange[], revision: number) => void;
   readonly onSample: (rgba: PixelRgba) => void;
   readonly onOpenTile: (tile: number) => void;
 }
@@ -245,7 +245,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
       if (tile === null) continue;
       const localX = x % snapshot.tileSize;
       const localY = y % snapshot.tileSize;
-      active.changes.set(`${tile}:${localX}:${localY}`, { tile, x: localX, y: localY, rgba: active.rgba });
+      active.changes.set((tile * snapshot.tileSize + localY) * snapshot.tileSize + localX, { tile, x: localX, y: localY, rgba: active.rgba });
     }
     active.last = target;
     setCursor({ x: target[0], y: target[1] });
@@ -262,7 +262,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     if (point !== null) stage(point);
     gesture.current = null;
     setVersion((current) => current + 1);
-    if (enabled && active.revision === snapshot.revision && active.changes.size > 0) onPaint([...active.changes.values()]);
+    if (enabled && active.revision === snapshot.revision && active.changes.size > 0) onPaint([...active.changes.values()], active.revision);
   };
 
   useLayoutEffect(() => {
@@ -350,7 +350,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
       setMessage(result.message);
       return;
     }
-    if (result.changes.length > 0) onPaint(result.changes);
+    if (result.changes.length > 0) onPaint(result.changes, snapshot.revision);
   };
 
   const transformSelection = (transform: Extract<TilesetArtTransform, "mirror-horizontal" | "flip-vertical">): void => {
@@ -360,7 +360,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
       setMessage(result.message);
       return;
     }
-    if (result.changes.length > 0) onPaint(result.changes);
+    if (result.changes.length > 0) onPaint(result.changes, snapshot.revision);
   };
 
   const grow = (): void => {
@@ -444,22 +444,32 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
       return;
     }
     if (tool === "fill") {
-      onPaint(tilesetArtFill(current, localX, localY, rgba).map((change) => ({ ...change, tile: slot })));
+      onPaint(tilesetArtFill(current, localX, localY, rgba).map((change) => ({ ...change, tile: slot })), snapshot.revision);
       return;
     }
     if (tool === "replace") {
       const sampled = tilesetArtSample(current, localX, localY);
       if (sampled === null) return;
+      const within = (candidate: TilesetSheetLayout["cells"][number]): boolean => selection !== null
+        && candidate.x >= selection.x0 && candidate.x <= selection.x1 && candidate.y >= selection.y0 && candidate.y <= selection.y1;
       const targets = selection === null ? [slot] : [...new Set(layout.cells
-        .filter((candidate) => candidate.x >= selection.x0 && candidate.x <= selection.x1 && candidate.y >= selection.y0 && candidate.y <= selection.y1)
-        .flatMap((candidate) => candidate.tile === null ? [] : [candidate.tile]))];
-      onPaint(targets.flatMap((tile) => {
+        .filter(within).flatMap((candidate) => candidate.tile === null ? [] : [candidate.tile]))];
+      const changes: TilesetSheetPixelChange[] = [];
+      for (const tile of targets) {
         const target = snapshot.tiles[tile];
-        return target === undefined ? [] : tilesetArtReplace(target, localX, localY, rgba, sampled).map((change) => ({ ...change, tile }));
-      }));
+        if (target === undefined) continue;
+        const replaced = tilesetArtReplace(target, localX, localY, rgba, sampled);
+        if (replaced.length === 0) continue;
+        if (selection !== null && cellsBySlot.get(tile)?.some((candidate) => !within(candidate)) === true) {
+          setMessage("A tile to recolor also appears outside the selection.");
+          return;
+        }
+        for (const change of replaced) changes.push({ ...change, tile });
+      }
+      onPaint(changes, snapshot.revision);
       return;
     }
-    onPaint([{ tile: slot, x: localX, y: localY, rgba }]);
+    onPaint([{ tile: slot, x: localX, y: localY, rgba }], snapshot.revision);
   };
   const commands = useEditorCommands(SHEET_COMMANDS, {
     selectedTile,
@@ -508,7 +518,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     </div>
     <div class="tkr-tileset-sheet-layout">
       <div class="tkr-tileset-sheet-scroll">
-      {layout === null ? null : <div class="tkr-tileset-sheet-stage" style={zoom === 0 ? undefined : { inlineSize: `${100 * 2 ** zoom}%` }}>
+      {layout === null ? null : <div class="tkr-tileset-sheet-stage" data-sheet-zoom={zoom}>
         <canvas ref={canvas} class="tkr-tileset-sheet-canvas" role="img" aria-label="Sheet pixel canvas" tabIndex={0}
           onPointerDown={(event) => {
             if (!enabled || !event.isPrimary || event.button !== 0) return;
@@ -635,6 +645,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
           <label>Sheet columns <input type="number" min={layout?.width ?? 1} value={growWidth} onInput={(event) => setGrowWidth(event.currentTarget.value)} disabled={browser?.growSheet === undefined || growing || layout === null} /></label>
           <label>Sheet rows <input type="number" min={layout?.height ?? 1} value={growHeight} onInput={(event) => setGrowHeight(event.currentTarget.value)} disabled={browser?.growSheet === undefined || growing || layout === null} /></label>
           <CommandButton command="tilesetSheet.grow" />
+          <p>Growth saves both files and starts fresh Undo history for them. Restore the growth in project History.</p>
         </fieldset>
       </aside>
     </div>

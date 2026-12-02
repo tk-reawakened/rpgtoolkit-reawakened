@@ -722,8 +722,12 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     }, finishPending);
   };
 
-  const submitSheet = (changes: readonly TilesetSheetPixelChange[]): void => {
+  const submitSheet = (changes: readonly TilesetSheetPixelChange[], revision: number): void => {
     if (!canPaint) return;
+    if (doc.getSnapshot().revision !== revision) {
+      setRefusal("The tileset changed before the sheet edit was accepted; draw again on the current sheet.");
+      return;
+    }
     const effective = changes.filter((change) => {
       const target = tiles[change.tile];
       if (target === undefined) return false;

@@ -431,6 +431,10 @@
   min-inline-size: 0;
 }
 
+.tkr-tileset-sheet-stage[data-sheet-zoom="1"] { inline-size: 200%; }
+.tkr-tileset-sheet-stage[data-sheet-zoom="2"] { inline-size: 400%; }
+.tkr-tileset-sheet-stage[data-sheet-zoom="3"] { inline-size: 800%; }
+
 .tkr-tileset-sheet-canvas {
   display: block;
   inline-size: 100%;
