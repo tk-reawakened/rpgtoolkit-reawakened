@@ -100,8 +100,8 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
         filters: isIso ? { "ISO tilesets": ["iso"] } : { PNG: ["png"] },
       });
       if (destination === undefined) return platformOk(false);
-      if (!(isIso ? /\.iso$/i.test(destination.path) : /\.png$/i.test(destination.path))) {
-        return platformError("invalid-path", `Choose a ${isIso ? ".iso" : ".png"} destination.`);
+      if (isIso && !/\.iso$/i.test(destination.path)) {
+        return platformError("invalid-path", "Choose a .iso destination.");
       }
       try {
         await vscode.workspace.fs.writeFile(destination, bytes);

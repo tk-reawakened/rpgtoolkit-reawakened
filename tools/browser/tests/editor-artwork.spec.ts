@@ -432,7 +432,18 @@ test("actual browser exports a separate reopened ISO tileset without changing th
   if (!firstIsoTile.ok) throw firstIsoTile.error;
   if (!secondIsoTile.ok) throw secondIsoTile.error;
   expect(rgbaAt(Array.from(firstIsoTile.value), 1, 15)).toEqual([1, 243, 60, 255]);
+  expect(rgbaAt(Array.from(firstIsoTile.value), 11, 12)).toEqual([18, 179, 60, 255]);
   expect(rgbaAt(Array.from(secondIsoTile.value), 11, 12)).toEqual([16, 175, 160, 255]);
+  const boardPath = "Boards/isometric-proof.brd";
+  const tilePath = "Tiles/art.iso";
+  const frame = runTracerScene({
+    schema: 1, name: "Saved ISO tile", boardFiles: [boardPath, tilePath], ambient: [0, 0, 0],
+    tick: 0, view: { viewport: [64, 64], camera: [0, 0], include: { shading: false, images: false, sprites: false } },
+  }, new Map([[boardPath, new Uint8Array(sourceBoard("art.iso1"))], [tilePath, new Uint8Array(readFileSync(outputPath))]]));
+  expect(frame.error).toBeNull();
+  const renderedAt = (x: number, y: number): number[] => Array.from(frame.pixels.subarray((y * 64 + x) * 4, (y * 64 + x) * 4 + 4));
+  expect(renderedAt(1, 15)).toEqual([1, 243, 60, 255]);
+  expect(renderedAt(11, 12)).toEqual([18, 179, 60, 255]);
   expect(await storedBytes(page, folder, "Tiles/art.tst")).toEqual(artBytes);
   const projectionAfter = await preview.evaluate((surface) => {
     if (!(surface instanceof HTMLCanvasElement)) throw new Error("The isometric preview is not a canvas");
