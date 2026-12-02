@@ -694,6 +694,8 @@ test("actual browser imports a pixel into an editable tileset session copy", asy
   const main = primary(page);
   const canvas = surface(main);
   await expect(page.locator("#host-status")).toContainText("standalone.tst as a session copy");
+  await expect(canvas).toBeVisible();
+  await expect(main.getByRole("note").filter({ hasText: "Shared tileset:" })).toHaveCount(0);
   await main.getByRole("button", { name: "Import Tile Image", exact: true }).press("Enter");
   await expectPixel(page, main.getByRole("img", { name: "Tile image crop" }), 0, 0, pink);
   await expect(main.getByRole("option", { name: "Another tileset", exact: true })).toHaveAttribute("disabled", "");

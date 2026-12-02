@@ -930,7 +930,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     }}>
       <h2 class="tkr-tileset-art-heading">Tile artwork</h2>
       {readOnly ? <p class="tkr-tileset-art-note" role="note">Read only: {snapshot.readOnly?.message}</p> : null}
-      {hasTiles && !readOnly ? <p class="tkr-tileset-art-note" role="note">
+      {hasTiles && !readOnly && capabilities.has("folderWrite") ? <p class="tkr-tileset-art-note" role="note">
         Shared tileset: saving an edit updates every board that uses that tile. The editor may not know all uses.
       </p> : null}
       {conflict === null ? null : (
