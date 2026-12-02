@@ -3,7 +3,6 @@
 import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { TILE_BITMAP_MAGIC, writeTileBitmap } from "@tk-reawakened/core";
 import { buildNewBoard } from "@tk-reawakened/editor-model";
 import type { DialogService, FileSystemService } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
@@ -124,19 +123,15 @@ void test("native image and audio visits reject missing files and case-colliding
 });
 
 void test("sheet growth cannot overwrite a bitmap held by a different VS Code custom editor", async () => {
-  const blank = { tile: "", r: 0, g: 0, b: 0 };
-  const bitmap = writeTileBitmap({
-    magic: TILE_BITMAP_MAGIC, major: 3, minor: 0, width: 1, height: 1,
-    cells: [{ ...blank, tile: "art.tst1" }, blank, blank, blank], residue: new Uint8Array(),
-  });
-  ok(bitmap.ok);
-  const { provider, host } = harness(true, { [TBM]: bitmap.value }, (uri) => uri.path === `/project/${TBM}`);
-  const art = await provider.openCustomDocument(uriFor(ART), undefined);
-  const result = await art.growSheet(TBM, 2, 1);
+  const villagePath = "Tiles/village.tst";
+  const villageBytes = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/game/Game/Example/Tiles/village.tst", import.meta.url)));
+  const { provider, host } = harness(true, { [TBM]: tbmBytes, [villagePath]: villageBytes }, (uri) => uri.path === `/project/${TBM}`);
+  const art = await provider.openCustomDocument(uriFor(villagePath), undefined);
+  const result = await art.growSheet(TBM, 2, 2);
   ok(!result.ok);
   match(result.error.message, /open in another editor/);
-  deepEqual(host.bytesOf(ART), artBytes);
-  deepEqual(host.bytesOf(TBM), bitmap.value);
+  deepEqual(host.bytesOf(villagePath), villageBytes);
+  deepEqual(host.bytesOf(TBM), tbmBytes);
   art.dispose();
 });
 void test("native image and audio visits reject directories before opening", async () => {
