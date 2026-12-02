@@ -1,4 +1,6 @@
-import { TILESET_ART_COMMANDS, convertTilesetArtToIso, createEditTracker, decodeTilesetImport, defineCommands, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ArtworkEffectRaster, type ConflictChoice, type PendingEdits, type TileDestinationService, type TilesetArtCommand, type TilesetArtCommandContext, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform, type TilesetSheetPixelChange } from "@tk-reawakened/editor-model";
+import { TileGrabberPanel } from "./tile-grabber-panel.tsx";
+import { TilesetArtBatchDestinationInspector } from "./tileset-art-batch-destination-inspector.tsx";
+import { TILESET_ART_COMMANDS, convertTilesetArtToIso, createEditTracker, decodeTilesetImport, defineCommands, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ArtworkEffectRaster, type ConflictChoice, type PendingEdits, type TileDestinationBatchItem, type TileDestinationService, type TileGrabGrid, type TileGrabOptions, type TileGrabResult, type TilesetArtCommand, type TilesetArtCommandContext, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform, type TilesetSheetPixelChange } from "@tk-reawakened/editor-model";
 import { DOS_PALETTE, isoSourceOffset, type DecodedTexture } from "@tk-reawakened/core";
 import type { Capabilities, DocumentEdited, ImageExportService, OutsideFile, PlatformResult } from "@tk-reawakened/platform-services";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -40,11 +42,15 @@ type TilePreview = TilePreviewBase & (
   | { readonly kind: "image"; readonly fileName: string; readonly image: DecodedTexture;
       readonly baseline: ArtworkEffectRaster | null; readonly size: 16 | 32; readonly appendSlot: number }
   | { readonly kind: "destination"; readonly raster: ArtworkEffectRaster }
+  | { readonly kind: "grabber"; readonly image: DecodedTexture }
+  | { readonly kind: "batch-destination"; readonly image: DecodedTexture; readonly items: readonly TileDestinationBatchItem[] }
 );
 type TilesetArtViewCommandContext = TilesetArtCommandContext & {
   readonly destinationAvailable: boolean;
   readonly openDestination: () => void;
   readonly openSurface: (surface: "sheet" | "tile") => void;
+  readonly grabberAvailable: boolean;
+  readonly openGrabber: () => void;
 };
 
 const TILESET_ART_VIEW_COMMANDS = defineCommands<TilesetArtViewCommandContext>([
@@ -55,6 +61,8 @@ const TILESET_ART_VIEW_COMMANDS = defineCommands<TilesetArtViewCommandContext>([
     run: (context) => context.openSurface("tile") },
   { id: "tilesetDestination.open", label: "Save Tile to Tileset", description: "Open the destination review inspector to copy the accepted tile raster into another project tileset.", category: "Edit",
     enabled: (context) => context.destinationAvailable || "Choose a current tile and connect destination tileset saving", run: (context) => context.openDestination() },
+  { id: "tilesetGrabber.open", label: "Open Tile Grabber", description: "Extract a grid of tiles from an image and review their destination.", category: "Edit",
+    enabled: (context) => context.grabberAvailable || "Connect image picking and tile destination saving", run: (context) => context.openGrabber() },
 ]);
 
 const SHEET_MORE_TOOL_COMMANDS = {
@@ -207,6 +215,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const effectsTrigger = useRef<HTMLSpanElement>(null);
   const imageTrigger = useRef<HTMLSpanElement>(null);
   const destinationTrigger = useRef<HTMLSpanElement>(null);
+  const grabberTrigger = useRef<HTMLSpanElement>(null);
   const previewPanel = useRef<HTMLDivElement>(null);
   const restorePreviewFocus = useRef<TilePreview["kind"] | null>(null);
   const [showGrid, setShowGrid] = useState(false);
@@ -279,7 +288,8 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const importable = hasTiles ? canTransform : editable;
   const canImport = importable && !pendingEditsLocked && !savePending && !applyPending;
   const stalePreview = previewOrigin !== null && (previewOrigin.document !== doc || previewOrigin.revision !== snapshot.revision
-    || previewOrigin.tile !== selectedTile || !(previewOrigin.kind === "image" ? importable : canTransform));
+    || ((previewOrigin.kind !== "grabber" && previewOrigin.kind !== "batch-destination") && previewOrigin.tile !== selectedTile)
+    || !((previewOrigin.kind === "image" || previewOrigin.kind === "grabber" || previewOrigin.kind === "batch-destination") ? importable : canTransform));
   useLayoutEffect(() => {
     // When Undo removes a tile, an append from another view must not resurrect its selection.
     const last = Math.max(0, tiles.length - 1);
@@ -293,7 +303,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     const frame = requestAnimationFrame(() => {
       restorePreviewFocus.current = null;
       if (document.activeElement !== previousFocus && document.activeElement !== document.body) return;
-      const button = (kind === "effects" ? effectsTrigger : kind === "image" ? imageTrigger : destinationTrigger).current?.querySelector("button");
+      const button = (kind === "effects" ? effectsTrigger : kind === "image" ? imageTrigger : kind === "grabber" || kind === "batch-destination" ? grabberTrigger : destinationTrigger).current?.querySelector("button");
       if (button?.disabled === false) button.focus();
       else canvas.current?.focus();
     });
@@ -859,6 +869,42 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       }
     })();
   };
+  const openTileGrabber = (): void => {
+    if (!canImport || previewOrigin !== null || pickingImageRef.current || pickTileImage === undefined || tileDestination === undefined) return;
+    cancelGesture();
+    setRefusal(null);
+    setDestinationReceipt(null);
+    pickingImageRef.current = true;
+    setPickingImage(true);
+    const ownedFocus = grabberTrigger.current?.matches(":focus-within") === true;
+    void (async () => {
+      let opened = false;
+      try {
+        const picked = await pickTileImage();
+        if (!mountedRef.current || currentDocumentRef.current !== doc) return;
+        if (!picked.ok) setRefusal(picked.error.message);
+        else if (picked.value !== null) {
+          const decoded = decodeTilesetImport(picked.value);
+          if (!decoded.ok) setRefusal(decoded.error.message);
+          else {
+            setPreviewOrigin({ kind: "grabber", document: doc, revision: snapshot.revision, tile: selectedTile, image: decoded.value });
+            opened = true;
+          }
+        }
+      } catch (error) {
+        if (mountedRef.current && currentDocumentRef.current === doc) setRefusal(`Could not choose an image: ${error instanceof Error ? error.message : String(error)}`);
+      } finally {
+        pickingImageRef.current = false;
+        if (mountedRef.current) {
+          if (!opened && ownedFocus && currentDocumentRef.current === doc
+              && (document.activeElement === document.body || grabberTrigger.current?.matches(":focus-within") === true)) {
+            restorePreviewFocus.current = "grabber";
+          }
+          setPickingImage(false);
+        }
+      }
+    })();
+  };
   const reportDestinationPending = useCallback((pending: boolean): void => {
     destinationPendingRef.current = pending;
     setDestinationPending(pending);
@@ -904,6 +950,10 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   };
   const finishDestination = (path: string, slot: number): void => {
     setDestinationReceipt(`Saved tile ${slot} to ${path}.`);
+    closePreview();
+  };
+  const finishBatchDestination = (path: string, firstSlot: number, count: number): void => {
+    setDestinationReceipt(`Saved ${count} tile${count === 1 ? "" : "s"} to ${path} in slots ${firstSlot}–${firstSlot + count - 1}.`);
     closePreview();
   };
   const openDestination = (): void => {
@@ -957,9 +1007,13 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     destinationAvailable: surface === "tile" && tileDestination !== undefined && active !== undefined && canPaint && previewOrigin === null && !pickingImage,
     openDestination,
     openSurface,
+    grabberAvailable: surface === "tile" && pickTileImage !== undefined && tileDestination !== undefined && canImport && previewOrigin === null && !pickingImage,
+    openGrabber: openTileGrabber,
   });
   const importButton = <span ref={imageTrigger}><CommandButton command="tilesetArt.importImage" aria-expanded={previewOrigin?.kind === "image"}
     aria-controls={previewOrigin?.kind === "image" ? `${ids}-preview` : undefined} /></span>;
+  const grabberButton = <span ref={grabberTrigger}><CommandButton command="tilesetGrabber.open" aria-expanded={previewOrigin?.kind === "grabber" || previewOrigin?.kind === "batch-destination"}
+    aria-controls={previewOrigin?.kind === "grabber" || previewOrigin?.kind === "batch-destination" ? `${ids}-preview` : undefined} /></span>;
   return (
     <CommandScope as="section" commands={commands} class="tkr-tileset-art" aria-label="Tileset artwork" onKeyDown={(event) => {
       if (event.defaultPrevented) return;
@@ -1127,12 +1181,14 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         <span ref={effectsTrigger}><CommandButton command="tilesetArt.openEffects" aria-expanded={previewOrigin?.kind === "effects"}
           aria-controls={previewOrigin?.kind === "effects" ? `${ids}-preview` : undefined} /></span>
         {importButton}
+        {grabberButton}
         {tileDestination === undefined || active === undefined ? null : <span ref={destinationTrigger}><CommandButton command="tilesetDestination.open" /></span>}
         <CommandButton command="tilesetArt.exportIso" />
         </>}
       </div> : <div>
         <p class="tkr-tileset-art-empty" role="status">This tileset contains no tiles.</p>
         {importButton}
+        {grabberButton}
         <CommandButton command="tilesetArt.exportIso" />
       </div>}
       <div class={previewOrigin === null ? undefined : "tkr-tileset-art-effect-layout"}>
@@ -1299,10 +1355,29 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
               stale={stalePreview} busy={!canImport} applying={applyingPreview.current || destinationPending}
               {...(tileDestination === undefined ? {} : { tileDestination })}
               onPendingChange={reportDestinationPending} onSaved={finishDestination} onApply={applyPreview} onCancel={closePreview} />
-            : tileDestination === undefined ? <p role="note">Another-tileset saving is unavailable in this host.</p>
-              : <TilesetArtDestinationInspector id={`${ids}-destination`} service={tileDestination} raster={previewOrigin.raster}
-                sourceRevision={previewOrigin.revision} sourceTile={previewOrigin.tile} stale={stalePreview} busy={!canPaint}
-                onPendingChange={reportDestinationPending} onSaved={finishDestination} onCancel={closePreview} />}
+            : previewOrigin.kind === "destination"
+              ? tileDestination === undefined ? <p role="note">Another-tileset saving is unavailable in this host.</p>
+                : <TilesetArtDestinationInspector id={`${ids}-destination`} service={tileDestination} raster={previewOrigin.raster}
+                  sourceRevision={previewOrigin.revision} sourceTile={previewOrigin.tile} stale={stalePreview} busy={!canPaint}
+                  onPendingChange={reportDestinationPending} onSaved={finishDestination} onCancel={closePreview} />
+              : previewOrigin.kind === "grabber" || previewOrigin.kind === "batch-destination"
+                ? <>
+                  <TileGrabberPanel id={`${ids}-grabber`} image={previewOrigin.image} hidden={previewOrigin.kind !== "grabber"}
+                  busy={!canImport} onCancel={closePreview} onReview={(result) => {
+                    if (previewOrigin.kind !== "grabber") return;
+                    const source = previewOrigin;
+                    setPreviewOrigin({ kind: "batch-destination", document: source.document, revision: snapshot.revision, tile: source.tile,
+                      image: source.image, items: result.cells.map((cell, index) => ({ width: cell.width, height: cell.height, slot: index + 1, rgba: Array.from(cell.pixels) })) });
+                  }} />
+                  {previewOrigin.kind !== "batch-destination" ? null
+                    : tileDestination === undefined ? <p role="note">Another-tileset saving is unavailable in this host.</p>
+                      : <TilesetArtBatchDestinationInspector id={`${ids}-batch-destination`} service={tileDestination} items={previewOrigin.items}
+                        sourceRevision={previewOrigin.revision} stale={stalePreview} busy={!canImport}
+                        onPendingChange={reportDestinationPending} onSaved={finishBatchDestination} onCancel={closePreview}
+                        onBack={() => setPreviewOrigin({ kind: "grabber", document: previewOrigin.document, revision: snapshot.revision,
+                          tile: previewOrigin.tile, image: previewOrigin.image })} />}
+                </>
+                : null}
       </div>}
       </div>
       {canvasIssue === null ? null : <p class="tkr-tileset-art-error" role="alert">Pixel canvas unavailable: {canvasIssue}</p>}
