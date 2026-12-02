@@ -4,9 +4,9 @@ import { tilesetDetail, writeTileset } from "@tk-reawakened/core";
 // Component fault-injection regression for #2578, not actual-host admission evidence. The real shared model and TST codec
 // own edits and conflict resolution; only the view's save I/O port is decorated to reject.
 import { after, before, test } from "node:test";
-import { deepEqual, equal, ok } from "node:assert/strict";
+import { deepEqual, equal, notDeepEqual, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createDocumentIdentity, createPendingEdits, createTilesetArtDocument, encodeScenePng, type TileDestinationRequest, type TileDestinationService, type TilesetArtCommand, type TilesetArtDocument } from "@tk-reawakened/editor-model";
+import { convertTilesetArtToIso, createDocumentIdentity, createPendingEdits, createTilesetArtDocument, encodeScenePng, type TileDestinationRequest, type TileDestinationService, type TilesetArtCommand, type TilesetArtDocument } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { mount as mountEditor, TilesetArtViewDocument, ViewHandle } from "../src/mount.ts";
 import { exampleTileset } from "./fixtures.ts";
@@ -167,6 +167,71 @@ test("real tileset view exposes the shared Save action and saves pixel edits", a
     equal(doc.getSnapshot().dirty, false);
     deepEqual(host.bytesOf(PATH), doc.serialize());
   } finally { disconnect(); await act(() => handle?.dispose()); el.remove(); }
+});
+test("ISO export waits for submitted edits and uses the acknowledged document snapshot", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  const pendingEdits = createPendingEdits();
+  let busy = true;
+  let releaseIdle!: () => void;
+  let signalIdle!: () => void;
+  const idleStarted = new Promise<void>((resolve) => { signalIdle = resolve; });
+  const idleGate = new Promise<void>((resolve) => { releaseIdle = resolve; });
+  const unregister = pendingEdits.register({
+    busy: () => busy,
+    idle: () => { signalIdle(); return idleGate; },
+  });
+  let exportedName: string | undefined;
+  let exportedBytes: Uint8Array | undefined;
+  let signalExport!: () => void;
+  const exportStarted = new Promise<void>((resolve) => { signalExport = resolve; });
+  const services = {
+    ...host,
+    imageExport: {
+      actionLabel: "Save ISO",
+      completion: "saved" as const,
+      async saveFile(fileName: string, bytes: Uint8Array) {
+        exportedName = fileName;
+        exportedBytes = bytes.slice();
+        signalExport();
+        return { ok: true as const, value: true };
+      },
+    },
+  };
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  try {
+    await act(() => { handle = mount(el, { document: doc, services, pendingEdits }); });
+    const before = convertTilesetArtToIso(doc.getSnapshot());
+    const exportButton = [...el.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Convert Tileset to .iso");
+    ok(exportButton);
+    await act(async () => {
+      exportButton.click();
+      await idleStarted;
+    });
+    equal(exportedBytes, undefined, "the host is not called while submitted edits are unsettled");
+    ok((await doc.apply({
+      type: "paint-tileset-pixels",
+      tile: 0,
+      changes: [{ x: 0, y: 0, rgba: [210, 35, 91, 255] }],
+    })).ok, "the acknowledged edit updates the current document");
+    busy = false;
+    releaseIdle();
+    await act(async () => { await exportStarted; });
+    equal(exportedName, "art.iso");
+    ok(exportedBytes);
+    deepEqual(exportedBytes, convertTilesetArtToIso(doc.getSnapshot()));
+    notDeepEqual(exportedBytes, before, "the converted output contains the accepted edit");
+    ok(el.textContent?.includes("Saved ISO export."), "success text does not claim the suggested basename was the chosen destination");
+  } finally {
+    unregister();
+    await act(() => handle?.dispose());
+    el.remove();
+  }
 });
 
 test("a source visit selects its one-based tile in the view only, leaving pixels, drafts and history alone", async () => {
