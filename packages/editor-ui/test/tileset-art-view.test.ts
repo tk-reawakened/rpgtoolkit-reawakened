@@ -985,9 +985,13 @@ test("Tile Grabber selects cells in the real view and saves a reopened TST batch
   });
   const operations: Promise<unknown>[] = [];
   const requests: TileDestinationRequest[] = [];
+  let releaseReview!: () => void;
+  const reviewGate = new Promise<void>((resolve) => { releaseReview = resolve; });
   const tileDestination: TileDestinationService = (request) => {
     requests.push(request);
-    const operation = destination(request);
+    const operation = request.action === "review-batch" && requests.length === 1
+      ? reviewGate.then(() => destination(request))
+      : destination(request);
     operations.push(operation);
     return operation;
   };
@@ -1039,7 +1043,13 @@ test("Tile Grabber selects cells in the real view and saves a reopened TST batch
     });
     const review = el.querySelector<HTMLButtonElement>('[data-command="tilesetBatchDestination.review"]');
     ok(review && !review.disabled);
-    await act(async () => { review.click(); await Promise.resolve(); await operations.at(-1); await new Promise<void>((resolve) => setImmediate(resolve)); });
+    await act(async () => { review.click(); await Promise.resolve(); });
+    const sheet = el.querySelector<HTMLButtonElement>('[data-command="tilesetSurface.openSheet"]');
+    ok(sheet);
+    await act(() => sheet.click());
+    ok(el.querySelector('input[name="tilesetFilename"]'), "a pending destination review keeps its inspector on Tile");
+    equal(el.querySelector('[aria-label="Tileset sheet"]'), null);
+    await act(async () => { releaseReview(); await operations.at(-1); await new Promise<void>((resolve) => setImmediate(resolve)); });
     equal(requests[0]?.action, "review-batch");
     ok(requests[0]?.action === "review-batch" && requests[0].items.length === 2);
     equal(requests[0]?.sourceRevision, reviewedRevision);

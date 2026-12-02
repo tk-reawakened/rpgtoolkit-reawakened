@@ -983,6 +983,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     });
   };
   const openSurface = (next: "sheet" | "tile"): void => {
+    if (next === "sheet" && (pickingImage || applyingPreview.current || destinationPendingRef.current)) return;
     cancelGesture();
     setShapeAnchor(null);
     if (next === "sheet" && previewOrigin !== null) closePreview();
