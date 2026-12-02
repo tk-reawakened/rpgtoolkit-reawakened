@@ -532,12 +532,23 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
     graph.send({ kind: "load", voice: 2, track: "music", asset: "media/test.mid", data: midi });
     const ready = await afterReady;
     if (ready.kind !== "ready") throw new Error(`SF2 voice failed after decoder rejection: ${JSON.stringify(ready)}`);
-    const playHandled = waitMessage(graph.node.port, "probe.play-handled", 5000, (event) => event.voice === 2);
-    graph.send({ kind: "play", voice: 2, cue: 2, loop: true, volume: 100, positionTicks: 0 });
-    const playTiming = await playHandled;
-    // Capture the first 24,000 frames and the full three-second loop in one uninterrupted measurement.
     const afterFailureFrames = Math.ceil(context.sampleRate * 3);
-    const capture = await measureCapture(meter, afterFailureFrames);
+    const firstWindowFrames = Math.min(afterFailureFrames, 24_000);
+    const armed = waitMessage(meter.port, "armed");
+    meter.port.postMessage({ kind: "arm", frames: afterFailureFrames, firstWindowFrames });
+    await armed;
+    const captureTimeoutMs = Math.max(5000, Math.ceil(afterFailureFrames / context.sampleRate * 1000 * 3));
+    const captureResult = waitMessage(meter.port, "measured", captureTimeoutMs);
+    const playHandled = waitMessage(graph.node.port, "probe.play-handled", 5000, (event) => event.voice === 2);
+    const probeObservations = [];
+    const observeProbe = ({ data }) => {
+      if (data?.kind === "probe.play-handled" || data?.kind === "probe.first-nonzero") probeObservations.push(data);
+    };
+    graph.node.port.addEventListener("message", observeProbe);
+    graph.send({ kind: "play", voice: 2, cue: 2, loop: true, volume: 100, positionTicks: 0 });
+    const [playTiming, capture] = await Promise.all([playHandled, captureResult]);
+    graph.node.port.removeEventListener("message", observeProbe);
+    const firstNonzero = probeObservations.find((event) => event.kind === "probe.first-nonzero") ?? null;
     const energy = capture.energy;
     snapshotContext("post-rejection-sf2-rendered");
     graph.send({ kind: "stop", voice: 2 });
@@ -553,9 +564,22 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
       firstWindowFrames: capture.firstWindowFrames,
       afterFailureFrames,
       playHandledFrame: playTiming.frame,
+      playPositionTicks: playTiming.positionTicks,
+      voiceAtPlay: {
+        sourceType: playTiming.sourceType,
+        cursorFrames: playTiming.cursorFrames,
+        cursorTicks: playTiming.cursorTicks,
+        playing: playTiming.playing,
+        loop: playTiming.loop,
+        lengthTicks: playTiming.lengthTicks,
+        lengthFrames: playTiming.lengthFrames,
+        midiTimeline: playTiming.midiTimeline,
+      },
+      firstNonzero,
       captureStartFrame: capture.startFrame,
       captureEndFrame: capture.endFrame,
       playToCaptureFrames: capture.startFrame - playTiming.frame,
+      renderQuantumSize: capture.renderQuantumSize,
       measurementControl: {
         firstWindowEnergy: measurementControl.firstWindowEnergy,
         lateWindowEnergy: measurementControl.lateWindowEnergy,

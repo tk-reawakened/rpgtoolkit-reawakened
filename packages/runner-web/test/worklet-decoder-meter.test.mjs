@@ -28,7 +28,6 @@ function createMeter() {
   runInNewContext(banner, worklet);
   return {
     meter: new (processors.get("decoder-probe-meter"))(),
-    makePort() { return new TestMessagePort(); },
     setCurrentFrame(frame) { worklet.currentFrame = frame; },
   };
 }
@@ -42,7 +41,7 @@ function render(meter, setCurrentFrame, frames) {
 }
 
 test("worklet meter separates one capture's first window from later PCM and rejects silence", () => {
-  const { meter, makePort, setCurrentFrame } = createMeter();
+  const { meter, setCurrentFrame } = createMeter();
   const frames = 24_128;
   meter.port.onmessage({ data: {
     kind: "measure-control",
@@ -62,14 +61,4 @@ test("worklet meter separates one capture's first window from later PCM and reje
   assert.equal(silent.firstWindowEnergy, 0);
   assert.equal(silent.lateWindowEnergy, 0);
   assert.equal(silent.energy, 0);
-  const playPort = makePort();
-  let playWasHandled = false;
-  playPort.onmessage = (event) => { playWasHandled = event.data.message.kind === "play"; };
-  setCurrentFrame(1024);
-  playPort.onmessage({ data: { kind: "message", message: { kind: "play", voice: 2 } } });
-  assert.equal(playWasHandled, true);
-  const timing = playPort.messages.at(-1);
-  assert.equal(timing.kind, "probe.play-handled");
-  assert.equal(timing.voice, 2);
-  assert.equal(timing.frame, 1024);
 });

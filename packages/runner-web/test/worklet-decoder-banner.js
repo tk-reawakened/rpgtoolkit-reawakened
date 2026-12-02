@@ -1,4 +1,109 @@
 // Test-only prefix, evaluated in the same AudioWorklet global as the shipped processor.
+const nativeRegisterProcessor = registerProcessor;
+let probeMeter = null;
+let probeSelectedVoice = null;
+let probeFirstNonzeroSent = false;
+function probeVoiceSnapshot(sink, id) {
+  const voice = sink.voices?.get(id);
+  const source = voice?.source;
+  const cursorFrames = Number.isFinite(source?.position) ? source.position : null;
+  const midi = source?.midi;
+  const midiTimeline = Array.isArray(midi?.timeline) ? midi.timeline.slice(0, 16).map(({ tr, ev }) => {
+    const event = midi.tracks?.[tr]?.events?.[ev];
+    if (event === undefined) return null;
+    const summary = {
+      tick: Number.isFinite(event.ticks) ? event.ticks : null,
+      seconds: Number.isFinite(event.ticks) && typeof midi.midiTicksToSeconds === "function"
+        ? midi.midiTicksToSeconds(event.ticks) : null,
+      fields: Object.keys(event).sort(),
+    };
+    for (const field of ["type", "subtype", "channel", "note", "key", "velocity", "program", "status", "controller", "value"]) {
+      if (typeof event[field] === "string" || typeof event[field] === "number") summary[field] = event[field];
+    }
+    if (ArrayBuffer.isView(event.data) || Array.isArray(event.data)) summary.data = Array.from(event.data).slice(0, 4);
+    return summary;
+  }).filter((event) => event !== null) : [];
+  return {
+    sourceType: source?.constructor?.name ?? null,
+    cursorFrames,
+    cursorTicks: cursorFrames === null ? null : cursorFrames * 60 / sampleRate,
+    playing: typeof source?.playing === "boolean" ? source.playing : null,
+    loop: typeof source?.loop === "boolean" ? source.loop : null,
+    lengthTicks: Number.isFinite(source?.lengthTicks) ? source.lengthTicks : voice?.lengthTicks ?? null,
+    lengthFrames: Number.isFinite(source?.lengthFrames) ? source.lengthFrames : null,
+    midiTimeline,
+  };
+}
+registerProcessor = (name, processor) => {
+  if (name === "decoder-probe-meter") {
+    class ProbedMeter extends processor {
+      constructor(...args) {
+        super(...args);
+        probeMeter = this;
+      }
+    }
+    nativeRegisterProcessor(name, ProbedMeter);
+    return;
+  }
+  if (name === "tkr-pcm-processor") {
+    class ProbedPcmProcessor extends processor {
+      constructor(...args) {
+        super(...args);
+        const sink = this.sink;
+        if (typeof sink?.handle !== "function") throw new Error("PCM processor sink cannot be instrumented");
+        const handle = sink.handle.bind(sink);
+        sink.handle = (message) => {
+          handle(message);
+          if (message?.kind !== "play" || probeMeter?.waitingForPlay !== true) return;
+          const frame = currentFrame;
+          probeSelectedVoice = message.voice;
+          probeFirstNonzeroSent = false;
+          const voiceState = probeVoiceSnapshot(sink, message.voice);
+          probeMeter.startAt(frame, message.voice);
+          this.port.postMessage({
+            kind: "probe.play-handled",
+            voice: message.voice,
+            frame,
+            positionTicks: message.positionTicks,
+            ...voiceState,
+          });
+        };
+      }
+      process(inputs, outputs, parameters) {
+        const result = super.process(inputs, outputs, parameters);
+        if (probeSelectedVoice === null || probeFirstNonzeroSent) return result;
+        const channels = outputs[0] ?? [];
+        const left = channels[0];
+        const right = channels[1];
+        const frames = left?.length ?? right?.length ?? 0;
+        const source = this.sink.voices?.get(probeSelectedVoice)?.source;
+        const cursorAfter = Number.isFinite(source?.position) ? source.position : null;
+        for (let i = 0; i < frames; i++) {
+          const sample = left?.[i] ?? right?.[i] ?? 0;
+          if (sample === 0) continue;
+          const cursorAtSample = cursorAfter === null ? null : Math.max(0, cursorAfter - frames + i);
+          this.port.postMessage({
+            kind: "probe.first-nonzero",
+            voice: probeSelectedVoice,
+            frame: currentFrame + i,
+            offset: i,
+            sample,
+            cursorFramesAtSample: cursorAtSample,
+            cursorTicksAtSample: cursorAtSample === null ? null : cursorAtSample * 60 / sampleRate,
+            ...probeVoiceSnapshot(this.sink, probeSelectedVoice),
+          });
+          probeFirstNonzeroSent = true;
+          break;
+        }
+        return result;
+      }
+    }
+    nativeRegisterProcessor(name, ProbedPcmProcessor);
+    return;
+  }
+  nativeRegisterProcessor(name, processor);
+};
+
 const probeInstantiate = WebAssembly.instantiate;
 let probeSource = "";
 let probeRelease;
@@ -39,9 +144,13 @@ registerProcessor("decoder-probe-meter", class extends AudioWorkletProcessor {
     this.framesProcessed = 0;
     this.firstWindowFrames = 0;
     this.startFrame = null;
+    this.playFrame = null;
+    this.playVoice = null;
+    this.renderQuantumSize = 128;
+    this.waitingForPlay = false;
     this.control = null;
     this.port.onmessage = ({ data }) => {
-      if (data.kind === "measure" || data.kind === "measure-control") {
+      if (data.kind === "arm") {
         this.remaining = data.frames;
         this.energy = 0;
         this.firstWindowEnergy = 0;
@@ -49,14 +158,39 @@ registerProcessor("decoder-probe-meter", class extends AudioWorkletProcessor {
         this.framesProcessed = 0;
         this.firstWindowFrames = Math.min(data.frames, data.firstWindowFrames ?? data.frames);
         this.startFrame = null;
+        this.playFrame = null;
+        this.playVoice = null;
+        this.renderQuantumSize = 128;
+        this.control = null;
+        this.waitingForPlay = true;
+        this.port.postMessage({ kind: "armed", frames: data.frames });
+      } else if (data.kind === "measure" || data.kind === "measure-control") {
+        this.remaining = data.frames;
+        this.energy = 0;
+        this.firstWindowEnergy = 0;
+        this.lateWindowEnergy = 0;
+        this.framesProcessed = 0;
+        this.firstWindowFrames = Math.min(data.frames, data.firstWindowFrames ?? data.frames);
+        this.startFrame = null;
+        this.playFrame = null;
+        this.playVoice = null;
+        this.renderQuantumSize = 128;
         this.control = data.kind === "measure-control" ? data.control : null;
+        this.waitingForPlay = false;
       }
     };
   }
+  startAt(frame, voice) {
+    if (!this.waitingForPlay) return;
+    this.playFrame = frame;
+    this.playVoice = voice;
+    this.waitingForPlay = false;
+  }
   process(inputs) {
-    if (this.remaining > 0) {
+    if (this.remaining > 0 && !this.waitingForPlay) {
       const input = inputs[0] ?? [];
       const count = Math.min(this.remaining, input[0]?.length ?? 128);
+      this.renderQuantumSize = input[0]?.length ?? 128;
       if (this.startFrame === null) this.startFrame = currentFrame;
       const controlled = this.control;
       const channels = controlled === null ? input.length : 2;
@@ -84,36 +218,15 @@ registerProcessor("decoder-probe-meter", class extends AudioWorkletProcessor {
           frames: this.framesProcessed,
           startFrame: this.startFrame,
           endFrame: currentFrame + count,
+          playHandledFrame: this.playFrame,
+          playVoice: this.playVoice,
+          renderQuantumSize: this.renderQuantumSize,
         });
         this.control = null;
+        this.playFrame = null;
+        this.playVoice = null;
       }
     }
     return true;
   }
-});
-
-const messagePortOnMessage = Object.getOwnPropertyDescriptor(MessagePort.prototype, "onmessage");
-if (messagePortOnMessage?.get === undefined || messagePortOnMessage.set === undefined) {
-  throw new Error("AudioWorklet MessagePort.onmessage cannot be instrumented for play timing");
-}
-Object.defineProperty(MessagePort.prototype, "onmessage", {
-  configurable: true,
-  enumerable: messagePortOnMessage.enumerable,
-  get() {
-    return messagePortOnMessage.get.call(this);
-  },
-  set(handler) {
-    if (typeof handler !== "function") {
-      messagePortOnMessage.set.call(this, handler);
-      return;
-    }
-    const port = this;
-    messagePortOnMessage.set.call(port, function(event) {
-      const data = event.data;
-      handler.call(port, event);
-      if (data?.kind === "message" && data.message?.kind === "play") {
-        port.postMessage({ kind: "probe.play-handled", voice: data.message.voice, frame: currentFrame });
-      }
-    });
-  },
 });
