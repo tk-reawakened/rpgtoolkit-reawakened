@@ -184,9 +184,29 @@ export function verifyMobileApkPair(instrumentedApkPath, baselineApkPath, fixtur
   if (!baseline.equals(instrumented.subarray(manifest.prefixBytes))) {
     throw new Error("uninstrumented APK worklet is not byte-identical to the recovered production worklet");
   }
-  // Compare every other archive payload, including CSP HTML, player/fixture assets, native config and DEX.
+  const playerMember = "assets/public/apps/mobile/player-mobile.js";
+  const playerOriginalMember = "assets/public/apps/mobile/player-mobile.original.js";
+  if (manifest.playerMember !== playerMember || manifest.playerOriginalMember !== playerOriginalMember
+    || !baselineEntries.includes(playerMember) || !instrumentedEntries.includes(playerMember)
+    || !instrumentedEntries.includes(playerOriginalMember)) {
+    throw new Error("proof and baseline APK are missing the exact player-bundle parity witness");
+  }
+  const baselinePlayer = readApkMember(baselineApkPath, playerMember);
+  const originalPlayer = readApkMember(instrumentedApkPath, playerOriginalMember);
+  const instrumentedPlayer = readApkMember(instrumentedApkPath, playerMember);
+  if (!baselinePlayer.equals(originalPlayer) || hash(originalPlayer) !== manifest.playerOriginalSha256) {
+    throw new Error("proof APK's preserved unmodified player bundle is not byte-identical to the baseline APK player");
+  }
+  if (hash(instrumentedPlayer) !== manifest.playerInstrumentedSha256
+    || !instrumentedPlayer.includes(Buffer.from("__tkrMobileHostAudioProof"))
+    || originalPlayer.includes(Buffer.from("__tkrMobileHostAudioProof"))) {
+    throw new Error("proof APK player bundle does not contain only the recorded proof instrumentation");
+  }
+  // Compare every other archive payload, including CSP HTML, fixture assets, native config and DEX.
+  // The only non-identical app-code member is the instrumented player, whose exact original is checked above.
   // APK signing metadata naturally differs when an APK member changes.
   const compare = (member) => member !== workletMember && member !== manifestMember && member !== rawWasmControlMember
+    && member !== playerMember && member !== playerOriginalMember
     && !/^META-INF\/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC))$/i.test(member);
   const ordinary = baselineEntries.filter(compare).sort();
   const proof = instrumentedEntries.filter(compare).sort();
@@ -210,7 +230,12 @@ export function verifyMobileApkPair(instrumentedApkPath, baselineApkPath, fixtur
     unmodifiedSha256: verified.recoveredSha256,
     instrumentedSha256: verified.instrumentedSha256,
     recoveredSha256: verified.recoveredSha256,
+    playerMember,
+    playerOriginalMember,
+    playerOriginalSha256: hash(originalPlayer),
+    playerInstrumentedSha256: hash(instrumentedPlayer),
     runningWorkletByteIdenticalToShipped: false,
+    runningPlayerByteIdenticalToShipped: false,
   };
 }
 
@@ -254,8 +279,11 @@ export async function installMobileWasmProvenance(page, {
       begin: (decodeContext, load) => {
         if (!normalizeProofAsset(load.asset).startsWith("media/host-")) return null;
         const requestId = `audio-${++nextProofRequest}`;
+        const matchingNodes = [...window.__tkrMobileAudioNodes.values()].filter((entry) =>
+          entry.context === decodeContext && entry.processorName === "tkr-pcm-processor");
+        const nodeIdentity = matchingNodes.length === 1 ? matchingNodes[0].nodeIdentity : null;
         proofRequests.set(requestId, { requestId, contextId: decodeContext.__tkrMobileProofContextId,
-          asset: normalizeProofAsset(load.asset), voice: load.voice, nodeIdentity: null });
+          asset: normalizeProofAsset(load.asset), voice: load.voice, nodeIdentity });
         return requestId;
       },
       tagPrepared: (decoded, result) => {
@@ -265,11 +293,12 @@ export async function installMobileWasmProvenance(page, {
       prepared: (decodeContext, load, result, expectedRequestId) => {
         const actualRequestId = preparedRequestIds.get(result) ?? null;
         const row = proofRequests.get(expectedRequestId);
-        if (row === undefined || actualRequestId !== expectedRequestId || row.contextId !== decodeContext.__tkrMobileProofContextId
+        if (row === undefined || actualRequestId !== expectedRequestId || row.nodeIdentity === null
+          || row.contextId !== decodeContext.__tkrMobileProofContextId
           || row.voice !== load.voice || row.asset !== normalizeProofAsset(load.asset)) {
           window.__tkrMobileHostAudioProofFailures.push({ expectedRequestId, actualRequestId,
             contextId: decodeContext.__tkrMobileProofContextId, voice: load.voice, asset: load.asset });
-          return;
+          return null;
         }
         row.resultRequestId = actualRequestId;
         if (row.inputRecord !== undefined) {
@@ -279,8 +308,52 @@ export async function installMobileWasmProvenance(page, {
         }
         row.voice = load.voice;
         row.asset = normalizeProofAsset(load.asset);
+        return actualRequestId;
       },
     };
+    const observeDecodeAudioData = (decodeContext, nativeDecodeAudioData, args) => {
+      const input = args[0];
+      const requestId = decodeContext.__tkrMobileActiveHostAudioRequestId
+        ?? window.__tkrMobileActiveHostAudioRequestId ?? null;
+      const row = requestId === null ? null : proofRequests.get(requestId);
+      const node = row === null || row === undefined || row.nodeIdentity === null
+        ? null : window.__tkrMobileAudioNodes.get(row.nodeIdentity);
+      if (row !== null && row !== undefined && node !== null && node !== undefined
+        && node.context.__tkrMobileProofContextId === row.contextId) {
+        const sequence = ++window.__tkrMobileOutputRecordSequence;
+        if (!(input instanceof ArrayBuffer) || input.byteLength > 1_048_576
+          || window.__tkrMobileHostAudioDecodeTasks.length >= 128) {
+          window.__tkrMobileHostAudioDecodeInputOverflow = true;
+        } else {
+          const inputByteLength = input.byteLength;
+          const inputSnapshot = input.slice(0);
+          const inputRecord = { requestId, nodeIdentity: row.nodeIdentity, contextId: row.contextId, seq: sequence,
+            asset: row.asset, voice: row.voice, byteLength: inputByteLength, sha256: null };
+          row.inputRecord = inputRecord;
+          const task = crypto.subtle.digest("SHA-256", inputSnapshot).then((digest) => {
+            inputRecord.sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+            window.__tkrMobileHostAudioDecodeInputs.push(inputRecord);
+          }).catch(() => {
+            window.__tkrMobileHostAudioDecodeInputOverflow = true;
+          });
+          window.__tkrMobileHostAudioDecodeTasks.push(task);
+        }
+      }
+      const decoding = nativeDecodeAudioData.apply(decodeContext, args);
+      if (requestId === null) return decoding;
+      return decoding.then((decoded) => {
+        decodedRequestIds.set(decoded, requestId);
+        return decoded;
+      });
+    };
+    const OriginalOfflineAudioContext = window.OfflineAudioContext;
+    if (typeof OriginalOfflineAudioContext === "function"
+      && typeof OriginalOfflineAudioContext.prototype.decodeAudioData === "function") {
+      const nativeOfflineDecodeAudioData = OriginalOfflineAudioContext.prototype.decodeAudioData;
+      OriginalOfflineAudioContext.prototype.decodeAudioData = function (...args) {
+        return observeDecodeAudioData(this, nativeOfflineDecodeAudioData, args);
+      };
+    }
     window.AudioContext = class extends OriginalAudioContext {
       constructor(...args) {
         super(...args);
@@ -289,41 +362,7 @@ export async function installMobileWasmProvenance(page, {
         window.__tkrMobileAudioContext = this;
         window.__tkrMobileAudioContexts.set(contextId, this);
         const nativeDecodeAudioData = this.decodeAudioData;
-        this.decodeAudioData = (...args) => {
-          const input = args[0];
-          const matchingNodes = [...window.__tkrMobileAudioNodes.values()].filter((entry) =>
-            entry.context === this && entry.processorName === "tkr-pcm-processor");
-          const requestId = this.__tkrMobileActiveHostAudioRequestId ?? null;
-          const row = requestId === null ? null : proofRequests.get(requestId);
-          if (matchingNodes.length === 1 && row !== null && row !== undefined) {
-            const sequence = ++window.__tkrMobileOutputRecordSequence;
-            if (!(input instanceof ArrayBuffer) || input.byteLength > 1_048_576
-              || window.__tkrMobileHostAudioDecodeTasks.length >= 128) {
-              window.__tkrMobileHostAudioDecodeInputOverflow = true;
-            } else {
-              const inputByteLength = input.byteLength;
-              const inputSnapshot = input.slice(0);
-              const nodeIdentity = matchingNodes[0].nodeIdentity;
-              row.nodeIdentity = nodeIdentity;
-              const inputRecord = { requestId, nodeIdentity, contextId, seq: sequence,
-                asset: row.asset, voice: row.voice, byteLength: inputByteLength, sha256: null };
-              row.inputRecord = inputRecord;
-              const task = crypto.subtle.digest("SHA-256", inputSnapshot).then((digest) => {
-                inputRecord.sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-                window.__tkrMobileHostAudioDecodeInputs.push(inputRecord);
-              }).catch(() => {
-                window.__tkrMobileHostAudioDecodeInputOverflow = true;
-              });
-              window.__tkrMobileHostAudioDecodeTasks.push(task);
-            }
-          }
-          const decoding = nativeDecodeAudioData.apply(this, args);
-          if (requestId === null) return decoding;
-          return decoding.then((decoded) => {
-            decodedRequestIds.set(decoded, requestId);
-            return decoded;
-          });
-        };
+        this.decodeAudioData = (...args) => observeDecodeAudioData(this, nativeDecodeAudioData, args);
         this.addEventListener("statechange", () => {
           if (window.__tkrMobileAudioContextEvents.length < 64) {
             window.__tkrMobileAudioContextEvents.push({ contextId, seq: ++window.__tkrMobileOutputRecordSequence, state: this.state });

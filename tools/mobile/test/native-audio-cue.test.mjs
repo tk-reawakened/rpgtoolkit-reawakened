@@ -1,4 +1,4 @@
-import { deepEqual, equal, match, rejects, throws } from "node:assert/strict";
+import { deepEqual, doesNotMatch, equal, match, rejects, throws } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { runInNewContext } from "node:vm";
 import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -360,6 +360,8 @@ const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const prefix = mobileWorkletProofPrefix();
 const production = Buffer.from("registerProcessor('tkr-pcm-processor', class extends AudioWorkletProcessor { process(){return true;} });\n");
 const instrumented = Buffer.concat([prefix, production]);
+const productionPlayer = Buffer.from("unmodified player bundle");
+const instrumentedPlayer = Buffer.concat([Buffer.from("__tkrMobileHostAudioProof"), productionPlayer]);
 const manifestFor = () => ({
   schema: 1,
   artifact: "instrumented-test-only",
@@ -368,6 +370,10 @@ const manifestFor = () => ({
   unmodifiedSha256: sha(production),
   recoveredSha256: sha(production),
   instrumentedSha256: sha(instrumented),
+  playerMember: "assets/public/apps/mobile/player-mobile.js",
+  playerOriginalMember: "assets/public/apps/mobile/player-mobile.original.js",
+  playerOriginalSha256: sha(productionPlayer),
+  playerInstrumentedSha256: sha(instrumentedPlayer),
 });
 
 test("accepts a proof-only prefix that strips back to the production worklet", () => {
@@ -423,6 +429,7 @@ test("worklet observer reports each node's shared identity on that node's port",
   const sandbox = {
     currentFrame: 0,
     sampleRate: 48_000,
+    Float32Array,
     registerProcessor(name, Processor) {
       registrations.set(name, Processor);
     },
@@ -449,6 +456,9 @@ test("worklet observer reports each node's shared identity on that node's port",
   const second = new Processor();
   first.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-a:node-1" } });
   second.port.onmessage({ data: { kind: "tkr.proof.node-identity", nodeIdentity: "context-b:node-1" } });
+  first.port.onmessage({ data: { kind: "prepared", message: { voice: 1, asset: "media/host-test.ogg", track: "music" },
+    prepared: { channels: 1, samples: Float32Array.of(0.25), outputRateHz: 48_000 }, lengthTicks: 120,
+    mobileProofRequestId: "request-audio-1" } });
   first.port.onmessage({ data: { kind: "tkr.proof.capture-window", generation: 7, active: true } });
   sandbox.currentFrame = 128;
   first.process([], [[Float32Array.of(0.25, -0.5)]], {});
@@ -461,6 +471,7 @@ test("worklet observer reports each node's shared identity on that node's port",
   const probe = new (registrations.get("tkr-wasm-source-probe"))();
   probe.port.onmessage({ data: "audio-events" });
   const events = probe.port.sent.find((message) => message.kind === "audio-events").events;
+  equal(events.find((event) => event.kind === "prepared").requestId, "request-audio-1");
   const audioMessage = probe.port.sent.find((message) => message.kind === "audio-events");
   equal(audioMessage.audioQuanta.length, 2);
   deepEqual(JSON.parse(JSON.stringify(audioMessage.audioQuanta.map(({ nodeIdentity, peak, frames, channels, captureGeneration, currentFrame, sampleRate }) => ({
@@ -1124,7 +1135,11 @@ test("allows only the exact proof-only raw-Wasm asset in the instrumented APK pa
     mkdirSync(mobileAssets, { recursive: true });
     mkdirSync(fixtureAssets, { recursive: true });
     writeFileSync(join(mobileAssets, "audio-worklet.js"), isInstrumented ? Buffer.concat([prefix, production]) : production);
-    if (isInstrumented) writeFileSync(join(mobileAssets, "audio-worklet.provenance.json"), JSON.stringify(manifestFor()));
+    writeFileSync(join(mobileAssets, "player-mobile.js"), isInstrumented ? instrumentedPlayer : productionPlayer);
+    if (isInstrumented) {
+      writeFileSync(join(mobileAssets, "player-mobile.original.js"), productionPlayer);
+      writeFileSync(join(mobileAssets, "audio-worklet.provenance.json"), JSON.stringify(manifestFor()));
+    }
     if (includeControl) writeFileSync(join(mobileAssets, "raw-wasm-control.wasm"), control);
     writeFileSync(join(fixtureAssets, packageFile), packageBytes);
     writeFileSync(join(fixtureAssets, `${packageFile}.json`), JSON.stringify({
@@ -1198,15 +1213,28 @@ test("ordinary mobile build removes raw-Wasm proof files from an isolated reused
   const appDist = join(isolatedRoot, "packages", "runner-mobile", "dist", "apps", "mobile");
   const rawWasm = join(appDist, "raw-wasm-control.wasm");
   const manifest = join(appDist, "audio-worklet.provenance.json");
+  const playerProofOriginal = join(appDist, "player-mobile.original.js");
+  const player = join(appDist, "player-mobile.js");
   writeFileSync(proofPackage, Buffer.from("small proof build fixture"));
   writeFileSync(`${proofPackage}.json`, JSON.stringify({ file: "demo.tpk" }));
   try {
     runIsolatedMobileBuild(isolatedRoot, buildScript, proofPackage, true);
     deepEqual(readFileSync(rawWasm), Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]));
     match(readFileSync(manifest, "utf8"), /"artifact": "instrumented-test-only"/);
+    const instrumentedBundle = readFileSync(player, "utf8");
+    match(instrumentedBundle, /__tkrMobileHostAudioProof/);
+    match(instrumentedBundle, /tagPrepared/);
+    match(instrumentedBundle, /mobileProofRequestId/);
+    const originalBundle = readFileSync(playerProofOriginal);
+    deepEqual(originalBundle.includes(Buffer.from("__tkrMobileHostAudioProof")), false);
+    equal(JSON.parse(readFileSync(manifest, "utf8")).playerOriginalSha256, sha(originalBundle));
     runIsolatedMobileBuild(isolatedRoot, buildScript, proofPackage, false);
     deepEqual(existsSync(rawWasm), false);
     deepEqual(existsSync(manifest), false);
+    deepEqual(existsSync(playerProofOriginal), false);
+    const ordinaryBundle = readFileSync(player, "utf8");
+    doesNotMatch(ordinaryBundle, /__tkrMobileHostAudioProof/);
+    doesNotMatch(ordinaryBundle, /mobileProofRequestId/);
   } finally {
     rmSync(isolatedRoot, { recursive: true, force: true });
     rmSync(fixtureDirectory, { recursive: true, force: true });
@@ -1253,10 +1281,13 @@ test("production worklet taps bind shared identities to their own AudioContext a
       this.state = "running";
       this.currentTime = 0;
       this.sampleRate = 48_000;
+      this.deferDecodes = false;
+      this.pendingDecodes = [];
     }
     decodeAudioData(input) {
       this.lastDecodeInput = input;
       structuredClone(input, { transfer: [input] });
+      if (this.deferDecodes) return new Promise((resolve) => this.pendingDecodes.push(resolve));
       return Promise.resolve({ decoded: true });
     }
     addEventListener() {}
@@ -1269,6 +1300,16 @@ test("production worklet taps bind shared identities to their own AudioContext a
       return { fftSize: 0, getFloatTimeDomainData(samples) { samples.fill(0); }, connect() {} };
     }
   }
+  class NativeOfflineAudioContext {
+    constructor() {
+      this.pendingDecodes = [];
+    }
+    decodeAudioData(input) {
+      structuredClone(input, { transfer: [input] });
+      return new Promise((resolve) => this.pendingDecodes.push(resolve));
+    }
+  }
+
   class NativeAudioWorkletNode {
     constructor(context) {
       this.context = context;
@@ -1295,7 +1336,8 @@ test("production worklet taps bind shared identities to their own AudioContext a
 
     disconnect() {}
   }
-  const fakeWindow = { AudioContext: NativeAudioContext, AudioWorkletNode: NativeAudioWorkletNode };
+  const fakeWindow = { AudioContext: NativeAudioContext, OfflineAudioContext: NativeOfflineAudioContext,
+    AudioWorkletNode: NativeAudioWorkletNode };
   const page = {
     context: () => browserContext,
     url: () => "https://localhost/",
@@ -1336,6 +1378,53 @@ test("production worklet taps bind shared identities to their own AudioContext a
     byteLength: expectedDecoderInput.byteLength,
     sha256: expectedDecoderInput.sha256,
   }]);
+
+  const crossContextNode = new fakeWindow.AudioWorkletNode(relaunchedContext, "tkr-pcm-processor");
+  relaunchedContext.deferDecodes = true;
+  const loadA = { asset: "Media/host-test.ogg", voice: 31 };
+  const loadB = { asset: "Media/host-test.ogg", voice: 32 };
+  const requestA = fakeWindow.__tkrMobileHostAudioProof.begin(firstContext, loadA);
+  const requestB = fakeWindow.__tkrMobileHostAudioProof.begin(relaunchedContext, loadB);
+  const offlineContext = new fakeWindow.OfflineAudioContext();
+  fakeWindow.__tkrMobileActiveHostAudioRequestId = requestA;
+  const inputA = Uint8Array.of(17, 18, 19).buffer;
+  const pendingA = offlineContext.decodeAudioData(inputA);
+  delete fakeWindow.__tkrMobileActiveHostAudioRequestId;
+  relaunchedContext.__tkrMobileActiveHostAudioRequestId = requestB;
+  const inputB = Uint8Array.of(27, 28, 29, 30).buffer;
+  const pendingB = relaunchedContext.decodeAudioData(inputB);
+  delete relaunchedContext.__tkrMobileActiveHostAudioRequestId;
+  equal(offlineContext.pendingDecodes.length, 1);
+  equal(relaunchedContext.pendingDecodes.length, 1);
+  relaunchedContext.pendingDecodes[0]({ decoded: "B" });
+  offlineContext.pendingDecodes[0]({ decoded: "A" });
+  const [decodedA, decodedB] = await Promise.all([pendingA, pendingB]);
+  equal(decodedA.decoded, "A");
+  equal(decodedB.decoded, "B");
+  equal(inputA.byteLength, 0);
+  equal(inputB.byteLength, 0);
+  const preparedA = { prepared: "A", lengthTicks: 120 };
+  const preparedB = { prepared: "B", lengthTicks: 120 };
+  fakeWindow.__tkrMobileHostAudioProof.tagPrepared(decodedA, preparedA);
+  fakeWindow.__tkrMobileHostAudioProof.tagPrepared(decodedB, preparedB);
+  equal(fakeWindow.__tkrMobileHostAudioProof.prepared(firstContext, loadA, preparedA, requestA), requestA);
+  equal(fakeWindow.__tkrMobileHostAudioProof.prepared(relaunchedContext, loadB, preparedB, requestB), requestB);
+  await Promise.all(fakeWindow.__tkrMobileHostAudioDecodeTasks);
+  const pairedInputs = fakeWindow.__tkrMobileHostAudioDecodeInputs.filter((record) =>
+    record.requestId === requestA || record.requestId === requestB);
+  deepEqual(JSON.parse(JSON.stringify(pairedInputs.map((record) =>
+    [record.requestId, record.resultRequestId]))).sort(), [
+    [requestA, requestA], [requestB, requestB],
+  ].sort());
+  const transmitted = { kind: "prepared", message: loadB, prepared: { channels: 1,
+    samples: Float32Array.of(0.25), outputRateHz: 48_000 }, lengthTicks: 120, mobileProofRequestId: requestB };
+  crossContextNode.port.postMessage(transmitted);
+  equal(crossContextNode.port.sent.find((message) => message.kind === "prepared").mobileProofRequestId, requestB);
+  equal(fakeWindow.__tkrMobileHostAudioProof.prepared(firstContext, loadA, preparedB, requestA), null,
+    "out-of-order decode results keep their original request identities");
+  equal(fakeWindow.__tkrMobileHostAudioProof.prepared(relaunchedContext, loadA, preparedA, requestA), null,
+    "a prepared result from another AudioContext cannot satisfy the original request");
+  equal(fakeWindow.__tkrMobileHostAudioProofFailures.length, 2);
   const firstTap = fakeWindow.__tkrMobileOutputTaps.get(first.__tkrMobileProofNodeIdentity);
   first.connect(firstContext.destination);
   first.port.postMessage({ kind: "load", asset: ASSET, voice: 21, data: new Uint8Array([1]) });

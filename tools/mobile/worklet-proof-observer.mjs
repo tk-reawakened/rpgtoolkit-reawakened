@@ -288,7 +288,8 @@ export function observeWorkletAudio() {
               audioAssetByVoice.set(key, asset);
               record({ direction: "out", kind: "prepared", voice, asset, track: info.track,
                 lengthTicks: info.lengthTicks, outputRateHz: info.outputRateHz, channels: info.channels,
-                periodFrames: info.periodFrames, sampleRate: globalThis.sampleRate, currentFrame: globalThis.currentFrame });
+                periodFrames: info.periodFrames, sampleRate: globalThis.sampleRate, currentFrame: globalThis.currentFrame,
+                requestId: event.data.mobileProofRequestId ?? null });
             } else {
               record({ direction: "out", kind: "prepared", voice: message?.voice ?? null,
                 asset: message?.asset ?? null, track: message?.track ?? null,

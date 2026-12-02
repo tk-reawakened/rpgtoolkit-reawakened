@@ -16,7 +16,7 @@ import {
 } from "../compressed-audio-proof-package.mjs";
 import { validateCompressedAudioFixtureManifest, validateCompressedAudioProof } from "../compressed-audio-proof.mjs";
 
-import { instrumentHostAudioSinkSource, instrumentHostAudioSource } from "../host-audio-proof-instrumentation.mjs";
+import { instrumentDistHostAudioSinkSource, instrumentDistHostAudioSource, instrumentHostAudioSinkSource, instrumentHostAudioSource } from "../host-audio-proof-instrumentation.mjs";
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 test("proof-only mobile build instrumentation binds the decoder result to its sink load", () => {
@@ -30,6 +30,36 @@ test("proof-only mobile build instrumentation binds the decoder result to its si
   assert.doesNotMatch(sink, /__tkrMobileHostAudioProof/);
   assert.doesNotMatch(decoder, /__tkrMobileHostAudioProof/);
 });
+
+test("proof-only mobile instrumentation reaches the built runner-web decoder modules", () => {
+  const sink = readFileSync(resolve(repositoryRoot, "packages/runner-web/dist/audio-sink.js"), "utf8");
+  const decoder = readFileSync(resolve(repositoryRoot, "packages/runner-web/dist/host-audio.js"), "utf8");
+  const instrumentedSink = instrumentDistHostAudioSinkSource(sink);
+  const instrumentedDecoder = instrumentDistHostAudioSource(decoder);
+  assert.match(instrumentedSink, /mobileAudioProof\?\.prepared\(context, message, result, mobileAudioProofRequestId\)/);
+  assert.match(instrumentedSink, /__tkrMobileActiveHostAudioRequestId/);
+  assert.match(instrumentedDecoder, /tagPrepared\(audio, prepared\)/);
+  assert.doesNotMatch(sink, /__tkrMobileHostAudioProof/);
+  assert.doesNotMatch(decoder, /__tkrMobileHostAudioProof/);
+});
+
+test("proof-only bundle instrumentation supports the package build's compiled sink call", () => {
+  const compiledSink = `function sendHostLoad(context, adapter, message, onPrepared) {
+    try {
+    void adapter.decode(context, message.data, message.asset).then((result) => {
+      if (result === null) return;
+      onPrepared(message, result);
+    }, failed);
+    } catch (error) {
+      failed(error);
+    }
+  }`;
+  const instrumented = instrumentDistHostAudioSinkSource(compiledSink);
+  assert.match(instrumented, /mobileAudioProof\?\.begin\(context, message\)/);
+  assert.match(instrumented, /mobileProofRequestId = resultProofRequestId/);
+  assert.match(instrumented, /mobileAudioProof\?\.prepared\(context, message, result, mobileAudioProofRequestId\)/);
+});
+ 
 
 const sha = (digit) => digit.repeat(64);
 const compressedAudio = {
@@ -68,7 +98,8 @@ function observedProof() {
       voice, resultVoice: voice, resultAsset: fixture.asset.toLowerCase(),
       byteLength: fixture.decoderInputSize, sha256: fixture.decoderInputSha256,
     });
-    records.push({ direction: "out", kind: "prepared", asset: fixture.asset.toLowerCase(), voice, seq: sequence + 1, nodeIdentity,
+    records.push({ direction: "out", kind: "prepared", requestId: `request-${index}`,
+      asset: fixture.asset.toLowerCase(), voice, seq: sequence + 1, nodeIdentity,
       lengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS, periodFrames, outputRateHz: 48_000, sampleRate: 48_000, track: "music" });
     records.push({ direction: "in", kind: "ready", asset: fixture.asset.toLowerCase(), voice, seq: sequence + 2, nodeIdentity,
       lengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS });
@@ -275,7 +306,15 @@ test("compressed-audio proof rejects swapped or misidentified decoder results", 
   const resultForWrongVoice = observedProof();
   resultForWrongVoice.hostAudioDecodeInputs[0].resultVoice = resultForWrongVoice.hostAudioDecodeInputs[1].voice;
   assert.throws(() => validateCompressedAudioProof(resultForWrongVoice), /decoder input\/result are not bound/);
+  const wrongWorkletRequest = observedProof();
+  wrongWorkletRequest.records.find((record) => record.kind === "prepared").requestId = "other-context-request";
+  assert.throws(() => validateCompressedAudioProof(wrongWorkletRequest), /decoder input\/result are not bound/);
+
+  const wrongContext = observedProof();
+  wrongContext.hostAudioDecodeInputs[0].contextId = 2;
+  assert.throws(() => validateCompressedAudioProof(wrongContext), /decoder input\/result are not bound/);
 });
+
 
 test("compressed-audio proof requires same-voice invalid rejection, measured silence, and APK asset bytes", () => {
   const missingError = observedProof();

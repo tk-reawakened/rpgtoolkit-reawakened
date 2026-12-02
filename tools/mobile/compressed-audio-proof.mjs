@@ -145,10 +145,10 @@ export function validateCompressedAudioProof({
       && preparation.voice === ready.voice && ready.voice === play.voice
       && play.voice === capture.voice && preparation.track === "music" && Number.isSafeInteger(input.seq)
       && Number.isSafeInteger(preparation.seq) && Number.isSafeInteger(ready.seq) && Number.isSafeInteger(play.seq)
-      && input.seq < preparation.seq && preparation.seq < ready.seq && ready.seq < play.seq
-      && input.requestId === input.resultRequestId && input.voice === preparation.voice
-      && input.resultVoice === preparation.voice && assetKey(input.asset) === expectedAsset
-      && assetKey(input.resultAsset) === expectedAsset,
+      && preparation.seq < ready.seq && ready.seq < play.seq
+      && input.requestId === input.resultRequestId && input.requestId === preparation.requestId
+      && input.voice === preparation.voice && input.resultVoice === preparation.voice
+      && assetKey(input.asset) === expectedAsset && assetKey(input.resultAsset) === expectedAsset,
     `${expected.format} decoder input/result are not bound to the exact prepared voice, asset, and worklet playback`);
     requireCondition(play.track === "music" && play.loop === true
       && Number.isSafeInteger(play.cue) && play.cue > 0
