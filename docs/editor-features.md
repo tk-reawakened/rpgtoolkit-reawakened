@@ -245,10 +245,12 @@ The DOS swatches use the first sixteen [DOS palette](spec/formats/tiles.md#dos-p
 
 The 1:1 and isometric previews do not alter the tile. A 16-pixel tile displays at its stored size in the 1:1 preview; the isometric preview doubles it before projecting it, as the runner does. The isometric preview uses the [same 2D-on-iso projection](spec/formats/tiles.md#reawakened-iso2d-projection) as the runner.
 
+<a id="permanent-iso-conversion"></a>
 ### Permanently convert a `.tst` tileset to `.iso`
 
 This editor operation exports a complete `.tst` tileset as a separate `.iso` file in the existing version-30, detail-150 format, preserving tile count and order without changing the source file or the runner/preview projection. Its normative geometry, transparent `x=32` backing policy, fresh-open legacy-parity limit, and opaque transparency-key refusal are specified in [the permanent 2D-to-ISO conversion contract](spec/formats/tiles.md#reawakened-permanent-iso-conversion) and implemented by [PR #3876](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3876).
 
+The `.iso` encoding uses RGB `(0,1,2)` as its transparent key. If a converted opaque pixel has that exact color, it cannot be represented without becoming transparent on reopen. Conversion is refused, names the one-based source tile, and does not write an output file.
 
 ### Preview tile effects before applying
 

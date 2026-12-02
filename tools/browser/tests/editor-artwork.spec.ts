@@ -406,7 +406,7 @@ test("actual browser exports a separate reopened ISO tileset without changing th
   const folder = await setup(page);
   const main = primary(page);
   const preview = main.getByRole("img", { name: "Isometric tile preview", exact: true });
-  const exportButton = main.getByRole("button", { name: "Convert Tileset to .iso", exact: true });
+  const exportButton = main.getByRole("button", { name: "Export Tileset as .iso", exact: true });
   await expect(preview).toBeVisible();
   await expect(exportButton).toBeEnabled();
   const projectionBefore = await preview.evaluate((surface) => {
@@ -462,7 +462,7 @@ test("actual browser offers ISO conversion for an empty tileset", async ({ page 
   if (!emptyTst.ok) throw emptyTst.error;
   const sourceBytes = Array.from(emptyTst.value);
   const folder = await setup(page, sourceBytes);
-  const exportButton = primary(page).getByRole("button", { name: "Convert Tileset to .iso", exact: true });
+  const exportButton = primary(page).getByRole("button", { name: "Export Tileset as .iso", exact: true });
   await expect(exportButton).toBeVisible();
   await expect(exportButton).toBeEnabled();
   const [download] = await Promise.all([page.waitForEvent("download"), exportButton.click()]);

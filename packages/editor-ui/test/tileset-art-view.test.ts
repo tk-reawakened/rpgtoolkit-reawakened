@@ -207,7 +207,7 @@ test("ISO export waits for submitted edits and uses the acknowledged document sn
   try {
     await act(() => { handle = mount(el, { document: doc, services, pendingEdits }); });
     const before = convertTilesetArtToIso(doc.getSnapshot());
-    const exportButton = [...el.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Convert Tileset to .iso");
+    const exportButton = [...el.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Export Tileset as .iso");
     ok(exportButton);
     await act(async () => {
       exportButton.click();
@@ -265,7 +265,7 @@ test("a pending ISO export stops if its tileset view unmounts before settlement"
   let handle: ViewHandle | undefined;
   try {
     await act(() => { handle = mount(el, { document: opened.document, services, pendingEdits }); });
-    const exportButton = [...el.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Convert Tileset to .iso");
+    const exportButton = [...el.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Export Tileset as .iso");
     ok(exportButton);
     await act(async () => {
       exportButton.click();
@@ -280,6 +280,59 @@ test("a pending ISO export stops if its tileset view unmounts before settlement"
     busy = false;
     releaseIdle();
     unregisterPending();
+    await act(() => handle?.dispose());
+    el.remove();
+  }
+});
+
+test("ISO export reports the colliding tile and leaves the destination and source untouched", async () => {
+  const detail = tilesetDetail(1);
+  ok(detail);
+  const first = new Uint8Array(32 * 32 * 3).fill(80);
+  const second = first.slice();
+  second.set([0, 0, 1], 0); // (0,0) and its right-hand companion produce opaque (0,1,2).
+  second.set([0, 1, 2], 3); // The lower diagonal at (31,0) is transparent.
+  second.set([0, 8, 9], 32 * 3);
+  const initial = writeTileset({
+    version: 20, detail, tiles: [{ pixels: first }, { pixels: second }], residue: new Uint8Array(),
+  });
+  ok(initial.ok);
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial.value } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial.value);
+  ok(opened.ok);
+  let writes = 0;
+  const services = {
+    ...host,
+    imageExport: {
+      actionLabel: "Save ISO",
+      completion: "saved" as const,
+      async saveFile() {
+        writes += 1;
+        return { ok: true as const, value: true };
+      },
+    },
+  };
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  try {
+    await act(() => { handle = mount(el, { document: opened.document, services }); });
+    const button = [...el.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === "Export Tileset as .iso");
+    ok(button);
+    await act(async () => {
+      button.click();
+      // Settle the explicit export's queued microtasks before inspecting the rendered receipt.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    });
+    const alerts = [...el.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent).join("\n");
+    ok(alerts.includes("Tile 2 has an opaque ISO pixel matching the (0,1,2) transparency key"), alerts);
+    equal(writes, 0);
+    equal(opened.document.getSnapshot().dirty, false);
+    deepEqual(opened.document.serialize(), initial.value);
+    const stored = await host.fs.readProject(identity.projectId, PATH);
+    ok(stored.ok);
+    deepEqual(stored.value, initial.value);
+  } finally {
     await act(() => handle?.dispose());
     el.remove();
   }
