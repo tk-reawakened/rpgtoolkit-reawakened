@@ -189,6 +189,7 @@ export async function runVscodeNativeArtworkSourceProof(
   };
   const inkLayer = async () => (await editor()).getByRole("region", { name: "Artwork layers" }).getByRole("group", { name: /\(ink\)$/ });
   const layerName = async () => (await inkLayer()).getByLabel("Name");
+  const cropRegion = async () => (await editor()).getByRole("group", { name: /Still \(still\)$/ }).getByRole("group", { name: "bank crop" });
   const command = async (title: string): Promise<void> => {
     await page.keyboard.press("ControlOrMeta+Shift+P");
     const widget = page.locator(".quick-input-widget");
@@ -221,7 +222,10 @@ export async function runVscodeNativeArtworkSourceProof(
     await (await editor()).getByRole("button", { name: "Save", exact: true }).click();
   };
   const path = NATIVE_ARTWORK_SOURCE_PROOF_PATH;
-  const expectedSaved = new TextEncoder().encode(new TextDecoder().decode(original).replace("name: Ink", 'name: "Saved Ink"'));
+  const sourceText = new TextDecoder().decode(original);
+  const croppedText = sourceText.replace("rect: [0, 0, 4, 4]", "rect: [1, 0, 3, 4]");
+  const expectedSaved = new TextEncoder().encode(croppedText.replace("name: Ink", 'name: "Saved Ink"'));
+  const expectedRefused = new TextEncoder().encode(sourceText.replace("name: Ink", 'name: "Refused Ink"'));
   const missingCreatedAfterCheckpoint = NATIVE_ARTWORK_SOURCE_DEPENDENCIES[0]!.bytes;
   await Promise.all(NATIVE_ARTWORK_SOURCE_CLOSURE_FILES.map(({ path: filePath, bytes }) => host.writeBacking(filePath, bytes)));
   await expect.poll(() => host.readBackingIfPresent(NATIVE_ARTWORK_SOURCE_LINK_PATH)).toBeNull();
@@ -231,6 +235,18 @@ export async function runVscodeNativeArtworkSourceProof(
   const initialView = await editor();
   await expect(initialView.getByText(/2 cel\(s\).*1 recipe input\(s\)/)).toBeVisible();
   await expect(initialView.getByText(/generated outputs are not authored by this view/i)).toBeVisible();
+  const crop = await cropRegion();
+  await crop.getByLabel("X").fill("1");
+  await crop.getByLabel("Width").fill("3");
+  await crop.getByRole("button", { name: "Apply crop" }).click();
+  await expect(crop.getByLabel("X")).toHaveValue("1");
+  await expect(crop.getByLabel("Width")).toHaveValue("3");
+  await command("Undo");
+  await expect(crop.getByLabel("X")).toHaveValue("0");
+  await expect(crop.getByLabel("Width")).toHaveValue("4");
+  await command("Redo");
+  await expect(crop.getByLabel("X")).toHaveValue("1");
+  await expect(crop.getByLabel("Width")).toHaveValue("3");
   await applyLayerName("Saved Ink");
   await command("Undo");
   await expect(await layerName()).toHaveValue("Ink");
@@ -290,7 +306,7 @@ export async function runVscodeNativeArtworkSourceProof(
   await expect(restoredInk.getByLabel("Name")).toHaveValue("Ink");
 
   // A real host write refusal leaves local text dirty and the old file authoritative; the host log proves the write was attempted.
-  const refusedValue = new TextEncoder().encode(new TextDecoder().decode(original).replace("name: Ink", 'name: "Refused Ink"'));
+  const refusedValue = expectedRefused;
   const failedWriteStart = host.failedWriteEvents().length;
   const failedDetailStart = host.writeFailureDetails().length;
   await host.withBackingWriteRefused(path, async () => {
@@ -312,7 +328,9 @@ export async function runVscodeNativeArtworkSourceProof(
   page = await host.restart(page);
   await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
   await editor();
-  await expect(await layerName()).toHaveValue("Refused Ink");
+  const reopenedCrop = await cropRegion();
+  await expect(reopenedCrop.getByLabel("X")).toHaveValue("0");
+  await expect(reopenedCrop.getByLabel("Width")).toHaveValue("4");
   await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
 
   // Reopen the persisted source and prove its payload and unowned text survived.
@@ -321,7 +339,9 @@ export async function runVscodeNativeArtworkSourceProof(
   const reopened = await editor();
   await expect(await layerName()).toHaveValue("Refused Ink");
   await expect(reopened.getByText(/2 cel\(s\).*1 recipe input\(s\)/)).toBeVisible();
-  await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
+  const reopenedManifestCrop = await cropRegion();
+  await expect(reopenedManifestCrop.getByLabel("X")).toHaveValue("0");
+  await expect(reopenedManifestCrop.getByLabel("Width")).toHaveValue("4");
   const savedText = new TextDecoder().decode(await host.readBacking(path));
   for (const retained of ["art/roof-base.tkrart", "frame: base", "region: full", "vendor.example", "version: \"1.0.0\"", "opaque: keep", "# authored comment survives", "# layer comment survives"]) {
     expect(savedText).toContain(retained);

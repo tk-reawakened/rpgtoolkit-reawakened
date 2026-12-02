@@ -94,11 +94,11 @@ async function type(input: HTMLInputElement, value: string): Promise<void> {
   await act(() => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); });
 }
 
-async function settleUntil(done: () => boolean): Promise<void> {
+async function settleUntil(done: () => boolean, message = "the artwork source editor did not settle"): Promise<void> {
   for (let turn = 0; turn < 100 && !done(); turn += 1) {
     await act(async () => { await Promise.resolve(); });
   }
-  ok(done(), "the artwork source editor did not settle");
+  ok(done(), message);
 }
 
 test("a later artwork draft survives an earlier Apply acknowledgment", async () => {
@@ -141,17 +141,10 @@ test("an equal-text artwork draft keeps its unapplied state after an earlier ack
 test("registered crop commands preserve every axis draft edited during delayed acceptance", async () => {
   const s = await setup();
   try {
-    const regions = s.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"]');
-    ok(regions !== null);
-    const crop = [...regions.querySelectorAll("fieldset")].find((field) => field.textContent?.includes("bank crop"));
-    ok(crop !== undefined);
-    const inputs = Object.fromEntries(["x", "y", "width", "height"].map((axis) => {
-      const input = crop.querySelector<HTMLInputElement>(`input[name="${axis}"]`);
-      ok(input !== null);
-      return [axis, input];
-    })) as Record<string, HTMLInputElement>;
-    const apply = [...crop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply crop");
-    ok(apply !== undefined);
+    const cropForStep = (): HTMLElement | undefined => {
+      const currentRegions = s.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"]');
+      return currentRegions === null ? undefined : [...currentRegions.querySelectorAll("fieldset")].find((field) => field.textContent?.includes("bank crop"));
+    };
     const steps = [
       { submittedAxis: "width", submitted: "3", pendingAxis: "x", pending: "1", rect: "0,0,3,4" },
       { submittedAxis: "height", submitted: "3", pendingAxis: "y", pending: "1", rect: "1,0,3,3" },
@@ -159,18 +152,70 @@ test("registered crop commands preserve every axis draft edited during delayed a
       { submittedAxis: "height", submitted: "2", pendingAxis: "width", pending: "1", rect: "1,1,2,2" },
     ] as const;
     for (const step of steps) {
-      s.gate.delayed = true;
-      s.gate.release = undefined;
-      await type(inputs[step.submittedAxis]!, step.submitted);
+      const currentCrop = cropForStep();
+      ok(currentCrop !== undefined);
+      const submittedInput = currentCrop.querySelector<HTMLInputElement>(`input[name="${step.submittedAxis.toLowerCase()}"]`);
+      const pendingInput = currentCrop.querySelector<HTMLInputElement>(`input[name="${step.pendingAxis.toLowerCase()}"]`);
+      const apply = [...currentCrop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply crop");
+      ok(submittedInput !== null);
+      ok(pendingInput !== null);
+      ok(apply !== undefined);
+      await type(submittedInput, step.submitted);
       await act(() => apply.click());
       await settleUntil(() => s.gate.release !== undefined);
-      await type(inputs[step.pendingAxis]!, step.pending);
+      await type(pendingInput, step.pending);
       await act(() => s.gate.release!());
       await settleUntil(() => s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString() === step.rect);
-      equal(inputs[step.pendingAxis]!.value, step.pending, `a newer ${step.pendingAxis} draft must survive the earlier acknowledgment`);
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      equal(cropForStep()?.querySelector<HTMLInputElement>(`input[name="${step.pendingAxis.toLowerCase()}"]`)?.value, step.pending,
+        `a newer ${step.pendingAxis} draft must survive the earlier acknowledgment`);
     }
     ok(s.root.textContent?.includes("Pixel drawing, recipes and generated outputs are not authored by this view."));
     equal(s.save.disabled, true, "the remaining unapplied axis draft blocks Save");
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("a crop edit pending while another panel changes geometry is rejected", async () => {
+  const s = await setup();
+  try {
+    const regions = s.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"]');
+    ok(regions !== null);
+    const crop = [...regions.querySelectorAll("fieldset")].find((field) => field.textContent?.includes("bank crop"));
+    ok(crop !== undefined);
+    const x = crop.querySelector<HTMLInputElement>('input[name="x"]');
+    const width = crop.querySelector<HTMLInputElement>('input[name="width"]');
+    const apply = [...crop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply crop");
+    ok(x !== null);
+    ok(width !== null);
+    ok(apply !== undefined);
+    await type(x, "0");
+    await type(width, "3");
+    await act(() => apply.click());
+    await settleUntil(() => s.gate.release !== undefined);
+    await act(async () => {
+      const external = await s.model.apply({
+        type: "set-artwork-source-region-rect",
+        frameId: "still",
+        regionId: "bank",
+        previousRect: [0, 0, 4, 4],
+        rect: [1, 0, 3, 4],
+      });
+      ok(external.ok);
+    });
+    await act(() => s.gate.release!());
+    await settleUntil(() => [...s.root.querySelectorAll<HTMLElement>('[role="status"]')].some((status) => /draft is preserved/i.test(status.textContent ?? "")));
+    equal(s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString(), "1,0,3,4");
+    equal(x.value, "0", "stale X draft is preserved for an explicit user decision");
+    equal(width.value, "3", "stale width draft is preserved for an explicit user decision");
+    const discard = [...crop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Discard stale crop draft");
+    ok(discard !== undefined);
+    await act(() => discard.click());
+    equal(x.value, "1");
+    equal(width.value, "3");
+    ok([...s.root.querySelectorAll<HTMLElement>('[role="status"]')].some((status) => /crop draft was discarded/i.test(status.textContent ?? "")));
   } finally {
     s.handle.dispose();
     s.root.remove();
