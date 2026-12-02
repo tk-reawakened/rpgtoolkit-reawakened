@@ -2,8 +2,10 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { installWasmProvenance } from "@tk-reawakened/runner-web/testing";
-import { assetKey } from "@tk-reawakened/core";
+import { assetKey, loadPackage } from "@tk-reawakened/core";
 import { mobileWorkletProofPrefix } from "./worklet-proof-observer.mjs";
+import { INVALID_AUDIO_BYTES } from "./compressed-audio-proof-package.mjs";
+import { validateCompressedAudioFixtureManifest } from "./compressed-audio-proof.mjs";
 
 const captureAppId = "com.tkreawakened.audiocapture";
 const approvedDecoderHash = readFileSync(new URL("../../packages/runner-web/test/approved-decoder-wasm.sha256", import.meta.url), "utf8").trim();
@@ -18,6 +20,14 @@ const alternateProofMidiBytes = new Uint8Array(readFileSync(new URL("../../packa
 const alternateProofBankSha256 = hash(alternateProofBankBytes);
 const alternateProofMidiSha256 = hash(alternateProofMidiBytes);
 
+export function selectMobileWorkletCaptureEvidence(observed, selectedNodeIdentity) {
+  const selected = (captures) => (captures ?? []).filter((capture) => capture.nodeIdentity === selectedNodeIdentity);
+  return {
+    workletAudioLoopCaptures: selected(observed.workletAudioLoopCaptures),
+    workletAudioSilenceCaptures: selected(observed.workletAudioSilenceCaptures),
+  };
+}
+
 function apkEntries(apkPath) {
   const entries = execFileSync("unzip", ["-Z1", apkPath], { encoding: "utf8" })
     .split(/\r?\n/).filter((entry) => entry && !entry.endsWith("/"));
@@ -27,6 +37,77 @@ function apkEntries(apkPath) {
 
 function readApkMember(apkPath, member) {
   return execFileSync("unzip", ["-p", apkPath, member.replaceAll("[", "[[]").replaceAll("*", "[*]").replaceAll("?", "[?]")], { maxBuffer: 32 * 1024 * 1024 });
+}
+
+function identifyCompressedAudioFormat(bytes) {
+  const data = Buffer.from(bytes);
+  const starts = (text) => data.subarray(0, text.length).toString("ascii") === text;
+  const has = (text) => data.includes(Buffer.from(text, "ascii"));
+  if (starts("OggS")) {
+    if (has("OpusHead")) return "ogg-opus";
+    if (has("\u0001vorbis")) return "ogg-vorbis";
+    return null;
+  }
+  if (starts("ID3") || (data.length >= 2 && data[0] === 0xff && (data[1] & 0xe0) === 0xe0)) return "mp3";
+  if (starts("fLaC")) return "flac";
+  if (!starts("RIFF") || data.toString("ascii", 8, 12) !== "WAVE") return null;
+  for (let offset = 12; offset + 8 <= data.length;) {
+    const id = data.toString("ascii", offset, offset + 4);
+    const size = data.readUInt32LE(offset + 4);
+    const start = offset + 8;
+    if (start + size > data.length) return null;
+    if (id === "fmt " && size >= 16) {
+      let tag = data.readUInt16LE(start);
+      const bits = data.readUInt16LE(start + 14);
+      if (tag === 0xfffe && size >= 40 && data.readUInt16LE(start + 16) >= 22) {
+        const pcmGuid = Buffer.from([1, 0, 0, 0, 0, 0, 16, 0, 128, 0, 0, 170, 0, 56, 155, 113]);
+        const floatGuid = Buffer.from([3, 0, 0, 0, 0, 0, 16, 0, 128, 0, 0, 170, 0, 56, 155, 113]);
+        if (data.subarray(start + 24, start + 40).equals(pcmGuid)) tag = 1;
+        else if (data.subarray(start + 24, start + 40).equals(floatGuid)) tag = 3;
+        else return null;
+      }
+      if (tag === 1 && bits === 24) return "wav-pcm24";
+      if (tag === 1 && bits === 32) return "wav-pcm32";
+      if (tag === 3 && bits === 32) return "wav-float32";
+      return null;
+    }
+    offset = start + size + (size & 1);
+  }
+  return null;
+}
+
+function verifyCompressedAudioPackageAssets(packageBytes, compressedAudio) {
+  const manifest = validateCompressedAudioFixtureManifest(compressedAudio);
+  const loaded = loadPackage({ kind: "tpk", name: "demo.tpk", bytes: new Uint8Array(packageBytes) });
+  if (!loaded.ok) throw new Error(`APK compressed-audio TPK does not load: ${loaded.error.message}`);
+  const members = new Map(loaded.value.files.map(({ path, bytes }) => [assetKey(path), bytes]));
+  const assets = manifest.fixtures.map((fixture) => {
+    const bytes = members.get(assetKey(fixture.asset));
+    if (bytes === undefined) throw new Error(`APK compressed-audio TPK is missing ${fixture.asset}`);
+    const sha256 = hash(bytes);
+    const formatIdentity = identifyCompressedAudioFormat(bytes);
+    if (bytes.byteLength !== fixture.size || sha256 !== fixture.sha256 || formatIdentity !== fixture.format) {
+      throw new Error(`APK compressed-audio member differs from its declared format/size/SHA identity: ${JSON.stringify({
+        format: fixture.format, asset: fixture.asset, actualSize: bytes.byteLength, expectedSize: fixture.size,
+        actualSha256: sha256, expectedSha256: fixture.sha256, formatIdentity,
+      })}`);
+    }
+    return { format: fixture.format, asset: fixture.asset, size: bytes.byteLength, sha256, formatIdentity };
+  });
+  const invalidBytes = members.get(assetKey(manifest.invalid.asset));
+  if (invalidBytes === undefined) throw new Error(`APK compressed-audio TPK is missing invalid control ${manifest.invalid.asset}`);
+  const invalidSha256 = hash(invalidBytes);
+  const invalidFormatIdentity = identifyCompressedAudioFormat(invalidBytes);
+  if (!Buffer.from(invalidBytes).equals(Buffer.from(INVALID_AUDIO_BYTES)) || invalidBytes.byteLength !== manifest.invalid.size
+    || invalidSha256 !== manifest.invalid.sha256 || invalidFormatIdentity !== null) {
+    throw new Error(`APK invalid-audio control differs from its authored invalid bytes: ${JSON.stringify({
+      asset: manifest.invalid.asset, actualSize: invalidBytes.byteLength, expectedSize: manifest.invalid.size,
+      actualSha256: invalidSha256, expectedSha256: manifest.invalid.sha256, invalidFormatIdentity,
+    })}`);
+  }
+  assets.push({ format: "invalid", asset: manifest.invalid.asset, size: invalidBytes.byteLength,
+    sha256: invalidSha256, formatIdentity: "invalid" });
+  return assets;
 }
 export function verifyMobileApkFixture(apkPath, fixture) {
   const packageMember = `assets/public/public/${fixture.package.file}`;
@@ -44,7 +125,17 @@ export function verifyMobileApkFixture(apkPath, fixture) {
       expected: fixture.package,
     })}`);
   }
-  return { packageMember, descriptorMember, packageSha256, packageSize: packageBytes.length, gameId: descriptor.gameId };
+  const compressedAudioAssets = fixture.compressedAudio === undefined
+    ? undefined
+    : verifyCompressedAudioPackageAssets(packageBytes, fixture.compressedAudio);
+  return {
+    packageMember,
+    descriptorMember,
+    packageSha256,
+    packageSize: packageBytes.length,
+    gameId: descriptor.gameId,
+    ...(compressedAudioAssets === undefined ? {} : { compressedAudioAssets }),
+  };
 }
 
 
@@ -74,7 +165,19 @@ export function verifyInstrumentedWorklet(bytes, manifest) {
   return { ok: true, recoveredSha256, instrumentedSha256: manifest.instrumentedSha256 };
 }
 
-export function verifyMobileApkPair(instrumentedApkPath, baselineApkPath, fixture) {
+/**
+ * `derivedPlayers` are the player bundles re-built by the verifier from the checked-out sources
+ * (`player-bundle.mjs#derivePlayerBundle`): the ordinary bundle and the one transformed by the reviewed proof plugin.
+ * The proof APK's running player is accepted only if it is byte-identical to that independently derived bundle; a
+ * marker string or a digest recorded inside the APK under test is never enough.
+ */
+export function verifyMobileApkPair(instrumentedApkPath, baselineApkPath, fixture, derivedPlayers) {
+  const expectedBaselinePlayer = derivedPlayers?.baseline;
+  const expectedInstrumentedPlayer = derivedPlayers?.instrumented;
+  if (!Buffer.isBuffer(expectedBaselinePlayer) || !Buffer.isBuffer(expectedInstrumentedPlayer)
+    || expectedBaselinePlayer.equals(expectedInstrumentedPlayer)) {
+    throw new Error("APK parity requires distinct independently derived ordinary and proof-instrumented player bundles");
+  }
   const baselineEntries = apkEntries(baselineApkPath);
   const instrumentedEntries = apkEntries(instrumentedApkPath);
   if (baselineEntries.includes(manifestMember) || !instrumentedEntries.includes(manifestMember)
@@ -93,9 +196,31 @@ export function verifyMobileApkPair(instrumentedApkPath, baselineApkPath, fixtur
   if (!baseline.equals(instrumented.subarray(manifest.prefixBytes))) {
     throw new Error("uninstrumented APK worklet is not byte-identical to the recovered production worklet");
   }
-  // Compare every other archive payload, including CSP HTML, player/fixture assets, native config and DEX.
+  const playerMember = "assets/public/apps/mobile/player-mobile.js";
+  const playerOriginalMember = "assets/public/apps/mobile/player-mobile.original.js";
+  if (manifest.playerMember !== playerMember || manifest.playerOriginalMember !== playerOriginalMember
+    || !baselineEntries.includes(playerMember) || !instrumentedEntries.includes(playerMember)
+    || !instrumentedEntries.includes(playerOriginalMember)) {
+    throw new Error("proof and baseline APK are missing the exact player-bundle parity witness");
+  }
+  const baselinePlayer = readApkMember(baselineApkPath, playerMember);
+  const originalPlayer = readApkMember(instrumentedApkPath, playerOriginalMember);
+  const instrumentedPlayer = readApkMember(instrumentedApkPath, playerMember);
+  if (!baselinePlayer.equals(expectedBaselinePlayer)) {
+    throw new Error("baseline APK player is not byte-identical to the ordinary bundle derived from these sources");
+  }
+  if (!instrumentedPlayer.equals(expectedInstrumentedPlayer)) {
+    throw new Error("proof APK running player is not byte-identical to the proof-instrumented bundle derived from these sources");
+  }
+  if (!baselinePlayer.equals(originalPlayer) || hash(originalPlayer) !== manifest.playerOriginalSha256
+    || hash(instrumentedPlayer) !== manifest.playerInstrumentedSha256) {
+    throw new Error("proof APK's recorded player witness does not match the derived bundles");
+  }
+  // Compare every other archive payload, including CSP HTML, fixture assets, native config and DEX.
+  // The only non-identical app-code member is the instrumented player, re-derived and byte-compared above.
   // APK signing metadata naturally differs when an APK member changes.
   const compare = (member) => member !== workletMember && member !== manifestMember && member !== rawWasmControlMember
+    && member !== playerMember && member !== playerOriginalMember
     && !/^META-INF\/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC))$/i.test(member);
   const ordinary = baselineEntries.filter(compare).sort();
   const proof = instrumentedEntries.filter(compare).sort();
@@ -119,7 +244,13 @@ export function verifyMobileApkPair(instrumentedApkPath, baselineApkPath, fixtur
     unmodifiedSha256: verified.recoveredSha256,
     instrumentedSha256: verified.instrumentedSha256,
     recoveredSha256: verified.recoveredSha256,
+    playerMember,
+    playerOriginalMember,
+    playerOriginalSha256: hash(originalPlayer),
+    playerInstrumentedSha256: hash(instrumentedPlayer),
+    playerDerivedFromSources: { baselineSha256: hash(expectedBaselinePlayer), instrumentedSha256: hash(expectedInstrumentedPlayer) },
     runningWorkletByteIdenticalToShipped: false,
+    runningPlayerByteIdenticalToShipped: false,
   };
 }
 
@@ -149,6 +280,101 @@ export async function installMobileWasmProvenance(page, {
     window.__tkrMobileAudioContexts = new Map();
     window.__tkrMobileAudioWorkletLoads = [];
     window.__tkrMobileAudioNodes = new Map();
+    window.__tkrMobileHostAudioDecodeInputs = [];
+    window.__tkrMobileHostAudioDecodeTasks = [];
+    window.__tkrMobileHostAudioDecodeInputOverflow = false;
+    const proofRequests = new Map();
+    const decodedRequestIds = new WeakMap();
+    const preparedRequestIds = new WeakMap();
+    const normalizeProofAsset = (asset) => String(asset).replaceAll("\\", "/").toLowerCase();
+    let nextProofRequest = 0;
+    window.__tkrMobileHostAudioProofInputs = [];
+    window.__tkrMobileHostAudioProofFailures = [];
+    window.__tkrMobileHostAudioProof = {
+      begin: (decodeContext, load) => {
+        if (!normalizeProofAsset(load.asset).startsWith("media/host-")) return null;
+        const requestId = `audio-${++nextProofRequest}`;
+        const matchingNodes = [...window.__tkrMobileAudioNodes.values()].filter((entry) =>
+          entry.context === decodeContext && entry.processorName === "tkr-pcm-processor");
+        const nodeIdentity = matchingNodes.length === 1 ? matchingNodes[0].nodeIdentity : null;
+        proofRequests.set(requestId, { requestId, contextId: decodeContext.__tkrMobileProofContextId,
+          asset: normalizeProofAsset(load.asset), voice: load.voice, nodeIdentity });
+        return requestId;
+      },
+      tagPrepared: (decoded, result) => {
+        const requestId = decodedRequestIds.get(decoded);
+        if (requestId !== undefined) preparedRequestIds.set(result, requestId);
+      },
+      prepared: (decodeContext, load, result, expectedRequestId) => {
+        const actualRequestId = preparedRequestIds.get(result) ?? null;
+        const row = proofRequests.get(expectedRequestId);
+        if (row === undefined || actualRequestId !== expectedRequestId || row.nodeIdentity === null
+          || row.contextId !== decodeContext.__tkrMobileProofContextId
+          || row.voice !== load.voice || row.asset !== normalizeProofAsset(load.asset)) {
+          window.__tkrMobileHostAudioProofFailures.push({ expectedRequestId, actualRequestId,
+            contextId: decodeContext.__tkrMobileProofContextId, voice: load.voice, asset: load.asset });
+          return null;
+        }
+        row.resultRequestId = actualRequestId;
+        if (row.inputRecord !== undefined) {
+          row.inputRecord.resultRequestId = actualRequestId;
+          row.inputRecord.resultVoice = load.voice;
+          row.inputRecord.resultAsset = row.asset;
+        }
+        row.voice = load.voice;
+        row.asset = normalizeProofAsset(load.asset);
+        return actualRequestId;
+      },
+    };
+    // A live AudioContext decode is attributed only through that context's own active request. The page-global request
+    // is consulted only by the OfflineAudioContext the host decoder creates for a native-rate decode: it has no proof
+    // context of its own, and must never let a decode on some other live AudioContext borrow the selected request.
+    const observeDecodeAudioData = (decodeContext, nativeDecodeAudioData, args, offline) => {
+      const input = args[0];
+      const requestId = (offline
+        ? window.__tkrMobileActiveHostAudioRequestId
+        : decodeContext.__tkrMobileActiveHostAudioRequestId) ?? null;
+      const candidate = requestId === null ? undefined : proofRequests.get(requestId);
+      const row = candidate !== undefined
+        && (offline || decodeContext.__tkrMobileProofContextId === candidate.contextId) ? candidate : null;
+      const node = row === null || row.nodeIdentity === null
+        ? null : window.__tkrMobileAudioNodes.get(row.nodeIdentity);
+      if (row !== null && node !== null && node !== undefined
+        && node.context.__tkrMobileProofContextId === row.contextId) {
+        const sequence = ++window.__tkrMobileOutputRecordSequence;
+        if (!(input instanceof ArrayBuffer) || input.byteLength > 1_048_576
+          || window.__tkrMobileHostAudioDecodeTasks.length >= 128) {
+          window.__tkrMobileHostAudioDecodeInputOverflow = true;
+        } else {
+          const inputByteLength = input.byteLength;
+          const inputSnapshot = input.slice(0);
+          const inputRecord = { requestId, nodeIdentity: row.nodeIdentity, contextId: row.contextId, seq: sequence,
+            asset: row.asset, voice: row.voice, byteLength: inputByteLength, sha256: null };
+          row.inputRecord = inputRecord;
+          const task = crypto.subtle.digest("SHA-256", inputSnapshot).then((digest) => {
+            inputRecord.sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+            window.__tkrMobileHostAudioDecodeInputs.push(inputRecord);
+          }).catch(() => {
+            window.__tkrMobileHostAudioDecodeInputOverflow = true;
+          });
+          window.__tkrMobileHostAudioDecodeTasks.push(task);
+        }
+      }
+      const decoding = nativeDecodeAudioData.apply(decodeContext, args);
+      if (row === null) return decoding;
+      return decoding.then((decoded) => {
+        decodedRequestIds.set(decoded, row.requestId);
+        return decoded;
+      });
+    };
+    const OriginalOfflineAudioContext = window.OfflineAudioContext;
+    if (typeof OriginalOfflineAudioContext === "function"
+      && typeof OriginalOfflineAudioContext.prototype.decodeAudioData === "function") {
+      const nativeOfflineDecodeAudioData = OriginalOfflineAudioContext.prototype.decodeAudioData;
+      OriginalOfflineAudioContext.prototype.decodeAudioData = function (...args) {
+        return observeDecodeAudioData(this, nativeOfflineDecodeAudioData, args, true);
+      };
+    }
     window.AudioContext = class extends OriginalAudioContext {
       constructor(...args) {
         super(...args);
@@ -156,6 +382,8 @@ export async function installMobileWasmProvenance(page, {
         this.__tkrMobileProofContextId = contextId;
         window.__tkrMobileAudioContext = this;
         window.__tkrMobileAudioContexts.set(contextId, this);
+        const nativeDecodeAudioData = this.decodeAudioData;
+        this.decodeAudioData = (...args) => observeDecodeAudioData(this, nativeDecodeAudioData, args, false);
         this.addEventListener("statechange", () => {
           if (window.__tkrMobileAudioContextEvents.length < 64) {
             window.__tkrMobileAudioContextEvents.push({ contextId, seq: ++window.__tkrMobileOutputRecordSequence, state: this.state });
@@ -225,7 +453,9 @@ export async function installMobileWasmProvenance(page, {
         if (!Number.isInteger(contextId)) throw new Error("production PCM worklet has no instrumented AudioContext identity");
         const nodeIdentity = `${contextId}:${++window.__tkrMobileAudioNodeSequence}`;
         this.__tkrMobileProofNodeIdentity = nodeIdentity;
-        window.__tkrMobileAudioNodes.set(nodeIdentity, { context, contextId, nodeIdentity, processorId, node: this });
+        window.__tkrMobileAudioNodes.set(nodeIdentity, {
+          context, contextId, nodeIdentity, processorId, processorName: name, node: this,
+        });
         const records = window.__tkrMobileOutputRecords;
         const record = (entry) => {
           if (records.length >= 512) {
@@ -547,10 +777,29 @@ export async function installMobileWasmProvenance(page, {
           };
           probe.port.postMessage(command);
         });
+        const waitForCompleteInvalidSilence = async () => {
+          const expiresAt = Date.now() + 10_000;
+          while (Date.now() < expiresAt) {
+            const audio = await request("audio-events", (data) => data?.kind === "audio-events");
+            const captures = audio.invalidAudioSilenceCaptures ?? [];
+            if (captures.length > 1) throw new Error("worklet reported multiple invalid-media silence intervals");
+            const [capture] = captures;
+            if (capture !== undefined && capture.stopFrame !== null) {
+              if (capture.complete !== true) {
+                throw new Error(`invalid-media silence capture stopped with missing frames: ${JSON.stringify(capture)}`);
+              }
+              return audio;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 25));
+          }
+          throw new Error("worklet did not complete the invalid-media silence interval before the provenance deadline");
+        };
         let workletUses;
         let workletAudioQuanta = [];
         let workletAudioQuantumOverwrites;
         let workletAudioCaptureWindows;
+        let workletAudioLoopCaptures = [];
+        let workletAudioSilenceCaptures = [];
         try {
           const audio = await request("audio-events", (data) => data?.kind === "audio-events");
           if (audio.overflow) throw new Error("worklet audio observer overflowed before negative controls");
@@ -620,8 +869,10 @@ export async function installMobileWasmProvenance(page, {
           controlNode.disconnect();
           controlMute.disconnect();
           window.__tkrMobileNegativeControlMode = false;
-          const finalAudio = await request("audio-events", (data) => data?.kind === "audio-events");
+          const finalAudio = await waitForCompleteInvalidSilence();
           workletAudioQuanta = finalAudio.audioQuanta ?? [];
+          workletAudioLoopCaptures = finalAudio.hostAudioLoopCaptures ?? [];
+          workletAudioSilenceCaptures = finalAudio.invalidAudioSilenceCaptures ?? [];
           workletAudioQuantumOverwrites = finalAudio.audioQuantumOverwrites;
           const selectedCapturePort = selectedAudioNode.node.port;
           workletAudioCaptureWindows = await new Promise((resolve, reject) => {
@@ -645,11 +896,15 @@ export async function installMobileWasmProvenance(page, {
             selectedCapturePort.postMessage({ kind: "tkr.proof.capture-evidence", nodeIdentity: selectedNodeIdentity });
           });
           if (finalAudio.overflow) throw new Error("worklet audio observer overflowed during negative controls");
-          records = await Promise.all(finalAudio.events.map(async ({ bankBytes, midiBytes, ...entry }) => ({
-            ...entry,
-            bankBytesSha256: bankBytes instanceof Uint8Array ? await hash(bankBytes) : null,
-            midiSha256: midiBytes instanceof Uint8Array ? await hash(midiBytes) : null,
-          })));
+          records = await Promise.all(finalAudio.events.map(async ({ bankBytes, midiBytes, ...entry }) => {
+            const midiSha256 = midiBytes instanceof Uint8Array ? await hash(midiBytes) : null;
+            return {
+              ...entry,
+              bankBytesSha256: bankBytes instanceof Uint8Array ? await hash(bankBytes) : null,
+              midiSha256,
+              ...(entry.kind === "load" ? { assetBytesSha256: midiSha256 } : {}),
+            };
+          }));
           await request("unknown", (data) => data === "unknown-complete");
           const rawWorkletUses = await request("sources", Array.isArray);
           workletUses = await Promise.all(rawWorkletUses.map(async (use) => {
@@ -668,6 +923,11 @@ export async function installMobileWasmProvenance(page, {
           probe.disconnect();
           mute.disconnect();
         }
+        await Promise.all(window.__tkrMobileHostAudioDecodeTasks);
+        if (!Array.isArray(window.__tkrMobileHostAudioDecodeInputs) || window.__tkrMobileHostAudioDecodeInputOverflow === true
+          || window.__tkrMobileHostAudioProofFailures.length > 0) {
+          throw new Error(`host-audio decoder-input proof evidence is absent, failed identity binding, or overflowed: ${JSON.stringify(window.__tkrMobileHostAudioProofFailures)}`);
+        }
         return {
           session: { timeOrigin: performance.timeOrigin, tick: window.__mobile?.tick ?? -1, board: window.__mobile?.board ?? null },
           selectedContextId: selectedAudioNode.contextId,
@@ -677,9 +937,12 @@ export async function installMobileWasmProvenance(page, {
           records,
           pageUses,
           workletUses,
+          hostAudioDecodeInputs: window.__tkrMobileHostAudioDecodeInputs,
           workletLoads: window.__tkrMobileAudioWorkletLoads.map(({ contextId, url, error }) => ({ contextId, url, error })),
           workletAudioQuanta,
+          workletAudioLoopCaptures,
           workletAudioQuantumOverwrites,
+          workletAudioSilenceCaptures,
           workletAudioCaptureWindows,
         };
       }, {
@@ -787,10 +1050,13 @@ export async function installMobileWasmProvenance(page, {
         cueNegativeControls,
         pageRuntimeUses,
         workletRuntimeUses,
+        hostAudioDecodeInputs: observed.hostAudioDecodeInputs,
         workletOutputQuanta: observed.workletAudioQuanta.filter((quantum) => quantum.nodeIdentity === selectedNodeIdentity),
         workletOutputQuantumOverwrites: observed.workletAudioQuantumOverwrites,
         workletOutputCaptureWindows: observed.workletAudioCaptureWindows,
         audioEvents: { plays, controls },
+        records: observed.records,
+        ...selectMobileWorkletCaptureEvidence(observed, selectedNodeIdentity),
         cuePlayback: cue,
       };
       return {

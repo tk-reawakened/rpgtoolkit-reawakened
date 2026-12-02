@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
+import { derivePlayerBundle, playerBundleOptions } from "./player-bundle.mjs";
 
 // Browser, mobile, editor and desktop builds use the same real bundled decoder under ADR 0047.
 // It is only loaded from G6-cleared dependencies; CSP allows WebAssembly and continues to forbid
@@ -22,13 +23,8 @@ mkdirSync(join(root, "apps", "mobile"), { recursive: true });
 const mobile = join(root, "packages", "runner-mobile");
 
 await build({
-  entryPoints: [join(mobile, "app", "player.ts")],
+  ...(await playerBundleOptions(root, { instrumented: process.env.MOBILE_PROVENANCE_INSTRUMENT === "1" })),
   outfile: hostBuildOutput(root, "mobile", "player-mobile.js"),
-  bundle: true,
-  format: "iife",
-  platform: "browser",
-  target: "chrome120",
-  logLevel: "warning",
 });
 
 
@@ -56,9 +52,11 @@ cpSync(hostBuildOutput(root, "mobile", "player-mobile.js"), join(mobileAppAssets
 cpSync(hostBuildOutput(root, "mobile", "audio-worklet.js"), join(mobileAppAssets, "audio-worklet.js"));
 const provenanceManifestPath = join(mobileAppAssets, "audio-worklet.provenance.json");
 const rawWasmControlPath = join(mobileAppAssets, "raw-wasm-control.wasm");
+const originalPlayerMemberPath = join(mobileAppAssets, "player-mobile.original.js");
 // Proof-only files must not survive into an ordinary build that reuses this dist directory.
 rmSync(provenanceManifestPath, { force: true });
 rmSync(rawWasmControlPath, { force: true });
+rmSync(originalPlayerMemberPath, { force: true });
 
 // A proof-only build may prepend WebAssembly provenance instrumentation to the packaged worklet. The seam sits after
 // bundling and before packaging, so the shipped build and CSP are untouched: the ordinary build never sets this.
@@ -66,22 +64,33 @@ rmSync(rawWasmControlPath, { force: true });
 if (process.env.MOBILE_PROVENANCE_INSTRUMENT === "1") {
   const { createHash } = await import("node:crypto");
   const { writeFileSync: writeNow } = await import("node:fs");
+  const playerPath = join(mobileAppAssets, "player-mobile.js");
+  const originalPlayer = await derivePlayerBundle(root, { instrumented: false });
+  const instrumentedPlayer = readFileSync(playerPath);
+  const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  if (!instrumentedPlayer.includes(Buffer.from("__tkrMobileHostAudioProof"))
+    || originalPlayer.includes(Buffer.from("__tkrMobileHostAudioProof"))) {
+    throw new Error("proof instrumentation is not confined to the exact player bundle transformation");
+  }
+  writeNow(originalPlayerMemberPath, originalPlayer);
   const workletPath = join(mobile, "dist", "apps", "mobile", "audio-worklet.js");
   const unmodified = readFileSync(workletPath);
   const { mobileWorkletProofPrefix } = await import("./worklet-proof-observer.mjs");
   const prefix = mobileWorkletProofPrefix();
   const instrumented = Buffer.concat([prefix, unmodified]);
-  const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-  const recovered = instrumented.subarray(prefix.length);
   const manifest = {
     schema: 1,
     artifact: "instrumented-test-only",
-    note: "The running worklet in this APK is the production worklet plus a provenance prefix; it is not byte-identical to the shipped worklet.",
+    note: "The running player in this APK has proof-only source instrumentation. player-mobile.original.js preserves the exact unmodified bundle for paired-APK byte comparison.",
     member: "assets/public/apps/mobile/audio-worklet.js",
     prefixBytes: prefix.length,
     unmodifiedSha256: sha256(unmodified),
     instrumentedSha256: sha256(instrumented),
-    recoveredSha256: sha256(recovered),
+    recoveredSha256: sha256(instrumented.subarray(prefix.length)),
+    playerMember: "assets/public/apps/mobile/player-mobile.js",
+    playerOriginalMember: "assets/public/apps/mobile/player-mobile.original.js",
+    playerOriginalSha256: sha256(originalPlayer),
+    playerInstrumentedSha256: sha256(instrumentedPlayer),
   };
   if (manifest.recoveredSha256 !== manifest.unmodifiedSha256) {
     throw new Error(`provenance prefix is not a pure prepend; stripping it did not recover the production worklet: ${JSON.stringify(manifest)}`);

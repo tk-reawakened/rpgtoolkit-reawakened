@@ -1,0 +1,266 @@
+import {
+  COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS,
+  COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
+  COMPRESSED_AUDIO_FIXTURES,
+  COMPRESSED_AUDIO_LOOP_SECONDS,
+  COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT,
+  COMPRESSED_AUDIO_START_KEY,
+  INVALID_AUDIO_ASSET,
+} from "./compressed-audio-proof-package.mjs";
+
+const sha256Pattern = /^[a-f0-9]{64}$/;
+const assetKey = (asset) => String(asset).replaceAll("\\", "/").replace(/^\/+/, "").toLowerCase();
+
+function requireCondition(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+export function validateCompressedAudioFixtureManifest(compressedAudio) {
+  requireCondition(compressedAudio !== null && typeof compressedAudio === "object", "compressed-audio fixture metadata is absent");
+  const fixtures = compressedAudio.fixtures;
+  requireCondition(Array.isArray(fixtures), "compressed-audio fixture list is absent");
+  const byFormat = new Map();
+  for (const fixture of fixtures) {
+    requireCondition(fixture !== null && typeof fixture === "object" && typeof fixture.format === "string",
+      `invalid compressed-audio fixture row: ${JSON.stringify(fixture)}`);
+    requireCondition(!byFormat.has(fixture.format), `duplicate compressed-audio fixture row: ${fixture.format}`);
+    byFormat.set(fixture.format, fixture);
+  }
+  const expectedFormats = new Set(COMPRESSED_AUDIO_FIXTURES.map(({ format }) => format));
+  requireCondition(byFormat.size === expectedFormats.size, `compressed-audio fixture rows are incomplete: ${[...byFormat.keys()].join(", ")}`);
+  for (const expected of COMPRESSED_AUDIO_FIXTURES) {
+    const fixture = byFormat.get(expected.format);
+    requireCondition(fixture !== undefined, `compressed-audio fixture row is missing: ${expected.format}`);
+    requireCondition(assetKey(fixture.asset) === assetKey(`Media/${expected.file}`),
+      `${expected.format} fixture asset mismatch: ${fixture.asset}`);
+    requireCondition(sha256Pattern.test(fixture.sha256 ?? ""), `${expected.format} fixture SHA-256 is invalid`);
+    requireCondition(Number.isSafeInteger(fixture.size) && fixture.size > 0, `${expected.format} fixture size is invalid`);
+    requireCondition(sha256Pattern.test(fixture.decoderInputSha256 ?? "")
+      && Number.isSafeInteger(fixture.decoderInputSize) && fixture.decoderInputSize > 0,
+    `${expected.format} decoder-input identity is invalid`);
+    requireCondition(fixture.expectedLengthTicks === COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
+      `${expected.format} expected header length changed: ${fixture.expectedLengthTicks}`);
+  }
+  const invalid = compressedAudio.invalid;
+  requireCondition(invalid !== null && typeof invalid === "object" && assetKey(invalid.asset) === assetKey(INVALID_AUDIO_ASSET),
+    "invalid-media control fixture is missing or has the wrong asset path");
+  requireCondition(sha256Pattern.test(invalid.sha256 ?? "") && Number.isSafeInteger(invalid.size) && invalid.size > 0,
+    "invalid-media control identity is malformed");
+  const sequence = compressedAudio.sequence;
+  requireCondition(sequence?.startKey === COMPRESSED_AUDIO_START_KEY && !("initialDelaySeconds" in sequence),
+    "compressed-audio sequence must start on the harness key gate after the SF3 capture, not on a timer");
+  requireCondition(sequence?.fixtureCount === expectedFormats.size
+    && sequence.expectedLengthTicks === COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS
+    && sequence.requiredRepeatCount === COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT
+    && sequence.cueStartLatencyMarginSeconds === COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS
+    && sequence.perFixtureSeconds === COMPRESSED_AUDIO_LOOP_SECONDS
+    && sequence.perFixtureSeconds >= (sequence.expectedLengthTicks / 60) * sequence.requiredRepeatCount
+      + sequence.cueStartLatencyMarginSeconds,
+  "compressed-audio sequence does not reserve four full periods plus bounded cue-start latency");
+  requireCondition(compressedAudio.scriptPath === "Prg/mobile-compressed-audio-proof.prg",
+    "compressed-audio proof script path changed unexpectedly");
+  return { fixtures: [...byFormat.values()], invalid, sequence };
+}
+
+export function validateCompressedAudioProof({
+  compressedAudio,
+  packageSha256,
+  apkSha256,
+  packagedAssetIntegrity,
+  platform,
+  deviceModel,
+  webView,
+  records,
+  hostAudioDecodeInputs,
+  loopCaptures,
+  invalidAudioSilenceCaptures,
+  invalidAudioWarning,
+}) {
+  const manifest = validateCompressedAudioFixtureManifest(compressedAudio);
+  requireCondition(sha256Pattern.test(packageSha256 ?? ""), "compressed-audio proof has no exact package SHA-256");
+  requireCondition(sha256Pattern.test(apkSha256 ?? ""), "compressed-audio proof has no exact APK SHA-256");
+  requireCondition(typeof platform === "string" && platform.includes("API 36"), `compressed-audio proof is not API 36: ${platform}`);
+  requireCondition(typeof deviceModel === "string" && deviceModel.length > 0, "compressed-audio proof has no Android device model");
+  requireCondition(webView !== null && typeof webView?.package === "string" && typeof webView?.version === "string"
+    && webView.package.length > 0 && webView.version.length > 0, "compressed-audio proof has no exact Android WebView identity");
+  requireCondition(Array.isArray(records), "mobile worklet event trace is missing");
+  requireCondition(Array.isArray(loopCaptures), "mobile worklet loop-capture trace is missing");
+  requireCondition(Array.isArray(invalidAudioSilenceCaptures), "invalid-media isolated-silence trace is missing");
+  requireCondition(Array.isArray(hostAudioDecodeInputs), "original host decoder input evidence is missing");
+  requireCondition(Array.isArray(packagedAssetIntegrity), "compressed-audio APK asset integrity evidence is missing");
+
+  const integrityByFormat = new Map();
+  for (const row of packagedAssetIntegrity) {
+    requireCondition(row !== null && typeof row === "object" && typeof row.format === "string"
+      && !integrityByFormat.has(row.format), `invalid or duplicate packaged audio asset integrity row: ${JSON.stringify(row)}`);
+    integrityByFormat.set(row.format, row);
+  }
+  requireCondition(integrityByFormat.size === manifest.fixtures.length + 1,
+    `packaged APK audio asset integrity rows are incomplete: ${[...integrityByFormat.keys()].join(", ")}`);
+
+  const fixtures = [];
+  requireCondition(hostAudioDecodeInputs.length === manifest.fixtures.length,
+    `host decoder input evidence is incomplete or has unexpected assets: ${hostAudioDecodeInputs.length}`);
+  const requestIds = hostAudioDecodeInputs.map((input) => input.requestId);
+  requireCondition(requestIds.every((requestId) => typeof requestId === "string" && requestId.length > 0)
+    && new Set(requestIds).size === requestIds.length,
+  "host decoder request identities are missing or duplicated");
+  for (const expected of manifest.fixtures) {
+    const expectedAsset = assetKey(expected.asset);
+    const integrity = integrityByFormat.get(expected.format);
+    requireCondition(integrity !== undefined && assetKey(integrity.asset) === expectedAsset
+      && integrity.sha256 === expected.sha256 && integrity.size === expected.size
+      && integrity.formatIdentity === expected.format,
+    `${expected.format} fixture bytes in the packaged APK do not match their format/size/SHA identity: ${JSON.stringify(integrity)}`);
+
+    const inputs = hostAudioDecodeInputs.filter((input) => assetKey(input.asset) === expectedAsset
+      && input.byteLength === expected.decoderInputSize && input.sha256 === expected.decoderInputSha256);
+    const prepared = records.filter((record) => record.direction === "out" && record.kind === "prepared"
+      && assetKey(record.asset) === expectedAsset);
+    const readyEvents = records.filter((record) => record.direction === "in" && record.kind === "ready"
+      && assetKey(record.asset) === expectedAsset);
+    const plays = records.filter((record) => record.direction === "out" && record.kind === "play"
+      && assetKey(record.asset) === expectedAsset);
+    const captures = loopCaptures.filter((capture) => assetKey(capture.asset) === expectedAsset);
+    requireCondition(inputs.length === 1, `${expected.format} must have exactly one observed input at the host decoder boundary; got ${inputs.length}`);
+    requireCondition(prepared.length === 1, `${expected.format} must have exactly one real prepared-PCM event; got ${prepared.length}`);
+    requireCondition(readyEvents.length === 1, `${expected.format} must have exactly one actual worklet ready event; got ${readyEvents.length}`);
+    requireCondition(plays.length === 1, `${expected.format} must have exactly one real playback cue; got ${plays.length}`);
+    requireCondition(captures.length === 1, `${expected.format} must have exactly one output-loop capture; got ${captures.length}`);
+    const [input] = inputs;
+    const [preparation] = prepared;
+    const [ready] = readyEvents;
+    const [play] = plays;
+    const [capture] = captures;
+    requireCondition(preparation.lengthTicks === expected.expectedLengthTicks && ready.lengthTicks === expected.expectedLengthTicks,
+      `${expected.format} prepared/actual-ready length mismatch: ${preparation.lengthTicks}/${ready.lengthTicks} != ${expected.expectedLengthTicks}`);
+    requireCondition(Number.isSafeInteger(preparation.periodFrames) && preparation.periodFrames > 0
+      && Number.isSafeInteger(preparation.outputRateHz) && preparation.outputRateHz > 0
+      && preparation.sampleRate === preparation.outputRateHz,
+    `${expected.format} prepared PCM sample-rate or frame count is invalid`);
+    const lengthFrames = Math.floor((expected.expectedLengthTicks * preparation.outputRateHz + 30) / 60);
+    requireCondition(preparation.periodFrames === lengthFrames,
+      `${expected.format} prepared PCM duration is not the header-derived tick length: ${preparation.periodFrames} != ${lengthFrames}`);
+    requireCondition(typeof input.nodeIdentity === "string" && input.nodeIdentity === preparation.nodeIdentity
+      && Number.isSafeInteger(input.contextId) && input.nodeIdentity.startsWith(`${input.contextId}:`)
+      && preparation.nodeIdentity === ready.nodeIdentity
+      && ready.nodeIdentity === play.nodeIdentity && play.nodeIdentity === capture.nodeIdentity
+      && preparation.voice === ready.voice && ready.voice === play.voice
+      && play.voice === capture.voice && preparation.track === "music" && Number.isSafeInteger(input.seq)
+      && Number.isSafeInteger(preparation.seq) && Number.isSafeInteger(ready.seq) && Number.isSafeInteger(play.seq)
+      && preparation.seq < ready.seq && ready.seq < play.seq
+      && input.requestId === input.resultRequestId && input.requestId === preparation.requestId
+      && input.voice === preparation.voice && input.resultVoice === preparation.voice
+      && assetKey(input.asset) === expectedAsset && assetKey(input.resultAsset) === expectedAsset,
+    `${expected.format} decoder input/result are not bound to the exact prepared voice, asset, and worklet playback`);
+    requireCondition(play.track === "music" && play.loop === true
+      && Number.isSafeInteger(play.cue) && play.cue > 0
+      && Number.isSafeInteger(play.positionTicks) && play.positionTicks >= 0 && play.positionTicks < ready.lengthTicks,
+    `${expected.format} playback cue was not the prepared looping voice at a valid cue-time position`);
+    requireCondition(capture.track === play.track && capture.loop === true
+      && capture.lengthTicks === expected.expectedLengthTicks && capture.startFrame === play.currentFrame,
+    `${expected.format} output capture is not bound to the prepared looping cue`);
+    requireCondition(capture.periodFrames === lengthFrames && capture.sampleRate === preparation.outputRateHz
+      && capture.channelLayoutValid === true && capture.soleContributor === true
+      && capture.targetFrames === lengthFrames * manifest.sequence.requiredRepeatCount
+      && capture.capturedFrames === capture.targetFrames && capture.complete === true,
+    `${expected.format} did not capture the bounded full-period loop from its sole prepared voice with its prepared channel layout: ${JSON.stringify(capture)}`);
+    requireCondition(capture.frameSequenceValid === true && Number.isSafeInteger(capture.startFrame)
+      && Number.isSafeInteger(capture.firstOutputFrame) && Number.isSafeInteger(capture.stopFrame)
+      && capture.firstOutputFrame === capture.startFrame
+      && capture.stopFrame - capture.startFrame >= capture.targetFrames,
+    `${expected.format} loop output has a frame gap or did not remain active for four header-derived periods from its selected cue`);
+    requireCondition(Number.isFinite(capture.outputPeak) && capture.outputPeak > 0.001,
+      `${expected.format} loop output was silent or below the non-silence threshold`);
+    requireCondition(Number.isFinite(capture.repeatMaxError) && capture.repeatMaxError <= 0.00001,
+      `${expected.format} PCM did not repeat at the measured source-period boundary: ${capture.repeatMaxError}`);
+    requireCondition(Number.isFinite(capture.sourceGain) && capture.sourceGain > 0
+      && Number.isFinite(capture.sourceMaxError) && capture.sourceMaxError <= 0.001,
+    `${expected.format} output does not match the selected prepared PCM at its cue offset: gain=${capture.sourceGain}, maxError=${capture.sourceMaxError}`);
+
+    fixtures.push({
+      format: expected.format,
+      asset: expected.asset,
+      fixtureSha256: integrity.sha256,
+      fixtureSize: integrity.size,
+      headerLengthTicks: expected.expectedLengthTicks,
+      readyLengthTicks: ready.lengthTicks,
+      sampleRateHz: preparation.outputRateHz,
+      periodFrames: preparation.periodFrames,
+      loop: play.loop,
+      cueId: play.cue,
+      startPositionTicks: play.positionTicks,
+      observedOutputFrames: capture.capturedFrames,
+      observedLoopSeconds: capture.periodFrames / capture.sampleRate,
+      outputPeak: capture.outputPeak,
+      maximumRepeatError: capture.repeatMaxError,
+      maximumSelectedPcmError: capture.sourceMaxError,
+    });
+  }
+
+  const invalidAsset = assetKey(manifest.invalid.asset);
+  const invalidIntegrity = integrityByFormat.get("invalid");
+  requireCondition(invalidIntegrity !== undefined && assetKey(invalidIntegrity.asset) === invalidAsset
+    && invalidIntegrity.sha256 === manifest.invalid.sha256 && invalidIntegrity.size === manifest.invalid.size
+    && invalidIntegrity.formatIdentity === "invalid",
+  `invalid-control bytes in the packaged APK do not match their format/size/SHA identity: ${JSON.stringify(invalidIntegrity)}`);
+  const invalidLoads = records.filter((record) => record.direction === "out" && record.kind === "load"
+    && assetKey(record.asset) === invalidAsset);
+  const invalidPlays = records.filter((record) => record.direction === "out" && record.kind === "play"
+    && assetKey(record.asset) === invalidAsset);
+  const invalidPrepares = records.filter((record) => record.direction === "out" && record.kind === "prepared"
+    && assetKey(record.asset) === invalidAsset);
+  const invalidErrors = records.filter((record) => record.direction === "in" && record.kind === "error"
+    && assetKey(record.asset) === invalidAsset);
+  const invalidStops = records.filter((record) => record.direction === "out" && record.kind === "stop"
+    && assetKey(record.asset) === invalidAsset);
+  requireCondition(invalidLoads.length === 1 && invalidErrors.length === 1 && invalidStops.length === 1
+    && invalidErrors[0].code === "format.unsupported"
+    && invalidLoads[0].assetDataByteLength === manifest.invalid.size
+    && invalidLoads[0].assetBytesSha256 === manifest.invalid.sha256
+    && invalidLoads[0].nodeIdentity === invalidErrors[0].nodeIdentity
+    && invalidErrors[0].nodeIdentity === invalidStops[0].nodeIdentity
+    && invalidLoads[0].voice === invalidErrors[0].voice && invalidErrors[0].voice === invalidStops[0].voice
+    && invalidLoads[0].seq < invalidErrors[0].seq && invalidErrors[0].seq < invalidStops[0].seq
+    && invalidPlays.length === 0 && invalidPrepares.length === 0,
+  `invalid-media control lacks its same-node/voice unsupported load-to-error sequence with the expected decoder bytes: ${JSON.stringify({
+    invalidLoads, invalidErrors, invalidStops, invalidPlays, invalidPrepares,
+  })}`);
+  requireCondition(invalidAudioSilenceCaptures.length === 1, `invalid-media control must have exactly one isolated silence capture; got ${invalidAudioSilenceCaptures.length}`);
+  const [silence] = invalidAudioSilenceCaptures;
+  requireCondition(silence.nodeIdentity === invalidLoads[0].nodeIdentity && silence.voice === invalidLoads[0].voice
+    && assetKey(silence.asset) === invalidAsset && silence.track === invalidLoads[0].track
+    && silence.startFrame === invalidLoads[0].currentFrame && silence.stopFrame === invalidStops[0].currentFrame
+    && silence.firstOutputFrame === silence.startFrame && silence.frameSequenceValid === true
+    && silence.complete === true && silence.isolated === true
+    && Number.isSafeInteger(silence.capturedFrames) && silence.capturedFrames === silence.stopFrame - silence.startFrame
+    && Number.isFinite(silence.sampleRate) && silence.sampleRate > 0
+    && silence.capturedFrames >= silence.sampleRate * 0.25
+    && silence.outputPeak === 0,
+  `invalid-media control did not produce a complete isolated, continuous, measured-silence interval: ${JSON.stringify(silence)}`);
+  requireCondition(typeof invalidAudioWarning === "string" && invalidAudioWarning.includes("format.unsupported"),
+    `mobile page did not surface the invalid-media format.unsupported diagnostic: ${String(invalidAudioWarning)}`);
+
+  return {
+    status: "observed",
+    platform,
+    deviceModel,
+    webView: { package: webView.package, version: webView.version },
+    packageSha256,
+    apkSha256,
+    capture: "proof-instrumented production AudioWorklet PCM output; not Android speaker/acoustic evidence",
+    packagedAssetIntegrity,
+    fixtures,
+    unsupportedControl: {
+      asset: manifest.invalid.asset,
+      fixtureSha256: invalidIntegrity.sha256,
+      fixtureSize: invalidIntegrity.size,
+      code: invalidErrors[0].code,
+      diagnostic: invalidAudioWarning,
+      prepared: false,
+      played: false,
+      observedSilenceFrames: silence.capturedFrames,
+      observedSilencePeak: silence.outputPeak,
+    },
+  };
+}
