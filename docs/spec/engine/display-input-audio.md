@@ -34,6 +34,8 @@ The editor's script test-runner differs: on overflow it waits for a key and clea
 <a id="reawakened-iso2d-projection"></a>
 **Reawakened rule (OWNER; non-parity 2D-on-iso projection).** An ordinary 32×32 source tile is projected to a 64×32 diamond by a fixed nearest-neighbour affine map. Source coordinates use integer floor/round rules defined by the compositor, and pixels outside the exact diamond mask are transparent; the resulting `blit` sets `iso2d: true`. This is a Reawakened rule, not a legacy-parity claim. **Deferred decision (round 7, Q11):** the owner-relayed answer is that the legacy conversion averages pairs of source pixels instead of choosing the nearest pixel, and that its opaque diamond is 62 pixels wide. This rule is deliberately unchanged because the rule is non-parity and entry 4.18 is building on it; whether to adopt averaging and the 62-pixel diamond is a separate decision for the owner.
 
+The [editor's permanent conversion](../../editor-features.md#permanent-iso-conversion) exports a separate `.iso`. It does not use or change this draw-time projection.
+
 **Reawakened rule (OWNER; projected sprite y).** For isometric sprite ordering, use the projected screen-space y of the sprite reference point, never raw board y.
 
 **Reawakened rule (OWNER; integer projection convention).** For destination diamond coordinates `(X,Y)` in the inclusive 64×32 raster, reject cells outside the exact mask described by [tiles.md](../formats/tiles.md#isometric-tiles), map accepted cells to source-square coordinates with the fixed affine map, and choose the nearest source pixel with integer half-up rounding. No floating-point edge test is permitted.

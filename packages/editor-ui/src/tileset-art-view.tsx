@@ -1068,11 +1068,12 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           aria-controls={previewOrigin?.kind === "effects" ? `${ids}-preview` : undefined} /></span>
         {importButton}
         {tileDestination === undefined || active === undefined ? null : <span ref={destinationTrigger}><CommandButton command="tilesetDestination.open" /></span>}
+        <CommandButton command="tilesetArt.exportIso" />
       </div> : <div>
         <p class="tkr-tileset-art-empty" role="status">This tileset contains no tiles.</p>
         {importButton}
+        <CommandButton command="tilesetArt.exportIso" />
       </div>}
-      <CommandButton command="tilesetArt.exportIso" />
       <div class={previewOrigin === null ? undefined : "tkr-tileset-art-effect-layout"}>
       {active === undefined ? null : <div class="tkr-tileset-art-canvas-wrap">
         <canvas

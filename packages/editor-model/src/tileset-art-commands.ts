@@ -65,7 +65,7 @@ export const TILESET_ART_COMMANDS = defineCommands<TilesetArtCommandContext>([
   { id: "tilesetArt.importImage", label: "Import Tile Image", description: "Choose an image and review a tile-sized crop to replace a slot or append a tile.", category: "Edit",
     enabled: (context) => !context.imageImportAvailable ? "This host cannot choose an outside image" : context.previewOpen ? "An artwork preview or file picker is already open" : context.imageImportEnabled || "The tileset cannot be edited now",
     run: (context) => context.openImageImport() },
-  { id: "tilesetArt.exportIso", label: "Convert Tileset to .iso", description: "Save a separate v30/detail150 isometric tileset without changing the source document or preview projection.", category: "Edit",
+  { id: "tilesetArt.exportIso", label: "Export Tileset as .iso", description: "Turn all tiles into a separate isometric tileset. The open tileset and its preview do not change.", category: "Edit",
     enabled: (context) => context.isoExportAvailable || "This host cannot save an .iso export", run: (context) => context.exportIso() },
 ]);
 
