@@ -430,7 +430,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
         const now = await currentHash(file.path);
         const interrupted = file.status === "writing" || file.status === "failed";
-        if (group.reason === "before-restore" && now === file.after) {
+        if (group.reason === "before-restore" && now === file.after && (group.schema !== 2 || await diskHash(file.path) === now)) {
           file.status = "already-as-wanted";
           file.message = "Already as wanted";
           await persist(group);
@@ -463,6 +463,12 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
           if (!saved.ok && saved.error.code !== "not-found") throw new Error(saved.error.message);
           if (saved.ok && removesSavedTileSlots(file.path, saved.value, bytes)) {
             throw new Error(`${file.path} was not restored: that version would remove saved slots that other assets may use.`);
+          }
+        }
+        if (group.schema === 2) {
+          const saved = await diskHash(file.path);
+          if (saved !== file.before && saved !== file.after) {
+            throw new Error(`${file.path} no longer matches either version in this checkpoint; the newer saved file was kept.`);
           }
         }
         const lateDependencyRefusal = await prerequisitesReady(group, file);

@@ -1,8 +1,10 @@
 import { deepEqual, equal, match, ok } from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { BinaryReader, readTileBitmap, readTileset, TILE_BITMAP_MAGIC, tilesetDetail, writeTileBitmap, writeTileset } from "@tk-reawakened/core";
 import { platformError } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import { createCheckpointGroups } from "../src/checkpoint-groups.ts";
 import { growTilesetSheet } from "../src/tileset-sheet-growth.ts";
 import { saveTilesetSheetBrush } from "../src/tileset-sheet-brush.ts";
 import { createDocumentWorkspace } from "../src/workspace.ts";
@@ -156,6 +158,43 @@ test("growth recovery refuses a bitmap currently owned by another editor and can
   deepEqual(restored.files.map(({ path, result }) => [path, result]), [[bitmapPath, "restored"], [tilesetPath, "already-as-wanted"]]);
   deepEqual(host.bytesOf(bitmapPath), initialBitmap);
   workspace.dispose();
+});
+
+test("standalone Retry remaining cannot replace a newer tileset and invalidate a grown layout", async () => {
+  const { host, workspace } = project();
+  workspace.dispose();
+  let denyTilesetWrite = true;
+  let serial = 0;
+  const fs = {
+    ...host.fs,
+    writeProject: async (id: string, path: string, bytes: Uint8Array) => path === tilesetPath && denyTilesetWrite
+      ? platformError("permission-denied", "The tileset is temporarily locked.") : host.fs.writeProject(id, path, bytes),
+  };
+  const environment = {
+    fs, projectId, hash: async (value: Uint8Array) => createHash("sha256").update(value).digest("hex"),
+    newId: () => `growth-${++serial}`, time: () => "2026-11-15T00:00:00.000Z",
+    guard: async () => null, consent: async () => true,
+  };
+  const grow = (width: number) => growTilesetSheet({
+    fs, projectId, layout: { projectFolder: groupFolder }, checkpoints: createCheckpointGroups(environment),
+    request: { tilesetPath, bitmapPath, width, height: 1 },
+  });
+  const interrupted = await grow(3);
+  ok(interrupted.ok);
+  equal(interrupted.value.files[0]?.status, "failed");
+  denyTilesetWrite = false;
+  const newer = await grow(4);
+  ok(newer.ok);
+  deepEqual(newer.value.files.map(({ status }) => status), ["written", "written"]);
+  const tileset = host.bytesOf(tilesetPath)!;
+  const bitmap = host.bytesOf(bitmapPath)!;
+  const recovery = createCheckpointGroups(environment);
+  const retry = await recovery.retry(interrupted.value.id);
+  ok(retry.ok);
+  equal(retry.value.files[0]?.status, "failed");
+  match(retry.value.files[0]?.message ?? "", /newer saved file was kept/);
+  deepEqual(host.bytesOf(tilesetPath), tileset);
+  deepEqual(host.bytesOf(bitmapPath), bitmap);
 });
 
 test("restoring an earlier sheet layout preserves slots used by a later brush and sheet growth", async () => {
