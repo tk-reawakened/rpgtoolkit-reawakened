@@ -109,6 +109,10 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   useLayoutEffect(() => pendingEdits.register({
     busy: () => submitted.current.busy(),
     holdsDraft: () => Object.keys(draftsRef.current).length > 0,
+    refusal: (reason) => (reason === "explicit" || reason === "guard" || reason === "package-preflight")
+      && Object.keys(draftsRef.current).length > 0
+      ? "Apply or discard the unapplied artwork fields before saving or packaging."
+      : null,
     idle: async (reason) => {
       await submitted.current.idle(reason);
       if (reason === "revert") discardDrafts();
@@ -132,7 +136,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   };
   const save = async (): Promise<void> => {
     try {
-      await pendingEdits.settle();
+      const settled = await pendingEdits.settle("explicit");
+      if (!settled.ok) { setMessage(settled.message); return; }
       const result = await doc.save();
       setMessage(result.ok ? "Artwork source saved." : result.failure.message);
     } catch (error) { setMessage(problem(error)); }

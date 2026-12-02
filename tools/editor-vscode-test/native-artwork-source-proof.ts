@@ -254,7 +254,7 @@ export async function runVscodeNativeArtworkSourceProof(
   await command("Redo");
   await expect(await layerName()).toHaveValue("Saved Ink");
   const existingCheckpointIds = new Set((await host.checkpointGroups()).map((group) => group.id));
-  await save();
+  await (await cropRegion()).getByLabel("X").press("ControlOrMeta+s");
   await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
   await assertSavedArtworkSaveDoesNotClaimOutputFreshness();
   await command("View: Close Editor");
@@ -404,10 +404,12 @@ export async function runVscodeNativeArtworkCheckpointRefusalProof(
   await layerName.fill("Checkpoint Refused Ink");
   await layerName.locator("xpath=..").getByRole("button", { name: "Apply", exact: true }).click();
   await expect(layer.locator("legend")).toContainText("Checkpoint Refused Ink");
+  await expect(editorFrame.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
   const savedBefore = await host.readBacking(NATIVE_ARTWORK_SOURCE_PROOF_PATH);
   const failureStart = host.writeFailureDetails().length;
   await host.withCheckpointWriteRefused(async () => {
-    await editorFrame.getByRole("button", { name: "Save", exact: true }).click();
+    await editorFrame.getByRole("group", { name: /Still \(still\)$/ })
+      .getByRole("group", { name: "bank crop" }).getByLabel("X").press("ControlOrMeta+s");
     await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PROOF_PATH)).toEqual(savedBefore);
     await expect(layer.getByLabel("Name")).toHaveValue("Checkpoint Refused Ink");
     await expect(page.locator(".notifications-toasts")).toContainText(/save was cancelled/i);

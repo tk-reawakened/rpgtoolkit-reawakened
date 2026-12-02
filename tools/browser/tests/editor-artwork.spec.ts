@@ -1776,6 +1776,44 @@ test("browser native artwork close protects unapplied crop drafts", async ({ pag
   await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(fixture.source)));
 });
 
+test("browser native artwork refuses Save As and close Save while crop drafts remain", async ({ page }) => {
+  const fixture = artworkCheckpointFixture();
+  const folder = await installProject(page, fixture.files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, fixture.path);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  const firstLayer = editor.getByRole("region", { name: "Artwork layers" }).getByRole("listitem").first();
+  await firstLayer.getByLabel("Name").fill("Accepted but unsaved");
+  await firstLayer.getByLabel("Name").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(editor.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
+  const crop = editor.getByRole("group", { name: "whole crop" }).first();
+  await crop.getByLabel("Width").fill("1");
+  await page.getByRole("button", { name: "Application menu" }).click();
+  await page.getByRole("menuitem", { name: /Save Active Document As/i }).click();
+  await expect(page.locator("#host-status")).toContainText("Apply or discard the unapplied artwork fields");
+  await expect(page.getByRole("dialog", { name: `Save ${fixture.path} as` })).toHaveCount(0);
+  await expect(crop.getByLabel("Width")).toHaveValue("1");
+  await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes`, exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
+  const question = page.getByRole("dialog").filter({ hasText: `Save the changes to ${fixture.path} before closing it?` });
+  await question.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(question).toBeHidden();
+  await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes`, exact: true })).toBeVisible();
+  await expect(crop.getByLabel("Width")).toHaveValue("1");
+  await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(fixture.source)));
+
+  await page.getByRole("button", { name: "Application menu" }).click();
+  await page.getByRole("menuitem", { name: /Revert Active Document/i }).click();
+  const revert = page.getByRole("dialog").filter({ hasText: `Revert ${fixture.path} to the version on disk?` });
+  await revert.getByRole("button", { name: "Revert", exact: true }).click();
+  await expect(crop.getByLabel("Width")).toHaveValue("2");
+  await expect(firstLayer.getByLabel("Name")).toHaveValue("Ink");
+  await expect(editor.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
+});
+
 test("browser artwork save refuses visibly when the saved-revision checkpoint cannot be written", async ({ page }) => {
   const fixture = artworkCheckpointFixture();
   const folder = await installProject(page, [
