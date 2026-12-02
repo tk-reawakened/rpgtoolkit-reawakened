@@ -11,17 +11,23 @@ export async function verifySf2AfterDecoderRejection(evaluate, runnerFilename, w
   const playback = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`);
   const pageDecoderPending = await evaluate("window.__decoderProbePending");
   const pageDecoderLifecycle = await evaluate("window.__decoderProbeLifecycle");
+  const rejectedBefore = pageDecoderLifecycleBeforeMeasurement?.rejected;
+  const pendingBefore = pageDecoderLifecycleBeforeMeasurement?.pending;
+  const pendingAfter = pageDecoderLifecycle?.pending;
   const verdict = evaluateSf2Playback({
     pageDecoderPending,
     expectedPageDecoderPending: false,
     playback,
   });
-  if (!verdict.ok || pageDecoderPendingBeforeMeasurement !== false
-    || pageDecoderLifecycleBeforeMeasurement?.rejected < 1
-    || pageDecoderLifecycleBeforeMeasurement?.pending !== 0
-    || pageDecoderLifecycleBeforeMeasurement?.events?.some(({ state }) => state === "rejected") !== true
-    || pageDecoderPending !== false || pageDecoderLifecycle?.pending !== 0) {
-    throw new Error(`SF2 production PCM failed after the page decoder was rejected: ${JSON.stringify({
+  const lifecycleValid = pageDecoderPendingBeforeMeasurement === false
+    && typeof rejectedBefore === "number" && rejectedBefore >= 1
+    && pendingBefore === 0
+    && pageDecoderLifecycleBeforeMeasurement?.events?.some(({ state }) => state === "rejected") === true
+    && pageDecoderPending === false && pendingAfter === 0;
+  if (!verdict.ok || !lifecycleValid) {
+    const failures = [...verdict.failures];
+    if (!lifecycleValid && !failures.includes("page-decoder-state-mismatch")) failures.push("page-decoder-state-mismatch");
+    throw new Error(`SF2 production PCM failed after the page decoder was rejected (${failures.join(",")}): ${JSON.stringify({
       verdict, pageDecoderPendingBeforeMeasurement, pageDecoderLifecycleBeforeMeasurement,
       pageDecoderPending, pageDecoderLifecycle, pendingPhase, playback,
     })}`);
@@ -251,8 +257,8 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
       expectedPageDecoderPending: true,
       playback: sf2WhilePending,
     });
-    if (!sf2WhilePendingVerdict.ok || decoderLifecycleStillPending?.pending < 1
-      || decoderLifecycleStillPending?.rejected !== 0) {
+    if (!sf2WhilePendingVerdict.ok || typeof decoderLifecycleStillPending?.pending !== "number"
+      || decoderLifecycleStillPending.pending < 1 || decoderLifecycleStillPending.rejected !== 0) {
       throw new Error(`SF2 production PCM did not play after the rendering worklet decoder rejected while the page decoder remained pending: ${JSON.stringify({
         verdict: sf2WhilePendingVerdict, decoderStillPending, decoderLifecycleStillPending, sf2WhilePending,
       })}`);

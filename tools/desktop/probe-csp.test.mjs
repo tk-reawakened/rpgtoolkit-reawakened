@@ -80,6 +80,20 @@ test("decoder-rejection probe rejects an absent raw page state instead of coerci
   assert.equal(calls[3], "window.__decoderProbePending");
   assert.equal(calls[4], "window.__decoderProbeLifecycle");
 });
+test("decoder-rejection probe rejects numeric-looking lifecycle strings instead of coercing them", async () => {
+  for (const invalid of [{ rejected: "1" }, { pending: "0" }]) {
+    const lifecycle = { ...rejectedPageDecoder(), ...invalid };
+    const responses = [false, lifecycle, passingPlayback(), false, lifecycle];
+    const evaluate = async (expression) => {
+      return responses.shift();
+    };
+
+    await assert.rejects(
+      verifySf2AfterDecoderRejection(evaluate, "runner.js", "worklet.js", passingPlayback()),
+      /page-decoder-state-mismatch/,
+    );
+  }
+});
 
 test("decoder-rejection probe rejects a still-pending decoder request after SF2 measurement", async () => {
   const calls = [];
