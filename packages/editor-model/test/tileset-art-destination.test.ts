@@ -565,7 +565,7 @@ test("batch import refuses invalid ISO cells and mismatched destination kinds wi
   const partial = isoRgba([1, 2, 3]);
   partial[(15 * 64 + 20) * 4 + 3] = 100;
   const key = isoRgba([0, 1, 2]);
-  const cases: readonly { readonly name: string; readonly file: string; readonly items: readonly { width: number; height: number; slot: number; rgba: number[] }[] }[] = [
+  const cases: readonly { readonly name: string; readonly file: string; readonly items: readonly { width: number; height: number; slot: number; rgba: readonly number[] }[] }[] = [
     { name: "visible outside diamond", file: "bad.iso", items: [{ width: 64, height: 32, slot: 1, rgba: outside }] },
     { name: "partial alpha", file: "bad.iso", items: [{ width: 64, height: 32, slot: 1, rgba: partial }] },
     { name: "opaque key colour", file: "bad.iso", items: [{ width: 64, height: 32, slot: 1, rgba: key }] },

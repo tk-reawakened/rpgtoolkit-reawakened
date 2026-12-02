@@ -5,12 +5,16 @@ import { createElement, render } from "preact";
 import type { TileGrabGrid, TileGrabOptions, TileGrabResult } from "@tk-reawakened/editor-model";
 import { TileGrabberPanel } from "../dist/tile-grabber-panel.js";
 
-let act:(callback:()=>void|Promise<void>)=>Promise<void>|void;
+let act:(callback:()=>unknown)=>Promise<void>|void;
 let restoreCanvas:()=>void;
 let root:HTMLElement;
 before(async()=>{
  GlobalRegistrator.register();
- ({act}=await import("preact/test-utils"));
+ const preactAct=(await import("preact/test-utils")).act;
+ act=(callback)=>preactAct(()=>{
+  const result=callback();
+  return result instanceof Promise?result.then(()=>undefined):undefined;
+ });
  const desc=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,"getContext");
  const context={createImageData:(width:number,height:number)=>({data:new Uint8ClampedArray(width*height*4),width,height} as ImageData),putImageData:()=>undefined,fillRect:()=>undefined,strokeRect:()=>undefined,beginPath:()=>undefined,moveTo:()=>undefined,lineTo:()=>undefined,closePath:()=>undefined,fill:()=>undefined,stroke:()=>undefined} as unknown as CanvasRenderingContext2D;
  Object.defineProperty(HTMLCanvasElement.prototype,"getContext",{configurable:true,value:()=>context});
@@ -24,7 +28,7 @@ test("Tile Grabber reviews selected extracted cells and cancel never applies",as
  const rgba=new Uint8Array(64*32*4);for(let y=0;y<32;y++)for(let x=0;x<64;x++)rgba.set([x,y,9,255],(y*64+x)*4);
  const reviewed:{result:TileGrabResult;grid:TileGrabGrid;options:TileGrabOptions}[]=[]; let cancelled=0;
  await act(()=>render(createElement(TileGrabberPanel,{id:"grab",image:{w:64,h:32,rgba},onReview:(result,grid,options)=>{reviewed.push({result,grid,options});},onCancel:()=>{cancelled++;}}),root));
- const colorInputs=Array.from(root.querySelectorAll('input[type="color"]'));equal(colorInputs.length,2);deepEqual(colorInputs.map(input=>input.value),["#00ffff","#ffb400"]);ok(root.querySelector('canvas[role="grid"]')?.getAttribute("aria-label")?.includes("active cell row 1, column 1, selected"));
+ const colorInputs=Array.from(root.querySelectorAll<HTMLInputElement>('input[type="color"]'));equal(colorInputs.length,2);deepEqual(colorInputs.map(input=>input.value),["#00ffff","#ffb400"]);ok(root.querySelector('canvas[role="grid"]')?.getAttribute("aria-label")?.includes("active cell row 1, column 1, selected"));
  const review=Array.from(root.querySelectorAll("button")).find(button=>button.textContent==="Review extraction");ok(review);await act(()=>review!.click());
  equal(reviewed.length,1); const reviewResult=reviewed[0]!.result; equal(reviewResult.cells.length,2);deepEqual([reviewResult.cells[0]!.pixels[0],reviewResult.cells[1]!.pixels[0]],[0,32]);equal(reviewResult.cells[0]!.width,32);equal(reviewResult.cells[0]!.height,32);
  const cancel=Array.from(root.querySelectorAll("button")).find(button=>button.textContent==="Cancel extraction");ok(cancel);await act(()=>cancel!.click());equal(cancelled,1);
