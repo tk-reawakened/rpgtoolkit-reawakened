@@ -153,10 +153,10 @@ async function saveArtwork(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
 }
 
-async function setup(page: Page): Promise<string> {
+async function setup(page: Page, artworkBytes: readonly number[] = artBytes): Promise<string> {
   const folder = await installProject(page, [
     { path: "Main/example.gam", bytes: mainBytes },
-    { path: "Tiles/art.tst", bytes: artBytes },
+    { path: "Tiles/art.tst", bytes: artworkBytes },
     { path: "Tiles/other.tst", bytes: otherBytes },
     { path: "Notes/artist.txt", bytes: [97, 114, 116] },
   ]);
@@ -399,6 +399,83 @@ test("actual browser rotates a tile through the shared action and undoes it as o
   await expectPixel(page, canvas, 2, 4, marker);
   await page.keyboard.press("ControlOrMeta+z");
   await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await assertCleanSurface(page, errors, testInfo);
+});
+test("actual browser exports a separate reopened ISO tileset without changing the TST or preview", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  const folder = await setup(page);
+  const main = primary(page);
+  const preview = main.getByRole("img", { name: "Isometric tile preview", exact: true });
+  const exportButton = main.getByRole("button", { name: "Convert Tileset to .iso", exact: true });
+  await expect(preview).toBeVisible();
+  await expect(exportButton).toBeEnabled();
+  const projectionBefore = await preview.evaluate((surface) => {
+    if (!(surface instanceof HTMLCanvasElement)) throw new Error("The isometric preview is not a canvas");
+    const context = surface.getContext("2d", { willReadFrequently: true });
+    if (context === null) throw new Error("The isometric preview has no 2D context");
+    return Array.from(context.getImageData(31, 15, 1, 1).data);
+  });
+  const [download] = await Promise.all([page.waitForEvent("download"), exportButton.click()]);
+  expect(download.suggestedFilename()).toBe("art.iso");
+  const outputPath = await download.path();
+  if (outputPath === null) throw new Error("The browser did not retain the downloaded ISO bytes");
+  const reopened = readTileset(new Uint8Array(readFileSync(outputPath)), "art.iso");
+  expect(reopened.ok).toBe(true);
+  if (!reopened.ok) throw reopened.error;
+  expect(reopened.value.version).toBe(30);
+  expect(reopened.value.detail.code).toBe(150);
+  expect(reopened.value.tiles).toHaveLength(ORIGINAL.value.tiles.length);
+  const firstIsoTile = expandTileToRgba(reopened.value, 0);
+  const secondIsoTile = expandTileToRgba(reopened.value, 1);
+  expect(firstIsoTile.ok).toBe(true);
+  expect(secondIsoTile.ok).toBe(true);
+  if (!firstIsoTile.ok) throw firstIsoTile.error;
+  if (!secondIsoTile.ok) throw secondIsoTile.error;
+  expect(rgbaAt(Array.from(firstIsoTile.value), 1, 15)).toEqual([1, 243, 60, 255]);
+  expect(rgbaAt(Array.from(firstIsoTile.value), 11, 12)).toEqual([18, 179, 60, 255]);
+  expect(rgbaAt(Array.from(secondIsoTile.value), 11, 12)).toEqual([16, 175, 160, 255]);
+  const boardPath = "Boards/isometric-proof.brd";
+  const tilePath = "Tiles/art.iso";
+  const frame = runTracerScene({
+    schema: 1, name: "Saved ISO tile", boardFiles: [boardPath, tilePath], ambient: [0, 0, 0],
+    tick: 0, view: { viewport: [64, 64], camera: [0, 0], include: { shading: false, images: false, sprites: false } },
+  }, new Map([[boardPath, new Uint8Array(sourceBoard("art.iso1"))], [tilePath, new Uint8Array(readFileSync(outputPath))]]));
+  expect(frame.error).toBeNull();
+  const renderedAt = (x: number, y: number): number[] => Array.from(frame.pixels.subarray((y * 64 + x) * 4, (y * 64 + x) * 4 + 4));
+  expect(renderedAt(1, 15)).toEqual([1, 243, 60, 255]);
+  expect(renderedAt(11, 12)).toEqual([18, 179, 60, 255]);
+  expect(await storedBytes(page, folder, "Tiles/art.tst")).toEqual(artBytes);
+  const projectionAfter = await preview.evaluate((surface) => {
+    if (!(surface instanceof HTMLCanvasElement)) throw new Error("The isometric preview is not a canvas");
+    const context = surface.getContext("2d", { willReadFrequently: true });
+    if (context === null) throw new Error("The isometric preview has no 2D context");
+    return Array.from(context.getImageData(31, 15, 1, 1).data);
+  });
+  expect(projectionAfter).toEqual(projectionBefore);
+  await assertCleanSurface(page, errors, testInfo);
+});
+test("actual browser offers ISO conversion for an empty tileset", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  const detail = tilesetDetail(1);
+  if (detail === undefined) throw new Error("The fixture TST detail is unavailable");
+  const emptyTst = writeTileset({ version: 20, detail, tiles: [], residue: new Uint8Array() });
+  if (!emptyTst.ok) throw emptyTst.error;
+  const sourceBytes = Array.from(emptyTst.value);
+  const folder = await setup(page, sourceBytes);
+  const exportButton = primary(page).getByRole("button", { name: "Convert Tileset to .iso", exact: true });
+  await expect(exportButton).toBeVisible();
+  await expect(exportButton).toBeEnabled();
+  const [download] = await Promise.all([page.waitForEvent("download"), exportButton.click()]);
+  expect(download.suggestedFilename()).toBe("art.iso");
+  const outputPath = await download.path();
+  if (outputPath === null) throw new Error("The browser did not retain the downloaded ISO bytes");
+  const reopened = readTileset(new Uint8Array(readFileSync(outputPath)), "art.iso");
+  expect(reopened.ok).toBe(true);
+  if (!reopened.ok) throw reopened.error;
+  expect(reopened.value.version).toBe(30);
+  expect(reopened.value.detail.code).toBe(150);
+  expect(reopened.value.tiles).toHaveLength(0);
+  expect(await storedBytes(page, folder, "Tiles/art.tst")).toEqual(sourceBytes);
   await assertCleanSurface(page, errors, testInfo);
 });
 

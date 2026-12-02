@@ -483,9 +483,9 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     return preview.ok ? { ok: true, width: preview.width, height: preview.height, rgba: preview.rgba, warnings: preview.warnings, objectBounds: preview.objectBounds } : preview;
   }
   saveImage(fileName: string, bytes: Uint8Array): Promise<PlatformResult<boolean>> {
-    if (this.model.kind !== "board") return Promise.resolve(platformError("unavailable", "Only a board can export PNG images."));
+    if (this.model.kind !== "board" && this.model.kind !== "tileset") return Promise.resolve(platformError("unavailable", "This document cannot export files."));
     const folder = this.#port.folderOf(this.uri);
-    if (folder === undefined || this.#port.saveImage === undefined) return Promise.resolve(platformError("unavailable", "This host cannot save PNG exports."));
+    if (folder === undefined || this.#port.saveImage === undefined) return Promise.resolve(platformError("unavailable", "This host cannot save exports."));
     return this.#port.saveImage(folder, fileName, bytes);
   }
   async pickTileImage(): Promise<PlatformResult<OutsideFile | null>> {

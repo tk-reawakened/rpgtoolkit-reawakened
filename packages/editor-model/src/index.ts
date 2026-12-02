@@ -39,6 +39,7 @@ export {
   type TilesetArtTile,
   type TilesetPixelChange,
 } from "./tileset-art-document.ts";
+export { convertTilesetArtToIso } from "./tileset-art-iso-conversion.ts";
 export { cropTilesetImport, decodeTilesetImport } from "./tileset-art-import.ts";
 export { createTileDestinationService, isTileDestinationRequest, type TileDestinationRequest, type TileDestinationReview, type TileDestinationService } from "./tileset-art-destination.ts";
 export { withTilesetProjectWriteLock } from "./project-path-write-lock.ts";
