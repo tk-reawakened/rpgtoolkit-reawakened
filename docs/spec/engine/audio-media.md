@@ -1448,7 +1448,15 @@ table and the file's events, with no stored state:
 4. Each missing instrument is logged once per SoundFont, identified by its
    SHA-256, per player session (so two paths to the same `.sf2` log once, and a
    different `.sf2` logs again), not once per file. The sink compares a MIDI
-   file's program changes with the bank's preset table when the voice loads and
+   file's program changes with the bank's preset table when the renderer
+   handles the voice's `load`, using the bank that load is rendered with: on
+   the ScriptProcessor path when the sink handles the message, and on the
+   AudioWorklet path when the worklet reports the load `ready`. A `stop` sent
+   after the `load` but before that `ready` arrives does not cancel the
+   comparison, so both renderer paths log the same substitutions for the same
+   messages however long the worklet takes. A load the renderer drops before
+   handling it (one held behind a compressed bank whose decoder is not ready,
+   then stopped) is not compared on either path. For each gap the sink
    emits one `bank.substitution` `SinkEvent`: the bank id and SHA-256, the
    requested bank and program, the substitute or that the channel is silent,
    and the first MIDI asset that asked. The host logs it with `console.warn`, giving
