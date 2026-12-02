@@ -26,6 +26,8 @@ import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./pro
 import { observePageLifecycle } from "./proof-lifecycle.mjs";
 import { classifyCausalCueCapture, installMobileWasmProvenance, runAndroidAudioCapture, summarizeWorkletPhase, verifyMobileApkPair } from "./native-audio-proof.mjs";
 import { validateCompressedAudioFixtureManifest, validateCompressedAudioProof } from "./compressed-audio-proof.mjs";
+import { COMPRESSED_AUDIO_START_KEY } from "./compressed-audio-proof-package.mjs";
+import { derivePlayerBundle } from "./player-bundle.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
@@ -320,6 +322,11 @@ function launchAndConnect(stage, serial, serverOptions, timeoutMs = ATTACH_TIMEO
   });
 }
 
+async function releaseCompressedAudioSequence(page) {
+  await protocolCall("releasing the compressed-audio proof sequence",
+    () => page.keyboard.press(`Key${COMPRESSED_AUDIO_START_KEY}`), 10_000);
+}
+
 async function enterBoard(page, timeoutMs = 90_000) {
   await waitFor(page, (value) => value !== null && value.tick > 30, "waiting for the title sequence", timeoutMs);
   for (let attempt = 0; attempt < 10; attempt += 1) {
@@ -562,11 +569,17 @@ async function main() {
     if (captureApkPath === null) {
       if (process.env.CI === "true") throw new Error("CI mobile proof requires MOBILE_AUDIO_CAPTURE_APK for native output capture");
       proof.nativeAudio = { status: "not-run", reason: "MOBILE_AUDIO_CAPTURE_APK was not provided" };
+      // Without the causal SF3 capture nothing needs the gate held; release it so the board's script ends.
+      await enterBoard(page);
+      await releaseCompressedAudioSequence(page);
     } else {
       if (proof.sf3Fixture === null) throw new Error("native SF3 playback proof requires generated fixture metadata");
       const parityApk = process.env.MOBILE_APK_PARITY;
       if (!parityApk) throw new Error("native SF3 playback proof requires MOBILE_APK_PARITY pointing to the uninstrumented APK");
-      const apkPair = verifyMobileApkPair(apk, resolve(root, parityApk), proof.sf3Fixture);
+      const apkPair = verifyMobileApkPair(apk, resolve(root, parityApk), proof.sf3Fixture, {
+        baseline: await derivePlayerBundle(root, { instrumented: false }),
+        instrumented: await derivePlayerBundle(root, { instrumented: true }),
+      });
       proof.buildParity = apkPair;
       const wasmProof = await installMobileWasmProvenance(page, {
         apkPair,
@@ -591,8 +604,11 @@ async function main() {
           if (!proof.platform.includes("API 36")) {
             throw new Error(`compressed-audio proof requires Android API 36, observed ${proof.platform}`);
           }
+          // runAndroidAudioCapture has already snapshotted the SF3 causal trace; only now may the compressed sequence
+          // stop the board music and play on the same track.
+          await releaseCompressedAudioSequence(page);
           await page.waitForFunction(() => document.querySelector("#live-status")?.textContent.includes("format.unsupported") === true,
-            null, { timeout: 45_000 });
+            null, { timeout: 90_000 });
           const invalidAudioWarning = await page.evaluate(() => document.querySelector("#live-status")?.textContent ?? "");
           proof.wasmProvenance = await wasmProof.collect(proof.nativeAudio.cuePlayAcknowledgement.nodeIdentity);
           proof.compressedAudio = validateCompressedAudioProof({
@@ -778,6 +794,29 @@ try {
   const path = join(output, "readings.json");
   writeFileSync(path, `${JSON.stringify(proof, null, 2)}\n`);
   console.log(`Mobile emulator proof ${proof.result}; readings: ${path}`);
+  // A compact, raw-PCM-free verdict in the job log, so the exact-head result is reviewable without the artifact.
+  try {
+    console.log(`Mobile emulator proof summary: ${JSON.stringify({
+    result: proof.result,
+    apkSha256: proof.apkSha256,
+    platform: proof.platform,
+    webView: proof.webView?.package === undefined ? null : { package: proof.webView.package, version: proof.webView.version },
+    sf3CausalCapture: proof.nativeAudio?.causalCaptureVerdict?.ok ?? null,
+    playerParity: proof.buildParity?.playerDerivedFromSources ?? null,
+    compressedAudio: proof.compressedAudio === null ? null : {
+      status: proof.compressedAudio.status,
+      fixtures: proof.compressedAudio.fixtures.map(({ format, observedOutputFrames, maximumRepeatError, maximumSelectedPcmError }) => ({
+        format, observedOutputFrames, maximumRepeatError, maximumSelectedPcmError })),
+      unsupportedControl: {
+        code: proof.compressedAudio.unsupportedControl.code,
+        observedSilenceFrames: proof.compressedAudio.unsupportedControl.observedSilenceFrames,
+        observedSilencePeak: proof.compressedAudio.unsupportedControl.observedSilencePeak,
+      },
+    },
+    })}`);
+  } catch (summaryError) {
+    console.error(`could not summarize the mobile proof: ${String(summaryError)}`);
+  }
   if (proof.error) console.error(proof.error);
   scheduleEmulatorCleanup();
   if (process.exitCode !== undefined) {

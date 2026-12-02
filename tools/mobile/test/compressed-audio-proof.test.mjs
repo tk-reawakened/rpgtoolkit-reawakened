@@ -11,9 +11,14 @@ import {
   COMPRESSED_AUDIO_FIXTURES,
   COMPRESSED_AUDIO_LOOP_SECONDS,
   COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT,
+  COMPRESSED_AUDIO_START_KEY,
   INVALID_AUDIO_ASSET,
   INVALID_AUDIO_BYTES,
 } from "../compressed-audio-proof-package.mjs";
+import {
+  advanceScriptTick, applyInputEvent, CATALOGUE_STUBS_PLUGIN, CORE_PLUGIN, createGameState, createScriptServices, WORLD_PLUGIN,
+  IR_VERSION, startProgram,
+} from "@tk-reawakened/core";
 import { validateCompressedAudioFixtureManifest, validateCompressedAudioProof } from "../compressed-audio-proof.mjs";
 
 import { instrumentDistHostAudioSinkSource, instrumentDistHostAudioSource, instrumentHostAudioSinkSource, instrumentHostAudioSource } from "../host-audio-proof-instrumentation.mjs";
@@ -80,6 +85,7 @@ const compressedAudio = {
     requiredRepeatCount: COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT,
     cueStartLatencyMarginSeconds: COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS,
     perFixtureSeconds: COMPRESSED_AUDIO_LOOP_SECONDS,
+    startKey: COMPRESSED_AUDIO_START_KEY,
   },
 };
 
@@ -173,12 +179,49 @@ test("mobile proof package records the exact authored fixture bytes and bounded 
   assert.deepEqual(files.get(INVALID_AUDIO_ASSET), new Uint8Array(INVALID_AUDIO_BYTES));
   const script = new TextDecoder().decode(files.get(metadata.scriptPath));
   assert.equal((script.match(/mediaPlay\(/g) ?? []).length, COMPRESSED_AUDIO_FIXTURES.length + 1);
-  assert.ok(script.includes("threadSleep(getThreadId(), 12)"));
+  assert.doesNotMatch(script, /^threadSleep\(getThreadId\(\), 12\)/m, "the sequence no longer starts on a board-entry timer");
+  const gateEnd = script.indexOf("}\n");
+  assert.ok(gateEnd > 0 && gateEnd < script.indexOf("mediaStop(") && gateEnd < script.indexOf("mediaPlay(")
+    && gateEnd < script.indexOf("threadSleep("), "nothing touches the music track or sleeps before the key gate");
   assert.ok(script.includes(`threadSleep(getThreadId(), ${COMPRESSED_AUDIO_LOOP_SECONDS})`));
   assert.ok(COMPRESSED_AUDIO_LOOP_SECONDS >= (COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS / 60)
     * COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT + COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS);
   assert.ok(script.includes("loop: true"));
   assert.ok(script.includes("Media/mobile-invalid-audio.ogg"));
+});
+
+test("the packaged compressed-audio sequence waits in the engine for the harness start key, not for time", () => {
+  const files = new Map();
+  const metadata = addCompressedAudioProofAssets(files, repositoryRoot);
+  const script = new TextDecoder().decode(files.get(metadata.scriptPath));
+  // Run the generated gate in the real script VM; the first music command is replaced by an observable marker.
+  const gate = `${script.slice(0, script.indexOf("mediaStop("))}gatePassed = 1\nend()\n`;
+  const state = createGameState({ seed: 0 });
+  startProgram(state.vm, { kind: "inline", text: gate, ir: IR_VERSION });
+  const services = createScriptServices(state,
+    [{ definition: CORE_PLUGIN }, { definition: CATALOGUE_STUBS_PLUGIN }, { definition: WORLD_PLUGIN }]);
+  for (let tick = 0; tick < 600; tick += 1) advanceScriptTick(state, services);
+  // RPGCode globals are case-insensitive and stored lower-case.
+  assert.equal(state.vm.globals.gatepassed, undefined, "ten seconds of ticks alone do not start the sequence");
+  assert.equal(state.vm.threads[0]?.wait?.kind, "input.key", "the gate parks on a key wait instead of spinning");
+  for (const [name, code] of [["ENTER", "Enter"], ["UP", "ArrowUp"], [" ", "Space"]]) {
+    applyInputEvent(state.input, { kind: "key", name, code, char: null, down: true });
+    advanceScriptTick(state, services);
+    advanceScriptTick(state, services);
+  }
+  assert.equal(state.vm.globals.gatepassed, undefined, "title-entry, movement and confirm keys do not start the sequence");
+  applyInputEvent(state.input, { kind: "key", name: COMPRESSED_AUDIO_START_KEY, code: `Key${COMPRESSED_AUDIO_START_KEY}`,
+    char: COMPRESSED_AUDIO_START_KEY.toLowerCase(), down: true });
+  advanceScriptTick(state, services);
+  advanceScriptTick(state, services);
+  assert.equal(state.vm.globals.gatepassed, 1);
+
+  const timed = structuredClone(compressedAudio);
+  timed.sequence.initialDelaySeconds = 12;
+  assert.throws(() => validateCompressedAudioFixtureManifest(timed), /key gate/);
+  const ungated = structuredClone(compressedAudio);
+  delete ungated.sequence.startKey;
+  assert.throws(() => validateCompressedAudioFixtureManifest(ungated), /key gate/);
 });
 
 test("compressed-audio fixture manifest rejects duplicate, missing, or tampered inputs", () => {

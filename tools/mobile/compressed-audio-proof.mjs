@@ -4,6 +4,7 @@ import {
   COMPRESSED_AUDIO_FIXTURES,
   COMPRESSED_AUDIO_LOOP_SECONDS,
   COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT,
+  COMPRESSED_AUDIO_START_KEY,
   INVALID_AUDIO_ASSET,
 } from "./compressed-audio-proof-package.mjs";
 
@@ -46,6 +47,8 @@ export function validateCompressedAudioFixtureManifest(compressedAudio) {
   requireCondition(sha256Pattern.test(invalid.sha256 ?? "") && Number.isSafeInteger(invalid.size) && invalid.size > 0,
     "invalid-media control identity is malformed");
   const sequence = compressedAudio.sequence;
+  requireCondition(sequence?.startKey === COMPRESSED_AUDIO_START_KEY && !("initialDelaySeconds" in sequence),
+    "compressed-audio sequence must start on the harness key gate after the SF3 capture, not on a timer");
   requireCondition(sequence?.fixtureCount === expectedFormats.size
     && sequence.expectedLengthTicks === COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS
     && sequence.requiredRepeatCount === COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT

@@ -17,7 +17,9 @@ export const COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT = 4;
 export const COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS = 2;
 export const COMPRESSED_AUDIO_LOOP_SECONDS = COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS / 60
   * COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT + COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS;
-export const COMPRESSED_AUDIO_START_DELAY_SECONDS = 12;
+// The sequence starts only when the harness presses this key after it has snapshotted the SF3 causal capture trace.
+// A timer start raced that capture: its `mediaStop("music")` could stop the selected SF3 voice mid-window (#3673).
+export const COMPRESSED_AUDIO_START_KEY = "P";
 export const INVALID_AUDIO_ASSET = "Media/mobile-invalid-audio.ogg";
 export const INVALID_AUDIO_BYTES = Buffer.from("not-an-ogg-audio-stream\n", "utf8");
 
@@ -50,7 +52,10 @@ export function addCompressedAudioProofAssets(files, root) {
   const scriptPath = "Prg/mobile-compressed-audio-proof.prg";
   if (files.has(scriptPath)) throw new Error(`compressed-audio proof package already contains ${scriptPath}`);
   const script = [
-    `threadSleep(getThreadId(), ${COMPRESSED_AUDIO_START_DELAY_SECONDS})`,
+    'mobileCompressedAudioGate = ""',
+    `while (mobileCompressedAudioGate != "${COMPRESSED_AUDIO_START_KEY}") {`,
+    "  mobileCompressedAudioGate = wait()",
+    "}",
     'mediaStop("music")',
     ...fixtureRows.flatMap(({ asset }) => [
       `mediaPlay("${asset}", { track: "music", loop: true })`,
@@ -71,7 +76,7 @@ export function addCompressedAudioProofAssets(files, root) {
     invalid: { asset: INVALID_AUDIO_ASSET, sha256: sha256(INVALID_AUDIO_BYTES), size: INVALID_AUDIO_BYTES.length },
     scriptPath,
     sequence: {
-      initialDelaySeconds: COMPRESSED_AUDIO_START_DELAY_SECONDS,
+      startKey: COMPRESSED_AUDIO_START_KEY,
       perFixtureSeconds: COMPRESSED_AUDIO_LOOP_SECONDS,
       cueStartLatencyMarginSeconds: COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS,
       interFixtureDelaySeconds: 0.1,
