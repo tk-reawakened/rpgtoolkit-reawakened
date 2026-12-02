@@ -1695,6 +1695,7 @@ test("browser native artwork edits and reopens per-frame crop geometry without w
     .toEqual(Array.from(new TextEncoder().encode(after)));
   await expect(editor.getByText("Source records are editable here. Pixel drawing, recipes and generated outputs are not authored by this view.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
+  await expect(page.getByRole("tab", { name: fixture.path, exact: true })).toHaveCount(0);
   await openFile(page, fixture.path);
   const reopened = page.getByRole("main", { name: "Native artwork source" });
   const reopenedCrop = reopened.getByRole("group", { name: "whole crop" }).first();
@@ -1702,6 +1703,77 @@ test("browser native artwork edits and reopens per-frame crop geometry without w
   await expect(reopenedCrop.getByLabel("Width")).toHaveValue("1");
   await expect.poll(() => storedBytes(page, folder, fixture.path))
     .toEqual(Array.from(new TextEncoder().encode(after)));
+});
+
+test("browser native artwork palette applies and discards only the focused crop", async ({ page }) => {
+  const fixture = artworkCheckpointFixture();
+  const folder = await installProject(page, fixture.files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, fixture.path);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  const crops = editor.getByRole("group", { name: "whole crop", exact: true });
+  const first = crops.nth(0);
+  const second = crops.nth(1);
+  const command = async (label: string): Promise<void> => {
+    await page.keyboard.press("Control+Shift+P");
+    const search = page.getByRole("combobox", { name: "Search commands and files" });
+    await search.fill(label);
+    await search.press("Enter");
+    await expect(search).toBeHidden();
+  };
+  await first.getByLabel("Width").fill("1");
+  await second.getByLabel("X").fill("1");
+  await second.getByLabel("Width").fill("1");
+  await command("Apply artwork region crop");
+  await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes`, exact: true })).toBeVisible();
+  await expect(first.getByLabel("Width")).toHaveValue("1");
+  await editor.getByRole("button", { name: "Discard unapplied changes", exact: true }).click();
+  await expect(first.getByLabel("Width")).toHaveValue("2");
+  await expect(second.getByLabel("X")).toHaveValue("1");
+  await expect(second.getByLabel("Width")).toHaveValue("1");
+  await second.getByLabel("X").focus();
+  await page.getByRole("button", { name: "Save active editor" }).click();
+  const oldRect = "rect: [0, 0, 2, 2]";
+  const lastRect = fixture.source.lastIndexOf(oldRect);
+  const saved = fixture.source.slice(0, lastRect) + "rect: [1, 0, 1, 2]" + fixture.source.slice(lastRect + oldRect.length);
+  await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(saved)));
+
+  await first.getByLabel("Width").fill("1");
+  await second.getByLabel("Width").fill("2");
+  await command("Undo");
+  await expect(second.getByText("This crop changed elsewhere.", { exact: false })).toBeVisible();
+  await second.getByLabel("Width").focus();
+  await command("Discard stale artwork region crop");
+  await expect(second.getByLabel("X")).toHaveValue("0");
+  await expect(second.getByLabel("Width")).toHaveValue("2");
+  await expect(second.getByRole("button", { name: "Discard stale crop draft" })).toHaveCount(0);
+  await expect(first.getByLabel("Width")).toHaveValue("1");
+  await expect(editor.getByText(/Unapplied field changes will not be saved/)).toBeVisible();
+});
+
+test("browser native artwork close protects unapplied crop drafts", async ({ page }) => {
+  const fixture = artworkCheckpointFixture();
+  const folder = await installProject(page, fixture.files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, fixture.path);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  const crop = editor.getByRole("group", { name: "whole crop" }).first();
+  await crop.getByLabel("Width").fill("1");
+  await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
+  const question = page.getByRole("dialog").filter({ hasText: `Save the changes to ${fixture.path} before closing it?` });
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(crop.getByLabel("Width")).toHaveValue("1");
+  await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
+  await question.getByRole("button", { name: "Don't save", exact: true }).click();
+  await expect(page.getByRole("tab", { name: fixture.path, exact: true })).toHaveCount(0);
+  await openFile(page, fixture.path);
+  await expect(crop.getByLabel("Width")).toHaveValue("2");
+  await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(fixture.source)));
 });
 
 test("browser artwork save refuses visibly when the saved-revision checkpoint cannot be written", async ({ page }) => {

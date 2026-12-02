@@ -1,6 +1,6 @@
 import { createEditTracker, defineCommands, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
 import type { Capability, DocumentEdited } from "@tk-reawakened/platform-services";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -75,7 +75,7 @@ function RegionCropEditor({ frameId, regionId, rect, canvas, disabled, value, re
     discardDraft();
     report(`The ${regionId} crop draft was discarded.`);
   } });
-  return <CommandScope as="fieldset" commands={commands}>
+  return <CommandScope as="fieldset" data-tkr-editor="Artwork region" commands={commands}>
     <legend>{regionId} crop</legend>
     {axes.map((axis, index) => <label key={axis}>
       {axis}{" "}<input type="number" name={axis.toLowerCase()} min={axis === "Width" || axis === "Height" ? 1 : 0}
@@ -95,6 +95,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   const queue = useRef(Promise.resolve());
   const revisions = useRef<Record<string, number>>({});
   const [drafts, setDrafts] = useState<Drafts>({});
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
   const cropBases = useRef<Record<string, CropRect>>({});
   const dirtyCropAxes = useRef(new Set<string>());
   const [message, setMessage] = useState<string | null>(null);
@@ -104,7 +106,14 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
     cropBases.current = {};
     dirtyCropAxes.current.clear();
   };
-  useEffect(() => pendingEdits.register(submitted.current), [pendingEdits]);
+  useLayoutEffect(() => pendingEdits.register({
+    busy: () => submitted.current.busy(),
+    holdsDraft: () => Object.keys(draftsRef.current).length > 0,
+    idle: async (reason) => {
+      await submitted.current.idle(reason);
+      if (reason === "revert") discardDrafts();
+    },
+  }), [pendingEdits]);
   const run = (command: ArtworkSourceCommand): Promise<boolean> => {
     const finish = submitted.current.begin();
     const operation = queue.current.then(async () => {

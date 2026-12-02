@@ -163,9 +163,14 @@ test("registered crop commands preserve every axis draft edited during delayed a
       ok(pendingInput !== null);
       ok(apply !== undefined);
       await type(submittedInput, step.submitted);
+      const before = s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString();
+      s.gate.delayed = true;
+      s.gate.release = undefined;
       await act(() => apply.click());
       await settleUntil(() => s.gate.release !== undefined);
       await type(pendingInput, step.pending);
+      equal(s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString(), before,
+        `the ${step.pendingAxis} draft must be entered before acceptance`);
       await act(() => s.gate.release!());
       await settleUntil(() => s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString() === step.rect);
       await act(async () => { await Promise.resolve(); await Promise.resolve(); });

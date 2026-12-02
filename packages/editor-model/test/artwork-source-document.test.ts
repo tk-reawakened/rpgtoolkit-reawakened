@@ -90,7 +90,7 @@ test("native frame region geometry refuses stale drafts and crops outside the ca
   const document = opened.document;
   equal(document.apply({
     type: "set-artwork-source-region-rect", frameId: "rest", regionId: "roof-west",
-    previousRect: [32, 0, 32, 32], rect: [0, 0, 32, 32],
+    previousRect: [32, 0, 32, 32], rect: [1, 0, 32, 32],
   }).ok, false);
   equal(document.apply({
     type: "set-artwork-source-region-rect", frameId: "rest", regionId: "roof-west",

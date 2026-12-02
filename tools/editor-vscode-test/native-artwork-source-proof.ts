@@ -241,6 +241,7 @@ export async function runVscodeNativeArtworkSourceProof(
   await crop.getByRole("button", { name: "Apply crop" }).click();
   await expect(crop.getByLabel("X")).toHaveValue("1");
   await expect(crop.getByLabel("Width")).toHaveValue("3");
+  await expect(initialView.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
   await command("Undo");
   await expect(crop.getByLabel("X")).toHaveValue("0");
   await expect(crop.getByLabel("Width")).toHaveValue("4");
@@ -257,6 +258,7 @@ export async function runVscodeNativeArtworkSourceProof(
   await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
   await assertSavedArtworkSaveDoesNotClaimOutputFreshness();
   await command("View: Close Editor");
+  await expect(page.getByRole("tab", { name: /roof\.tkrart/ })).toHaveCount(0);
   await openNativeQuickOpenFile(page, expect, path);
   const immediatelyReopenedInk = (await editor()).getByRole("region", { name: "Artwork layers" }).getByRole("group", { name: /\(ink\)$/ });
   await expect(immediatelyReopenedInk.getByLabel("Name")).toHaveValue("Saved Ink");
