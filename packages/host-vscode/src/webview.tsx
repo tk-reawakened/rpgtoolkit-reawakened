@@ -64,8 +64,8 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
     };
     // A webview is a page: it exchanges text with the system clipboard through the page's own clipboard, when it has one (T-28).
     const clipboard = clipboardFromApi(navigator.clipboard);
-    const imageExport = remote.kind === "board" && !readOnly ? {
-      actionLabel: "Save PNG",
+    const imageExport = (remote.kind === "board" || remote.kind === "tileset") && !readOnly ? {
+      actionLabel: remote.kind === "board" ? "Save PNG" : "Save ISO",
       completion: "saved" as const,
       saveFile: (fileName: string, bytes: Uint8Array) => remote.saveImage(fileName, bytes),
     } : undefined;

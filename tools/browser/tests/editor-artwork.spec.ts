@@ -401,6 +401,40 @@ test("actual browser rotates a tile through the shared action and undoes it as o
   await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
   await assertCleanSurface(page, errors, testInfo);
 });
+test("actual browser exports a separate reopened ISO tileset without changing the TST or preview", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  const folder = await setup(page);
+  const main = primary(page);
+  const preview = main.getByRole("img", { name: "Isometric tile preview", exact: true });
+  const exportButton = main.getByRole("button", { name: "Convert Tileset to .iso", exact: true });
+  await expect(preview).toBeVisible();
+  await expect(exportButton).toBeEnabled();
+  const projectionBefore = await preview.evaluate((surface) => {
+    if (!(surface instanceof HTMLCanvasElement)) throw new Error("The isometric preview is not a canvas");
+    const context = surface.getContext("2d", { willReadFrequently: true });
+    if (context === null) throw new Error("The isometric preview has no 2D context");
+    return Array.from(context.getImageData(31, 15, 1, 1).data);
+  });
+  const [download] = await Promise.all([page.waitForEvent("download"), exportButton.click()]);
+  expect(download.suggestedFilename()).toBe("art.iso");
+  const outputPath = await download.path();
+  if (outputPath === null) throw new Error("The browser did not retain the downloaded ISO bytes");
+  const reopened = readTileset(new Uint8Array(readFileSync(outputPath)), "art.iso");
+  expect(reopened.ok).toBe(true);
+  if (!reopened.ok) throw reopened.error;
+  expect(reopened.value.version).toBe(30);
+  expect(reopened.value.detail.code).toBe(150);
+  expect(reopened.value.tiles).toHaveLength(ORIGINAL.value.tiles.length);
+  expect(await storedBytes(page, folder, "Tiles/art.tst")).toEqual(artBytes);
+  const projectionAfter = await preview.evaluate((surface) => {
+    if (!(surface instanceof HTMLCanvasElement)) throw new Error("The isometric preview is not a canvas");
+    const context = surface.getContext("2d", { willReadFrequently: true });
+    if (context === null) throw new Error("The isometric preview has no 2D context");
+    return Array.from(context.getImageData(31, 15, 1, 1).data);
+  });
+  expect(projectionAfter).toEqual(projectionBefore);
+  await assertCleanSurface(page, errors, testInfo);
+});
 
 test("actual browser previews tile effects privately, refuses stale pixels and undoes one accepted effect", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 920 });

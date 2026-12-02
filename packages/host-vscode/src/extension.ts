@@ -91,12 +91,18 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     capabilities: vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop),
     dialogs: (folder) => createVscodeDialogs(folder.uri),
     saveImage: async (folder, fileName, bytes) => {
+      const isIso = /\.iso$/i.test(fileName);
+      const isPng = /\.png$/i.test(fileName);
+      if (!isIso && !isPng) return platformError("invalid-path", "Only .iso and .png exports can be saved.");
       const destination = await vscode.window.showSaveDialog({
         defaultUri: vscode.Uri.joinPath(folder.uri, fileName),
-        saveLabel: "Save PNG",
-        filters: { PNG: ["png"] },
+        saveLabel: isIso ? "Save ISO" : "Save PNG",
+        filters: isIso ? { "ISO tilesets": ["iso"] } : { PNG: ["png"] },
       });
       if (destination === undefined) return platformOk(false);
+      if (!(isIso ? /\.iso$/i.test(destination.path) : /\.png$/i.test(destination.path))) {
+        return platformError("invalid-path", `Choose a ${isIso ? ".iso" : ".png"} destination.`);
+      }
       try {
         await vscode.workspace.fs.writeFile(destination, bytes);
         return platformOk(true);

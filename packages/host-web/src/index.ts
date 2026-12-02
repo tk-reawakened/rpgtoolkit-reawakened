@@ -169,7 +169,9 @@ function webImageExport(doc: Document | null): ImageExportService {
       if (view === null) return platformError("unavailable", "Browser downloads are unavailable in this document.");
       let url: string | null = null;
       try {
-        url = view.URL.createObjectURL(new view.Blob([bytes.slice().buffer as ArrayBuffer], { type: "image/png" }));
+        url = view.URL.createObjectURL(new view.Blob([bytes.slice().buffer as ArrayBuffer], {
+          type: fileName.toLowerCase().endsWith(".iso") ? "application/octet-stream" : "image/png",
+        }));
         const anchor = doc.createElement("a");
         anchor.href = url;
         anchor.download = fileName;

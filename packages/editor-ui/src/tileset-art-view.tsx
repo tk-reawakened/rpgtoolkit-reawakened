@@ -1,6 +1,6 @@
-import { TILESET_ART_COMMANDS, createEditTracker, decodeTilesetImport, defineCommands, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ArtworkEffectRaster, type ConflictChoice, type PendingEdits, type TileDestinationService, type TilesetArtCommand, type TilesetArtCommandContext, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform } from "@tk-reawakened/editor-model";
+import { TILESET_ART_COMMANDS, convertTilesetArtToIso, createEditTracker, decodeTilesetImport, defineCommands, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ArtworkEffectRaster, type ConflictChoice, type PendingEdits, type TileDestinationService, type TilesetArtCommand, type TilesetArtCommandContext, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform } from "@tk-reawakened/editor-model";
 import { DOS_PALETTE, isoSourceOffset, type DecodedTexture } from "@tk-reawakened/core";
-import type { Capabilities, DocumentEdited, OutsideFile, PlatformResult } from "@tk-reawakened/platform-services";
+import type { Capabilities, DocumentEdited, ImageExportService, OutsideFile, PlatformResult } from "@tk-reawakened/platform-services";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
@@ -22,6 +22,7 @@ export interface TilesetArtViewProps {
   readonly onEdited: (event: DocumentEdited) => void;
   readonly pickTileImage?: () => Promise<PlatformResult<OutsideFile | null>>;
   readonly tileDestination?: TileDestinationService;
+  readonly isoExport?: ImageExportService;
   /** Navigation only: bind the one-based tile selector; `null` retires it on disposal. */
   readonly onRevealReady?: (reveal: ((tile: number) => void) | null) => void;
 }
@@ -158,7 +159,7 @@ function sameTiles(left: TilesetArtSnapshot["tiles"], right: TilesetArtSnapshot[
 }
 
 /** A tileset pixel editor whose only editable authority is the host's tileset document. */
-export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRevealReady, pickTileImage, tileDestination }: TilesetArtViewProps) {
+export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRevealReady, pickTileImage, tileDestination, isoExport }: TilesetArtViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -179,6 +180,9 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const [pickingImage, setPickingImage] = useState(false);
   const [destinationPending, setDestinationPending] = useState(false);
   const [destinationReceipt, setDestinationReceipt] = useState<string | null>(null);
+  const [isoExportPending, setIsoExportPending] = useState(false);
+  const [isoExportNotice, setIsoExportNotice] = useState<string | null>(null);
+  const [isoExportError, setIsoExportError] = useState<string | null>(null);
   const pickingImageRef = useRef(false);
   const effectsTrigger = useRef<HTMLSpanElement>(null);
   const imageTrigger = useRef<HTMLSpanElement>(null);
@@ -828,6 +832,26 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     }
     setPreviewOrigin(null);
   };
+  const exportIso = (): void => {
+    if (isoExport === undefined || isoExportPending) return;
+    setIsoExportPending(true);
+    setIsoExportNotice(null);
+    setIsoExportError(null);
+    try {
+      const bytes = convertTilesetArtToIso(snapshot);
+      const sourceName = doc.identity.path.slice(doc.identity.path.lastIndexOf("/") + 1);
+      const fileName = /\.tst$/i.test(sourceName) ? sourceName.replace(/\.tst$/i, ".iso") : `${sourceName}.iso`;
+      void isoExport.saveFile(fileName, bytes).then((result) => {
+        if (!result.ok) setIsoExportError(result.error.message);
+        else if (result.value) setIsoExportNotice(isoExport.completion === "saved" ? `Saved ${fileName}.` : `Download started for ${fileName}.`);
+      }).catch((error: unknown) => {
+        setIsoExportError(error instanceof Error ? error.message : "Could not save the .iso export.");
+      }).finally(() => setIsoExportPending(false));
+    } catch (error) {
+      setIsoExportError(error instanceof Error ? error.message : "Could not convert the tileset to .iso.");
+      setIsoExportPending(false);
+    }
+  };
   const finishDestination = (path: string, slot: number): void => {
     setDestinationReceipt(`Saved tile ${slot} to ${path}.`);
     closePreview();
@@ -872,6 +896,8 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     imageImportAvailable: pickTileImage !== undefined,
     imageImportEnabled: canImport,
     openImageImport,
+    isoExportAvailable: isoExport !== undefined && !isoExportPending,
+    exportIso,
     destinationAvailable: tileDestination !== undefined && active !== undefined && canPaint && previewOrigin === null && !pickingImage,
     openDestination,
   });
@@ -1003,6 +1029,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           <CommandButton command="tilesetArt.scrollWest" />
         </fieldset>
         <label><input type="checkbox" checked={showGrid} onChange={(event) => setShowGrid(event.currentTarget.checked)} /> Pixel grid</label>
+        <CommandButton command="tilesetArt.exportIso" />
         {active === undefined ? null : <>
           <label for={`${ids}-x`}>Pixel X</label>
           <input id={`${ids}-x`} aria-label="Pixel X" type="number" min="0" max={String(active.width - 1)} step="1" value={String(cursor.x)} onInput={(event) => {
@@ -1189,6 +1216,8 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       {refusal === null ? null : <p class="tkr-tileset-art-error" role="alert">The tile edit was refused or failed: {refusal}</p>}
       {destinationReceipt === null ? null : <p role="status">{destinationReceipt}</p>}
       <p class="tkr-tileset-art-state" role="status">{snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}</p>
+      {isoExportNotice === null ? null : <p role="status">{isoExportNotice}</p>}
+      {isoExportError === null ? null : <p class="tkr-tileset-art-error" role="alert">ISO export failed: {isoExportError}</p>}
       <button type="button" data-editor-save="true" disabled={saveDisabled} onClick={() => { void save(); }}>Save</button>
       {saveError === null ? null : <p class="tkr-tileset-art-error" role="alert">{saveError}</p>}
     </CommandScope>
