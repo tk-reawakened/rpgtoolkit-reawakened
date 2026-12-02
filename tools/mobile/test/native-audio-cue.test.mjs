@@ -1172,6 +1172,7 @@ const createIsolatedMobileBuildRoot = (repoRoot, root) => {
     "tools/build-outputs.mjs",
     "tools/decoder-wasm-guard.mjs",
     "tools/mobile/build.mjs",
+    "tools/mobile/host-audio-proof-instrumentation.mjs",
     "tools/mobile/worklet-proof-observer.mjs",
   ]) {
     const target = join(root, relative);
@@ -1255,6 +1256,7 @@ test("production worklet taps bind shared identities to their own AudioContext a
     }
     decodeAudioData(input) {
       this.lastDecodeInput = input;
+      structuredClone(input, { transfer: [input] });
       return Promise.resolve({ decoded: true });
     }
     addEventListener() {}
@@ -1316,16 +1318,23 @@ test("production worklet taps bind shared identities to their own AudioContext a
   equal(fakeWindow.__tkrMobileAudioContexts.get(2), relaunchedContext);
   const first = new fakeWindow.AudioWorkletNode(firstContext, "tkr-pcm-processor");
   const decoderBytes = Uint8Array.of(0, 1, 2, 255);
-  const decoded = await firstContext.decodeAudioData(decoderBytes.buffer);
+  const expectedDecoderInput = { byteLength: decoderBytes.byteLength, sha256: sha(decoderBytes) };
+  const requestId = fakeWindow.__tkrMobileHostAudioProof.begin(firstContext, { asset: "Media/host-test.ogg", voice: 21 });
+  firstContext.__tkrMobileActiveHostAudioRequestId = requestId;
+  const decoderInput = decoderBytes.buffer;
+  const decoded = await firstContext.decodeAudioData(decoderInput);
   deepEqual(decoded, { decoded: true });
-  deepEqual(new Uint8Array(firstContext.lastDecodeInput), decoderBytes, "the wrapper forwards the original buffer to the native decoder");
+  equal(decoderInput.byteLength, 0, "the native decoder detached its input to exercise the snapshot race");
   await Promise.all(fakeWindow.__tkrMobileHostAudioDecodeTasks);
   deepEqual(JSON.parse(JSON.stringify(fakeWindow.__tkrMobileHostAudioDecodeInputs)), [{
+    requestId,
     nodeIdentity: first.__tkrMobileProofNodeIdentity,
     contextId: 1,
     seq: 3,
-    byteLength: decoderBytes.length,
-    sha256: sha(decoderBytes),
+    asset: "media/host-test.ogg",
+    voice: 21,
+    byteLength: expectedDecoderInput.byteLength,
+    sha256: expectedDecoderInput.sha256,
   }]);
   const firstTap = fakeWindow.__tkrMobileOutputTaps.get(first.__tkrMobileProofNodeIdentity);
   first.connect(firstContext.destination);

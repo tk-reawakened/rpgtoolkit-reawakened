@@ -34,6 +34,9 @@ export function validateCompressedAudioFixtureManifest(compressedAudio) {
       `${expected.format} fixture asset mismatch: ${fixture.asset}`);
     requireCondition(sha256Pattern.test(fixture.sha256 ?? ""), `${expected.format} fixture SHA-256 is invalid`);
     requireCondition(Number.isSafeInteger(fixture.size) && fixture.size > 0, `${expected.format} fixture size is invalid`);
+    requireCondition(sha256Pattern.test(fixture.decoderInputSha256 ?? "")
+      && Number.isSafeInteger(fixture.decoderInputSize) && fixture.decoderInputSize > 0,
+    `${expected.format} decoder-input identity is invalid`);
     requireCondition(fixture.expectedLengthTicks === COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
       `${expected.format} expected header length changed: ${fixture.expectedLengthTicks}`);
   }
@@ -95,6 +98,10 @@ export function validateCompressedAudioProof({
   const fixtures = [];
   requireCondition(hostAudioDecodeInputs.length === manifest.fixtures.length,
     `host decoder input evidence is incomplete or has unexpected assets: ${hostAudioDecodeInputs.length}`);
+  const requestIds = hostAudioDecodeInputs.map((input) => input.requestId);
+  requireCondition(requestIds.every((requestId) => typeof requestId === "string" && requestId.length > 0)
+    && new Set(requestIds).size === requestIds.length,
+  "host decoder request identities are missing or duplicated");
   for (const expected of manifest.fixtures) {
     const expectedAsset = assetKey(expected.asset);
     const integrity = integrityByFormat.get(expected.format);
@@ -103,7 +110,8 @@ export function validateCompressedAudioProof({
       && integrity.formatIdentity === expected.format,
     `${expected.format} fixture bytes in the packaged APK do not match their format/size/SHA identity: ${JSON.stringify(integrity)}`);
 
-    const inputs = hostAudioDecodeInputs.filter((input) => input.byteLength === expected.size && input.sha256 === expected.sha256);
+    const inputs = hostAudioDecodeInputs.filter((input) => assetKey(input.asset) === expectedAsset
+      && input.byteLength === expected.decoderInputSize && input.sha256 === expected.decoderInputSha256);
     const prepared = records.filter((record) => record.direction === "out" && record.kind === "prepared"
       && assetKey(record.asset) === expectedAsset);
     const readyEvents = records.filter((record) => record.direction === "in" && record.kind === "ready"
@@ -138,8 +146,10 @@ export function validateCompressedAudioProof({
       && play.voice === capture.voice && preparation.track === "music" && Number.isSafeInteger(input.seq)
       && Number.isSafeInteger(preparation.seq) && Number.isSafeInteger(ready.seq) && Number.isSafeInteger(play.seq)
       && input.seq < preparation.seq && preparation.seq < ready.seq && ready.seq < play.seq
-      && input.byteLength === expected.size && input.sha256 === expected.sha256,
-    `${expected.format} original host-decoder bytes, ready, playback, and output are not bound to one selected worklet node/voice and fixture`);
+      && input.requestId === input.resultRequestId && input.voice === preparation.voice
+      && input.resultVoice === preparation.voice && assetKey(input.asset) === expectedAsset
+      && assetKey(input.resultAsset) === expectedAsset,
+    `${expected.format} decoder input/result are not bound to the exact prepared voice, asset, and worklet playback`);
     requireCondition(play.track === "music" && play.loop === true
       && Number.isSafeInteger(play.cue) && play.cue > 0
       && Number.isSafeInteger(play.positionTicks) && play.positionTicks >= 0 && play.positionTicks < ready.lengthTicks,

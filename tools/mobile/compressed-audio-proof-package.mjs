@@ -30,11 +30,16 @@ export function addCompressedAudioProofAssets(files, root) {
     if (files.has(asset)) throw new Error(`compressed-audio proof package already contains ${asset}`);
     const bytes = readFileSync(join(fixtureDir, file));
     files.set(asset, new Uint8Array(bytes));
+    // The authored MP3 is one MPEG frame plus metadata; decodeHostAudio passes only its audio span to the host.
+    const decoderInput = format === "mp3" ? bytes.subarray(237, 2973) : bytes;
+    if (format === "mp3" && bytes.length !== 2973) throw new Error("compressed-audio MP3 fixture no longer has the approved decoder span [237,2973)");
     return {
       format,
       asset,
       sha256: sha256(bytes),
       size: bytes.length,
+      decoderInputSha256: sha256(decoderInput),
+      decoderInputSize: decoderInput.length,
       expectedLengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
     };
   });

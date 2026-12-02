@@ -12,6 +12,9 @@ import { fileURLToPath } from "node:url";
 import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
 
+const proofPlugins = process.env.MOBILE_PROVENANCE_INSTRUMENT === "1"
+  ? [(await import("./host-audio-proof-instrumentation.mjs")).mobileHostAudioProofPlugin()]
+  : [];
 // Browser, mobile, editor and desktop builds use the same real bundled decoder under ADR 0047.
 // It is only loaded from G6-cleared dependencies; CSP allows WebAssembly and continues to forbid
 // JavaScript `unsafe-eval`, foreign script origins and runtime module downloads.
@@ -29,6 +32,7 @@ await build({
   platform: "browser",
   target: "chrome120",
   logLevel: "warning",
+  plugins: proofPlugins,
 });
 
 

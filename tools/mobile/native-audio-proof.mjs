@@ -243,6 +243,44 @@ export async function installMobileWasmProvenance(page, {
     window.__tkrMobileHostAudioDecodeInputs = [];
     window.__tkrMobileHostAudioDecodeTasks = [];
     window.__tkrMobileHostAudioDecodeInputOverflow = false;
+    const proofRequests = new Map();
+    const decodedRequestIds = new WeakMap();
+    const preparedRequestIds = new WeakMap();
+    const normalizeProofAsset = (asset) => String(asset).replaceAll("\\", "/").toLowerCase();
+    let nextProofRequest = 0;
+    window.__tkrMobileHostAudioProofInputs = [];
+    window.__tkrMobileHostAudioProofFailures = [];
+    window.__tkrMobileHostAudioProof = {
+      begin: (decodeContext, load) => {
+        if (!normalizeProofAsset(load.asset).startsWith("media/host-")) return null;
+        const requestId = `audio-${++nextProofRequest}`;
+        proofRequests.set(requestId, { requestId, contextId: decodeContext.__tkrMobileProofContextId,
+          asset: normalizeProofAsset(load.asset), voice: load.voice, nodeIdentity: null });
+        return requestId;
+      },
+      tagPrepared: (decoded, result) => {
+        const requestId = decodedRequestIds.get(decoded);
+        if (requestId !== undefined) preparedRequestIds.set(result, requestId);
+      },
+      prepared: (decodeContext, load, result, expectedRequestId) => {
+        const actualRequestId = preparedRequestIds.get(result) ?? null;
+        const row = proofRequests.get(expectedRequestId);
+        if (row === undefined || actualRequestId !== expectedRequestId || row.contextId !== decodeContext.__tkrMobileProofContextId
+          || row.voice !== load.voice || row.asset !== normalizeProofAsset(load.asset)) {
+          window.__tkrMobileHostAudioProofFailures.push({ expectedRequestId, actualRequestId,
+            contextId: decodeContext.__tkrMobileProofContextId, voice: load.voice, asset: load.asset });
+          return;
+        }
+        row.resultRequestId = actualRequestId;
+        if (row.inputRecord !== undefined) {
+          row.inputRecord.resultRequestId = actualRequestId;
+          row.inputRecord.resultVoice = load.voice;
+          row.inputRecord.resultAsset = row.asset;
+        }
+        row.voice = load.voice;
+        row.asset = normalizeProofAsset(load.asset);
+      },
+    };
     window.AudioContext = class extends OriginalAudioContext {
       constructor(...args) {
         super(...args);
@@ -255,25 +293,36 @@ export async function installMobileWasmProvenance(page, {
           const input = args[0];
           const matchingNodes = [...window.__tkrMobileAudioNodes.values()].filter((entry) =>
             entry.context === this && entry.processorName === "tkr-pcm-processor");
-          if (matchingNodes.length === 1) {
+          const requestId = this.__tkrMobileActiveHostAudioRequestId ?? null;
+          const row = requestId === null ? null : proofRequests.get(requestId);
+          if (matchingNodes.length === 1 && row !== null && row !== undefined) {
             const sequence = ++window.__tkrMobileOutputRecordSequence;
             if (!(input instanceof ArrayBuffer) || input.byteLength > 1_048_576
               || window.__tkrMobileHostAudioDecodeTasks.length >= 128) {
               window.__tkrMobileHostAudioDecodeInputOverflow = true;
             } else {
+              const inputByteLength = input.byteLength;
+              const inputSnapshot = input.slice(0);
               const nodeIdentity = matchingNodes[0].nodeIdentity;
-              const task = crypto.subtle.digest("SHA-256", input).then((digest) => {
-                const sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-                window.__tkrMobileHostAudioDecodeInputs.push({
-                  nodeIdentity, contextId, seq: sequence, byteLength: input.byteLength, sha256,
-                });
+              row.nodeIdentity = nodeIdentity;
+              const inputRecord = { requestId, nodeIdentity, contextId, seq: sequence,
+                asset: row.asset, voice: row.voice, byteLength: inputByteLength, sha256: null };
+              row.inputRecord = inputRecord;
+              const task = crypto.subtle.digest("SHA-256", inputSnapshot).then((digest) => {
+                inputRecord.sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+                window.__tkrMobileHostAudioDecodeInputs.push(inputRecord);
               }).catch(() => {
                 window.__tkrMobileHostAudioDecodeInputOverflow = true;
               });
               window.__tkrMobileHostAudioDecodeTasks.push(task);
             }
           }
-          return nativeDecodeAudioData.apply(this, args);
+          const decoding = nativeDecodeAudioData.apply(this, args);
+          if (requestId === null) return decoding;
+          return decoding.then((decoded) => {
+            decodedRequestIds.set(decoded, requestId);
+            return decoded;
+          });
         };
         this.addEventListener("statechange", () => {
           if (window.__tkrMobileAudioContextEvents.length < 64) {
@@ -815,8 +864,9 @@ export async function installMobileWasmProvenance(page, {
           mute.disconnect();
         }
         await Promise.all(window.__tkrMobileHostAudioDecodeTasks);
-        if (!Array.isArray(window.__tkrMobileHostAudioDecodeInputs) || window.__tkrMobileHostAudioDecodeInputOverflow === true) {
-          throw new Error("host-audio decoder-input proof evidence is absent or overflowed");
+        if (!Array.isArray(window.__tkrMobileHostAudioDecodeInputs) || window.__tkrMobileHostAudioDecodeInputOverflow === true
+          || window.__tkrMobileHostAudioProofFailures.length > 0) {
+          throw new Error(`host-audio decoder-input proof evidence is absent, failed identity binding, or overflowed: ${JSON.stringify(window.__tkrMobileHostAudioProofFailures)}`);
         }
         return {
           session: { timeOrigin: performance.timeOrigin, tick: window.__mobile?.tick ?? -1, board: window.__mobile?.board ?? null },
