@@ -93,7 +93,7 @@ test("a live-session audio failure stays visible when diagnostics are off", asyn
 
 // Exercise the generated template in Chromium; this is a layout proof, not a VS Code host launch.
 test("VS Code's generated diagnostics report overlays the unchanged game viewport", async ({ page }) => {
-  const html = createVscodePlayerHtml("https://example.invalid", "https://example.invalid/player.js", "test-nonce");
+  const html = createVscodePlayerHtml("https://example.invalid", "https://example.invalid/player.js", "test-nonce", "https://example.invalid/audio-worklet.js");
   await page.setContent(html.replace(/<script[^>]*>[\s\S]*?<\/script>/g, ""));
   const before = await page.locator("#stage").boundingBox();
   await page.locator("#report").evaluate((report) => {

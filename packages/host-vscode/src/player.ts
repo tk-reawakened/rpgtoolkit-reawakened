@@ -40,9 +40,9 @@ async function bundledFiles(extensionUri: vscode.Uri): Promise<Array<[string, Ui
     [path, await vscode.workspace.fs.readFile(vscode.Uri.joinPath(extensionUri, "dist", "player-assets", ...path.split("/")))]));
 }
 
-function playerHtml(webview: vscode.Webview, playerUri: vscode.Uri): string {
+function playerHtml(webview: vscode.Webview, playerUri: vscode.Uri, workletUrl: string): string {
   const nonce = [...crypto.getRandomValues(new Uint8Array(18))].map((value) => value.toString(16).padStart(2, "0")).join("");
-  return createVscodePlayerHtml(webview.cspSource, webview.asWebviewUri(playerUri).toString(), nonce);
+  return createVscodePlayerHtml(webview.cspSource, webview.asWebviewUri(playerUri).toString(), nonce, workletUrl);
 }
 
 /** Make the project-bound VS Code run surface. All launches use saved project bytes; no player reads the workspace again. */
@@ -106,7 +106,9 @@ export function createVscodeRunService(context: vscode.ExtensionContext, root: v
     status.text = `$(play) Starting ${launchLabel.toLowerCase()}`;
     status.show();
     const snapshotText = JSON.stringify(prepared.snapshot, null, 2).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-    panel.webview.html = playerHtml(panel.webview, playerUri).replace("</body>", `<details id="run-snapshot" style="max-height:30vh;overflow:auto"><summary>Run snapshot</summary><pre>${snapshotText}</pre></details></body>`);
+    // The CSP allows exactly this worklet path, so the launch message must name the same URL.
+    const workletUrl = panel.webview.asWebviewUri(workletUri).toString();
+    panel.webview.html = playerHtml(panel.webview, playerUri, workletUrl).replace("</body>", `<details id="run-snapshot" style="max-height:30vh;overflow:auto"><summary>Run snapshot</summary><pre>${snapshotText}</pre></details></body>`);
     let disposed = false;
     let ready = false;
     let resolved = false;
@@ -147,7 +149,7 @@ export function createVscodeRunService(context: vscode.ExtensionContext, root: v
           seed: prepared.snapshot.seed,
           files: [...prepared.files],
           bundled,
-          workletUrl: panel.webview.asWebviewUri(workletUri).toString(),
+          workletUrl,
           decodeWorkerUrl: panel.webview.asWebviewUri(decodeWorkerUri).toString(),
           ...(scene === undefined ? {} : { scene }),
         };
