@@ -1,4 +1,4 @@
-import { TILESET_ART_COMMANDS, convertTilesetArtToIso, createEditTracker, decodeTilesetImport, defineCommands, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ArtworkEffectRaster, type ConflictChoice, type PendingEdits, type TileDestinationService, type TilesetArtCommand, type TilesetArtCommandContext, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform } from "@tk-reawakened/editor-model";
+import { TILESET_ART_COMMANDS, convertTilesetArtToIso, createEditTracker, decodeTilesetImport, defineCommands, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ArtworkEffectRaster, type ConflictChoice, type PendingEdits, type TileDestinationService, type TilesetArtCommand, type TilesetArtCommandContext, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform, type TilesetSheetPixelChange } from "@tk-reawakened/editor-model";
 import { DOS_PALETTE, isoSourceOffset, type DecodedTexture } from "@tk-reawakened/core";
 import type { Capabilities, DocumentEdited, ImageExportService, OutsideFile, PlatformResult } from "@tk-reawakened/platform-services";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -7,6 +7,8 @@ import type { ViewDocument } from "./mount.ts";
 import { TilesetArtEffectsPanel } from "./tileset-art-effects-panel.tsx";
 import { TilesetArtDestinationInspector } from "./tileset-art-destination-inspector.tsx";
 import { TilesetArtImportPanel } from "./tileset-art-import-panel.tsx";
+import { TilesetSheetView } from "./tileset-sheet-view.tsx";
+import type { TilesetBrowserContext } from "./tileset-browser.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 const CANVAS_SIZE = 512;
@@ -22,6 +24,7 @@ export interface TilesetArtViewProps {
   readonly onEdited: (event: DocumentEdited) => void;
   readonly pickTileImage?: () => Promise<PlatformResult<OutsideFile | null>>;
   readonly tileDestination?: TileDestinationService;
+  readonly browser?: TilesetBrowserContext;
   readonly isoExport?: ImageExportService;
   /** Navigation only: bind the one-based tile selector; `null` retires it on disposal. */
   readonly onRevealReady?: (reveal: ((tile: number) => void) | null) => void;
@@ -41,10 +44,15 @@ type TilePreview = TilePreviewBase & (
 type TilesetArtViewCommandContext = TilesetArtCommandContext & {
   readonly destinationAvailable: boolean;
   readonly openDestination: () => void;
+  readonly openSurface: (surface: "sheet" | "tile") => void;
 };
 
 const TILESET_ART_VIEW_COMMANDS = defineCommands<TilesetArtViewCommandContext>([
   ...TILESET_ART_COMMANDS.definitions,
+  { id: "tilesetSurface.openSheet", label: "Sheet", description: "Open the legacy tile-bitmap sheet artwork surface.", category: "Go",
+    run: (context) => context.openSurface("sheet") },
+  { id: "tilesetSurface.openTile", label: "Tile", description: "Open the focused single-tile artwork surface.", category: "Go",
+    run: (context) => context.openSurface("tile") },
   { id: "tilesetDestination.open", label: "Save Tile to Tileset", description: "Open the destination review inspector to copy the accepted tile raster into another project tileset.", category: "Edit",
     enabled: (context) => context.destinationAvailable || "Choose a current tile and connect destination tileset saving", run: (context) => context.openDestination() },
 ]);
@@ -159,13 +167,14 @@ function sameTiles(left: TilesetArtSnapshot["tiles"], right: TilesetArtSnapshot[
 }
 
 /** A tileset pixel editor whose only editable authority is the host's tileset document. */
-export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRevealReady, pickTileImage, tileDestination, isoExport }: TilesetArtViewProps) {
+export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRevealReady, pickTileImage, tileDestination, isoExport, browser }: TilesetArtViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
     viewsMade += 1;
     return `tkr-tileset-art-${viewsMade}`;
   });
   const [tile, setTile] = useState(0);
+  const [surface, setSurface] = useState<"sheet" | "tile">("tile");
   const [cursor, setCursor] = useState({ x: 0, y: 0 });
   const [color, setColor] = useState("#000000");
   const [transparentBrush, setTransparentBrush] = useState(false);
@@ -612,7 +621,8 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           document: doc.identity.key,
           editId: result.editId,
           label: edit?.label ?? (command.type === "append-tileset-tile" ? "Append tileset tile"
-            : command.type === "paint-tileset-pixels" ? "Paint tileset pixels" : "Transform tileset pixels"),
+            : command.type === "paint-tileset-pixels" ? "Paint tileset pixels"
+              : command.type === "paint-tileset-sheet-pixels" ? "Paint tileset sheet pixels" : "Transform tileset pixels"),
         });
       } catch (error) {
         setEditNotice(`The document accepted this edit, but the host could not be notified: ${error instanceof Error ? error.message : String(error)}`);
@@ -698,6 +708,18 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       tile: selectedTile,
       changes: effective,
     }, finishPending);
+  };
+
+  const submitSheet = (changes: readonly TilesetSheetPixelChange[]): void => {
+    if (!canPaint) return;
+    const effective = changes.filter((change) => {
+      const target = tiles[change.tile];
+      if (target === undefined) return false;
+      const offset = (change.y * target.width + change.x) * 4;
+      return target.pixels[offset + 3] !== change.rgba[3]
+        || (change.rgba[3] !== 0 && (target.pixels[offset] !== change.rgba[0] || target.pixels[offset + 1] !== change.rgba[1] || target.pixels[offset + 2] !== change.rgba[2]));
+    });
+    if (effective.length > 0) applyCommand({ type: "paint-tileset-sheet-pixels", changes: effective });
   };
   const conflict = snapshot.conflict;
   const saveDisabled = readOnly || savePending || snapshot.saving || conflict !== null || !snapshot.dirty;
@@ -894,6 +916,11 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       setPreviewOrigin((current) => current === previewOrigin ? null : current);
     });
   };
+  const openSurface = (next: "sheet" | "tile"): void => {
+    cancelGesture();
+    setShapeAnchor(null);
+    setSurface(next);
+  };
   const commands = useEditorCommands(TILESET_ART_VIEW_COMMANDS, {
     selected: tool,
     enabled: canPaint,
@@ -912,6 +939,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     exportIso,
     destinationAvailable: tileDestination !== undefined && active !== undefined && canPaint && previewOrigin === null && !pickingImage,
     openDestination,
+    openSurface,
   });
   const importButton = <span ref={imageTrigger}><CommandButton command="tilesetArt.importImage" aria-expanded={previewOrigin?.kind === "image"}
     aria-controls={previewOrigin?.kind === "image" ? `${ids}-preview` : undefined} /></span>;
@@ -929,6 +957,10 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       }
     }}>
       <h2 class="tkr-tileset-art-heading">Tile artwork</h2>
+      <div class="tkr-tileset-art-surface-actions" role="group" aria-label="Artwork surface">
+        <CommandButton command="tilesetSurface.openSheet" aria-pressed={surface === "sheet"} />
+        <CommandButton command="tilesetSurface.openTile" aria-pressed={surface === "tile"} />
+      </div>
       {readOnly ? <p class="tkr-tileset-art-note" role="note">Read only: {snapshot.readOnly?.message}</p> : null}
       {hasTiles && !readOnly && capabilities.has("folderWrite") ? <p class="tkr-tileset-art-note" role="note">
         Shared tileset: saving an edit updates every board that uses that tile. The editor may not know all uses.
@@ -1078,7 +1110,27 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         <CommandButton command="tilesetArt.exportIso" />
       </div>}
       <div class={previewOrigin === null ? undefined : "tkr-tileset-art-effect-layout"}>
-      {active === undefined ? null : <div class="tkr-tileset-art-canvas-wrap">
+      {surface === "sheet" ? <TilesetSheetView snapshot={snapshot} tilesetPath={doc.identity.path} {...(browser === undefined ? {} : { browser })} tool={tool}
+        rgba={paintRgba(tool, color, transparentBrush)} enabled={canPaint} onPaint={submitSheet} onSample={(sample) => {
+          if (sample[3] === 0) {
+            setColorBank((current) => current.map((entry, index) => index === bankIndex ? "transparent" : entry));
+            setTransparentBrush(true);
+            setPaletteChoice("transparent");
+          } else {
+            const next = `#${sample.slice(0, 3).map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+            setColor(next);
+            setColorBank((current) => current.map((entry, index) => index === bankIndex ? next : entry));
+            setTransparentBrush(false);
+            setPaletteChoice("custom");
+          }
+          chooseTool("pencil");
+        }} onOpenTile={(next) => {
+          cancelGesture();
+          setTile(next);
+          setCursor({ x: 0, y: 0 });
+          setSurface("tile");
+        }} /> : null}
+      {surface === "tile" && active === undefined ? null : surface === "tile" && active !== undefined ? <div class="tkr-tileset-art-canvas-wrap">
         <canvas
           ref={canvas}
           class="tkr-tileset-art-canvas"
@@ -1208,7 +1260,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           </div>
         </div>
         <p id={`${ids}-instructions`} class="tkr-tileset-art-instructions">{active.width} × {active.height} pixels, enlarged for editing. Arrows move the cursor; Space or Enter activates the selected tool; shape tools use two clicks/presses. Escape cancels.</p>
-      </div>}
+      </div> : null}
       {previewOrigin === null ? null : <div id={`${ids}-preview`} class="tkr-tileset-art-effect-panel" ref={previewPanel}>
         {previewOrigin.kind === "effects"
           ? <TilesetArtEffectsPanel id={`${ids}-effect`} tiles={previewOrigin.tiles} tile={previewOrigin.tile}

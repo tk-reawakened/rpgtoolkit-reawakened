@@ -277,6 +277,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
         }
       },
       ...(ctx.tileDestination === undefined ? {} : { tileDestination: ctx.tileDestination }),
+      ...(ctx.browser === undefined ? {} : { browser: ctx.browser }),
       ...(ctx.services.imageExport === undefined ? {} : { isoExport: ctx.services.imageExport }),
       ...(ctx.pickTileImage === undefined ? {} : { pickTileImage: ctx.pickTileImage }),
     });

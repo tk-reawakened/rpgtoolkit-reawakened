@@ -30,6 +30,7 @@ export {
   tilesetArtCodec,
   type AppendTilesetTileCommand,
   type PaintTilesetPixelsCommand,
+  type PaintTilesetSheetPixelsCommand,
   type TransformTilesetPixelsCommand,
   type TilesetArtCommand,
   type TilesetArtDocument,
@@ -38,7 +39,9 @@ export {
   type TilesetArtSnapshot,
   type TilesetArtTile,
   type TilesetPixelChange,
+  type TilesetSheetPixelChange,
 } from "./tileset-art-document.ts";
+export { tilesetSheetCellAt, tilesetSheetLayout, tilesetSheetLayoutCellAt, tilesetSheetMovePixels, tilesetSheetTransformPixels, type TilesetSheetCell, type TilesetSheetLayout, type TilesetSheetLayoutResult, type TilesetSheetMoveResult, type TilesetSheetSelection } from "./tileset-sheet.ts";
 export { convertTilesetArtToIso } from "./tileset-art-iso-conversion.ts";
 export { cropTilesetImport, decodeTilesetImport } from "./tileset-art-import.ts";
 export { createTileDestinationService, isTileDestinationRequest, type TileDestinationRequest, type TileDestinationReview, type TileDestinationService } from "./tileset-art-destination.ts";

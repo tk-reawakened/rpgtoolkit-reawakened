@@ -34,6 +34,20 @@ export interface PaintTilesetPixelsCommand {
   readonly changes: readonly TilesetPixelChange[];
 }
 
+export interface TilesetSheetPixelChange extends TilesetPixelChange {
+  /** Zero-based tile index in the tileset; slot identity is never renumbered. */
+  readonly tile: number;
+}
+
+/**
+ * One atomic gesture whose pixels may span multiple existing tile slots.
+ * It does not create, remove, or reorder slots.
+ */
+export interface PaintTilesetSheetPixelsCommand {
+  readonly type: "paint-tileset-sheet-pixels";
+  readonly changes: readonly TilesetSheetPixelChange[];
+}
+
 export interface TransformTilesetPixelsCommand {
   readonly type: "transform-tileset-pixels";
   /** Zero-based tile index. */
@@ -48,7 +62,7 @@ export interface AppendTilesetTileCommand {
   readonly rgba: readonly number[];
 }
 
-export type TilesetArtCommand = PaintTilesetPixelsCommand | TransformTilesetPixelsCommand | AppendTilesetTileCommand;
+export type TilesetArtCommand = PaintTilesetPixelsCommand | PaintTilesetSheetPixelsCommand | TransformTilesetPixelsCommand | AppendTilesetTileCommand;
 
 export interface TilesetArtFields {
   /** Internal content revision for guarding delayed edits; never persisted in the tileset file. */
@@ -200,6 +214,45 @@ function paint(model: Tileset, command: PaintTilesetPixelsCommand): Tileset {
   return { ...model, tiles };
 }
 
+function sheetPaintProblem(model: Tileset, command: PaintTilesetSheetPixelsCommand): string | null {
+  const size = model.detail.size;
+  if (command.changes.length === 0) return "A sheet paint gesture must contain at least one pixel.";
+  // Validate every destination before writing a single tile, so a cross-cell
+  // gesture either applies atomically or leaves every slot untouched.
+  for (const change of command.changes) {
+    if (!Number.isInteger(change.x) || !Number.isInteger(change.y) || change.x < 0 || change.y < 0 || change.x >= size || change.y >= size) {
+      return `Pixel column ${change.x}, row ${change.y} is outside the ${size}×${size} tile.`;
+    }
+  }
+  for (const change of command.changes) {
+    if (!Number.isInteger(change.tile) || change.tile < 0 || model.tiles[change.tile] === undefined) {
+      return `Tile index ${change.tile} is outside the tileset.`;
+    }
+  }
+  for (const change of command.changes) {
+    for (let index = 0; index < 4; index += 1) {
+      const channel = change.rgba[index]!;
+      if (!Number.isInteger(channel) || channel < 0 || channel > 255) return "Pixel RGBA channels must be integer bytes.";
+    }
+    const problem = colorProblem(model, change.rgba);
+    if (problem !== null) return problem;
+  }
+  return null;
+}
+
+function paintSheet(model: Tileset, command: PaintTilesetSheetPixelsCommand): Tileset {
+  if (sheetPaintProblem(model, command) !== null) return model;
+  const byTile = new Map<number, TilesetPixelChange[]>();
+  for (const change of command.changes) {
+    const changes = byTile.get(change.tile);
+    if (changes === undefined) byTile.set(change.tile, [{ x: change.x, y: change.y, rgba: change.rgba }]);
+    else changes.push({ x: change.x, y: change.y, rgba: change.rgba });
+  }
+  let next = model;
+  for (const [tile, changes] of byTile) next = paint(next, { type: "paint-tileset-pixels", tile, changes });
+  return next;
+}
+
 function transformStoredPixels(model: Tileset, command: TransformTilesetPixelsCommand): Tileset {
   if (!Number.isInteger(command.tile) || command.tile < 0 || command.tile >= model.tiles.length) return model;
   const { size, bytesPerPixel } = model.detail;
@@ -248,6 +301,7 @@ function transformStoredPixels(model: Tileset, command: TransformTilesetPixelsCo
 function applyCommand(model: Tileset, command: TilesetArtCommand): Tileset {
   if (command.type === "append-tileset-tile") return appendTile(model, command);
   if (command.type === "paint-tileset-pixels") return paint(model, command);
+  if (command.type === "paint-tileset-sheet-pixels") return paintSheet(model, command);
   return transformStoredPixels(model, command);
 }
 
@@ -292,6 +346,13 @@ function refuse(next: Tileset, command: TilesetArtCommand, previous: Tileset): R
     }
     return next === previous
       ? { reason: "invalid", message: "The transform does not change any stored pixel bytes.", unchanged: true }
+      : null;
+  }
+  if (command.type === "paint-tileset-sheet-pixels") {
+    const problem = sheetPaintProblem(previous, command);
+    if (problem !== null) return { reason: "invalid", message: problem };
+    return next === previous
+      ? { reason: "invalid", message: "The gesture does not change any tile pixels.", unchanged: true }
       : null;
   }
   return refusePaint(next, command, previous);
@@ -363,6 +424,22 @@ function isCommand(value: unknown): value is TilesetArtCommand {
       && "amount" in operation && typeof operation.amount === "number" && Number.isInteger(operation.amount)
       && operation.amount > 0 && operation.amount <= 32;
   }
+  if (value.type === "paint-tileset-sheet-pixels") {
+    if (!("changes" in value) || !Array.isArray(value.changes) || value.changes.length === 0 || value.changes.length > 1_638_400) return false;
+    for (let i = 0; i < value.changes.length; i += 1) {
+      if (!(i in value.changes)) return false;
+      const change = value.changes[i];
+      if (typeof change !== "object" || change === null || !("tile" in change) || typeof change.tile !== "number" || !Number.isInteger(change.tile)
+        || !("x" in change) || typeof change.x !== "number" || !Number.isInteger(change.x)
+        || !("y" in change) || typeof change.y !== "number" || !Number.isInteger(change.y)
+        || !("rgba" in change) || !Array.isArray(change.rgba) || change.rgba.length !== 4) return false;
+      for (let channel = 0; channel < 4; channel += 1) {
+        const component: unknown = change.rgba[channel];
+        if (!(channel in change.rgba) || typeof component !== "number" || !Number.isInteger(component) || component < 0 || component > 255) return false;
+      }
+    }
+    return true;
+  }
   if (value.type !== "paint-tileset-pixels" || !("tile" in value) || typeof value.tile !== "number" || !Number.isInteger(value.tile)
     || !("changes" in value) || !Array.isArray(value.changes) || value.changes.length === 0 || value.changes.length > 1024) return false;
   for (let i = 0; i < value.changes.length; i += 1) {
@@ -406,9 +483,11 @@ export const tilesetArtCodec: DocumentCodec<Tileset, TilesetArtCommand, TilesetA
     : { reason: "invalid", message: "The tileset artwork command is malformed." },
   label: (command) => command.type === "paint-tileset-pixels"
     ? `Paint ${command.changes.length} pixel${command.changes.length === 1 ? "" : "s"} on tile ${command.tile + 1}`
-    : command.type === "transform-tileset-pixels"
-      ? `${transformName(command.operation)} on tile ${command.tile + 1}`
-      : `Append ${command.size}×${command.size} tile`,
+    : command.type === "paint-tileset-sheet-pixels"
+      ? `Paint ${command.changes.length} sheet pixel${command.changes.length === 1 ? "" : "s"} across ${new Set(command.changes.map((change) => change.tile)).size} tiles`
+      : command.type === "transform-tileset-pixels"
+        ? `${transformName(command.operation)} on tile ${command.tile + 1}`
+        : `Append ${command.size}×${command.size} tile`,
   summary: (model) => `${model.tiles.length} ${model.tiles.length === 1 ? "tile" : "tiles"}, detail ${model.detail.code}`,
   fields,
 };

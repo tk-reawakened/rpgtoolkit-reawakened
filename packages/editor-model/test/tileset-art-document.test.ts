@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { DOS_PALETTE, readTileset, tilesetDetail, writeTileset } from "@tk-reawakened/core";
 import { createDocumentIdentity } from "../src/identity.ts";
-import { createTilesetArtDocument, openTilesetArtDocument, tilesetArtCodec, type AppendTilesetTileCommand, type PaintTilesetPixelsCommand, type TransformTilesetPixelsCommand } from "../src/tileset-art-document.ts";
+import { createTilesetArtDocument, openTilesetArtDocument, tilesetArtCodec, type AppendTilesetTileCommand, type PaintTilesetPixelsCommand, type PaintTilesetSheetPixelsCommand, type TransformTilesetPixelsCommand } from "../src/tileset-art-document.ts";
 
 const PATH = "Tiles/art.tst";
 const identity = createDocumentIdentity("memory-project", PATH);
@@ -29,6 +29,10 @@ function append(size: 16 | 32, rgba: readonly number[]): AppendTilesetTileComman
 
 function paint(changes: PaintTilesetPixelsCommand["changes"], tile = 0): PaintTilesetPixelsCommand {
   return { type: "paint-tileset-pixels", tile, changes };
+}
+
+function paintSheet(changes: PaintTilesetSheetPixelsCommand["changes"]): PaintTilesetSheetPixelsCommand {
+  return { type: "paint-tileset-sheet-pixels", changes };
 }
 
 function transform(operation: TransformTilesetPixelsCommand["operation"], tile = 0): TransformTilesetPixelsCommand {
@@ -216,6 +220,33 @@ test("TST pixel fields are row-major and one gesture saves through the original 
   equal(saved.value.detail.code, 1);
   ok(doc.undo(accepted.editId).ok);
   deepEqual(doc.serialize(), original);
+});
+
+test("a cross-cell sheet gesture changes stable legacy slots atomically and undoes as one edit", () => {
+  const firstTile = new Uint8Array(32 * 32 * 3);
+  const secondTile = new Uint8Array(32 * 32 * 3);
+  const original = bytesOf(1, [firstTile, secondTile]);
+  const doc = open(original);
+  const accepted = doc.apply(paintSheet([
+    { tile: 0, x: 31, y: 31, rgba: [9, 8, 7, 255] },
+    { tile: 1, x: 0, y: 0, rgba: [6, 5, 4, 255] },
+  ]));
+  ok(accepted.ok);
+  equal(doc.getSnapshot().edits.length, 1);
+  const saved = readTileset(doc.serialize());
+  ok(saved.ok);
+  deepEqual(Array.from(saved.value.tiles[0]!.pixels.slice((31 * 32 + 31) * 3, (31 * 32 + 31) * 3 + 3)), [9, 8, 7]);
+  deepEqual(Array.from(saved.value.tiles[1]!.pixels.slice(0, 3)), [6, 5, 4]);
+  ok(doc.undo(accepted.editId).ok);
+  deepEqual(doc.serialize(), original);
+
+  const rejected = doc.apply(paintSheet([
+    { tile: 0, x: 1, y: 1, rgba: [9, 8, 7, 255] },
+    { tile: 1, x: 32, y: 0, rgba: [6, 5, 4, 255] },
+  ]));
+  ok(!rejected.ok);
+  deepEqual(doc.serialize(), original);
+  equal(doc.getSnapshot().edits.length, 0);
 });
 
 test("16-pixel and indexed details retain exact storage colors and transparency", () => {
