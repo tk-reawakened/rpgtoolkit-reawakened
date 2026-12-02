@@ -31,7 +31,7 @@ The supplied tools cover the complete artwork workflow without making them manda
 2. The auto-tiler picks tiles by the 8-neighbour rules and the tile table in [autotiling.md](../../../docs/spec/editor/autotiling.md), and imports original `AUTOTILES_` sets.
 3. Export image writes the current view or the whole board without editor overlays.
 4. The coordinate and legacy-board upgrades of T-30 and T-31 run in the editor with correct object movement.
-5. A reusable kit can be drawn across cells, edited in board/scene context, animated and assembled from recipes; saving and reopening retains layers, frames, recipe parameters, stable references and originals separately from generated game assets.
+5. A reusable kit can be drawn across cells, edited in board/scene context, animated and assembled from recipes. Prove supported saves and reopens, including that editable sources with existing verified PNGs retain layers, frames, recipe parameters, stable references and originals separately from generated assets. The new-PNG publication proof is deferred as described below.
 6. Terrain and isometric construction produce verified saved outputs usable by the actual board/scene and runner providers, with the existing collision and walk-behind contracts intact.
 7. An author can complete artwork in third-party tools, exchange it through the specified formats and run the game without using our drawing UI; reviewed reimport handles changed regions and pending edits without silently discarding work.
 
@@ -40,6 +40,8 @@ The supplied tools cover the complete artwork workflow without making them manda
 Retained P1 tools of editor-features section 11. Enemy T-56 is now owned by 29.8; 13.10 and 13.11 retain move/status/background editing. No reverse dependency on Epic 29 is introduced.
 
 The expanded artwork requirements below map to CAP-16. Epic 11 continues to own shared documents, history, navigation, host capabilities and run/test services; Epic 12 owns the shared browser, generic animation editing, native scene placement and collision integration; Epic 27 owns the baseline native tile/pack contracts and their I/O/checker. This epic owns the artwork-specific contract extension and implementation after those providers, not a second format family, browser or lifecycle. An application-specific editable-file adapter is separate scope; standard exchange must not depend on one. No new core runtime format reader is authorized here.
+
+Owner decision (2026-12-01): [15.11 (#3858)](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3858) owns durable save and reopen wherever a native artwork journey must publish a new managed PNG. Epic 13 retains its editing, composition, interchange, supported save and runner checks; it may use legacy storage where the applicable format supports the operation and existing verified PNGs for native source reopen checks. Report the deferred steps by journey in 13.19. Neither those checks nor a preview count as a successful new-native-payload save.
 
 ## References
 
