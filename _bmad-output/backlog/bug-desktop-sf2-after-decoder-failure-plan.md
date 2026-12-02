@@ -29,13 +29,15 @@ context:
 
 ## Implementation Notes
 
-`TkrPcmProcessor.handleWithoutDecoder` preserves uncompressed banks and reports `decoder.error` for rejected compressed banks; production decoder logic is unchanged. The historical Linux failure showed a running, advancing context and a ready voice but zero output in the first 24,000 frames (~0.544 seconds), while the retry passed; its cause remains unproven. The packaged probe now reports first-window and full-three-second energies from the same uninterrupted capture, plus the worklet frame at which it handled `play`, the capture start/end frames, and the play-to-capture frame gap. A deterministic meter control emits silence for the first 24,000 frames then a known signal, proving late signal and full-window energy are distinguished; the original positive-energy threshold remains.
+`TkrPcmProcessor.handleWithoutDecoder` preserves uncompressed banks and reports `decoder.error` for rejected compressed banks; production decoder logic is unchanged. Independent offline production `PcmSink` rendering confirms the MIDI fixture has C4 at tick 0 and D4 at tick 960, while its 128-frame, 22,050-Hz SF2 sample has no loop mode and produces short bursts. The earlier page-ack-then-meter-request path could start 2,176 frames (~49 ms) after `play`: at that offset the first 24,000-frame window is silent despite positive full-capture energy, while capture starting at the play frame contains prompt PCM. This makes a measurement-start race plausible, not a proven decoder or production-audio failure. The packaged probe now arms the meter before play, acknowledges the worklet frame, and starts capture from the worklet `play` handler; it reports selected voice cursor/MIDI schedule at play and first nonzero output frame/sample/cursor. Acceptance retains the first-window energy gate and requires PCM onset within two render quanta plus positive energy over a full three-second capture. Decoder errors remain visible.
 
 ## Verification
 
 **Commands:**
-- `node --check` for the probe module, injected worklet meter and desktop probe -- passed.
-- `node --test packages/runner-web/test/worklet-decoder-meter.test.mjs` -- passed (1/1), proving first-window/later-window separation, the silent negative, and worklet play-frame instrumentation.
-- `pnpm desktop:input` (first isolated attempt) -- failed before audio evaluation: `the debugging socket failed before the Runtime.evaluate reply` (exit 1).
-- Updated `pnpm desktop:input` -- failed before the decoder/audio probe: the gate timed out while status remained `Starting live player…` and `window.__live` stayed unset. No audio outcome is claimed from this run.
-- Exact-head CI and fresh independent review -- pending; issue stays open and this branch is diagnostic-only.
+- `node --check` for the updated probe module, injected worklet meter, desktop probe, and test modules -- passed.
+- `pnpm desktop:audio-probe:test` -- passed (8/8), including first-window miss, late onset, silence, missing meter reply, missing/out-of-order acknowledgement, and successful early onset.
+- Direct ESM import of `tools/desktop/probe-csp.mjs` -- passed after correcting a stale renamed-export import found by CI.
+- Perturbation check: removing the first-window energy guard made its dedicated test fail; restoring the guard returned the focused tests to green.
+- Exact-head CI run `46896396555` for `4ceaafe532113fe3443eb6efddbb659a83186e0e` -- failed before the audio probe because of the stale helper import; corrected in `c0d07be71cdd6f746c0130f46e073621cd3b2c6c`. Fresh exact-head CI is pending.
+- Earlier `pnpm desktop:input` failed before the decoder/audio probe because the decoder gate timed out while status remained `Starting live player…`; no audio result is claimed.
+- Independent review and corrected-head CI are pending; issue stays open and this branch is diagnostic-only.
