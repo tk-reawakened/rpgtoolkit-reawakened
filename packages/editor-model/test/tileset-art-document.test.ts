@@ -409,12 +409,15 @@ test("the command boundary rejects malformed, sparse, and oversized pixel gestur
   oversizedChannel[3] = 256;
   ok(!tilesetArtCodec.isCommand({ ...validAppend, rgba: oversizedChannel }));
 });
+
 test("ordered recovery retires only its saved edit and preserves later undo and redo across a delayed write", async () => {
   const original = bytesOf(2, [new Uint8Array(16 * 16 * 3).fill(1)]);
   const structuralBytes = bytesOf(2, [new Uint8Array(16 * 16 * 3).fill(2)]);
   const host = createMemoryPlatformServices({ files: { [PATH]: original } });
-  const { promise: writeStarted, resolve: startWrite } = Promise.withResolvers<void>();
-  const { promise: writeGate, resolve: releaseWrite } = Promise.withResolvers<void>();
+  let startWrite!: () => void;
+  let releaseWrite!: () => void;
+  const writeStarted = new Promise<void>((resolve) => { startWrite = resolve; });
+  const writeGate = new Promise<void>((resolve) => { releaseWrite = resolve; });
   const documentStorage = {
     readProject: host.fs.readProject.bind(host.fs),
     async writeProject(projectId: string, path: string, bytes: Uint8Array) {

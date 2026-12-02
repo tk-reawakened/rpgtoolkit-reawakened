@@ -771,14 +771,16 @@ test("actual browser appends a reviewed tile to populated and empty legacy sets"
     const save = page.getByRole("button", { name: "Save active editor", exact: true });
     await expect(tab).toHaveAttribute("aria-label", `${path}, unsaved changes`);
     await save.click();
-    await expect.poll(() => storedBytes(page, folder, path)).toEqual(expected);
+    await expect(tab).toHaveAttribute("aria-label", path);
+    expect(await storedBytes(page, folder, path)).toEqual(expected);
     const canvas = surface(main);
     await expectPixel(page, canvas, 1, 3, blue, size);
     await canvas.focus();
     await page.keyboard.press("ControlOrMeta+z");
     await expect(tab).toHaveAttribute("aria-label", `${path}, unsaved changes`);
     await save.click();
-    await expect.poll(() => storedBytes(page, folder, path)).toEqual(before);
+    await expect(tab).toHaveAttribute("aria-label", path);
+    expect(await storedBytes(page, folder, path)).toEqual(before);
   };
 
   await append(artBytes, ORIGINAL.value.tiles.length + 1, "Tiles/art.tst", 32);
