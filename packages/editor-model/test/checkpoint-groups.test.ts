@@ -48,6 +48,148 @@ test("durable groups survive restart, restore originals and absent files, and re
   deepEqual(host.bytesOf("Misc/a.anm"), bytes("animation")); deepEqual(host.bytesOf("Bitmap/frame.tbm"), bytes("tile"));
 });
 
+test("ordered checkpoint dependencies write prerequisites first, invert safely on every restore, and block partial dependency restores", async () => {
+  const { host, env } = fixture();
+  const tilesetPath = "Tiles/nested/roof.tst";
+  const bitmapPath = "Bitmap/roof.tbm";
+  const oldTileset = bytes("old tiles");
+  const newTileset = bytes("new tiles");
+  const oldBitmap = bytes("old layout");
+  const newBitmap = bytes("layout references new slots");
+  host.seed(tilesetPath, oldTileset);
+  host.seed(bitmapPath, oldBitmap);
+  const writes: string[] = [];
+  const fs: FileSystemService = { ...env.fs, async writeProject(projectId, path, value) {
+    if (!path.startsWith(".tkr-history/")) writes.push(path);
+    return env.fs.writeProject(projectId, path, value);
+  } };
+  const groups = createCheckpointGroups({ ...env, fs });
+  const committed = await groups.commit([
+    { path: tilesetPath, bytes: newTileset, expectedBefore: oldTileset },
+    { path: bitmapPath, bytes: newBitmap, expectedBefore: oldBitmap, dependsOn: [tilesetPath] },
+  ]);
+  ok(committed.ok);
+  equal(committed.value.schema, 2);
+  deepEqual(writes, [tilesetPath, bitmapPath]);
+  const partial = await groups.restore(committed.value.id, { only: [tilesetPath] });
+  ok(!partial.ok);
+  equal(partial.error.message, "Ordered checkpoint dependencies must be restored as a complete group.");
+  deepEqual(writes, [tilesetPath, bitmapPath]);
+  const restored = await groups.restore(committed.value.id);
+  ok(restored.ok);
+  deepEqual(writes.slice(2), [bitmapPath, tilesetPath]);
+  deepEqual(host.bytesOf(tilesetPath), oldTileset);
+  deepEqual(host.bytesOf(bitmapPath), oldBitmap);
+  equal(restored.value.schema, 2);
+  const partialReverse = await groups.restore(restored.value.id, { only: [bitmapPath] });
+  ok(!partialReverse.ok);
+  equal(partialReverse.error.message, "Ordered checkpoint dependencies must be restored as a complete group.");
+  deepEqual(writes, [tilesetPath, bitmapPath, bitmapPath, tilesetPath]);
+  const reversed = await groups.restore(restored.value.id);
+  ok(reversed.ok);
+  deepEqual(writes.slice(4), [tilesetPath, bitmapPath]);
+  deepEqual(host.bytesOf(tilesetPath), newTileset);
+  deepEqual(host.bytesOf(bitmapPath), newBitmap);
+  const restoredAgain = await groups.restore(reversed.value.id);
+  ok(restoredAgain.ok);
+  deepEqual(writes.slice(6), [bitmapPath, tilesetPath]);
+  deepEqual(host.bytesOf(tilesetPath), oldTileset);
+  deepEqual(host.bytesOf(bitmapPath), oldBitmap);
+});
+test("schema-1 readers refuse dependency-bearing manifests rather than replaying them unsafely", async () => {
+  const { host, env } = fixture();
+  const prerequisite = "Tiles/roof.tst";
+  const dependent = "Bitmap/roof.tbm";
+  host.seed(prerequisite, bytes("old tiles"));
+  host.seed(dependent, bytes("old layout"));
+  const groups = createCheckpointGroups(env);
+  const committed = await groups.commit([
+    { path: prerequisite, bytes: bytes("new tiles") },
+    { path: dependent, bytes: bytes("new layout"), dependsOn: [prerequisite] },
+  ]);
+  ok(committed.ok);
+  const manifestPath = `.tkr-history/groups/${committed.value.id}.json`;
+  const manifest = JSON.parse(new TextDecoder().decode(host.bytesOf(manifestPath)!)) as { schema: number; files: { dependsOn?: string[] }[] };
+  manifest.schema = 1;
+  host.seed(manifestPath, bytes(JSON.stringify(manifest)));
+  const listed = await groups.list();
+  ok(listed.ok);
+  const invalid = listed.value.find((entry) => entry.id === committed.value.id);
+  ok(invalid !== undefined && "error" in invalid);
+  equal((await groups.retry(committed.value.id)).ok, false);
+  equal((await groups.restore(committed.value.id)).ok, false);
+  deepEqual(host.bytesOf(prerequisite), bytes("new tiles"));
+  deepEqual(host.bytesOf(dependent), bytes("new layout"));
+});
+
+test("retry checks prerequisite bytes on disk, refuses stale authority, and resumes a valid partial group", async () => {
+  const { host, env } = fixture();
+  const tilesetPath = "Tiles/roof.tst";
+  const bitmapPath = "Bitmap/roof.tbm";
+  const oldTileset = bytes("old tiles");
+  const newTileset = bytes("new tiles");
+  const oldBitmap = bytes("old layout");
+  const newBitmap = bytes("new layout");
+  host.seed(tilesetPath, oldTileset);
+  host.seed(bitmapPath, oldBitmap);
+  let authoritativeTileset = oldTileset;
+  let failBitmap = true;
+  const fs: FileSystemService = { ...env.fs, async writeProject(projectId, path, value) {
+    if (path === bitmapPath && failBitmap) {
+      failBitmap = false;
+      return platformError("io-error", "layout write failed");
+    }
+    return env.fs.writeProject(projectId, path, value);
+  } };
+  const groups = createCheckpointGroups({
+    ...env,
+    fs,
+    current: async (path) => {
+      if (path === tilesetPath) return authoritativeTileset;
+      const saved = await fs.readProject(env.projectId, path);
+      return saved.ok ? saved.value : null;
+    },
+  });
+  const committed = await groups.commit([
+    { path: tilesetPath, bytes: newTileset },
+    { path: bitmapPath, bytes: newBitmap, dependsOn: [tilesetPath] },
+  ]);
+  ok(committed.ok);
+  deepEqual(committed.value.files.map((file) => file.status), ["written", "failed"]);
+  authoritativeTileset = newTileset;
+  host.seed(tilesetPath, bytes("third-party change"));
+  const retried = await groups.retry(committed.value.id);
+  ok(retried.ok);
+  equal(retried.value.files[1]?.status, "failed");
+  equal(retried.value.files[1]?.message?.includes("not at the checkpoint's recorded version"), true);
+  deepEqual(host.bytesOf(bitmapPath), oldBitmap);
+  host.seed(tilesetPath, newTileset);
+  const resumed = await groups.retry(committed.value.id);
+  ok(resumed.ok);
+  deepEqual(resumed.value.files.map((file) => file.status), ["written", "written"]);
+  deepEqual(host.bytesOf(bitmapPath), newBitmap);
+});
+
+test("a failed creation intent is not a successful receipt authorizing deletion", async () => {
+  const { host, env } = fixture();
+  const path = "Bitmap/generated.tbm";
+  const created = bytes("partially written");
+  const fs: FileSystemService = { ...env.fs, async writeProject(projectId, target, value) {
+    if (target === path) {
+      host.seed(path, value);
+      return platformError("io-error", "write reported failure");
+    }
+    return env.fs.writeProject(projectId, target, value);
+  } };
+  const groups = createCheckpointGroups({ ...env, fs });
+  const committed = await groups.commit([{ path, bytes: created }]);
+  ok(committed.ok);
+  equal(committed.value.files[0]?.status, "failed");
+  const restored = await groups.restore(committed.value.id);
+  ok(restored.ok);
+  equal(restored.value.files[0]?.status, "kept-uncertain");
+  deepEqual(host.bytesOf(path), created);
+});
 test("history failures stop before target writes; target failures preserve written/pending status and consented retry", async () => {
   const { host, env, setConsent } = fixture();
   host.failWrites({ code: "io-error", message: "history unavailable" });
@@ -70,7 +212,7 @@ test("history failures stop before target writes; target failures preserve writt
   deepEqual(retried.value.files.map((file) => file.status), ["written", "written", "written"]);
 });
 
-test("torn progress after durable target write cannot corrupt capture or prevent restart recovery", async () => {
+test("torn progress after a durable write has no deletion receipt and keeps the created file during recovery", async () => {
   const { host, env } = fixture();
   let targetWritten = false;
   const fs: FileSystemService = { ...host.fs, async writeProject(project, path, data) {
@@ -85,7 +227,9 @@ test("torn progress after durable target write cannot corrupt capture or prevent
   const restarted = createCheckpointGroups(env);
   const listed = await restarted.list(); ok(listed.ok); ok(!("error" in listed.value[0]!)); equal(listed.value[0]!.files[0]!.status, "writing");
   const restored = await restarted.restore(result.value.id); ok(restored.ok);
-  equal(host.bytesOf("Bitmap/frame.tbm"), undefined); deepEqual(host.bytesOf("Misc/a.anm"), bytes("original"));
+  equal(restored.value.files[0]?.status, "kept-uncertain");
+  deepEqual(host.bytesOf("Bitmap/frame.tbm"), bytes("tile"));
+  deepEqual(host.bytesOf("Misc/a.anm"), bytes("original"));
 });
 
 test("corrupt or missing recovery bytes refuse all destructive restore writes", async () => {

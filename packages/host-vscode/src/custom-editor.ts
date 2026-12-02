@@ -756,6 +756,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       projectId: folder.key,
       services: { fs, dialogs: port.dialogs(folder), capabilities: new Set(port.capabilities) },
       ...(policy === undefined ? {} : { historyPolicy: () => policy.call(port, folder) }),
+      isExternalCustomEditorOpen: (path) => port.isCustomDocumentOpen?.(port.uriFor(folder, path)) === true,
       externalHistory: {
         current: async (path) => await port.nativeTextDocument?.(port.uriFor(folder, path)) ?? null,
         apply: async (path, bytes, expected, groupId) => await port.restoreNativeTextDocument?.(port.uriFor(folder, path), bytes, expected, groupId) ?? null,

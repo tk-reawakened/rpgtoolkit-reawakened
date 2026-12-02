@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium, expect } from "@playwright/test";
-import { compositeTileBitmap, createEmptyBoard, expandTileToRgba, readTileBitmap, readTileset, tileDimensions, TILE_BITMAP_MAGIC, writeBoard, writeTileBitmap, BinaryReader, projectFolder, readMainFile, readPreVectorBoard } from "@tk-reawakened/core";
+import { compositeTileBitmap, createEmptyBoard, expandTileToRgba, readTileBitmap, readTileset, tileDimensions, TILE_BITMAP_MAGIC, writeBoard, writeTileBitmap, writeTileset, BinaryReader, projectFolder, readMainFile, readPreVectorBoard } from "@tk-reawakened/core";
 import { buildNewBoard, encodeScenePng } from "@tk-reawakened/editor-model";
 import { boardPropertiesProofFiles } from "./board-properties-proof.ts";
 import { boardObjectsProofFiles } from "./board-objects-proof.ts";
@@ -104,6 +104,7 @@ const animationProof = process.env.TKR_VSCODE_ANIMATION_PROOF === "1";
 const nativeClipProof = process.env.TKR_VSCODE_NATIVE_CLIP_PROOF === "1";
 const nativeArtworkSourceProof = process.env.TKR_VSCODE_NATIVE_ARTWORK_SOURCE_PROOF === "1";
 const tileEffectsProof = process.env.TKR_VSCODE_TILE_EFFECTS_PROOF === "1";
+const sheetProof = process.env.TKR_VSCODE_SHEET_PROOF === "1";
 const nativeArtworkCheckpointRefusalProof = process.env.TKR_VSCODE_NATIVE_ARTWORK_CHECKPOINT_REFUSAL_PROOF === "1";
 const nativeSceneProof = process.env.TKR_VSCODE_NATIVE_SCENE_PROOF === "1";
 const boardPropertiesProof = process.env.TKR_VSCODE_BOARD_PROPERTIES_PROOF === "1";
@@ -128,7 +129,7 @@ const fontProof = process.env.TKR_VSCODE_FONT_PROOF === "1";
 const firstBoardTutorialProof = process.env.TKR_VSCODE_FIRST_BOARD_TUTORIAL_PROOF === "1";
 const battleDataProof = process.env.TKR_VSCODE_BATTLE_DATA_PROOF === "1";
 const skinProof = process.env.TKR_VSCODE_SKIN_PROOF === "1";
-if (designProof && (firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || nativeSceneProof || connectedAuthoringProof || spriteProof || animationProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || launchProof || boardProof || programProof || guardProof || newProjectProof || autosaveCommandProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof)) {
+if (designProof && (firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || connectedAuthoringProof || spriteProof || animationProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || launchProof || boardProof || programProof || guardProof || newProjectProof || autosaveCommandProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof)) {
   throw new Error("TKR_VSCODE_DESIGN_PROOF cannot be combined with another VS Code proof mode");
 }
 if (creatorTestsProof) await access(resolve(extension, "dist/creator-tests-webview.js"));
@@ -137,9 +138,9 @@ if (visualEventsProof) {
   await access(resolve(extension, "dist/visual-events.js"));
   await access(resolve(extension, "dist/visual-events-webview.js"));
 }
-if ((firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || launchProof || boardProof || guardProof || newProjectProof || autosaveCommandProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof) && game !== "Main/example.gam") throw new Error("The focused VS Code web proof requires docs/spec/examples/game and --game Main/example.gam");
+if ((firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || launchProof || boardProof || guardProof || newProjectProof || autosaveCommandProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof) && game !== "Main/example.gam") throw new Error("The focused VS Code web proof requires docs/spec/examples/game and --game Main/example.gam");
 const fullProofChoices = game === "Main/example.gam" && workspace === resolve(root, "docs/spec/examples/game") ? ["cancel", "keep", "connected"] : ["cancel", "keep"];
-for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || historyProof || skipSpriteProof || autosaveCommandProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || skinProof ? ["cancel"] : launchProof || boardProof || programProof || guardProof || newProjectProof ? ["cancel"] : fullProofChoices) {
+for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || spriteProof || animationProof || historyProof || skipSpriteProof || autosaveCommandProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || skinProof ? ["cancel"] : launchProof || boardProof || programProof || guardProof || newProjectProof ? ["cancel"] : fullProofChoices) {
   const connectedPass = connectedAuthoringProof || choice === "connected";
   const { workspace: proofWorkspace, profile: browserProfile } = await createProofDirectories(gameFiles[0], game, undefined, undefined, assetWorkspace);
   if (nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof) {
@@ -294,6 +295,38 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
   await writeFile(resolve(proofWorkspace, "Bitmap/z.gif"), spritePreviewGifBytes);
   await mkdir(resolve(proofWorkspace, "Tiles"), { recursive: true });
   const artBytes = await readFile(resolve(root, "docs/spec/examples/versions/tileset/tileset_detail1.tst"));
+  let sheetTstBytes;
+  let sheetBitmapBytes;
+  if (sheetProof) {
+    const makeTile = (red, green, blue) => {
+      const pixels = new Uint8Array(32 * 32 * 3);
+      for (let pixel = 0; pixel < 32 * 32; pixel += 1) {
+        pixels[pixel * 3] = red;
+        pixels[pixel * 3 + 1] = green;
+        pixels[pixel * 3 + 2] = blue;
+      }
+      return { pixels };
+    };
+    const tileset = writeTileset({
+      version: 20,
+      detail: { code: 1, size: 32, bytesPerPixel: 3, isometric: false },
+      tiles: [makeTile(25, 55, 85), makeTile(95, 125, 155)],
+      residue: new Uint8Array(),
+    });
+    if (!tileset.ok) throw new Error(`Could not create authored sheet proof TST: ${tileset.error.message}`);
+    sheetTstBytes = tileset.value;
+    const bitmap = writeTileBitmap({
+      magic: TILE_BITMAP_MAGIC, major: 3, minor: 0, width: 2, height: 1,
+      cells: [
+        { tile: "sheet-proof.tst1", r: 0, g: 0, b: 0 }, { tile: "", r: 0, g: 0, b: 0 },
+        { tile: "sheet-proof.tst2", r: 0, g: 0, b: 0 }, { tile: "", r: 0, g: 0, b: 0 },
+        { tile: "", r: 0, g: 0, b: 0 }, { tile: "", r: 0, g: 0, b: 0 },
+      ],
+      residue: new Uint8Array(),
+    });
+    if (!bitmap.ok) throw new Error(`Could not create authored sheet proof TBM: ${bitmap.error.message}`);
+    sheetBitmapBytes = bitmap.value;
+  }
   const canvasBoards = [["2d", "top-down", 0], ["iso-stacked", "iso-stacked", 1], ["iso-rotated", "iso-rotated", 2]].map(([system, label, coordType]) => ({ system, label, coordType, path: `Boards/canvas-${label}.brd` }));
   await Promise.all([
     ...canvasBoards.map(async ({ system, path }) => {
@@ -309,6 +342,10 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
     writeFile(resolve(proofWorkspace, "Tiles/village.tst"), artBytes),
     writeFile(resolve(proofWorkspace, bitmapPath), createBitmapBytes(false)),
     writeFile(resolve(proofWorkspace, otherBitmapPath), createOtherBitmapBytes()),
+    ...(sheetProof ? [
+      writeFile(resolve(proofWorkspace, "Tiles/sheet-proof.tst"), sheetTstBytes),
+      writeFile(resolve(proofWorkspace, "Bitmap/sheet-proof.tbm"), sheetBitmapBytes),
+    ] : []),
   ]);
   if (connectedPass) {
     // The linked-provider regression is a wrong project root. Remove the loose-folder assets the
@@ -684,6 +721,10 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
       const { runVscodeTileEffectsProof } = await import("./art-proof.ts");
       await runVscodeTileEffectsProof(page, expect, workbenchUrl, artPath, readBacking, readBackingIfPresent);
       console.log("VS Code tile effect preview, save boundary, one-step undo and reviewed tile destination proof passed");
+    } else if (sheetProof) {
+      const { runVscodeSheetProof } = await import("./art-proof.ts");
+      await runVscodeSheetProof(page, expect, workbenchUrl, "Tiles/sheet-proof.tst", "Bitmap/sheet-proof.tbm", readBacking);
+      console.log("VS Code Web legacy tileset sheet proof passed (native .tkrart coverage not claimed)");
     } else if (nativeArtworkCheckpointRefusalProof) {
       await runVscodeNativeArtworkCheckpointRefusalProof(page, expect, workbenchUrl, {
         readBacking, readBackingIfPresent, writeBacking, withBackingWriteRefused, withCheckpointWriteRefused, withOutsideSymlink,

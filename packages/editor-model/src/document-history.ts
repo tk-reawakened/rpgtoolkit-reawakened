@@ -91,6 +91,13 @@ export interface GroupRestoreReport {
   readonly files: readonly FileRestoreReport[];
 }
 
+export interface HistoryWriteContext {
+  readonly groupId: string;
+  readonly expected: Uint8Array | null;
+  /** Ordered structural writes establish a new saved baseline, not an independent Undo entry. */
+  readonly discardHistory?: boolean;
+}
+
 /** What the restore loop needs from the editor: current content (open documents included) and an accepted way to change it. */
 export interface HistoryRestorer {
   /** The content `path` has now as the editor sees it (an open document's content even when unsaved); `bytes: null` when absent. */
@@ -100,7 +107,7 @@ export interface HistoryRestorer {
    * `expected` is exactly what `current(path)` returned for this restore: applying must refuse (`ok: false`) when the path
    * no longer holds it, because an edit accepted while the restore recorded its history would otherwise be overwritten.
    */
-  apply(path: string, bytes: Uint8Array | null, context: { readonly groupId: string; readonly expected: Uint8Array | null }): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+  apply(path: string, bytes: Uint8Array | null, context: HistoryWriteContext): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
 }
 
 export interface HistoryUsage {

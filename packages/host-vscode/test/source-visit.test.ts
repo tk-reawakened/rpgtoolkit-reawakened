@@ -3,6 +3,7 @@
 import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { TILE_BITMAP_MAGIC, writeTileBitmap } from "@tk-reawakened/core";
 import { buildNewBoard } from "@tk-reawakened/editor-model";
 import type { DialogService, FileSystemService } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
@@ -21,7 +22,7 @@ const wavBytes = Uint8Array.of(82, 73, 70, 70, 0, 0, 0, 0, 87, 65, 86, 69);
 type TestUri = UriLike & { toString(): string };
 const uriFor = (path: string): TestUri => ({ path: `/project/${path}`, toString: () => `memory-project/${path}` });
 
-function harness(opensCustom: boolean, extraFiles: Record<string, Uint8Array> = {}) {
+function harness(opensCustom: boolean, extraFiles: Record<string, Uint8Array> = {}, isCustomDocumentOpen?: (uri: TestUri) => boolean) {
   const built = buildNewBoard({ name: "Village", coordSystem: "2d", pixelCoordinates: false, width: 2, height: 2, layers: 1, backgroundImage: "", template: null });
   if (!built.ok) throw new Error(built.message);
   const files = { [BOARD]: built.bytes, [ART]: artBytes, ...extraFiles };
@@ -49,6 +50,7 @@ function harness(opensCustom: boolean, extraFiles: Record<string, Uint8Array> = 
   let provider: GameEditorProvider<TestUri> | undefined;
   const port: GameEditorPort<TestUri> = {
     capabilities: host.capabilities,
+    canWriteProject: () => true,
     folderOf: () => folder,
     fileSystem: () => fs,
     dialogs: () => dialogs,
@@ -57,6 +59,7 @@ function harness(opensCustom: boolean, extraFiles: Record<string, Uint8Array> = 
     deleteBackup: async () => undefined,
     saveEditor: async () => undefined,
     uriFor: (_folder, path) => uriFor(path),
+    ...(isCustomDocumentOpen === undefined ? {} : { isCustomDocumentOpen }),
     // VS Code resolves custom documents while opening, but delegates ordinary image/audio files to its native editor.
     openEditor: async (target) => {
       openedPaths.push(target.path);
@@ -118,6 +121,23 @@ void test("native image and audio visits reject missing files and case-colliding
   if (missing.ok) throw new Error("a missing native audio file must not open");
   match(missing.message, /not in the project/i);
   deepEqual(openedPaths, [], "invalid native paths never reach VS Code Open");
+});
+
+void test("sheet growth cannot overwrite a bitmap held by a different VS Code custom editor", async () => {
+  const blank = { tile: "", r: 0, g: 0, b: 0 };
+  const bitmap = writeTileBitmap({
+    magic: TILE_BITMAP_MAGIC, major: 3, minor: 0, width: 1, height: 1,
+    cells: [{ ...blank, tile: "art.tst1" }, blank, blank, blank], residue: new Uint8Array(),
+  });
+  ok(bitmap.ok);
+  const { provider, host } = harness(true, { [TBM]: bitmap.value }, (uri) => uri.path === `/project/${TBM}`);
+  const art = await provider.openCustomDocument(uriFor(ART), undefined);
+  const result = await art.growSheet(TBM, 2, 1);
+  ok(!result.ok);
+  match(result.error.message, /open in another editor/);
+  deepEqual(host.bytesOf(ART), artBytes);
+  deepEqual(host.bytesOf(TBM), bitmap.value);
+  art.dispose();
 });
 void test("native image and audio visits reject directories before opening", async () => {
   const { provider, openedPaths } = harness(true, { ["Bitmap/not-an-image.png/child.dat"]: pngBytes });

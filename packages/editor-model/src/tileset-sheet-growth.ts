@@ -1,4 +1,4 @@
-import { foldPath, type TileBitmapCell } from "@tk-reawakened/core";
+import { ASSET_FOLDERS, foldPath, type TileBitmapCell } from "@tk-reawakened/core";
 import { platformError, type FileSystemService, type PlatformResult } from "@tk-reawakened/platform-services";
 import { tileSourceOf } from "./board-tools.ts";
 import type { CheckpointGroup, CheckpointGroups } from "./checkpoint-groups.ts";
@@ -51,12 +51,18 @@ export function growTilesetSheet(options: {
       return platformError("invalid-request", "Growth must preserve every existing sheet cell.");
     }
     const foldedTilesetPath = foldPath(tilesetPath);
+    // A leading type folder is stripped by the runtime. For Tiles/Tiles/…, include the outer folder explicitly.
+    const referenceNamesTileset = (reference: string): boolean => foldPath(referencePath(layout, "tiles", reference)) === foldedTilesetPath;
+    const slotReference = referenceNamesTileset(tilesetLink.reference) ? tilesetLink.reference : `${ASSET_FOLDERS.tiles}\\${tilesetLink.reference}`;
+    if (!referenceNamesTileset(slotReference)) {
+      return platformError("invalid-request", `The new cells cannot reference ${tilesetPath} exactly.`);
+    }
     for (let x = 0; x < bitmap.width; x += 1) {
       for (let y = 0; y < bitmap.height; y += 1) {
         const reference = bitmap.cells[x * (bitmap.height + 1) + y]!.tile;
         if (reference === "") continue;
         const source = tileSourceOf(reference);
-        if (source === null || foldPath(referencePath(layout, "tiles", source.file)) !== foldedTilesetPath
+        if (source === null || !referenceNamesTileset(source.file)
           || source.index === null || source.index < 1 || source.index > tileset.tiles.length) {
           return platformError("invalid-request", `Column ${x + 1}, row ${y + 1} is not a slot in ${tilesetPath}.`);
         }
@@ -80,7 +86,7 @@ export function growTilesetSheet(options: {
       for (let y = 0; y < height; y += 1) {
         if (x < bitmap.width && y < bitmap.height) continue;
         if (slot > tileset.tiles.length) tiles.push(blank);
-        cells[x * (height + 1) + y] = { tile: `${tilesetLink.reference}${++slot}`, r: 0, g: 0, b: 0 };
+        cells[x * (height + 1) + y] = { tile: `${slotReference}${++slot}`, r: 0, g: 0, b: 0 };
       }
     }
     const encodedTileset = tilesetArtCodec.write({ ...appended, tiles });
@@ -94,7 +100,7 @@ export function growTilesetSheet(options: {
     // Write pixels before publishing the layout that points to the newly appended slots (ADR 0022 D4/D12).
     return checkpoints.commit([
       { path: tilesetPath, bytes: encodedTileset.value, expectedBefore: savedTileset.value },
-      { path: bitmapPath, bytes: encodedBitmap.value, expectedBefore: savedBitmap.value },
+      { path: bitmapPath, bytes: encodedBitmap.value, expectedBefore: savedBitmap.value, dependsOn: [tilesetPath] },
     ]);
   });
 }

@@ -1,7 +1,7 @@
 import { foldPath, toSlashes } from "@tk-reawakened/core";
 import { platformError, platformOk, type Disposable, type DocumentService, type FileSystemService, type PlatformError, type PlatformServices } from "@tk-reawakened/platform-services";
 import { createDocumentIdentity } from "./identity.ts";
-import type { DocumentHistorySink, DocumentSnapshot, DocumentStorage, HistoryResult, OpenError, RevertFailure, SaveFailure, SaveResult } from "./binary-document.ts";
+import { discardSavedDocumentUndo, type DocumentHistorySink, type DocumentSnapshot, type DocumentStorage, type HistoryResult, type OpenError, type RevertFailure, type SaveFailure, type SaveResult } from "./binary-document.ts";
 import { asTerrainSceneDocument, kindById, kindForPath, type AnyDocument } from "./kinds.ts";
 import { createPendingEdits, type PendingEdits } from "./pending-edits.ts";
 import { createDocumentHistoryStore, createMemoryHistoryStorage, sha256Hex, type DocumentHistoryOptions, type DocumentHistoryStore, type GroupRestoreReport, type HistoryPolicy, type HistoryReason, type HistoryRestorer } from "./document-history.ts";
@@ -190,6 +190,8 @@ export interface WorkspaceOptions {
   readonly restoreOpenDocument?: (document: AnyDocument, editId: string, groupId: string) => Promise<SaveResult>;
   /** Keep ordinary host-owned text editors authoritative during History and wizard restores. */
   readonly externalHistory?: ExternalHistoryAdapter;
+  /** Refuse ordered checkpoint writes to custom tabs the Toolkit workspace does not own. */
+  readonly isExternalCustomEditorOpen?: (path: string) => boolean;
   /** Host-owned recovery that must be durable before a saved document is replaced. */
   readonly beforeDocumentWrite?: (path: string, previous: Uint8Array, reason: HistoryReason, groupId?: string | null) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
 }
@@ -419,9 +421,19 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         if (bytes === null) return { ok: false, message: `${path} is open. Close it, then retry the restore to remove it.` };
         if (options.settleOpenDocument !== undefined && !await options.settleOpenDocument(open)) return { ok: false, message: "The host could not settle the open editor's accepted edits; nothing was restored." };
         await pendingEditsOf(open).settle();
+        if (context.discardHistory === true && open.getSnapshot().dirty) return { ok: false, message: `${path} has unsaved changes; save or discard them before ordered checkpoint recovery.` };
         if (!sameBytes(open.serialize(), context.expected)) return changed();
         const applied = open.restoreVersion(bytes);
         if (!applied.ok) return { ok: false, message: applied.rejection.message };
+        if (context.discardHistory === true) {
+          const saved = await open.save("manual", { groupId: context.groupId });
+          if (!saved.ok) return { ok: false, message: `The restored version of ${path} is applied in the editor but could not be saved: ${saved.failure.message}` };
+          discardSavedDocumentUndo(open);
+          const edits = historyOf(open.identity.key);
+          edits.undo.length = 0;
+          edits.redo.length = 0;
+          return { ok: true };
+        }
         const edits = historyOf(open.identity.key);
         edits.undo.push(applied.editId);
         edits.redo.length = 0;
@@ -430,15 +442,19 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
           : await options.restoreOpenDocument(open, applied.editId, context.groupId);
         return saved.ok ? { ok: true } : { ok: false, message: `The restored version of ${path} is applied in the editor but could not be saved: ${saved.failure.message}` };
       }
-      const external = await options.externalHistory?.apply(path, bytes, context.expected, context.groupId);
-      if (external !== null && external !== undefined) return external;
+      if (context.discardHistory !== true) {
+        const external = await options.externalHistory?.apply(path, bytes, context.expected, context.groupId);
+        if (external !== null && external !== undefined) return external;
+      }
       const onDisk = await fs.readProject(projectId, path);
       const actual = onDisk.ok ? onDisk.value : onDisk.error.code === "not-found" ? null : undefined;
       if (actual === undefined) return { ok: false, message: `Could not check ${path} before restoring it: ${onDisk.ok ? "" : onDisk.error.message}` };
       // A document opened while this read was in flight is the editor's to change: writing the file now would bypass its
       // dirty state and its own accepted edits, so the restore refuses and asks for it again (D12.10 item 9).
       const externalOpened = await options.externalHistory?.current(path);
-      if (documents.get(createDocumentIdentity(projectId, path).key) !== undefined || externalOpened !== null && externalOpened !== undefined) {
+      if (documents.get(createDocumentIdentity(projectId, path).key) !== undefined
+        || externalOpened !== null && externalOpened !== undefined
+        || context.discardHistory === true && options.isExternalCustomEditorOpen?.(path) === true) {
         return { ok: false, message: `${path} was opened while the restore was checking it, so it was not restored. Choose the version again.` };
       }
       if (!sameBytes(actual, context.expected)) return changed();
@@ -488,17 +504,23 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     hash: sha256Hex,
     newId: () => `history-${Date.now().toString(36)}-${(++checkpointSequence).toString(36)}`,
     time: () => new Date().toISOString(),
-    async guard(path, removing) {
+    async guard(path, removing, _intended, context) {
       const open = documents.get(createDocumentIdentity(projectId, path).key);
       if (open === undefined) {
         const external = await options.externalHistory?.current(path);
-        if (external !== null && external !== undefined && removing) return `${path} is open. Close it, then retry the restore to remove it.`;
+        if ((removing || context?.discardHistory === true) && external != null
+          || context?.discardHistory === true && options.isExternalCustomEditorOpen?.(path) === true) {
+          return `${path} is open in another editor. Close it, then retry this checkpoint operation.`;
+        }
         return null;
       }
       await pendingEditsOf(open).settle();
       const snapshot = open.getSnapshot();
       if (snapshot.readOnly !== null) return `${path} is read-only and cannot be restored.`;
       if (snapshot.conflict !== null) return `${path} has an external change; resolve it before restoring.`;
+      if (context?.discardHistory === true && snapshot.dirty) {
+        return `${path} has unsaved changes; save or discard them before ordered checkpoint recovery.`;
+      }
       if (removing) return `${path} is open. Close it, then retry the restore to remove it.`;
       return null;
     },

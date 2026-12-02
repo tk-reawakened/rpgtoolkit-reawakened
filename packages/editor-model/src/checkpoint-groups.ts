@@ -1,5 +1,6 @@
 import { foldPath, utf8Decode, utf8Encode } from "@tk-reawakened/core";
 import { platformError, platformOk, type FileSystemService, type PlatformResult } from "@tk-reawakened/platform-services";
+import type { HistoryWriteContext } from "./document-history.ts";
 
 /** docs/spec/editor-animation-authoring.md#persistent-checkpoint-groups */
 export interface CheckpointFile {
@@ -8,10 +9,12 @@ export interface CheckpointFile {
   after: string | null;
   status: "pending" | "writing" | "written" | "failed" | "already-as-wanted" | "kept-uncertain" | "kept-changed" | "uncovered";
   message: string | null;
+  /** Files that must already be at their recorded after-version before this file is safe to write. */
+  dependsOn?: string[];
 }
 export interface CheckpointUncovered { readonly path: string; readonly reason: "type" | "size"; readonly size: number }
 export interface CheckpointGroup {
-  schema: 1;
+  schema: 1 | 2;
   id: string;
   reason: "before-wizard" | "before-script" | "before-restore" | "named";
   time: string;
@@ -28,7 +31,7 @@ export interface CheckpointProblem {
   readonly deletable: boolean;
 }
 export type CheckpointEntry = CheckpointGroup | CheckpointProblem;
-export interface CheckpointTarget { readonly path: string; readonly bytes: Uint8Array | null; readonly expectedBefore?: Uint8Array | null }
+export interface CheckpointTarget { readonly path: string; readonly bytes: Uint8Array | null; readonly expectedBefore?: Uint8Array | null; readonly dependsOn?: readonly string[] }
 export interface CheckpointEnvironment {
   readonly fs: FileSystemService;
   /** Optional history location; project paths still use `fs`, only `.tkr-history` is written here. */
@@ -38,12 +41,12 @@ export interface CheckpointEnvironment {
   readonly newId: () => string;
   readonly time: () => string;
   /** Refuse unsafe open-document replacement/removal. Called before capture and again before every target write. */
-  readonly guard: (path: string, removing: boolean, intended?: Uint8Array | null) => Promise<string | null>;
+  readonly guard: (path: string, removing: boolean, intended?: Uint8Array | null, context?: { readonly discardHistory?: boolean }) => Promise<string | null>;
   readonly consent: (paths: readonly string[], purpose?: "reviewed-scripts") => Promise<boolean>;
   /** Read authoritative open-document state instead of stale bytes on disk. */
   readonly current?: (path: string) => Promise<Uint8Array | null>;
   /** A host may route an authoritative open document through accepted edits and normal save. */
-  readonly write?: (path: string, bytes: Uint8Array | null, context: { readonly groupId: string; readonly expected: Uint8Array | null }) => Promise<PlatformResult<void>>;
+  readonly write?: (path: string, bytes: Uint8Array | null, context: HistoryWriteContext) => Promise<PlatformResult<void>>;
 }
 const ROOT = ".tkr-history";
 const digestPattern = /^[a-f0-9]{64}$/;
@@ -79,8 +82,14 @@ export async function checkpointFilePath(list: FileSystemService["list"], path: 
 }
 
 type RestoreNoOp = { readonly status: "failed" | "kept-changed" | "kept-uncertain" | "already-as-wanted"; readonly message: string };
-type CaptureTarget = CheckpointTarget | { readonly path: string; readonly noOp: RestoreNoOp };
-const noOp = (path: string, status: RestoreNoOp["status"], message: string): CaptureTarget => ({ path, noOp: { status, message } });
+type CheckpointReceipt = { readonly before: Uint8Array | null; readonly after: Uint8Array | null };
+type CaptureTarget = CheckpointTarget | { readonly path: string; readonly noOp: RestoreNoOp; readonly dependsOn?: readonly string[]; readonly receipt?: CheckpointReceipt };
+const noOp = (path: string, status: RestoreNoOp["status"], message: string, dependsOn?: readonly string[], receipt?: CheckpointReceipt): CaptureTarget => ({
+  path,
+  noOp: { status, message },
+  ...(dependsOn === undefined ? {} : { dependsOn }),
+  ...(receipt === undefined ? {} : { receipt }),
+});
 interface RestoreOptions {
   readonly only?: readonly string[];
   readonly deleteUncertain?: readonly string[];
@@ -203,23 +212,30 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     throw new Error(read.error.message);
   };
   const currentHash = async (path: string): Promise<string | null> => { const bytes = await current(path); return bytes === null ? null : hash(bytes); };
+  const diskHash = async (path: string): Promise<string | null> => {
+    const bytes = await savedCurrent(path);
+    return bytes === null ? null : hash(bytes);
+  };
   const load = async (id: string): Promise<CheckpointGroup> => {
     if (!idPattern.test(id)) throw new Error("Invalid recovery group identity.");
     const value: unknown = JSON.parse(utf8Decode(unwrap(await history.read(manifestPath(id)))));
     if (typeof value !== "object" || value === null) throw new Error("Invalid recovery manifest.");
     const raw = value as Partial<CheckpointGroup>;
     const group: CheckpointGroup = { ...raw, name: raw.name ?? null, restores: raw.restores ?? null, uncovered: raw.uncovered ?? [] } as CheckpointGroup;
-    if (group.schema !== 1 || group.id !== id || !["before-wizard", "before-script", "before-restore", "named"].includes(group.reason) || typeof group.time !== "string"
+    if ((group.schema !== 1 && group.schema !== 2) || group.id !== id || !["before-wizard", "before-script", "before-restore", "named"].includes(group.reason) || typeof group.time !== "string"
       || !(group.name === null || typeof group.name === "string") || !(group.restores === null || typeof group.restores === "string")
       || !Array.isArray(group.files) || (group.files.length === 0 && group.reason !== "named") || !Array.isArray(group.uncovered)) throw new Error("Invalid recovery manifest.");
     const seen = new Set<string>();
     for (const file of group.files) {
       if (typeof file !== "object" || file === null || typeof file.path !== "string" || !validPath(file.path)
         || ![file.before, file.after].every((key) => key === null || typeof key === "string" && digestPattern.test(key))
+        || (file.dependsOn !== undefined && (!Array.isArray(file.dependsOn) || file.dependsOn.some((path) => typeof path !== "string" || !validPath(path))))
         || !["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "kept-changed", "uncovered"].includes(file.status)
         || !(file.message === null || typeof file.message === "string") || seen.has(foldPath(file.path))) throw new Error("Invalid recovery manifest entry.");
       seen.add(foldPath(file.path));
     }
+    if (group.schema === 1 && group.files.some((file) => "dependsOn" in file)
+      || group.schema === 2 && !group.files.some((file) => (file.dependsOn?.length ?? 0) > 0)) throw new Error("Invalid recovery manifest schema for checkpoint dependencies.");
     for (const file of group.uncovered) {
       if (typeof file !== "object" || file === null || typeof file.path !== "string" || !validPath(file.path)
         || !["type", "size"].includes(file.reason) || !Number.isSafeInteger(file.size) || file.size < 0) throw new Error("Invalid uncovered checkpoint entry.");
@@ -233,10 +249,12 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         if (!bytes.ok) continue;
         try {
           const update = JSON.parse(utf8Decode(bytes.value)) as CheckpointGroup;
-          if (update.schema !== 1 || update.id !== id || !Array.isArray(update.files) || update.files.length !== group.files.length) continue;
-          if (!update.files.every((file, i) => file.path === group.files[i]!.path && file.before === group.files[i]!.before
+          if (update.schema !== group.schema || update.id !== id || !Array.isArray(update.files) || update.files.length !== group.files.length) continue;
+          if (!update.files.every((file, i) => (group.schema !== 1 || !("dependsOn" in file))
+            && file.path === group.files[i]!.path && file.before === group.files[i]!.before
             && (file.after === null || digestPattern.test(file.after))
             && (group.reason === "before-wizard" || file.after === group.files[i]!.after)
+            && JSON.stringify(file.dependsOn ?? []) === JSON.stringify(group.files[i]!.dependsOn ?? [])
             && ["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "kept-changed", "uncovered"].includes(file.status)
             && (group.reason !== "before-restore" || !notRestored(group.files[i]!) || file.status === group.files[i]!.status)
             && (file.message === null || typeof file.message === "string"))) continue;
@@ -256,17 +274,20 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     if (targets.length === 0 && reason !== "named") throw new Error("A checkpoint needs at least one destination.");
     const seen = new Set<string>();
     const restoring = reason === "before-restore";
-    const prepared: { path: string; before: Uint8Array | null; after: Uint8Array | null; noOp: RestoreNoOp | null }[] = [];
+    const prepared: { path: string; before: Uint8Array | null; after: Uint8Array | null; noOp: RestoreNoOp | null; dependsOn: string[] }[] = [];
+    const discardHistory = targets.some((target) => (target.dependsOn?.length ?? 0) > 0);
     for (const target of targets) {
       if (seen.has(foldPath(target.path))) throw new Error(`Duplicate destination: ${target.path}`);
       seen.add(foldPath(target.path));
+      const dependsOn = "dependsOn" in target ? await Promise.all((target.dependsOn ?? []).map((dependency) => canonical(dependency))) : [];
       if ("noOp" in target) {
-        prepared.push({ path: target.path, before: null, after: null, noOp: target.noOp });
+        const receipt = "receipt" in target ? target.receipt : undefined;
+        prepared.push({ path: target.path, before: receipt?.before?.slice() ?? null, after: receipt?.after?.slice() ?? null, noOp: target.noOp, dependsOn });
         continue;
       }
       const conflict = restoring ? await pathConflict(canonical, target.path) : null;
       if (conflict !== null) {
-        prepared.push({ path: target.path, before: null, after: null, noOp: { status: "kept-changed", message: conflict } });
+        prepared.push({ path: target.path, before: null, after: null, noOp: { status: "kept-changed", message: conflict }, dependsOn });
         continue;
       }
       const path = restoring ? target.path : await canonical(target.path);
@@ -275,14 +296,33 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       const before = reason === "named" && "expectedBefore" in target ? await savedCurrent(path) : await current(path);
       const refused = "expectedBefore" in target && !sameBytes(before, target.expectedBefore)
         ? `${path} changed since review; choose the version again.`
-        : reason !== "named" && !sameBytes(before, target.bytes) ? await env.guard(path, target.bytes === null, target.bytes) : null;
+        : reason !== "named" && !sameBytes(before, target.bytes) ? await env.guard(path, target.bytes === null, target.bytes, discardHistory ? { discardHistory: true } : undefined) : null;
       if (refused !== null) {
         if (options.isolateRefusals !== true) throw new Error(refused);
-        prepared.push({ path, before: null, after: null, noOp: { status: "failed", message: refused } });
+        prepared.push({ path, before: null, after: null, noOp: { status: "failed", message: refused }, dependsOn });
         continue;
       }
-      prepared.push({ path, before, after: reason === "named" ? before?.slice() ?? null : target.bytes?.slice() ?? null, noOp: null });
+      prepared.push({ path, before, after: reason === "named" ? before?.slice() ?? null : target.bytes?.slice() ?? null, noOp: null, dependsOn });
     }
+    const targetsByPath = new Set(prepared.map(({ path }) => foldPath(path)));
+    for (const file of prepared) {
+      if (file.dependsOn.some((dependency) => foldPath(dependency) === foldPath(file.path) || !targetsByPath.has(foldPath(dependency)))) {
+        throw new Error(`${file.path} has an invalid checkpoint dependency.`);
+      }
+    }
+    const dependencies = new Map<string, string[]>();
+    for (const file of prepared) dependencies.set(foldPath(file.path), file.dependsOn.map(foldPath));
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const visitDependency = (path: string): void => {
+      if (visiting.has(path)) throw new Error("Checkpoint dependencies must not contain a cycle.");
+      if (visited.has(path)) return;
+      visiting.add(path);
+      for (const dependency of dependencies.get(path) ?? []) visitDependency(dependency);
+      visiting.delete(path);
+      visited.add(path);
+    };
+    for (const path of dependencies.keys()) visitDependency(path);
     const collisions = prepared.filter((file) => file.before !== null).map((file) => file.path);
     requireCurrentProject(isCurrent);
     if (reason === "before-script" ? !await env.consent(collisions, "reviewed-scripts")
@@ -295,7 +335,8 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     const known = await history.read(manifestPath(id));
     if (known.ok || known.error.code !== "not-found") throw new Error("Could not reserve a new checkpoint identity.");
     const group: CheckpointGroup = {
-      schema: 1, id, reason, time: env.time(), name: options.name ?? null, restores: options.restores ?? null,
+      schema: prepared.some((file) => file.dependsOn.length > 0) ? 2 : 1,
+      id, reason, time: env.time(), name: options.name ?? null, restores: options.restores ?? null,
       files: [], uncovered: [...(options.uncovered ?? [])],
     };
     for (const file of prepared) group.files.push({
@@ -304,18 +345,82 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       after: file.after === null ? null : await store(file.after, isCurrent),
       status: file.noOp?.status ?? (reason === "named" ? "written" : "pending"),
       message: file.noOp?.message ?? null,
+      ...(file.dependsOn.length === 0 ? {} : { dependsOn: file.dependsOn }),
     });
     await captureManifest(group, isCurrent);
     return group;
   };
+  const dependentsOf = (group: CheckpointGroup, path: string): CheckpointFile[] =>
+    group.files.filter((file) => file.dependsOn?.some((dependency) => foldPath(dependency) === foldPath(path)) === true);
+  const restoreDependencies = (group: CheckpointGroup, path: string): string[] =>
+    dependentsOf(group, path).map((file) => file.path);
+  const selectedRestoreDependencies = (group: CheckpointGroup, file: CheckpointFile, selectedPaths: ReadonlySet<string>): string[] =>
+    restoreDependencies(group, file.path).filter((path) => selectedPaths.has(foldPath(path)));
+  const restoreOrder = (files: readonly CheckpointFile[], group: CheckpointGroup): CheckpointFile[] => {
+    const ordered: CheckpointFile[] = [];
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const visitPrerequisiteFirst = (file: CheckpointFile): void => {
+      const key = foldPath(file.path);
+      if (visiting.has(key)) throw new Error("Checkpoint dependencies must not contain a cycle.");
+      if (visited.has(key)) return;
+      visiting.add(key);
+      for (const dependency of restoreDependencies(group, file.path)) {
+        const prerequisite = files.find((candidate) => foldPath(candidate.path) === foldPath(dependency));
+        if (prerequisite !== undefined) visitPrerequisiteFirst(prerequisite);
+      }
+      visiting.delete(key);
+      visited.add(key);
+      ordered.push(file);
+    };
+    for (const file of files) visitPrerequisiteFirst(file);
+    return ordered;
+  };
   const execute = async (group: CheckpointGroup): Promise<CheckpointGroup> => {
     if (group.reason === "before-script") throw new Error("Script checkpoints are restore-only. Review the current programs to apply again.");
+    const ordered = group.schema === 2 ? { discardHistory: true } : undefined;
+    for (const file of group.files) {
+      if (file.dependsOn?.some((dependency) => !group.files.some((candidate) => foldPath(candidate.path) === foldPath(dependency)))) {
+        throw new Error("Checkpoint dependency does not name a file in its group.");
+      }
+    }
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const visitDependency = (file: CheckpointFile): void => {
+      const path = foldPath(file.path);
+      if (visiting.has(path)) throw new Error("Checkpoint dependencies must not contain a cycle.");
+      if (visited.has(path)) return;
+      visiting.add(path);
+      for (const dependency of file.dependsOn ?? []) {
+        const prerequisite = group.files.find((candidate) => foldPath(candidate.path) === foldPath(dependency));
+        if (prerequisite === undefined) throw new Error("Checkpoint dependency does not name a file in its group.");
+        visitDependency(prerequisite);
+      }
+      visiting.delete(path);
+      visited.add(path);
+    };
+    for (const file of group.files) visitDependency(file);
     // Validate ALL referenced bytes before even the first destructive operation.
     const intended = await Promise.all(group.files.map((file) => contents(file.after)));
     await Promise.all(group.files.map((file) => contents(file.before)));
     for (let index = 0; index < group.files.length; index++) {
       const file = group.files[index]!;
       if (file.status === "written" || file.status === "uncovered" || (group.reason === "before-restore" && notRestored(file))) continue;
+      let dependencyFailed = false;
+      for (const dependency of file.dependsOn ?? []) {
+        const prerequisite = group.files.find((candidate) => foldPath(candidate.path) === foldPath(dependency));
+        const ready = prerequisite !== undefined
+          && (prerequisite.status === "written" || prerequisite.status === "already-as-wanted")
+          && await diskHash(dependency) === prerequisite.after;
+        if (!ready) {
+          file.status = "failed";
+          file.message = `${file.path} depends on ${dependency}, which is not at the checkpoint's recorded version.`;
+          await persist(group);
+          dependencyFailed = true;
+          break;
+        }
+      }
+      if (dependencyFailed) break;
       try {
         if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
         const now = await currentHash(file.path);
@@ -329,19 +434,30 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         if (group.reason === "before-restore" && now !== file.before && !interrupted) {
           throw new Error(`${file.path} changed after the restore started, so it was not restored. Choose the version again.`);
         }
-        const refused = await env.guard(file.path, file.after === null, intended[index]);
+        const refused = await env.guard(file.path, file.after === null, intended[index], ordered);
         if (refused !== null) throw new Error(refused);
         // A failed/unknown write never becomes durable by readback. Fresh permission is needed to retry.
         if ((now !== file.before || interrupted) && !await env.consent([file.path])) throw new Error(`Replacement declined: ${file.path}`);
+        if (group.reason === "before-restore") {
+          for (const dependent of dependentsOf(group, file.path)) {
+            if (await currentHash(dependent.path) !== dependent.before) {
+              throw new Error(`${file.path} cannot be restored while dependent ${dependent.path} differs from the version captured before restore.`);
+            }
+          }
+        }
         file.status = "writing";
         file.message = null;
         await persist(group);
         const bytes = intended[index]!;
-        const lateRefusal = await env.guard(file.path, bytes === null, bytes);
+        const lateRefusal = await env.guard(file.path, bytes === null, bytes, ordered);
         if (lateRefusal !== null) throw new Error(lateRefusal);
         const expected = env.write === undefined ? null : await contents(file.before);
         if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
-        if (env.write !== undefined) unwrap(await env.write(file.path, bytes, { groupId: group.id, expected }));
+        if (env.write !== undefined) unwrap(await env.write(file.path, bytes, {
+          groupId: group.id,
+          expected,
+          ...ordered,
+        }));
         else if (bytes !== null) unwrap(await fs.writeProject(projectId, file.path, bytes));
         else if (now !== null) unwrap(await fs.deleteProject(projectId, file.path));
         file.status = "written";
@@ -420,8 +536,12 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         const isolateRefusals = source.reason === "before-script";
         const only = options.only === undefined ? null : new Set(options.only.map(foldPath));
         const deleteUncertain = new Set(options.deleteUncertain?.map(foldPath) ?? []);
-        const selected = source.files.filter((file) => only === null || only.has(foldPath(file.path)));
+        const selected = restoreOrder(source.files.filter((file) => only === null || only.has(foldPath(file.path))), source);
         if (selected.length === 0) throw new Error("No checkpoint files were selected for restore.");
+        if (source.schema === 2 && selected.length !== source.files.length) {
+          throw new Error("Ordered checkpoint dependencies must be restored as a complete group.");
+        }
+        const selectedPaths = new Set(selected.map((file) => foldPath(file.path)));
         const previousRefusals = new Map<string, string>();
         const eligible: string[] = [];
         for (const file of selected) {
@@ -433,34 +553,35 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         if (expected === null) throw new Error("Cancelled: nothing was changed.");
         const targets: CaptureTarget[] = [];
         for (const file of selected) {
+          const restoreDependsOn = selectedRestoreDependencies(source, file, selectedPaths);
           const desiredHash = source.reason === "named" ? file.after : file.before;
           const desired = await contents(desiredHash);
           const kept = previousRefusals.get(file.path) ?? await pathConflict(canonical, file.path);
           if (kept !== null) {
-            targets.push(noOp(file.path, "kept-changed", kept));
+            targets.push(noOp(file.path, "kept-changed", kept, restoreDependsOn));
             continue;
           }
           const actual = await current(file.path);
           if (expected?.has(file.path) && !sameBytes(actual, expected.get(file.path)!)) {
             const refused = `${file.path} changed after restore confirmation, so it was not restored. Choose the version again.`;
             if (!isolateRefusals) throw new Error(refused);
-            targets.push(noOp(file.path, "failed", refused));
+            targets.push(noOp(file.path, "failed", refused, restoreDependsOn));
             continue;
           }
           const actualHash = actual === null ? null : await hash(actual);
           const expectedBefore = actual;
-          // Reviewed intent is not a receipt that a previously absent file was actually created by this operation.
-          const registeredAfter = source.reason === "before-script" && file.status !== "written" ? null : file.after;
+          // A delete requires a successful write receipt, not merely the intent captured before the operation.
+          const registeredAfter = file.status === "written" ? file.after : null;
           if (actualHash === desiredHash) {
-            targets.push(noOp(file.path, "already-as-wanted", "Already as wanted"));
+            targets.push(noOp(file.path, "already-as-wanted", "Already as wanted", restoreDependsOn, { before: actual, after: desired }));
           } else if (source.reason === "before-restore" && actualHash !== file.after) {
-            targets.push(noOp(file.path, "kept-changed", "This file has changed since the previous restore; its newer contents were kept."));
+            targets.push(noOp(file.path, "kept-changed", "This file has changed since the previous restore; its newer contents were kept.", restoreDependsOn));
           } else if (source.reason === "before-script" && desiredHash !== null && actualHash !== file.after) {
-            targets.push(noOp(file.path, "kept-changed", "The existing file no longer matches either reviewed version, so it was kept."));
+            targets.push(noOp(file.path, "kept-changed", "The existing file no longer matches either reviewed version, so it was kept.", restoreDependsOn));
           } else if (desiredHash === null && actual !== null && actualHash !== registeredAfter && !deleteUncertain.has(foldPath(file.path))) {
-            targets.push(noOp(file.path, "kept-uncertain", "The file no longer matches the bytes recorded by this operation, so it was kept."));
+            targets.push(noOp(file.path, "kept-uncertain", "The file no longer matches the bytes recorded by this operation, so it was kept.", restoreDependsOn));
           } else {
-            targets.push({ path: file.path, bytes: desired, expectedBefore });
+            targets.push({ path: file.path, bytes: desired, expectedBefore, dependsOn: restoreDependsOn });
           }
         }
         const group = await capture(targets, "before-restore", { restores: id, uncovered: source.uncovered, isolateRefusals });

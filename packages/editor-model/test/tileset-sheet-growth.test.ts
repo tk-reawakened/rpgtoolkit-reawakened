@@ -14,7 +14,7 @@ const bitmapPath = `${groupFolder}/Bitmap/roof.tbm`;
 const first = "outside\\roof.tst2";
 const second = "outside\\roof.tst1";
 
-function project(refuseBitmap = false) {
+function project(refuseBitmap = false, externalHistory?: Parameters<typeof createDocumentWorkspace>[0]["externalHistory"]) {
   const tiles = [0x25, 0xe8].map((color) => ({ pixels: new Uint8Array(32 * 32 * 3).fill(color) }));
   const tst = writeTileset({ version: 20, detail: tilesetDetail(1)!, tiles, residue: new Uint8Array([0xab]) });
   const tbm = writeTileBitmap({
@@ -31,7 +31,7 @@ function project(refuseBitmap = false) {
     writeProject: async (id: string, path: string, bytes: Uint8Array) => path === bitmapPath && refuseBitmap
       ? platformError("permission-denied", "The layout file is locked.") : host.fs.writeProject(id, path, bytes),
   };
-  const workspace = createDocumentWorkspace({ projectId, services: { ...host, fs } });
+  const workspace = createDocumentWorkspace({ projectId, services: { ...host, fs }, ...(externalHistory === undefined ? {} : { externalHistory }) });
   const grow = (width: number, height: number) => growTilesetSheet({
     fs, projectId, layout: { projectFolder: groupFolder }, checkpoints: workspace.checkpoints,
     request: { tilesetPath, bitmapPath, width, height },
@@ -52,6 +52,7 @@ test("growth records the existing two files, then appends transparent slots with
   const result = await grow(3, 2);
   ok(result.ok, !result.ok ? result.error.message : undefined);
   deepEqual(result.value.files.map(({ path, status }) => [path, status]), [[tilesetPath, "written"], [bitmapPath, "written"]]);
+  equal(result.value.files[1]?.dependsOn?.[0], tilesetPath);
   const tst = readTileset(host.bytesOf(tilesetPath)!);
   const tbm = readTileBitmap(new BinaryReader(host.bytesOf(bitmapPath)!));
   ok(tst.ok && tbm.ok);
@@ -67,12 +68,25 @@ test("growth records the existing two files, then appends transparent slots with
   deepEqual(tbm.value.residue, new Uint8Array([0xcd]));
   deepEqual(openTileset.document.serialize(), host.bytesOf(tilesetPath));
   deepEqual(openBitmap.document.serialize(), host.bytesOf(bitmapPath));
+  const grownTileset = host.bytesOf(tilesetPath)!;
+  equal(workspace.undo(openTileset.document).ok, false, "the group write is not an ordinary document undo");
+  equal(workspace.undo(openBitmap.document).ok, false, "the group write is not an ordinary document undo");
+  ok(openTileset.document.apply({ type: "paint-tileset-pixels", tile: 0, changes: [{ x: 1, y: 1, rgba: [7, 8, 9, 255] }] }).ok);
+  host.answerQuestions("continue");
+  const refusedDirtyRestore = await workspace.restoreHistoryGroup(result.value.id);
+  equal(refusedDirtyRestore.files[0]?.result, "failed");
+  match(refusedDirtyRestore.files[0]?.message ?? "", /unsaved changes/);
+  deepEqual(host.bytesOf(tilesetPath), grownTileset);
+  const savedDirtyEdit = await openTileset.document.save("manual");
+  ok(savedDirtyEdit.ok);
   const restored = await workspace.restoreHistoryGroup(result.value.id);
-  deepEqual(restored.files.map(({ path, result }) => [path, result]), [[tilesetPath, "restored"], [bitmapPath, "restored"]]);
+  deepEqual(restored.files.map(({ path, result }) => [path, result]), [[bitmapPath, "restored"], [tilesetPath, "restored"]]);
   deepEqual(openTileset.document.serialize(), host.bytesOf(tilesetPath));
   deepEqual(openBitmap.document.serialize(), host.bytesOf(bitmapPath));
   deepEqual(host.bytesOf(tilesetPath), initialTileset);
   deepEqual(host.bytesOf(bitmapPath), initialBitmap);
+  equal(workspace.undo(openTileset.document).ok, false, "restoring the group establishes a fresh saved baseline");
+  equal(workspace.undo(openBitmap.document).ok, false, "restoring the group establishes a fresh saved baseline");
   workspace.dispose();
 });
 
@@ -105,6 +119,59 @@ test("a layout cannot shrink or overwrite pending edits in its open tileset", as
   equal(source.document.getSnapshot().dirty, true);
   deepEqual(host.bytesOf(tilesetPath), initialTileset);
   deepEqual(host.bytesOf(bitmapPath), initialBitmap);
+  workspace.dispose();
+});
+test("growth recovery refuses a bitmap currently owned by another editor and can be retried after it closes", async () => {
+  let foreignBytes: Uint8Array | null = null;
+  const externalHistory = {
+    current: async (path: string) => path === bitmapPath && foreignBytes !== null ? { bytes: foreignBytes, dirty: false } : null,
+    apply: async () => null,
+  };
+  const { host, workspace, grow, initialBitmap } = project(false, externalHistory);
+  foreignBytes = initialBitmap;
+  const blockedGrowth = await grow(3, 1);
+  ok(!blockedGrowth.ok);
+  match(blockedGrowth.error.message, /open in another editor/);
+  deepEqual(host.bytesOf(bitmapPath), initialBitmap);
+  foreignBytes = null;
+  host.answerQuestions("continue");
+  const grown = await grow(3, 1);
+  ok(grown.ok);
+  foreignBytes = host.bytesOf(bitmapPath)!;
+  const grownTileset = host.bytesOf(tilesetPath)!;
+  const refused = await workspace.restoreHistoryGroup(grown.value.id);
+  deepEqual(refused.files.map(({ path, result }) => [path, result]), [[tilesetPath, "failed"], [bitmapPath, "failed"]]);
+  deepEqual(host.bytesOf(bitmapPath), foreignBytes);
+  deepEqual(host.bytesOf(tilesetPath), grownTileset);
+  foreignBytes = null;
+  const restored = await workspace.restoreHistoryGroup(grown.value.id);
+  deepEqual(restored.files.map(({ path, result }) => [path, result]), [[bitmapPath, "restored"], [tilesetPath, "restored"]]);
+  deepEqual(host.bytesOf(bitmapPath), initialBitmap);
+  workspace.dispose();
+});
+
+test("growth keeps the runtime reference on a tileset nested under another Tiles folder", async () => {
+  const path = "Tiles/Tiles/roof.tst";
+  const layoutPath = "Bitmap/roof.tbm";
+  const tst = writeTileset({ version: 20, detail: tilesetDetail(1)!, tiles: [{ pixels: new Uint8Array(32 * 32 * 3) }], residue: new Uint8Array() });
+  const blank = { tile: "", r: 0, g: 0, b: 0 };
+  const tbm = writeTileBitmap({
+    magic: TILE_BITMAP_MAGIC, major: 3, minor: 0, width: 1, height: 1, residue: new Uint8Array(),
+    cells: [{ ...blank, tile: "Tiles\\Tiles\\roof.tst1" }, blank, blank, blank],
+  });
+  ok(tst.ok && tbm.ok);
+  const host = createMemoryPlatformServices({ files: { [path]: tst.value, [layoutPath]: tbm.value } });
+  const workspace = createDocumentWorkspace({ projectId, services: host });
+  host.answerQuestions("continue");
+  const grown = await growTilesetSheet({
+    fs: host.fs, projectId, layout: { projectFolder: "" }, checkpoints: workspace.checkpoints,
+    request: { tilesetPath: path, bitmapPath: layoutPath, width: 2, height: 1 },
+  });
+  ok(grown.ok);
+  const output = readTileBitmap(new BinaryReader(host.bytesOf(layoutPath)!));
+  ok(output.ok);
+  deepEqual(output.value.cells.filter(({ tile }) => tile !== "").map(({ tile }) => tile),
+    ["Tiles\\Tiles\\roof.tst1", "Tiles\\Tiles\\roof.tst2"]);
   workspace.dispose();
 });
 

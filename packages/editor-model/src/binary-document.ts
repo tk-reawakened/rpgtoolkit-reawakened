@@ -317,6 +317,11 @@ export function markHistoryPreview(document: EditorDocument<DocumentSnapshot<unk
   if (!(document instanceof BinaryDocument)) throw new Error("A history preview requires a document created by the editor model.");
   document.markPreview(message);
 }
+/** @internal Discard ordinary undo after an ordered checkpoint group has been saved as the new baseline. */
+export function discardSavedDocumentUndo(document: EditorDocument<DocumentSnapshot<unknown>, unknown>): void {
+  if (!(document instanceof BinaryDocument)) throw new Error("Checkpoint recovery requires a document created by the editor model.");
+  document.discardSavedUndo();
+}
 
 export function firstDifference(a: Uint8Array, b: Uint8Array): number | null {
   const shared = Math.min(a.length, b.length);
@@ -392,6 +397,23 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   markRecoveredDirty(): void {
     this.#recoveryRequiresWrite = true;
     this.#savedAt = null;
+    this.#publish();
+  }
+  discardSavedUndo(): void {
+    const bytes = this.serialize();
+    this.#base = this.#model;
+    this.#opened = bytes;
+    this.#disk = bytes;
+    this.#stack = [];
+    this.#applied = 0;
+    this.#savedAt = 0;
+    this.#sealedAt = null;
+    this.#recoveryRequiresWrite = false;
+    this.#failedWrite = null;
+    this.#failedWriteMatchesBaseline = false;
+    this.#external = null;
+    this.#keptLocalOverExternal = false;
+    this.#generation += 1;
     this.#publish();
   }
 
