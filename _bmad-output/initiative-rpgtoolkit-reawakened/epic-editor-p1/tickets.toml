@@ -1,5 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
+# Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
+next_id = 33
 
 [[entry]]
 id = 2
@@ -80,13 +82,14 @@ id = 3
 tracker_id = "#1728"
 type = "story"
 title = "Complete pixel tile artwork editor"
-description = "Complete every T-36 drawing, palette, transformation, image-import, layering, shading and effect operation in our browser-led editor, retaining legacy append/overwrite modes and the persistent source supplied by 22."
-verify = "Independent expected results cover every T-36 operation, keyboard/numeric access, transparent and isometric pixels, preview/cancel and undo, with preserved editable layers on reopen and saved legacy tiles rendered by the runner."
+description = "Complete the retained T-36 drawing, palette, transformation, image-import, layering, shading and effect operations, including legacy append/overwrite and use of the persistent source supplied by 22. New native pixel publication is owned by 15.11."
+verify = "Independent expected results cover the retained T-36 operations, keyboard and numeric access, transparent and isometric pixels, preview/cancel and undo. Reopen an editable native source with already verified PNGs and render saved legacy edits in the runner; new native effect payloads and their reopen proof belong to 15.11."
 covers = ["CAP-16"]
 after = [1, 2, 22]
 hitl = false
 risk = "high"
 references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/docs/1359-artwork-story-refinement/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-complete-pixel-tile-artwork-editor-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md"]
+notes = ["Decision (owner, 2026-12-01): defer creation of new native artwork pixel payloads to #3858 in Epic 15. Keep the legacy effect and conversion work active; do not claim native pixel-save delivery from this story."]
 
 [[entry]]
 id = 23
@@ -380,7 +383,7 @@ tracker_id = "#1743"
 type = "story"
 title = "Epic 13 end to end acceptance"
 description = "Exercise retained P1 tools and internal, external and mixed artwork journeys through actual saved-output and runner integration; enemy authoring T-56 is accepted in 29.8/29.6."
-verify = "Web and VS Code acceptance covers every retained T-ID plus the artwork journeys and real battle use of move/status/background edits with authored enemy fixtures, preserving sources and proving recovery without claiming an enemy editor."
+verify = "Web and VS Code acceptance covers every retained T-ID and supported internal, external and mixed artwork journey, plus real battle use of move/status/background edits. Record every step that requires new managed native PNGs for 15.11; do not substitute a preview or existing-payload save for that proof."
 covers = ["CAP-16"]
 after = [18, "12.12"]
 hitl = false

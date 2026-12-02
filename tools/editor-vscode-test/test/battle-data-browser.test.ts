@@ -68,7 +68,7 @@ async function open(options: NonNullable<Parameters<typeof createFolderProject>[
   let bench!: ReturnType<typeof createWorkbench>;
   await act(() => { bench = createWorkbench(web, element); });
   await settle(act);
-  return { root, web, element, bench };
+  return { root, web, element, bench, control };
 }
 
 async function until(condition: () => boolean, message: string): Promise<void> {
@@ -126,7 +126,10 @@ test("a special move edits and saves through the workbench, and reopens with its
 });
 
 test("the linked status effect opens in its own editor, saves there, and the way back reads the move's link from the saved file", async () => {
-  const { root, web, element, bench } = await open();
+  const { root, web, element, bench, control } = await open();
+  let publish!: () => void;
+  const held = new Promise<void>((resolve) => { publish = resolve; });
+  let saving = false;
   try {
     await bench.openPath(SPC);
     await until(() => editor(element)?.getAttribute("data-tkr-editor") === "Special move", "the special move editor is in the editor slot");
@@ -135,14 +138,26 @@ test("the linked status effect opens in its own editor, saves there, and the way
     await until(() => editor(element)?.getAttribute("data-tkr-editor") === "Status effect", "the status effect opens in its own editor");
     equal(web.workspace.documents().length, 2, "the linked file is its own document with its own history");
     await type(field(element, "HP per round"), "-5");
+    await until(() => editor(element)?.textContent?.includes("Unsaved changes.") === true, "the edit is ready to save");
+    control.hold = { wait: held, start: () => { saving = true; } };
     await click(button(element, "Save"));
+    await until(() => saving, "Save reached the status-effect file");
+    deepEqual(root.read(STE), burn, "the old bytes are still on disk while the write is held");
+    equal(editor(element)?.textContent?.includes("Status effect saved."), false, "Save does not report success before the write completes");
+    publish();
+    await until(() => editor(element)?.textContent?.includes("Status effect saved.") === true, "Save reports the completed write");
     const expected = patched(burn, { [HP_AMOUNT]: [0xfb, 0xff] });
     deepEqual(root.read(STE), expected);
     deepEqual(root.read(SPC), fireball, "the move's own file was not touched by editing its link");
     await click(button(element, "Return to board"));
     await until(() => editor(element)?.getAttribute("data-tkr-editor") === "Special move", "the way back shows the move");
     await until(() => element.textContent?.includes("Burn: 3 rounds; restores 5 HP each round.") === true, "the move's link now describes the saved change");
-  } finally { bench.dispose(); }
+    await click(button(element, `Close ${STE}`));
+    await until(() => web.workspace.documents().every((doc) => doc.identity.path !== STE), "the saved status effect closes");
+    await click(button(element, "Open status effect"));
+    await until(() => editor(element)?.getAttribute("data-tkr-editor") === "Status effect", "the saved status effect reopens");
+    equal(field(element, "HP per round").value, "-5");
+  } finally { publish(); bench.dispose(); }
 });
 
 test("Open hands over the exact openable program file path checked from Media, not a rewritten Prg path (#3589)", async () => {
