@@ -192,6 +192,14 @@ test("standalone Retry remaining cannot replace a newer tileset and invalidate a
   ok(interrupted.ok);
   equal(interrupted.value.files[0]?.status, "failed");
   denyTilesetWrite = false;
+  const painted = host.bytesOf(tilesetPath)!.slice();
+  painted[6] = 0xb2;
+  host.seed(tilesetPath, painted);
+  const restored = await createCheckpointGroups(environment).restore(interrupted.value.id);
+  ok(restored.ok);
+  const retained = restored.value.files.find(({ path }) => path === tilesetPath);
+  equal(retained?.status, "already-as-wanted");
+  deepEqual(host.bytesOf(tilesetPath), painted, "restoring a failed grow cannot overwrite later paint at the same slot count");
   const newer = await grow(4);
   ok(newer.ok);
   deepEqual(newer.value.files.map(({ status }) => status), ["written", "written"]);

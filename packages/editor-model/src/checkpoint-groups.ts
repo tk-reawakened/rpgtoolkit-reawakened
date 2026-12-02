@@ -151,13 +151,16 @@ function protectSavedSlots(path: string, saved: Uint8Array | null, wanted: Uint8
   const current = savedTileset(path, saved);
   if (current === null || current.tiles.length === 0) return null;
   const prior = savedTileset(path, wanted);
+  if (layoutOnly) {
+    const last = current.tiles.length;
+    const priorCount = prior?.tiles.length ?? 0;
+    const first = priorCount < last ? priorCount + 1 : 1;
+    return { keep: { status: "already-as-wanted", message: keptSlots([first, last]) } };
+  }
   if (prior !== null && prior.tiles.length >= current.tiles.length) return null;
   const last = current.tiles.length;
   if (prior === null) {
     return { keep: { status: "kept-changed", message: `${keptSlots([1, last])} Restoring this version would remove the tileset or make its slots unreadable.` } };
-  }
-  if (layoutOnly) {
-    return { keep: { status: "already-as-wanted", message: keptSlots([prior.tiles.length + 1, last]) } };
   }
   if (prior.detail.code !== current.detail.code || prior.version !== current.version) {
     return { keep: { status: "kept-changed", message: `${keptSlots([1, last])} The older pixels use a different tileset format.` } };
