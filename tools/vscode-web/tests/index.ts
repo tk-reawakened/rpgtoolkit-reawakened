@@ -513,6 +513,16 @@ async function playerAudioMonitor(
       workletProbeError = String(error);
     }
   }
+  // Negative control (docs/spec/engine/runners.md#vscode-worklet-url): the policy admits only the worklet's exact path,
+  // so another script beside it on the resource origin must be refused with a violation event.
+  const siblingUrl = new URL("csp-sibling-probe.js", workletUrl).href;
+  await new Promise<void>((done) => {
+    const script = document.createElement("script");
+    script.src = siblingUrl;
+    script.onload = script.onerror = () => done();
+    document.head.append(script);
+  });
+  await delay(100);
   await Promise.all(host.__tkrAudioBankPending ?? []);
   const bankLoads = host.__tkrAudioBankLoads ?? [];
   const expectedBankId = font === "sf3" ? "media/test-minimal.sf3" : "media/tk-16.sf2";
@@ -537,6 +547,7 @@ async function playerAudioMonitor(
     decodeWorkerUrl,
     playerScriptUrls: [...document.scripts].map((script) => script.src).filter(Boolean),
     workletUrl,
+    siblingUrl,
     workletLoads: diagnostics?.workletLoads ?? [],
     workletProbeError,
     workerProbeError,
@@ -690,7 +701,7 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
     const bootstrap = `<script nonce="${nonce}">${bootstrapCode}</script>`;
     const playerScript = `<script nonce="${nonce}" src="${playerUrl}"></script>`;
     const monitor = `<script nonce="${nonce}">(${playerAudioMonitor.toString()})(${JSON.stringify(font)}, ${JSON.stringify(playerUrl)}, ${JSON.stringify(workletUrl)}, ${JSON.stringify(decodeWorkerUrl)}, ${JSON.stringify(expectedBankSha256)}).catch((error) => window.__tkrAudioPost({ type: "sf3-audio-proof", font: ${JSON.stringify(font)}, error: String(error) }));</script>`;
-    const html = createVscodePlayerHtml(panel.webview.cspSource, playerUrl, nonce).replace(playerScript, `${bootstrap}${playerScript}${monitor}`);
+    const html = createVscodePlayerHtml(panel.webview.cspSource, playerUrl, nonce, workletUrl).replace(playerScript, `${bootstrap}${playerScript}${monitor}`);
     if (!html.includes(playerScript)) fail("the generated WebView contains the exact production player URI");
     const files = await prepareAudioGameFiles(extension.extensionUri, font === "sf3" ? "Media/test-minimal.sf3" : "Media/TK-16.sf2");
     const launch = {
@@ -745,11 +756,13 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
     if (!/^[0-9a-f]{64}$/.test(expectedBankSha256)) {
       fail(`${font.toUpperCase()} proof records the exact game bank digest: ${evidence}`);
     }
+    // The bank the AudioWorklet received is proven directly by its bytes (bankProvenance, asserted below). Substitution
+    // warnings are not a bank-identity signal: TK-16 with this game emits none on the worklet path (#3924).
     const warnings = Array.isArray(proof.warnings) ? proof.warnings.map(String) : [];
-    if (!warnings.some((warning) => warning.includes(
+    if (warnings.some((warning) => warning.startsWith("SoundFont ") && !warning.includes(
       `SoundFont ${expectedBankId} (sha256 ${expectedBankSha256.slice(0, 12)})`,
     ))) {
-      fail(`${font.toUpperCase()} production session did not load the selected soundfont: ${evidence}`);
+      fail(`${font.toUpperCase()} production session reported a different soundfont: ${evidence}`);
     }
     const productionResource = recordOf(proof.productionResource);
     const playerUrl = String(proof.playerUrl ?? "");
@@ -799,43 +812,43 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
     const actualWorklet = workletLoads.find((load) => load.url === workletUrl);
     if (actualWorklet === undefined) fail(`${font.toUpperCase()} actual session did not request the exact production worklet URI ${workletUrl}: ${evidence}`);
     const workletControlUses = Array.isArray(proof.workletWasmControlUses) ? proof.workletWasmControlUses.map(recordOf) : [];
-    const workletLoadFailed = typeof actualWorklet.error === "string";
-    if (workletLoadFailed) {
-      if (typeof proof.workletProbeError !== "string" || !proof.workletProbeError.includes(actualWorklet.error)) {
-        fail(`${font.toUpperCase()} exact production worklet load failure was not recorded: ${evidence}`);
-      }
-    } else {
-      const knownWorkletControls = workletControlUses.filter((use) => use.unknownBytes !== true);
-      const unknownWorkletControls = workletControlUses.filter((use) => use.unknownBytes === true);
-      const workletControlOperations = new Set(knownWorkletControls.map((use) => use.operation));
-      if (knownWorkletControls.length === 0 || knownWorkletControls.some((use) => use.sha256 !== expectedForeignWasmSha256)
-        || unknownWorkletControls.every((use) => use.operation !== "Instance" || use.sha256 !== null)
-        || ["Module", "Instance", "compileStreaming", "instantiateStreaming"].some((operation) => !workletControlOperations.has(operation))) {
-        fail(`${font.toUpperCase()} exact production worklet failed foreign, streaming, or unknown-byte controls: ${JSON.stringify(workletControlUses)}`);
-      }
-      equal(proof.workletProbeError, null, `${font.toUpperCase()} exact production worklet exposes the provenance probe`);
+    // docs/spec/engine/runners.md#vscode-worklet-url: the player policy admits the exact worklet, so a load failure is a
+    // regression, not an accepted fallback. Chromium reports a CSP-blocked worklet only as this AbortError.
+    if (typeof actualWorklet.error === "string") {
+      fail(`${font.toUpperCase()} exact production worklet must load under the player policy: ${actualWorklet.error}: ${evidence}`);
     }
+    const knownWorkletControls = workletControlUses.filter((use) => use.unknownBytes !== true);
+    const unknownWorkletControls = workletControlUses.filter((use) => use.unknownBytes === true);
+    const workletControlOperations = new Set(knownWorkletControls.map((use) => use.operation));
+    if (knownWorkletControls.length === 0 || knownWorkletControls.some((use) => use.sha256 !== expectedForeignWasmSha256)
+      || unknownWorkletControls.every((use) => use.operation !== "Instance" || use.sha256 !== null)
+      // An AudioWorklet realm has no fetch or Response, so streaming controls run only in the page and worker realms.
+      || ["Module", "Instance"].some((operation) => !workletControlOperations.has(operation))) {
+      fail(`${font.toUpperCase()} exact production worklet failed foreign or unknown-byte controls: ${JSON.stringify(workletControlUses)}`);
+    }
+    equal(proof.workletProbeError, null, `${font.toUpperCase()} exact production worklet exposes the provenance probe`);
     const workletUses = Array.isArray(proof.workletWasmUses) ? proof.workletWasmUses.map(recordOf) : [];
     if (workletUses.some((use) => use.unknownBytes === true || use.sha256 !== expectedDecoderSha256
       || typeof use.source !== "string" || !use.source.includes("audio-worklet.js"))) {
       fail(`${font.toUpperCase()} production worklet instantiated unknown or non-bundled Wasm: ${JSON.stringify(workletUses)}`);
     }
-    if (!workletLoadFailed && font === "sf3" && workletUses.length === 0) {
+    if (font === "sf3" && workletUses.length === 0) {
       fail(`${font.toUpperCase()} production player did not instantiate its decoder in the actual AudioWorklet: ${evidence}`);
     }
-    if (!workletLoadFailed && proof.bankProvenance !== "captured") {
+    if (proof.bankProvenance !== "captured") {
       fail(`${font.toUpperCase()} actual AudioWorklet bank bytes were not proven against the selected game bank: ${evidence}`);
     }
-    const violations = Array.isArray(proof.violations) ? proof.violations : [];
-    if (violations.length > 0) fail(`${font.toUpperCase()} WebView emitted a CSP violation: ${JSON.stringify(violations)}`);
-    if (workletLoadFailed) {
-      if (typeof proof.scriptProcessorCalls !== "number" || proof.scriptProcessorCalls < 1) {
-        fail(`${font.toUpperCase()} player did not take the reported ScriptProcessor fallback after worklet failure: ${evidence}`);
-      }
-    } else {
-      const nodeTypes = Array.isArray(proof.workletNodeTypes) ? proof.workletNodeTypes : [];
-      if (!nodeTypes.includes("tkr-pcm-processor")) fail(`${font.toUpperCase()} player did not create the production PCM AudioWorklet node: ${evidence}`);
+    const nodeTypes = Array.isArray(proof.workletNodeTypes) ? proof.workletNodeTypes : [];
+    if (!nodeTypes.includes("tkr-pcm-processor")) fail(`${font.toUpperCase()} player did not create the production PCM AudioWorklet node: ${evidence}`);
+    // The only expected violation is the sibling control; the worklet itself must raise none.
+    const siblingUrl = String(proof.siblingUrl ?? "");
+    const violations = (Array.isArray(proof.violations) ? proof.violations : []).map(recordOf);
+    const siblingViolations = violations.filter((violation) => violation.blockedURI === siblingUrl);
+    if (siblingUrl === "" || siblingViolations.length === 0) {
+      fail(`${font.toUpperCase()} another script beside the worklet was not refused by script-src: ${evidence}`);
     }
+    const otherViolations = violations.filter((violation) => violation.blockedURI !== siblingUrl);
+    if (otherViolations.length > 0) fail(`${font.toUpperCase()} WebView emitted a CSP violation: ${JSON.stringify(otherViolations)}`);
     log(`VS Code WebView actual player session ${JSON.stringify({
       font,
       playerUrl,
@@ -848,7 +861,7 @@ async function vscodePlayerWebviewAudioScenario(): Promise<void> {
       worklet: actualWorklet,
       bankLoads: proof.bankLoads,
       bankProvenance: proof.bankProvenance,
-      workletRuntimeProvenance: workletLoadFailed ? "not executed: production load rejected" : "instrumented",
+      workletRuntimeProvenance: "instrumented",
       workletProbeError: proof.workletProbeError,
       wasmUses,
       workerControlUses,
