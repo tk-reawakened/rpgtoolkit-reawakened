@@ -75,6 +75,30 @@ test("permanent conversion rejects an opaque pixel that collides with the ISO tr
   put(pixels, 32, 1, 0, [0, 8, 9, 255]);
   throws(
     () => convertTilesetArtToIso(snapshot(pixels)),
-    /opaque ISO pixel matches the \(0,1,2\) transparency key/,
+    /Tile 1 has an opaque ISO pixel matching the \(0,1,2\) transparency key/,
   );
+});
+test("negative channel deltas truncate toward zero before half-down interpolation", () => {
+  const pixels = blank(32);
+  put(pixels, 32, 0, 0, [10, 10, 10, 255]);
+  put(pixels, 32, 1, 0, [3, 3, 3, 255]);
+  const reopened = openPixels(convertTilesetArtToIso(snapshot(pixels)));
+  // d=trunc((3-10)/4)=-1; floor(d/2)=-1, so the near value is 9.
+  deepEqual([...reopened.slice((31 * 32) * 4, (31 * 32) * 4 + 4)], [9, 9, 9, 255]);
+});
+
+test("an opaque lower-only diagonal remains transparent after group combination", () => {
+  const pixels = blank(32);
+  put(pixels, 32, 0, 1, [40, 50, 60, 255]);
+  const reopened = openPixels(convertTilesetArtToIso(snapshot(pixels)));
+  deepEqual([...reopened.slice((31 * 32) * 4, (31 * 32) * 4 + 4)], [0, 1, 2, 0]);
+});
+
+test("the last primary supplies the row-16 endpoint", () => {
+  const pixels = blank(32);
+  put(pixels, 32, 31, 1, [10, 10, 10, 255]);
+  put(pixels, 32, 31, 2, [90, 90, 90, 255]);
+  const reopened = openPixels(convertTilesetArtToIso(snapshot(pixels)));
+  // Row 16 combines the upper diagonal's far value with the lower diagonal's endpoint.
+  deepEqual([...reopened.slice((62 * 32 + 16) * 4, (62 * 32 + 16) * 4 + 4)], [50, 50, 50, 255]);
 });

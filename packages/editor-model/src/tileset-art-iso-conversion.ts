@@ -1,92 +1,100 @@
 import { isInsideIsoDiamond, tilesetDetail, writeTileset, type TilesetTile } from "@tk-reawakened/core";
 import type { TilesetArtSnapshot, TilesetArtTile } from "./tileset-art-document.ts";
 
-const TRANSPARENT: readonly [number, number, number, number] = [0, 1, 2, 0];
-
-type Rgba = readonly [number, number, number, number];
-
-function sourcePixel(tile: TilesetArtTile, size: 16 | 32, x: number, y: number): Rgba {
-  const sourceX = size === 16 ? Math.floor(x / 2) : x;
-  const sourceY = size === 16 ? Math.floor(y / 2) : y;
-  const offset = (sourceY * size + sourceX) * 4;
-  const alpha = tile.pixels[offset + 3]!;
-  return alpha === 0
-    ? TRANSPARENT
-    : [tile.pixels[offset]!, tile.pixels[offset + 1]!, tile.pixels[offset + 2]!, 255];
+function writeTransparent(pixel: Uint8Array): void {
+  pixel[0] = 0;
+  pixel[1] = 1;
+  pixel[2] = 2;
+  pixel[3] = 0;
 }
 
-function interpolate(primary: Rgba, companion: Rgba): readonly [Rgba, Rgba, Rgba] {
-  if (primary[3] === 0) return [TRANSPARENT, TRANSPARENT, TRANSPARENT];
-  if (companion[3] === 0) return [primary, primary, primary];
-  const delta = (channel: number): number => Math.trunc((companion[channel]! - primary[channel]!) / 4);
-  const near: Rgba = [0, 1, 2, 255];
-  const far: Rgba = [0, 1, 2, 255];
-  const end: Rgba = [0, 1, 2, 255];
-  const nearValues = near as [number, number, number, number];
-  const farValues = far as [number, number, number, number];
-  const endValues = end as [number, number, number, number];
-  for (let channel = 0; channel < 3; channel += 1) {
-    const difference = delta(channel);
-    const half = Math.floor(difference / 2);
-    nearValues[channel] = primary[channel]! + half;
-    farValues[channel] = primary[channel]! + 2 * difference + half;
-    endValues[channel] = primary[channel]! + 4 * difference;
-  }
-  return [near, far, end];
-}
-
-function diagonal(tile: TilesetArtTile, size: 16 | 32, n: number): readonly Rgba[] {
-  const row = new Array<Rgba>(64).fill(TRANSPARENT);
+function writeDiagonalPixel(tile: TilesetArtTile, size: 16 | 32, n: number, x: number, pixel: Uint8Array): void {
   const first = Math.max(0, n - 31);
   const last = Math.min(31, n);
-  for (let u = first; u <= last; u += 1) {
-    const v = n - u;
-    const primary = sourcePixel(tile, size, u, v);
-    const companion = u === 31 ? TRANSPARENT : sourcePixel(tile, size, u + 1, v);
-    const [near, far, endpoint] = interpolate(primary, companion);
-    const position = 31 + 2 * u - n;
-    row[position] = near;
-    row[position + 1] = far;
-    if (u === last) row[position + 2] = endpoint;
+  const relative = x + n - 31;
+  let u: number;
+  let part: 0 | 1 | 2;
+  if ((relative & 1) === 0) {
+    u = relative / 2;
+    part = 0;
+  } else {
+    u = (relative - 1) / 2;
+    part = 1;
   }
-  return row;
+  if (u < first || u > last) {
+    if (last < first || relative !== 2 * last + 2) {
+      writeTransparent(pixel);
+      return;
+    }
+    u = last;
+    part = 2;
+  }
+
+  const v = n - u;
+  const sourceX = size === 16 ? Math.floor(u / 2) : u;
+  const sourceY = size === 16 ? Math.floor(v / 2) : v;
+  const primaryOffset = (sourceY * size + sourceX) * 4;
+  if (tile.pixels[primaryOffset + 3] === 0) {
+    writeTransparent(pixel);
+    return;
+  }
+  const companionX = u + 1;
+  const companionSourceX = size === 16 ? Math.floor(companionX / 2) : companionX;
+  const companionOffset = (sourceY * size + companionSourceX) * 4;
+  const companionTransparent = u === 31 || tile.pixels[companionOffset + 3] === 0;
+  if (companionTransparent) {
+    pixel[0] = tile.pixels[primaryOffset]!;
+    pixel[1] = tile.pixels[primaryOffset + 1]!;
+    pixel[2] = tile.pixels[primaryOffset + 2]!;
+    pixel[3] = 255;
+    return;
+  }
+  for (let channel = 0; channel < 3; channel += 1) {
+    const primary = tile.pixels[primaryOffset + channel]!;
+    const companion = tile.pixels[companionOffset + channel]!;
+    const difference = Math.trunc((companion - primary) / 4);
+    const half = Math.floor(difference / 2);
+    pixel[channel] = part === 0 ? primary + half : part === 1 ? primary + 2 * difference + half : primary + 4 * difference;
+  }
+  pixel[3] = 255;
 }
 
-function combine(upper: Rgba, lower: Rgba): Rgba {
-  if (upper[3] === 0) return TRANSPARENT;
-  if (lower[3] === 0) return upper;
-  return [
-    Math.floor((upper[0] + lower[0]) / 2),
-    Math.floor((upper[1] + lower[1]) / 2),
-    Math.floor((upper[2] + lower[2]) / 2),
-    255,
-  ];
-}
-
-function convertTile(tile: TilesetArtTile, size: 16 | 32): TilesetTile {
+function convertTile(tile: TilesetArtTile, size: 16 | 32, tileIndex: number): TilesetTile {
   if (tile.width !== size || tile.height !== size || tile.pixels.length !== size * size * 4) {
     throw new Error(`The tile must contain exactly ${size}×${size} RGBA pixels.`);
   }
-  const rows: Rgba[][] = [];
-  for (let y = 0; y < 32; y += 1) {
-    const upper = diagonal(tile, size, 2 * y);
-    const lower = diagonal(tile, size, 2 * y + 1);
-    rows.push(Array.from({ length: 64 }, (_, x) => combine(upper[x]!, lower[x]!)));
-  }
-
   const pixels = new Uint8Array(32 * 32 * 3);
+  const upper = new Uint8Array(4);
+  const lower = new Uint8Array(4);
   let stored = 0;
   for (let x = 0; x < 64; x += 1) {
     for (let y = 0; y < 32; y += 1) {
       if (!isInsideIsoDiamond(x, y)) continue;
-      const rgba = rows[y]![x]!;
-      if (rgba[3] !== 0 && rgba[0] === 0 && rgba[1] === 1 && rgba[2] === 2) {
-        throw new Error("An opaque ISO pixel matches the (0,1,2) transparency key and cannot be represented without losing coverage.");
+      writeDiagonalPixel(tile, size, 2 * y, x, upper);
+      writeDiagonalPixel(tile, size, 2 * y + 1, x, lower);
+      let red = 0;
+      let green = 1;
+      let blue = 2;
+      let alpha = 0;
+      if (upper[3] !== 0) {
+        alpha = 255;
+        if (lower[3] === 0) {
+          red = upper[0]!;
+          green = upper[1]!;
+          blue = upper[2]!;
+        } else {
+          red = Math.floor((upper[0]! + lower[0]!) / 2);
+          green = Math.floor((upper[1]! + lower[1]!) / 2);
+          blue = Math.floor((upper[2]! + lower[2]!) / 2);
+        }
+      }
+      if (alpha !== 0 && red === 0 && green === 1 && blue === 2) {
+        throw new Error(`Tile ${tileIndex + 1} has an opaque ISO pixel matching the (0,1,2) transparency key; conversion cannot preserve its coverage.`);
       }
       const offset = stored * 3;
-      pixels[offset] = rgba[3] === 0 ? 0 : rgba[0];
-      pixels[offset + 1] = rgba[3] === 0 ? 1 : rgba[1];
-      pixels[offset + 2] = rgba[3] === 0 ? 2 : rgba[2];
+      pixels[offset] = red;
+      pixels[offset + 1] = green;
+      pixels[offset + 2] = blue;
       stored += 1;
     }
   }
@@ -94,11 +102,12 @@ function convertTile(tile: TilesetArtTile, size: 16 | 32): TilesetTile {
   return { pixels };
 }
 
+
 /** Create existing v30/detail150 bytes from the currently accepted TST artwork without changing its document. */
 export function convertTilesetArtToIso(snapshot: Pick<TilesetArtSnapshot, "tileSize" | "tiles">): Uint8Array {
   const detail = tilesetDetail(150);
   if (detail === undefined) throw new Error("The existing ISO tileset detail is unavailable.");
-  const tiles = snapshot.tiles.map((tile) => convertTile(tile, snapshot.tileSize));
+  const tiles = snapshot.tiles.map((tile, index) => convertTile(tile, snapshot.tileSize, index));
   const encoded = writeTileset({ version: 30, detail, tiles, residue: new Uint8Array() });
   if (!encoded.ok) throw new Error(encoded.error.message);
   return encoded.value;
