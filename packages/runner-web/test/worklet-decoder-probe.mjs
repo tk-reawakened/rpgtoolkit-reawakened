@@ -39,14 +39,25 @@ async function setup(url) {
 }
 
 async function measure(meter, frames = 24000) {
-  const sampleRate = Number(meter.context?.sampleRate);
+  const context = meter.context;
+  const sampleRate = Number(context?.sampleRate);
   const renderedMs = Number.isFinite(frames) && Number.isFinite(sampleRate) && sampleRate > 0
     ? frames / sampleRate * 1000 * 3
     : 5000;
   const timeoutMs = Math.max(5000, Math.ceil(Number.isFinite(renderedMs) ? renderedMs : 5000));
   const result = waitMessage(meter.port, "measured", timeoutMs);
   meter.port.postMessage({ kind: "measure", frames });
-  return (await result).energy;
+  try {
+    return (await result).energy;
+  } catch (error) {
+    throw new Error(`worklet meter timed out: ${JSON.stringify({
+      frames,
+      sampleRate: context?.sampleRate ?? null,
+      state: context?.state ?? null,
+      currentTime: context?.currentTime ?? null,
+      timeoutMs,
+    })}`, { cause: error });
+  }
 }
 
 export async function probeWorkletDecoder(url) {
@@ -505,7 +516,9 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
     const ready = await afterReady;
     if (ready.kind !== "ready") throw new Error(`SF2 voice failed after decoder rejection: ${JSON.stringify(ready)}`);
     graph.send({ kind: "play", voice: 2, cue: 2, loop: true, volume: 100, positionTicks: 0 });
-    const energy = await measure(meter, 24_000);
+    // Sample a complete three-second loop, giving the packaged render graph the same timing margin as the baseline.
+    const afterFailureFrames = Math.ceil(context.sampleRate * 3);
+    const energy = await measure(meter, afterFailureFrames);
     snapshotContext("post-rejection-sf2-rendered");
     graph.send({ kind: "stop", voice: 2 });
     control.disconnect();
@@ -515,6 +528,7 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
       ready: ready.kind,
       beforeFailureEnergy,
       energy,
+      afterFailureFrames,
       bankBytes: bankBytes.byteLength,
       midiBytes: midi.byteLength,
       outputSink: "none",
