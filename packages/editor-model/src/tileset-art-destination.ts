@@ -1,7 +1,7 @@
 import { foldPath, readTileset, tilesetDetail, writeTileset, type Tileset } from "@tk-reawakened/core";
 import { firstDifference } from "./binary-document.ts";
 import { platformError, platformOk, type PlatformResult } from "@tk-reawakened/platform-services";
-import { createCheckpointGroups, checkpointFilePath, type CheckpointEnvironment } from "./checkpoint-groups.ts";
+import { createCheckpointGroups, checkpointFilePath, type CheckpointEnvironment, type CheckpointTarget } from "./checkpoint-groups.ts";
 import { withTilesetProjectWriteLock } from "./project-path-write-lock.ts";
 import { linkFor, reservedFolder, unusableName, type ProjectLayout } from "./reserved-folders.ts";
 import { tilesetArtCodec, type TilesetArtDocument, type TilesetArtSnapshot, type TilesetPixelChange } from "./tileset-art-document.ts";
@@ -219,7 +219,8 @@ export function createTileDestinationService(options: {
         if (isCurrent?.() === false) return refusal("The selected project changed; no tileset was written.");
         const sourceBeforeCheckpoint = sourceState(request.sourceRevision, request.sourceTile);
         if (sourceBeforeCheckpoint.problem !== null) return refusal(sourceBeforeCheckpoint.problem);
-        const checkpoint = await groups.beginReviewedWrite(checked.path, checked.bytes, "Before importing tile artwork");
+        const target: CheckpointTarget = { path: checked.path, bytes: encoded.value, expectedBefore: checked.bytes };
+        const checkpoint = await groups.createNamedCheckpoint("Before importing tile artwork", [target]);
         if (!checkpoint.ok) return refusal(`Could not create a recovery checkpoint: ${checkpoint.error.message}`, "io-error");
         const guarded = await env.guard(checked.path, checked.bytes !== null, encoded.value);
         if (guarded !== null) return refusal(guarded, "permission-denied");
@@ -243,8 +244,6 @@ export function createTileDestinationService(options: {
         if (destinationProblem !== null) return refusal(destinationProblem, "permission-denied");
         const write = await fs.writeProject(projectId, finalPath, encoded.value);
         if (!write.ok) return refusal(`Could not write ${finalPath}: ${write.error.message}`, "io-error");
-        const receipt = await groups.registerWritten(checkpoint.value.id, finalPath, encoded.value);
-        if (!receipt.ok) return refusal(`${finalPath} was saved, but recovery could not record the write: ${receipt.error.message}`, "io-error");
         return platformOk(issued.review);
       });
     } catch (error) {

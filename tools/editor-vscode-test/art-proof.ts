@@ -402,7 +402,7 @@ export async function runVscodeSheetProof(page: Page, expect: Expect, workbenchU
   await widget.getByRole("option", { name: /^Restore group(?:,|$)/ }).click();
   const dialog = page.locator(".monaco-dialog-box");
   await expect(dialog).toContainText(`${bitmapPath}: written`);
-  await expect(dialog).toContainText("other assets can still use its allocated slots");
+  await expect(dialog).toContainText("Kept saved tile slot 3.");
   await dialog.getByRole("button", { name: "OK", exact: true }).click();
   expect(await read(bitmapPath)).toEqual(originalBitmap);
   expect(await read(tilesetPath)).toEqual(grownBytes);

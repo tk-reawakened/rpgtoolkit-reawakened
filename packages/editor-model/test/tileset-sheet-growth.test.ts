@@ -79,6 +79,7 @@ test("growth records the existing two files, then appends transparent slots with
   equal(refusedDirtyRestore.files[0]?.result, "failed");
   match(refusedDirtyRestore.files[0]?.message ?? "", /unsaved changes/);
   deepEqual(host.bytesOf(tilesetPath), grownTileset);
+  ok(openTileset.document.apply({ type: "paint-tileset-pixels", tile: 4, changes: [{ x: 3, y: 1, rgba: [130, 49, 76, 255] }] }).ok);
   const savedDirtyEdit = await openTileset.document.save("manual");
   ok(savedDirtyEdit.ok);
   const paintedTileset = host.bytesOf(tilesetPath)!;
@@ -92,9 +93,17 @@ test("growth records the existing two files, then appends transparent slots with
   const oldVersion = versions.find(({ reason }) => reason === "checkpoint");
   ok(oldVersion !== undefined);
   deepEqual((await workspace.history.preview(oldVersion.id))?.bytes, initialTileset);
-  const refusedShrink = await workspace.restoreHistoryEntry(oldVersion.id);
-  equal(refusedShrink.files[0]?.result, "failed");
-  match(refusedShrink.files[0]?.message ?? "", /remove saved slots/);
+  const restoredPixels = await workspace.restoreHistoryEntry(oldVersion.id);
+  equal(restoredPixels.files[0]?.result, "restored");
+  match(restoredPixels.files[0]?.message ?? "", /Kept saved tile slots 3–6/);
+  const before = readTileset(paintedTileset);
+  const after = readTileset(host.bytesOf(tilesetPath)!);
+  ok(before.ok && after.ok);
+  deepEqual(after.value.tiles, [...tiles, ...before.value.tiles.slice(2)]);
+  deepEqual(openTileset.document.serialize(), host.bytesOf(tilesetPath));
+  ok(restoredPixels.restoreGroupId !== null);
+  const undone = await workspace.restoreHistoryGroup(restoredPixels.restoreGroupId);
+  equal(undone.files[0]?.result, "restored");
   deepEqual(host.bytesOf(tilesetPath), paintedTileset);
   equal(workspace.undo(openBitmap.document).ok, false, "restoring the group establishes a fresh saved baseline");
   workspace.dispose();
@@ -214,14 +223,37 @@ test("older ordinary wizard Restore and Retry cannot remove newer sheet slots", 
   const bitmap = host.bytesOf(bitmapPath)!;
   const restored = await workspace.checkpoints.restore(ordinary.value.id);
   ok(restored.ok);
-  equal(restored.value.files[0]?.status, "failed");
-  match(restored.value.files[0]?.message ?? "", /remove saved slots/);
+  equal(restored.value.files[0]?.status, "already-as-wanted");
+  match(restored.value.files[0]?.message ?? "", /Kept saved tile slots 3–4/);
   const retried = await workspace.checkpoints.retry(interrupted.value.id);
   ok(retried.ok);
   equal(retried.value.files[0]?.status, "failed");
   match(retried.value.files[0]?.message ?? "", /newer saved file was kept/);
   deepEqual(host.bytesOf(tilesetPath), tileset);
   deepEqual(host.bytesOf(bitmapPath), bitmap);
+  workspace.dispose();
+});
+
+test("History keeps saved slots when deleting a created tileset or restoring an incompatible older layout", async () => {
+  const { host, workspace, initialTileset } = project();
+  const path = `${groupFolder}/Tiles/outside/new.tst`;
+  const created = await workspace.checkpoints.commit([{ path, bytes: initialTileset }]);
+  ok(created.ok);
+  equal(created.value.files[0]?.status, "written");
+  const removed = await workspace.checkpoints.restore(created.value.id);
+  ok(removed.ok);
+  equal(removed.value.files[0]?.status, "kept-changed");
+  match(removed.value.files[0]?.message ?? "", /Kept saved tile slots 1–2/);
+  deepEqual(host.bytesOf(path), initialTileset);
+
+  const older = writeTileset({ version: 20, detail: tilesetDetail(2)!, tiles: [{ pixels: new Uint8Array(16 * 16 * 3) }],
+    residue: new Uint8Array() });
+  ok(older.ok);
+  const incompatible = await workspace.checkpoints.restoreTargets([{ path, bytes: older.value }]);
+  ok(incompatible.ok);
+  equal(incompatible.value.files[0]?.status, "kept-changed");
+  match(incompatible.value.files[0]?.message ?? "", /different tileset format/);
+  deepEqual(host.bytesOf(path), initialTileset);
   workspace.dispose();
 });
 
