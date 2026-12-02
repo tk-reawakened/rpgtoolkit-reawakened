@@ -209,6 +209,21 @@ function sourceBoard(tile = "art.tst2"): number[] {
   if (!written.ok) throw written.error;
   return Array.from(written.value);
 }
+function singleTileBoard(tile: string, coordType: 0 | 1 = 0): number[] {
+  const written = writeBoard({
+    ...createEmptyBoard(),
+    sizeX: 1,
+    sizeY: 1,
+    sizeL: 1,
+    coordType,
+    layerTitles: ["", ""],
+    lut: ["", tile],
+    tileMatrix: [1],
+    tileRuns: [{ lutIndex: 1, count: 1, marker: false }],
+  });
+  if (!written.ok) throw written.error;
+  return Array.from(written.value);
+}
 
 async function writeBacking(page: Page, folder: string, bytes: readonly number[]): Promise<void> {
   await page.evaluate(async ({ folder, bytes }) => {
@@ -876,6 +891,208 @@ test("actual browser saves an image crop into new and existing tilesets without 
   await assertCleanSurface(page, errors, testInfo);
 });
 
+test("actual browser aligns an odd sheet, samples a source key, retains its draft on cancel, and runner renders saved output", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  const blue: Rgba = [24, 68, 112, 255];
+  const orange: Rgba = [184, 72, 16, 255];
+  const magenta: Rgba = [255, 0, 255, 255];
+  await page.addInitScript((bytes) => {
+    Object.defineProperty(window, "showOpenFilePicker", { configurable: true, value: async () => [{
+      name: "odd-sheet.png",
+      getFile: async () => new File([new Uint8Array(bytes)], "odd-sheet.png", { type: "image/png" }),
+    }] });
+  }, proofPng(70, 32, (x, y) => x >= 36 && x < 39 || x === 45 && y === 8 ? magenta : x < 36 ? blue : orange));
+
+  const folder = await setup(page);
+  const main = primary(page).getByRole("region", { name: "Tileset artwork", exact: true });
+  const openGrabber = main.getByRole("button", { name: "Open Tile Grabber", exact: true });
+  const open = async () => {
+    await openGrabber.click();
+    const panel = main.getByRole("region", { name: "Tile Grabber — 70 × 32" });
+    await expect(panel).toBeVisible();
+    return panel;
+  };
+  const align = async (panel: Locator) => {
+    await panel.getByRole("spinbutton", { name: "Origin X" }).fill("1");
+    await panel.getByRole("spinbutton", { name: "Left margin" }).fill("3");
+    await panel.getByRole("spinbutton", { name: "Horizontal gap" }).fill("3");
+  };
+
+  let panel = await open();
+  await align(panel);
+  await expectPixel(page, panel.getByRole("img", { name: /Extracted tile 1/ }), 0, 0, blue);
+  await page.screenshot({ path: testInfo.outputPath("tile-grabber-whole-sheet.png"), animations: "disabled" });
+  await panel.getByRole("button", { name: "Cancel extraction" }).click();
+  await expect(main.getByRole("region", { name: "Tile Grabber — 70 × 32" })).toHaveCount(0);
+  expect(await savedArtwork(page, folder)).toEqual(artBytes);
+
+  panel = await open();
+  await align(panel);
+  const source = panel.getByRole("grid", { name: /Source image extraction grid/ });
+  await source.scrollIntoViewIfNeeded();
+  const box = await source.boundingBox();
+  expect(box).not.toBeNull();
+
+  await panel.getByRole("checkbox", { name: "Use exact RGB transparency key" }).check();
+  await expect(panel.getByLabel("RGB key")).toBeVisible();
+  await panel.getByRole("button", { name: "Pick RGB key from image" }).click();
+  await source.click({ position: { x: 45.5 * box!.width / 70, y: 8.5 * box!.height / 32 } });
+  await expect(panel.getByLabel("RGB key")).toHaveValue("#ff00ff");
+  const selectionBox = await source.boundingBox();
+  expect(selectionBox).not.toBeNull();
+  const point = (x: number, y: number) => ({ x: selectionBox!.x + (x + 0.5) * selectionBox!.width / 70, y: selectionBox!.y + (y + 0.5) * selectionBox!.height / 32 });
+  const start = point(41, 12);
+  const end = point(55, 12);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y);
+  await page.mouse.up();
+  await expect(panel.getByRole("status").filter({ hasText: "1 tile(s)" })).toBeVisible();
+  await expectPixel(page, panel.getByRole("img", { name: /Extracted tile 1 from source cell 2, 1/ }), 0, 0, orange);
+
+  await panel.getByRole("button", { name: "Review extraction" }).click();
+  const destination = main.getByRole("region", { name: "Import tiles into another tileset" });
+  await destination.getByRole("textbox", { name: "Tileset filename" }).fill("grabbed.tst");
+  await destination.getByRole("spinbutton", { name: "Start slot" }).fill("1");
+  await destination.getByRole("button", { name: "Review destination" }).click();
+  await expect(destination.getByText(/Reviewed Tiles\/grabbed\.tst/)).toBeVisible();
+  await destination.getByRole("button", { name: "Back to extraction" }).click();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("spinbutton", { name: "Origin X" })).toHaveValue("1");
+  await expect(panel.getByRole("spinbutton", { name: "Left margin" })).toHaveValue("3");
+  await expect(panel.getByRole("spinbutton", { name: "Horizontal gap" })).toHaveValue("3");
+  await expect(panel.getByRole("status").filter({ hasText: "1 tile(s)" })).toBeVisible();
+  await expect(panel.getByLabel("RGB key")).toHaveValue("#ff00ff");
+  await expectPixel(page, panel.getByRole("img", { name: /Extracted tile 1 from source cell 2, 1/ }), 0, 0, orange);
+  await panel.getByRole("button", { name: "Review extraction" }).click();
+  await destination.getByRole("textbox", { name: "Tileset filename" }).fill("grabbed.tst");
+  await destination.getByRole("spinbutton", { name: "Start slot" }).fill("1");
+  await destination.getByRole("button", { name: "Review destination" }).click();
+  await expect(destination.getByText(/Reviewed Tiles\/grabbed\.tst/)).toBeVisible();
+  await destination.getByRole("button", { name: "Save Imported Tiles to Tileset" }).click();
+  await expect(main.getByRole("status").filter({ hasText: "Saved 1 tile" })).toBeVisible();
+
+  const tilePath = "Tiles/grabbed.tst";
+  const saved = await storedBytes(page, folder, tilePath);
+  const reopened = readTileset(new Uint8Array(saved), tilePath);
+  expect(reopened.ok).toBe(true);
+  if (reopened.ok) {
+    expect(reopened.value.tiles).toHaveLength(1);
+    expect(tilePixel(saved, 0, 0, 0)).toEqual(orange);
+    expect(tilePixel(saved, 0, 6, 8)).toEqual([0, 1, 2, 0]);
+  }
+  expect(await savedArtwork(page, folder)).toEqual(artBytes);
+
+  const boardPath = "Boards/tile-grabber-proof.brd";
+  const frame = runTracerScene({
+    schema: 1,
+    name: "Saved Tile Grabber output",
+    boardFiles: [boardPath, tilePath],
+    ambient: [0, 0, 0],
+    tick: 0,
+    view: { viewport: [64, 64], camera: [0, 0], include: { shading: false, images: false, sprites: false } },
+  }, new Map([[boardPath, new Uint8Array(sourceBoard("grabbed.tst1"))], [tilePath, new Uint8Array(saved)]]));
+  expect(frame.error).toBeNull();
+  const framePixel = (3 * 64 + 1) * 4;
+  expect(Array.from(frame.pixels.subarray(framePixel, framePixel + 4))).toEqual(orange);
+
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("actual browser saves ISO and legacy-16 tiles and runner renders their saved bytes", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  const isoColor: Rgba = [67, 131, 197, 255];
+  const legacyColor: Rgba = [73, 119, 151, 255];
+  const inputs = [
+    { name: "iso-sheet.png", bytes: proofPng(64, 32, () => isoColor) },
+    { name: "legacy16-sheet.png", bytes: proofPng(16, 16, (x, y) => x === 3 && y === 4 ? legacyColor : [0, 0, 0, 0]) },
+  ];
+  await page.addInitScript((files: readonly { readonly name: string; readonly bytes: readonly number[] }[]) => {
+    let index = 0;
+    Object.defineProperty(window, "showOpenFilePicker", {
+      configurable: true,
+      value: async () => {
+        const file = files[index++];
+        if (file === undefined) throw new Error("No Tile Grabber proof image remains.");
+        return [{
+          name: file.name,
+          getFile: async () => new File([new Uint8Array(file.bytes)], file.name, { type: "image/png" }),
+        }];
+      },
+    });
+  }, inputs);
+  const folder = await setup(page);
+  const main = primary(page).getByRole("region", { name: "Tileset artwork", exact: true });
+  const openGrabber = main.getByRole("button", { name: "Open Tile Grabber", exact: true });
+
+  await openGrabber.click();
+  const isoPanel = main.getByRole("region", { name: "Tile Grabber — 64 × 32" });
+  await expect(isoPanel).toBeVisible();
+  await isoPanel.getByRole("combobox", { name: "Mode", exact: true }).selectOption("isometric");
+  await isoPanel.getByRole("button", { name: "Review extraction" }).click();
+  const isoDestination = main.getByRole("region", { name: "Import tiles into another tileset" });
+  await isoDestination.getByRole("textbox", { name: "Tileset filename" }).fill("grabbed.iso");
+  await isoDestination.getByRole("spinbutton", { name: "Start slot" }).fill("1");
+  await isoDestination.getByRole("button", { name: "Review destination" }).click();
+  await expect(isoDestination.getByText(/Reviewed Tiles\/grabbed\.iso/)).toBeVisible();
+  await isoDestination.getByRole("button", { name: "Save Imported Tiles to Tileset" }).click();
+  await expect(main.getByRole("status").filter({ hasText: "Saved 1 tile" })).toBeVisible();
+
+  const isoPath = "Tiles/grabbed.iso";
+  const isoBytes = await storedBytes(page, folder, isoPath);
+  const iso = readTileset(new Uint8Array(isoBytes), isoPath);
+  if (!iso.ok) throw iso.error;
+  expect(iso.value.detail.code).toBe(150);
+  expect(iso.value.tiles).toHaveLength(1);
+  expect(tilePixel(isoBytes, 0, 0, 0)).toEqual([0, 0, 0, 0]);
+  expect(tilePixel(isoBytes, 0, 31, 15)).toEqual(isoColor);
+  const isoBoard = "Boards/grabbed-iso.brd";
+  const isoFrame = runTracerScene({
+    schema: 1,
+    name: "Saved ISO Tile Grabber output",
+    boardFiles: [isoBoard, isoPath],
+    ambient: [0, 0, 0],
+    tick: 0,
+    view: { viewport: [64, 32], camera: [0, 0], include: { shading: false, images: false, sprites: false } },
+  }, new Map([[isoBoard, new Uint8Array(singleTileBoard("grabbed.iso1", 1))], [isoPath, new Uint8Array(isoBytes)]]));
+  expect(isoFrame.error).toBeNull();
+  expect(Array.from(isoFrame.pixels.subarray((15 * 64 + 31) * 4, (15 * 64 + 31) * 4 + 4))).toEqual(isoColor);
+
+  await openGrabber.click();
+  const legacyPanel = main.getByRole("region", { name: "Tile Grabber — 16 × 16" });
+  await expect(legacyPanel).toBeVisible();
+  await legacyPanel.getByRole("combobox", { name: "Mode", exact: true }).selectOption("legacy16");
+  await legacyPanel.getByRole("button", { name: "Review extraction" }).click();
+  const legacyDestination = main.getByRole("region", { name: "Import tiles into another tileset" });
+  await legacyDestination.getByRole("textbox", { name: "Tileset filename" }).fill("grabbed16.tst");
+  await legacyDestination.getByRole("spinbutton", { name: "Start slot" }).fill("1");
+  await legacyDestination.getByRole("button", { name: "Review destination" }).click();
+  await expect(legacyDestination.getByText(/Reviewed Tiles\/grabbed16\.tst/)).toBeVisible();
+  await legacyDestination.getByRole("button", { name: "Save Imported Tiles to Tileset" }).click();
+  await expect(main.getByRole("status").filter({ hasText: "Saved 1 tile" })).toBeVisible();
+
+  const legacyPath = "Tiles/grabbed16.tst";
+  const legacyBytes = await storedBytes(page, folder, legacyPath);
+  const legacy = readTileset(new Uint8Array(legacyBytes), legacyPath);
+  if (!legacy.ok) throw legacy.error;
+  expect(legacy.value.detail.code).toBe(2);
+  expect(legacy.value.tiles).toHaveLength(1);
+  expect(tilePixel(legacyBytes, 0, 3, 4)).toEqual(legacyColor);
+  const legacyBoard = "Boards/grabbed16.brd";
+  const legacyFrame = runTracerScene({
+    schema: 1,
+    name: "Saved legacy-16 Tile Grabber output",
+    boardFiles: [legacyBoard, legacyPath],
+    ambient: [0, 0, 0],
+    tick: 0,
+    view: { viewport: [64, 32], camera: [0, 0], include: { shading: false, images: false, sprites: false } },
+  }, new Map([[legacyBoard, new Uint8Array(singleTileBoard("grabbed16.tst1"))], [legacyPath, new Uint8Array(legacyBytes)]]));
+  expect(legacyFrame.error).toBeNull();
+  const legacyPixel = (x: number, y: number): number[] => Array.from(legacyFrame.pixels.subarray((y * 64 + x) * 4, (y * 64 + x) * 4 + 4));
+  for (const [x, y] of [[22, 8], [23, 8], [22, 9], [23, 9]] as const) expect(legacyPixel(x, y)).toEqual(legacyColor);
+
+  await assertCleanSurface(page, errors, testInfo);
+});
 test("actual browser queues distinct transforms activated during a pending edit", async ({ page }, testInfo) => {
   const errors = observeErrors(page);
   await setup(page);

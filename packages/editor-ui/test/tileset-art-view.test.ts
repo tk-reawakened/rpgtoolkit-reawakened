@@ -1,12 +1,13 @@
+import { createHash } from "node:crypto";
 import { connectEditorCommands } from "../dist/editor-commands.js";
 import { createCommandRegistry } from "@tk-reawakened/editor-model";
-import { tilesetDetail, writeTileset } from "@tk-reawakened/core";
+import { readTileset, tilesetDetail, writeTileset } from "@tk-reawakened/core";
 // Component fault-injection regression for #2578, not actual-host admission evidence. The real shared model and TST codec
 // own edits and conflict resolution; only the view's save I/O port is decorated to reject.
 import { after, before, test } from "node:test";
 import { deepEqual, equal, notDeepEqual, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { convertTilesetArtToIso, createDocumentIdentity, createPendingEdits, createTilesetArtDocument, encodeScenePng, type TileDestinationRequest, type TileDestinationService, type TilesetArtCommand, type TilesetArtDocument } from "@tk-reawakened/editor-model";
+import { convertTilesetArtToIso, createDocumentIdentity, createPendingEdits, createTileDestinationService, createTilesetArtDocument, encodeScenePng, type TileDestinationRequest, type TileDestinationService, type TilesetArtCommand, type TilesetArtDocument } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { mount as mountEditor, TilesetArtViewDocument, ViewHandle } from "../src/mount.ts";
 import { exampleTileset } from "./fixtures.ts";
@@ -56,6 +57,7 @@ function installTestCanvas(): () => void {
     clearRect: () => undefined,
     drawImage: () => undefined,
     putImageData: () => undefined,
+    fillRect: () => undefined,
     createImageData: (width: number, height: number) => new ImageData(width, height),
     strokeRect: () => undefined,
     beginPath: () => undefined,
@@ -494,6 +496,7 @@ test("another-tileset image crops require explicit destination review before sav
   const tileDestination: TileDestinationService = async (request) => {
     requests.push(request);
     if (request.action === "review") return { ok: true, value: { path: "Tiles/other.tst", revision: "a".repeat(64), tileCount: 32767, reviewId: "review-1" } };
+    if (request.action !== "save") throw new Error("Unexpected batch destination request in single-tile test.");
     return new Promise((resolve) => { acceptSave = () => resolve({ ok: true, value: request.review }); });
   };
   const rgba = new Uint8Array(32 * 32 * 4);
@@ -944,5 +947,147 @@ test("wrap-scroll amount clamps to the reloaded tile dimensions", async () => {
   } finally {
     await act(() => handle?.dispose());
     el.remove();
+  }
+});
+
+test("Tile Grabber selects cells in the real view and saves a reopened TST batch", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({
+    project: { id: identity.projectId, name: "Tile Grabber UI test" },
+    files: { [PATH]: initial },
+  });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const doc = opened.document;
+  const rgba = new Uint8Array(64 * 32 * 4);
+  for (let y = 0; y < 32; y += 1) {
+    for (let x = 0; x < 64; x += 1) {
+      rgba.set(x < 32 ? [24, 68, 112, 255] : [184, 72, 16, 255], (y * 64 + x) * 4);
+    }
+  }
+  const png = encodeScenePng({ w: 64, h: 32, rgba });
+  let nextId = 0;
+  const destination = createTileDestinationService({
+    checkpoint: {
+      fs: host.fs,
+      projectId: identity.projectId,
+      hash: async (bytes) => createHash("sha256").update(bytes).digest("hex"),
+      newId: () => `grabber-${++nextId}`,
+      time: () => "2026-12-01T00:00:00.000Z",
+      guard: async () => null,
+      consent: async () => true,
+    },
+    layout: { projectFolder: "" },
+    source: doc,
+  });
+  const operations: Promise<unknown>[] = [];
+  const requests: TileDestinationRequest[] = [];
+  const tileDestination: TileDestinationService = (request) => {
+    requests.push(request);
+    const operation = destination(request);
+    operations.push(operation);
+    return operation;
+  };
+  const el = document.createElement("div");
+  document.body.append(el);
+  const restoreCanvas = installTestCanvas();
+  let handle: ViewHandle | undefined;
+  try {
+    await act(() => {
+      handle = mount(el, {
+        document: realViewDocument(doc, () => doc.save()),
+        services: host,
+        pickTileImage: async () => ({ ok: true, value: { name: "odd-sheet.png", bytes: png } }),
+        tileDestination,
+      });
+    });
+    const launch = el.querySelector<HTMLButtonElement>('[data-command="tilesetGrabber.open"]');
+    ok(launch && !launch.disabled);
+    await act(async () => { launch.click(); await Promise.resolve(); await Promise.resolve(); });
+    ok(el.querySelector('canvas[role="grid"][aria-label^="Source image extraction grid;"]'));
+    const tilePicker = el.querySelector<HTMLSelectElement>('select[aria-label="Tile"]');
+    ok(tilePicker && tilePicker.options.length > 1);
+    await act(() => {
+      tilePicker.value = "1";
+      tilePicker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const initialExtract = [...el.querySelectorAll("button")].find((button) => button.textContent === "Review extraction");
+    ok(initialExtract && !initialExtract.disabled, "changing the selected editor tile does not stale an independent grabber draft");
+    await act(async () => {
+      const edited = await doc.apply({ type: "paint-tileset-pixels", tile: 0, changes: [{ x: 0, y: 0, rgba: [92, 101, 110, 255] }] });
+      ok(edited.ok);
+    });
+    const reviewedRevision = doc.getSnapshot().revision;
+    ok(reviewedRevision > 0, "the source edit advances the revision while the grabber draft stays open");
+    const extract = [...el.querySelectorAll("button")].find((button) => button.textContent === "Review extraction");
+    ok(extract);
+    await act(() => extract.click());
+    const filename = el.querySelector<HTMLInputElement>('input[name="tilesetFilename"]');
+    ok(filename);
+    await act(() => {
+      filename.value = "grabbed.tst";
+      filename.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const startSlot = el.querySelector<HTMLInputElement>('input[name="startSlot"]');
+    ok(startSlot);
+    await act(() => {
+      startSlot.value = "1";
+      startSlot.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const review = el.querySelector<HTMLButtonElement>('[data-command="tilesetBatchDestination.review"]');
+    ok(review && !review.disabled);
+    await act(async () => { review.click(); await Promise.resolve(); await operations.at(-1); await new Promise<void>((resolve) => setImmediate(resolve)); });
+    equal(requests[0]?.action, "review-batch");
+    ok(requests[0]?.action === "review-batch" && requests[0].items.length === 2);
+    equal(requests[0]?.sourceRevision, reviewedRevision);
+    await act(async () => {
+      const edited = await doc.apply({ type: "paint-tileset-pixels", tile: 0, changes: [{ x: 1, y: 0, rgba: [92, 101, 110, 255] }] });
+      ok(edited.ok);
+    });
+    const currentRevision = doc.getSnapshot().revision;
+    const staleReview = el.querySelector<HTMLButtonElement>('[data-command="tilesetBatchDestination.review"]');
+    ok(staleReview?.disabled, "a revision change disables the stale destination review");
+    const back = el.querySelector<HTMLButtonElement>('[data-command="tilesetBatchDestination.back"]');
+    ok(back);
+    await act(() => back.click());
+    const retainedGrid = el.querySelector('canvas[role="grid"][aria-label^="Source image extraction grid;"]');
+    ok(retainedGrid, "Back retains the extraction draft");
+    const reviewAgain = [...el.querySelectorAll("button")].find((button) => button.textContent === "Review extraction");
+    ok(reviewAgain);
+    await act(() => reviewAgain.click());
+    const filenameAgain = el.querySelector<HTMLInputElement>('input[name="tilesetFilename"]');
+    const startSlotAgain = el.querySelector<HTMLInputElement>('input[name="startSlot"]');
+    ok(filenameAgain && startSlotAgain);
+    await act(() => {
+      filenameAgain.value = "grabbed.tst";
+      filenameAgain.dispatchEvent(new Event("input", { bubbles: true }));
+      startSlotAgain.value = "1";
+      startSlotAgain.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const reviewCurrent = el.querySelector<HTMLButtonElement>('[data-command="tilesetBatchDestination.review"]');
+    ok(reviewCurrent && !reviewCurrent.disabled);
+    await act(async () => { reviewCurrent.click(); await Promise.resolve(); await operations.at(-1); await new Promise<void>((resolve) => setImmediate(resolve)); });
+    equal(requests.length, 2);
+    equal(requests[1]?.action, "review-batch");
+    equal(requests[1]?.sourceRevision, currentRevision);
+    const save = el.querySelector<HTMLButtonElement>('[data-command="tilesetBatchDestination.save"]');
+    ok(save && !save.disabled);
+    await act(async () => { save.click(); await Promise.resolve(); await operations.at(-1); });
+    equal(operations.length, 3);
+    equal(requests.length, 3);
+    equal(requests[2]?.action, "save-batch");
+    const stored = await host.fs.read("Tiles/grabbed.tst");
+    ok(stored.ok);
+    const reopened = readTileset(stored.value);
+    ok(reopened.ok);
+    equal(reopened.value.tiles.length, 2);
+    deepEqual(reopened.value.tiles[0]!.pixels.slice(0, 3), new Uint8Array([24, 68, 112]));
+    deepEqual(reopened.value.tiles[1]!.pixels.slice(0, 3), new Uint8Array([184, 72, 16]));
+    equal(el.querySelector('canvas[role="grid"]'), null);
+    ok(el.textContent?.includes("Saved 2 tiles"));
+  } finally {
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
   }
 });

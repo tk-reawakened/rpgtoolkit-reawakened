@@ -41,7 +41,8 @@ export {
 } from "./tileset-art-document.ts";
 export { convertTilesetArtToIso } from "./tileset-art-iso-conversion.ts";
 export { cropTilesetImport, decodeTilesetImport } from "./tileset-art-import.ts";
-export { createTileDestinationService, isTileDestinationRequest, type TileDestinationRequest, type TileDestinationReview, type TileDestinationService } from "./tileset-art-destination.ts";
+export { extractTileGrab, type TileGrabCell, type TileGrabGrid, type TileGrabOptions, type TileGrabResult } from "./tile-grabber.ts";
+export { createTileDestinationService, isTileDestinationRequest, type TileDestinationBatchItem, type TileDestinationRequest, type TileDestinationReview, type TileDestinationService } from "./tileset-art-destination.ts";
 export { withTilesetProjectWriteLock } from "./project-path-write-lock.ts";
 export { TILESET_ART_COMMANDS, type TilesetArtCommandContext } from "./tileset-art-commands.ts";
 export {
