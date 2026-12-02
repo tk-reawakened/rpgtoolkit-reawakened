@@ -841,26 +841,26 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     void (async () => {
       try {
         const settled = await pendingEdits.settle("explicit");
+        if (!mountedRef.current || currentDocumentRef.current !== doc) return;
         if (!settled.ok) {
           setIsoExportError(settled.message);
-          return;
-        }
-        if (currentDocumentRef.current !== doc) {
-          setIsoExportError("The active tileset changed before the .iso export could start.");
           return;
         }
         const bytes = convertTilesetArtToIso(doc.getSnapshot());
         const sourceName = doc.identity.path.slice(doc.identity.path.lastIndexOf("/") + 1);
         const fileName = /\.tst$/i.test(sourceName) ? sourceName.replace(/\.tst$/i, ".iso") : `${sourceName}.iso`;
         const result = await exportService.saveFile(fileName, bytes);
+        if (!mountedRef.current || currentDocumentRef.current !== doc) return;
         if (!result.ok) setIsoExportError(result.error.message);
         else if (result.value) {
           setIsoExportNotice(exportService.completion === "saved" ? "Saved ISO export." : "ISO download started.");
         }
       } catch (error) {
-        setIsoExportError(error instanceof Error ? error.message : "Could not convert the tileset to .iso.");
+        if (mountedRef.current && currentDocumentRef.current === doc) {
+          setIsoExportError(error instanceof Error ? error.message : "Could not convert the tileset to .iso.");
+        }
       } finally {
-        setIsoExportPending(false);
+        if (mountedRef.current && currentDocumentRef.current === doc) setIsoExportPending(false);
       }
     })();
   };

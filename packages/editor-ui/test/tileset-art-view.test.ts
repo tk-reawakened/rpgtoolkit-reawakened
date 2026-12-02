@@ -233,6 +233,57 @@ test("ISO export waits for submitted edits and uses the acknowledged document sn
     el.remove();
   }
 });
+test("a pending ISO export stops if its tileset view unmounts before settlement", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const pendingEdits = createPendingEdits();
+  let busy = true;
+  let releaseIdle!: () => void;
+  let signalIdle!: () => void;
+  const idleStarted = new Promise<void>((resolve) => { signalIdle = resolve; });
+  const idleGate = new Promise<void>((resolve) => { releaseIdle = resolve; });
+  const unregisterPending = pendingEdits.register({
+    busy: () => busy,
+    idle: () => { signalIdle(); return idleGate; },
+  });
+  let saveCalls = 0;
+  const services = {
+    ...host,
+    imageExport: {
+      actionLabel: "Save ISO",
+      completion: "saved" as const,
+      async saveFile() {
+        saveCalls += 1;
+        return { ok: true as const, value: true };
+      },
+    },
+  };
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  try {
+    await act(() => { handle = mount(el, { document: opened.document, services, pendingEdits }); });
+    const exportButton = [...el.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Convert Tileset to .iso");
+    ok(exportButton);
+    await act(async () => {
+      exportButton.click();
+      await idleStarted;
+    });
+    await act(() => handle?.dispose());
+    busy = false;
+    releaseIdle();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    equal(saveCalls, 0, "an unmounted view does not initiate a stale ISO export");
+  } finally {
+    busy = false;
+    releaseIdle();
+    unregisterPending();
+    await act(() => handle?.dispose());
+    el.remove();
+  }
+});
 
 test("a source visit selects its one-based tile in the view only, leaving pixels, drafts and history alone", async () => {
   const initial = exampleTileset();
