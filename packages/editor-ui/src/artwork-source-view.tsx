@@ -66,6 +66,46 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   const disabled = snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving;
   const artwork = snapshot.artwork;
   const value = (recordId: string, property: string, actual: string | number): string => drafts[draftKey(recordId, property)] ?? String(actual);
+  const regionRect = (frameId: string, regionId: string, rect: readonly number[]) => <fieldset key={`${frameId}:${regionId}`}>
+    <legend>{regionId} crop</legend>
+    {(["X", "Y", "Width", "Height"] as const).map((label, index) => {
+      const key = draftKey(`${frameId}:${regionId}`, label);
+      return <label key={label}>
+        {label}{" "}<input type="number" name={label.toLowerCase()} min={label === "Width" || label === "Height" ? 1 : 0}
+          max={artwork.canvas[label === "X" || label === "Width" ? 0 : 1]}
+          value={value(`${frameId}:${regionId}`, label, rect[index]!)} disabled={disabled}
+          onInput={(event) => {
+            revisions.current[key] = (revisions.current[key] ?? 0) + 1;
+            setDrafts((previous) => ({ ...previous, [key]: event.currentTarget.value }));
+          }} />
+      </label>;
+    })}
+    <button type="button" disabled={disabled} onClick={() => {
+      const next = (["X", "Y", "Width", "Height"] as const).map((axis, index) => {
+        const raw = value(`${frameId}:${regionId}`, axis, rect[index]!);
+        return raw.trim() === "" || !Number.isInteger(Number(raw)) ? null : Number(raw);
+      });
+      if (next.some((coordinate) => coordinate === null) || next[2]! < 1 || next[3]! < 1
+        || next[0]! + next[2]! > artwork.canvas[0] || next[1]! + next[3]! > artwork.canvas[1]) {
+        setMessage(`The ${regionId} crop must have a positive size wholly within the canvas.`);
+        return;
+      }
+      const key = draftKey(`${frameId}:${regionId}`, "Width");
+      const revision = revisions.current[key] ?? 0;
+      const command: ArtworkSourceCommand = {
+        type: "set-artwork-source-region-rect", frameId, regionId,
+        previousRect: rect as unknown as readonly [number, number, number, number],
+        rect: next as unknown as readonly [number, number, number, number],
+      };
+      void run(command).then((accepted) => {
+        if (accepted && (revisions.current[key] ?? 0) === revision) setDrafts((previous) => {
+          const updated = { ...previous };
+          for (const axis of ["X", "Y", "Width", "Height"]) delete updated[draftKey(`${frameId}:${regionId}`, axis)];
+          return updated;
+        });
+      });
+    }}>Apply crop</button>
+  </fieldset>;
   const field = (collection: "layers" | "regions" | "frames", recordId: string, property: string, label: string, actual: string | number) => <label>
     {label}{" "}<input type="text" value={value(recordId, property, actual)} disabled={disabled} onInput={(event) => {
       const key = draftKey(recordId, property);
@@ -116,6 +156,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
       <fieldset><legend>{frame.name} ({frame.id})</legend>
         {field("frames", frame.id, "name", "Name", frame.name)}
         {field("frames", frame.id, "durationMs", "Duration (ms)", frame.durationMs)}
+        {frame.regions.map(({ region, rect }) => regionRect(frame.id, region, rect))}
         <p>{frame.cels.length} cel(s), {frame.regions.length} region rectangle(s), {frame.recipe?.inputs.length ?? 0} recipe input(s), {frame.overrides.length} patch(es). IDs, order, recipe inputs and payload references remain authored and unchanged.</p>
       </fieldset>
     </li>)}</ol></section>

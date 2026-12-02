@@ -310,6 +310,32 @@ export function setArtworkSourceProperty(source: string, path: ArtworkPath, valu
   return checked.ok ? {ok:true,text:textResult} : {ok:false,problems:checked.problems};
 }
 
+/** Move or resize one existing frame/region crop without replacing its YAML sequence or its IDs. */
+export function setArtworkSourceRegionRect(source: string, frameId: string, regionId: string, rect: ArtworkRegionRect["rect"]): ArtworkSourceEditResult {
+  const parsed = parseSource(source);
+  if (parsed.problems.length > 0) return { ok: false, problems: parsed.problems };
+  const artwork = parsed.value as ArtworkSource;
+  const frame = artwork.frames.findIndex((candidate) => candidate.id === frameId);
+  const region = artwork.frames[frame]?.regions.findIndex((candidate) => candidate.region === regionId) ?? -1;
+  const path = ["frames", frame, "regions", region, "rect"] as const;
+  const problem = (message: string): ArtworkSourceEditResult => ({
+    ok: false, problems: [{ kind: "edit", path: pathText(path), message, line: null }],
+  });
+  if (region < 0) return problem("That region has no rectangle in the selected frame.");
+  const node = parsed.document.getIn(path, true);
+  if (!isSeq(node)) return problem("The existing rectangle is not editable.");
+  const splices: Splice[] = [];
+  for (const index of [0, 1, 2, 3] as const) {
+    const coordinate = node.items[index];
+    if (!isScalar(coordinate) || coordinate.range == null) return problem("The existing rectangle is not editable.");
+    if (coordinate.value !== rect[index]) splices.push({ start: coordinate.range[0], end: coordinate.range[1], text: String(rect[index]) });
+  }
+  if (splices.length === 0) return { ok: true, text: source };
+  const text = applySplices(source, splices);
+  const checked = readArtworkSource(text);
+  return checked.ok ? { ok: true, text } : checked;
+}
+
 /** Project-relative references in a valid manifest; missing targets are not rewritten or guessed. */
 export type ArtworkSourceReference = {
   readonly path: string;

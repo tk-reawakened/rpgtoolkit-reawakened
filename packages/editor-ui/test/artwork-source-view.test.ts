@@ -137,3 +137,30 @@ test("an equal-text artwork draft keeps its unapplied state after an earlier ack
     s.root.remove();
   }
 });
+
+test("native frame region crops are edited as validated geometry without implying a pixel edit", async () => {
+  const s = await setup();
+  try {
+    const regions = s.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"]');
+    ok(regions !== null);
+    const crop = [...regions.querySelectorAll("fieldset")].find((field) => field.textContent?.includes("bank crop"));
+    ok(crop !== undefined);
+    const x = crop.querySelector<HTMLInputElement>('input[name="x"]');
+    const width = crop.querySelector<HTMLInputElement>('input[name="width"]');
+    const apply = [...crop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply crop");
+    ok(x !== null);
+    ok(width !== null);
+    ok(apply !== undefined);
+    await type(x, "1");
+    await type(width, "3");
+    await act(() => apply.click());
+    await settleUntil(() => s.gate.release !== undefined);
+    await act(() => s.gate.release!());
+    await settleUntil(() => s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect[0] === 1);
+    equal(s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString(), "1,0,3,4");
+    ok(s.root.textContent?.includes("Pixel drawing, recipes and generated outputs are not authored by this view."));
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});

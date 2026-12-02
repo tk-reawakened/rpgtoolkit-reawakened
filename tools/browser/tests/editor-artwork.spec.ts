@@ -1674,6 +1674,36 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   await assertCleanSurface(page, errors, testInfo);
 });
 
+test("browser native artwork edits and reopens per-frame crop geometry without writing pixels", async ({ page }) => {
+  page.setDefaultTimeout(10_000);
+  const fixture = artworkCheckpointFixture();
+  const folder = await installProject(page, fixture.files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, fixture.path);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  const crop = editor.getByRole("group", { name: "whole crop" }).first();
+  await crop.getByLabel("X").fill("1");
+  await crop.getByLabel("Width").fill("1");
+  await crop.getByRole("button", { name: "Apply crop" }).click();
+  const after = fixture.source.replace("rect: [0, 0, 2, 2]", "rect: [1, 0, 1, 2]");
+  await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes`, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save active editor" }).click();
+  await expect(editor.getByRole("status")).toHaveText("Artwork source saved.");
+  await expect.poll(() => storedBytes(page, folder, fixture.path))
+    .toEqual(Array.from(new TextEncoder().encode(after)));
+  await expect(editor.getByText("Source records are editable here. Pixel drawing, recipes and generated outputs are not authored by this view.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
+  await openFile(page, fixture.path);
+  const reopened = page.getByRole("main", { name: "Native artwork source" });
+  const reopenedCrop = reopened.getByRole("group", { name: "whole crop" }).first();
+  await expect(reopenedCrop.getByLabel("X")).toHaveValue("1");
+  await expect(reopenedCrop.getByLabel("Width")).toHaveValue("1");
+  await expect.poll(() => storedBytes(page, folder, fixture.path))
+    .toEqual(Array.from(new TextEncoder().encode(after)));
+});
+
 test("browser artwork save refuses visibly when the saved-revision checkpoint cannot be written", async ({ page }) => {
   const fixture = artworkCheckpointFixture();
   const folder = await installProject(page, [

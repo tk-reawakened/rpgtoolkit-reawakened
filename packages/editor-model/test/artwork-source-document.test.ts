@@ -58,6 +58,46 @@ test("artwork source preserves records through edit, undo, redo, save and reopen
   equal(reopened.document.getSnapshot().artwork.frames[0]?.id, "rest");
   equal(reopened.document.getSnapshot().artwork.frames[0]?.cels[0]?.png, ".tkr-artwork-pixels/1111111111111111111111111111111111111111111111111111111111111111.png");
 });
+
+test("native frame region geometry edits undo, redo, save and reopen without changing its identity or pixel references", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  const applied = document.apply({
+    type: "set-artwork-source-region-rect", frameId: "rest", regionId: "roof-west",
+    previousRect: [0, 0, 32, 32], rect: [16, 0, 48, 32],
+  });
+  ok(applied.ok);
+  const moved = SOURCE.replace("rect: [0, 0, 32, 32]", "rect: [16, 0, 48, 32]");
+  deepEqual(document.serialize(), utf8Encode(moved));
+  equal(document.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString(), "16,0,48,32");
+  equal(document.undo(applied.editId).ok, true);
+  deepEqual(document.serialize(), utf8Encode(SOURCE));
+  equal(document.redo(applied.editId).ok, true);
+  ok((await document.save()).ok);
+  deepEqual(host.bytesOf(PATH), utf8Encode(moved));
+  const reopened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(reopened.ok);
+  equal(reopened.document.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString(), "16,0,48,32");
+  equal(reopened.document.getSnapshot().artwork.frames[0]?.cels[0]?.png, ".tkr-artwork-pixels/1111111111111111111111111111111111111111111111111111111111111111.png");
+});
+
+test("native frame region geometry refuses stale drafts and crops outside the canvas", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  equal(document.apply({
+    type: "set-artwork-source-region-rect", frameId: "rest", regionId: "roof-west",
+    previousRect: [32, 0, 32, 32], rect: [0, 0, 32, 32],
+  }).ok, false);
+  equal(document.apply({
+    type: "set-artwork-source-region-rect", frameId: "rest", regionId: "roof-west",
+    previousRect: [0, 0, 32, 32], rect: [33, 0, 32, 32],
+  }).ok, false);
+  deepEqual(document.serialize(), utf8Encode(SOURCE));
+});
 test("artwork source commands resolve stable record IDs rather than array positions", async () => {
   const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(TWO_FRAME_SOURCE) } });
   const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
