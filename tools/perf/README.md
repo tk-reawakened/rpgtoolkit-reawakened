@@ -208,3 +208,24 @@ re-encoding, and the hash covers a draw list rather than encoded bytes.
 
 Reproduce with `pnpm build && pnpm browser:build && pnpm perf:player --headed`. The numbers are advisory and never
 gate CI; the gating checks remain the deterministic work-count budgets in `packages/*/test/perf-budget-*.test.ts`.
+
+## Walking animation continuity (#3914)
+
+Apple M1 Pro, 16 GiB, Darwin 27.2.0 arm64, Node 26.13.1, headless Chromium with default GPU.
+Reduced `perf:player` samples used `node tools/perf/profile-player.mjs --package demo --seconds 0.5`;
+the tool completes its held-key interval, so the measured windows were about one second.
+Both reached `boards/start.brd` in demo package SHA-256
+`fd806539d1c3ed65adb53b1019f95c404e207aed2e9bbb7867c25adec636838b`.
+The baseline uses `animation.ts` from `5cd9756c83fbb1fa0e131f769650c034b858fdbb`; other player sources are identical.
+
+| Measurement | Baseline | Walking fix |
+|---|---:|---:|
+| Frame rate | 48.0 fps | 45.3 fps |
+| Frame p50 / p99 | 16.7 / 150.1 ms | 16.7 / 166.6 ms |
+| Long tasks | 0 | 1 (53 ms) |
+| Measured duration | 1.020 s | 1.081 s |
+
+These short, single-run observations do not establish a speedup or a regression.
+The animation change does constant scalar work per visible actor: it checks whether a completed step
+actually displaced the actor this tick and resets the clock on the first stationary tick.
+It adds no allocations, state fields, pixel scans, hashing or serialization.
