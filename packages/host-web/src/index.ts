@@ -1,7 +1,7 @@
 import { checkpointArtworkSourceRevision } from "./artwork-source-checkpoint.ts";
 import { webCheckpointEnvironment } from "./checkpoints.ts";
 import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileBitmap, resolveDocumentPath, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
-import { createTileDestinationService, type TileDestinationService, type TilesetArtDocument } from "@tk-reawakened/editor-model";
+import { createTileDestinationService, growTilesetSheet, saveTilesetSheetBrush, type TileDestinationService, type TilesetArtDocument, type TilesetSheetBrushAction, type TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
 import type { AudioOutputApi, Capability, ClipboardService, DialogService, ImageExportService, LanguageService, OutsideFile, PackageExportService, PlatformResult, PlatformServices, ProjectHandle } from "@tk-reawakened/platform-services";
 import { audioOutputFromApi, bindProjectFileSystem, clipboardFromApi, platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createBrowserSession, mount, type AnimationViewDocument, type ArtworkSourceViewDocument, type AuditionPanel, type BattleBackgroundViewDocument, type BoardPreferencesSource, type BoardViewDocument, type BrowserSession, type NativeClipViewDocument, type NativeGeometryViewDocument, type NativeSkinViewDocument, type ProgramPreferencesSource, type ProgramViewDocument, type SourceVisit, type SpecialMoveViewDocument, type SpriteViewDocument, type StatusEffectViewDocument, type TextSurfaceFactory, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "@tk-reawakened/editor-ui";
@@ -619,6 +619,22 @@ export function mountDocumentView(
       return destinationAuthority.service(request);
     }
     : undefined;
+  const growSheet: TilesetSheetGrowthAction | undefined = tileDestination === undefined ? undefined : async (bitmapPath, width, height) => {
+    const layout = resolveLayout === undefined ? browserLayout : await resolveLayout();
+    if (disposed || !project.workspace.documents().includes(document)) return platformError("unavailable", "This tileset is no longer open.");
+    return growTilesetSheet({
+      fs: project.services.fs, projectId: project.project.id, layout, checkpoints: project.workspace.checkpoints,
+      request: { tilesetPath: document.identity.path, bitmapPath, width, height },
+    });
+  };
+  const saveSheetBrush: TilesetSheetBrushAction | undefined = tileDestination === undefined ? undefined : async (bitmapPath, fileName, selection, references) => {
+    const layout = resolveLayout === undefined ? browserLayout : await resolveLayout();
+    if (disposed || !project.workspace.documents().includes(document)) return platformError("unavailable", "This tileset is no longer open.");
+    return saveTilesetSheetBrush({
+      fs: project.services.fs, projectId: project.project.id, layout, checkpoints: project.workspace.checkpoints,
+      tilesetPath: document.identity.path, bitmapPath, fileName, selection, references,
+    });
+  };
   let sourceRequest: { readonly line: number; readonly column: number } | null = null;
   const revealSource = (line: number, column: number): void => {
     if (disposed) return;
@@ -638,7 +654,12 @@ export function mountDocumentView(
       : mount(container, {
       document: viewDocumentFor(project, document, browserLayout, importBoard, runUpgradeCommand),
       services: project.services,
-      browser: { session: project.browserSessionForGame(main), fs: project.services.fs, layout: browserLayout, ...(openSource === undefined ? {} : { openSource }) },
+      browser: {
+        session: project.browserSessionForGame(main), fs: project.services.fs, layout: browserLayout,
+        ...(openSource === undefined ? {} : { openSource }),
+        ...(growSheet === undefined ? {} : { growSheet }),
+        ...(saveSheetBrush === undefined ? {} : { saveSheetBrush }),
+      },
       boardPreferences: boardPreferencesFor(project),
       ...(resolveLayout === undefined ? {} : { resolveLayout }),
       ...(document.kind !== "animation" ? {} : { animationAuthoring: createAnimationAuthoring(webCheckpointEnvironment(project, document.identity.key), asAnimationDocument(document), async () => {

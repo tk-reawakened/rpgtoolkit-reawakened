@@ -1,28 +1,64 @@
 ---
+title: 'Sheet-first drawing and reusable region brushes'
 type: feature
-title: "Sheet-first drawing and reusable region brushes"
 ticket: 23
-status: draft
+status: in-progress
+baseline_revision: 28db4d0478de1ae6586811ef1cf30d9163f8b768
+route: full
+route_source: auto
 risk: high
 ---
 
+<frozen-after-approval reason="human-owned intent">
+
 ## Intent
 
-Add a shared sheet canvas with continuous cross-cell strokes, growing workspace, multi-cell selection and reusable region brushes without changing stable tile identities or copying artwork into each board placement.
+**Problem:** Artists edit one tile at a time, so drawing a roof across tile edges and using it in several boards breaks up the work.
 
-## Scope and acceptance
+**Approach:** Give artists a sheet they can open independently of a board. Keep the canvas central, a compact overview alongside it, and a contextual inspector. Make **Use as brush** distinct from opening or editing artwork, following the [Connected Editor mock](../../../docs/design/connected-editor/README.md#boards-and-artwork).
 
-1. Open/create a reusable kit independently of a board and draw on a shared sheet with visible cell boundaries. Pencil strokes remain continuous across cells and form one undo command; keyboard/numeric routes cover selection and operations.
-2. Grow the workspace without renumbering existing tile identities. Moving or remapping artwork must not silently reinterpret an existing named region.
-3. Select, move, copy and transform rectangular or explicit multi-cell selections with a clear scope. Retain the full operation service from 3, not a reduced pencil-only replacement.
-4. Make a reusable region brush from selected artwork and paint it through the existing board palette/commands, consuming the tile-bitmap/stamp composition provider from 12.8. Separate source references from placements; changing palette order cannot duplicate or replace every placement's pixels.
-5. Show hard-edged zoom, grid, palette and board-scale/neighbour previews without dirtying source when only the view changes. Use browser capabilities under ADR 0031 rather than forcing a universal custom input stack.
-6. Verify a cross-cell roof and brush on two boards, source save/reopen, one-stroke undo, growth and stable references. Entry 24 adds the contextual shared-versus-local decision; this story owns the reusable sheet canvas, not scene relinking.
+## Boundaries & Constraints
+
+**Always:** One accepted cross-cell stroke is one Undo. Keep numeric/keyboard routes for selection and edits; zoom, grid and neighbour preview never dirty the source. Reuse 13.3 drawing, transforms and effects, and 12.8 stamp composition. Board placements reference tile identities, not copies of pixels. Growth does not renumber slots or recycle region IDs. Moving a selection and moving a named region are distinct explicit operations.
+
+**Never:** No new file format, local-variant relinking (13.24), or full 30.3 navigation. Never overwrite or misreport a new managed PNG save. Native editing remains in scope; only its new-payload publication and corresponding durable reopen proof follow [Epic 15 / #3858](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3858). Keep supported save/reopen evidence; a native preview is not a saved result.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|---|---|---|---|
+| Cross-cell stroke | Pointer crosses a grid seam | Exact continuous pixels, one Undo restores both cells | Escape before acceptance writes nothing |
+| Region edits | Select a rectangle or explicit multi-cell selection | Move, copy and transform only the stated scope; stable IDs remain intact | Refuse unrepresentable results without changing accepted pixels |
+| Growth | Existing named region and tile references | Added space without renumbering or silently changing the named crop | Refuse unsupported bounds without partial edit |
+| Native save refusal | New payload needed on unsupported host | Dirty artwork retained, old manifest unchanged, no success receipt | Report the unsupported publication path |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `packages/editor-model/src/tileset-art-tools.ts` and `tileset-art-document.ts`: reuse pixel operations and revision checks; add an atomic sheet edit before splitting accepted pixels back to stable slots. `artwork-source-document.ts` currently applies record properties; use the existing [native source](../../../docs/spec/formats/native-artwork-source.md#stamp-path-identity-and-records) identity and composition contract for native edits.
+- `packages/editor-model/src/tile-bitmap-document.ts` and `board-tools.ts`: existing `.tbm` layout, `stampFromBitmap`, `stampCells`; use references rather than introducing a new board brush encoder.
+- `packages/editor-ui/src/tileset-art-view.tsx` and `tileset-browser.tsx`: shared command registration and artwork/browser surfaces; keep Save, focus and host I/O on existing seams.
+
+## Tasks & Acceptance
+
+- [ ] Model selection and pixel operations, growth, gesture history and named-region anchoring; test independent pixels, stable IDs, bounds, refusal and undo.
+- [ ] Mount the sheet within shared editor UI. Wire registered actions for selection, editing, zoom, grid, preview and brush creation. Preserve Tile focus and tab lifecycle.
+- [ ] Persist a supported legacy sheet using `.tbm` for layout/reference identity and `.tst` for pixel slots; reuse existing destination safeguards and preserve source references. Exercise supported native geometry/record save and reopen without pretending edited new payloads persisted.
+- [ ] Given a new roof spanning cells, save/reopen the supported sheet, grow it, and apply its brush on two boards. Prove exact saved bytes and runner pixels, unchanged original references, and no copied artwork in placements. Verify supported hosts and native refusal separately.
+
+## Implementation Notes
+
+- Legacy sheet growth uses the workspace's existing [D4/D12 checkpoint operation](../../../docs/adr/0022-shared-editor-authoring-contracts.md#d4--operations-that-touch-several-documents). It validates both saved baselines, writes append-only `.tst` slots before the referencing `.tbm`, and reports partial writes per file; restore is a checkpoint action, not cross-document Undo.
+- Existing legacy board placements keep the tile references emitted by the stamp provider. They resolve updated pixels from their original slots, not from a screenshot; reshaping a `.tbm` does not remap already-placed board cells.
+- A named legacy region brush saves a new `.tbm` using just the selected `.tstN` references and cell tints, with a separate file identity. Refuse stale selected references and existing filenames. This gives the brush a durable identity without using the source rectangle's current coordinates as its name.
+- The Chromium journey in `tools/browser/tests/editor-artwork.spec.ts` covers opening a sheet through the layout chooser, zoom and grid without edits, cross-cell paint and one undo/redo, exact source bytes after reopen, selected-region mirror and overlapping move, a named brush drawn on two boards, and original board references and runner pixels after growth. In the growth focused tests, reversing both target writes fails the order/partial-save assertions; removing the saved-baseline guard makes a dirty tileset get accepted instead of being refused.
+- Native `.tkrart` has a separate text authority and currently exposes scalar source edits only. This legacy slice does not claim editor-owned native pixel drafts, named native region placement, or new-payload save/refusal on an edited native draft. Keep #2322 open; preserve the distinct #3742 and #3858 host constraints.
+
+## Plan Change Log
+
+## Review Triage Log
 
 ## Verification
 
-Draw a roof across cell boundaries, move and transform a selected region, reuse its brush on two boards, grow the sheet and save/reopen while checking exact pixels, stroke-level undo and unchanged existing references.
-
-## Dependencies and decisions
-
-Prerequisites: 13.3, 12.8. Owner-approved breakdown; the corresponding tracker issue is recorded in tickets.toml. Contract choices still require the approval specified in 13.21. Read the [epic](epic-editor-p1.md), [owner refinement decisions](discovery/art-workspace-refinement.md), [research](../../../docs/findings/pixel-art-platform/research.md), [ADR 0022](../../../docs/adr/0022-shared-editor-authoring-contracts.md) and [ADR 0031](../../../docs/adr/0031-owned-art-editor-with-permissive-reuse.md). A-2 maps to CAP-16. No code implements an unsettled format/timing choice before 21's normative approval. Keep model/host boundaries, permissive licensing and fast focused verification; browser-led presentation is not a deterministic-runtime restriction.
+- Focused editor-model tests, browser-test typecheck, real Chromium and VS Code Web sheet journeys, and the shared runner harness with saved assets. Inspect the actual UI beside the Connected Editor mock. Use protected CI and independent exact-head review before merge.

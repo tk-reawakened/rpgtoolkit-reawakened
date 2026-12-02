@@ -1,4 +1,5 @@
 import { autotileSource, createTileSourcePreviewer, kindForPath, LEGACY_AUTOTILE_SLOTS, legacyAutotileGaps, legacyAutotileShape, listCandidates, normalizeAutotileSource, type AssetCandidate, type ProjectLayout, type TilePreviewPixels } from "@tk-reawakened/editor-model";
+import type { TilesetSheetBrushAction, TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { BrowserSession, BrowserAssetKind, BrowserSelection } from "./brush.ts";
@@ -36,18 +37,17 @@ export interface TilesetBrowserContext {
    * the editor opened and with a reason otherwise. A host with no tab to open leaves it out, and the browser then says so.
    */
   readonly openSource?: (visit: SourceVisit) => Promise<string | null>;
+  /** Grow a saved sheet bound to the host's current tileset; only writable live views expose this action. */
+  readonly growSheet?: TilesetSheetGrowthAction;
+  readonly saveSheetBrush?: TilesetSheetBrushAction;
 }
 
 export interface TilesetBrowserProps {
   readonly context: TilesetBrowserContext;
-  /** A host surface can name its independent source selector without changing browser selection semantics. */
-  readonly sourceLabel?: string;
-  /** A bitmap's explicit brush activation, when that surface uses the shared board brush. */
-  readonly brushActionLabel?: string;
 }
 
 /** T-24's shared board palette; its source editor remains unavailable until the P1 provider owns those writes. */
-export function TilesetBrowser({ context, sourceLabel = "Source", brushActionLabel }: TilesetBrowserProps) {
+export function TilesetBrowser({ context }: TilesetBrowserProps) {
   const { fs, layout, session } = context;
   const [ids] = useState(() => {
     browsersMade += 1;
@@ -293,7 +293,7 @@ export function TilesetBrowser({ context, sourceLabel = "Source", brushActionLab
   return (
     <section class="tkr-tileset-browser" aria-label="Tileset browser" ref={root} onKeyDown={keyboard}>
       <h2 class="tkr-tileset-browser-heading">Tileset browser</h2>
-      <label for={`${ids}-source`}>{sourceLabel}</label>
+      <label for={`${ids}-source`}>Source</label>
       <select id={`${ids}-source`} value={path ?? ""} onChange={(event) => {
         const source = sources.find((candidate) => candidate.path === event.currentTarget.value);
         if (source !== undefined) void load(source);
@@ -335,7 +335,7 @@ export function TilesetBrowser({ context, sourceLabel = "Source", brushActionLab
               <span>{item.label}</span>
             </button>
             <button type="button" class="tkr-tileset-browser-select-brush" disabled={item.boardTile === null && item.stamp === null} onClick={() => choose(item)}>
-              {item.kind === "bitmaps" ? brushActionLabel ?? "Select stamp brush" : "Select brush"}
+              {item.kind === "bitmaps" ? "Select stamp brush" : "Select brush"}
             </button>
             <button type="button" onClick={(event) => openMenu(item, event.currentTarget)}>More actions</button>
             {menu === item.reference ? (
@@ -343,7 +343,7 @@ export function TilesetBrowser({ context, sourceLabel = "Source", brushActionLab
                 {item.kind !== "bitmaps" ? (
                   <button type="button" disabled={item.boardTile === null} onClick={() => choose(item)}>Select as board brush</button>
                 ) : (
-                  <button type="button" disabled={item.stamp === null} onClick={() => choose(item)}>{brushActionLabel ?? "Select as stamp brush"}</button>
+                  <button type="button" disabled={item.stamp === null} onClick={() => choose(item)}>Select as stamp brush</button>
                 )}
                 {editor === null ? (
                   <button type="button" disabled aria-describedby={`${ids}-source-edit-unavailable`}>Edit source unavailable</button>

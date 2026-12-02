@@ -92,6 +92,23 @@ test("sheet move and copy preserve cell selection while refusing aliased slots",
   ok(!rejected.ok);
 });
 
+test("an overlapping move reads original slots and clears only the cells left behind", () => {
+  const layout = tilesetSheetLayout({
+    width: 3,
+    height: 1,
+    cells: ["roof.tst1", "roof.tst2", "roof.tst3"].map((tile) => ({ tile, r: 0, g: 0, b: 0 })),
+  }, "Tiles/roof.tst", 3);
+  ok(layout.ok);
+  const tiles = [11, 22, 33].map((color) => ({ width: 1, height: 1, pixels: [color, 0, 0, 255] }));
+  const moved = tilesetSheetMovePixels(layout.value, tiles, { x0: 0, y0: 0, x1: 1, y1: 0 }, 1, 0, false);
+  ok(moved.ok);
+  deepEqual(moved.changes, [
+    { tile: 1, x: 0, y: 0, rgba: [11, 0, 0, 255] },
+    { tile: 2, x: 0, y: 0, rgba: [22, 0, 0, 255] },
+    { tile: 0, x: 0, y: 0, rgba: [0, 0, 0, 0] },
+  ]);
+});
+
 test("sheet mirror reverses asymmetric neighboring cells and local pixels without changing slot identities", () => {
   const layout = tilesetSheetLayout({
     width: 2,
@@ -121,4 +138,12 @@ test("sheet layout refuses foreign, missing, and incomplete bitmap references", 
   ok(!foreign.ok);
   const missing = tilesetSheetLayout({ width: 1, height: 1, cells: [{ tile: "roof.tst2", r: 0, g: 0, b: 0 }] }, "Tiles/roof.tst", 1);
   ok(!missing.ok);
+});
+
+test("a sheet reference selects the game's exact tileset, not a matching basename in a different subfolder", () => {
+  const project = { projectFolder: "Game/Village" };
+  const path = "Game/Village/Tiles/north/roof.tst";
+  const layout = (tile: string) => tilesetSheetLayout({ width: 1, height: 1, cells: [{ tile, r: 0, g: 0, b: 0 }] }, path, 1, project);
+  ok(layout("NORTH\\ROOF.TST1").ok);
+  ok(!layout("roof.tst1").ok);
 });

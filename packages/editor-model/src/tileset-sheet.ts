@@ -1,3 +1,6 @@
+import { foldPath } from "@tk-reawakened/core";
+import { referencePath, type ProjectLayout } from "./reserved-folders.ts";
+import { TILE_BITMAP_MAX_TILES } from "./tile-bitmap-document.ts";
 import type { TileBitmapDocumentFields } from "./tile-bitmap-document.ts";
 import { tileSourceOf } from "./board-tools.ts";
 import type { TilesetArtTile, TilesetSheetPixelChange } from "./tileset-art-document.ts";
@@ -36,15 +39,6 @@ export type TilesetSheetMoveResult =
   | { readonly ok: true; readonly changes: readonly TilesetSheetPixelChange[] }
   | { readonly ok: false; readonly message: string };
 
-function normalized(path: string): string {
-  return path.replaceAll("\\", "/").replace(/^\.\//, "").toLowerCase();
-}
-
-function namesCurrentTileset(reference: string, tilesetPath: string): boolean {
-  const source = normalized(reference);
-  const current = normalized(tilesetPath);
-  return source === current || current.endsWith(`/${source}`) || source === current.slice(current.lastIndexOf("/") + 1);
-}
 
 /**
  * Resolve a persisted legacy `.tbm` into sheet cells for one already-open `.tst`.
@@ -55,12 +49,17 @@ export function tilesetSheetLayout(
   bitmap: Pick<TileBitmapDocumentFields, "width" | "height" | "cells">,
   tilesetPath: string,
   tileCount: number,
+  project: ProjectLayout = { projectFolder: "" },
 ): TilesetSheetLayoutResult {
   if (!Number.isInteger(tileCount) || tileCount < 0) return { ok: false, message: "The tileset has an invalid slot count." };
   if (!Number.isInteger(bitmap.width) || !Number.isInteger(bitmap.height) || bitmap.width < 1 || bitmap.height < 1) {
     return { ok: false, message: "The tile bitmap has no drawn cells." };
   }
+  if (bitmap.width > TILE_BITMAP_MAX_TILES || bitmap.height > TILE_BITMAP_MAX_TILES) {
+    return { ok: false, message: `A paintable legacy sheet is at most ${TILE_BITMAP_MAX_TILES} tiles wide or high.` };
+  }
   if (bitmap.cells.length !== bitmap.width * bitmap.height) return { ok: false, message: "The tile bitmap's drawn cell layout is incomplete." };
+  const currentPath = foldPath(tilesetPath);
   const cells: TilesetSheetCell[] = [];
   for (let y = 0; y < bitmap.height; y += 1) {
     for (let x = 0; x < bitmap.width; x += 1) {
@@ -70,7 +69,7 @@ export function tilesetSheetLayout(
         continue;
       }
       const source = tileSourceOf(reference);
-      if (source === null || source.index === null || !namesCurrentTileset(source.file, tilesetPath)) {
+      if (source === null || source.index === null || foldPath(referencePath(project, "tiles", source.file)) !== currentPath) {
         return { ok: false, message: `Cell ${x + 1}, ${y + 1} does not name a tile in ${tilesetPath}.` };
       }
       const tile = source.index - 1;
@@ -120,8 +119,8 @@ function uniqueSlots(cells: readonly TilesetSheetCell[], noun: "source" | "desti
 /**
  * Move or copy the pixels of a selected rectangle between existing `.tbm` cells.
  * The bitmap's references, tints, dimensions and hidden padding are never changed.
- * Repeated slot references and overlapping slots refuse rather than silently choose
- * an order for the same underlying `.tstN` pixels.
+ * A move may overlap itself on the grid: reads come from the original pixels.
+ * Different cell positions that name the same slot are still ambiguous.
  */
 export function tilesetSheetMovePixels(
   layout: TilesetSheetLayout,
@@ -147,9 +146,12 @@ export function tilesetSheetMovePixels(
   }
   const destinationProblem = uniqueSlots(destinations, "destination");
   if (destinationProblem !== null) return { ok: false, message: destinationProblem };
-  const sourceSlots = new Set(sources.map((cell) => cell.tile!));
-  if (destinations.some((cell) => sourceSlots.has(cell.tile!))) {
-    return { ok: false, message: "The move or copy overlaps the same stable tile slot and is ambiguous." };
+  const sourceBySlot = new Map(sources.map((cell) => [cell.tile, cell]));
+  for (const cell of destinations) {
+    const original = sourceBySlot.get(cell.tile);
+    if (original !== undefined && (original.x !== cell.x || original.y !== cell.y)) {
+      return { ok: false, message: "Two different sheet cells name the same stable tile slot." };
+    }
   }
   const changes: TilesetSheetPixelChange[] = [];
   for (let index = 0; index < sources.length; index += 1) {
@@ -170,7 +172,9 @@ export function tilesetSheetMovePixels(
     }
   }
   if (!copy) {
+    const destinationSlots = new Set(destinations.map((cell) => cell.tile));
     for (const sourceCell of sources) {
+      if (destinationSlots.has(sourceCell.tile)) continue;
       const source = tiles[sourceCell.tile!];
       if (source === undefined) return { ok: false, message: "A selected tile no longer exists." };
       for (let y = 0; y < source.height; y += 1) {

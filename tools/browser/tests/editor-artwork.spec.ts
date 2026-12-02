@@ -4,7 +4,7 @@ import { Buffer } from "node:buffer";
 import { deflateSync } from "node:zlib";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { boardToScreen, clampViewport, type Viewport } from "@tk-reawakened/editor-model";
-import { BinaryReader, createEmptyBoard, expandTileToRgba, readBoard, readTileset, tilesetDetail, writeBoard, writeTileset } from "@tk-reawakened/core";
+import { BinaryReader, createEmptyBoard, expandTileToRgba, readBoard, readTileBitmap, readTileset, TILE_BITMAP_MAGIC, tilesetDetail, writeBoard, writeTileBitmap, writeTileset } from "@tk-reawakened/core";
 import { runTracerScene } from "@tk-reawakened/runner-harness";
 
 type ProofWindow = Window & typeof globalThis & {
@@ -1663,5 +1663,173 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   await page.keyboard.press("ControlOrMeta+z");
   await expectPixel(page, canvas, 5, 9, tile1Saved);
   expect(await storedBytes(page, folder, "Tiles/art.tst")).toEqual(savedArt);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("a cross-cell sheet stroke undoes once and renders through saved references on two boards", async ({ page }, testInfo) => {
+  const errors = observeErrors(page);
+  const bitmapPath = "Bitmap/roof.tbm";
+  const tilePath = "Tiles/art.tst";
+  const transparent = [0, 1, 2, 0] as const;
+  const tiles = [0, 1, 2].map(() => {
+    const pixels = new Uint8Array(32 * 32 * 3);
+    for (let i = 0; i < pixels.length; i += 3) pixels.set([0, 1, 2], i);
+    return { pixels };
+  });
+  tiles[0]!.pixels.set(pink.slice(0, 3), (29 * 32 + 7) * 3);
+  tiles[1]!.pixels.set(green.slice(0, 3), (2 * 32 + 8) * 3);
+  tiles[2]!.pixels.set(pink.slice(0, 3), (11 * 32 + 9) * 3);
+  const tst = writeTileset({ version: 20, detail: tilesetDetail(1)!, tiles, residue: new Uint8Array() });
+  const tbm = writeTileBitmap({
+    magic: TILE_BITMAP_MAGIC, major: 3, minor: 0, width: 3, height: 1, residue: new Uint8Array(),
+    cells: ["art.tst1", "", "art.tst2", "", "art.tst3", "", "", ""].map((tile) => ({ tile, r: 0, g: 0, b: 0 })),
+  });
+  const board = writeBoard({
+    ...createEmptyBoard(), sizeX: 4, sizeY: 2, sizeL: 1, layerTitles: ["", ""], lut: [""],
+    tileMatrix: Array<number>(8).fill(0), tileRuns: [{ lutIndex: 0, count: 8, marker: true }],
+  });
+  if (!tst.ok || !tbm.ok || !board.ok) throw new Error("Could not encode the authored sheet fixture");
+  const before = Array.from(tst.value);
+  const boards = ["Boards/roof-a.brd", "Boards/roof-b.brd"] as const;
+  const folder = await installProject(page, [
+    { path: "Main/example.gam", bytes: mainBytes },
+    { path: tilePath, bytes: before },
+    { path: bitmapPath, bytes: Array.from(tbm.value) },
+    ...boards.map((path) => ({ path, bytes: Array.from(board.value) })),
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, tilePath);
+  const main = primary(page);
+  const showSheet = async () => {
+    await main.getByRole("button", { name: "Sheet", exact: true }).click();
+    await main.getByRole("combobox", { name: "Sheet layout", exact: true }).selectOption(bitmapPath, { timeout: 5000 });
+    const canvas = main.getByRole("img", { name: "Sheet pixel canvas" });
+    await expect(canvas).toBeVisible();
+    return canvas;
+  };
+  const canvas = await showSheet();
+  const cellGrid = main.getByRole("button", { name: "Cell grid", exact: true });
+  await expect(cellGrid).toHaveAttribute("aria-pressed", "true");
+  const fitWidth = (await canvas.boundingBox())!.width;
+  await cellGrid.click();
+  await expect(cellGrid).toHaveAttribute("aria-pressed", "false");
+  await main.getByRole("button", { name: "Zoom sheet in", exact: true }).click();
+  await expect.poll(async () => (await canvas.boundingBox())!.width).toBeGreaterThan(fitWidth);
+  await main.getByRole("button", { name: "Zoom sheet out", exact: true }).click();
+  await cellGrid.click();
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  const visiblePixel = (x: number, y: number): Promise<number[]> => canvas.evaluate((element, at) => {
+    if (!(element instanceof HTMLCanvasElement)) throw new Error("Missing sheet canvas");
+    return Array.from(element.getContext("2d")!.getImageData(at.x, at.y, 1, 1).data);
+  }, { x, y });
+  const expectStroke = async (rgba: readonly number[]) => {
+    const expected = rgba[3] === 0 ? [0, 0, 0, 0] : rgba;
+    await expect.poll(async () => [await visiblePixel(31, 6), await visiblePixel(32, 6)]).toEqual([expected, expected]);
+  };
+  await main.getByLabel("Brush color").fill("#20b0e0");
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  const point = (x: number, y: number) => [box.x + (x + 0.5) * box.width / 96, box.y + (y + 0.5) * box.height / 32] as const;
+  await page.mouse.move(...point(28, 6));
+  await page.mouse.down();
+  await page.mouse.move(...point(35, 6));
+  await page.mouse.up();
+  await expectStroke(blue);
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectStroke(transparent);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expectStroke(blue);
+  await saveArtwork(page);
+  const written = changed(changed(before, [28, 29, 30, 31].map((x) => ({ x, y: 6, rgba: blue })), 0),
+    [0, 1, 2, 3].map((x) => ({ x, y: 6, rgba: blue })), 1);
+  await expect.poll(() => savedArtwork(page, folder)).toEqual(written);
+  await page.screenshot({ path: testInfo.outputPath("connected-sheet.png"), animations: "disabled" });
+  await page.getByRole("button", { name: "Close Tiles/art.tst", exact: true }).click();
+  await openFile(page, tilePath);
+  await showSheet();
+  await expectStroke(blue);
+  expect(await visiblePixel(29, 7)).toEqual(pink);
+  expect(await visiblePixel(34, 8)).toEqual(green);
+
+  await main.getByRole("button", { name: "Select cells", exact: true }).click();
+  await canvas.scrollIntoViewIfNeeded();
+  const selectionBox = (await canvas.boundingBox())!;
+  const selectionY = selectionBox.y + selectionBox.height / 2;
+  await page.mouse.move(selectionBox.x + selectionBox.width / 6, selectionY);
+  await page.mouse.down();
+  await page.mouse.move(selectionBox.x + selectionBox.width / 2, selectionY);
+  await page.mouse.up();
+  await main.getByRole("button", { name: "Mirror selected cells", exact: true }).click();
+  await expect.poll(() => visiblePixel(34, 7)).toEqual(pink);
+  await expect.poll(() => visiblePixel(29, 8)).toEqual(green);
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => visiblePixel(29, 7)).toEqual(pink);
+  await main.getByRole("button", { name: "Move selected cells", exact: true }).click();
+  await expect.poll(() => visiblePixel(61, 7)).toEqual(pink);
+  await expect.poll(() => visiblePixel(29, 7)).toEqual([0, 0, 0, 0]);
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => visiblePixel(29, 7)).toEqual(pink);
+  await expect.poll(() => visiblePixel(75, 9)).toEqual(pink);
+  await main.getByLabel("Brush file name", { exact: true }).fill("ridge");
+  await main.getByRole("button", { name: "Save selection as brush", exact: true }).click();
+  for (const [index, path] of boards.entries()) {
+    await openFile(page, path);
+    const activeBoard = page.locator(`.tkr-board[data-board-path="${path}"]`);
+    await expect(activeBoard.locator(".tkr-board-brush-state")).toHaveText("Stamp: ridge.tbm, 2 × 1 cells");
+    await activeBoard.getByRole("button", { name: "Draw", exact: true }).click({ timeout: 5000 });
+    await activeBoard.getByRole("button", { name: `Column ${index + 1}, row ${index + 1}: empty`, exact: true }).press("Space", { timeout: 5000 });
+    await expect(activeBoard.locator(".tkr-board-state")).toHaveText("Unsaved changes");
+    await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+    const read = async () => readBoard(new BinaryReader(new Uint8Array(await storedBytes(page, folder, path)), path));
+    const expectedRefs = Array<string>(8).fill("");
+    expectedRefs[index * 4 + index] = "art.tst1";
+    expectedRefs[index * 4 + index + 1] = "art.tst2";
+    await expect.poll(async () => {
+      const result = await read();
+      if (!result.ok) throw result.error;
+      return result.value.tileMatrix.map((ref) => result.value.lut[ref]);
+    }).toEqual(expectedRefs);
+  }
+  const savedBoards = await Promise.all(boards.map((path) => storedBytes(page, folder, path)));
+  const brushBytes = await storedBytes(page, folder, "Bitmap/ridge.tbm");
+  const brush = readTileBitmap(new BinaryReader(new Uint8Array(brushBytes)));
+  if (!brush.ok) throw brush.error;
+  expect([brush.value.width, brush.value.height]).toEqual([2, 1]);
+  expect(brush.value.cells.map(({ tile }) => tile)).toEqual(["art.tst1", "", "art.tst2", "", "", ""]);
+  await openFile(page, tilePath);
+  await showSheet();
+  await main.getByLabel("Sheet columns", { exact: true }).fill("4");
+  await main.getByRole("button", { name: "Grow sheet", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect.poll(async () => {
+    const result = readTileBitmap(new BinaryReader(new Uint8Array(await storedBytes(page, folder, bitmapPath))));
+    if (!result.ok) throw result.error;
+    return [result.value.width, ...[0, 2, 4, 6].map((i) => result.value.cells[i]!.tile)];
+  }).toEqual([4, "art.tst1", "art.tst2", "art.tst3", "art.tst4"]);
+  expect(await storedBytes(page, folder, "Bitmap/ridge.tbm")).toEqual(brushBytes);
+  const grownArt = new Uint8Array(await storedBytes(page, folder, tilePath));
+  const parsed = readTileset(grownArt, tilePath);
+  if (!parsed.ok) throw parsed.error;
+  expect(parsed.value.tiles).toHaveLength(4);
+  for (const [index, path] of boards.entries()) {
+    const saved = await storedBytes(page, folder, path);
+    expect(saved).toEqual(savedBoards[index]);
+    const frame = runTracerScene({
+      schema: 1, name: `Saved roof ${index + 1}`, boardFiles: [path, tilePath], ambient: [0, 0, 0],
+      tick: 0, view: { viewport: [128, 64], camera: [0, 0], include: { shading: false, images: false, sprites: false } },
+    }, new Map([[path, new Uint8Array(saved)], [tilePath, grownArt]]));
+    expect(frame.error).toBeNull();
+    const pixel = (x: number, y: number) => Array.from(frame.pixels.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4));
+    const base = index * 32;
+    expect(pixel(base + 31, base + 6)).toEqual(blue);
+    expect(pixel(base + 32, base + 6)).toEqual(blue);
+    expect(pixel(base + 29, base + 7)).toEqual(pink);
+    expect(pixel(base + 34, base + 8)).toEqual(green);
+  }
   await assertCleanSurface(page, errors, testInfo);
 });

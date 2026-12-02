@@ -400,6 +400,30 @@
   min-inline-size: 0;
 }
 
+.tkr-tileset-sheet-scroll {
+  min-inline-size: 0;
+  overflow: auto;
+  max-block-size: 65vh;
+}
+
+.tkr-tileset-sheet-fields {
+  display: grid;
+  gap: var(--tkr-space-1);
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.tkr-tileset-sheet-fields label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--tkr-space-2);
+}
+
+.tkr-tileset-sheet-fields input {
+  inline-size: 4em;
+}
+
 .tkr-tileset-sheet-stage {
   position: relative;
   inline-size: min(100%, 64rem);
@@ -428,6 +452,13 @@
   inline-size: 100%;
   block-size: 100%;
   pointer-events: none;
+}
+
+.tkr-tileset-sheet-guides {
+  fill: none;
+  stroke: color-mix(in srgb, CanvasText 55%, transparent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
 .tkr-tileset-sheet-selection,

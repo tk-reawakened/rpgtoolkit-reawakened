@@ -919,12 +919,13 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const openSurface = (next: "sheet" | "tile"): void => {
     cancelGesture();
     setShapeAnchor(null);
+    if (next === "sheet" && previewOrigin !== null) closePreview();
     setSurface(next);
   };
   const commands = useEditorCommands(TILESET_ART_VIEW_COMMANDS, {
     selected: tool,
     enabled: canPaint,
-    transformEnabled: canStartEdit,
+    transformEnabled: surface === "tile" && canStartEdit,
     scrollEnabled: scrollAmountValid,
     select: chooseTool,
     clear,
@@ -933,11 +934,11 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     previewOpen: previewOrigin !== null || pickingImage,
     openEffects,
     imageImportAvailable: pickTileImage !== undefined,
-    imageImportEnabled: canImport,
+    imageImportEnabled: surface === "tile" && canImport,
     openImageImport,
     isoExportAvailable: isoExport !== undefined && !isoExportPending,
     exportIso,
-    destinationAvailable: tileDestination !== undefined && active !== undefined && canPaint && previewOrigin === null && !pickingImage,
+    destinationAvailable: surface === "tile" && tileDestination !== undefined && active !== undefined && canPaint && previewOrigin === null && !pickingImage,
     openDestination,
     openSurface,
   });
@@ -980,6 +981,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         </div>
       )}
       {hasTiles ? <div class="tkr-tileset-art-controls">
+        {surface === "tile" && <>
         <label for={`${ids}-tile`}>Tile</label>
         <select id={`${ids}-tile`} aria-label="Tile" value={String(selectedTile)} disabled={readOnly} onChange={(event) => {
           cancelGesture();
@@ -989,6 +991,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         }}>
           {tiles.map((_, index) => <option key={index} value={String(index)}>{index + 1}</option>)}
         </select>
+        </>}
         <label for={`${ids}-bank`}>Palette bank</label>
         <select id={`${ids}-bank`} aria-label="Palette bank" value={String(bankIndex)} disabled={!canPaint} onChange={(event) => {
           const index = Number(event.currentTarget.value);
@@ -1051,6 +1054,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         <CommandButton command="tilesetArt.selectFilledRectangle" aria-pressed={tool === "rectangle-filled"} />
         <CommandButton command="tilesetArt.selectEllipse" aria-pressed={tool === "ellipse"} />
         <CommandButton command="tilesetArt.selectFilledEllipse" aria-pressed={tool === "ellipse-filled"} />
+        {surface === "tile" && <>
         <fieldset class="tkr-tileset-art-transforms">
           <legend>Pixel transforms</legend>
           <CommandButton command="tilesetArt.rotateClockwise" />
@@ -1104,6 +1108,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         {importButton}
         {tileDestination === undefined || active === undefined ? null : <span ref={destinationTrigger}><CommandButton command="tilesetDestination.open" /></span>}
         <CommandButton command="tilesetArt.exportIso" />
+        </>}
       </div> : <div>
         <p class="tkr-tileset-art-empty" role="status">This tileset contains no tiles.</p>
         {importButton}
