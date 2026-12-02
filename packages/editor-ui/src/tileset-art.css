@@ -369,6 +369,7 @@
 .tkr-tileset-sheet {
   display: grid;
   gap: var(--tkr-space-3);
+  container-type: inline-size;
   min-inline-size: 0;
   padding: var(--tkr-space-3);
   background: var(--tkr-bg-panel);
@@ -434,10 +435,14 @@
   display: block;
   inline-size: 100%;
   block-size: auto;
-  image-rendering: pixelated;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+}
+
+.tkr-tileset-sheet-canvas,
+.tkr-tileset-sheet-inspector canvas {
+  image-rendering: pixelated;
   background-color: Canvas;
   background-image:
     linear-gradient(45deg, color-mix(in srgb, CanvasText 12%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, CanvasText 12%, transparent) 75%),
@@ -497,13 +502,11 @@
 
 .tkr-tileset-sheet-inspector canvas {
   display: block;
-  inline-size: min(100%, 8rem);
+  inline-size: min(100%, 6rem);
   block-size: auto;
-  image-rendering: pixelated;
-  background: Canvas;
 }
 
-@media (max-width: 42rem) {
+@container (max-width: 32rem) {
   .tkr-tileset-sheet-layout {
     grid-template-columns: minmax(0, 1fr);
   }

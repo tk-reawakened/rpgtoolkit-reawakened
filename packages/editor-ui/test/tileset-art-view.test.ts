@@ -351,8 +351,11 @@ test("a source visit selects its one-based tile in the view only, leaving pixels
   try {
     ok(paint(doc, 180).ok, "an unrelated draft pixel is already in the document");
     const edits = doc.getSnapshot().edits.length;
+    await act(() => { el.querySelector<HTMLButtonElement>('[data-command="tilesetSurface.openSheet"]')?.click(); });
+    ok(el.querySelector('[aria-label="Tileset sheet"]') !== null);
     await act(() => handle?.revealTile?.(2));
     await new Promise<void>((resolve) => setImmediate(resolve));
+    equal(el.querySelector('[aria-label="Tileset sheet"]'), null, "a linked tile visit leaves Sheet view");
     const select = [...el.querySelectorAll<HTMLSelectElement>("select")].find((candidate) => candidate.getAttribute("aria-label") === "Tile");
     ok(select !== undefined);
     equal(select.value, "1", "tile 2 is displayed by its zero-based option value");

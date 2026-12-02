@@ -1,12 +1,14 @@
-import { defineCommands, stampFromBitmap, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, tilesetSheetCellAt, tilesetSheetLayout, tilesetSheetMovePixels, tilesetSheetTransformPixels, type PixelRgba, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform, type TilesetSheetLayout, type TilesetSheetPixelChange, type TilesetSheetSelection } from "@tk-reawakened/editor-model";
-import { listCandidates, type AssetCandidate } from "@tk-reawakened/editor-model";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { defineCommands, listCandidates, stampFromBitmap, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, tilesetSheetCellAt, tilesetSheetLayout, tilesetSheetMovePixels, tilesetSheetTransformPixels, type AssetCandidate, type PixelRgba, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform, type TilesetSheetLayout, type TilesetSheetPixelChange, type TilesetSheetSelection } from "@tk-reawakened/editor-model";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { TilesetBrowserContext } from "./tileset-browser.tsx";
 
 interface SheetGesture {
-  readonly pointerId: number;
+  readonly pointerId: number | null;
+  readonly revision: number;
+  readonly tool: TilesetArtTool;
+  readonly rgba: PixelRgba;
   readonly start: readonly [number, number];
   last: readonly [number, number];
   readonly changes: Map<string, TilesetSheetPixelChange>;
@@ -20,6 +22,7 @@ interface SelectionGesture {
 interface SheetCommandContext {
   readonly selectedTile: number | null;
   readonly editable: boolean;
+  readonly hasSelection: boolean;
   readonly canGrow: boolean;
   readonly canSaveBrush: boolean;
   readonly selectCells: () => void;
@@ -34,22 +37,26 @@ interface SheetCommandContext {
   readonly openTile: () => void;
 }
 
+const selectedEdit = (context: SheetCommandContext): true | string => !context.editable
+  ? "The tileset cannot be edited now"
+  : context.hasSelection || "Select sheet cells first";
+
 const SHEET_COMMANDS = defineCommands<SheetCommandContext>([
   { id: "tilesetSheet.selectCells", label: "Select cells", description: "Select an inclusive rectangle of sheet cells for an explicit move or copy.", category: "Edit",
     enabled: (context) => context.editable || "The tileset cannot be edited now", run: (context) => context.selectCells() },
   { id: "tilesetSheet.moveCells", label: "Move selected cells", description: "Move selected tile pixels to existing sheet cells as one undoable artwork edit.", category: "Edit",
-    enabled: (context) => context.editable || "The tileset cannot be edited now", run: (context) => context.move(false) },
+    enabled: selectedEdit, run: (context) => context.move(false) },
   { id: "tilesetSheet.copyCells", label: "Copy selected cells", description: "Copy selected tile pixels to existing sheet cells as one undoable artwork edit.", category: "Edit",
-    enabled: (context) => context.editable || "The tileset cannot be edited now", run: (context) => context.move(true) },
+    enabled: selectedEdit, run: (context) => context.move(true) },
   { id: "tilesetSheet.mirrorCells", label: "Mirror selected cells", description: "Mirror selected sheet cells and their local pixels as one undoable artwork edit.", category: "Edit",
-    enabled: (context) => context.editable || "The tileset cannot be edited now", run: (context) => context.transform("mirror-horizontal") },
+    enabled: selectedEdit, run: (context) => context.transform("mirror-horizontal") },
   { id: "tilesetSheet.flipCells", label: "Flip selected cells", description: "Flip selected sheet cells and their local pixels as one undoable artwork edit.", category: "Edit",
-    enabled: (context) => context.editable || "The tileset cannot be edited now", run: (context) => context.transform("flip-vertical") },
+    enabled: selectedEdit, run: (context) => context.transform("flip-vertical") },
   { id: "tilesetSheet.grow", label: "Grow sheet", description: "Append transparent legacy tile slots, then publish the selected bitmap's larger cell layout.", category: "Edit",
     enabled: (context) => context.canGrow || "Choose a saved tile bitmap in a writable tileset", run: (context) => context.grow() },
   { id: "tilesetSheet.saveBrush", label: "Save selection as brush", description: "Persist the selected sheet cells as a new legacy bitmap brush.", category: "File",
     enabled: (context) => context.canSaveBrush || "Select sheet cells, name the brush, and choose a writable bitmap", run: (context) => context.saveBrush() },
-  { id: "tilesetSheet.useOnBoard", label: "Use on board", description: "Choose this whole layout as a board stamp without leaving the artwork editor.", category: "Edit",
+  { id: "tilesetSheet.useOnBoard", label: "Use whole sheet on board", description: "Choose the whole layout as a board stamp without leaving the artwork editor.", category: "Edit",
     enabled: (context) => context.canUseOnBoard || "Choose a saved sheet layout", run: (context) => context.useOnBoard() },
   { id: "tilesetSheet.grid", label: "Cell grid", description: "Show or hide cell guides without changing artwork.", category: "View",
     run: (context) => context.toggleGrid() },
@@ -107,7 +114,9 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
   const [sources, setSources] = useState<readonly AssetCandidate[]>([]);
   const [source, setSource] = useState<AssetCandidate | null>(null);
   const [layout, setLayout] = useState<TilesetSheetLayout | null>(null);
-  const [message, setMessage] = useState("Choose a saved tile bitmap as the sheet layout.");
+  const [layoutMessage, setLayoutMessage] = useState("Choose a saved tile bitmap as the sheet layout.");
+  const [message, setMessage] = useState("");
+  const [layoutRefresh, refreshLayout] = useState(0);
   const [cursor, setCursor] = useState({ x: 0, y: 0 });
   const [selection, setSelection] = useState<TilesetSheetSelection | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -121,6 +130,8 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
   const [brushFileName, setBrushFileName] = useState("");
   const [savingBrush, setSavingBrush] = useState(false);
   const [version, setVersion] = useState(0);
+  const basePixels = useRef<ImageData | null>(null);
+  const draftSlots = useRef(new Set<number>());
   const sourceRef = useRef(source);
   const canvas = useRef<HTMLCanvasElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
@@ -134,9 +145,9 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     void listCandidates(browser.fs, browser.layout, "bitmaps", [".tbm"]).then(({ candidates, failures }) => {
       if (!current) return;
       setSources(candidates);
-      if (failures.length > 0) setMessage(failures.map(({ path, error }) => `${path}: ${error.message}`).join("; "));
+      if (failures.length > 0) setLayoutMessage(failures.map(({ path, error }) => `${path}: ${error.message}`).join("; "));
     }).catch((error: unknown) => {
-      if (current) setMessage(error instanceof Error ? error.message : String(error));
+      if (current) setLayoutMessage(error instanceof Error ? error.message : String(error));
     });
     return () => { current = false; };
   }, [assetRevision, browser]);
@@ -149,6 +160,9 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     selecting.current = null;
     keyboardAnchor.current = null;
     setSelectionMode(false);
+    setMessage("");
+    setGrowWidth("");
+    setGrowHeight("");
     setSelection(null);
     setLayout(null);
     setSource(next);
@@ -160,21 +174,21 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     if (browser === undefined || source === null) {
       setLayout(null);
       setSelection(null);
-      setMessage(browser === undefined ? "This host does not provide the project tile browser." : "Choose a tile bitmap to edit as a sheet.");
+      setLayoutMessage(browser === undefined ? "This host does not provide the project tile browser." : "Choose a tile bitmap to edit as a sheet.");
       return () => { current = false; };
     }
-    if (layout === null) setMessage(`Opening ${source.reference}…`);
+    if (layout === null) setLayoutMessage(`Opening ${source.reference}…`);
     void browser.fs.read(source.path).then((bytes) => {
       if (!current || sourceRef.current?.path !== source.path) return;
       if (!bytes.ok) {
         setLayout(null);
-        setMessage(`Cannot read ${source.path}: ${bytes.error.message}`);
+        setLayoutMessage(`Cannot read ${source.path}: ${bytes.error.message}`);
         return;
       }
       const stamp = stampFromBitmap(bytes.value, source.path, source.name);
       if (!stamp.ok) {
         setLayout(null);
-        setMessage(stamp.error.message);
+        setLayoutMessage(stamp.error.message);
         return;
       }
       const resolved = tilesetSheetLayout({
@@ -184,14 +198,14 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
       }, tilesetPath, snapshot.tiles.length, browser.layout);
       if (!resolved.ok) {
         setLayout(null);
-        setMessage(resolved.message);
+        setLayoutMessage(resolved.message);
         return;
       }
       setLayout(resolved.value);
       setSelection((previous) => previous !== null && previous.x1 < resolved.value.width && previous.y1 < resolved.value.height ? previous : null);
       setGrowWidth((previous) => Number.isInteger(Number(previous)) && Number(previous) >= resolved.value.width ? previous : String(resolved.value.width));
       setGrowHeight((previous) => Number.isInteger(Number(previous)) && Number(previous) >= resolved.value.height ? previous : String(resolved.value.height));
-      setMessage(`${source.reference}: ${resolved.value.width} × ${resolved.value.height} cells. Bitmap tint applies when placed on a board.`);
+      setLayoutMessage(`${source.reference}: ${resolved.value.width} × ${resolved.value.height} cells. Bitmap tint applies when placed on a board.`);
       setCursor((previous) => ({
         x: Math.min(previous.x, resolved.value.width * snapshot.tileSize - 1),
         y: Math.min(previous.y, resolved.value.height * snapshot.tileSize - 1),
@@ -199,34 +213,61 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     }).catch((error: unknown) => {
       if (current) {
         setLayout(null);
-        setMessage(error instanceof Error ? error.message : String(error));
+        setLayoutMessage(error instanceof Error ? error.message : String(error));
       }
     });
     return () => { current = false; };
-  }, [assetRevision, browser, source, snapshot.revision, snapshot.tileSize, snapshot.tiles.length, tilesetPath]);
+  }, [assetRevision, browser, layoutRefresh, source, snapshot.tileSize, snapshot.tiles.length, tilesetPath]);
 
-  const stage = (target: readonly [number, number], reset: boolean): void => {
+  const cellsBySlot = useMemo(() => {
+    const bySlot = new Map<number, TilesetSheetLayout["cells"][number][]>();
+    for (const cell of layout?.cells ?? []) {
+      if (cell.tile === null) continue;
+      const cells = bySlot.get(cell.tile);
+      if (cells === undefined) bySlot.set(cell.tile, [cell]);
+      else cells.push(cell);
+    }
+    return bySlot;
+  }, [layout]);
+
+  const stage = (target: readonly [number, number]): void => {
     const active = gesture.current;
-    if (active === null || layout === null) return;
+    if (active === null || active.revision !== snapshot.revision || layout === null) return;
     const width = layout.width * snapshot.tileSize;
     const height = layout.height * snapshot.tileSize;
-    const points = isShape(tool)
-      ? tilesetArtGesturePixels(tool, active.start, target, width, height)
+    const shape = isShape(active.tool);
+    const points = shape
+      ? tilesetArtGesturePixels(active.tool, active.start, target, width, height)
       : tilesetArtGesturePixels("line", active.last, target, width, height);
-    if (reset) active.changes.clear();
+    if (shape) active.changes.clear();
     for (const [x, y] of points) {
       const tile = tilesetSheetCellAt(layout, Math.floor(x / snapshot.tileSize), Math.floor(y / snapshot.tileSize));
       if (tile === null) continue;
       const localX = x % snapshot.tileSize;
       const localY = y % snapshot.tileSize;
-      active.changes.set(`${tile}:${localX}:${localY}`, { tile, x: localX, y: localY, rgba });
+      active.changes.set(`${tile}:${localX}:${localY}`, { tile, x: localX, y: localY, rgba: active.rgba });
     }
     active.last = target;
     setCursor({ x: target[0], y: target[1] });
     setVersion((current) => current + 1);
   };
 
+  const beginGesture = (pointerId: number | null, point: readonly [number, number]): void => {
+    gesture.current = { pointerId, revision: snapshot.revision, tool, rgba, start: point, last: point, changes: new Map() };
+    stage(point);
+  };
+  const finishGesture = (point: readonly [number, number] | null): void => {
+    const active = gesture.current;
+    if (active === null) return;
+    if (point !== null) stage(point);
+    gesture.current = null;
+    setVersion((current) => current + 1);
+    if (enabled && active.revision === snapshot.revision && active.changes.size > 0) onPaint([...active.changes.values()]);
+  };
+
   useLayoutEffect(() => {
+    basePixels.current = null;
+    draftSlots.current.clear();
     const target = canvas.current;
     if (target === null || layout === null || typeof ImageData === "undefined") return;
     const width = layout.width * snapshot.tileSize;
@@ -251,18 +292,39 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
         }
       }
     }
-    for (const change of gesture.current?.changes.values() ?? []) {
-      for (const cell of layout.cells) {
-        if (cell.tile !== change.tile) continue;
-        const to = ((cell.y * snapshot.tileSize + change.y) * width + cell.x * snapshot.tileSize + change.x) * 4;
-        image.data[to] = change.rgba[0];
-        image.data[to + 1] = change.rgba[1];
-        image.data[to + 2] = change.rgba[2];
-        image.data[to + 3] = change.rgba[3];
+    basePixels.current = image;
+    context.putImageData(image, 0, 0);
+  }, [layout, snapshot.tileSize, snapshot.tiles]);
+
+  useLayoutEffect(() => {
+    const image = basePixels.current;
+    const context = canvas.current?.getContext("2d");
+    if (image === null || context == null) return;
+    const size = snapshot.tileSize;
+    const dirty = draftSlots.current;
+    for (const slot of dirty) {
+      for (const cell of cellsBySlot.get(slot) ?? []) {
+        context.putImageData(image, 0, 0, cell.x * size, cell.y * size, size, size);
       }
     }
-    context.putImageData(image, 0, 0);
-  }, [layout, snapshot.tileSize, snapshot.tiles, version]);
+    dirty.clear();
+    const active = gesture.current;
+    if (active === null || active.revision !== snapshot.revision) return;
+    let brush: PixelRgba | undefined;
+    for (const change of active.changes.values()) {
+      if (brush !== change.rgba) {
+        brush = change.rgba;
+        context.fillStyle = `rgb(${brush[0]} ${brush[1]} ${brush[2]})`;
+      }
+      dirty.add(change.tile);
+      for (const cell of cellsBySlot.get(change.tile) ?? []) {
+        const x = cell.x * size + change.x;
+        const y = cell.y * size + change.y;
+        if (brush[3] === 0) context.clearRect(x, y, 1, 1);
+        else context.fillRect(x, y, 1, 1);
+      }
+    }
+  }, [cellsBySlot, snapshot.revision, snapshot.tileSize, snapshot.tiles, version]);
 
   const sheetWidth = layout === null ? 0 : layout.width * snapshot.tileSize;
   const sheetHeight = layout === null ? 0 : layout.height * snapshot.tileSize;
@@ -317,6 +379,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
         return;
       }
       const notWritten = result.value.files.filter((file) => file.status !== "written");
+      if (notWritten.length === 0) refreshLayout((current) => current + 1);
       setMessage(notWritten.length === 0
         ? `Grew ${source.reference} to ${width} × ${height}; both legacy files were written.`
         : `Growth checkpoint completed, but these files were not written: ${notWritten.map((file) => `${file.path} (${file.status}${file.message === null ? "" : `: ${file.message}`})`).join("; ")}.`);
@@ -368,10 +431,12 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     }).finally(() => setSavingBrush(false));
   };
   const paintAt = (point: readonly [number, number]): void => {
-    if (layout === null || selectedTile === null) return;
+    if (!enabled || layout === null) return;
+    const slot = tilesetSheetCellAt(layout, Math.floor(point[0] / snapshot.tileSize), Math.floor(point[1] / snapshot.tileSize));
+    if (slot === null) return;
     const localX = point[0] % snapshot.tileSize;
     const localY = point[1] % snapshot.tileSize;
-    const current = snapshot.tiles[selectedTile];
+    const current = snapshot.tiles[slot];
     if (current === undefined) return;
     if (tool === "dropper") {
       const sample = tilesetArtSample(current, localX, localY);
@@ -379,22 +444,27 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
       return;
     }
     if (tool === "fill") {
-      onPaint(tilesetArtFill(current, localX, localY, rgba).map((change) => ({ ...change, tile: selectedTile })));
+      onPaint(tilesetArtFill(current, localX, localY, rgba).map((change) => ({ ...change, tile: slot })));
       return;
     }
     if (tool === "replace") {
-      const targets = selection === null ? [selectedTile] : [...new Set(layout.cells
+      const sampled = tilesetArtSample(current, localX, localY);
+      if (sampled === null) return;
+      const targets = selection === null ? [slot] : [...new Set(layout.cells
         .filter((candidate) => candidate.x >= selection.x0 && candidate.x <= selection.x1 && candidate.y >= selection.y0 && candidate.y <= selection.y1)
         .flatMap((candidate) => candidate.tile === null ? [] : [candidate.tile]))];
       onPaint(targets.flatMap((tile) => {
         const target = snapshot.tiles[tile];
-        return target === undefined ? [] : tilesetArtReplace(target, localX, localY, rgba).map((change) => ({ ...change, tile }));
+        return target === undefined ? [] : tilesetArtReplace(target, localX, localY, rgba, sampled).map((change) => ({ ...change, tile }));
       }));
+      return;
     }
+    onPaint([{ tile: slot, x: localX, y: localY, rgba }]);
   };
   const commands = useEditorCommands(SHEET_COMMANDS, {
     selectedTile,
     editable: enabled && layout !== null,
+    hasSelection: selection !== null,
     canGrow: enabled && !growing && layout !== null && source !== null && browser?.growSheet !== undefined,
     canSaveBrush: enabled && !savingBrush && layout !== null && selection !== null && source !== null && browser?.saveSheetBrush !== undefined && brushFileName.trim() !== "",
     canUseOnBoard: layout !== null && source !== null && browser !== undefined,
@@ -407,7 +477,12 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     },
     toggleGrid: () => setShowGrid((shown) => !shown),
     changeZoom: (step) => setZoom((current) => Math.min(3, Math.max(0, current + step))),
-    selectCells: () => { keyboardAnchor.current = null; setSelectionMode(true); },
+    selectCells: () => {
+      gesture.current = null;
+      keyboardAnchor.current = null;
+      setVersion((current) => current + 1);
+      setSelectionMode(true);
+    },
     move: applyMove,
     transform: transformSelection,
     grow,
@@ -422,7 +497,8 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
         {sources.map((candidate) => <option key={candidate.path} value={candidate.path}>{candidate.reference}</option>)}
       </select>
     </label>}
-    <p role="status">{message}</p>
+    <p role="status">{layoutMessage}</p>
+    {message === "" ? null : <p role="status">{message}</p>}
     <div class="tkr-tileset-sheet-actions" role="group" aria-label="Sheet view">
       <CommandButton command="tilesetSheet.selectCells" aria-pressed={selectionMode} />
       <CommandButton command="tilesetSheet.grid" aria-pressed={showGrid} />
@@ -452,8 +528,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
               paintAt(point);
               return;
             }
-            gesture.current = { pointerId: event.pointerId, start: point, last: point, changes: new Map() };
-            stage(point, true);
+            beginGesture(event.pointerId, point);
           }}
           onPointerMove={(event) => {
             const selectingGesture = selecting.current;
@@ -464,7 +539,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
             }
             if (gesture.current?.pointerId !== event.pointerId) return;
             const point = pointAt(event.currentTarget, event);
-            if (point !== null) stage(point, isShape(tool));
+            if (point !== null) stage(point);
           }}
           onPointerUp={(event) => {
             const selectionGesture = selecting.current;
@@ -476,11 +551,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
             } else {
               const active = gesture.current;
               if (active === null || active.pointerId !== event.pointerId) return;
-              const point = pointAt(event.currentTarget, event);
-              if (point !== null) stage(point, isShape(tool));
-              gesture.current = null;
-              setVersion((current) => current + 1);
-              if (active.changes.size > 0) onPaint([...active.changes.values()]);
+              finishGesture(pointAt(event.currentTarget, event));
             }
             if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
           }}
@@ -500,7 +571,12 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
               : event.key === "ArrowUp" ? { x: cursor.x, y: Math.max(0, cursor.y - 1) }
               : event.key === "ArrowDown" ? { x: cursor.x, y: Math.min(sheetHeight - 1, cursor.y + 1) }
               : null;
-            if (next !== null) { event.preventDefault(); setCursor(next); return; }
+            if (next !== null) {
+              event.preventDefault();
+              if (gesture.current?.pointerId === null) stage([next.x, next.y]);
+              else setCursor(next);
+              return;
+            }
             if ((event.key === " " || event.key === "Enter") && !event.repeat) {
               event.preventDefault();
               if (selectionMode) {
@@ -510,7 +586,11 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
                 keyboardAnchor.current = start === null ? point : null;
                 if (start !== null) setSelectionMode(false);
               } else {
-                paintAt([cursor.x, cursor.y]);
+                if (!enabled || (gesture.current !== null && gesture.current.pointerId !== null)) return;
+                const point = [cursor.x, cursor.y] as const;
+                if (gesture.current !== null) finishGesture(point);
+                else if (isShape(tool)) beginGesture(null, point);
+                else paintAt(point);
               }
             }
           }} />
@@ -558,6 +638,6 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
         </fieldset>
       </aside>
     </div>
-    <p role="note">Use the arrow keys to move one pixel. After choosing Select cells, press Enter at each corner. Otherwise, Enter or Space uses the active tool. Escape cancels a gesture. Quarter-turns are available in Tile view.</p>
+    <p role="note">Arrow keys move one pixel. Press Enter or Space to draw; for shapes or a cell selection, press it at the start and end. Escape cancels. Quarter-turns are available in Tile view.</p>
   </CommandScope>;
 }

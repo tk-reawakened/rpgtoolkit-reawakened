@@ -116,6 +116,19 @@ function uniqueSlots(cells: readonly TilesetSheetCell[], noun: "source" | "desti
   return null;
 }
 
+/** A selected edit cannot change a second occurrence outside its stated footprint. */
+function hasOutsideAlias(layout: TilesetSheetLayout, destinations: readonly TilesetSheetCell[], cleared: readonly TilesetSheetCell[] = []): boolean {
+  const writtenSlots = new Set<number>();
+  const footprint = new Set<TilesetSheetCell>();
+  for (const cells of [destinations, cleared]) {
+    for (const cell of cells) {
+      if (cell.tile !== null) writtenSlots.add(cell.tile);
+      footprint.add(cell);
+    }
+  }
+  return layout.cells.some((cell) => cell.tile !== null && writtenSlots.has(cell.tile) && !footprint.has(cell));
+}
+
 /**
  * Move or copy the pixels of a selected rectangle between existing `.tbm` cells.
  * The bitmap's references, tints, dimensions and hidden padding are never changed.
@@ -152,6 +165,9 @@ export function tilesetSheetMovePixels(
     if (original !== undefined && (original.x !== cell.x || original.y !== cell.y)) {
       return { ok: false, message: "Two different sheet cells name the same stable tile slot." };
     }
+  }
+  if (hasOutsideAlias(layout, destinations, copy ? [] : sources)) {
+    return { ok: false, message: "A tile edited by this move or copy also appears outside its selected cells." };
   }
   const changes: TilesetSheetPixelChange[] = [];
   for (let index = 0; index < sources.length; index += 1) {
@@ -204,6 +220,7 @@ export function tilesetSheetTransformPixels(
   if (typeof cells === "string") return { ok: false, message: cells };
   const duplicate = uniqueSlots(cells, "source");
   if (duplicate !== null) return { ok: false, message: duplicate };
+  if (hasOutsideAlias(layout, cells)) return { ok: false, message: "A tile in this transform also appears outside the selection." };
   const changes: TilesetSheetPixelChange[] = [];
   for (const destinationCell of cells) {
     const sourceX = transform === "mirror-horizontal" ? selection.x0 + selection.x1 - destinationCell.x : destinationCell.x;

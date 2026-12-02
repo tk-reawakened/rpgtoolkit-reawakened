@@ -1725,13 +1725,35 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
     return Array.from(element.getContext("2d")!.getImageData(at.x, at.y, 1, 1).data);
   }, { x, y });
   const expectStroke = async (rgba: readonly number[]) => {
+    // Canvas reads transparent pixels with zero RGB; the file oracle keeps the legacy key bytes.
     const expected = rgba[3] === 0 ? [0, 0, 0, 0] : rgba;
     await expect.poll(async () => [await visiblePixel(31, 6), await visiblePixel(32, 6)]).toEqual([expected, expected]);
   };
   await main.getByLabel("Brush color").fill("#20b0e0");
+  await main.getByRole("button", { name: "More drawing tools", exact: true }).click();
+  await main.getByRole("menuitem", { name: /^Line\b/ }).click();
+  await canvas.press("Enter");
+  await canvas.press("ArrowRight");
+  await canvas.press("ArrowRight");
+  await expect.poll(() => visiblePixel(2, 0)).toEqual(blue);
+  await canvas.press("Enter");
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
+  expect(await visiblePixel(0, 0)).toEqual(blue);
+  await canvas.press("ControlOrMeta+z");
+  await expect.poll(() => visiblePixel(2, 0)).toEqual([0, 0, 0, 0]);
+  expect(await visiblePixel(0, 0)).toEqual([0, 0, 0, 0]);
+  await main.getByRole("button", { name: "Pencil", exact: true }).click();
   await canvas.scrollIntoViewIfNeeded();
   const box = (await canvas.boundingBox())!;
   const point = (x: number, y: number) => [box.x + (x + 0.5) * box.width / 96, box.y + (y + 0.5) * box.height / 32] as const;
+  await page.mouse.move(...point(28, 6));
+  await page.mouse.down();
+  await page.mouse.move(...point(35, 6));
+  await expectStroke(blue);
+  await page.keyboard.press("Escape");
+  await expectStroke(transparent);
+  await page.mouse.up();
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
   await page.mouse.move(...point(28, 6));
   await page.mouse.down();
   await page.mouse.move(...point(35, 6));
@@ -1747,6 +1769,14 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
     [0, 1, 2, 3].map((x) => ({ x, y: 6, rgba: blue })), 1);
   await expect.poll(() => savedArtwork(page, folder)).toEqual(written);
   await page.screenshot({ path: testInfo.outputPath("connected-sheet.png"), animations: "disabled" });
+  await main.getByRole("button", { name: "Tile", exact: true }).click();
+  const tileCanvas = main.getByRole("img", { name: "Pixel canvas", exact: true });
+  await expect.poll(() => tileCanvas.evaluate((element) => {
+    if (!(element instanceof HTMLCanvasElement)) throw new Error("Missing Tile canvas");
+    return Array.from(element.getContext("2d")!.getImageData(
+      Math.floor(29.5 * element.width / 32), Math.floor(7.5 * element.height / 32), 1, 1,
+    ).data);
+  })).toEqual(pink);
   await page.getByRole("button", { name: "Close Tiles/art.tst", exact: true }).click();
   await openFile(page, tilePath);
   await showSheet();
@@ -1762,6 +1792,16 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await page.mouse.down();
   await page.mouse.move(selectionBox.x + selectionBox.width / 2, selectionY);
   await page.mouse.up();
+  await main.getByRole("button", { name: "More drawing tools", exact: true }).click();
+  await main.getByRole("menuitem", { name: /^Replace Color\b/ }).click();
+  await main.getByLabel("Brush color").fill("#20b0e0");
+  await page.mouse.click(selectionBox.x + 34.5 * selectionBox.width / 96, selectionBox.y + 8.5 * selectionBox.height / 32);
+  await expect.poll(() => visiblePixel(34, 8)).toEqual(blue);
+  expect(await visiblePixel(2, 8)).toEqual([0, 0, 0, 0]);
+  expect(await visiblePixel(29, 7)).toEqual(pink);
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => visiblePixel(34, 8)).toEqual(green);
   await main.getByRole("button", { name: "Mirror selected cells", exact: true }).click();
   await expect.poll(() => visiblePixel(34, 7)).toEqual(pink);
   await expect.poll(() => visiblePixel(29, 8)).toEqual(green);
@@ -1811,6 +1851,8 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
     if (!result.ok) throw result.error;
     return [result.value.width, ...[0, 2, 4, 6].map((i) => result.value.cells[i]!.tile)];
   }).toEqual([4, "art.tst1", "art.tst2", "art.tst3", "art.tst4"]);
+  await expect(main.getByText("Grew roof.tbm to 4 × 1; both legacy files were written.", { exact: true })).toBeVisible();
+  await expect(canvas).toHaveAttribute("width", "128");
   expect(await storedBytes(page, folder, "Bitmap/ridge.tbm")).toEqual(brushBytes);
   const grownArt = new Uint8Array(await storedBytes(page, folder, tilePath));
   const parsed = readTileset(grownArt, tilePath);

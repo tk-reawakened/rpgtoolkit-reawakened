@@ -2,7 +2,7 @@ import { TILESET_ART_COMMANDS, convertTilesetArtToIso, createEditTracker, decode
 import { DOS_PALETTE, isoSourceOffset, type DecodedTexture } from "@tk-reawakened/core";
 import type { Capabilities, DocumentEdited, ImageExportService, OutsideFile, PlatformResult } from "@tk-reawakened/platform-services";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { CommandButton, CommandMenuButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { TilesetArtEffectsPanel } from "./tileset-art-effects-panel.tsx";
 import { TilesetArtDestinationInspector } from "./tileset-art-destination-inspector.tsx";
@@ -56,6 +56,17 @@ const TILESET_ART_VIEW_COMMANDS = defineCommands<TilesetArtViewCommandContext>([
   { id: "tilesetDestination.open", label: "Save Tile to Tileset", description: "Open the destination review inspector to copy the accepted tile raster into another project tileset.", category: "Edit",
     enabled: (context) => context.destinationAvailable || "Choose a current tile and connect destination tileset saving", run: (context) => context.openDestination() },
 ]);
+
+const SHEET_MORE_TOOL_COMMANDS = {
+  fill: "tilesetArt.selectFill",
+  replace: "tilesetArt.selectReplace",
+  line: "tilesetArt.selectLine",
+  rectangle: "tilesetArt.selectRectangle",
+  "rectangle-filled": "tilesetArt.selectFilledRectangle",
+  ellipse: "tilesetArt.selectEllipse",
+  "ellipse-filled": "tilesetArt.selectFilledEllipse",
+} as const;
+const SHEET_MORE_TOOLS = Object.values(SHEET_MORE_TOOL_COMMANDS);
 
 interface Pixel {
   readonly x: number;
@@ -382,6 +393,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       if (!Number.isInteger(requested) || requested < 1) return;
       cancelGesture();
       setTile(Math.min(requested, Math.max(1, tileCount.current)) - 1);
+      setSurface("tile");
       setCursor({ x: 0, y: 0 });
       setRefusal(null);
     });
@@ -526,7 +538,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     cache.targetContext.strokeStyle = "#000000";
     cache.targetContext.strokeRect(cursorX + 1.5, cursorY + 1.5, cursorSize - 3, cursorSize - 3);
     setCanvasIssue(null);
-  }, [active, color, cursor, previewVersion, selectedTile, shapeAnchor, showGrid, snapshot.conflict, snapshot.readOnly, tiles, tool, transparentBrush]);
+  }, [active, color, cursor, previewVersion, selectedTile, shapeAnchor, showGrid, snapshot.conflict, snapshot.readOnly, surface, tiles, tool, transparentBrush]);
 
   const drainPendingCommands = (): void => {
     let next: (typeof pendingCommandsRef.current)[number] | undefined;
@@ -1047,6 +1059,10 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         <CommandButton command="tilesetArt.selectPencil" aria-pressed={tool === "pencil"} />
         <CommandButton command="tilesetArt.selectEraser" aria-pressed={tool === "eraser"} />
         <CommandButton command="tilesetArt.selectDropper" aria-pressed={tool === "dropper"} />
+        {surface === "sheet" ? <CommandMenuButton commands={SHEET_MORE_TOOLS} label="More drawing tools">
+          {tool === "pencil" || tool === "eraser" || tool === "dropper" ? "More drawing tools" :
+            `Tool: ${TILESET_ART_COMMANDS.definitions.find((command) => command.id === SHEET_MORE_TOOL_COMMANDS[tool])?.label ?? tool}`}
+        </CommandMenuButton> : <>
         <CommandButton command="tilesetArt.selectFill" aria-pressed={tool === "fill"} />
         <CommandButton command="tilesetArt.selectReplace" aria-pressed={tool === "replace"} />
         <CommandButton command="tilesetArt.selectLine" aria-pressed={tool === "line"} />
@@ -1054,6 +1070,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         <CommandButton command="tilesetArt.selectFilledRectangle" aria-pressed={tool === "rectangle-filled"} />
         <CommandButton command="tilesetArt.selectEllipse" aria-pressed={tool === "ellipse"} />
         <CommandButton command="tilesetArt.selectFilledEllipse" aria-pressed={tool === "ellipse-filled"} />
+        </>}
         {surface === "tile" && <>
         <fieldset class="tkr-tileset-art-transforms">
           <legend>Pixel transforms</legend>

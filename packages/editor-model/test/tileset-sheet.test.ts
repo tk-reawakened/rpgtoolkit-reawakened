@@ -109,6 +109,22 @@ test("an overlapping move reads original slots and clears only the cells left be
   ]);
 });
 
+test("selection operations refuse writes through slots outside their footprint", () => {
+  const layout = tilesetSheetLayout({
+    width: 3,
+    height: 1,
+    cells: ["roof.tst1", "roof.tst2", "roof.tst1"].map((tile) => ({ tile, r: 0, g: 0, b: 0 })),
+  }, "Tiles/roof.tst", 2);
+  ok(layout.ok);
+  const tiles = [11, 44].map((color) => ({ width: 1, height: 1, pixels: [color, 0, 0, 255] }));
+  const first = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  const second = { x0: 1, y0: 0, x1: 1, y1: 0 };
+  ok(!tilesetSheetMovePixels(layout.value, tiles, first, 1, 0, false).ok);
+  ok(tilesetSheetMovePixels(layout.value, tiles, first, 1, 0, true).ok, "copy reads a shared slot without writing to it");
+  ok(!tilesetSheetMovePixels(layout.value, tiles, second, -1, 0, true).ok);
+  ok(!tilesetSheetTransformPixels(layout.value, tiles, { ...first, x1: 1 }, "mirror-horizontal").ok);
+});
+
 test("sheet mirror reverses asymmetric neighboring cells and local pixels without changing slot identities", () => {
   const layout = tilesetSheetLayout({
     width: 2,
