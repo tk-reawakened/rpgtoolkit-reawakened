@@ -29,11 +29,13 @@ context:
 
 ## Implementation Notes
 
-`TkrPcmProcessor.handleWithoutDecoder` preserves non-compressed bank messages and reports `decoder.error` for the rejected compressed bank; `probeDesktopCsp` already checks desktop error visibility and nonzero SF2 PCM before/after rejection. The historical Linux failure showed a running, advancing context and ready voice 2 but zero output in a 0.544-second post-rejection window; the retry passed. Do not claim ALSA/PulseAudio diagnostics caused the zero. Expanded the post-rejection measurement to a full three-second MIDI loop, preserving the positive-energy threshold, and meter timeouts now include requested frames and context state/time/rate for evidence if another failure occurs.
+`TkrPcmProcessor.handleWithoutDecoder` preserves uncompressed banks and reports `decoder.error` for rejected compressed banks; production decoder logic is unchanged. The historical Linux failure showed a running, advancing context and a ready voice but zero output in the first 24,000 frames (~0.544 seconds), while the retry passed; its cause remains unproven. The packaged probe now reports first-window and full-three-second energies from the same uninterrupted capture, plus the worklet frame at which it handled `play`, the capture start/end frames, and the play-to-capture frame gap. A deterministic meter control emits silence for the first 24,000 frames then a known signal, proving late signal and full-window energy are distinguished; the original positive-energy threshold remains.
 
 ## Verification
 
 **Commands:**
-- `node --check packages/runner-web/test/worklet-decoder-probe.mjs` -- passed; syntax is valid.
-- `pnpm desktop:input` -- failed before the desktop probe reached its audio checks: `the debugging socket failed before the Runtime.evaluate reply` (exit 1). No audio outcome is claimed from this run; exact-head CI remains required.
-- Exact-head CI `desktop:input` on the draft PR -- expected: same packaged desktop probe passes with nonzero energy after a complete post-rejection loop.
+- `node --check` for the probe module, injected worklet meter and desktop probe -- passed.
+- `node --test packages/runner-web/test/worklet-decoder-meter.test.mjs` -- passed (1/1), proving first-window/later-window separation, the silent negative, and worklet play-frame instrumentation.
+- `pnpm desktop:input` (first isolated attempt) -- failed before audio evaluation: `the debugging socket failed before the Runtime.evaluate reply` (exit 1).
+- Updated `pnpm desktop:input` -- failed before the decoder/audio probe: the gate timed out while status remained `Starting live player…` and `window.__live` stayed unset. No audio outcome is claimed from this run.
+- Exact-head CI and fresh independent review -- pending; issue stays open and this branch is diagnostic-only.

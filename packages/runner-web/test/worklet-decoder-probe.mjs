@@ -2,13 +2,13 @@
 import { CuePlayer } from "@tk-reawakened/synth";
 import { connectSinkToGraph, PcmSink } from "../src/audio-sink.ts";
 
-const waitMessage = (port, kind, timeoutMs = 5000) => new Promise((resolve, reject) => {
+const waitMessage = (port, kind, timeoutMs = 5000, accept = () => true) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => {
     port.removeEventListener("message", handler);
     reject(new Error(`worklet did not report ${kind}`));
   }, timeoutMs);
   const handler = (event) => {
-    if (event.data.kind !== kind) return;
+    if (event.data.kind !== kind || !accept(event.data)) return;
     clearTimeout(timer);
     port.removeEventListener("message", handler);
     resolve(event.data);
@@ -16,6 +16,38 @@ const waitMessage = (port, kind, timeoutMs = 5000) => new Promise((resolve, reje
   port.addEventListener("message", handler);
   port.start();
 });
+async function measureCapture(meter, frames = 24000, control = null) {
+  const context = meter.context;
+  const sampleRate = Number(context?.sampleRate);
+  const renderedMs = Number.isFinite(frames) && Number.isFinite(sampleRate) && sampleRate > 0
+    ? frames / sampleRate * 1000 * 3
+    : 5000;
+  const timeoutMs = Math.max(5000, Math.ceil(Number.isFinite(renderedMs) ? renderedMs : 5000));
+  const result = waitMessage(meter.port, "measured", timeoutMs);
+  const firstWindowFrames = Math.min(frames, 24_000);
+  meter.port.postMessage({
+    kind: control === null ? "measure" : "measure-control",
+    frames,
+    firstWindowFrames,
+    ...(control === null ? {} : { control }),
+  });
+  try {
+    return await result;
+  } catch (error) {
+    throw new Error(`worklet meter timed out: ${JSON.stringify({
+      frames,
+      firstWindowFrames,
+      sampleRate: context?.sampleRate ?? null,
+      state: context?.state ?? null,
+      currentTime: context?.currentTime ?? null,
+      timeoutMs,
+    })}`, { cause: error });
+  }
+}
+
+async function measure(meter, frames = 24000) {
+  return (await measureCapture(meter, frames)).energy;
+}
 
 async function readDecoderSource(port) {
   const result = waitMessage(port, "source");
@@ -38,27 +70,6 @@ async function setup(url) {
   return { context, control, processor, meter };
 }
 
-async function measure(meter, frames = 24000) {
-  const context = meter.context;
-  const sampleRate = Number(context?.sampleRate);
-  const renderedMs = Number.isFinite(frames) && Number.isFinite(sampleRate) && sampleRate > 0
-    ? frames / sampleRate * 1000 * 3
-    : 5000;
-  const timeoutMs = Math.max(5000, Math.ceil(Number.isFinite(renderedMs) ? renderedMs : 5000));
-  const result = waitMessage(meter.port, "measured", timeoutMs);
-  meter.port.postMessage({ kind: "measure", frames });
-  try {
-    return (await result).energy;
-  } catch (error) {
-    throw new Error(`worklet meter timed out: ${JSON.stringify({
-      frames,
-      sampleRate: context?.sampleRate ?? null,
-      state: context?.state ?? null,
-      currentTime: context?.currentTime ?? null,
-      timeoutMs,
-    })}`, { cause: error });
-  }
-}
 
 export async function probeWorkletDecoder(url) {
   const bank = new Uint8Array(await (await fetch("/packages/synth/test/fixtures/test-minimal.sf3")).arrayBuffer());
@@ -482,6 +493,12 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
     const pending = waitMessage(control.port, "pending");
     control.port.postMessage({ kind: "pending" });
     await pending;
+    // Control the meter with 24,000 silent frames followed by a deterministic signal.
+    const measurementControl = await measureCapture(meter, 24_128, { silenceFrames: 24_000, level: 0.25 });
+    if (measurementControl.firstWindowEnergy !== 0 || measurementControl.lateWindowEnergy <= 0.0001
+      || measurementControl.energy <= 0.0001 || measurementControl.frames !== 24_128) {
+      throw new Error(`worklet meter missed deterministic late-signal control: ${JSON.stringify(measurementControl)}`);
+    }
     snapshotContext("graph-connected");
 
     const initialReady = waitForReady(1);
@@ -515,10 +532,13 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
     graph.send({ kind: "load", voice: 2, track: "music", asset: "media/test.mid", data: midi });
     const ready = await afterReady;
     if (ready.kind !== "ready") throw new Error(`SF2 voice failed after decoder rejection: ${JSON.stringify(ready)}`);
+    const playHandled = waitMessage(graph.node.port, "probe.play-handled", 5000, (event) => event.voice === 2);
     graph.send({ kind: "play", voice: 2, cue: 2, loop: true, volume: 100, positionTicks: 0 });
-    // Sample a complete three-second loop, giving the packaged render graph the same timing margin as the baseline.
+    const playTiming = await playHandled;
+    // Capture the first 24,000 frames and the full three-second loop in one uninterrupted measurement.
     const afterFailureFrames = Math.ceil(context.sampleRate * 3);
-    const energy = await measure(meter, afterFailureFrames);
+    const capture = await measureCapture(meter, afterFailureFrames);
+    const energy = capture.energy;
     snapshotContext("post-rejection-sf2-rendered");
     graph.send({ kind: "stop", voice: 2 });
     control.disconnect();
@@ -528,7 +548,20 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
       ready: ready.kind,
       beforeFailureEnergy,
       energy,
+      firstWindowEnergy: capture.firstWindowEnergy,
+      lateWindowEnergy: capture.lateWindowEnergy,
+      firstWindowFrames: capture.firstWindowFrames,
       afterFailureFrames,
+      playHandledFrame: playTiming.frame,
+      captureStartFrame: capture.startFrame,
+      captureEndFrame: capture.endFrame,
+      playToCaptureFrames: capture.startFrame - playTiming.frame,
+      measurementControl: {
+        firstWindowEnergy: measurementControl.firstWindowEnergy,
+        lateWindowEnergy: measurementControl.lateWindowEnergy,
+        energy: measurementControl.energy,
+        frames: measurementControl.frames,
+      },
       bankBytes: bankBytes.byteLength,
       midiBytes: midi.byteLength,
       outputSink: "none",
