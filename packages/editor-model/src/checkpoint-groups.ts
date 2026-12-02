@@ -45,6 +45,8 @@ export interface CheckpointEnvironment {
   readonly consent: (paths: readonly string[], purpose?: "reviewed-scripts") => Promise<boolean>;
   /** Read authoritative open-document state instead of stale bytes on disk. */
   readonly current?: (path: string) => Promise<Uint8Array | null>;
+  /** A saved prerequisite may be retained when restoring an ordered group would otherwise invalidate other references. */
+  readonly retainOnOrderedRestore?: (path: string, saved: Uint8Array | null, wanted: Uint8Array | null) => string | null;
   /** A host may route an authoritative open document through accepted edits and normal save. */
   readonly write?: (path: string, bytes: Uint8Array | null, context: HistoryWriteContext) => Promise<PlatformResult<void>>;
 }
@@ -376,6 +378,16 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     for (const file of files) visitPrerequisiteFirst(file);
     return ordered;
   };
+  const prerequisitesReady = async (group: CheckpointGroup, file: CheckpointFile): Promise<string | null> => {
+    for (const path of file.dependsOn ?? []) {
+      const prerequisite = group.files.find((candidate) => foldPath(candidate.path) === foldPath(path));
+      if (prerequisite === undefined || prerequisite.status !== "written" && prerequisite.status !== "already-as-wanted"
+        || await canonical(path) !== prerequisite.path || await diskHash(path) !== prerequisite.after) {
+        return `${file.path} depends on ${path}, which is not at the checkpoint's recorded version.`;
+      }
+    }
+    return null;
+  };
   const execute = async (group: CheckpointGroup): Promise<CheckpointGroup> => {
     if (group.reason === "before-script") throw new Error("Script checkpoints are restore-only. Review the current programs to apply again.");
     const ordered = group.schema === 2 ? { discardHistory: true } : undefined;
@@ -406,22 +418,9 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     for (let index = 0; index < group.files.length; index++) {
       const file = group.files[index]!;
       if (file.status === "written" || file.status === "uncovered" || (group.reason === "before-restore" && notRestored(file))) continue;
-      let dependencyFailed = false;
-      for (const dependency of file.dependsOn ?? []) {
-        const prerequisite = group.files.find((candidate) => foldPath(candidate.path) === foldPath(dependency));
-        const ready = prerequisite !== undefined
-          && (prerequisite.status === "written" || prerequisite.status === "already-as-wanted")
-          && await diskHash(dependency) === prerequisite.after;
-        if (!ready) {
-          file.status = "failed";
-          file.message = `${file.path} depends on ${dependency}, which is not at the checkpoint's recorded version.`;
-          await persist(group);
-          dependencyFailed = true;
-          break;
-        }
-      }
-      if (dependencyFailed) break;
       try {
+        const dependencyRefusal = await prerequisitesReady(group, file);
+        if (dependencyRefusal !== null) throw new Error(dependencyRefusal);
         if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
         const now = await currentHash(file.path);
         const interrupted = file.status === "writing" || file.status === "failed";
@@ -453,6 +452,8 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         if (lateRefusal !== null) throw new Error(lateRefusal);
         const expected = env.write === undefined ? null : await contents(file.before);
         if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
+        const lateDependencyRefusal = await prerequisitesReady(group, file);
+        if (lateDependencyRefusal !== null) throw new Error(lateDependencyRefusal);
         if (env.write !== undefined) unwrap(await env.write(file.path, bytes, {
           groupId: group.id,
           expected,
@@ -545,9 +546,9 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         const previousRefusals = new Map<string, string>();
         const eligible: string[] = [];
         for (const file of selected) {
-          const kept = (source.reason === "before-restore" ? reversalRefusal(file) : null) ?? await pathConflict(canonical, file.path);
-          if (kept === null) eligible.push(file.path);
-          else previousRefusals.set(file.path, kept);
+          const blocked = await pathConflict(canonical, file.path);
+          if (blocked !== null) previousRefusals.set(file.path, blocked);
+          else if (source.reason !== "before-restore" || reversalRefusal(file) === null) eligible.push(file.path);
         }
         const expected = await options.confirmBefore?.(eligible);
         if (expected === null) throw new Error("Cancelled: nothing was changed.");
@@ -561,6 +562,11 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
             targets.push(noOp(file.path, "kept-changed", kept, restoreDependsOn));
             continue;
           }
+          const reversalBlocked = source.reason === "before-restore" ? reversalRefusal(file) : null;
+          if (reversalBlocked !== null && (source.schema !== 2 || desiredHash === null)) {
+            targets.push(noOp(file.path, "kept-changed", reversalBlocked, restoreDependsOn));
+            continue;
+          }
           const actual = await current(file.path);
           if (expected?.has(file.path) && !sameBytes(actual, expected.get(file.path)!)) {
             const refused = `${file.path} changed after restore confirmation, so it was not restored. Choose the version again.`;
@@ -572,8 +578,10 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
           const expectedBefore = actual;
           // A delete requires a successful write receipt, not merely the intent captured before the operation.
           const registeredAfter = file.status === "written" ? file.after : null;
-          if (actualHash === desiredHash) {
+          if (actualHash === desiredHash && (reversalBlocked === null || await diskHash(file.path) === desiredHash)) {
             targets.push(noOp(file.path, "already-as-wanted", "Already as wanted", restoreDependsOn, { before: actual, after: desired }));
+          } else if (reversalBlocked !== null) {
+            targets.push(noOp(file.path, "kept-changed", reversalBlocked, restoreDependsOn));
           } else if (source.reason === "before-restore" && actualHash !== file.after) {
             targets.push(noOp(file.path, "kept-changed", "This file has changed since the previous restore; its newer contents were kept.", restoreDependsOn));
           } else if (source.reason === "before-script" && desiredHash !== null && actualHash !== file.after) {
@@ -581,7 +589,13 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
           } else if (desiredHash === null && actual !== null && actualHash !== registeredAfter && !deleteUncertain.has(foldPath(file.path))) {
             targets.push(noOp(file.path, "kept-uncertain", "The file no longer matches the bytes recorded by this operation, so it was kept.", restoreDependsOn));
           } else {
-            targets.push({ path: file.path, bytes: desired, expectedBefore, dependsOn: restoreDependsOn });
+            const retained = source.schema === 2 ? env.retainOnOrderedRestore?.(file.path, actual, desired) ?? null : null;
+            if (retained !== null && await diskHash(file.path) !== actualHash) {
+              throw new Error(`${file.path} has unsaved changes; save or discard them before ordered checkpoint recovery.`);
+            }
+            targets.push(retained === null
+              ? { path: file.path, bytes: desired, expectedBefore, dependsOn: restoreDependsOn }
+              : noOp(file.path, "already-as-wanted", retained, restoreDependsOn, { before: actual, after: actual }));
           }
         }
         const group = await capture(targets, "before-restore", { restores: id, uncovered: source.uncovered, isolateRefusals });

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { DOS_PALETTE, readTileset, tilesetDetail, writeTileset } from "@tk-reawakened/core";
 import { createDocumentIdentity } from "../src/identity.ts";
+import { retireSavedDocumentUndo } from "../src/binary-document.ts";
 import { createTilesetArtDocument, openTilesetArtDocument, tilesetArtCodec, type AppendTilesetTileCommand, type PaintTilesetPixelsCommand, type PaintTilesetSheetPixelsCommand, type TransformTilesetPixelsCommand } from "../src/tileset-art-document.ts";
 
 const PATH = "Tiles/art.tst";
@@ -407,4 +408,68 @@ test("the command boundary rejects malformed, sparse, and oversized pixel gestur
   const oversizedChannel = new Array<number>(16 * 16 * 4).fill(0);
   oversizedChannel[3] = 256;
   ok(!tilesetArtCodec.isCommand({ ...validAppend, rgba: oversizedChannel }));
+});
+test("ordered recovery retires only its saved edit and preserves later undo and redo across a delayed write", async () => {
+  const original = bytesOf(2, [new Uint8Array(16 * 16 * 3).fill(1)]);
+  const structuralBytes = bytesOf(2, [new Uint8Array(16 * 16 * 3).fill(2)]);
+  const host = createMemoryPlatformServices({ files: { [PATH]: original } });
+  const { promise: writeStarted, resolve: startWrite } = Promise.withResolvers<void>();
+  const { promise: writeGate, resolve: releaseWrite } = Promise.withResolvers<void>();
+  const documentStorage = {
+    readProject: host.fs.readProject.bind(host.fs),
+    async writeProject(projectId: string, path: string, bytes: Uint8Array) {
+      if (path === PATH) {
+        startWrite();
+        await writeGate;
+      }
+      return host.fs.writeProject(projectId, path, bytes);
+    },
+  };
+  const opened = createTilesetArtDocument(documentStorage, identity, original);
+  ok(opened.ok);
+  const document = opened.document;
+  const structural = document.restoreVersion(structuralBytes, "Ordered checkpoint recovery");
+  ok(structural.ok);
+  const saving = document.save();
+  await writeStarted;
+  const laterPaint = document.apply(paint([{ x: 0, y: 0, rgba: [255, 0, 0, 255] }]));
+  ok(laterPaint.ok);
+  const laterRedo = document.apply(paint([{ x: 1, y: 0, rgba: [0, 0, 255, 255] }]));
+  ok(laterRedo.ok);
+  ok(document.undo(laterRedo.editId).ok);
+  try {
+    ok(document.getSnapshot().dirty);
+  } finally {
+    releaseWrite();
+  }
+  ok((await saving).ok);
+  ok(document.getSnapshot().dirty);
+  ok(retireSavedDocumentUndo(document, structural.editId));
+  deepEqual(document.getSnapshot().edits.map(({ editId }) => editId), [laterPaint.editId]);
+  ok(document.getSnapshot().canRedo);
+  ok(document.undo(laterPaint.editId).ok);
+  deepEqual(document.serialize(), structuralBytes);
+  equal(document.getSnapshot().dirty, false);
+  ok(document.redo(laterPaint.editId).ok);
+  ok(document.getSnapshot().dirty);
+  ok(document.redo(laterRedo.editId).ok);
+  deepEqual(document.getSnapshot().edits.map(({ editId }) => editId), [laterPaint.editId, laterRedo.editId]);
+});
+
+test("ordered recovery does not retire an edit that was undone before retirement", async () => {
+  const original = bytesOf(2, [new Uint8Array(16 * 16 * 3)]);
+  const structuralBytes = bytesOf(2, [new Uint8Array(16 * 16 * 3).fill(3)]);
+  const host = createMemoryPlatformServices({ files: { [PATH]: original } });
+  const opened = createTilesetArtDocument(host.fs, identity, original);
+  ok(opened.ok);
+  const document = opened.document;
+  const structural = document.restoreVersion(structuralBytes, "Ordered checkpoint recovery");
+  ok(structural.ok);
+  ok((await document.save()).ok);
+  ok(document.undo(structural.editId).ok);
+  const before = document.getSnapshot();
+  const bytesBefore = document.serialize();
+  equal(retireSavedDocumentUndo(document, structural.editId), false);
+  equal(document.getSnapshot(), before);
+  deepEqual(document.serialize(), bytesBefore);
 });

@@ -134,6 +134,7 @@ test("retry checks prerequisite bytes on disk, refuses stale authority, and resu
   host.seed(bitmapPath, oldBitmap);
   let authoritativeTileset = oldTileset;
   let failBitmap = true;
+  let changeAfterConsent = false;
   const fs: FileSystemService = { ...env.fs, async writeProject(projectId, path, value) {
     if (path === bitmapPath && failBitmap) {
       failBitmap = false;
@@ -144,6 +145,13 @@ test("retry checks prerequisite bytes on disk, refuses stale authority, and resu
   const groups = createCheckpointGroups({
     ...env,
     fs,
+    consent: async () => {
+      if (changeAfterConsent) {
+        changeAfterConsent = false;
+        host.seed(tilesetPath, oldTileset);
+      }
+      return true;
+    },
     current: async (path) => {
       if (path === tilesetPath) return authoritativeTileset;
       const saved = await fs.readProject(env.projectId, path);
@@ -164,9 +172,46 @@ test("retry checks prerequisite bytes on disk, refuses stale authority, and resu
   equal(retried.value.files[1]?.message?.includes("not at the checkpoint's recorded version"), true);
   deepEqual(host.bytesOf(bitmapPath), oldBitmap);
   host.seed(tilesetPath, newTileset);
+  changeAfterConsent = true;
+  const tooLate = await groups.retry(committed.value.id);
+  ok(tooLate.ok);
+  equal(tooLate.value.files[1]?.status, "failed");
+  deepEqual(host.bytesOf(bitmapPath), oldBitmap, "replacement during confirmation cannot publish a dangling bitmap");
+  host.seed(tilesetPath, newTileset);
   const resumed = await groups.retry(committed.value.id);
   ok(resumed.ok);
   deepEqual(resumed.value.files.map((file) => file.status), ["written", "written"]);
+  deepEqual(host.bytesOf(bitmapPath), newBitmap);
+});
+
+test("reversing a partial restore accepts a verified prerequisite that never changed", async () => {
+  const { host, env } = fixture();
+  const tilesetPath = "Tiles/roof.tst";
+  const bitmapPath = "Bitmap/roof.tbm";
+  const oldTileset = bytes("old tiles");
+  const newTileset = bytes("new tiles");
+  const oldBitmap = bytes("old layout");
+  const newBitmap = bytes("new layout");
+  host.seed(tilesetPath, oldTileset);
+  host.seed(bitmapPath, oldBitmap);
+  let refuseTileset = false;
+  const groups = createCheckpointGroups({ ...env, fs: { ...env.fs, async writeProject(projectId, path, value) {
+    if (refuseTileset && path === tilesetPath) return platformError("io-error", "tileset write refused");
+    return env.fs.writeProject(projectId, path, value);
+  } } });
+  const committed = await groups.commit([
+    { path: tilesetPath, bytes: newTileset },
+    { path: bitmapPath, bytes: newBitmap, dependsOn: [tilesetPath] },
+  ]);
+  ok(committed.ok);
+  refuseTileset = true;
+  const partial = await groups.restore(committed.value.id);
+  ok(partial.ok);
+  deepEqual(partial.value.files.map(({ path, status }) => [path, status]), [[bitmapPath, "written"], [tilesetPath, "failed"]]);
+  const reversed = await groups.restore(partial.value.id);
+  ok(reversed.ok);
+  deepEqual(reversed.value.files.map(({ path, status }) => [path, status]), [[tilesetPath, "already-as-wanted"], [bitmapPath, "written"]]);
+  deepEqual(host.bytesOf(tilesetPath), newTileset);
   deepEqual(host.bytesOf(bitmapPath), newBitmap);
 });
 

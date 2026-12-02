@@ -52,7 +52,7 @@ const SHEET_COMMANDS = defineCommands<SheetCommandContext>([
     enabled: selectedEdit, run: (context) => context.transform("mirror-horizontal") },
   { id: "tilesetSheet.flipCells", label: "Flip selected cells", description: "Flip selected sheet cells and their local pixels as one undoable artwork edit.", category: "Edit",
     enabled: selectedEdit, run: (context) => context.transform("flip-vertical") },
-  { id: "tilesetSheet.grow", label: "Grow sheet", description: "Add paintable cells without changing existing tile numbers. Saves the tileset before the larger layout; restore both in project History.", category: "Edit",
+  { id: "tilesetSheet.grow", label: "Grow sheet", description: "Add paintable cells without changing tile numbers. Saves the tileset before the larger layout; project History can restore the layout.", category: "Edit",
     enabled: (context) => context.canGrow || "Choose a saved tile bitmap in a writable tileset", run: (context) => context.grow() },
   { id: "tilesetSheet.saveBrush", label: "Save selection as brush", description: "Persist the selected sheet cells as a new legacy bitmap brush.", category: "File",
     enabled: (context) => context.canSaveBrush || "Select sheet cells, name the brush, and choose a writable bitmap", run: (context) => context.saveBrush() },
@@ -309,7 +309,11 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     }
     dirty.clear();
     const active = gesture.current;
-    if (active === null || active.revision !== snapshot.revision) return;
+    if (active === null) return;
+    if (active.revision !== snapshot.revision || active.pointerId === null && active.tool !== tool) {
+      gesture.current = null;
+      return;
+    }
     let brush: PixelRgba | undefined;
     for (const change of active.changes.values()) {
       if (brush !== change.rgba) {
@@ -324,7 +328,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
         else context.fillRect(x, y, 1, 1);
       }
     }
-  }, [cellsBySlot, snapshot.revision, snapshot.tileSize, snapshot.tiles, version]);
+  }, [cellsBySlot, snapshot.revision, snapshot.tileSize, snapshot.tiles, tool, version]);
 
   const sheetWidth = layout === null ? 0 : layout.width * snapshot.tileSize;
   const sheetHeight = layout === null ? 0 : layout.height * snapshot.tileSize;
@@ -332,7 +336,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
   const selectedTile = cell?.tile ?? null;
   useLayoutEffect(() => {
     const target = preview.current;
-    const source = canvas.current;
+    const source = basePixels.current;
     if (target === null || source === null || cell === null) return;
     const size = snapshot.tileSize;
     const area = selection ?? { x0: cell.x, y0: cell.y, x1: cell.x, y1: cell.y };
@@ -340,7 +344,9 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     const height = (area.y1 - area.y0 + 1) * size;
     target.width = width;
     target.height = height;
-    target.getContext("2d")?.drawImage(source, area.x0 * size, area.y0 * size, width, height, 0, 0, width, height);
+    const x = area.x0 * size;
+    const y = area.y0 * size;
+    target.getContext("2d")?.putImageData(source, -x, -y, x, y, width, height);
   }, [cell, selection, snapshot.tileSize, snapshot.tiles]);
 
   const applyMove = (copy: boolean): void => {
@@ -645,7 +651,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
           <label>Sheet columns <input type="number" min={layout?.width ?? 1} value={growWidth} onInput={(event) => setGrowWidth(event.currentTarget.value)} disabled={browser?.growSheet === undefined || growing || layout === null} /></label>
           <label>Sheet rows <input type="number" min={layout?.height ?? 1} value={growHeight} onInput={(event) => setGrowHeight(event.currentTarget.value)} disabled={browser?.growSheet === undefined || growing || layout === null} /></label>
           <CommandButton command="tilesetSheet.grow" />
-          <p>Growth saves both files and starts fresh Undo history for them. Restore the growth in project History.</p>
+          <p>Growth saves both files and starts fresh Undo history for them. Project History can restore the old layout without removing allocated tile slots.</p>
         </fieldset>
       </aside>
     </div>

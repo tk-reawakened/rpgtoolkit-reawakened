@@ -79,13 +79,21 @@ test("growth records the existing two files, then appends transparent slots with
   deepEqual(host.bytesOf(tilesetPath), grownTileset);
   const savedDirtyEdit = await openTileset.document.save("manual");
   ok(savedDirtyEdit.ok);
+  const paintedTileset = host.bytesOf(tilesetPath)!;
   const restored = await workspace.restoreHistoryGroup(result.value.id);
-  deepEqual(restored.files.map(({ path, result }) => [path, result]), [[bitmapPath, "restored"], [tilesetPath, "restored"]]);
+  deepEqual(restored.files.map(({ path, result }) => [path, result]), [[bitmapPath, "restored"], [tilesetPath, "already-as-wanted"]]);
   deepEqual(openTileset.document.serialize(), host.bytesOf(tilesetPath));
   deepEqual(openBitmap.document.serialize(), host.bytesOf(bitmapPath));
-  deepEqual(host.bytesOf(tilesetPath), initialTileset);
+  deepEqual(host.bytesOf(tilesetPath), paintedTileset, "restoring the layout preserves ordinary edits and allocated slots");
   deepEqual(host.bytesOf(bitmapPath), initialBitmap);
-  equal(workspace.undo(openTileset.document).ok, false, "restoring the group establishes a fresh saved baseline");
+  const versions = await workspace.history.documentTimeline(tilesetPath);
+  const oldVersion = versions.find(({ reason }) => reason === "checkpoint");
+  ok(oldVersion !== undefined);
+  deepEqual((await workspace.history.preview(oldVersion.id))?.bytes, initialTileset);
+  const refusedShrink = await workspace.restoreHistoryEntry(oldVersion.id);
+  equal(refusedShrink.files[0]?.result, "failed");
+  match(refusedShrink.files[0]?.message ?? "", /remove saved slots/);
+  deepEqual(host.bytesOf(tilesetPath), paintedTileset);
   equal(workspace.undo(openBitmap.document).ok, false, "restoring the group establishes a fresh saved baseline");
   workspace.dispose();
 });
@@ -145,8 +153,39 @@ test("growth recovery refuses a bitmap currently owned by another editor and can
   deepEqual(host.bytesOf(tilesetPath), grownTileset);
   foreignBytes = null;
   const restored = await workspace.restoreHistoryGroup(grown.value.id);
-  deepEqual(restored.files.map(({ path, result }) => [path, result]), [[bitmapPath, "restored"], [tilesetPath, "restored"]]);
+  deepEqual(restored.files.map(({ path, result }) => [path, result]), [[bitmapPath, "restored"], [tilesetPath, "already-as-wanted"]]);
   deepEqual(host.bytesOf(bitmapPath), initialBitmap);
+  workspace.dispose();
+});
+
+test("restoring an earlier sheet layout preserves slots used by a later brush and sheet growth", async () => {
+  const { host, workspace, grow, initialBitmap } = project();
+  host.answerQuestions("continue", "continue");
+  const firstGrowth = await grow(3, 1);
+  ok(firstGrowth.ok);
+  const brush = await saveTilesetSheetBrush({
+    fs: host.fs, projectId, layout: { projectFolder: groupFolder }, checkpoints: workspace.checkpoints,
+    tilesetPath, bitmapPath, fileName: "ridge", selection: { x0: 2, x1: 2, y0: 0, y1: 0 },
+    references: ["outside\\roof.tst3"],
+  });
+  ok(brush.ok);
+  const later = await growTilesetSheet({
+    fs: host.fs, projectId, layout: { projectFolder: groupFolder }, checkpoints: workspace.checkpoints,
+    request: { tilesetPath, bitmapPath: brush.value.path, width: 2, height: 1 },
+  });
+  ok(later.ok);
+  const tileset = host.bytesOf(tilesetPath)!;
+  const laterBrush = host.bytesOf(brush.value.path)!;
+  const restored = await workspace.restoreHistoryGroup(firstGrowth.value.id);
+  deepEqual(restored.files.map(({ path, result }) => [path, result]), [[bitmapPath, "restored"], [tilesetPath, "already-as-wanted"]]);
+  deepEqual(host.bytesOf(bitmapPath), initialBitmap);
+  deepEqual(host.bytesOf(tilesetPath), tileset);
+  deepEqual(host.bytesOf(brush.value.path), laterBrush);
+  const tst = readTileset(tileset);
+  const tbm = readTileBitmap(new BinaryReader(laterBrush));
+  ok(tst.ok && tbm.ok);
+  equal(tst.value.tiles.length, 4);
+  deepEqual(tbm.value.cells.filter(({ tile }) => tile !== "").map(({ tile }) => tile), ["outside\\roof.tst3", "outside\\roof.tst4"]);
   workspace.dispose();
 });
 
