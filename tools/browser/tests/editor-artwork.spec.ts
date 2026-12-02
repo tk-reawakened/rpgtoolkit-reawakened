@@ -1146,8 +1146,28 @@ test("actual browser recalls palette-bank colors and paints an eyedropper sample
   await expect(main.getByRole("button", { name: "Pencil", exact: true })).toHaveAttribute("aria-pressed", "true");
   await place(6, 7);
   await expectPixel(page, original, 6, 7, green);
+
+  await main.getByRole("button", { name: "Filled Rectangle", exact: true }).click();
+  await place(10, 10);
+  await place(12, 12);
+  await expectPixel(page, original, 11, 11, green);
+  await main.getByRole("button", { name: "Ellipse", exact: true }).click();
+  await place(16, 10);
+  await place(18, 12);
+  await expectPixel(page, original, 17, 10, green);
+  await expectPixel(page, original, 17, 11, rgbaAt(decoded(source, "Tiles/art.tst"), 17, 11));
+  await main.getByRole("button", { name: "Transparent Eraser", exact: true }).click();
+  await place(10, 10);
+  await expectPixel(page, original, 10, 10, [0, 0, 0, 0]);
+  await expectPixel(page, original, 11, 10, green);
+
+  const extra: PixelChange[] = [{ x: 6, y: 7, rgba: green }, { x: 10, y: 10, rgba: [0, 0, 0, 0] }];
+  for (const [x, y] of [
+    [11, 10], [12, 10], [10, 11], [11, 11], [12, 11], [10, 12], [11, 12], [12, 12], // filled rectangle except erased corner
+    [17, 10], [16, 11], [18, 11], [17, 12], // outline only
+  ] as const) extra.push({ x, y, rgba: green });
   await saveArtwork(page);
-  expect(await savedArtwork(page, folder)).toEqual(changed(painted, [{ x: 6, y: 7, rgba: green }]));
+  expect(await savedArtwork(page, folder)).toEqual(changed(painted, extra));
   await assertCleanSurface(page, errors, testInfo);
 });
 
