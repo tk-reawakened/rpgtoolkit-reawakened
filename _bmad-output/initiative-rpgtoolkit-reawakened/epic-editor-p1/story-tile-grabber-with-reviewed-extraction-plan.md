@@ -68,7 +68,7 @@ Focused verification passed on the candidate worktree:
 - `pnpm exec tsc -b packages/editor-model packages/editor-ui`
 - `pnpm --filter @tk-reawakened/host-web typecheck:tests`
 - `pnpm --filter @tk-reawakened/runner-harness typecheck:tests`
-- `node --test packages/editor-model/test/tile-grabber.test.ts packages/editor-model/test/tileset-art-destination.test.ts packages/editor-ui/test/tile-grabber-panel.test.ts packages/editor-ui/test/tileset-art-view.test.ts packages/runner-harness/test/tile-grabber-runner.test.ts` — 61/61 passed.
+- `node --test packages/editor-model/test/tile-grabber.test.ts packages/editor-model/test/tileset-art-destination.test.ts packages/editor-ui/test/tile-grabber-panel.test.ts packages/editor-ui/test/tileset-art-view.test.ts packages/runner-harness/test/tile-grabber-runner.test.ts` — 65/65 passed, including selected-only extraction lookup, fractional canvas coordinates, preset fit reset, clamped keyboard navigation, selected-editor-tile independence, and one-copy destination preparation regressions.
 - `pnpm exec playwright test tools/browser/tests/editor-artwork.spec.ts --grep='actual browser aligns an odd sheet|actual browser saves ISO and legacy-16 tiles' --workers=1` — 2/2 passed. The browser writes each format, then its exact saved bytes are reopened and consumed by `runTracerScene`; the standard keyed pixel remains transparent, ISO uses its saved diamond, and all four runner pixels for the selected 16×16 sample match.
 
 ## Plan Change Log
@@ -101,6 +101,12 @@ Focused verification passed on the candidate worktree:
 | Runner proof did not use the saved ISO or legacy-16 destination bytes. | **Fixed:** real-browser test saves both formats, reads their actual bytes, and passes them to `runTracerScene`; asserts the ISO interior/exterior and all four pixels of a distinct legacy-16 sample. |
 | Browser proof keyed only a gap pixel and did not verify returning from destination review. | **Fixed:** a keyed magenta source pixel lies inside the saved standard tile; the browser returns from destination review and verifies origin, margins, gap, selection, key and preview persist. |
 | The batch request union added new shared-service variants. | **Scanned:** additive review-batch/save-batch variants leave the single-slot shapes intact; typed references are the model, UI, host-web service factory, and VS Code generic bridge validator. The repository literal scan and recorded-artifact sweep found no serialized TileDestinationRequest payload/replay fixture to update; the web host typecheck passes. |
+| Batch destination preparation copied the existing slot array once per imported tile. | **Fixed:** prepare the mutable destination slot array once, then install each encoded replacement into it; model regression asserts one full slot-array copy for a multi-item batch. |
+| Changing the selected editor tile incorrectly staled an independent Tile Grabber draft. | **Fixed:** grabber and batch-destination previews depend on the source document revision, not the unrelated current editor tile; real-view test switches tiles while the draft is open and confirms extraction remains available. |
+| Pointer sampling derived content geometry from rounded integer DOM metrics. | **Fixed:** calculate fractional CSS content size, borders and rendered scale from computed style and the bounding box; panel tests cover fractional dimensions plus the integer-border case. |
+| A one-cell selection still scanned every grid coordinate. | **Fixed:** validate selected coordinates, sort their linear indexes into row-major order and process only selected cells; a 512×512 model test asserts zero full-grid `Set.has` lookups. |
+| Switching to a mode preset retained nearest-neighbor fit from custom dimensions. | **Fixed:** mode presets clear fit when restoring exact dimensions; panel test verifies the isometric preset becomes valid with fit disabled. |
+| Arrow navigation after grid shrink moved from the stale off-grid cursor. | **Fixed:** navigate from the currently clamped visible active cell; panel regression shrinks an eight-column grid and verifies Space toggles the visible cell. |
 
 
 ## Verification

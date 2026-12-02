@@ -253,12 +253,39 @@ export function TileGrabberPanel({ id, image, onReview, onCancel, hidden = false
     const target = canvas.current;
     const bounds = target?.getBoundingClientRect();
     if (target === null || target === undefined || bounds === undefined || bounds.width <= 0 || bounds.height <= 0) return null;
-    const scaleX = target.offsetWidth > 0 ? bounds.width / target.offsetWidth : 1;
-    const scaleY = target.offsetHeight > 0 ? bounds.height / target.offsetHeight : 1;
-    const contentLeft = bounds.left + (target.offsetWidth > 0 ? target.clientLeft * scaleX : 0);
-    const contentTop = bounds.top + (target.offsetHeight > 0 ? target.clientTop * scaleY : 0);
-    const contentWidth = target.offsetWidth > 0 && target.clientWidth > 0 ? target.clientWidth * scaleX : bounds.width;
-    const contentHeight = target.offsetHeight > 0 && target.clientHeight > 0 ? target.clientHeight * scaleY : bounds.height;
+    const style = getComputedStyle(target);
+    const borderLeft = Number.parseFloat(style.borderLeftWidth);
+    const borderRight = Number.parseFloat(style.borderRightWidth);
+    const borderTop = Number.parseFloat(style.borderTopWidth);
+    const borderBottom = Number.parseFloat(style.borderBottomWidth);
+    const cssWidth = Number.parseFloat(style.width);
+    const cssHeight = Number.parseFloat(style.height);
+    const horizontalBorders = (Number.isFinite(borderLeft) ? borderLeft : 0) + (Number.isFinite(borderRight) ? borderRight : 0);
+    const verticalBorders = (Number.isFinite(borderTop) ? borderTop : 0) + (Number.isFinite(borderBottom) ? borderBottom : 0);
+    const borderBoxWidth = style.boxSizing === "border-box" ? cssWidth : cssWidth + horizontalBorders;
+    const borderBoxHeight = style.boxSizing === "border-box" ? cssHeight : cssHeight + verticalBorders;
+    const contentCssWidth = style.boxSizing === "border-box" ? cssWidth - horizontalBorders : cssWidth;
+    const contentCssHeight = style.boxSizing === "border-box" ? cssHeight - verticalBorders : cssHeight;
+    let contentLeft: number;
+    let contentTop: number;
+    let contentWidth: number;
+    let contentHeight: number;
+    if (Number.isFinite(borderBoxWidth) && borderBoxWidth > 0 && Number.isFinite(borderBoxHeight) && borderBoxHeight > 0
+      && contentCssWidth > 0 && contentCssHeight > 0) {
+      const scaleX = bounds.width / borderBoxWidth;
+      const scaleY = bounds.height / borderBoxHeight;
+      contentLeft = bounds.left + (Number.isFinite(borderLeft) ? borderLeft : 0) * scaleX;
+      contentTop = bounds.top + (Number.isFinite(borderTop) ? borderTop : 0) * scaleY;
+      contentWidth = contentCssWidth * scaleX;
+      contentHeight = contentCssHeight * scaleY;
+    } else {
+      const scaleX = target.offsetWidth > 0 ? bounds.width / target.offsetWidth : 1;
+      const scaleY = target.offsetHeight > 0 ? bounds.height / target.offsetHeight : 1;
+      contentLeft = bounds.left + (target.offsetWidth > 0 ? target.clientLeft * scaleX : 0);
+      contentTop = bounds.top + (target.offsetHeight > 0 ? target.clientTop * scaleY : 0);
+      contentWidth = target.offsetWidth > 0 && target.clientWidth > 0 ? target.clientWidth * scaleX : bounds.width;
+      contentHeight = target.offsetHeight > 0 && target.clientHeight > 0 ? target.clientHeight * scaleY : bounds.height;
+    }
     if (contentWidth <= 0 || contentHeight <= 0) return null;
     const x = Math.floor((event.clientX - contentLeft) * image.w / contentWidth);
     const y = Math.floor((event.clientY - contentTop) * image.h / contentHeight);
@@ -337,6 +364,7 @@ export function TileGrabberPanel({ id, image, onReview, onCancel, hidden = false
         setMode(next);
         setWidth(next === "isometric" ? "64" : next === "legacy16" ? "16" : "32");
         setHeight(next === "legacy16" ? "16" : "32");
+        setFit(false);
       }}>
         <option value="standard">Standard 32×32</option>
         <option value="isometric">Isometric 64×32</option>
@@ -409,10 +437,10 @@ export function TileGrabberPanel({ id, image, onReview, onCancel, hidden = false
       onPointerCancel={() => { dragStart.current = null; }}
       onKeyDown={(event) => {
         if (pickingKey || columns === 0 || rows === 0) return;
-        if (event.key === "ArrowLeft") setActive((point) => ({ ...point, x: Math.max(0, point.x - 1) }));
-        else if (event.key === "ArrowRight") setActive((point) => ({ ...point, x: Math.min(columns - 1, point.x + 1) }));
-        else if (event.key === "ArrowUp") setActive((point) => ({ ...point, y: Math.max(0, point.y - 1) }));
-        else if (event.key === "ArrowDown") setActive((point) => ({ ...point, y: Math.min(rows - 1, point.y + 1) }));
+        if (event.key === "ArrowLeft") setActive({ ...activeCell, x: Math.max(0, activeCell.x - 1) });
+        else if (event.key === "ArrowRight") setActive({ ...activeCell, x: Math.min(columns - 1, activeCell.x + 1) });
+        else if (event.key === "ArrowUp") setActive({ ...activeCell, y: Math.max(0, activeCell.y - 1) });
+        else if (event.key === "ArrowDown") setActive({ ...activeCell, y: Math.min(rows - 1, activeCell.y + 1) });
         else if (event.key === " ") {
           const key = pointKey(activeCell.x, activeCell.y);
           if (selection === null && candidateCount > maxGrabBatchItems) {

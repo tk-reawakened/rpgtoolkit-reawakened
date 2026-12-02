@@ -456,6 +456,27 @@ test("batch save uses the immutable host-issued items after awaiting external va
   deepEqual(decoded.value.tiles[0]!.pixels, rgbTile(32, [1, 2, 3]));
   deepEqual(decoded.value.tiles[1]!.pixels, rgbTile(32, [4, 5, 6]));
 });
+test("batch save copies the destination slot array once, not once per imported tile", async () => {
+  const tileCount = 512;
+  const existing = Array.from({ length: tileCount }, (_, index) => rgbTile(32, [20 + index % 200, 40, 60]));
+  const { service } = harness({ "Tiles/slots.tst": bytesOf(1, existing) });
+  const items = Array.from({ length: 16 }, (_, index) => batchItem(index + 1, [80 + index, 100, 120, 255]));
+  const reviewed = await service({ action: "review-batch", fileName: "slots.tst", sourceRevision: 0, items });
+  ok(reviewed.ok);
+  const originalSlice = Array.prototype.slice;
+  let destinationCopies = 0;
+  Array.prototype.slice = function <T>(this: T[], start?: number, end?: number): T[] {
+    if (this.length === tileCount) destinationCopies += 1;
+    return originalSlice.call(this, start, end);
+  };
+  try {
+    const saved = await service({ action: "save-batch", review: reviewed.value, sourceRevision: 0, items });
+    ok(saved.ok, saved.ok ? "" : saved.error.message);
+  } finally {
+    Array.prototype.slice = originalSlice;
+  }
+  equal(destinationCopies, 1);
+});
 
 test("unchanged batch save reports no changes and creates no checkpoint or file write", async () => {
   const original = bytesOf(1, [rgbTile(32, [1, 2, 3])]);

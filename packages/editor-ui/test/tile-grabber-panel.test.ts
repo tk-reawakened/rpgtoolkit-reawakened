@@ -180,6 +180,10 @@ test("source pixel picking maps through the canvas content box, excluding its bo
  const canvas = root.querySelector<HTMLCanvasElement>('canvas[role="grid"]');
  const pick = [...root.querySelectorAll("button")].find((button) => button.textContent === "Pick RGB key from image");
  ok(canvas && pick);
+ canvas.style.boxSizing = "content-box";
+ canvas.style.width = "512px";
+ canvas.style.height = "16px";
+ canvas.style.border = "1px solid black";
  Object.defineProperties(canvas, {
   getBoundingClientRect: { configurable: true, value: () => ({ left: 20, top: 30, width: 514, height: 18, right: 534, bottom: 48, x: 20, y: 30, toJSON: () => ({}) }) },
   offsetWidth: { configurable: true, value: 514 },
@@ -192,4 +196,87 @@ test("source pixel picking maps through the canvas content box, excluding its bo
  await act(() => pick.click());
  await act(() => canvas.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 21.25, clientY: 31.25 })));
  equal(root.querySelector<HTMLInputElement>('input[type="color"]')?.value, "#000009");
+});
+test("fractional canvas bounds map source pixels using fractional CSS content geometry", async () => {
+ const rgba = new Uint8Array(1024 * 32 * 4);
+ for (let y = 0; y < 32; y++) for (let x = 0; x < 1024; x++) rgba.set([x % 256, y, 9, 255], (y * 1024 + x) * 4);
+ await act(() => render(createElement(TileGrabberPanel, {
+  id: "fractional", image: { w: 1024, h: 32, rgba }, onReview: () => undefined, onCancel: () => undefined,
+ }), root));
+ const canvas = root.querySelector<HTMLCanvasElement>('canvas[role="grid"]');
+ const pick = [...root.querySelectorAll("button")].find((button) => button.textContent === "Pick RGB key from image");
+ ok(canvas && pick);
+ canvas.style.boxSizing = "border-box";
+ canvas.style.width = "100.5px";
+ canvas.style.height = "12.5px";
+ canvas.style.border = "1.25px solid black";
+ Object.defineProperties(canvas, {
+  getBoundingClientRect: { configurable: true, value: () => ({ left: 20.125, top: 30.125, width: 100.5, height: 12.5, right: 120.625, bottom: 42.625, x: 20.125, y: 30.125, toJSON: () => ({}) }) },
+  offsetWidth: { configurable: true, value: 101 },
+  offsetHeight: { configurable: true, value: 13 },
+  clientWidth: { configurable: true, value: 98 },
+  clientHeight: { configurable: true, value: 10 },
+  clientLeft: { configurable: true, value: 1 },
+  clientTop: { configurable: true, value: 1 },
+ });
+ await act(() => pick.click());
+ await act(() => canvas.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 118.855, clientY: 36.375 })));
+ equal(root.querySelector<HTMLInputElement>('input[type="color"]')?.value, "#fa1009");
+});
+
+test("changing grid mode clears an incompatible nearest-neighbor fit opt-in", async () => {
+ const rgba = new Uint8Array(64 * 32 * 4);
+ for (let at = 0; at < rgba.length; at += 4) rgba.set([9, 8, 7, 255], at);
+ await act(() => render(createElement(TileGrabberPanel, {
+  id: "fit-preset", image: { w: 64, h: 32, rgba }, onReview: () => undefined, onCancel: () => undefined,
+ }), root));
+ const fields = [...root.querySelectorAll<HTMLInputElement>('input[type="number"]')];
+ const fit = (): HTMLInputElement | undefined => [...root.querySelectorAll("label")]
+  .find((label) => label.textContent?.includes("nearest-neighbor fit"))?.querySelector("input") ?? undefined;
+ const fitBefore = fit();
+ const mode = root.querySelector<HTMLSelectElement>("select");
+ ok(fields[0] && fitBefore && mode);
+ await act(() => {
+  fields[0]!.value = "16";
+  fields[0]!.dispatchEvent(new Event("input", { bubbles: true }));
+ });
+ await act(() => fitBefore.click());
+ equal(fitBefore.checked, true);
+ await act(() => {
+  mode.value = "isometric";
+  mode.dispatchEvent(new Event("change", { bubbles: true }));
+ });
+ equal(fit()?.checked, false);
+ const review = [...root.querySelectorAll("button")].find((button) => button.textContent === "Review extraction");
+ ok(review && !review.disabled);
+});
+
+test("keyboard navigation clamps from the visible active cell after grid shrink", async () => {
+ const rgba = new Uint8Array(256 * 32 * 4);
+ for (let at = 0; at < rgba.length; at += 4) rgba.set([17, 23, 29, 255], at);
+ const reviewed: TileGrabResult[] = [];
+ await act(() => render(createElement(TileGrabberPanel, {
+  id: "clamped-navigation", image: { w: 256, h: 32, rgba }, onReview: (result) => reviewed.push(result), onCancel: () => undefined,
+ }), root));
+ const canvas = root.querySelector<HTMLCanvasElement>('canvas[role="grid"]');
+ const rightMargin = root.querySelectorAll<HTMLInputElement>('input[type="number"]')[6];
+ ok(canvas && rightMargin);
+ for (let step = 0; step < 7; step++) {
+  await act(() => canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+ }
+ equal(canvas.getAttribute("aria-colcount"), "8");
+ await act(() => {
+  rightMargin.value = "192";
+  rightMargin.dispatchEvent(new Event("input", { bubbles: true }));
+ });
+ equal(canvas.getAttribute("aria-colcount"), "2");
+ await act(() => canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
+ ok(canvas.getAttribute("aria-label")?.includes("column 1"));
+ await act(() => canvas.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true })));
+ const review = [...root.querySelectorAll("button")].find((button) => button.textContent === "Review extraction");
+ ok(review && !review.disabled);
+ await act(() => review.click());
+ equal(reviewed.length, 1);
+ equal(reviewed[0]!.cells.length, 1);
+ equal(reviewed[0]!.cells[0]!.column, 1);
 });

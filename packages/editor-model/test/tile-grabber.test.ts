@@ -10,7 +10,7 @@ function image(w:number,h:number,pixel:(x:number,y:number)=>readonly [number,num
 test("odd-spacing grid uses origin, margins, gaps and row-major selection exactly",()=>{
  const src=image(70,32,(x)=>[x,0,0,255]); const out=extractTileGrab(src,grid({width:32,marginLeft:3,marginRight:3,gapX:3,originX:1}),options());
  if(!out.ok)throw new Error(out.error.message); equal(out.value.cells.length,2); equal(out.value.cells[0]!.pixels[0],4); equal(out.value.cells[1]!.pixels[0],39);
- const selected=extractTileGrab(src,grid({width:32,marginLeft:3,marginRight:3,gapX:3,originX:1}),options(),new Set(["1,0"])); if(!selected.ok)throw new Error(selected.error.message); equal(selected.value.cells.length,1); equal(selected.value.cells[0]!.column,1);
+ const selected=extractTileGrab(src,grid({width:32,marginLeft:3,marginRight:3,gapX:3,originX:1}),options(),new Set(["1,0","0,0"])); if(!selected.ok)throw new Error(selected.error.message); equal(selected.value.cells.length,2); equal(selected.value.cells[0]!.column,0); equal(selected.value.cells[1]!.column,1);
 });
 
 test("partial cells pad or skip; mismatched dimensions require explicit nearest-neighbor fit",()=>{
@@ -75,8 +75,13 @@ test("oversized grids refuse batch materialization but allow a bounded selection
  const tooMany = extractTileGrab(src, gridOptions, options({ fit: true }));
  if (tooMany.ok) throw new Error("expected oversized batch refusal");
  match(tooMany.error.message, /32,767 source cells/);
- const selected = extractTileGrab(src, gridOptions, options({ fit: true }), new Set(["511,511"]));
+ let selectionLookups = 0;
+ class LookupCountingSelection extends Set<string> {
+  override has(value: string): boolean { selectionLookups++; return super.has(value); }
+ }
+ const selected = extractTileGrab(src, gridOptions, options({ fit: true }), new LookupCountingSelection(["511,511"]));
  if (!selected.ok) throw new Error(selected.error.message);
+ equal(selectionLookups, 0);
  equal(selected.value.cells.length, 1);
  equal(selected.value.cells[0]!.column, 511);
  equal(selected.value.cells[0]!.row, 511);

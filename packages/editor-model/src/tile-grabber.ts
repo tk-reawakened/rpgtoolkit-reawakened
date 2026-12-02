@@ -133,53 +133,84 @@ export function extractTileGrab(
   const cells: TileGrabCell[] = [];
   let skippedPartial = 0;
   let skippedBlank = 0;
-
-  for (let row = 0; row < rows; row++) {
-    for (let column = 0; column < columns; column++) {
-      if (selected && !selected.has(`${column},${row}`)) continue;
-      const x = startX + column * pitchX;
-      const y = startY + row * pitchY;
-      let partial = x < 0 || y < 0 || x + grid.width > w - grid.marginRight || y + grid.height > h - grid.marginBottom;
-      if (partial && options.partial === "skip") {
-        skippedPartial++;
-        continue;
+  const selectedIndices: number[] | null = selected === undefined ? null : [];
+  if (selected !== undefined && selectedIndices !== null) {
+    for (const coordinate of selected) {
+      const separator = coordinate.indexOf(",");
+      if (separator <= 0 || separator === coordinate.length - 1 || coordinate.indexOf(",", separator + 1) !== -1) {
+        return platformError("invalid-request", "Selected source cells must use valid grid coordinates.");
       }
-      let blank = true;
-      const pixels = new Uint8Array(outputWidth * outputHeight * 4);
+      const columnText = coordinate.slice(0, separator);
+      const rowText = coordinate.slice(separator + 1);
+      const column = Number(columnText);
+      const row = Number(rowText);
+      if (!Number.isSafeInteger(column) || String(column) !== columnText || column < 0 ||
+        column >= columns || !Number.isSafeInteger(row) || String(row) !== rowText || row < 0 || row >= rows) {
+        return platformError("invalid-request", "A selected source cell is outside the extraction grid.");
+      }
+      selectedIndices.push(row * columns + column);
+    }
+    selectedIndices.sort((left, right) => left - right);
+  }
 
-      for (let dy = 0; dy < outputHeight; dy++) {
-        for (let dx = 0; dx < outputWidth; dx++) {
-          if (options.mode === "isometric" && !insideDiamond(dx, dy)) continue;
-          const sx = x + (options.fit ? Math.floor(dx * grid.width / outputWidth) : dx);
-          const sy = y + (options.fit ? Math.floor(dy * grid.height / outputHeight) : dy);
-          const outputIndex = (dy * outputWidth + dx) * 4;
-          if (sx < 0 || sy < 0 || sx >= w - grid.marginRight || sy >= h - grid.marginBottom) continue;
+  const processCell = (column: number, row: number): string | null => {
+    const x = startX + column * pitchX;
+    const y = startY + row * pitchY;
+    const partial = x < 0 || y < 0 || x + grid.width > w - grid.marginRight || y + grid.height > h - grid.marginBottom;
+    if (partial && options.partial === "skip") {
+      skippedPartial++;
+      return null;
+    }
+    let blank = true;
+    const pixels = new Uint8Array(outputWidth * outputHeight * 4);
 
-          const sourceIndex = (sy * w + sx) * 4;
-          const red = rgba[sourceIndex]!;
-          const green = rgba[sourceIndex + 1]!;
-          const blue = rgba[sourceIndex + 2]!;
-          const alpha = rgba[sourceIndex + 3]!;
-          const keyed = options.transparency.kind === "key" &&
-            red === options.transparency.r && green === options.transparency.g && blue === options.transparency.b;
-          if (keyed) continue;
-          if (alpha !== 0 && alpha !== 255) {
-            return platformError("invalid-request", "Partial alpha cannot be represented by the destination tileset.");
-          }
-          if (alpha === 255 && red === 0 && green === 1 && blue === 2) {
-            return platformError("invalid-request", "Opaque RGB (0, 1, 2) cannot be represented by the selected tileset transparency key.");
-          }
-          if (alpha === 0) continue;
-          blank = false;
-          pixels.set(rgba.subarray(sourceIndex, sourceIndex + 4), outputIndex);
+    for (let dy = 0; dy < outputHeight; dy++) {
+      for (let dx = 0; dx < outputWidth; dx++) {
+        if (options.mode === "isometric" && !insideDiamond(dx, dy)) continue;
+        const sx = x + (options.fit ? Math.floor(dx * grid.width / outputWidth) : dx);
+        const sy = y + (options.fit ? Math.floor(dy * grid.height / outputHeight) : dy);
+        const outputIndex = (dy * outputWidth + dx) * 4;
+        if (sx < 0 || sy < 0 || sx >= w - grid.marginRight || sy >= h - grid.marginBottom) continue;
+
+        const sourceIndex = (sy * w + sx) * 4;
+        const red = rgba[sourceIndex]!;
+        const green = rgba[sourceIndex + 1]!;
+        const blue = rgba[sourceIndex + 2]!;
+        const alpha = rgba[sourceIndex + 3]!;
+        const keyed = options.transparency.kind === "key" &&
+          red === options.transparency.r && green === options.transparency.g && blue === options.transparency.b;
+        if (keyed) continue;
+        if (alpha !== 0 && alpha !== 255) {
+          return "Partial alpha cannot be represented by the destination tileset.";
         }
+        if (alpha === 255 && red === 0 && green === 1 && blue === 2) {
+          return "Opaque RGB (0, 1, 2) cannot be represented by the selected tileset transparency key.";
+        }
+        if (alpha === 0) continue;
+        blank = false;
+        pixels.set(rgba.subarray(sourceIndex, sourceIndex + 4), outputIndex);
       }
+    }
 
-      if (blank && options.skipBlank) {
-        skippedBlank++;
-        continue;
+    if (blank && options.skipBlank) {
+      skippedBlank++;
+      return null;
+    }
+    cells.push({ column, row, width: outputWidth, height: outputHeight, pixels });
+    return null;
+  };
+
+  if (selectedIndices === null) {
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        const error = processCell(column, row);
+        if (error !== null) return platformError("invalid-request", error);
       }
-      cells.push({ column, row, width: outputWidth, height: outputHeight, pixels });
+    }
+  } else {
+    for (const index of selectedIndices) {
+      const error = processCell(index % columns, Math.floor(index / columns));
+      if (error !== null) return platformError("invalid-request", error);
     }
   }
 

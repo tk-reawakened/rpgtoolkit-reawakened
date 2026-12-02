@@ -268,7 +268,8 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const importable = hasTiles ? canTransform : editable;
   const canImport = importable && !pendingEditsLocked && !savePending && !applyPending;
   const stalePreview = previewOrigin !== null && (previewOrigin.document !== doc || previewOrigin.revision !== snapshot.revision
-    || previewOrigin.tile !== selectedTile || !((previewOrigin.kind === "image" || previewOrigin.kind === "grabber" || previewOrigin.kind === "batch-destination") ? importable : canTransform));
+    || ((previewOrigin.kind !== "grabber" && previewOrigin.kind !== "batch-destination") && previewOrigin.tile !== selectedTile)
+    || !((previewOrigin.kind === "image" || previewOrigin.kind === "grabber" || previewOrigin.kind === "batch-destination") ? importable : canTransform));
   useLayoutEffect(() => {
     // When Undo removes a tile, an append from another view must not resurrect its selection.
     const last = Math.max(0, tiles.length - 1);

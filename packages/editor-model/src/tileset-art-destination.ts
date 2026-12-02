@@ -163,38 +163,39 @@ function prepareBatch(destination: Tileset, items: readonly TileDestinationBatch
   if (shape.kind === "tst" && destination.detail.size !== size) {
     return `The destination uses ${destination.detail.size}×${destination.detail.size} tiles; the imported tiles are ${size}×${size}.`;
   }
-  const modelAtStart = destination;
+  const tiles = destination.tiles.slice();
   const order = items.map((_, index) => index).sort((left, right) => items[left]!.slot - items[right]!.slot);
+  const emptyTileset: Tileset = { ...destination, tiles: [] };
+  let changed = false;
   for (const index of order) {
     const item = items[index]!;
-    if (item.slot > destination.tiles.length + 1) {
+    if (item.slot > tiles.length + 1) {
       return `Tile slot ${item.slot} leaves a gap; choose existing slots or the next available slot to append.`;
     }
-    if (item.slot === destination.tiles.length + 1 && destination.tiles.length >= 32_767) {
+    const append = item.slot === tiles.length + 1;
+    if (append && tiles.length >= 32_767) {
       return "The destination already has the maximum of 32767 legacy tile slots.";
     }
-    const append = item.slot === destination.tiles.length + 1;
     if (shape.kind === "iso") {
       const pixels = shape.packed[index]!;
-      const existing = append ? undefined : destination.tiles[item.slot - 1]!.pixels;
+      const existing = append ? undefined : tiles[item.slot - 1]!.pixels;
       if (existing !== undefined && firstDifference(existing, pixels) === null) continue;
-      const tiles = [...destination.tiles];
       if (append) tiles.push({ pixels }); else tiles[item.slot - 1] = { pixels };
-      destination = { ...destination, tiles };
+      changed = true;
       continue;
     }
-    const command = append
-      ? { type: "append-tileset-tile" as const, size, rgba: item.rgba }
-      : { type: "paint-tileset-pixels" as const, tile: item.slot - 1, changes: Array.from({ length: size * size }, (_, pixel): TilesetPixelChange => ({ x: pixel % size, y: Math.floor(pixel / size), rgba: item.rgba.slice(pixel * 4, pixel * 4 + 4) as [number, number, number, number] })) };
-    const changed = tilesetArtCodec.apply(destination, command);
-    const rejected = tilesetArtCodec.refuse(changed, command, destination);
-    if (rejected !== null) {
-      if (!append && rejected.message === "The gesture does not change any tile pixels.") continue;
-      return rejected.message;
-    }
-    destination = changed;
+    const command = { type: "append-tileset-tile" as const, size, rgba: item.rgba };
+    const encoded = tilesetArtCodec.apply(emptyTileset, command);
+    const rejected = tilesetArtCodec.refuse(encoded, command, emptyTileset);
+    if (rejected !== null) return rejected.message;
+    const replacement = encoded.tiles[0];
+    if (replacement === undefined) return "Could not encode the imported TST tile.";
+    const existing = append ? undefined : tiles[item.slot - 1]!.pixels;
+    if (existing !== undefined && firstDifference(existing, replacement.pixels) === null) continue;
+    if (append) tiles.push(replacement); else tiles[item.slot - 1] = replacement;
+    changed = true;
   }
-  return { model: destination, changed: destination !== modelAtStart };
+  return changed ? { model: { ...destination, tiles }, changed: true } : { model: destination, changed: false };
 }
 
 

@@ -1005,6 +1005,14 @@ test("Tile Grabber selects cells in the real view and saves a reopened TST batch
     ok(launch && !launch.disabled);
     await act(async () => { launch.click(); await Promise.resolve(); await Promise.resolve(); });
     ok(el.querySelector('canvas[role="grid"][aria-label^="Source image extraction grid;"]'));
+    const tilePicker = el.querySelector<HTMLSelectElement>('select[aria-label="Tile"]');
+    ok(tilePicker && tilePicker.options.length > 1);
+    await act(() => {
+      tilePicker.value = "1";
+      tilePicker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const initialExtract = [...el.querySelectorAll("button")].find((button) => button.textContent === "Review extraction");
+    ok(initialExtract && !initialExtract.disabled, "changing the selected editor tile does not stale an independent grabber draft");
     await act(async () => {
       const edited = await doc.apply({ type: "paint-tileset-pixels", tile: 0, changes: [{ x: 0, y: 0, rgba: [92, 101, 110, 255] }] });
       ok(edited.ok);
