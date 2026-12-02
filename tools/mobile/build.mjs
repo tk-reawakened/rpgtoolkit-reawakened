@@ -11,10 +11,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
+import { derivePlayerBundle, playerBundleOptions } from "./player-bundle.mjs";
 
-const proofPlugins = process.env.MOBILE_PROVENANCE_INSTRUMENT === "1"
-  ? [(await import("./host-audio-proof-instrumentation.mjs")).mobileHostAudioProofPlugin()]
-  : [];
 // Browser, mobile, editor and desktop builds use the same real bundled decoder under ADR 0047.
 // It is only loaded from G6-cleared dependencies; CSP allows WebAssembly and continues to forbid
 // JavaScript `unsafe-eval`, foreign script origins and runtime module downloads.
@@ -25,14 +23,8 @@ mkdirSync(join(root, "apps", "mobile"), { recursive: true });
 const mobile = join(root, "packages", "runner-mobile");
 
 await build({
-  entryPoints: [join(mobile, "app", "player.ts")],
+  ...(await playerBundleOptions(root, { instrumented: process.env.MOBILE_PROVENANCE_INSTRUMENT === "1" })),
   outfile: hostBuildOutput(root, "mobile", "player-mobile.js"),
-  bundle: true,
-  format: "iife",
-  platform: "browser",
-  target: "chrome120",
-  logLevel: "warning",
-  plugins: proofPlugins,
 });
 
 
@@ -73,17 +65,7 @@ if (process.env.MOBILE_PROVENANCE_INSTRUMENT === "1") {
   const { createHash } = await import("node:crypto");
   const { writeFileSync: writeNow } = await import("node:fs");
   const playerPath = join(mobileAppAssets, "player-mobile.js");
-  const originalPlayerBuild = await build({
-    entryPoints: [join(mobile, "app", "player.ts")],
-    outfile: "player-mobile.js",
-    bundle: true,
-    format: "iife",
-    platform: "browser",
-    target: "chrome120",
-    logLevel: "warning",
-    write: false,
-  });
-  const originalPlayer = Buffer.from(originalPlayerBuild.outputFiles[0].contents);
+  const originalPlayer = await derivePlayerBundle(root, { instrumented: false });
   const instrumentedPlayer = readFileSync(playerPath);
   const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
   if (!instrumentedPlayer.includes(Buffer.from("__tkrMobileHostAudioProof"))

@@ -362,7 +362,7 @@ const production = Buffer.from("registerProcessor('tkr-pcm-processor', class ext
 const instrumented = Buffer.concat([prefix, production]);
 const productionPlayer = Buffer.from("unmodified player bundle");
 const instrumentedPlayer = Buffer.concat([Buffer.from("__tkrMobileHostAudioProof"), productionPlayer]);
-const manifestFor = () => ({
+const manifestFor = (runningPlayer = instrumentedPlayer) => ({
   schema: 1,
   artifact: "instrumented-test-only",
   member: "assets/public/apps/mobile/audio-worklet.js",
@@ -373,8 +373,9 @@ const manifestFor = () => ({
   playerMember: "assets/public/apps/mobile/player-mobile.js",
   playerOriginalMember: "assets/public/apps/mobile/player-mobile.original.js",
   playerOriginalSha256: sha(productionPlayer),
-  playerInstrumentedSha256: sha(instrumentedPlayer),
+  playerInstrumentedSha256: sha(runningPlayer),
 });
+const derivedPlayers = { baseline: productionPlayer, instrumented: instrumentedPlayer };
 
 test("accepts a proof-only prefix that strips back to the production worklet", () => {
   const verdict = verifyInstrumentedWorklet(instrumented, manifestFor());
@@ -1128,17 +1129,18 @@ test("allows only the exact proof-only raw-Wasm asset in the instrumented APK pa
     },
   };
   const controlBytes = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);
-  const writeApk = (apkPath, { instrumented: isInstrumented, control = controlBytes, includeControl = isInstrumented }) => {
+  const writeApk = (apkPath, { instrumented: isInstrumented, control = controlBytes, includeControl = isInstrumented,
+    runningPlayer = isInstrumented ? instrumentedPlayer : productionPlayer }) => {
     const source = join(root, isInstrumented ? "proof" : "baseline");
     const mobileAssets = join(source, "assets", "public", "apps", "mobile");
     const fixtureAssets = join(source, "assets", "public", "public");
     mkdirSync(mobileAssets, { recursive: true });
     mkdirSync(fixtureAssets, { recursive: true });
     writeFileSync(join(mobileAssets, "audio-worklet.js"), isInstrumented ? Buffer.concat([prefix, production]) : production);
-    writeFileSync(join(mobileAssets, "player-mobile.js"), isInstrumented ? instrumentedPlayer : productionPlayer);
+    writeFileSync(join(mobileAssets, "player-mobile.js"), runningPlayer);
     if (isInstrumented) {
       writeFileSync(join(mobileAssets, "player-mobile.original.js"), productionPlayer);
-      writeFileSync(join(mobileAssets, "audio-worklet.provenance.json"), JSON.stringify(manifestFor()));
+      writeFileSync(join(mobileAssets, "audio-worklet.provenance.json"), JSON.stringify(manifestFor(runningPlayer)));
     }
     if (includeControl) writeFileSync(join(mobileAssets, "raw-wasm-control.wasm"), control);
     writeFileSync(join(fixtureAssets, packageFile), packageBytes);
@@ -1155,16 +1157,31 @@ test("allows only the exact proof-only raw-Wasm asset in the instrumented APK pa
     const proofApk = join(root, "proof.apk");
     writeApk(baselineApk, { instrumented: false });
     writeApk(proofApk, { instrumented: true });
-    const result = verifyMobileApkPair(proofApk, baselineApk, fixture);
+    const result = verifyMobileApkPair(proofApk, baselineApk, fixture, derivedPlayers);
     deepEqual(result.rawWasmControlSha256, sha(controlBytes));
+    deepEqual(result.playerDerivedFromSources, { baselineSha256: sha(productionPlayer), instrumentedSha256: sha(instrumentedPlayer) });
+    throws(() => verifyMobileApkPair(proofApk, baselineApk, fixture), /independently derived/);
+    throws(() => verifyMobileApkPair(proofApk, baselineApk, fixture, { baseline: productionPlayer, instrumented: productionPlayer }),
+      /independently derived/);
+
+    // An arbitrary altered player that carries the proof marker, with a self-consistent manifest digest, is rejected.
+    const alteredPlayer = Buffer.concat([instrumentedPlayer, Buffer.from(";globalThis.__tkrMobileHostAudioProof.prepared=()=>'audio-1';")]);
+    const alteredApk = join(root, "altered-player.apk");
+    writeApk(alteredApk, { instrumented: true, runningPlayer: alteredPlayer });
+    throws(() => verifyMobileApkPair(alteredApk, baselineApk, fixture, derivedPlayers),
+      /running player is not byte-identical to the proof-instrumented bundle derived from these sources/);
+    // A baseline whose player differs from the source-derived ordinary bundle is rejected even if both APKs agree.
+    const drifted = Buffer.from("drifted player bundle");
+    throws(() => verifyMobileApkPair(proofApk, baselineApk, fixture, { baseline: drifted, instrumented: instrumentedPlayer }),
+      /baseline APK player is not byte-identical/);
 
     const invalidControlApk = join(root, "invalid-control.apk");
     writeApk(invalidControlApk, { instrumented: true, control: Buffer.from("not wasm") });
-    throws(() => verifyMobileApkPair(invalidControlApk, baselineApk, fixture), /raw-Wasm control asset has unexpected bytes/);
+    throws(() => verifyMobileApkPair(invalidControlApk, baselineApk, fixture, derivedPlayers), /raw-Wasm control asset has unexpected bytes/);
 
     const contaminatedBaselineApk = join(root, "contaminated-baseline.apk");
     writeApk(contaminatedBaselineApk, { instrumented: false, includeControl: true });
-    throws(() => verifyMobileApkPair(proofApk, contaminatedBaselineApk, fixture), /proof-only raw-Wasm control/);
+    throws(() => verifyMobileApkPair(proofApk, contaminatedBaselineApk, fixture, derivedPlayers), /proof-only raw-Wasm control/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -1188,6 +1205,7 @@ const createIsolatedMobileBuildRoot = (repoRoot, root) => {
     "tools/decoder-wasm-guard.mjs",
     "tools/mobile/build.mjs",
     "tools/mobile/host-audio-proof-instrumentation.mjs",
+    "tools/mobile/player-bundle.mjs",
     "tools/mobile/worklet-proof-observer.mjs",
   ]) {
     const target = join(root, relative);
@@ -1425,6 +1443,38 @@ test("production worklet taps bind shared identities to their own AudioContext a
   equal(fakeWindow.__tkrMobileHostAudioProof.prepared(relaunchedContext, loadA, preparedA, requestA), null,
     "a prepared result from another AudioContext cannot satisfy the original request");
   equal(fakeWindow.__tkrMobileHostAudioProofFailures.length, 2);
+
+  // The instrumented sink publishes its request both on its own live context and page-globally. A decode that actually
+  // runs on a different live AudioContext must not borrow that request through the page-global fallback.
+  const loadC = { asset: "Media/host-test.ogg", voice: 41 };
+  const requestC = fakeWindow.__tkrMobileHostAudioProof.begin(firstContext, loadC);
+  firstContext.__tkrMobileActiveHostAudioRequestId = requestC;
+  fakeWindow.__tkrMobileActiveHostAudioRequestId = requestC;
+  relaunchedContext.deferDecodes = true;
+  const inputsBeforeWrongContext = fakeWindow.__tkrMobileHostAudioDecodeInputs.length;
+  const pendingWrongContext = relaunchedContext.decodeAudioData(Uint8Array.of(51, 52, 53).buffer);
+  delete firstContext.__tkrMobileActiveHostAudioRequestId;
+  delete fakeWindow.__tkrMobileActiveHostAudioRequestId;
+  relaunchedContext.pendingDecodes.at(-1)({ decoded: "C on the wrong live context" });
+  const wrongContextDecoded = await pendingWrongContext;
+  await Promise.all(fakeWindow.__tkrMobileHostAudioDecodeTasks);
+  equal(fakeWindow.__tkrMobileHostAudioDecodeInputs.length, inputsBeforeWrongContext,
+    "a wrong-live-context decode records no input for the selected request");
+  const preparedWrongContext = { prepared: "C", lengthTicks: 120 };
+  fakeWindow.__tkrMobileHostAudioProof.tagPrepared(wrongContextDecoded, preparedWrongContext);
+  equal(fakeWindow.__tkrMobileHostAudioProof.prepared(firstContext, loadC, preparedWrongContext, requestC), null,
+    "a result decoded on the wrong live AudioContext cannot satisfy the selected request");
+  equal(fakeWindow.__tkrMobileHostAudioProofFailures.length, 3);
+  // The same page-global request still attributes the host decoder's OfflineAudioContext path.
+  fakeWindow.__tkrMobileActiveHostAudioRequestId = requestC;
+  const offlineC = new fakeWindow.OfflineAudioContext();
+  const pendingOfflineC = offlineC.decodeAudioData(Uint8Array.of(61, 62).buffer);
+  delete fakeWindow.__tkrMobileActiveHostAudioRequestId;
+  offlineC.pendingDecodes[0]({ decoded: "C offline" });
+  const offlineDecodedC = await pendingOfflineC;
+  const preparedOfflineC = { prepared: "C offline", lengthTicks: 120 };
+  fakeWindow.__tkrMobileHostAudioProof.tagPrepared(offlineDecodedC, preparedOfflineC);
+  equal(fakeWindow.__tkrMobileHostAudioProof.prepared(firstContext, loadC, preparedOfflineC, requestC), requestC);
   const firstTap = fakeWindow.__tkrMobileOutputTaps.get(first.__tkrMobileProofNodeIdentity);
   first.connect(firstContext.destination);
   first.port.postMessage({ kind: "load", asset: ASSET, voice: 21, data: new Uint8Array([1]) });
