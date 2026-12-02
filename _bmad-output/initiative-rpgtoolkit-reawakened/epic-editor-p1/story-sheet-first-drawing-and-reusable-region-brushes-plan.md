@@ -57,6 +57,8 @@ risk: high
 - The packaged VS Code Web journey in `tools/editor-vscode-test/art-proof.ts` covers native Undo for a cross-cell stroke, exact saved TST bytes, in-place growth, and closed-file **Project recovery** that restores the earlier bitmap without shrinking the tileset. A stale native Undo entry may still trigger a workbench save prompt even though the editor model and disk are unchanged ([#3899](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3899)).
 - Native `.tkrart` has a separate text authority and currently exposes scalar source edits only. This legacy slice does not claim editor-owned native pixel drafts, named native region placement, or new-payload save/refusal on an edited native draft. Keep #2322 open; preserve the distinct #3742 and #3858 host constraints.
 
+- The retained native manifest-only crop editor edits one existing `(frame ID, region ID)` rectangle in place. Apply checks the previously displayed geometry, validates positive in-canvas bounds, preserves YAML outside the four coordinates, and participates in the existing undo/save/reopen lifecycle. It does not edit pixels, create native payloads, publish PNGs, add native placements, or change VS Code document authority.
+
 ## Plan Change Log
 
 ## Review Triage Log

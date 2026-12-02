@@ -2,7 +2,7 @@ import { after, before, test } from "node:test";
 import { equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createDocumentIdentity, openArtworkSourceDocument, type ArtworkSourceCommand, type ArtworkSourceDocument } from "@tk-reawakened/editor-model";
-import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { ArtworkSourceViewDocument } from "../src/artwork-source-view.tsx";
 import type { mount as mountEditor, ViewHandle } from "../src/index.ts";
 
@@ -54,6 +54,8 @@ interface Setup {
   readonly name: HTMLInputElement;
   readonly apply: HTMLButtonElement;
   readonly save: HTMLButtonElement;
+  readonly view: ArtworkSourceViewDocument;
+  readonly services: MemoryPlatformServices;
 }
 
 async function setup(): Promise<Setup> {
@@ -87,18 +89,18 @@ async function setup(): Promise<Setup> {
   ok(apply !== undefined);
   const save = root.querySelector<HTMLButtonElement>('button[data-editor-save="true"]');
   ok(save !== null);
-  return { model, root, handle, gate, name, apply, save };
+  return { model, root, handle, gate, name, apply, save, view, services: host };
 }
 
 async function type(input: HTMLInputElement, value: string): Promise<void> {
   await act(() => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); });
 }
 
-async function settleUntil(done: () => boolean): Promise<void> {
+async function settleUntil(done: () => boolean, message = "the artwork source editor did not settle"): Promise<void> {
   for (let turn = 0; turn < 100 && !done(); turn += 1) {
     await act(async () => { await Promise.resolve(); });
   }
-  ok(done(), "the artwork source editor did not settle");
+  ok(done(), message);
 }
 
 test("a later artwork draft survives an earlier Apply acknowledgment", async () => {
@@ -133,6 +135,105 @@ test("an equal-text artwork draft keeps its unapplied state after an earlier ack
     ok(s.root.textContent?.includes("Unapplied field changes will not be saved."));
     equal(s.save.disabled, true, "the newer equal-text draft still blocks Save");
   } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("registered crop commands preserve every axis draft edited during delayed acceptance", async () => {
+  const s = await setup();
+  try {
+    const cropForStep = (): HTMLElement | undefined => {
+      const currentRegions = s.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"]');
+      return currentRegions === null ? undefined : [...currentRegions.querySelectorAll("fieldset")].find((field) => field.textContent?.includes("bank crop"));
+    };
+    const steps = [
+      { submittedAxis: "width", submitted: "3", pendingAxis: "x", pending: "1", rect: "0,0,3,4" },
+      { submittedAxis: "height", submitted: "3", pendingAxis: "y", pending: "1", rect: "1,0,3,3" },
+      { submittedAxis: "width", submitted: "2", pendingAxis: "height", pending: "2", rect: "1,1,2,3" },
+      { submittedAxis: "height", submitted: "2", pendingAxis: "width", pending: "1", rect: "1,1,2,2" },
+    ] as const;
+    for (const step of steps) {
+      const currentCrop = cropForStep();
+      ok(currentCrop !== undefined);
+      const submittedInput = currentCrop.querySelector<HTMLInputElement>(`input[name="${step.submittedAxis.toLowerCase()}"]`);
+      const pendingInput = currentCrop.querySelector<HTMLInputElement>(`input[name="${step.pendingAxis.toLowerCase()}"]`);
+      const apply = [...currentCrop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply crop");
+      ok(submittedInput !== null);
+      ok(pendingInput !== null);
+      ok(apply !== undefined);
+      await type(submittedInput, step.submitted);
+      const before = s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString();
+      s.gate.delayed = true;
+      s.gate.release = undefined;
+      await act(() => apply.click());
+      await settleUntil(() => s.gate.release !== undefined);
+      await type(pendingInput, step.pending);
+      equal(s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString(), before,
+        `the ${step.pendingAxis} draft must be entered before acceptance`);
+      await act(() => s.gate.release!());
+      await settleUntil(() => s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString() === step.rect);
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      equal(cropForStep()?.querySelector<HTMLInputElement>(`input[name="${step.pendingAxis.toLowerCase()}"]`)?.value, step.pending,
+        `a newer ${step.pendingAxis} draft must survive the earlier acknowledgment`);
+    }
+    ok(s.root.textContent?.includes("Pixel drawing, recipes and generated outputs are not authored by this view."));
+    equal(s.save.disabled, true, "the remaining unapplied axis draft blocks Save");
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("a stale crop draft survives a second view's geometry edit until registered discard", async () => {
+  const s = await setup();
+  let secondHandle: ViewHandle | undefined;
+  const secondRoot = document.createElement("div");
+  document.body.append(secondRoot);
+  try {
+    const firstCrop = [...s.root.querySelectorAll<HTMLElement>('section[aria-label="Artwork frames"] fieldset')]
+      .find((field) => field.textContent?.includes("bank crop"));
+    ok(firstCrop !== undefined);
+    const firstX = firstCrop.querySelector<HTMLInputElement>('input[name="x"]');
+    const firstWidth = firstCrop.querySelector<HTMLInputElement>('input[name="width"]');
+    const firstApply = [...firstCrop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply crop");
+    ok(firstX !== null);
+    ok(firstWidth !== null);
+    ok(firstApply !== undefined);
+    await type(firstX, "0");
+    await type(firstWidth, "3");
+
+    s.gate.delayed = false;
+    await act(() => { secondHandle = mount(secondRoot, { document: s.view, services: s.services }); });
+    ok(secondHandle !== undefined);
+    const secondCrop = [...secondRoot.querySelectorAll<HTMLElement>('section[aria-label="Artwork frames"] fieldset')]
+      .find((field) => field.textContent?.includes("bank crop"));
+    ok(secondCrop !== undefined);
+    const secondX = secondCrop.querySelector<HTMLInputElement>('input[name="x"]');
+    const secondWidth = secondCrop.querySelector<HTMLInputElement>('input[name="width"]');
+    const secondApply = [...secondCrop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply crop");
+    ok(secondX !== null);
+    ok(secondWidth !== null);
+    ok(secondApply !== undefined);
+    await type(secondX, "1");
+    await type(secondWidth, "3");
+    await act(() => secondApply.click());
+    await settleUntil(() => s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString() === "1,0,3,4");
+
+    await act(() => firstApply.click());
+    await settleUntil(() => [...s.root.querySelectorAll<HTMLElement>('[role="status"]')].some((status) => /draft is preserved/i.test(status.textContent ?? "")));
+    equal(s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString(), "1,0,3,4");
+    equal(firstX.value, "0", "the first view's stale X draft remains available");
+    equal(firstWidth.value, "3", "the first view's stale width draft remains available");
+    const discard = [...firstCrop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Discard stale crop draft");
+    ok(discard !== undefined);
+    await act(() => discard.click());
+    equal(firstCrop.querySelector<HTMLInputElement>('input[name="x"]')?.value, "1");
+    equal(firstCrop.querySelector<HTMLInputElement>('input[name="width"]')?.value, "3");
+    ok([...s.root.querySelectorAll<HTMLElement>('[role="status"]')].some((status) => /crop draft was discarded/i.test(status.textContent ?? "")));
+  } finally {
+    secondHandle?.dispose();
+    secondRoot.remove();
     s.handle.dispose();
     s.root.remove();
   }
