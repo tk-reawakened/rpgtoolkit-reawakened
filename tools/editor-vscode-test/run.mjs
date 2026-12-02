@@ -14,7 +14,7 @@ import { boardObjectsProofFiles } from "./board-objects-proof.ts";
 import { boardOutlineProofFiles } from "./board-outline-proof.ts";
 import { connectedAuthoringProofFiles } from "./connected-authoring-proof.ts";
 import { runVscodeScriptWorkflowProof, scriptWorkflowProofFiles } from "./script-workflow-proof.ts";
-import { runVscodeBoardPropertiesProof, runVscodeBoardObjectsProof, runVscodeBoardOutlineProof, runVscodeConnectedAuthoringProof, runVscodeAnimationProof, runVscodeFontProof, runVscodeBattleDataProof, requestNativeReload, runVscodeAutosaveCommandProof, runVscodeBoardProof, runVscodeBoardUpgradeProof, runVscodeCreatorTestsProof, runVscodeGuardProof, runVscodeLaunchProof, runVscodeNewProjectProof, runVscodeProgramProof, runVscodeRunAndDebugProof, runVscodeSpriteWebProof, runVscodeWebProof } from "./web-proof.ts";
+import { runCommandMatching, runVscodeBoardPropertiesProof, runVscodeBoardObjectsProof, runVscodeBoardOutlineProof, runVscodeConnectedAuthoringProof, runVscodeAnimationProof, runVscodeFontProof, runVscodeBattleDataProof, requestNativeReload, runVscodeAutosaveCommandProof, runVscodeBoardProof, runVscodeBoardUpgradeProof, runVscodeCreatorTestsProof, runVscodeGuardProof, runVscodeLaunchProof, runVscodeNewProjectProof, runVscodeProgramProof, runVscodeRunAndDebugProof, runVscodeSpriteWebProof, runVscodeWebProof } from "./web-proof.ts";
 import { runVscodeDesignProof } from "./design-proof.ts";
 import { NATIVE_CLIP_PROOF_PATH, runVscodeNativeClipProof } from "./native-clip-proof.ts";
 import { NATIVE_ROLES_SCENE, NATIVE_ROLES_SCENE_PATH, NATIVE_SCENE_PROOF_PATH, NATIVE_SCENE_RECIPE, runVscodeNativeSceneProof, runVscodeTerrainRoleRefreshProof } from "./native-scene-proof.ts";
@@ -723,7 +723,8 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
       console.log("VS Code tile effect preview, save boundary, one-step undo and reviewed tile destination proof passed");
     } else if (sheetProof) {
       const { runVscodeSheetProof } = await import("./art-proof.ts");
-      await runVscodeSheetProof(page, expect, workbenchUrl, "Tiles/sheet-proof.tst", "Bitmap/sheet-proof.tbm", readBacking);
+      await runVscodeSheetProof(page, expect, workbenchUrl, "Tiles/sheet-proof.tst", "Bitmap/sheet-proof.tbm", readBacking,
+        (title, nextPrompt) => runCommandMatching(page, expect, title, title, false, nextPrompt));
       console.log("VS Code Web legacy tileset sheet proof passed (native .tkrart coverage not claimed)");
     } else if (nativeArtworkCheckpointRefusalProof) {
       await runVscodeNativeArtworkCheckpointRefusalProof(page, expect, workbenchUrl, {

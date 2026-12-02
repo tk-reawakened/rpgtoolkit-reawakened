@@ -1,4 +1,4 @@
-import { foldPath, readTileset, toSlashes } from "@tk-reawakened/core";
+import { foldPath, toSlashes } from "@tk-reawakened/core";
 import { platformError, platformOk, type Disposable, type DocumentService, type FileSystemService, type PlatformError, type PlatformServices } from "@tk-reawakened/platform-services";
 import { createDocumentIdentity } from "./identity.ts";
 import { retireSavedDocumentUndo, type DocumentHistorySink, type DocumentSnapshot, type DocumentStorage, type HistoryResult, type OpenError, type RevertFailure, type SaveFailure, type SaveResult } from "./binary-document.ts";
@@ -396,14 +396,6 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     release(document);
     return { closed: true };
   };
-  /** Slot numbers have no reverse index: an older TST must not shrink a saved tileset used elsewhere. */
-  const removesSavedTileSlots = (path: string, saved: Uint8Array | null, wanted: Uint8Array | null): boolean => {
-    if (saved === null || wanted === null || !/\.tst$/i.test(path)) return false;
-    const current = readTileset(saved, path);
-    const proposed = readTileset(wanted, path);
-    return current.ok && proposed.ok && current.value.tiles.length > proposed.value.tiles.length;
-  };
-
   /** The restorer the history store drives: open documents take a restore as an accepted edit, other files are written. */
   const restorer = (): HistoryRestorer => ({
     async current(path) {
@@ -420,13 +412,6 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       return read.error.code === "not-found" ? { ok: true, bytes: null, unsaved: false } : { ok: false, message: read.error.message };
     },
     async apply(path, bytes, context) {
-      if (bytes !== null && /\.tst$/i.test(path)) {
-        const saved = await fs.readProject(projectId, path);
-        if (!saved.ok && saved.error.code !== "not-found") return { ok: false, message: saved.error.message };
-        if (saved.ok && removesSavedTileSlots(path, saved.value, bytes)) {
-          return { ok: false, message: `${path} was not restored: that version would remove saved slots that other assets may use.` };
-        }
-      }
       const open = documents.get(createDocumentIdentity(projectId, path).key);
       // Whatever the restore captured must still be the current content: a document opened or edited while the restore
       // recorded its history is never overwritten (D12.10 item 9).
@@ -560,8 +545,6 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       if (!result.ok) throw new Error(result.message);
       return result.bytes;
     },
-    retainOnOrderedRestore: (path, saved, wanted) => removesSavedTileSlots(path, saved, wanted)
-      ? `${path} was kept so other assets can still use its allocated slots.` : null,
     async write(path, bytes, context) {
       const result = await restorer().apply(path, bytes, context);
       return result.ok ? platformOk(undefined) : platformError("io-error", result.message);

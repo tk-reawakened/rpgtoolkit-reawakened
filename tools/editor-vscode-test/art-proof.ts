@@ -315,8 +315,10 @@ export async function runVscodeTileEffectsProof(page: Page, expect: Expect, work
 
 /** Real VS Code Web sheet-authority proof over authored legacy TST/TBM files, not native TKR artwork. */
 export async function runVscodeSheetProof(page: Page, expect: Expect, workbenchUrl: string,
-  tilesetPath: string, bitmapPath: string, read: (path: string) => Promise<Uint8Array>): Promise<void> {
+  tilesetPath: string, bitmapPath: string, read: (path: string) => Promise<Uint8Array>,
+  runCommand: (title: string, nextPrompt?: string) => Promise<void>): Promise<void> {
   const original = await read(tilesetPath);
+  const originalBitmap = await read(bitmapPath);
   const parsed = readTileset(original, tilesetPath);
   if (!parsed.ok) throw new Error(parsed.error.message);
   if (parsed.value.tiles.length !== 2 || parsed.value.detail.code !== 1) {
@@ -374,13 +376,37 @@ export async function runVscodeSheetProof(page: Page, expect: Expect, workbenchU
   await expect(stage).toHaveAttribute("width", "96");
   await expectPixel(stage, expect, 31, 8, pink, 96);
   await expectPixel(stage, expect, 32, 8, pink, 96);
-  const grown = readTileset(await read(tilesetPath), tilesetPath);
+  const grownBytes = await read(tilesetPath);
+  const grown = readTileset(grownBytes, tilesetPath);
   if (!grown.ok) throw new Error(grown.error.message);
   expect(grown.value.tiles).toHaveLength(3);
   const bitmap = readTileBitmap(new BinaryReader(await read(bitmapPath), bitmapPath));
   if (!bitmap.ok) throw new Error(bitmap.error.message);
   expect(bitmap.value.width).toBe(3);
-  console.log("vscode.dev actual legacy sheet: authored 2-slot TST/TBM, cross-slot Undo, exact saved pixels, and in-place growth passed");
+  await expect(frame.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  const tab = page.getByRole("tab").filter({ hasText: tilesetPath.split("/").at(-1)! });
+  await tab.click({ button: "middle" });
+  const discardNoOp = page.locator(".monaco-dialog-box").getByRole("button", { name: "Don't Save", exact: true });
+  await expect.poll(async () => await tab.count() === 0 || await discardNoOp.isVisible()).toBe(true);
+  if (await discardNoOp.isVisible()) {
+    // The native workbench can still mark its retired Undo entry dirty (#3899); the model is clean.
+    await discardNoOp.click();
+  }
+  await expect(tab).toHaveCount(0);
+  await runCommand("TK Reawakened: Project recovery", "Project recovery");
+  const widget = page.locator(".quick-input-widget");
+  const growth = widget.getByRole("option").filter({ hasText: "before-wizard:" })
+    .filter({ hasText: `${tilesetPath}: written` }).filter({ hasText: `${bitmapPath}: written` });
+  await expect(growth).toHaveCount(1);
+  await growth.click();
+  await widget.getByRole("option", { name: /^Restore group(?:,|$)/ }).click();
+  const dialog = page.locator(".monaco-dialog-box");
+  await expect(dialog).toContainText(`${bitmapPath}: written`);
+  await expect(dialog).toContainText("other assets can still use its allocated slots");
+  await dialog.getByRole("button", { name: "OK", exact: true }).click();
+  expect(await read(bitmapPath)).toEqual(originalBitmap);
+  expect(await read(tilesetPath)).toEqual(grownBytes);
+  console.log("VS Code Web legacy sheet: cross-slot Undo, exact saved pixels, in-place growth, and Project recovery passed");
 }
 
 async function proveTileDestination(page: Page, expect: Expect, frame: Frame, sourcePath: string,
