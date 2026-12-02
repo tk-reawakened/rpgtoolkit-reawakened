@@ -35,9 +35,9 @@ context:
 
 **Commands:**
 - `node --check` for the updated injected meter, probe module, desktop probe, and test modules -- passed.
-- `pnpm desktop:audio-probe:test` -- passed (14/14), covering first-window miss, late onset, outside-capture onset, late capture start, silence, real meter timeout, missing/out-of-order acknowledgement, mixed voices, page-decoder states, and early isolated onset.
-- `pnpm exec eslint` over all changed probe modules -- passed; direct ESM import of `tools/desktop/probe-csp.mjs` -- passed.
+- `pnpm desktop:audio-probe:test` -- passed (16/16), including a complete mocked rejected-page SF2 measurement/verdict sequence, absent raw page-state rejection, first-window miss, late/out-of-interval onset, late capture start, silence, actual meter timeout, acknowledgement failures, and same-quantum mixed-voice rejection.
+- `pnpm exec eslint` over all changed probe modules -- passed; the focused rejection-sequence tests also import and exercise the desktop probe's exported verdict path.
 - Perturbation check: removing the first-window energy guard made its dedicated test fail; restoring the guard returned the focused suite to green.
-- Exact-head CI run `46896920494` for `c0d07be71cdd6f746c0130f46e073621cd3b2c6c` -- failed lint because the shared verdict helper crossed the runner-web/desktop package boundary. The helper and its tests have since moved into `tools/desktop`; final-head CI remains pending.
-- Earlier `pnpm desktop:input` failed before the decoder/audio probe because the decoder gate timed out while status remained `Starting live player…`; no audio result is claimed.
+- Earlier exact-head CI run `46896920494` for `c0d07be71cdd6f746c0130f46e073621cd3b2c6c` failed lint because the shared verdict helper crossed the runner-web/desktop package boundary; it has moved into `tools/desktop`. Run `46900283085` is still in progress on superseded head `ef015e78ec0ecb6bd29e1cc11c21abf9377b0500`; subsequent review found a missing second-phase measurement/raw-state coercion and post-render voice snapshot, all addressed here. CI for the final head is pending.
+- Latest local `pnpm desktop:input` timed out before decoder/audio measurement: live player status stayed `Starting live player…`; no audio result is claimed. The committed-sequence helper now has focused tests independent of that startup timeout.
 - Independent review and final-head CI are pending; issue stays open and this branch is diagnostic-only.

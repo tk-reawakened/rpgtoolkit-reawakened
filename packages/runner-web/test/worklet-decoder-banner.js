@@ -76,8 +76,9 @@ registerProcessor = (name, processor) => {
         };
       }
       process(inputs, outputs, parameters) {
+        const activeVoiceIds = probePlayingVoiceIds(this.sink);
+        probeMeter?.setActiveVoiceIds(activeVoiceIds);
         const result = super.process(inputs, outputs, parameters);
-        probeMeter?.setActiveVoiceIds(probePlayingVoiceIds(this.sink));
         if (probeSelectedVoice === null || probeFirstNonzeroSent) return result;
         const channels = outputs[0] ?? [];
         const left = channels[0];

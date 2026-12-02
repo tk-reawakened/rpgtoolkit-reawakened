@@ -5,6 +5,20 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { evaluateSf2Playback } from "./worklet-decoder-verdict.mjs";
 
+export async function verifySf2AfterDecoderRejection(evaluate, runnerFilename, workletFilename) {
+  const playback = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`);
+  const pageDecoderPending = await evaluate("window.__decoderProbePending");
+  const verdict = evaluateSf2Playback({
+    pageDecoderPending,
+    expectedPageDecoderPending: false,
+    playback,
+  });
+  if (!verdict.ok) {
+    throw new Error(`SF2 production PCM failed after the page decoder was rejected: ${JSON.stringify({ verdict, playback })}`);
+  }
+  return playback;
+}
+
 export async function probeDesktopCsp(page, evaluate, root, sleep) {
   const id = randomUUID();
   const filename = `desktop-csp-probe-${id}.js`;
@@ -182,7 +196,7 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
       throw new Error(`desktop game did not remain playable while decoder initialization was pending: ${JSON.stringify(pending)}`);
     }
     const sf2WhilePending = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`);
-    const decoderStillPending = await evaluate("window.__decoderProbePending === true && window.__desktopPassedDecoderGate === true");
+    const decoderStillPending = await evaluate("window.__decoderProbePending");
     const sf2WhilePendingVerdict = evaluateSf2Playback({
       pageDecoderPending: decoderStillPending,
       expectedPageDecoderPending: true,
@@ -209,15 +223,7 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
     if (rejected.error !== undefined || rejected.audioError !== null || rejected.tick <= beforeReject) {
       throw new Error(`ordinary desktop game did not remain playable after decoder rejection: ${JSON.stringify(rejected)}`);
     }
-    const pageDecoderPendingAfterReject = await evaluate("window.__decoderProbePending === true");
-    const sf2AfterRejectionVerdict = evaluateSf2Playback({
-      pageDecoderPending: pageDecoderPendingAfterReject,
-      expectedPageDecoderPending: false,
-      playback: sf2AfterRejection,
-    });
-    if (!sf2AfterRejectionVerdict.ok) {
-      throw new Error(`SF2 production PCM failed after the page decoder was rejected: ${JSON.stringify({ verdict: sf2AfterRejectionVerdict, sf2AfterRejection })}`);
-    }
+    const sf2AfterRejection = await verifySf2AfterDecoderRejection(evaluate, runnerFilename, workletFilename);
     return {
       inline, energy: sound.energy, evalBlocked: sound.evalBlocked, readinessWaited: true,
       pageDecoderRejectionNonfatal: true, workletRace: race, workletFailureVisible: true,

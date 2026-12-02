@@ -63,6 +63,8 @@ test("armed meter targets voice 2, starts at play, and rejects mixed-voice outpu
       right.fill(0);
       right[5] = 0.5;
       source.position += left.length;
+      const competitor = this.sink.voices.get(1)?.source;
+      if (competitor !== undefined) competitor.playing = false;
       return true;
     }
   }
@@ -123,6 +125,7 @@ test("armed meter targets voice 2, starts at play, and rejects mixed-voice outpu
   processor.sink.voices.set(1, { source: { playing: true } });
   processor.sink.handle({ kind: "play", voice: 2, loop: true, positionTicks: 0 });
   processor.process([], [[new Float32Array(128), new Float32Array(128)]], {});
+  assert.equal(processor.sink.voices.get(1).source.playing, false);
   meter.process(silence());
   const mixedVoiceCapture = meter.port.messages.at(-1);
   assert.equal(mixedVoiceCapture.kind, "measured");
