@@ -1,10 +1,10 @@
 const ENERGY_FLOOR = 0.0001;
 
 /** The desktop probe and its tests share this exact acceptance gate. */
-export function evaluateSf2Playback({ pageDecoderPending, playback }) {
+export function evaluateSf2Playback({ pageDecoderPending, expectedPageDecoderPending, playback }) {
   const failures = [];
-  if (pageDecoderPending !== undefined && pageDecoderPending !== null && pageDecoderPending !== true) {
-    failures.push("page-decoder-not-pending");
+  if (typeof pageDecoderPending !== "boolean" || pageDecoderPending !== expectedPageDecoderPending) {
+    failures.push("page-decoder-state-mismatch");
   }
   if (playback === null || typeof playback !== "object") {
     failures.push("missing-playback-measurement");
@@ -29,14 +29,19 @@ export function evaluateSf2Playback({ pageDecoderPending, playback }) {
     && playback.meterArmedFrame <= playFrame && playback.capturePlayFrame === playFrame)) {
     failures.push("worklet-play-ack-missing-or-misordered");
   }
-  if (!(Number.isFinite(playback.playToCaptureFrames) && playback.playToCaptureFrames >= 0
-    && Number.isFinite(quantum) && quantum > 0 && playback.playToCaptureFrames <= quantum)) {
-    failures.push("capture-not-armed-at-worklet-play-marker");
+  if (!(Number.isFinite(playback.captureStartFrame) && playback.captureStartFrame === playFrame
+    && playback.playToCaptureFrames === 0)) {
+    failures.push("capture-does-not-start-at-worklet-play-marker");
   }
   const firstNonzeroFrame = playback.firstNonzero?.frame;
   if (!(Number.isFinite(firstNonzeroFrame) && Number.isFinite(playFrame)
-    && firstNonzeroFrame >= playFrame && firstNonzeroFrame - playFrame <= quantum * 2)) {
+    && firstNonzeroFrame >= playback.captureStartFrame && firstNonzeroFrame <= playback.captureEndFrame
+    && firstNonzeroFrame - playFrame <= quantum * 2)) {
     failures.push("sf2-pcm-onset-missing-or-late");
+  }
+  if (!(playback.playVoice === 2 && playback.capturePlayVoice === 2
+    && playback.voiceIsolated === true && playback.firstNonzero?.voice === 2)) {
+    failures.push("sf2-voice-not-isolated");
   }
   if (playback.workletDecoderFailure?.code !== "audio.decoder-unavailable") {
     failures.push("decoder-failure-not-visible");

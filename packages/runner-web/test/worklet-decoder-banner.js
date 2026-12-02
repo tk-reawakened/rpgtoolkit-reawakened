@@ -34,6 +34,10 @@ function probeVoiceSnapshot(sink, id) {
     midiTimeline,
   };
 }
+function probePlayingVoiceIds(sink) {
+  return Array.from(sink.voices ?? [], ([id, voice]) => voice?.source?.playing === true ? id : null)
+    .filter((id) => id !== null);
+}
 registerProcessor = (name, processor) => {
   if (name === "decoder-probe-meter") {
     class ProbedMeter extends processor {
@@ -41,6 +45,7 @@ registerProcessor = (name, processor) => {
         super(...args);
         probeMeter = this;
       }
+      setActiveVoiceIds(ids) { this.activeVoiceIds = ids; }
     }
     nativeRegisterProcessor(name, ProbedMeter);
     return;
@@ -54,7 +59,8 @@ registerProcessor = (name, processor) => {
         const handle = sink.handle.bind(sink);
         sink.handle = (message) => {
           handle(message);
-          if (message?.kind !== "play" || probeMeter?.waitingForPlay !== true) return;
+          if (message?.kind !== "play" || message.voice !== probeMeter?.expectedVoice
+            || probeMeter?.waitingForPlay !== true) return;
           const frame = currentFrame;
           probeSelectedVoice = message.voice;
           probeFirstNonzeroSent = false;
@@ -71,6 +77,7 @@ registerProcessor = (name, processor) => {
       }
       process(inputs, outputs, parameters) {
         const result = super.process(inputs, outputs, parameters);
+        probeMeter?.setActiveVoiceIds(probePlayingVoiceIds(this.sink));
         if (probeSelectedVoice === null || probeFirstNonzeroSent) return result;
         const channels = outputs[0] ?? [];
         const left = channels[0];
@@ -151,6 +158,9 @@ registerProcessor("decoder-probe-meter", class extends AudioWorkletProcessor {
     this.renderQuantumSize = 128;
     this.waitingForPlay = false;
     this.control = null;
+    this.expectedVoice = null;
+    this.activeVoiceIds = [];
+    this.voiceIsolated = true;
     this.port.onmessage = ({ data }) => {
       if (data.kind === "arm") {
         this.remaining = data.frames;
@@ -164,8 +174,11 @@ registerProcessor("decoder-probe-meter", class extends AudioWorkletProcessor {
         this.playVoice = null;
         this.renderQuantumSize = 128;
         this.control = null;
+        this.expectedVoice = data.voice;
+        this.activeVoiceIds = [];
+        this.voiceIsolated = true;
         this.waitingForPlay = true;
-        this.port.postMessage({ kind: "armed", frames: data.frames, frame: currentFrame });
+        this.port.postMessage({ kind: "armed", frames: data.frames, frame: currentFrame, voice: data.voice });
       } else if (data.kind === "measure" || data.kind === "measure-control") {
         this.remaining = data.frames;
         this.energy = 0;
@@ -183,9 +196,10 @@ registerProcessor("decoder-probe-meter", class extends AudioWorkletProcessor {
     };
   }
   startAt(frame, voice) {
-    if (!this.waitingForPlay) return;
+    if (!this.waitingForPlay || voice !== this.expectedVoice) return;
     this.playFrame = frame;
     this.playVoice = voice;
+    this.voiceIsolated = true;
     this.waitingForPlay = false;
   }
   process(inputs) {
@@ -196,6 +210,8 @@ registerProcessor("decoder-probe-meter", class extends AudioWorkletProcessor {
       if (this.startFrame === null) this.startFrame = currentFrame;
       const controlled = this.control;
       const channels = controlled === null ? input.length : 2;
+      this.voiceIsolated = this.voiceIsolated
+        && this.activeVoiceIds.length === 1 && this.activeVoiceIds[0] === this.playVoice;
       for (let i = 0; i < count; i++) {
         const frame = this.framesProcessed + i;
         for (let channel = 0; channel < channels; channel++) {
@@ -223,6 +239,7 @@ registerProcessor("decoder-probe-meter", class extends AudioWorkletProcessor {
           playHandledFrame: this.playFrame,
           playVoice: this.playVoice,
           renderQuantumSize: this.renderQuantumSize,
+          voiceIsolated: this.voiceIsolated,
         });
         this.control = null;
         this.playFrame = null;

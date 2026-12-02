@@ -2,7 +2,7 @@
 import { CuePlayer } from "@tk-reawakened/synth";
 import { connectSinkToGraph, PcmSink } from "../src/audio-sink.ts";
 
-const waitMessage = (port, kind, timeoutMs = 5000, accept = () => true) => new Promise((resolve, reject) => {
+export const waitMessage = (port, kind, timeoutMs = 5000, accept = () => true) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => {
     port.removeEventListener("message", handler);
     reject(new Error(`worklet did not report ${kind}`));
@@ -16,13 +16,13 @@ const waitMessage = (port, kind, timeoutMs = 5000, accept = () => true) => new P
   port.addEventListener("message", handler);
   port.start();
 });
-async function measureCapture(meter, frames = 24000, control = null) {
+export async function measureCapture(meter, frames = 24000, control = null, timeoutMsOverride = null) {
   const context = meter.context;
   const sampleRate = Number(context?.sampleRate);
   const renderedMs = Number.isFinite(frames) && Number.isFinite(sampleRate) && sampleRate > 0
     ? frames / sampleRate * 1000 * 3
     : 5000;
-  const timeoutMs = Math.max(5000, Math.ceil(Number.isFinite(renderedMs) ? renderedMs : 5000));
+  const timeoutMs = timeoutMsOverride ?? Math.max(5000, Math.ceil(Number.isFinite(renderedMs) ? renderedMs : 5000));
   const result = waitMessage(meter.port, "measured", timeoutMs);
   const firstWindowFrames = Math.min(frames, 24_000);
   meter.port.postMessage({
@@ -534,8 +534,8 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
     if (ready.kind !== "ready") throw new Error(`SF2 voice failed after decoder rejection: ${JSON.stringify(ready)}`);
     const afterFailureFrames = Math.ceil(context.sampleRate * 3);
     const firstWindowFrames = Math.min(afterFailureFrames, 24_000);
-    const armed = waitMessage(meter.port, "armed");
-    meter.port.postMessage({ kind: "arm", frames: afterFailureFrames, firstWindowFrames });
+    const armed = waitMessage(meter.port, "armed", 5000, (event) => event.voice === 2);
+    meter.port.postMessage({ kind: "arm", voice: 2, frames: afterFailureFrames, firstWindowFrames });
     const armedTiming = await armed;
     const captureTimeoutMs = Math.max(5000, Math.ceil(afterFailureFrames / context.sampleRate * 1000 * 3));
     const captureResult = waitMessage(meter.port, "measured", captureTimeoutMs);
@@ -562,11 +562,13 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
       firstWindowEnergy: capture.firstWindowEnergy,
       lateWindowEnergy: capture.lateWindowEnergy,
       firstWindowFrames: capture.firstWindowFrames,
-      afterFailureFrames,
       meterArmedFrame: armedTiming.frame,
+      playVoice: playTiming.voice,
       sampleRate: context.sampleRate,
       captureFrames: capture.frames,
       capturePlayFrame: capture.playHandledFrame,
+      capturePlayVoice: capture.playVoice,
+      voiceIsolated: capture.voiceIsolated,
       playToFirstNonzeroFrames: firstNonzero === null ? null : firstNonzero.frame - playTiming.frame,
       playHandledFrame: playTiming.frame,
       playPositionTicks: playTiming.positionTicks,

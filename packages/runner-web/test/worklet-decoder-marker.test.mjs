@@ -27,7 +27,7 @@ function createHarness() {
   return { processors, worklet };
 }
 
-test("armed meter starts at the worklet play marker and reports voice cursor, MIDI events and first PCM", () => {
+test("armed meter targets voice 2, starts at play, and rejects mixed-voice output", () => {
   const { processors, worklet } = createHarness();
   const source = {
     position: 0,
@@ -70,9 +70,10 @@ test("armed meter starts at the worklet play marker and reports voice cursor, MI
   const processor = new (processors.get("tkr-pcm-processor"))();
   const meter = new (processors.get("decoder-probe-meter"))();
   worklet.currentFrame = 0;
-  meter.port.onmessage({ data: { kind: "arm", frames: 256, firstWindowFrames: 128 } });
+  meter.port.onmessage({ data: { kind: "arm", voice: 2, frames: 256, firstWindowFrames: 128 } });
   assert.equal(meter.port.messages.at(-1).kind, "armed");
   assert.equal(meter.port.messages.at(-1).frame, 0);
+  assert.equal(meter.port.messages.at(-1).voice, 2);
 
   const silence = () => [[new Float32Array(128), new Float32Array(128)]];
   worklet.currentFrame = 0;
@@ -80,6 +81,9 @@ test("armed meter starts at the worklet play marker and reports voice cursor, MI
   assert.equal(meter.port.messages.some((message) => message.kind === "measured"), false);
 
   worklet.currentFrame = 1024;
+  processor.sink.handle({ kind: "play", voice: 1, loop: true, positionTicks: 0 });
+  assert.equal(meter.waitingForPlay, true);
+  assert.equal(processor.port.messages.some((message) => message.kind === "probe.play-handled"), false);
   processor.sink.handle({ kind: "play", voice: 2, loop: true, positionTicks: 0 });
   const play = processor.port.messages.at(-1);
   assert.equal(play.kind, "probe.play-handled");
@@ -111,4 +115,16 @@ test("armed meter starts at the worklet play marker and reports voice cursor, MI
   assert.equal(measured.playHandledFrame, 1024);
   assert.equal(measured.startFrame, 1024);
   assert.equal(measured.renderQuantumSize, 128);
+  assert.equal(measured.playVoice, 2);
+  assert.equal(measured.voiceIsolated, true);
+
+  worklet.currentFrame = 2048;
+  meter.port.onmessage({ data: { kind: "arm", voice: 2, frames: 128, firstWindowFrames: 128 } });
+  processor.sink.voices.set(1, { source: { playing: true } });
+  processor.sink.handle({ kind: "play", voice: 2, loop: true, positionTicks: 0 });
+  processor.process([], [[new Float32Array(128), new Float32Array(128)]], {});
+  meter.process(silence());
+  const mixedVoiceCapture = meter.port.messages.at(-1);
+  assert.equal(mixedVoiceCapture.kind, "measured");
+  assert.equal(mixedVoiceCapture.voiceIsolated, false);
 });

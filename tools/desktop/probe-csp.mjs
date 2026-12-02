@@ -3,7 +3,7 @@ import { build } from "esbuild";
 import { randomUUID } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { evaluateSf2Playback } from "../../packages/runner-web/test/worklet-decoder-verdict.mjs";
+import { evaluateSf2Playback } from "./worklet-decoder-verdict.mjs";
 
 export async function probeDesktopCsp(page, evaluate, root, sleep) {
   const id = randomUUID();
@@ -168,8 +168,9 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
       };
       const original = WebAssembly.instantiate;
       WebAssembly.instantiate = (...args) => new Promise((resolve, reject) => {
-        window.__resolveWasmProbe = () => original(...args).then(resolve, reject);
-        window.__rejectWasmProbe = () => reject(new Error('decoder-probe-failure'));
+        window.__decoderProbePending = true;
+        window.__resolveWasmProbe = () => { window.__decoderProbePending = false; original(...args).then(resolve, reject); };
+        window.__rejectWasmProbe = () => { window.__decoderProbePending = false; reject(new Error('decoder-probe-failure')); };
       });
     }` });
     await page.send("Page.reload");
@@ -181,9 +182,10 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
       throw new Error(`desktop game did not remain playable while decoder initialization was pending: ${JSON.stringify(pending)}`);
     }
     const sf2WhilePending = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`);
-    const decoderStillPending = await evaluate("typeof window.__resolveWasmProbe === 'function' && window.__desktopPassedDecoderGate === true");
+    const decoderStillPending = await evaluate("window.__decoderProbePending === true && window.__desktopPassedDecoderGate === true");
     const sf2WhilePendingVerdict = evaluateSf2Playback({
-      decoderStillPending,
+      pageDecoderPending: decoderStillPending,
+      expectedPageDecoderPending: true,
       playback: sf2WhilePending,
     });
     if (!sf2WhilePendingVerdict.ok) {
@@ -207,8 +209,10 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
     if (rejected.error !== undefined || rejected.audioError !== null || rejected.tick <= beforeReject) {
       throw new Error(`ordinary desktop game did not remain playable after decoder rejection: ${JSON.stringify(rejected)}`);
     }
-    const sf2AfterRejection = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`);
+    const pageDecoderPendingAfterReject = await evaluate("window.__decoderProbePending === true");
     const sf2AfterRejectionVerdict = evaluateSf2Playback({
+      pageDecoderPending: pageDecoderPendingAfterReject,
+      expectedPageDecoderPending: false,
       playback: sf2AfterRejection,
     });
     if (!sf2AfterRejectionVerdict.ok) {
