@@ -333,6 +333,7 @@ export async function runVscodeSheetProof(page: Page, expect: Expect, workbenchU
   await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
   await openNativeQuickOpenFile(page, expect, tilesetPath);
   const [frame] = await artFrames(page, expect, 1);
+  if (frame === undefined) throw new Error("The tileset artwork editor did not open.");
   await frame.getByRole("button", { name: "Sheet", exact: true }).click();
   const sheet = frame.getByRole("region", { name: "Tileset sheet", exact: true });
   const layout = sheet.getByRole("combobox", { name: "Sheet layout", exact: true });
