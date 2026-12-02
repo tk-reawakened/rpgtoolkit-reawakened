@@ -278,6 +278,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     readonly restores?: string | null;
     readonly uncovered?: readonly CheckpointUncovered[];
     readonly isolateRefusals?: boolean;
+    readonly reviewedWrite?: boolean;
   } = {}, isCurrent?: () => boolean): Promise<CheckpointGroup> => {
     if (targets.length === 0 && reason !== "named") throw new Error("A checkpoint needs at least one destination.");
     const seen = new Set<string>();
@@ -300,8 +301,8 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       }
       const path = restoring ? target.path : await canonical(target.path);
       if (reason === "before-script" && path !== target.path) throw new Error(spellingChanged(target.path, path));
-      // A pre-save named group compares the persisted revision supplied by its caller, not the deliberately dirty editor buffer.
-      const before = reason === "named" && "expectedBefore" in target ? await savedCurrent(path) : await current(path);
+      // Pre-save checkpoints compare persisted bytes instead of an editor's deliberately dirty buffer.
+      const before = (reason === "named" || options.reviewedWrite === true) && "expectedBefore" in target ? await savedCurrent(path) : await current(path);
       const refused = "expectedBefore" in target && !sameBytes(before, target.expectedBefore)
         ? `${path} changed since review; choose the version again.`
         : reason !== "named" && !sameBytes(before, target.bytes) ? await env.guard(path, target.bytes === null, target.bytes, discardHistory ? { discardHistory: true } : undefined) : null;
@@ -334,7 +335,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     const collisions = prepared.filter((file) => file.before !== null).map((file) => file.path);
     requireCurrentProject(isCurrent);
     if (reason === "before-script" ? !await env.consent(collisions, "reviewed-scripts")
-      : reason === "before-wizard" && collisions.length > 0 && !await env.consent(collisions)) {
+      : reason === "before-wizard" && options.reviewedWrite !== true && collisions.length > 0 && !await env.consent(collisions)) {
       throw new Error("Cancelled; no target files changed.");
     }
     requireCurrentProject(isCurrent);
@@ -393,6 +394,14 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       }
     }
     return null;
+  };
+  const canUndoExactWizardWrite = async (group: CheckpointGroup, file: CheckpointFile): Promise<boolean> => {
+    if (group.schema !== 1 || group.restores === null) return false;
+    const source = await load(group.restores).catch(() => null);
+    if (source?.schema !== 1 || source.reason !== "before-wizard") return false;
+    const receipt = source.files.find((entry) => entry.path === file.path);
+    return receipt?.status === "written" && receipt.before === file.after && receipt.after === file.before
+      && await diskHash(file.path) === receipt.after;
   };
   const execute = async (group: CheckpointGroup): Promise<CheckpointGroup> => {
     if (group.reason === "before-script") throw new Error("Script checkpoints are restore-only. Review the current programs to apply again.");
@@ -458,14 +467,15 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         if (lateRefusal !== null) throw new Error(lateRefusal);
         const expected = env.write === undefined ? null : await contents(file.before);
         if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
-        if (group.reason === "before-restore" && bytes !== null && /\.tst$/i.test(file.path)) {
+        const writesTileset = bytes !== null && /\.tst$/i.test(file.path);
+        if (group.reason === "before-restore" && writesTileset) {
           const saved = await fs.readProject(projectId, file.path);
           if (!saved.ok && saved.error.code !== "not-found") throw new Error(saved.error.message);
-          if (saved.ok && removesSavedTileSlots(file.path, saved.value, bytes)) {
-            throw new Error(`${file.path} was not restored: that version would remove saved slots that other assets may use.`);
+          if (saved.ok && removesSavedTileSlots(file.path, saved.value, bytes) && !await canUndoExactWizardWrite(group, file)) {
+            throw new Error(`${file.path} was kept: that version would remove saved slots that other assets may use.`);
           }
         }
-        if (group.schema === 2) {
+        if (group.schema === 2 || group.reason === "before-wizard" && writesTileset) {
           const saved = await diskHash(file.path);
           if (saved !== file.before && saved !== file.after) {
             throw new Error(`${file.path} no longer matches either version in this checkpoint; the newer saved file was kept.`);
@@ -497,6 +507,12 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       try {
         const targets = await Promise.all(paths.map(async (path) => ({ path, bytes: await current(path) })));
         return platformOk(await capture(targets, "before-wizard", { name }));
+      } catch (error) { return platformError("io-error", message(error)); }
+    },
+    /** Keep the saved baseline of a host-reviewed write without making its unaccepted replacement retryable. */
+    async beginReviewedWrite(path: string, expectedBefore: Uint8Array | null, name: string): Promise<PlatformResult<CheckpointGroup>> {
+      try {
+        return platformOk(await capture([{ path, bytes: expectedBefore, expectedBefore }], "before-wizard", { name, reviewedWrite: true }));
       } catch (error) { return platformError("io-error", message(error)); }
     },
     async prepareScripts(targets: readonly CheckpointTarget[], name: string, isCurrent?: () => boolean): Promise<PlatformResult<CheckpointGroup>> {

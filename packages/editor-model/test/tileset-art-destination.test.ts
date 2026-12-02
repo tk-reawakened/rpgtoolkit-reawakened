@@ -118,7 +118,7 @@ test("tile destination appends and creates a new regular version-20 tileset", as
   deepEqual(created.value.tiles[0]!.pixels, rgbTile(32, [44, 55, 66]));
 });
 
-test("a named checkpoint failure leaves the reviewed destination unchanged", async () => {
+test("a checkpoint failure leaves the reviewed destination unchanged", async () => {
   const original = bytesOf(1, [new Uint8Array(32 * 32 * 3).fill(23)]);
   const { host, source, checkpoint } = harness({ "Tiles/checkpoint-failure.tst": original });
   const service = createTileDestinationService({ checkpoint: { ...checkpoint, newId: () => "bad/id" }, layout, source });

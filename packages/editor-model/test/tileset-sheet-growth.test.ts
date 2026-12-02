@@ -197,6 +197,34 @@ test("standalone Retry remaining cannot replace a newer tileset and invalidate a
   deepEqual(host.bytesOf(bitmapPath), bitmap);
 });
 
+test("older ordinary wizard Restore and Retry cannot remove newer sheet slots", async () => {
+  const { host, workspace, grow } = project();
+  const original = readTileset(host.bytesOf(tilesetPath)!);
+  ok(original.ok);
+  const appended = writeTileset({ ...original.value, tiles: [...original.value.tiles, original.value.tiles[0]!] });
+  ok(appended.ok);
+  host.answerQuestions("continue", "continue", "continue", "continue");
+  const interrupted = await workspace.checkpoints.begin([tilesetPath]);
+  ok(interrupted.ok);
+  const ordinary = await workspace.checkpoints.commit([{ path: tilesetPath, bytes: appended.value }]);
+  ok(ordinary.ok && ordinary.value.files[0]?.status === "written");
+  const grown = await grow(3, 1);
+  ok(grown.ok && grown.value.files.every(({ status }) => status === "written"));
+  const tileset = host.bytesOf(tilesetPath)!;
+  const bitmap = host.bytesOf(bitmapPath)!;
+  const restored = await workspace.checkpoints.restore(ordinary.value.id);
+  ok(restored.ok);
+  equal(restored.value.files[0]?.status, "failed");
+  match(restored.value.files[0]?.message ?? "", /remove saved slots/);
+  const retried = await workspace.checkpoints.retry(interrupted.value.id);
+  ok(retried.ok);
+  equal(retried.value.files[0]?.status, "failed");
+  match(retried.value.files[0]?.message ?? "", /newer saved file was kept/);
+  deepEqual(host.bytesOf(tilesetPath), tileset);
+  deepEqual(host.bytesOf(bitmapPath), bitmap);
+  workspace.dispose();
+});
+
 test("restoring an earlier sheet layout preserves slots used by a later brush and sheet growth", async () => {
   const { host, workspace, grow, initialBitmap } = project();
   host.answerQuestions("continue", "continue");

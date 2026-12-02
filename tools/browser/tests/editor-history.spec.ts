@@ -53,21 +53,15 @@ async function readStoredHistory(page: Page, folderName: string): Promise<readon
   }, folderName);
 }
 
-async function projectHash(page: Page, folderName: string, settling = false): Promise<string | null> {
-  const bytes = await page.evaluate(async ({ name, settling }) => {
+async function projectHash(page: Page, folderName: string): Promise<string> {
+  const bytes = await page.evaluate(async (name) => {
     const storage = await navigator.storage.getDirectory();
     const project = await storage.getDirectoryHandle(name);
     const directory = await project.getDirectoryHandle("Main");
     const file = await (await directory.getFileHandle("one.gam")).getFile();
-    try {
-      return Array.from(new Uint8Array(await file.arrayBuffer()));
-    } catch (error) {
-      // A concurrent save can invalidate the File snapshot, but not the path. Poll with a fresh snapshot.
-      if (settling && error instanceof DOMException && error.name === "NotReadableError") return null;
-      throw error;
-    }
-  }, { name: folderName, settling });
-  return bytes === null ? null : createHash("sha256").update(new Uint8Array(bytes)).digest("hex");
+    return Array.from(new Uint8Array(await file.arrayBuffer()));
+  }, folderName);
+  return createHash("sha256").update(new Uint8Array(bytes)).digest("hex");
 }
 
 test("history is kept in the project, previews a saved version read-only, restores it and takes the restore back", async ({ page }) => {
@@ -134,11 +128,12 @@ test("history is kept in the project, previews a saved version read-only, restor
   await panel.getByRole("button", { name: "Confirm restore" }).click();
   await expect(page.locator(".tkr-history > p[role='status']")).toHaveText(/Restore finished/);
   await expect(title).toHaveValue(original);
-  await expect.poll(() => projectHash(page, folder, true), { timeout: 30_000, intervals: [100, 250, 500, 1_000] }).toBe(checkpoint!.sha256);
+  await expect(sourceStatus).toHaveText("All changes saved");
+  expect(await projectHash(page, folder)).toBe(checkpoint!.sha256);
   await panel.getByRole("button", { name: "Undo this restore" }).click();
   await expect(title).toHaveValue("Second saved");
-  // The model title changes before the async restore reaches storage; only the real saved-byte hash proves completion.
-  await expect.poll(() => projectHash(page, folder, true), { timeout: 30_000, intervals: [100, 250, 500, 1_000] }).toBe(latestSave!.sha256);
+  await expect(sourceStatus).toHaveText("All changes saved");
+  expect(await projectHash(page, folder)).toBe(latestSave!.sha256);
 
   // The panel's actions are declared commands (story 11.31, ADR 0038 amendment): while the panel has focus, the palette
   // lists them by their own names, says why one is unavailable, and runs them.
