@@ -237,6 +237,8 @@ Choose **Export PNG…** in the board editor, or invoke it from the focused edit
 <a id="tile-artwork-drawing"></a>
 ### Drawing on a legacy tile in Reawakened
 
+Saving an edit to a project tileset changes the tile on every board that uses that slot. The artwork view says so before you edit and does not claim to know every use. A browser session copy does not change the original tileset. Choosing a brush does not change the source.
+
 Use the tools on the enlarged checkerboard, or enter a pixel column and row. Coordinates start at zero. Arrows move the pixel cursor; Space or Enter uses the selected tool there. For a line, rectangle or ellipse, drag between endpoints, or use the tool twice to set the two endpoints. The preview follows the cursor and Escape cancels it. One completed gesture gives one Undo; changing the tool, color, tile or grid does not edit the file.
 
 Fill follows matching pixels through shared edges. Replace starts at the chosen pixel and changes every matching pixel in this tile, even in disconnected areas. Transparent pixels match each other. The eyedropper picks a color, including transparency, without painting. Rectangles include both endpoints; lines and ellipses use the [drawing raster rules](spec/engine/display-input-audio.md#reawakened-light-and-raster-arithmetic). The eraser, a transparent brush swatch and Clear all write transparent pixels.
