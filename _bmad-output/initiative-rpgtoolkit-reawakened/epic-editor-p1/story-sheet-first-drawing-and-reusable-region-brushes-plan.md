@@ -143,6 +143,16 @@ Recommendation: complete the real saved-source-to-scene path before offering **U
 
 Implementation ownership: one worker owns artwork preparation/composition and its tests; another owns build ownership/freshness and its tests. The integrating session owns compiler/inventory, slot ordering, real host callers, package/launch integration, public exports, browser proofs and this plan. Workers do not run broad builds while integration is in flight. New output provenance is an explicit required nullable field; ordinary unmanaged lowering sets it to `null`, and managed compilation supplies it. No authored format, runtime slot identity, managed-payload publication or package-admission decision changes.
 
+Independent reviews of `dbef8876c3d67a8d57502a6416b3a98cb1144585` against `f36f8d10d94a4210ae0c8a38abb4d81f50a8a444` found publication, capture and scheduling gaps. Track each in #4061–#4072 and fix them before this slice can merge; the earlier 141 focused tests do not establish these missing boundaries.
+
+Corrective shared contracts:
+
+- Keep snapshot `RunDocument` unchanged. Generated-board `expectedFiles` uses a separate `RunExpectedFile` with required `path`, `sha256: string | null`, and `readLimit: number | null`: a null digest requires path absence and has a null bound; a positive bounded receipt is read through the original project capability and must match exactly. No new optional fields or compatibility aliases.
+- `RunStartGuard` becomes `{check, signal: ReadSignal | null}`. `PrepareRunOptions` explicitly carries `guard: RunStartGuard | null`; capture checks it between filesystem operations, bounded reads use its signal, and hosts check it again at the actual player handoff. Migrate all declared consumers and recorded examples together; do not change runtime snapshot hashing or archive admission.
+- Successful scene compilation exposes canonical `scenePath`, actual `authoringInputs`, and a synchronous `checkPublication()` that checks cancellation/live authoring state without rereading every input for every output. Ownership options carry `checkPublication: (() => Verification) | null`; project preparation supplies it. The read-only freshness result includes `expectedFiles` for verified receipt/manifest bytes and pending-marker absence, to bind the later frozen capture.
+- One correction worker owns publication/freshness and its tests; one owns cross-producer lowering, complete input overlap checks and compiler dependency evidence; one owns shared run capture and its host-service consumers. The integrating session owns package inventory/capture, scene launch callers, accepted-text blank preview, docs, browser/packaged proofs and final delivery. No worker runs builds or broad tests before the join.
+- Preserve the established Save-before-Play UI flow. A successful automatic rebuild may refresh metadata-only provenance before launching; read-only preflight itself still refuses stale evidence rather than repairing it.
+
 
 
 ## Plan Change Log
