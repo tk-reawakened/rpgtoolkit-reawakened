@@ -40,8 +40,10 @@ export function ArtworkRegionMap({ artwork, inspectEnabled, onInspect, children 
   const [focusRegionId, setFocusRegionId] = useState("");
   const focusRegion = regions.find((region) => region.id === focusRegionId);
   const [focused, setFocused] = useState(false);
+  const isFocused = focused && selectedRegion !== undefined;
   const selectedFrameId = frame?.id ?? "";
   const mapRef = useRef<SVGSVGElement>(null);
+  const frameControlRef = useRef<HTMLSelectElement>(null);
   const restoreMapFocus = useRef(false);
   const rememberMapFocus = (): void => {
     const map = mapRef.current;
@@ -50,12 +52,15 @@ export function ArtworkRegionMap({ artwork, inspectEnabled, onInspect, children 
   useLayoutEffect(() => {
     if (!restoreMapFocus.current) return;
     restoreMapFocus.current = false;
+    const frameControl = frameControlRef.current;
+    if (frameControl === null) return;
     const map = mapRef.current;
-    if (map === null || selectedRegion === undefined) return;
-    const active = map.ownerDocument.activeElement;
-    if (active !== map.ownerDocument.body && !map.contains(active)) return;
-    map.querySelector<SVGElement>(`[data-artwork-map-region="${selectedRegion.id}"]`)?.focus({ preventScroll: true });
-  }, [selectedFrameId, selectedRegion?.id]);
+    const active = frameControl.ownerDocument.activeElement;
+    if (active !== frameControl.ownerDocument.body && map?.contains(active) !== true) return;
+    const target = selectedRegion === undefined ? frameControl
+      : map?.querySelector<SVGElement>(`[data-artwork-map-region="${selectedRegion.id}"]`);
+    target?.focus({ preventScroll: true });
+  }, [selectedFrameId, selectedRegion?.id, isFocused]);
   const commands = useMemo(() => defineCommands<RegionMapCommandContext>([
     ...artwork.frames.map((candidate) => ({
       id: mapCommandId("frame", candidate.id),
@@ -93,12 +98,17 @@ export function ArtworkRegionMap({ artwork, inspectEnabled, onInspect, children 
       if (nextRegionId !== selectedRegion?.id) rememberMapFocus();
       setSelectedRegionId(nextRegionId);
     },
-    whole: () => setFocused(false),
-    focus: () => setFocused(true),
+    whole: () => {
+      if (isFocused) rememberMapFocus();
+      setFocused(false);
+    },
+    focus: () => {
+      if (!isFocused) rememberMapFocus();
+      setFocused(true);
+    },
     inspect: () => { if (frame !== undefined && selectedRegion !== undefined) onInspect(frame.id, selectedRegion.id); },
   });
   const run = (id: string): void => { registry.execute(id); };
-  const isFocused = focused && selectedRegion !== undefined;
   const rect = isFocused ? selectedRegion.rect : [0, 0, artwork.canvas[0], artwork.canvas[1]] as const;
   const viewBox = rect.join(" ");
 
@@ -106,7 +116,7 @@ export function ArtworkRegionMap({ artwork, inspectEnabled, onInspect, children 
     <section class="tkr-artwork-region-map">
     <nav class="tkr-artwork-region-navigation" aria-label="Artwork regions">
       <label class="tkr-artwork-region-frame-label">Frame
-        <select aria-label="Artwork frame" value={selectedFrameId} onChange={(event) => run(mapCommandId("frame", event.currentTarget.value))}>
+        <select ref={frameControlRef} aria-label="Artwork frame" value={selectedFrameId} onChange={(event) => run(mapCommandId("frame", event.currentTarget.value))}>
           {artwork.frames.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name} ({candidate.id})</option>)}
         </select>
       </label>

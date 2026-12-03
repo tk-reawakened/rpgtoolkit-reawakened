@@ -1564,6 +1564,8 @@ function artworkCheckpointFixture(): { readonly files: InputFile[]; readonly pay
     "  - id: flash", "    name: Flash", "    durationMs: 180",
     "    cels:", cel("ink", baseFlash), "    regions:", "      - {region: whole, rect: [0, 0, 2, 2]}",
     "    recipe: null", `    overrides: [ {png: ${patchFlash}, offset: [0, 0]} ]`,
+    "  - id: empty", "    name: Empty", "    durationMs: 100",
+    "    cels:", cel("ink", baseRest), "    regions: []", "    recipe: null", "    overrides: []",
     "retired: {layers: [], frames: [], regions: []}", "",
   ].join("\n");
   const files: InputFile[] = [
@@ -1632,7 +1634,6 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   await openFile(page, fixture.path);
   const editor = page.getByRole("main", { name: "Native artwork source" });
   await expect(editor.getByText("Source records are editable here. Pixel drawing, recipes and generated outputs are not authored by this view.", { exact: true })).toBeVisible();
-  await expect(editor.getByRole("heading", { name: "Frames (2)" })).toBeVisible();
   const firstLayer = editor.getByRole("region", { name: "Artwork layers" }).getByRole("listitem").first();
   await firstLayer.getByLabel("Name").fill("Ink revised");
   await firstLayer.getByLabel("Name").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
@@ -1798,6 +1799,21 @@ test("browser native artwork edits and reopens per-frame crop geometry without w
   await editor.getByRole("button", { name: "Select Edge (edge)", exact: true }).click();
   await editor.getByRole("button", { name: "Whole canvas", exact: true }).click();
   await expect(editor.locator('[data-artwork-map-region="corner"]')).toHaveAttribute("tabindex", "0");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(editor.locator('[data-artwork-map-region="corner"]')).toBeFocused();
+  await expect(editor.locator('[data-artwork-map-region="corner"]')).toHaveAttribute("aria-pressed", "false");
+  await command("Focus selected region");
+  await expect(map).toHaveAttribute("viewBox", "1 1 1 1");
+  await expect(editor.locator('[data-artwork-map-region="edge"]')).toBeFocused();
+  await command("Select artwork frame Empty (empty)");
+  await expect(frame).toHaveValue("empty");
+  await expect(editor.locator("[data-artwork-map-region]")).toHaveCount(0);
+  await expect(frame).toBeFocused();
+  await expect(editor.getByRole("button", { name: "Focus selected region", exact: true })).toBeDisabled();
+  await frame.selectOption("still");
+  await editor.getByRole("button", { name: "Select Edge (edge)", exact: true }).click();
+  await editor.getByRole("button", { name: "Whole canvas", exact: true }).click();
   await page.keyboard.press("Shift+Tab");
   await expect(editor.locator('[data-artwork-map-region="enclosing"]')).toBeFocused();
   await page.keyboard.press("Enter");

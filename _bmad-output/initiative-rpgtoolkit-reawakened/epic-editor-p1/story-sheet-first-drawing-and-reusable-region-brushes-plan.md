@@ -115,6 +115,8 @@ Two independent, read-only reviews examined the frozen working diff `f8aea520006
 
 The added proof fixtures also exposed and fixed #3965–#3968: invalid component data props, absent pre-save history, a transition-sensitive hover assertion, and ambiguous Save/Save As search selection. These are test-harness fixes, not changes to product save semantics.
 
+Bounded review at `099d43e52e` found one remaining #3959 ordering: zooming through the palette while an unselected crop held focus, plus switching to a frame without regions. Viewport mode now participates in focus transfer, with the frame chooser as the no-region fallback. Both real keyboard guards fail when their respective handoffs are removed, and pass after restoration. The expanded fixture also exposed #3970; the unrelated `Frames (2)` heading assertion was removed rather than repinned.
+
 #### Rejected
 
 - Behavior lens, packaged second-frame coverage: **false as a slice blocker**. The plan requires actual second-frame focus, not duplication on every host; Chromium asserts the Flash frame's X input at lines 1706–1710. The reviewer withdrew the blocker.
@@ -128,7 +130,7 @@ The added proof fixtures also exposed and fixed #3965–#3968: invalid component
 - Focused editor-model tests, browser-test typecheck, real Chromium and VS Code Web sheet journeys, and the shared runner harness with saved assets. Inspect the actual UI beside the Connected Editor mock. Use protected CI and independent exact-head review before merge.
 
 - Final restored source: scoped editor-ui/host-web/runner-web/host-vscode builds, UI/model/browser test typechecks, changed TypeScript/build-script lint, and the command-control audit passed. The audit reports 256 existing own-action controls in 41 files; no allowance was added.
-- Six focused unit files passed **52 tests**. All twelve new cases ran individually below one second; the slowest test in the final combined run was 205 ms.
+- Six focused unit files passed **52 tests**, each below one second. All twelve new cases also ran individually below one second.
 - **Five real Chromium journeys passed**, including offline CSS, actual Tab/Enter/Space behavior, disjoint-region and frame-change focus, clipping and pointer hit tests, forced-color hover and overlapping outlines, exact palette Save, unchanged PNG payloads, checkpoint-free navigation, save/reopen, draft refusals, and narrow inspector visibility.
 - Both packaged VS Code Web modes passed: native source TextDocument routing, actual layout, save/reopen, source-and-payload checkpoint restore, refused writes, and checkpoint-write refusal. These modes were run manually; this slice does not claim new CI enrollment.
 - Wide (1600 × 1000), compact (560 × 1000), focused compact inspector, and forced-color screenshots were inspected. The tracked Connected Editor ZIP was opened from a temporary extraction and its Tileset workspace compared with the navigator/map/inspector hierarchy.
