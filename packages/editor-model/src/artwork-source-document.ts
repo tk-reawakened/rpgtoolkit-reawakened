@@ -30,7 +30,7 @@ const regionRect = (model: ArtworkSourceModel, frameId: string, regionId: string
 const matchesRect = (actual: RegionRect | undefined, expected: RegionRect): boolean =>
   actual !== undefined && AXES.every((index) => actual[index] === expected[index]);
 const isCanvas = (value: unknown): value is CanvasSize =>
-  Array.isArray(value) && value.length === 2 && value.every(Number.isInteger);
+  Array.isArray(value) && value.length === 2 && Number.isInteger(value[0]) && Number.isInteger(value[1]);
 const matchesCanvas = (actual: CanvasSize, expected: CanvasSize): boolean =>
   actual[0] === expected[0] && actual[1] === expected[1];
 function isCommand(value: unknown): value is ArtworkSourceCommand {
@@ -70,6 +70,13 @@ const codec: DocumentCodec<ArtworkSourceModel, ArtworkSourceCommand, { readonly 
   write,
   readOnlyReason: () => null,
   isCommand,
+  captureStandalone: (command) => command.type === "grow-artwork-source-canvas"
+    ? Object.freeze({
+      type: command.type,
+      previousCanvas: Object.freeze([command.previousCanvas[0], command.previousCanvas[1]] as const),
+      canvas: Object.freeze([command.canvas[0], command.canvas[1]] as const),
+    })
+    : null,
   apply: (model, command) => edit(model, command) ?? model,
   label: (command) => command.type === "grow-artwork-source-canvas" ? "Grow artwork canvas"
     : command.type === "set-artwork-source-region-rect" ? "Move or resize artwork region" : "Edit artwork source property",

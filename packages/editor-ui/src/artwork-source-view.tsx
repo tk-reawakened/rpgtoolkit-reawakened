@@ -156,7 +156,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   const [drafts, setDrafts] = useState<Drafts>({});
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
-  const geometryBases = useRef<Record<string, readonly number[]>>({});
+  const geometryBases = useRef<Record<string, { value: readonly number[] }>>({});
   const dirtyGeometryAxes = useRef(new Set<string>());
   const [message, setMessage] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
@@ -222,19 +222,22 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   const value = (recordId: string, property: string, actual: string | number): string => drafts[draftKey(recordId, property)] ?? String(actual);
   const geometryDraft = <T extends readonly number[]>(key: string, axes: readonly string[], actual: T): GeometryDraft<T> => {
     const hasDraft = axes.some((axis) => dirtyGeometryAxes.current.has(draftKey(key, axis)));
+    const baseline = geometryBases.current[key];
     return {
-      hasDraft, baseline: geometryBases.current[key] as T | undefined,
+      hasDraft, baseline: baseline?.value as T | undefined,
       value: (axis, accepted) => value(key, axis, accepted),
       revision: (axis) => revisions.current[draftKey(key, axis)] ?? 0,
       setValue: (axis, nextValue) => {
         const fieldKey = draftKey(key, axis);
-        if (!hasDraft) geometryBases.current[key] = actual;
+        if (!hasDraft) geometryBases.current[key] = { value: actual };
         dirtyGeometryAxes.current.add(fieldKey);
         revisions.current[fieldKey] = (revisions.current[fieldKey] ?? 0) + 1;
         setDrafts((previous) => ({ ...previous, [fieldKey]: nextValue }));
       },
       accepted: (submittedRevisions, acceptedGeometry) => {
-        geometryBases.current[key] = acceptedGeometry;
+        // A discard starts a new draft identity, even when its coordinates happen to match.
+        if (baseline === undefined || geometryBases.current[key] !== baseline) return;
+        baseline.value = acceptedGeometry;
         axes.forEach((axis, index) => {
           const fieldKey = draftKey(key, axis);
           if ((revisions.current[fieldKey] ?? 0) === submittedRevisions[index]) dirtyGeometryAxes.current.delete(fieldKey);

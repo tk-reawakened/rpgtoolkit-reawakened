@@ -56,6 +56,14 @@ void test("canvas growth refuses shrinking either axis, unchanged sizes and inva
   }
 });
 
+void test("canvas growth validates sparse tuples without calling shadowed array methods", () => {
+  equal(growArtworkSourceCanvas(SOURCE, new Array<number>(2) as unknown as ArtworkSource["canvas"]).ok, false);
+  const canvas = Object.assign([6, 4] as [number, number], { every: 0 });
+  const result = growArtworkSourceCanvas(SOURCE, canvas);
+  ok(result.ok);
+  equal(result.text, SOURCE.replace("canvas: [4, 4]", "canvas: [6, 4]"));
+});
+
 void test("canvas growth enforces the all-frame pixel boundary without allocating rasters", () => {
   const twoFrames = SOURCE.replace("frames:\n", "frames:\n  - {id: blank, name: Blank, durationMs: 100, cels: [], regions: [], recipe: null, overrides: []}\n");
   equal(growArtworkSourceCanvas(SOURCE, [8192, 2048]).ok, true);

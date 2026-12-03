@@ -344,7 +344,7 @@ export function growArtworkSourceCanvas(source: string, canvas: ArtworkSource["c
   const problem = (message: string): ArtworkSourceEditResult => ({
     ok: false, problems: [{ kind: "edit", path: "canvas", message, line: null }],
   });
-  if (!Array.isArray(canvas) || canvas.length !== 2 || !canvas.every(Number.isInteger)
+  if (!Array.isArray(canvas) || canvas.length !== 2 || !Number.isInteger(canvas[0]) || !Number.isInteger(canvas[1])
     || canvas[0] < previous[0] || canvas[1] < previous[1]
     || (canvas[0] === previous[0] && canvas[1] === previous[1])) {
     return problem("Increase at least one whole-pixel canvas dimension without shrinking either dimension.");

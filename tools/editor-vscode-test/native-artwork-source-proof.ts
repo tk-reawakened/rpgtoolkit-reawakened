@@ -339,12 +339,13 @@ export async function runVscodeNativeArtworkSourceProof(
 
 
   // Canvas dimensions are drafts until the registered Grow canvas command applies both together.
-  const canvasSize = (await editor()).getByRole("group", { name: "Canvas size" });
+  const grownEditor = await editor();
+  const canvasSize = grownEditor.getByRole("group", { name: "Canvas size" });
   const canvasWidth = canvasSize.getByRole("spinbutton", { name: "Canvas width" });
   const canvasHeight = canvasSize.getByRole("spinbutton", { name: "Canvas height" });
-  const grownMap = (await editor()).locator('svg[aria-label="Region map"]');
-  const grownCrop = (await editor()).locator('[data-artwork-map-region="bank"]');
-  await (await editor()).getByRole("button", { name: "Whole canvas", exact: true }).click();
+  const grownMap = grownEditor.locator('svg[aria-label="Region map"]');
+  const grownCrop = grownEditor.locator('[data-artwork-map-region="bank"]');
+  await grownEditor.getByRole("button", { name: "Whole canvas", exact: true }).click();
   await expect(canvasWidth).toHaveValue("4");
   await expect(canvasHeight).toHaveValue("4");
   await canvasWidth.fill("6");
@@ -373,6 +374,7 @@ export async function runVscodeNativeArtworkSourceProof(
     await expect.poll(() => host.readBacking(filePath)).toEqual(bytes);
   }
   await command("View: Close Editor");
+  await expect.poll(() => grownEditor.isDetached()).toBe(true);
   await openNativeQuickOpenFile(page, expect, path);
   const reopenedGrowth = await editor();
   const reopenedCanvasSize = reopenedGrowth.getByRole("group", { name: "Canvas size" });
