@@ -134,7 +134,7 @@ void test("Play and packaging reject metadata-only stale receipts and accept the
   await h.save();
   deepEqual(h.host.bytesOf("Tiles/managed.tst"), before);
   const launch = await h.launch(); ok(launch.ok);
-  equal(launch.value.expectedFiles?.find(({ path }) => path === atlasPath)?.sha256, hash(h.host.bytesOf(atlasPath)!));
+  equal(launch.value.launch.expectedFiles?.find(({ path }) => path === atlasPath)?.sha256, hash(h.host.bytesOf(atlasPath)!));
   ok((await h.pack()).ok);
 });
 
@@ -168,12 +168,26 @@ void test("related unsaved artwork blocks preview and a previously prepared writ
 
 void test("a managed input growing after compile refuses without publishing outputs", async (t) => {
   const f = fixture(); const h = harness(t, f.files);
-  const prepared = await prepareTerrainSceneProject({ ...h.options, ownership: h.ownership }); ok(prepared.ok);
+  const boundedReads: { path: string; bound: number }[] = [];
+  let unbounded = 0;
+  const fs: FileSystemService = {
+    ...h.host.fs,
+    read: async (path) => { if (path === atlasPath) unbounded++; return h.host.fs.read(path); },
+    readProjectBounded: async (projectId, path, bound, signal) => {
+      if (path === atlasPath) boundedReads.push({ path, bound });
+      return h.host.fs.readProjectBounded(projectId, path, bound, signal);
+    },
+  };
+  const prepared = await prepareTerrainSceneProject({ ...h.options, fs, ownership: h.ownership }); ok(prepared.ok);
+  boundedReads.length = 0;
+  unbounded = 0;
   const grown = new Uint8Array(f.files[atlasPath]!.length + 1); grown.set(f.files[atlasPath]!); grown[grown.length - 1] = 32;
   ok((await h.host.fs.write(atlasPath, grown)).ok);
   const result = await writePreparedTerrainSceneProject(prepared, h.ownership); ok(!result.ok);
   equal(h.host.bytesOf("Tiles/managed.tst"), undefined);
   equal(h.host.bytesOf("Boards/start.brd"), undefined);
+  deepEqual(boundedReads, [{ path: atlasPath, bound: f.files[atlasPath]!.byteLength }]);
+  equal(unbounded, 0);
 });
 
 void test("unsupported project-bound reads never fall back to unbounded artwork reads", async (t) => {
@@ -263,4 +277,105 @@ void test("animated outputs share one manifest read per producer in each ownersh
   deepEqual(checked.check.conflicts, []);
   equal(reads.size, 2);
   deepEqual([...reads.values()], [1, 1]);
+});
+
+void test("Play resolves scene spelling before checking producer receipts", async (t) => {
+  const f = fixture(); const h = harness(t, f.files);
+  await h.save();
+  const launch = await buildTerrainSceneLaunch({ ...h.options, scenePath: "boards/START.tkrscn", main: "Main/demo.gam", projectFolder: "" });
+  ok(launch.ok, JSON.stringify(launch));
+  equal(launch.value.launch.start.board, "Boards/start.brd");
+  ok(launch.value.authoringInputs.has(scenePath));
+});
+
+void test("package discovery refuses unsupported managed reads before capturing artwork bodies", async (t) => {
+  const f = fixture(); const h = harness(t, f.files);
+  await h.save();
+  const unbounded: string[] = [];
+  const fs: FileSystemService = {
+    ...h.host.fs,
+    read: async (path) => {
+      if (path.endsWith(".tkrart") || path.endsWith(".png")) unbounded.push(path);
+      return h.host.fs.read(path);
+    },
+    readProjectBounded: async () => platformError("unavailable", "Bounded project reads unavailable"),
+  };
+  const result = await prepareGamePackage({
+    ...h.options, workspace: h.workspace, mainPath: "Main/demo.gam", version: "1",
+    services: { fs, packageExport: { sha256: async (bytes) => platformOk(hash(bytes)), downloadFile: async () => platformOk(undefined) } },
+  });
+  ok(!result.ok);
+  match(result.message, /Bounded project reads unavailable/);
+  deepEqual(unbounded, []);
+});
+
+void test("package capture refuses managed growth using the compile-time bound", async (t) => {
+  const f = fixture(); const h = harness(t, f.files);
+  await h.save();
+  let stats = 0;
+  let unbounded = 0;
+  const bounds: number[] = [];
+  const fs: FileSystemService = {
+    ...h.host.fs,
+    stat: async (path) => {
+      const result = await h.host.fs.stat(path);
+      if (path === atlasPath && ++stats === 2) {
+        const original = h.host.bytesOf(path)!;
+        const grown = new Uint8Array(original.length + 1); grown.set(original); grown[grown.length - 1] = 32;
+        ok((await h.host.fs.write(path, grown)).ok);
+      }
+      return result;
+    },
+    read: async (path) => { if (path === atlasPath) unbounded++; return h.host.fs.read(path); },
+    readProjectBounded: async (project, path, limit, signal) => {
+      if (path === atlasPath) bounds.push(limit);
+      return h.host.fs.readProjectBounded(project, path, limit, signal);
+    },
+  };
+  const result = await prepareGamePackage({
+    ...h.options, workspace: h.workspace, mainPath: "Main/demo.gam", version: "1",
+    services: { fs, packageExport: { sha256: async (bytes) => platformOk(hash(bytes)), downloadFile: async () => platformOk(undefined) } },
+  });
+  ok(!result.ok);
+  match(result.message, /limit|bound|changed/i);
+  equal(unbounded, 0);
+  equal(bounds.at(-1), f.files[atlasPath]!.byteLength);
+});
+
+for (const stage of ["list", "read"] as const) void test(`package cancellation during ${stage} starts no further filesystem operation`, async (t) => {
+  const f = fixture(); const h = harness(t, f.files);
+  await h.save();
+  const late: string[] = [];
+  const record = (name: string) => { if (h.controller.signal.aborted) late.push(name); };
+  const fs: FileSystemService = {
+    ...h.host.fs,
+    stat: async (path) => { record(`stat:${path}`); return h.host.fs.stat(path); },
+    list: async (path) => {
+      record(`list:${path}`);
+      const result = await h.host.fs.list(path);
+      if (stage === "list") h.controller.abort();
+      return result;
+    },
+    read: async (path) => {
+      record(`read:${path}`);
+      const result = await h.host.fs.read(path);
+      if (stage === "read" && path === "Boards/start.brd") h.controller.abort();
+      return result;
+    },
+    listProject: async (project, path) => { record(`listProject:${path}`); return h.host.fs.listProject(project, path); },
+    readProjectBounded: async (project, path, limit, signal) => {
+      record(`bounded:${path}`);
+      const result = await h.host.fs.readProjectBounded(project, path, limit, signal);
+      if (stage === "read" && path === "Boards/start.brd") h.controller.abort();
+      return result;
+    },
+  };
+  const result = await prepareGamePackage({
+    ...h.options, workspace: h.workspace, mainPath: "Main/demo.gam", version: "1",
+    services: { fs, packageExport: { sha256: async (bytes) => platformOk(hash(bytes)), downloadFile: async () => platformOk(undefined) } },
+  });
+  ok(!result.ok);
+  match(result.message, /cancel/i);
+  equal(h.controller.signal.aborted, true);
+  deepEqual(late, []);
 });

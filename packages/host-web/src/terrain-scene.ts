@@ -155,18 +155,22 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
           const source = document.getSnapshot().text;
           const controller = new AbortController();
           const stop = document.subscribe(() => { if (document.getSnapshot().text !== source) controller.abort(); });
+          const signal = AbortSignal.any([lifetime.signal, controller.signal]);
           const check = createWorkspaceSceneInputCheck(project.workspace, null);
           try {
           const launch = await buildTerrainSceneLaunch({
             fs, projectId: project.project.id, main, projectFolder, scenePath: document.identity.path,
-            signal: AbortSignal.any([lifetime.signal, controller.signal]), checkInputState: check,
+            signal, checkInputState: check,
           });
           if (disposed) return;
           if (!launch.ok) { report(launch.error.message); return; }
-          const started = await run.startGame(launch.value, () => {
-            if (disposed || controller.signal.aborted) return platformError("unavailable", "The scene changed while Play was preparing. Play again.");
-            const state = check(launch.value.expectedFiles!.map(({ path }) => path));
-            return state.ok ? platformOk(undefined) : platformError("unavailable", state.message);
+          const started = await run.startGame(launch.value.launch, {
+            signal,
+            check: () => {
+              if (disposed || signal.aborted || document.getSnapshot().text !== source) return platformError("unavailable", "The scene changed while Play was preparing. Play again.");
+              const state = check(launch.value.authoringInputs);
+              return state.ok ? platformOk(undefined) : platformError("unavailable", state.message);
+            },
           });
           if (!started.ok) report(started.error.message);
           } finally { stop(); }

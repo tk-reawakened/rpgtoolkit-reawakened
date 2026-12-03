@@ -672,7 +672,15 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
       console.log("vscode.dev native clip edit, one-line save and reopen proof passed");
     };
     if (nativeSceneBytes !== undefined) {
-      await runVscodeNativeSceneProof(page, expect, workbenchUrl, readBacking, writeBacking, nativeSceneBytes);
+      const readSceneInputManifests = async () => await persistentFs.observe(async () => {
+        try {
+          return (await readdir(resolve(proofWorkspace, ".tkr-history/scene-build/inputs"))).sort();
+        } catch (error) {
+          if (error?.code === "ENOENT") return [];
+          throw error;
+        }
+      });
+      await runVscodeNativeSceneProof(page, expect, workbenchUrl, readBacking, writeBacking, readSceneInputManifests, nativeSceneBytes);
       console.log("vscode.dev native scene preview, terrain edit, save, recovery and play proof passed");
       await runVscodeTerrainRoleRefreshProof(page, expect, workbenchUrl, readBacking, writeBacking, (path) => persistentFs.pauseReadResult(path), persistentFs.readEvents);
       console.log("vscode.dev native scene asset startup/latest read, failed-read, disposal, role refresh and pixel invalidation proofs passed");

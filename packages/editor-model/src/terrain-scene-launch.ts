@@ -1,5 +1,5 @@
 import { BinaryReader, coordLayout, foldPath, pixelToTile, readMainFile, stripTypeFolder, toSlashes, usesPixelCoordinates } from "@tk-reawakened/core";
-import { platformError, platformOk, prepareBoardLaunch, type BoardLaunch, type FileSystemService, type PlatformResult, type ReadSignal } from "@tk-reawakened/platform-services";
+import { platformError, platformOk, prepareBoardLaunch, type BoardLaunch, type FileSystemService, type PlatformResult, type ReadSignal, type RunExpectedFile } from "@tk-reawakened/platform-services";
 import { resolveDocumentPath } from "./workspace.ts";
 import { sha256Hex } from "./document-history.ts";
 import { compileSceneProject, sameSceneBuildBytes } from "./terrain-scene-project.ts";
@@ -21,7 +21,7 @@ export async function buildTerrainSceneLaunch(options: {
   readonly main: string;
   readonly projectFolder: string;
   readonly scenePath: string;
-}): Promise<PlatformResult<BoardLaunch>> {
+}): Promise<PlatformResult<{ readonly launch: BoardLaunch; readonly authoringInputs: ReadonlySet<string> }>> {
   const { fs, projectId, signal, checkInputState, main, projectFolder, scenePath } = options;
   if (signal.aborted) return platformError("unavailable", "Scene Play was cancelled.");
   if (!safePath(main) || (projectFolder !== "" && !safePath(projectFolder)) || !safePath(scenePath) || !/\.tkrscn$/i.test(scenePath)) {
@@ -53,21 +53,21 @@ export async function buildTerrainSceneLaunch(options: {
   if (!party.ok) return party;
   const build = await compileSceneProject({ fs, projectId, signal, checkInputState, scenePath });
   if (!build.ok) return platformError("invalid-request", build.problems.map(({ path, message }) => `${path}: ${message}`).join("; "));
-  const fresh = await verifySceneBuildFreshness({ fs, projectId, signal, storage: createSceneBuildOwnershipReader(fs) }, scenePath, build.built.outputs);
+  const fresh = await verifySceneBuildFreshness({ fs, projectId, signal, storage: createSceneBuildOwnershipReader(fs) }, build.scenePath, build.built.outputs);
   if (!fresh.ok) return platformError("invalid-request", fresh.message);
 
   // Use the computed board for start coordinates and bind the host's entire frozen copy to these exact bytes.
-  const expected = new Map([...build.inputs].map(([path, input]) => [path, input.sha256]));
+  const expected = new Map<string, RunExpectedFile>([...build.inputs].map(([path, input]) => [foldPath(path), { path, sha256: input.sha256, readLimit: input.readLimit }]));
   let savedBoard: string | undefined;
   try {
-    expected.set(mainPath.value, await sha256Hex(mainBytes.value));
-    for (const { path, bytes } of build.built.outputs) {
+    expected.set(foldPath(mainPath.value), { path: mainPath.value, sha256: await sha256Hex(mainBytes.value), readLimit: null });
+    for (const { path, bytes, provenance } of build.built.outputs) {
       const actual = build.files.get(foldPath(path));
       const stale = () => platformError("invalid-request", `${path} is not current. Save the scene and try Play again.`);
       if (actual === undefined) return stale();
       const read = await fs.read(actual);
       if (!read.ok || !sameSceneBuildBytes(bytes, read.value)) return stale();
-      expected.set(actual, await sha256Hex(bytes));
+      expected.set(foldPath(actual), { path: actual, sha256: await sha256Hex(bytes), readLimit: provenance === null ? null : bytes.byteLength });
       if (foldPath(path) === foldPath(boardPath)) savedBoard = actual;
     }
   } catch (error) {
@@ -79,8 +79,16 @@ export async function buildTerrainSceneLaunch(options: {
   const position = usesPixelCoordinates(compiled.coordType) ? start : pixelToTile(coordLayout(compiled.coordType), compiled.sizeX, start.x, start.y);
   const verified = await build.verifyInputs();
   if (!verified.ok) return platformError("unavailable", verified.message);
-  const expectedFiles = [...expected].map(([path, sha256]) => ({ path, sha256 }));
+  for (const evidence of fresh.expectedFiles) {
+    const key = foldPath(evidence.path);
+    const previous = expected.get(key);
+    if (previous !== undefined && (previous.path !== evidence.path || previous.sha256 !== evidence.sha256)) {
+      return platformError("invalid-request", `${evidence.path} changed while Play was preparing. Save the scene and try Play again.`);
+    }
+    expected.set(key, evidence);
+  }
+  const expectedFiles = [...expected.values()];
   const launch: BoardLaunch = { kind: "board", main: mainPath.value, projectFolder, start: { board: savedBoard, x: position.x, y: position.y, layer: start.layer }, party: [party.value], expectedFiles };
   const checked = prepareBoardLaunch(launch);
-  return checked.ok ? platformOk(launch) : checked;
+  return checked.ok ? platformOk({ launch, authoringInputs: build.authoringInputs }) : checked;
 }

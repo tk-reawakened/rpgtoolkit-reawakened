@@ -378,9 +378,9 @@ export function createMemoryPlatformServices(options: MemoryPlatformOptions = {}
   const start = async (launch: Launch, guard?: RunStartGuard): Promise<PlatformResult<RunHandle>> => {
     const reason = unavailable[launch.kind];
     if (reason !== undefined) return launchUnavailable(launch.kind, reason);
-    const prepared = await prepareRun(fs, launch, { projectId: project.id, runner: "memory-runner", startUnit: options.startUnit ?? (() => "tile") });
+    const prepared = await prepareRun(fs, launch, { projectId: project.id, runner: "memory-runner", startUnit: options.startUnit ?? (() => "tile"), guard: guard ?? null });
     if (!prepared.ok) return prepared;
-    const allowed = guard?.();
+    const allowed = guard?.check();
     if (allowed !== undefined && !allowed.ok) return allowed;
     let stopped = false;
     const { handle, report } = createRunHandle(prepared.value.snapshot, () => { stopped = true; });

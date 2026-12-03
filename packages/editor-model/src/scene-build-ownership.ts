@@ -143,6 +143,8 @@ export interface SceneBuildWriteOutcome {
 export type SceneBuildWriteResult =
   | { readonly ok: true; readonly outcomes: readonly SceneBuildWriteOutcome[] }
   | { readonly ok: false; readonly message: string; readonly outcomes: readonly SceneBuildWriteOutcome[] };
+type Verification = { readonly ok: true } | { readonly ok: false; readonly message: string };
+
 
 const fold = (path: string): string => path.replace(/[A-Z]/g, (c) => c.toLowerCase());
 const validPath = (path: string): boolean => path.length > 0 && !path.startsWith("/") && !path.includes("\\") && path.split("/").every((p) => p !== "" && p !== "." && p !== "..");
@@ -266,7 +268,10 @@ export async function verifySceneBuildFreshness(options: {
   readonly signal: ReadSignal;
   readonly fs: Pick<FileSystemService, "read" | "list" | "listProject" | "readProjectBounded">;
   readonly storage: SceneBuildOwnershipReader;
-}, scene: string, outputs: readonly SceneBuildOutput[]): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }> {
+}, scene: string, outputs: readonly Omit<SceneBuildOutput, "bytes">[]): Promise<
+  | { readonly ok: true; readonly expectedFiles: readonly { readonly path: string; readonly sha256: string | null; readonly readLimit: number | null }[] }
+  | { readonly ok: false; readonly message: string }
+> {
   if (!validPath(scene) || !options.projectId) return { ok: false, message: "The scene path and project identity must be valid." };
   const { fs, storage, projectId, signal } = options;
   const cancelled = (): { readonly ok: false; readonly message: string } => ({ ok: false, message: "Managed freshness verification was cancelled." });
@@ -282,10 +287,22 @@ export async function verifySceneBuildFreshness(options: {
     if (provenance === null) return { ok: false, message: `Invalid managed provenance for ${borrowed.path}.` };
     snapshots.push({ path: borrowed.path, producer, provenance });
   }
+  if (!snapshots.some(({ provenance }) => provenance !== null)) return { ok: true, expectedFiles: [] };
+  if (storage.location.kind !== "project-folder") {
+    return { ok: false, message: "Managed build ownership is not stored in the project and cannot be frozen for freshness verification." };
+  }
 
   const encodedManifests = new WeakMap<object, Promise<{ readonly bytes: Uint8Array; readonly hash: string }>>();
-  const verifiedManifests = new Map<string, Promise<boolean>>();
+  const verifiedManifests = new Map<string, Promise<Uint8Array | null>>();
   const inputEvidence = new Map<string, Promise<{ readonly path: string; readonly byteLength: number; readonly sha256: string } | null>>();
+  const expectedFiles = new Map<string, { readonly path: string; readonly sha256: string | null; readonly readLimit: number | null }>();
+  const addExpectedFile = (file: { readonly path: string; readonly sha256: string | null; readonly readLimit: number | null }): boolean => {
+    const key = fold(file.path);
+    const previous = expectedFiles.get(key);
+    if (previous !== undefined) return previous.path === file.path && previous.sha256 === file.sha256 && previous.readLimit === file.readLimit;
+    expectedFiles.set(key, file);
+    return true;
+  };
   const readInput = (input: SceneBuildInputManifest["inputs"][number]) => {
     const key = fold(input.path);
     let evidence = inputEvidence.get(key);
@@ -304,22 +321,22 @@ export async function verifySceneBuildFreshness(options: {
     }
     return evidence;
   };
-  const verifyManifest = (manifest: SceneBuildInputManifest, encoded: { readonly bytes: Uint8Array; readonly hash: string }): Promise<boolean> => {
+  const verifyManifest = (manifest: SceneBuildInputManifest, encoded: { readonly bytes: Uint8Array; readonly hash: string }): Promise<Uint8Array | null> => {
     let verified = verifiedManifests.get(encoded.hash);
     if (verified === undefined) {
       verified = (async () => {
         const stored = await cancellable(signal, () => storage.readManifest(encoded.hash));
-        if (stored.cancelled || !stored.value.ok || stored.value.value === null) return false;
+        if (stored.cancelled || !stored.value.ok || stored.value.value === null) return null;
         const bytes = stored.value.value;
         const storedHash = await cancellable(signal, () => sha256Hex(bytes));
-        if (storedHash.cancelled || storedHash.value !== encoded.hash || !sameBytes(bytes, encoded.bytes)) return false;
+        if (storedHash.cancelled || storedHash.value !== encoded.hash || !sameBytes(bytes, encoded.bytes)) return null;
         for (const input of manifest.inputs) {
           const evidence = await cancellable(signal, () => readInput(input));
           if (evidence.cancelled || evidence.value === null ||
               evidence.value.path !== input.path || evidence.value.byteLength !== input.byteLength ||
-              evidence.value.sha256 !== input.sha256) return false;
+              evidence.value.sha256 !== input.sha256) return null;
         }
-        return true;
+        return bytes;
       })();
       verifiedManifests.set(encoded.hash, verified);
     }
@@ -327,9 +344,50 @@ export async function verifySceneBuildFreshness(options: {
   };
 
   for (const output of snapshots) {
-    if (output.provenance === null) continue;
     if (signal.aborted) return cancelled();
     if (!validPath(output.path)) return { ok: false, message: `Invalid freshness target: ${output.path}` };
+    const resolved = await cancellable(signal, () => resolvePath(fs, output.path, projectId, signal));
+    if (resolved.cancelled) return cancelled();
+    if (!resolved.value.ok) return resolved.value;
+    const resolvedPath = resolved.value.path;
+    const file = await cancellable(signal, () => fs.read(resolvedPath));
+    if (file.cancelled) return cancelled();
+    if (!file.value.ok) return { ok: false, message: `Build output is missing or unreadable: ${output.path}` };
+    const outputBytes = file.value.value;
+    const outputHash = await cancellable(signal, () => sha256Hex(outputBytes));
+    if (outputHash.cancelled) return cancelled();
+    const recordBytes = await cancellable(signal, () => storage.readRecord(resolvedPath));
+    if (recordBytes.cancelled) return cancelled();
+    if (!recordBytes.value.ok || recordBytes.value.value === null) return { ok: false, message: `Build output receipt is missing or unreadable: ${output.path}` };
+    const receiptBytes = recordBytes.value.value;
+    const record = parseRecord(receiptBytes);
+    if (record === null || fold(record.producer) !== fold(output.producer) ||
+        fold(record.output) !== fold(resolvedPath) || record.sha256 !== outputHash.value) {
+      return { ok: false, message: `Build output receipt is stale: ${output.path}` };
+    }
+    const recordPathHash = await cancellable(signal, () => foldedHash(resolvedPath));
+    if (recordPathHash.cancelled) return cancelled();
+    const receiptHash = await cancellable(signal, () => sha256Hex(receiptBytes));
+    if (receiptHash.cancelled) return cancelled();
+    const recordPath = `.tkr-history/scene-build/${recordPathHash.value}.json`;
+    if (!addExpectedFile({ path: recordPath, sha256: receiptHash.value, readLimit: receiptBytes.byteLength })) {
+      return { ok: false, message: `Conflicting ownership evidence for ${output.path}.` };
+    }
+    const pendingPath = `.tkr-history/scene-build/${recordPathHash.value}.pending`;
+    if (!addExpectedFile({ path: pendingPath, sha256: null, readLimit: null })) {
+      return { ok: false, message: `Conflicting pending-marker evidence for ${output.path}.` };
+    }
+    const pending = await cancellable(signal, () => storage.isPending(resolvedPath));
+    if (pending.cancelled) return cancelled();
+    if (!pending.value.ok || pending.value.value) return { ok: false, message: `Build output has a pending write: ${output.path}` };
+
+    if (output.provenance === null) {
+      if (record.version !== 2 && (record.version !== 3 || record.provenanceHash !== null)) {
+        return { ok: false, message: `Ordinary build output receipt is not current: ${output.path}` };
+      }
+      continue;
+    }
+    if (record.version !== 3) return { ok: false, message: `Managed output receipt is stale: ${output.path}` };
     const manifest = output.provenance;
     let encodedPromise = encodedManifests.get(manifest);
     if (encodedPromise === undefined) {
@@ -339,31 +397,16 @@ export async function verifySceneBuildFreshness(options: {
     const encodedResult = await cancellable(signal, () => encodedPromise!);
     if (encodedResult.cancelled) return cancelled();
     const encoded = encodedResult.value;
-    const resolved = await cancellable(signal, () => resolvePath(fs, output.path, projectId, signal));
-    if (resolved.cancelled) return cancelled();
-    if (!resolved.value.ok) return resolved.value;
-    const resolvedPath = resolved.value.path;
-    const file = await cancellable(signal, () => fs.read(resolvedPath));
-    if (file.cancelled) return cancelled();
-    if (!file.value.ok) return { ok: false, message: `Managed output is missing or unreadable: ${output.path}` };
-    const outputBytes = file.value.value;
-    const recordBytes = await cancellable(signal, () => storage.readRecord(resolvedPath));
-    if (recordBytes.cancelled) return cancelled();
-    if (!recordBytes.value.ok || recordBytes.value.value === null) return { ok: false, message: `Managed output receipt is missing or unreadable: ${output.path}` };
-    const pending = await cancellable(signal, () => storage.isPending(resolvedPath));
-    if (pending.cancelled) return cancelled();
-    if (!pending.value.ok || pending.value.value) return { ok: false, message: `Managed output has a pending write: ${output.path}` };
-    const record = parseRecord(recordBytes.value.value);
-    const outputHash = await cancellable(signal, () => sha256Hex(outputBytes));
-    if (outputHash.cancelled) return cancelled();
-    if (record === null || record.version !== 3 || fold(record.producer) !== fold(output.producer) ||
-        fold(record.output) !== fold(resolvedPath) || record.sha256 !== outputHash.value ||
-        record.provenanceHash !== encoded.hash) return { ok: false, message: `Managed output receipt is stale: ${output.path}` };
-    const manifestVerification = await cancellable(signal, () => verifyManifest(manifest, encoded));
-    if (manifestVerification.cancelled) return cancelled();
-    if (!manifestVerification.value) return { ok: false, message: `Managed input manifest or inputs are missing, mismatched, or unreadable: ${output.path}` };
+    if (record.provenanceHash !== encoded.hash) return { ok: false, message: `Managed output receipt is stale: ${output.path}` };
+    const manifestBytes = await cancellable(signal, () => verifyManifest(manifest, encoded));
+    if (manifestBytes.cancelled) return cancelled();
+    if (manifestBytes.value === null) return { ok: false, message: `Managed input manifest or inputs are missing, mismatched, or unreadable: ${output.path}` };
+    const manifestPath = `.tkr-history/scene-build/inputs/${encoded.hash}.json`;
+    if (!addExpectedFile({ path: manifestPath, sha256: encoded.hash, readLimit: manifestBytes.value.byteLength })) {
+      return { ok: false, message: `Conflicting managed manifest evidence for ${output.path}.` };
+    }
   }
-  return { ok: true };
+  return { ok: true, expectedFiles: [...expectedFiles.values()] };
 }
 
 
@@ -464,7 +507,8 @@ export function createSceneBuildOwnership(options: {
     review: SceneBuildCheck,
     outputs: readonly SceneBuildOutput[],
     authorizedPaths: readonly string[] = [],
-    verifyInputs?: () => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>,
+    verifyInputs?: () => Promise<Verification>,
+    checkPublication: (() => Verification) | null = null,
   ): Promise<SceneBuildWriteResult> {
     const provenanceCache = new WeakMap<object, Map<string, SceneBuildInputManifest | null>>();
     const safeOutputs: SnapshotSceneBuildOutput[] = [];
@@ -476,14 +520,16 @@ export function createSceneBuildOwnership(options: {
       safeOutputs.push({ ...output, bytes: output.bytes.slice(), provenance });
     }
     const safeAuthorizedPaths = authorizedPaths.slice();
-    return withSceneBuildProjectWrite(options.projectId ?? options.fs, () => commit(review, safeOutputs, safeAuthorizedPaths, verifyInputs));
+    return withSceneBuildProjectWrite(options.projectId ?? options.fs, () =>
+      commit(review, safeOutputs, safeAuthorizedPaths, verifyInputs, checkPublication));
   }
 
   async function commit(
     review: SceneBuildCheck,
     safeOutputs: readonly SnapshotSceneBuildOutput[],
     safeAuthorizedPaths: readonly string[],
-    verifyInputs?: () => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>,
+    verifyInputs?: () => Promise<Verification>,
+    checkPublication: (() => Verification) | null = null,
   ): Promise<SceneBuildWriteResult> {
     const empty: SceneBuildWriteOutcome[] = [];
     const fresh = await check(review.scene, safeOutputs);
@@ -519,11 +565,22 @@ export function createSceneBuildOwnership(options: {
         outcomes.push({ path: safeOutputs[later]!.path, status: "not-written", message: "Not written because an earlier output failed." });
       }
     };
+    const publicationCheck = (): Verification => {
+      if (checkPublication === null) return { ok: true };
+      try { return checkPublication(); }
+      catch (error) { return { ok: false, message: `Could not verify scene publication state: ${String(error)}` }; }
+    };
+
     const manifestCache = new WeakMap<object, { readonly bytes: Uint8Array; readonly hash: string }>();
     const publishedManifests = new Set<string>();
     for (let index = 0; index < safeOutputs.length; index += 1) {
       const output = safeOutputs[index]!;
       const observation = fresh.check.observations[index]!;
+      const live = publicationCheck();
+      if (!live.ok) {
+        stop(index, "not-written", live.message);
+        break;
+      }
       const resolved = await resolvePath(options.fs, output.path);
       if (!resolved.ok || resolved.path !== observation.resolvedPath) {
         stop(index, "not-written", resolved.ok ? "Output path changed after review; it was left untouched." : resolved.message);
@@ -535,12 +592,22 @@ export function createSceneBuildOwnership(options: {
           stop(index, "not-written", "Output changed after review; it was left untouched.");
           break;
         }
+        const verified = publicationCheck();
+        if (!verified.ok) {
+          stop(index, "not-written", verified.message);
+          break;
+        }
         outcomes.push({
           path: output.path,
           status: observation.skipReason,
           message: observation.skipReason === "shared" ? "Identical output and provenance from the same producer was reused without rewriting." : "Output already matches its trusted build; no write was needed.",
         });
         continue;
+      }
+      const initialPublication = publicationCheck();
+      if (!initialPublication.ok) {
+        stop(index, "not-written", initialPublication.message);
+        break;
       }
       const pending = await options.storage.markPending(resolved.path);
       if (!pending.ok) {
@@ -577,6 +644,11 @@ export function createSceneBuildOwnership(options: {
             break;
           }
           if (stored.value === null) {
+            const verified = publicationCheck();
+            if (!verified.ok) {
+              stop(index, "not-written", verified.message);
+              break;
+            }
             const savedManifest = await options.storage.writeManifest(manifestHash, encoded.bytes);
             if (!savedManifest.ok) {
               stop(index, "record-failed", `Could not publish managed input manifest: ${savedManifest.error.message}`);
@@ -587,8 +659,28 @@ export function createSceneBuildOwnership(options: {
         }
       }
       const rewriteOutput = currentHash !== observation.plannedHash;
+      const latestPath = await resolvePath(options.fs, output.path);
+      if (!latestPath.ok || latestPath.path !== observation.resolvedPath) {
+        stop(index, "not-written", latestPath.ok ? "Output path changed after review; it was left untouched." : latestPath.message);
+        break;
+      }
+      const latest = await options.fs.read(latestPath.path);
+      if (!latest.ok && latest.error.code !== "not-found") {
+        stop(index, "not-written", `Could not recheck output immediately before publication: ${latest.error.message}`);
+        break;
+      }
+      const latestHash = latest.ok ? await sha256Hex(latest.value) : null;
+      if (latestHash !== observation.currentHash) {
+        stop(index, "not-written", "Output changed after review; it was left untouched.");
+        break;
+      }
       if (rewriteOutput) {
-        const result = await options.fs.write(resolved.path, output.bytes);
+        const verified = publicationCheck();
+        if (!verified.ok) {
+          stop(index, "not-written", verified.message);
+          break;
+        }
+        const result = await options.fs.write(latestPath.path, output.bytes);
         if (!result.ok) {
           stop(index, "file-failed", result.error.message);
           break;
@@ -598,16 +690,26 @@ export function createSceneBuildOwnership(options: {
         version: 3,
         scene: review.scene,
         producer: observation.producer,
-        output: resolved.path,
+        output: latestPath.path,
         sha256: observation.plannedHash,
         provenanceHash: manifestHash,
       };
-      const saved = await options.storage.writeRecord(resolved.path, utf8Encode(`${JSON.stringify(record)}\n`));
+      const verified = publicationCheck();
+      if (!verified.ok) {
+        stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains pending: ${verified.message}`);
+        break;
+      }
+      const saved = await options.storage.writeRecord(latestPath.path, utf8Encode(`${JSON.stringify(record)}\n`));
       if (!saved.ok) {
         stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership could not be recorded: ${saved.error.message}`);
         break;
       }
-      const cleared = await options.storage.clearPending(resolved.path);
+      const clearVerified = publicationCheck();
+      if (!clearVerified.ok) {
+        stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, ownership was recorded but remains pending: ${clearVerified.message}`);
+        break;
+      }
+      const cleared = await options.storage.clearPending(latestPath.path);
       if (!cleared.ok) {
         stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains untrusted: ${cleared.error.message}`);
         break;

@@ -392,17 +392,21 @@ test("transitive canvas aggregate refusal happens before any image payload is re
   deepEqual(reads, ["Art/child.tkrart"]);
 });
 
-test("accepted-text preview avoids project I/O for an entirely input-free source", async () => {
+test("selected blank accepted-text preview ignores other frame inputs but saved preparation validates them", async () => {
   const blank = [
     "contract: artwork-source", "version: 1.0.0-pre.1", "canvas: [2, 1]",
     "layers: []", "regions: []", "frames:",
     "  - {id: empty, name: Empty, durationMs: 100, cels: [], regions: [], recipe: null, overrides: []}",
+    "  - {id: painted, name: Painted, durationMs: 100, cels: [], regions: [], recipe: {inputs: [{sample: {file: Art/missing.png, rect: [0, 0, 1, 1]}, offset: [0, 0]}]}, overrides: []}",
     "retired: {layers: [], frames: [], regions: []}", "",
   ].join("\n");
   const fs = { listProject: async () => { throw new Error("unexpected filesystem access"); }, readProjectBounded: async () => { throw new Error("unexpected filesystem access"); } };
   const result = await previewArtworkSource({ projectId: "p", sourcePath: "missing.tkrart", sourceText: blank, frameId: "empty", fs, signal: signal() });
   assertSuccess(result);
   deepEqual([...result.picture.rgba], [0, 0, 0, 0, 0, 0, 0, 0]);
+  const saved = await prepareManagedArtworkSource({ projectId: "p", sourcePath: "missing.tkrart", fs: storage({ "missing.tkrart": new TextEncoder().encode(blank) }), signal: signal() });
+  equal(saved.ok, false);
+  if (!saved.ok) assertCondition(saved.message.includes("Art/missing.png"));
 });
 
 test("managed root bytes reduce the exact aggregate allowance for transitive manifests", async () => {

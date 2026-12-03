@@ -2,7 +2,7 @@ import { tileDimensions, tilesetDetail } from "@tk-reawakened/core";
 import { documentId, foldId, type NativeTile, type NativeTileSample, type SceneTerrainCellTile, type Tileset } from "@tk-reawakened/native-data";
 import { resolveSceneTerrain, type TerrainScene } from "./scene-terrain.ts";
 import { lowerSceneTerrainPalette, type TerrainPaletteScene } from "./scene-terrain-palette.ts";
-import { lowerSceneTileSlots, type SceneTileCrop } from "./scene-tile-slots.ts";
+import { planSceneTileSlots, type SceneTileCrop, type SceneTileSlotPlan } from "./scene-tile-slots.ts";
 
 type TerrainBuildFloor = TerrainPaletteScene["floors"][number] & TerrainScene["floors"][number];
 export type SceneTerrainBuildScene = Omit<TerrainPaletteScene, "floors"> & Omit<TerrainScene, "floors"> & {
@@ -189,18 +189,54 @@ export async function buildSceneTerrain(inputs: SceneTerrainBuildInputs): Promis
   if (problems.length) return { ok: false, problems };
   const references = new Map<string, string>();
   const outputs: Output[] = [];
-  for (const [, { path, tileset }] of [...used].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
+  const producerEntries = [...used].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  const plans: { readonly path: string; readonly plan: Extract<SceneTileSlotPlan, { readonly ok: true }> }[] = [];
+  const planningErrors = new Map<string, readonly { readonly path: string; readonly message: string }[]>();
+  for (const [, { path, tileset }] of producerEntries) {
     const members = tileset.tiles.map(({ tile }) => ({ path: tile, tile: tiles.get(fold(tile))! }));
+    const plan = planSceneTileSlots(tileset.outputBinding, members, projectFolder);
+    if (!plan.ok) { planningErrors.set(path, plan.problems); continue; }
+    plans.push({ path, plan });
+  }
+  const plansByProducer = new Map(plans.map(({ path, plan }) => [path, plan] as const));
+  const producerOrderByPath = new Map(producerEntries.map(([, entry], index) => [entry.path, index] as const));
+  const planErrors = new Map<object, { readonly slot: number; readonly message: string }>();
+  const jobs = plans.flatMap(({ path, plan }) =>
+    plan.jobs.map((job) => ({ job, plan, producerOrder: producerOrderByPath.get(path)!, path })),
+  );
+  jobs.sort((a, b) => {
+    const aManaged = a.job.group.startsWith("managed:");
+    const bManaged = b.job.group.startsWith("managed:");
+    if (aManaged !== bManaged) return aManaged ? -1 : 1;
+    if (aManaged && a.job.group !== b.job.group) return a.job.group < b.job.group ? -1 : 1;
+    return a.producerOrder - b.producerOrder || a.job.slot - b.job.slot;
+  });
+  for (const { job, plan, path } of jobs) {
     try {
-      const result = await lowerSceneTileSlots(tileset.outputBinding, members, async (sample) => {
-        const crop = await inputs.resolveCrop(sample);
-        if (crop !== null && (crop.rect[2] !== tileset.expects.cellSize[0] || crop.rect[3] !== tileset.expects.cellSize[1])) throw new Error("Tile crop dimensions differ from the tileset cell size.");
-        return crop;
-      }, projectFolder);
-      if (!result.ok) { for (const problem of result.problems) fail("terrain-tile-lowering", `${path}:${problem.path}`, problem.message); continue; }
-      outputs.push(...result.outputs.map((output) => ({ ...output, producer: path })));
-      for (const [id, reference] of result.references) references.set(id, reference);
-    } catch (error) { fail("terrain-crop-unavailable", path, String(error)); }
+      const { tileset } = used.get(fold(path))!;
+      const crop = await inputs.resolveCrop(job.sample);
+      if (crop !== null && (crop.rect[2] !== tileset.expects.cellSize[0] || crop.rect[3] !== tileset.expects.cellSize[1])) {
+        throw new Error("Tile crop dimensions differ from the tileset cell size.");
+      }
+      job.resolve(crop);
+    } catch (error) {
+      const previous = planErrors.get(plan);
+      if (previous === undefined || job.slot < previous.slot) planErrors.set(plan, { slot: job.slot, message: String(error) });
+    }
+  }
+  for (const [, { path }] of producerEntries) {
+    const planningProblems = planningErrors.get(path);
+    if (planningProblems !== undefined) {
+      for (const problem of planningProblems) fail("terrain-tile-lowering", `${path}:${problem.path}`, problem.message);
+      continue;
+    }
+    const plan = plansByProducer.get(path)!;
+    const error = planErrors.get(plan);
+    if (error !== undefined) { fail("terrain-crop-unavailable", path, error.message); continue; }
+    const result = await plan.finish();
+    if (!result.ok) { for (const problem of result.problems) fail("terrain-tile-lowering", `${path}:${problem.path}`, problem.message); continue; }
+    outputs.push(...result.outputs.map((output) => ({ ...output, producer: path })));
+    for (const [id, reference] of result.references) references.set(id, reference);
   }
   if (problems.length) return { ok: false, problems };
 

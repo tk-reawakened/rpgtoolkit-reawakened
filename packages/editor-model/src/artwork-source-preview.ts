@@ -184,10 +184,16 @@ export async function previewArtworkSource(options: ArtworkSourcePreviewOptions)
     if (!folded(rootPathText).endsWith(".tkrart")) throw new Error("The artwork source path must end in .tkrart.");
     const rootParsed = readArtworkSourceWithMetrics(sourceText);
     if (!rootParsed.ok) throw new Error(rootParsed.problems.map((problem) => problem.message).join("; "));
-    const noInputs = rootParsed.artwork.frames.every((frame) => frame.cels.length === 0 && frame.overrides.length === 0 && (frame.recipe?.inputs.length ?? 0) === 0);
-    const listings = new Map<string, readonly DirectoryEntry[]>();
-    const acceptedRoot = noInputs ? { path: { path: rootPathText, key: folded(rootPathText) }, listings } : null;
-    const composed = await composeArtworkSource({ projectId, sourcePath: rootPathText, frameId, fs, signal }, rootParsed, acceptedRoot, utf8Encode(sourceText));
+    const selected = rootParsed.artwork.frames.find((frame) => frame.id === frameId);
+    if (selected === undefined) return { ok: false, message: `Artwork source has no frame named ${frameId}.` };
+    if (selected.cels.length === 0 && selected.overrides.length === 0 && (selected.recipe?.inputs.length ?? 0) === 0) {
+      // Preserve the public cancellation handoff without inspecting unrelated saved inputs.
+      await Promise.resolve();
+      assertLive(signal);
+      const [width, height] = rootParsed.artwork.canvas;
+      return { ok: true, picture: { w: width, h: height, rgba: new Uint8Array(width * height * 4) } };
+    }
+    const composed = await composeArtworkSource({ projectId, sourcePath: rootPathText, frameId, fs, signal }, rootParsed, null, utf8Encode(sourceText));
     assertLive(signal);
     if (!composed.ok) return composed;
     const frames = composed.compose();

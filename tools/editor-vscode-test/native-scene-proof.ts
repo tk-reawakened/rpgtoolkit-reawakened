@@ -1,5 +1,6 @@
 import { BinaryReader, readBoard, writeBoard } from "@tk-reawakened/core";
 import { encodeScenePng } from "@tk-reawakened/editor-model";
+import { NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES, NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH } from "./native-artwork-source-proof.ts";
 import type { expect as playwrightExpect, Frame, Page } from "@playwright/test";
 import { openNativeQuickOpenFile } from "./native-quick-open.ts";
 
@@ -37,8 +38,69 @@ terrainRegions:
     coverage: {shape: tile-grid, spans: [[0, 0, 2]]}
 start: {x: 16, y: 31, floor: ground}
 `;
+const MANAGED_SCENE_PATH = "Boards/managed-proof.tkrscn";
+const MANAGED_BOARD_PATH = "Boards/managed-proof.brd";
+const MANAGED_TILESET_OUTPUT_PATH = "Tiles/managed-proof.tst";
+const MANAGED_SOURCE_PATH = "Art/managed-proof.tkrart";
+const MANAGED_TILE_PATH = "Tiles/managed-proof.tkrtle";
+const MANAGED_TILESET_PATH = "Tiles/managed-proof.tkrtst";
+const MANAGED_SOURCE = `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [32, 32]
+layers: [{id: ink, name: Ink, visible: true, opacity: 255}]
+regions: [{id: pixel, name: Pixel}]
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: [{layer: ink, png: ${NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH}, offset: [0, 0]}]
+    regions: [{region: pixel, rect: [0, 0, 32, 32]}]
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`;
+const MANAGED_TILE = `contract: tile
+version: 1.0.0-pre.1
+name: Managed proof
+projection: 2d
+role: floor
+visual: {transparent: {mode: alpha}, sample: {source: ${MANAGED_SOURCE_PATH}, frame: still, region: pixel}}
+`;
+const MANAGED_TILESET = `contract: tileset
+version: 1.0.0-pre.2
+name: Managed proof
+expects: {projection: 2d, cellSize: [32, 32]}
+tiles: [{tile: ${MANAGED_TILE_PATH}}]
+terrains:
+  - id: managed
+    name: Managed
+    resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}
+    neighbours: cardinal-4
+    coverage: partial
+    sync: independent
+    rules: [{id: any, when: {}, use: {tile: ${MANAGED_TILE_PATH}}}]
+outputBinding: {target: ${MANAGED_TILESET_OUTPUT_PATH}, detail: 1, slots: [{slot: 1, tile: ${MANAGED_TILE_PATH}}]}
+`;
+const MANAGED_SCENE = `contract: scene
+version: 1.0.0-pre.2
+projection: 2d
+size: {width: 1, height: 1}
+floors: [{id: ground}]
+terrainRegions: [{id: patch, floor: ground, terrain: {tileset: ${MANAGED_TILESET_PATH}, terrain: managed}, coverage: {shape: tile-grid, spans: [[0, 0, 1]]}}]
+start: {x: 16, y: 31, floor: ground}
+`;
+export const NATIVE_MANAGED_SCENE_PROOF_FIXTURE = {
+  scenePath: MANAGED_SCENE_PATH,
+  files: {
+    [MANAGED_SCENE_PATH]: new TextEncoder().encode(MANAGED_SCENE),
+    [MANAGED_SOURCE_PATH]: new TextEncoder().encode(MANAGED_SOURCE),
+    [MANAGED_TILE_PATH]: new TextEncoder().encode(MANAGED_TILE),
+    [MANAGED_TILESET_PATH]: new TextEncoder().encode(MANAGED_TILESET),
+    [NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH]: NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES,
+  },
+};
 const boardPath = "Boards/terrain-proof.brd";
-export async function runVscodeNativeSceneProof(page: Page, expect: Expect, workbenchUrl: string, readBacking: (path: string) => Promise<Uint8Array>, writeBacking: (path: string, bytes: Uint8Array) => Promise<void>, original: Uint8Array): Promise<void> {
+export async function runVscodeNativeSceneProof(page: Page, expect: Expect, workbenchUrl: string, readBacking: (path: string) => Promise<Uint8Array>, writeBacking: (path: string, bytes: Uint8Array) => Promise<void>, readSceneInputManifests: () => Promise<readonly string[]>, original: Uint8Array): Promise<void> {
   await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
   await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
   const editor = async (): Promise<Frame> => {
@@ -148,6 +210,45 @@ export async function runVscodeNativeSceneProof(page: Page, expect: Expect, work
   await expect.poll(async () => new TextDecoder().decode(await readBacking(recoveryPath).catch(() => new Uint8Array()))).toContain("version: 1.0.0-pre.2");
   expect(new Uint8Array(await readBacking(boardPath))).toEqual(outside.value);
   expect(await readBacking(NATIVE_SCENE_PROOF_PATH)).toEqual(sourceBeforeRecovery);
+  const inputManifestsBefore = await readSceneInputManifests();
+  const managedSceneBytes = NATIVE_MANAGED_SCENE_PROOF_FIXTURE.files[MANAGED_SCENE_PATH]!;
+  const managedSourceBytes = NATIVE_MANAGED_SCENE_PROOF_FIXTURE.files[MANAGED_SOURCE_PATH]!;
+  const managedTileBytes = NATIVE_MANAGED_SCENE_PROOF_FIXTURE.files[MANAGED_TILE_PATH]!;
+  const managedTilesetBytes = NATIVE_MANAGED_SCENE_PROOF_FIXTURE.files[MANAGED_TILESET_PATH]!;
+  for (const [path, bytes] of Object.entries(NATIVE_MANAGED_SCENE_PROOF_FIXTURE.files)) await writeBacking(path, bytes);
+  await openNativeQuickOpenFile(page, expect, MANAGED_SCENE_PATH);
+  const managedTab = page.getByRole("tab").filter({ hasText: "managed-proof.tkrscn" }).first();
+  await expect(managedTab).toBeVisible();
+  const managedView = await editor();
+  await expect(managedView.getByRole("grid", { name: "Scene cells" })).toBeVisible();
+  await managedView.getByRole("button", { name: "Preview build", exact: true }).click();
+  await expect(managedView.getByText(/bounded|safely stream|unavailable/i).first()).toBeVisible();
+  for (const action of ["Save", "Play"]) {
+    const refusal = managedView.evaluate(() => new Promise<string>((resolve, reject) => {
+      const onStatus = (event: MessageEvent) => {
+        if (event.data?.type !== "status" || typeof event.data.message !== "string") return;
+        if (!/bounded|safely stream|unavailable/i.test(event.data.message)) return;
+        clearTimeout(timer);
+        window.removeEventListener("message", onStatus);
+        resolve(event.data.message);
+      };
+      const timer = setTimeout(() => {
+        window.removeEventListener("message", onStatus);
+        reject(new Error("The native scene action did not report its bounded-read refusal."));
+      }, 10_000);
+      window.addEventListener("message", onStatus);
+    }));
+    await managedView.getByRole("button", { name: action, exact: true }).click();
+    expect(await refusal).toMatch(/bounded|safely stream|unavailable/i);
+  }
+  await expect(readBacking(MANAGED_BOARD_PATH)).rejects.toMatchObject({ code: "ENOENT" });
+  await expect(readBacking(MANAGED_TILESET_OUTPUT_PATH)).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await readBacking(MANAGED_SCENE_PATH)).toEqual(managedSceneBytes);
+  expect(await readBacking(MANAGED_SOURCE_PATH)).toEqual(managedSourceBytes);
+  expect(await readBacking(MANAGED_TILE_PATH)).toEqual(managedTileBytes);
+  expect(await readBacking(MANAGED_TILESET_PATH)).toEqual(managedTilesetBytes);
+  expect(await readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
+  expect(await readSceneInputManifests()).toEqual(inputManifestsBefore);
 }
 
 /**

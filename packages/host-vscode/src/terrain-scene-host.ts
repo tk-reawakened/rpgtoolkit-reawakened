@@ -29,15 +29,22 @@ export async function playVscodeTerrainScene(document: vscode.TextDocument, runF
   if (projectFolder === undefined) return;
   const read = vscodeSceneRead(folder.uri, () => document.version === revision && !document.isDirty);
   const checkInputState = vscodeSceneInputCheck(folder.uri, null);
-  const prepared = await buildTerrainSceneLaunch({
-    fs, main, projectFolder, scenePath, projectId: folder.uri.toString(),
-    signal: read.signal, checkInputState,
-  }).finally(() => read.dispose());
-  if (!prepared.ok) { report(prepared.error.message); return; }
-  const started = await runForProject(folder.uri).startGame(prepared.value, () => {
-    if (document.version !== revision || document.isDirty) return platformError("unavailable", "The scene changed while Play was preparing. Play again.");
-    const state = checkInputState(prepared.value.expectedFiles!.map(({ path }) => path));
-    return state.ok ? platformOk(undefined) : platformError("unavailable", state.message);
-  });
-  if (!started.ok) report(started.error.message);
+  try {
+    const prepared = await buildTerrainSceneLaunch({
+      fs, main, projectFolder, scenePath, projectId: folder.uri.toString(),
+      signal: read.signal, checkInputState,
+    });
+    if (!prepared.ok) { report(prepared.error.message); return; }
+    const started = await runForProject(folder.uri).startGame(prepared.value.launch, {
+      signal: read.signal,
+      check: () => {
+        if (read.signal.aborted || vscode.workspace.getWorkspaceFolder(document.uri)?.uri.toString() !== folder.uri.toString() || document.version !== revision || document.isDirty) {
+          return platformError("unavailable", "The scene or workspace changed while Play was preparing. Play again.");
+        }
+        const state = checkInputState(prepared.value.authoringInputs);
+        return state.ok ? platformOk(undefined) : platformError("unavailable", state.message);
+      },
+    });
+    if (!started.ok) report(started.error.message);
+  } finally { read.dispose(); }
 }

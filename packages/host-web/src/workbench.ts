@@ -1119,13 +1119,16 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         const dirty = workspace.documents().find((document) => document.getSnapshot().dirty || workspace.pendingEdits(document).busy());
         if (dirty !== undefined) return platformError("unavailable", `${dirty.identity.path} changed while saving; save it and run saved tests again.`);
         const saved = workspace.documents().map((document) => ({ document, snapshot: document.getSnapshot() }));
-        return platformOk(() => {
-          if (disposed) return platformError("unavailable", "The project was closed, so no saved tests were started.");
-          const current = workspace.documents();
-          const changed = saved.find(({ document, snapshot }) => !current.includes(document) || document.getSnapshot() !== snapshot)?.document
-            ?? current.find((document) => document.getSnapshot().dirty || workspace.pendingEdits(document).busy());
-          return changed === undefined ? platformOk(undefined)
-            : platformError("unavailable", `${changed.identity.path} changed while saved test files were being read; save it and run again.`);
+        return platformOk({
+          check: () => {
+            if (disposed) return platformError("unavailable", "The project was closed, so no saved tests were started.");
+            const current = workspace.documents();
+            const changed = saved.find(({ document, snapshot }) => !current.includes(document) || document.getSnapshot() !== snapshot)?.document
+              ?? current.find((document) => document.getSnapshot().dirty || workspace.pendingEdits(document).busy());
+            return changed === undefined ? platformOk(undefined)
+              : platformError("unavailable", `${changed.identity.path} changed while saved test files were being read; save it and run again.`);
+          },
+          signal: null,
         });
       },
       async openSource(path, line, column) {

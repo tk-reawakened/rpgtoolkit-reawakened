@@ -340,6 +340,94 @@ test("destination changed during history capture is rechecked and left untouched
   equal(state.writes.length, 0);
 });
 
+test("destination appearing during manifest publication is preserved without recording ownership", async () => {
+  const inputPath = "Art/race.tkrart";
+  const source = utf8Encode("race source");
+  const external = utf8Encode("created during manifest publication");
+  const state = setup({ [inputPath]: source });
+  const provenance = { generator: "tile-build", version: "1", binding: "race", inputs: [{ path: inputPath, sha256: await sha256Hex(source), byteLength: source.byteLength }] };
+  const outputs = [OUTPUT, "Boards/later.brd"].map((path) => ({ path, bytes: utf8Encode("generated"), provenance }));
+  const originalWriteManifest = state.storage.writeManifest;
+  state.storage.writeManifest = async (hash, bytes) => {
+    const result = await originalWriteManifest(hash, bytes);
+    state.files.set(OUTPUT, external);
+    return result;
+  };
+  const ownership = state.ownership();
+  const review = await ownership.check(SCENE, outputs);
+  ok(review.ok);
+  const result = await ownership.write(review.check, outputs);
+  equal(result.ok, false);
+  deepEqual(result.outcomes.map(({ status }) => status), ["not-written", "not-written"]);
+  deepEqual(state.files.get(OUTPUT), external);
+  equal(state.records.has(OUTPUT), false);
+  equal(state.pending.has(OUTPUT), true);
+  equal(state.files.has("Boards/later.brd"), false);
+  equal(state.writes.some((path) => outputs.some((output) => output.path === path)), false);
+});
+
+test("publication guard changing during manifest write prevents output and later publication", async () => {
+  const inputPath = "Art/guard-manifest.tkrart";
+  const source = utf8Encode("guard source");
+  const state = setup({ [inputPath]: source });
+  const provenance = { generator: "tile-build", version: "1", binding: "guard", inputs: [{ path: inputPath, sha256: await sha256Hex(source), byteLength: source.byteLength }] };
+  const outputs = ["Tiles/guard.tst", "Tiles/guard.tan"].map((path) => ({ path, bytes: utf8Encode("generated"), producer: "Tiles/guard.tkrtst", provenance }));
+  let dirty = false;
+  const originalWriteManifest = state.storage.writeManifest;
+  state.storage.writeManifest = async (hash, bytes) => {
+    const result = await originalWriteManifest(hash, bytes);
+    dirty = true;
+    return result;
+  };
+  const ownership = state.ownership();
+  const review = await ownership.check(SCENE, outputs);
+  ok(review.ok);
+  const result = await ownership.write(review.check, outputs, [], undefined, () =>
+    dirty ? { ok: false, message: "authoring state changed" } : { ok: true });
+  equal(result.ok, false);
+  deepEqual(result.outcomes.map(({ status }) => status), ["not-written", "not-written"]);
+  equal(state.writes.filter((path) => outputs.some((output) => output.path === path)).length, 0);
+  equal(state.records.has(outputs[0]!.path), false);
+  equal(state.pending.has(outputs[0]!.path), true);
+  equal(state.pending.has(outputs[1]!.path), false);
+});
+
+test("publication guard changing during output and receipt writes prevents the remaining prefix", async () => {
+  for (const flipAt of ["output", "receipt"] as const) {
+    const state = setup();
+    const paths = [`Tiles/guard-${flipAt}.tst`, `Tiles/guard-${flipAt}.tan`];
+    const outputs = paths.map((path) => ({ path, bytes: utf8Encode("guarded"), provenance: null }));
+    let dirty = false;
+    const originalWrite = state.fs.write;
+    state.fs.write = async (path, bytes) => {
+      const result = await originalWrite(path, bytes);
+      if (flipAt === "output" && path === paths[0]) dirty = true;
+      return result;
+    };
+    const originalWriteRecord = state.storage.writeRecord;
+    state.storage.writeRecord = async (path, bytes) => {
+      const result = await originalWriteRecord(path, bytes);
+      if (flipAt === "receipt" && path === paths[0]) dirty = true;
+      return result;
+    };
+    const ownership = state.ownership();
+    const review = await ownership.check(SCENE, outputs);
+    ok(review.ok);
+    const result = await ownership.write(review.check, outputs, [], undefined, () =>
+      dirty ? { ok: false, message: "authoring state changed" } : { ok: true });
+    equal(result.ok, false);
+    equal(result.outcomes.length, 2);
+    equal(result.outcomes[1]!.status, "not-written");
+    equal(state.files.has(paths[1]!), false);
+    equal(state.pending.has(paths[1]!), false);
+    equal(state.pending.has(paths[0]!), true);
+    equal(state.writes.includes(paths[1]!), false);
+    equal(state.pending.has(paths[0]!), true);
+    if (flipAt === "output") equal(state.records.has(paths[0]!), false);
+    else equal(state.records.has(paths[0]!), true);
+  }
+});
+
 
 test("file and ownership-record failures are reported and never trusted on next check", async () => {
   const state = setup();
@@ -715,4 +803,96 @@ test("managed freshness stops after cancellation and ordinary outputs remain ski
   ok(ordinary.ok);
   equal(state.reads.length, 0);
   equal(state.boundedReads.length, 0);
+});
+test("managed freshness freezes exact ownership bytes and pending absence for every mixed output", async () => {
+  const inputPath = "Art/mixed.tkrart";
+  const inputBytes = utf8Encode("mixed source");
+  const managedPath = "Tiles/mixed.tst";
+  const ordinaryPath = "Tiles/mixed.png";
+  const outputBytes = utf8Encode("mixed output");
+  const state = setup({ [inputPath]: inputBytes });
+  const provenance = { generator: "tile-build", version: "1", binding: "mixed", inputs: [{ path: inputPath, sha256: await sha256Hex(inputBytes), byteLength: inputBytes.byteLength }] };
+  const outputs = [
+    { path: managedPath, bytes: outputBytes, producer: "Tiles/mixed.tkrtst", provenance },
+    { path: ordinaryPath, bytes: outputBytes, producer: "Tiles/mixed.tkrtst", provenance: null },
+  ];
+  const ownership = state.ownership();
+  const review = await ownership.check(SCENE, outputs);
+  ok(review.ok);
+  ok((await ownership.write(review.check, outputs)).ok);
+  const verified = await verifyFreshness(state, SCENE, outputs);
+  ok(verified.ok);
+  const expected = new Map(verified.expectedFiles.map((file) => [file.path, file]));
+  const receiptPath = async (path: string) => `.tkr-history/scene-build/${await sha256Hex(utf8Encode(path.toLowerCase()))}.json`;
+  for (const path of [managedPath, ordinaryPath]) {
+    const evidencePath = await receiptPath(path);
+    const bytes = state.records.get(path)!;
+    equal(expected.get(evidencePath)?.sha256, await sha256Hex(bytes));
+    equal(expected.get(evidencePath)?.readLimit, bytes.byteLength);
+    const pendingPath = evidencePath.replace(/\.json$/, ".pending");
+    deepEqual(expected.get(pendingPath), { path: pendingPath, sha256: null, readLimit: null });
+  }
+  const managedRecord = JSON.parse(utf8Decode(state.records.get(managedPath)!)) as { provenanceHash: string };
+  const manifestPath = `.tkr-history/scene-build/inputs/${managedRecord.provenanceHash}.json`;
+  const manifestBytes = state.manifests.get(managedRecord.provenanceHash)!;
+  equal(expected.get(manifestPath)?.sha256, await sha256Hex(manifestBytes));
+  equal(expected.get(manifestPath)?.readLimit, manifestBytes.byteLength);
+
+  state.pending.add(ordinaryPath);
+  equal((await verifyFreshness(state, SCENE, outputs)).ok, false);
+  state.pending.delete(ordinaryPath);
+  state.records.delete(ordinaryPath);
+  equal((await verifyFreshness(state, SCENE, outputs)).ok, false);
+});
+test("mixed managed builds reject ordinary-output receipt and pending-clear failures", async () => {
+  for (const failedStep of ["record", "clear"] as const) {
+    const inputPath = "Art/mixed-failure.tkrart";
+    const inputBytes = utf8Encode("mixed failure source");
+    const state = setup({ [inputPath]: inputBytes });
+    const managedPath = `Tiles/mixed-${failedStep}.tst`;
+    const ordinaryPath = `Tiles/mixed-${failedStep}.png`;
+    const provenance = { generator: "tile-build", version: "1", binding: failedStep, inputs: [{ path: inputPath, sha256: await sha256Hex(inputBytes), byteLength: inputBytes.byteLength }] };
+    const outputs = [
+      { path: managedPath, bytes: utf8Encode("managed output"), producer: "Tiles/mixed.tkrtst", provenance },
+      { path: ordinaryPath, bytes: utf8Encode("ordinary output"), producer: "Tiles/mixed.tkrtst", provenance: null },
+    ];
+    state.failures.add(`${failedStep}:${ordinaryPath}`);
+    const ownership = state.ownership();
+    const review = await ownership.check(SCENE, outputs);
+    ok(review.ok);
+    const result = await ownership.write(review.check, outputs);
+    equal(result.ok, false);
+    deepEqual(result.outcomes.map(({ status }) => status), ["written", "record-failed"]);
+    equal(state.pending.has(ordinaryPath), true);
+    equal((await verifyFreshness(state, SCENE, outputs)).ok, false);
+  }
+});
+
+test("an unchanged-output recheck cannot report success after its authoring guard is invalidated", async () => {
+  const bytes = utf8Encode("already built");
+  const state = setup({ [OUTPUT]: bytes });
+  await persistBaseline(state.records, SCENE, OUTPUT, bytes);
+  const ownership = state.ownership();
+  const outputs = [{ path: OUTPUT, bytes, provenance: null }];
+  const review = await ownership.check(SCENE, outputs);
+  ok(review.ok);
+  let armed = false;
+  let current = true;
+  const read = state.fs.read;
+  state.fs.read = async (path) => {
+    const result = await read(path);
+    if (armed && path === OUTPUT) current = false;
+    return result;
+  };
+  const result = await ownership.write(
+    review.check,
+    outputs,
+    [],
+    async () => { armed = true; return { ok: true }; },
+    () => current ? { ok: true } : { ok: false, message: "Related artwork became dirty." },
+  );
+  equal(result.ok, false);
+  deepEqual(result.outcomes.map(({ status }) => status), ["not-written"]);
+  equal(state.writes.length, 0);
+  equal(state.pending.size, 0);
 });

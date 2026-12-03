@@ -13,7 +13,7 @@
  * the fixture and the runner build. Later edits never reach a running game (D8.4); a new run is a new snapshot. Saving
  * before the run is the editor's job (D8.2, `editor-model`'s launcher); the host only ever reads what is on disk.
  */
-import type { FileSystemService } from "./fs.ts";
+import type { FileSystemService, ReadSignal } from "./fs.ts";
 import { platformError, platformOk, type Disposable, type PlatformResult } from "./result.ts";
 
 /** Which of the three launches of ADR 0022 D8.1 a run is. Saved tests (`*.spec.prg`, D9) are not a `run` launch. */
@@ -59,7 +59,15 @@ export interface BoardLaunch extends LaunchBase {
   /** One to five distinct project-relative `.tem` character files, in leader-first order. */
   readonly party: readonly string[];
   /** Exact saved files a generated-board launch was prepared from; null for a direct board test. */
-  readonly expectedFiles: readonly RunDocument[] | null;
+  readonly expectedFiles: readonly RunExpectedFile[] | null;
+}
+/** Evidence captured from a generated-board build, separate from snapshot documents. */
+export interface RunExpectedFile {
+  readonly path: string;
+  /** Null means the path must not exist. */
+  readonly sha256: string | null;
+  /** A non-null bound requires an exact-size bounded read; null means an ordinary whole-file capture or absence. */
+  readonly readLimit: number | null;
 }
 
 
@@ -232,7 +240,10 @@ export interface RunHandle {
  * synchronous so no editor command can run between the check and the start in that host turn. A host must abort on a
  * failure; it must not start the runner and then stop it (ADR 0022 D8.2).
  */
-export type RunStartGuard = () => PlatformResult<void>;
+export interface RunStartGuard {
+  readonly check: () => PlatformResult<void>;
+  readonly signal: ReadSignal | null;
+}
 
 /**
  * The `run` surface of AD-20. Present only with at least one of the `runGame`, `runBoard` and `runProgram` capabilities;
@@ -325,13 +336,10 @@ export interface PrepareRunOptions {
   readonly projectId: string;
   /** The runner build, recorded in the snapshot. */
   readonly runner: string;
-  /**
-   * The coordinate unit of a start board's saved bytes, or `null` when they are not a readable board. A start's x/y are
-   * one-based tile coordinates unless the board sets `coordType`'s "Use pixel coordinates" flag 4, where they are
-   * absolute board pixels from 0 (`docs/spec/engine/main-loop-and-startup.md`, board test). Hosts pass the editor
-   * model's board reader; this package reads no board format.
-   */
+  /** The editor's board reader; this package reads no board format. */
   readonly startUnit: (board: Uint8Array) => "tile" | "pixel" | null;
+  /** The guard is checked around filesystem awaits and at completion. */
+  readonly guard: RunStartGuard | null;
   /** SHA-256 of `bytes`; the platform's Web Crypto by default. */
   readonly sha256?: (bytes: Uint8Array) => Promise<string>;
 }
@@ -421,11 +429,10 @@ function badStart(start: BoardStart, role: string): string | null {
 
 /**
  * Read every saved project file once, check that the files the launch names exist, and build the snapshot that
- * identifies them (ADR 0022 D8.3). Every host's `run` starts here, so snapshots agree across hosts; the host then hands
- * `files` to its runner and never reads the project again for that run (D8.4: no hot reload).
+ * identifies them (ADR 0022 D8.3). Every host's `run` starts here; `files` is the frozen input handed to its runner.
  */
 export async function prepareRun(
-  fs: Pick<FileSystemService, "list" | "readProject">,
+  fs: Pick<FileSystemService, "list" | "readProject" | "readProjectBounded">,
   launch: Launch,
   options: PrepareRunOptions,
 ): Promise<PlatformResult<PreparedRun>> {
@@ -444,26 +451,91 @@ export async function prepareRun(
     return platformError("invalid-request", `The fixture's font size must be above 0; it is ${launch.fixture.fontSize}.`);
   }
 
+  const expectedFiles = launch.kind === "board" ? launch.expectedFiles : null;
+  const expected = expectedFiles === null ? null : new Map<string, RunExpectedFile>();
+  if (expected !== null && expectedFiles !== null) {
+    if (!Array.isArray(expectedFiles)) return platformError("invalid-request", "Invalid run file receipts.");
+    for (const candidate of expectedFiles as readonly unknown[]) {
+      if (typeof candidate !== "object" || candidate === null) return platformError("invalid-request", "Invalid run file receipt.");
+      const receipt = candidate as Partial<RunExpectedFile>;
+      const { path, sha256: digest, readLimit } = receipt;
+      if (typeof path !== "string" || path === "" || path.includes("\\")
+        || path.split("/").some((segment) => segment === "" || segment === "." || segment === "..")) {
+        return platformError("invalid-request", `Invalid run file receipt path: ${String(path)}.`);
+      }
+      if (!(digest === null || (typeof digest === "string" && /^[0-9a-f]{64}$/.test(digest)))
+        || !(readLimit === null || (typeof readLimit === "number" && Number.isSafeInteger(readLimit) && readLimit >= 0))
+        || (digest === null && readLimit !== null)) {
+        return platformError("invalid-request", `Invalid run file receipt for ${path}.`);
+      }
+      const key = fold(path);
+      if (expected.has(key)) return platformError("invalid-request", `Duplicate or colliding run file receipt for ${path}.`);
+      expected.set(key, { path, sha256: digest as string | null, readLimit: readLimit as number | null });
+    }
+  }
+  const noSignal: ReadSignal = { aborted: false, addEventListener() {}, removeEventListener() {} };
+  const checkCancellation = (): PlatformResult<void> => options.guard?.signal?.aborted
+    ? platformError("io-error", "Project read was cancelled.")
+    : platformOk(undefined);
+  const checkGuard = (): PlatformResult<void> => {
+    const current = checkCancellation();
+    return current.ok ? options.guard?.check() ?? current : current;
+  };
+  const beforeCapture = checkGuard();
+  if (!beforeCapture.ok) return beforeCapture;
 
-  const files = new Map<string, Uint8Array>();
-  const byKey = new Map<string, string>();
+  // Inventory first. A pending path may be a file, directory or case-folded alias, all of which invalidate absence.
+  const observed = new Map<string, { readonly path: string; readonly kind: "file" | "directory" | "link" }>();
   const pending = [""];
+  let fileCount = 0;
   while (pending.length > 0) {
     const folder = pending.shift()!;
+    const beforeList = checkCancellation();
+    if (!beforeList.ok) return beforeList;
     const listed = await fs.list(folder);
+    const afterList = checkCancellation();
+    if (!afterList.ok) return afterList;
     if (!listed.ok) return listed;
     for (const entry of [...listed.value].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
       const path = folder === "" ? entry.name : `${folder}/${entry.name}`;
-      if (entry.kind === "directory") {
-        pending.push(path);
-        continue;
+      if (entry.kind !== "directory" && fileCount >= MAX_RUN_FILES) {
+        return platformError("io-error", `The project has more than ${MAX_RUN_FILES} files; a run reads at most that many.`);
       }
-      if (files.size >= MAX_RUN_FILES) return platformError("io-error", `The project has more than ${MAX_RUN_FILES} files; a run reads at most that many.`);
-      const read = await fs.readProject(options.projectId, path);
-      if (!read.ok) return read;
-      files.set(path, read.value);
-      byKey.set(fold(path), path);
+      if (entry.kind !== "directory") fileCount += 1;
+      const key = fold(path);
+      if (observed.has(key)) return platformError("invalid-request", `The project contains duplicate or colliding path ${path}.`);
+      observed.set(key, { path, kind: entry.kind });
+      if (entry.kind === "directory") pending.push(path);
     }
+  }
+  const stale = (path: string): PlatformResult<never> => platformError("invalid-request", `${path} changed after the scene build. Save the scene and try Play again.`);
+  if (expected !== null) {
+    for (const [key, receipt] of expected) {
+      const found = observed.get(key);
+      if (receipt.sha256 === null) {
+        if (found !== undefined) return stale(receipt.path);
+      } else if (found === undefined || found.kind === "directory" || found.path !== receipt.path) {
+        return stale(receipt.path);
+      }
+    }
+  }
+
+  const files = new Map<string, Uint8Array>();
+  const byKey = new Map<string, string>();
+  for (const { path, kind } of observed.values()) if (kind !== "directory") byKey.set(fold(path), path);
+  for (const { path, kind } of observed.values()) {
+    if (kind === "directory") continue;
+    const receipt = expected?.get(fold(path));
+    const beforeRead = checkCancellation();
+    if (!beforeRead.ok) return beforeRead;
+    const read = receipt !== undefined && receipt.readLimit !== null
+      ? await fs.readProjectBounded(options.projectId, path, receipt.readLimit, options.guard?.signal ?? noSignal)
+      : await fs.readProject(options.projectId, path);
+    const afterRead = checkCancellation();
+    if (!afterRead.ok) return afterRead;
+    if (!read.ok) return read;
+    if (receipt !== undefined && receipt.readLimit !== null && read.value.byteLength !== receipt.readLimit) return stale(path);
+    files.set(path, read.value);
   }
 
   const targets: RunDocument[] = [];
@@ -489,24 +561,9 @@ export async function prepareRun(
       }
     }
   }
-
-  const expectedFiles = launch.kind === "board" ? launch.expectedFiles : null;
-  const expected = expectedFiles === null ? null : new Map<string, string>();
-  const stale = (path: string): PlatformResult<never> => platformError("invalid-request", `${path} changed after the scene build. Save the scene and try Play again.`);
-  if (expected !== null && expectedFiles !== null) {
-    for (const { path, sha256: digest } of expectedFiles) {
-      if (expected.has(path) || !/^[0-9a-f]{64}$/.test(digest)) return platformError("invalid-request", `Invalid run file receipt for ${path}.`);
-      if (byKey.get(fold(path)) !== path) return stale(path);
-      expected.set(path, digest);
-    }
-    for (const path of files.keys()) {
-      const canonical = byKey.get(fold(path))!;
-      if (path !== canonical && expected.has(canonical)) return stale(path);
-    }
-  }
   const changed = (path: string, digest: string): boolean => {
-    const wanted = expected?.get(path);
-    return wanted !== undefined && wanted !== digest;
+    const wanted = expected?.get(fold(path))?.sha256;
+    return wanted !== undefined && wanted !== null && wanted !== digest;
   };
   const records: string[] = [];
   let manifest: string;
@@ -514,21 +571,29 @@ export async function prepareRun(
     for (let index = 0; index < targets.length; index += 1) {
       const target = targets[index]!;
       const digest = await sha256(files.get(target.path)!);
+      const checked = checkCancellation();
+      if (!checked.ok) return checked;
       if (changed(target.path, digest)) return stale(target.path);
       targets[index] = { path: target.path, sha256: digest };
     }
     for (const [path, bytes] of files) {
       if (targeted.has(path)) continue;
       const digest = await sha256(bytes);
+      const checked = checkCancellation();
+      if (!checked.ok) return checked;
       if (changed(path, digest)) return stale(path);
       records.push(`${field(path)}${field(digest)}`);
     }
     records.sort();
     manifest = await sha256(utf8(records.map(field).join("")));
+    const checked = checkCancellation();
+    if (!checked.ok) return checked;
   } catch (error) {
     return platformError("unavailable", `The run's files could not be hashed: ${error instanceof Error ? error.message : String(error)}`);
   }
   const party = launch.kind === "board" ? launch.party : launch.kind === "program" ? launch.fixture.party : [];
+  const finalGuard = checkGuard();
+  if (!finalGuard.ok) return finalGuard;
   return platformOk({
     files,
     snapshot: {

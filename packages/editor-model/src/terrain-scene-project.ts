@@ -16,7 +16,7 @@ import type { SceneInputStateCheck } from "./scene-input-state.ts";
 type ProjectFs = Pick<FileSystemService, "list" | "read" | "listProject" | "readProjectBounded">;
 type Ownership = {
   readonly check: (scene: string, outputs: readonly SceneBuildOutput[]) => Promise<{ readonly ok: true; readonly check: SceneBuildCheck } | { readonly ok: false; readonly message: string }>;
-  readonly write: (review: SceneBuildCheck, outputs: readonly SceneBuildOutput[], authorizedPaths?: readonly string[], verifyInputs?: () => Promise<Verification>) => Promise<SceneBuildWriteResult>;
+  readonly write: (review: SceneBuildCheck, outputs: readonly SceneBuildOutput[], authorizedPaths?: readonly string[], verifyInputs?: () => Promise<Verification>, checkPublication?: (() => Verification) | null) => Promise<SceneBuildWriteResult>;
 };
 type Problem = { readonly path: string; readonly message: string };
 type Built = Extract<SceneBuildResult, { readonly ok: true }>;
@@ -328,10 +328,13 @@ type Verification = { readonly ok: true } | { readonly ok: false; readonly messa
 type CompiledSceneProject = {
   readonly ok: true;
   readonly scene: Scene;
+  readonly scenePath: string;
+  readonly authoringInputs: ReadonlySet<string>;
   readonly built: Built;
   readonly inputs: ReadonlyMap<string, SceneBuildInput>;
   readonly files: ReadonlyMap<string, string>;
   readonly verifyInputs: () => Promise<Verification>;
+  readonly checkPublication: () => Verification;
 };
 
 export function sameSceneBuildBytes(left: Uint8Array, right: Uint8Array): boolean {
@@ -417,7 +420,21 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
         const key = identity(sample.file);
         let image = images.get(key);
         if (image === undefined) {
-          const bytes = await readFile(sample.file);
+          const actual = project.files.get(key);
+          if (actual === undefined) throw new Error(`File ${sample.file} was not found in the project.`);
+          const managedInput = [...managed.inputs].find(([path]) => identity(path) === key);
+          let bytes: Uint8Array;
+          if (managedInput === undefined) bytes = await readFile(sample.file);
+          else {
+            const [path, expected] = managedInput;
+            const read = await fs.readProjectBounded(projectId, path, expected.byteLength, signal);
+            assertActive(signal);
+            if (!read.ok) throw new Error(read.error.message);
+            if (read.value.byteLength !== expected.byteLength || await sha256Hex(read.value) !== expected.sha256) {
+              throw new Error(`${path} changed while resolving managed artwork. Build again.`);
+            }
+            bytes = read.value;
+          }
           if (bytes.length >= 4 && bytes[0] === 71 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 56) throw new Error(`GIF frame selection is not specified for ${sample.file}.`);
           const decoded = decodeTexture(bytes, sample.file);
           if (!decoded.ok) throw new Error(`Cannot decode ${sample.file}: ${decoded.error.message}`);
@@ -438,9 +455,9 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
     if (previous !== undefined && previous.sha256 !== input.sha256) return inventoryFailure(path, "Input changed while resolving scene artwork. Build again.");
     inputs.set(path, { sha256: input.sha256, byteLength: input.byteLength, readLimit: input.byteLength });
   }
+  const observedInputIdentities = new Set([...inputs.keys()].map(identity));
   for (const output of built.outputs) {
-    const actual = project.files.get(identity(output.path));
-    if (actual !== undefined && inputs.has(actual)) return inventoryFailure(output.path, "A generated output would overwrite a build input.");
+    if (observedInputIdentities.has(identity(output.path))) return inventoryFailure(output.path, "A generated output would overwrite a build input.");
   }
 
   const provenance = (binding: string, dependencies: ReadonlySet<string>): SceneBuildProvenance => ({
@@ -475,8 +492,11 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
   const sceneProvenance = managed.sources.size === 0 ? null : provenance(JSON.stringify({
     scene: actualScenePath, outputs: built.outputs.filter((output) => output.producer === undefined).map(({ path }) => path).sort(),
   }), sceneDependencies);
-  const checkAuthoringInputs = (): Verification => sceneProvenance === null || checkInputState === null ? { ok: true } : checkInputState(sceneDependencies);
-  const authoring = checkAuthoringInputs();
+  const checkPublication = (): Verification => {
+    if (signal.aborted) return { ok: false, message: "Scene build was cancelled." };
+    return checkInputState === null ? { ok: true } : checkInputState(sceneDependencies);
+  };
+  const authoring = checkPublication();
   if (!authoring.ok) return inventoryFailure(scenePath, authoring.message);
   const preparedBuild: Built = {
     ...built,
@@ -485,10 +505,10 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
       return inputProvenance === null ? output : { ...output, provenance: inputProvenance };
     }),
   };
-  return { ok: true, scene: parsed.scene, built: preparedBuild, inputs, files: project.files, async verifyInputs() {
+  return { ok: true, scene: parsed.scene, scenePath: actualScenePath, authoringInputs: sceneDependencies, built: preparedBuild, inputs, files: project.files, checkPublication, async verifyInputs() {
     try {
       assertActive(signal);
-      const authoring = checkAuthoringInputs();
+      const authoring = checkPublication();
       if (!authoring.ok) return authoring;
       const current = await projectFiles(fs, signal);
       if (!current.ok) return { ok: false, message: current.problems.map((problem) => `${problem.path}: ${problem.message}`).join("; ") };
@@ -507,7 +527,7 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
         }
       }
       assertActive(signal);
-      return checkAuthoringInputs();
+      return checkPublication();
     } catch (error) { return { ok: false, message: message(error) }; }
   } };
 }
@@ -537,5 +557,5 @@ export async function previewTerrainSceneProject(
 
 /** Write only the exact reviewed outputs; conflicts require explicit path authorization. */
 export function writePreparedTerrainSceneProject(prepared: Extract<TerrainSceneProjectPreparation, { readonly ok: true }>, ownership: Ownership, authorizedPaths: readonly string[] = []): Promise<SceneBuildWriteResult> {
-  return ownership.write(prepared.check, prepared.built.outputs, authorizedPaths, prepared.verifyInputs);
+  return ownership.write(prepared.check, prepared.built.outputs, authorizedPaths, prepared.verifyInputs, prepared.checkPublication);
 }
