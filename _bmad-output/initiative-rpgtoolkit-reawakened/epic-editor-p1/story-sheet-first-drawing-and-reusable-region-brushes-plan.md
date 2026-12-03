@@ -59,6 +59,15 @@ risk: high
 
 - The retained native manifest-only crop editor edits one existing `(frame ID, region ID)` rectangle in place. Apply checks the previously displayed geometry, validates positive in-canvas bounds, preserves YAML outside the four coordinates, and participates in the existing undo/save/reopen lifecycle. It does not edit pixels, create native payloads, publish PNGs, add native placements, or change VS Code document authority.
 
+### Native region-map slice
+
+- Keep the native geometry workflow visual without crossing the owner's deferred pixel-authoring boundary. The central **Region map** shows authored frame rectangles, not rendered artwork; say so visibly. Match the Connected Editor's compact overview, dominant central surface and adjacent inspector using the shared theme tokens. No painted placeholder, new payload, new placement, filesystem read or alternate document authority.
+- Add `packages/editor-ui/src/artwork-region-map.tsx` and `artwork-source.css`. The component receives `artwork: ArtworkSourceSnapshot["artwork"]` and `onInspect: (frameId: string, regionId: string) => void`. Keep selected IDs and whole-canvas/focused-region mode local. Use native SVG coordinates and semantic keyboard-accessible controls, not inline styles, canvas-html or a new layout library. Register frame selection, region selection, focus/whole-canvas and inspect actions. A compact overview shows the selected rectangle against the entire canvas.
+- In `artwork-source-view.tsx`, put the existing record/crop controls in the adjacent source inspector, preserving every draft and existing Apply/Discard/save gate. Mark each crop fieldset with its frame/region IDs. The map's **Edit selected crop** command focuses its existing X input; it does not apply a change. Import the new shared stylesheet from `tileset-browser.css`, which both hosts already ship.
+- Given multiple frames with different geometry for the same region ID, selecting either frame/region must show its exact rectangle and matching overview without changing source bytes or history. Whole-canvas/focused-region mode changes only the viewport. Keyboard selection must work as well as pointer selection; overlapping rectangles remain selectable through the named-region list.
+- Given a crop edit accepted in the inspector or undone externally, the map and overview must show the accepted geometry, not unapplied input text. Switching frames must retain any unapplied fields. When a selected frame/region disappears, select a remaining valid record or explicitly show an empty frame; never show stale geometry.
+- Extend `artwork-source-view.test.ts`, `tools/browser/tests/editor-artwork.spec.ts`, and `tools/editor-vscode-test/native-artwork-source-proof.ts` with these boundaries. Verify a narrow editor pane, inspect the actual UI alongside the mock, and exercise save/reopen with map selection in real Chromium and packaged VS Code. Keep #2322 in progress after this slice.
+
 ## Plan Change Log
 
 ## Review Triage Log
