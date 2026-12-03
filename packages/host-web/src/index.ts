@@ -210,7 +210,11 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
   // supplied one may not watch them (a test's in-process server reads a fresh project per request), so only the worker's
   // own service is told.
   const fromWorker = options.language === undefined && options.languageWorkerUrl !== undefined;
-  const fs = bindProjectFileSystem(project.id, fromWorker || options.language !== undefined ? notifyOnChange(files, (path) => written(path)) : files, () => active);
+  const watchedFiles = fromWorker || options.language !== undefined ? notifyOnChange(files, (path) => written(path)) : files;
+  const fs = bindProjectFileSystem(project.id, {
+    ...watchedFiles,
+    readBounded: (path, maxBytes, signal) => files.readProjectBounded(project.id, path, maxBytes, signal),
+  }, () => active);
   const language = options.language ?? (options.languageWorkerUrl === undefined ? undefined : createWebLanguageService(fs, { workerUrl: options.languageWorkerUrl }));
   if (language !== undefined) {
     capabilities.add("languageServer");

@@ -248,6 +248,8 @@ export async function runVscodeNativeArtworkSourceProof(
   const crop = await cropRegion();
   const map = initialView.locator('svg[aria-label="Region map"]');
   const mappedCrop = initialView.locator('[data-artwork-map-region="still"]');
+  await expect(initialView.locator("[data-artwork-preview-status]")).toContainText("cannot safely stream artwork dependencies");
+  await expect(initialView.locator("[data-artwork-pixels]")).toHaveCount(0);
   const geometryStyles = await map.evaluate((element) => ({
     map: getComputedStyle(element).display,
     geometry: getComputedStyle(element.closest(".tkr-artwork-source-workspace")!).display,

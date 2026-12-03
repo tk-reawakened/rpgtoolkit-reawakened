@@ -24,7 +24,9 @@ export type ArtworkLayer = { readonly id: string; readonly name: string; readonl
 export type ArtworkRegion = { readonly id: string; readonly name: string };
 export type ArtworkFrame = { readonly id: string; readonly name: string; readonly durationMs: number; readonly cels: readonly ArtworkCel[]; readonly regions: readonly ArtworkRegionRect[]; readonly recipe: ArtworkRecipe | null; readonly overrides: readonly ArtworkPatch[] };
 export type ArtworkSource = { readonly canvas: readonly [number, number]; readonly layers: readonly ArtworkLayer[]; readonly regions: readonly ArtworkRegion[]; readonly frames: readonly ArtworkFrame[]; readonly retired: { readonly layers: readonly string[]; readonly frames: readonly string[]; readonly regions: readonly string[] }; readonly tags?: readonly string[]; readonly metadata?: unknown; readonly pluginData?: unknown };
+export type ArtworkSourceMetrics = { readonly utf8Bytes: number; readonly coreNodes: number; readonly layers: number; readonly regions: number; readonly frames: number; readonly cels: number; readonly regionRects: number; readonly recipeInputs: number; readonly patches: number; readonly frameCanvasPixels: number };
 export type ArtworkSourceReadResult = { readonly ok: true; readonly artwork: ArtworkSource; readonly source: string; readonly pluginProblems: readonly PluginBlockProblem[] } | { readonly ok: false; readonly problems: readonly ArtworkProblem[] };
+export type ArtworkSourceReadWithMetricsResult = { readonly ok: true; readonly artwork: ArtworkSource; readonly source: string; readonly pluginProblems: readonly PluginBlockProblem[]; readonly metrics: ArtworkSourceMetrics } | { readonly ok: false; readonly problems: readonly ArtworkProblem[] };
 export type ArtworkSourceWriteResult = { readonly ok: true; readonly text: string } | { readonly ok: false; readonly problems: readonly ArtworkProblem[] };
 export type ArtworkSourceEditResult = ArtworkSourceWriteResult;
 
@@ -197,6 +199,30 @@ function countCoreNodes(root: Node): number {
   }
   return count;
 }
+function metrics(artwork: ArtworkSource, utf8Bytes: number, coreNodes: number): ArtworkSourceMetrics {
+  let cels = 0;
+  let regionRects = 0;
+  let recipeInputs = 0;
+  let patches = 0;
+  for (const frame of artwork.frames) {
+    cels += frame.cels.length;
+    regionRects += frame.regions.length;
+    recipeInputs += frame.recipe?.inputs.length ?? 0;
+    patches += frame.overrides.length;
+  }
+  return {
+    utf8Bytes,
+    coreNodes,
+    layers: artwork.layers.length,
+    regions: artwork.regions.length,
+    frames: artwork.frames.length,
+    cels,
+    regionRects,
+    recipeInputs,
+    patches,
+    frameCanvasPixels: artwork.canvas[0] * artwork.canvas[1] * artwork.frames.length,
+  };
+}
 
 function scanYaml(root: Node, lines: LineCounter, problems: ArtworkProblem[]): boolean {
   const pending: Node[] = [root];
@@ -229,26 +255,30 @@ function scanYaml(root: Node, lines: LineCounter, problems: ArtworkProblem[]): b
   return unsupportedYaml;
 }
 
-function parseSource(source: string): { document: Document.Parsed; value: unknown; problems: ArtworkProblem[]; pluginProblems: readonly PluginBlockProblem[]; lines: LineCounter } {
+function parseSource(source: string): { document: Document.Parsed; value: unknown; problems: ArtworkProblem[]; pluginProblems: readonly PluginBlockProblem[]; lines: LineCounter; coreNodes: number; utf8Bytes: number } {
   const lines = new LineCounter();
-  if (utf8Length(source) > MAX_YAML_BYTES) {
+  const utf8Bytes = utf8Length(source);
+  if (utf8Bytes > MAX_YAML_BYTES) {
     return {
       document: parseDocument("", { version: "1.2", schema: "core", lineCounter: lines, uniqueKeys: false }),
       value: null,
       problems: [report([], `source exceeds ${MAX_YAML_BYTES} UTF-8 bytes`)],
       pluginProblems: [],
       lines,
+      coreNodes: 0,
+      utf8Bytes,
     };
   }
   const document = parseDocument(source, { version: "1.2", schema: "core", lineCounter: lines, uniqueKeys: false });
   const problems: ArtworkProblem[] = [];
   for (const error of document.errors) problems.push({ kind:"shape", path:"", message:error.message, line:error.linePos?.[0]?.line ?? null });
   if (!document.contents || !isMap(document.contents)) problems.push(report([], "expected one YAML mapping"));
+  let coreNodes = 0;
   if (document.contents && isMap(document.contents)) {
-    const count = countCoreNodes(document.contents as Node);
-    if (count > MAX_CORE_NODES) {
+    coreNodes = countCoreNodes(document.contents as Node);
+    if (coreNodes > MAX_CORE_NODES) {
       problems.push(report([], `source exceeds ${MAX_CORE_NODES} core nodes`));
-      return { document, value: null, problems, pluginProblems: [], lines };
+      return { document, value: null, problems, pluginProblems: [], lines, coreNodes, utf8Bytes };
     }
   }
   const unsupportedYaml = document.contents && isMap(document.contents) ? scanYaml(document.contents as Node, lines, problems) : false;
@@ -257,7 +287,15 @@ function parseSource(source: string): { document: Document.Parsed; value: unknow
     ? validatePluginData(document, source, lines, ROOT_KEYS)
     : [];
   if (isObject(value)) problems.push(...validateSource(value));
-  return { document, value, problems, pluginProblems, lines };
+  return { document, value, problems, pluginProblems, lines, coreNodes, utf8Bytes };
+}
+ 
+/** Parse and validate an authored artwork source and expose the checker counters for bounded aggregate consumers. */
+export function readArtworkSourceWithMetrics(source: string): ArtworkSourceReadWithMetricsResult {
+  const parsed = parseSource(source);
+  if (parsed.problems.length || !isObject(parsed.value)) return { ok:false, problems:parsed.problems };
+  const artwork = parsed.value as unknown as ArtworkSource;
+  return { ok:true, artwork, source, pluginProblems:parsed.pluginProblems, metrics:metrics(artwork, parsed.utf8Bytes, parsed.coreNodes) };
 }
 
 /** Parse and validate an authored artwork source without normalizing or upgrading its text. */

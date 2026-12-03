@@ -1727,7 +1727,7 @@ test("browser native artwork edits and reopens per-frame crop geometry without w
     await expect(search).toBeHidden();
   };
   await expect(map).toHaveAttribute("viewBox", "0 0 2 2");
-  await expect(editor.getByText("Crop positions and sizes only. Artwork pixels are not displayed.", { exact: true })).toBeVisible();
+  await expect(editor.locator("[data-artwork-pixels]")).toBeVisible();
   await editor.getByRole("button", { name: "Select Whole (whole)", exact: true }).press("Enter");
   await editor.getByRole("button", { name: "Edit selected crop", exact: true }).click();
   await expect(crop.getByLabel("X")).toBeFocused();
@@ -2652,5 +2652,97 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
     expect(pixel(base + 29, base + 7)).toEqual(pink);
     expect(pixel(base + 34, base + 8)).toEqual(green);
   }
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("browser native artwork previews accepted unsaved pixels and clears failed refreshes without publishing art", async ({ page }, testInfo) => {
+  // Permanent fast-test exception: real OPFS streaming, accepted-source edits, canvas pixels and save/reopen
+  // must cross the browser boundary; mocked unit tests cannot prove that lifecycle. Bound this journey to 20s.
+  test.setTimeout(20_000);
+  page.setDefaultTimeout(10_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const errors = observeErrors(page);
+  const fixture = artworkCheckpointFixture();
+  const originalBase = [...fixture.payloads.keys()][0]!;
+  const roof = proofPng(64, 48, (x, y) => {
+    if (x === 0 && y === 0) return [240, 20, 30, 255];
+    if (y >= 8 && y < 27 && Math.abs(x - 32) <= 6 + (y - 8) * 1.25) {
+      return y % 5 === 0 || (x + Math.floor(y / 5) % 2 * 6) % 12 === 0
+        ? [89, 42, 35, 255] : [165, 77, 52, 255];
+    }
+    if (y >= 27 && y < 44 && x >= 16 && x < 49) {
+      if (x >= 28 && x < 36 && y >= 33) return [83, 58, 38, 255];
+      return y % 6 === 0 ? [132, 107, 72, 255] : [214, 185, 124, 255];
+    }
+    return y >= 44 ? [71, 108, 59, 255] : [0, 0, 0, 0];
+  });
+  const roofPath = `.tkr-artwork-pixels/${createHash("sha256").update(new Uint8Array(roof)).digest("hex")}.png`;
+  const source = fixture.source.replace("canvas: [2, 2]", "canvas: [64, 48]")
+    .replaceAll("[0, 0, 2, 2]", "[0, 0, 64, 48]").replaceAll(originalBase, roofPath);
+  const files = fixture.files.filter((file) => file.path !== fixture.path);
+  files.push({ path: fixture.path, bytes: Array.from(new TextEncoder().encode(source)) }, { path: roofPath, bytes: roof });
+  const folder = await installProject(page, files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, fixture.path);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  const canvas = editor.locator("[data-artwork-pixels]");
+  const status = editor.locator("[data-artwork-preview-status]");
+  const pixel = (x: number, y: number) => canvas.evaluate((element, point) => {
+    const context = (element as HTMLCanvasElement).getContext("2d");
+    if (context === null) throw new Error("Native artwork did not create a real canvas.");
+    return Array.from(context.getImageData(point.x, point.y, 1, 1).data);
+  }, { x, y });
+  await expect(canvas).toBeVisible();
+  await expect.poll(() => pixel(0, 0)).toEqual([82, 186, 38, 255]);
+  await expect.poll(() => pixel(32, 14)).toEqual([165, 77, 52, 255]);
+  await expect.poll(() => pixel(63, 0)).toEqual([0, 0, 0, 0]);
+  expect(await savedCheckpointGroups(page, folder)).toEqual([]);
+  await testInfo.attach("native-preview-wide", { body: await page.screenshot({ path: testInfo.outputPath("native-preview-wide.png") }), contentType: "image/png" });
+  await page.setViewportSize({ width: 560, height: 1000 });
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(canvas).toBeVisible();
+  await testInfo.attach("native-preview-compact", { body: await page.screenshot({ path: testInfo.outputPath("native-preview-compact.png") }), contentType: "image/png" });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+
+  const frame = editor.getByRole("combobox", { name: "Artwork frame" });
+  await frame.selectOption("flash");
+  await expect.poll(() => pixel(0, 0)).toEqual([170, 80, 90, 255]);
+  await frame.selectOption("still");
+  await expect.poll(() => pixel(0, 0)).toEqual([82, 186, 38, 255]);
+  const layer = editor.getByRole("region", { name: "Artwork layers" });
+  const light = layer.getByRole("listitem").nth(1).getByLabel("Opacity");
+  await light.fill("0");
+  expect(await pixel(0, 0), "an unapplied opacity draft must not repaint").toEqual([82, 186, 38, 255]);
+  await light.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await expect.poll(() => pixel(0, 0)).toEqual([240, 20, 30, 255]);
+  const ink = layer.getByRole("listitem").first().getByLabel("Opacity");
+  await ink.fill("0");
+  await ink.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await expect.poll(() => pixel(0, 0), { message: "the managed recipe remains beneath both zero-opacity layers" }).toEqual([70, 180, 190, 255]);
+  expect(await storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(source)));
+  expect(await savedCheckpointGroups(page, folder)).toEqual([]);
+  await page.getByRole("button", { name: "Save active editor" }).click();
+  const saved = source.replace("opacity: 255}", "opacity: 0}").replace("opacity: 192}", "opacity: 0}");
+  await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(saved)));
+  await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
+  await expect(page.getByRole("tab", { name: fixture.path, exact: true })).toHaveCount(0);
+  await expect(editor).toHaveCount(0);
+  await openFile(page, fixture.path);
+  await expect.poll(() => pixel(0, 0)).toEqual([70, 180, 190, 255]);
+  for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
+  expect(await storedBytes(page, folder, roofPath)).toEqual(roof);
+  const beforeRefresh = await savedCheckpointGroups(page, folder);
+  const damaged = [...fixture.payloads.entries()][4]!;
+  await writeProjectFile(page, folder, damaged[0], [1, 2, 3]);
+  await editor.getByRole("button", { name: "Refresh artwork preview", exact: true }).click();
+  await expect(status).toContainText("Artwork preview unavailable:");
+  await expect(canvas).toHaveCount(0);
+  await writeProjectFile(page, folder, damaged[0], damaged[1]);
+  await editor.getByRole("button", { name: "Refresh artwork preview", exact: true }).click();
+  await expect.poll(() => pixel(0, 0)).toEqual([70, 180, 190, 255]);
+  expect(await savedCheckpointGroups(page, folder)).toEqual(beforeRefresh);
+  expect(await storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(saved)));
   await assertCleanSurface(page, errors, testInfo);
 });
