@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 
 export interface HelpInvokerRef {
-  current: HTMLElement | null;
+  current: HTMLElement | SVGElement | null;
 }
 
 export interface HelpDocumentProps {

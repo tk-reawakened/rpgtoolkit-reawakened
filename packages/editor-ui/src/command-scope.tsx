@@ -41,7 +41,7 @@ const ScopeContext = createContext<ScopeChain | null>(null);
 
 function findCommand(chain: ScopeChain | null, id: string): { readonly registry: CommandRegistry; readonly command: WorkbenchCommand } | null {
   for (let link = chain; link !== null; link = link.parent) {
-    const command = link.registry.getCommands().find((candidate) => candidate.id === id);
+    const command = link.registry.getCommand(id);
     if (command !== undefined) return { registry: link.registry, command };
   }
   return null;
@@ -59,22 +59,20 @@ function signatureOf(commands: readonly WorkbenchCommand[]): string {
 export function useEditorCommands<Context>(set: CommandSet<Context>, context: Context): CommandRegistry {
   const contextRef = useRef(context);
   contextRef.current = context;
-  const state = useRef<{ set: CommandSet<Context>; signature: string; unregister: () => void } | null>(null);
-  const [registry] = useState(() => {
-    // Registered during the first render so the scope's controls find their commands immediately.
-    const created = createCommandRegistry();
+  const binding = useMemo(() => {
+    // A changed set must also be present before its new controls render, not just on initial mount.
+    const registry = createCommandRegistry();
     const bound = bindCommands(set, () => contextRef.current);
-    state.current = { set, signature: signatureOf(bound), unregister: created.registerMany(bound) };
-    return created;
-  });
+    registry.registerMany(bound);
+    return { registry, signature: signatureOf(bound) };
+  }, [set]);
+  const { registry } = binding;
   useLayoutEffect(() => {
-    const current = state.current!;
     const bound = bindCommands(set, () => contextRef.current);
     const signature = signatureOf(bound);
-    if (current.set === set && current.signature === signature) return;
-    // A different set drops the old ids first; the same set replaces its commands in place.
-    if (current.set !== set) current.unregister();
-    state.current = { set, signature, unregister: registry.registerMany(bound) };
+    if (binding.signature === signature) return;
+    registry.registerMany(bound);
+    binding.signature = signature;
   });
   return registry;
 }

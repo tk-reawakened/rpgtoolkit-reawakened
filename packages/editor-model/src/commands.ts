@@ -59,6 +59,8 @@ export interface CommandRegistry {
   registerMany(commands: readonly WorkbenchCommand[]): () => void;
   /** All currently registered commands in registration order. */
   getCommands(): readonly WorkbenchCommand[];
+  /** The command registered for `id`, if present. */
+  getCommand(id: string): WorkbenchCommand | undefined;
   /** Snapshot alias for `getCommands()` so `useDocumentSnapshot(registry)` binds directly without wrapper objects. */
   getSnapshot(): readonly WorkbenchCommand[];
   /** Commands belonging to a single top-level menu category. */
@@ -80,9 +82,14 @@ export interface CommandRegistry {
 export function createCommandRegistry(initial: readonly WorkbenchCommand[] = []): CommandRegistry {
   const listeners = new Set<() => void>();
   let commands: readonly WorkbenchCommand[] = [...initial];
+  let index = new Map<string, number>();
+  commands.forEach((command, at) => {
+    if (!index.has(command.id)) index.set(command.id, at);
+  });
 
-  const publish = (next: readonly WorkbenchCommand[]): void => {
+  const publish = (next: readonly WorkbenchCommand[], nextIndex?: Map<string, number>): void => {
     commands = next;
+    if (nextIndex !== undefined) index = nextIndex;
     for (const listener of [...listeners]) {
       try {
         listener();
@@ -92,35 +99,58 @@ export function createCommandRegistry(initial: readonly WorkbenchCommand[] = [])
     }
   };
 
-  const upsert = (current: readonly WorkbenchCommand[], command: WorkbenchCommand): readonly WorkbenchCommand[] => {
-    const index = current.findIndex((entry) => entry.id === command.id);
-    if (index === -1) return [...current, command];
-    return current.map((entry, at) => (at === index ? command : entry));
+  const without = (ids: ReadonlySet<string>): void => {
+    if (![...ids].some((id) => index.has(id))) return;
+    const next = commands.filter((entry) => !ids.has(entry.id));
+    const nextIndex = new Map<string, number>();
+    next.forEach((entry, at) => {
+      if (!nextIndex.has(entry.id)) nextIndex.set(entry.id, at);
+    });
+    publish(next, nextIndex);
   };
 
   return {
     register(command) {
-      publish(upsert(commands, command));
-      return () => {
-        if (!commands.some((entry) => entry.id === command.id)) return;
-        publish(commands.filter((entry) => entry.id !== command.id));
-      };
+      const id = command.id;
+      const at = index.get(id);
+      const next = at === undefined ? [...commands, command] : commands.map((entry, position) => position === at ? command : entry);
+      const nextIndex = new Map(index);
+      if (at === undefined) nextIndex.set(id, next.length - 1);
+      publish(next, nextIndex);
+      return () => without(new Set([id]));
     },
     registerMany(batch) {
-      let next = commands;
-      for (const command of batch) next = upsert(next, command);
-      publish(next);
-      const ids = new Set(batch.map((command) => command.id));
-      return () => {
-        if (!commands.some((entry) => ids.has(entry.id))) return;
-        publish(commands.filter((entry) => !ids.has(entry.id)));
-      };
+      if (batch.length === 0) {
+        publish(commands);
+        return () => {};
+      }
+      const next = [...commands];
+      const nextIndex = new Map(index);
+      const ids = new Set<string>();
+      for (const command of batch) {
+        const id = command.id;
+        ids.add(id);
+        const at = nextIndex.get(id);
+        if (at === undefined) {
+          nextIndex.set(id, next.length);
+          next.push(command);
+        } else {
+          next[at] = command;
+        }
+      }
+      publish(next, nextIndex);
+      return () => without(ids);
     },
     getCommands: () => commands,
+    getCommand: (id) => {
+      const at = index.get(id);
+      return at === undefined ? undefined : commands[at];
+    },
     getSnapshot: () => commands,
     byCategory: (category) => commands.filter((command) => command.category === category),
     execute(id) {
-      const target = commands.find((command) => command.id === id);
+      const at = index.get(id);
+      const target = at === undefined ? undefined : commands[at];
       if (target === undefined || target.disabled === true) return false;
       void target.run();
       return true;
@@ -153,6 +183,8 @@ export function createCommandRegistry(initial: readonly WorkbenchCommand[] = [])
     },
   };
 }
+
+
 
 /**
  * Host and model hooks used to construct the standard workbench command set (#2703).

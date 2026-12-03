@@ -742,6 +742,19 @@ test("the application menu, command palette, collapsible Game accordion, and Emp
   equal(reopenedId, "proj-1");
   handle.dispose();
 });
+test("the command palette restores focus to an SVG invoker on Escape", async () => {
+  const s = await setup();
+  const invoker = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  invoker.setAttribute("tabindex", "0");
+  s.el.append(invoker);
+  invoker.focus();
+  await key(invoker, "P", { ctrlKey: true, shiftKey: true });
+  const dialog = s.el.querySelector<HTMLElement>('[role="dialog"][aria-label="Command palette"]')!;
+  ok(dialog, "the SVG keyboard invoker opens the palette");
+  await key(dialog, "Escape");
+  equal(document.activeElement === invoker, true, "Escape restores focus to the SVG invoker");
+});
+
 
 test("a hidden bottom panel has its own button in the dock, so a restored layout cannot make it unreachable (#2849)", async () => {
   const host = createMemoryPlatformServices({ files: FILES });

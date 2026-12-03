@@ -95,9 +95,9 @@ export function WorkbenchCommandBar({
   const menuWrapRef = useRef<HTMLDivElement>(null);
   const menuPopupRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const invokerRef = useRef<HTMLElement | null>(null);
+  const invokerRef = useRef<HTMLElement | SVGElement | null>(null);
   const lastProgramViewRef = useRef<HTMLElement | null>(null);
-  const helpInvokerRef = useRef<HTMLElement | null>(null) as HelpInvokerRef;
+  const helpInvokerRef = useRef<HTMLElement | SVGElement | null>(null) as HelpInvokerRef;
   useLayoutEffect(() => {
     if (!menuOpen) return;
     const button = menuButtonRef.current;
@@ -148,8 +148,9 @@ export function WorkbenchCommandBar({
     return () => { current = false; };
   }, [fs, projectLayout, version]);
 
-  const openPalette = (initialQuery = "", invoker?: HTMLElement | null): void => {
-    invokerRef.current = invoker ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const openPalette = (initialQuery = "", invoker?: HTMLElement | SVGElement | null): void => {
+    const activeElement = typeof document !== "undefined" ? document.activeElement : null;
+    invokerRef.current = invoker ?? (activeElement instanceof HTMLElement || activeElement instanceof SVGElement ? activeElement : null);
     setMenuOpen(false);
     setQuery(initialQuery);
     setSelectedIndex(0);
@@ -187,7 +188,7 @@ export function WorkbenchCommandBar({
         const helpTarget = event.target instanceof Element ? event.target : document.activeElement;
         const fieldHelp = focusedFieldHelp(helpTarget);
         if (fieldHelp !== null) {
-          helpInvokerRef.current = helpTarget instanceof HTMLElement ? helpTarget : null;
+          helpInvokerRef.current = helpTarget instanceof HTMLElement || helpTarget instanceof SVGElement ? helpTarget : null;
           setHelpDocument(fieldHelp);
         } else if (paletteOpen) closePalette();
         else openPalette("");
@@ -377,7 +378,7 @@ export function WorkbenchCommandBar({
       // Give host actions their real invoker before they open UI that owns focus and later returns it.
       menuButtonRef.current?.focus();
     }
-    if (registry.getCommands().some((command) => command.id === item.id)) registry.execute(item.id);
+    if (registry.getCommand(item.id) !== undefined) registry.execute(item.id);
     else if (item.id.startsWith("open:")) void item.run();
   };
 
@@ -386,11 +387,11 @@ export function WorkbenchCommandBar({
   return (
     <div class="tkr-command-bar">
       <IconAction icon="save" label="Save active editor" shortcut="Control+S" class="tkr-workbench-save"
-        disabled={registry.getCommands().find((command) => command.id === "file.save")?.disabled !== false}
+        disabled={registry.getCommand("file.save")?.disabled !== false}
         onClick={() => registry.execute("file.save")} />
       {/* Save All runs the registry's command, like the palette and the File menu (story 11.30). */}
       <button type="button" class="tkr-workbench-save-all" title="Save every open document"
-        disabled={registry.getCommands().find((command) => command.id === "file.saveAll")?.disabled === true}
+        disabled={registry.getCommand("file.saveAll")?.disabled === true}
         onClick={() => registry.execute("file.saveAll")}>Save All</button>
       <div ref={menuWrapRef} class="tkr-app-menu-wrap">
         <button

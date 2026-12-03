@@ -2,6 +2,7 @@ import { createEditTracker, defineCommands, type ArtworkSourceCommand, type Artw
 import type { Capability, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { ArtworkRegionMap } from "./artwork-region-map.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 
@@ -75,7 +76,7 @@ function RegionCropEditor({ frameId, regionId, rect, canvas, disabled, value, re
     discardDraft();
     report(`The ${regionId} crop draft was discarded.`);
   } });
-  return <CommandScope as="fieldset" data-tkr-editor="Artwork region" commands={commands}>
+  return <CommandScope as="fieldset" data-tkr-editor="Artwork region" data-artwork-frame={frameId} data-artwork-region={regionId} commands={commands}>
     <legend>{regionId} crop</legend>
     {axes.map((axis, index) => <label key={axis}>
       {axis}{" "}<input type="number" name={axis.toLowerCase()} min={axis === "Width" || axis === "Height" ? 1 : 0}
@@ -101,6 +102,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   const dirtyCropAxes = useRef(new Set<string>());
   const [message, setMessage] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
+  const inspector = useRef<HTMLElement>(null);
   const discardDrafts = (): void => {
     setDrafts({});
     cropBases.current = {};
@@ -226,6 +228,13 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
       });
     }}>Apply</button>
   </label>;
+  const inspectCrop = (frameId: string, regionId: string): void => {
+    const input = inspector.current?.querySelector<HTMLInputElement>(
+      `[data-artwork-frame="${frameId}"][data-artwork-region="${regionId}"] input[name="x"]`,
+    );
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
   return <main class="tkr-artwork-source-editor" aria-label="Native artwork source">
     <header>
       <h1>Native artwork source</h1>
@@ -240,7 +249,9 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
       {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <button type="button" disabled={resolving} onClick={() => void resolve("reload")}>Use the version on disk</button>}
     </section>}
     {Object.keys(drafts).length > 0 && <p role="status">Unapplied field changes will not be saved. <button type="button" onClick={discardDrafts}>Discard unapplied changes</button></p>}
-    <section aria-label="Artwork canvas"><h2>Canvas</h2><p>{artwork.canvas[0]} × {artwork.canvas[1]} pixels</p></section>
+    <ArtworkRegionMap artwork={artwork} inspectEnabled={!disabled} onInspect={inspectCrop}>
+    <aside class="tkr-artwork-source-inspector" aria-label="Source inspector" ref={inspector}>
+    <h2>Source inspector</h2>
     <section aria-label="Artwork layers"><h2>Layers ({artwork.layers.length})</h2><ol>{artwork.layers.map((layer) => <li key={layer.id}>
       <fieldset><legend>{layer.name} ({layer.id})</legend>
         {field("layers", layer.id, "name", "Name", layer.name)}
@@ -259,6 +270,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
         <p>{frame.cels.length} cel(s), {frame.regions.length} region rectangle(s), {frame.recipe?.inputs.length ?? 0} recipe input(s), {frame.overrides.length} patch(es). IDs, order, recipe inputs and payload references remain authored and unchanged.</p>
       </fieldset>
     </li>)}</ol></section>
+    </aside>
+    </ArtworkRegionMap>
     {message !== null && <p role="status">{message}</p>}
   </main>;
 }
