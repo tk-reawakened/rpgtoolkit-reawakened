@@ -161,6 +161,18 @@ The integration also corrected the browser proof's visible-control targets ([#39
 
 Rejected: none.
 
+### Native artwork pixel-preview review
+
+Two independent read-only reviews assessed code head `7c05c91ef4b441bc15b1005fddad476755ff0328` against freshly fetched base `6c1b232a7186bf5c89503b613a5faae32b6370ee` for [PR #3998](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3998).
+
+| Lens | Verdict | Evidence and limit |
+| --- | --- | --- |
+| Contract/resource edge cases | Pass; no actionable findings | Independently inspected path identity, iterative cycles, bounded staging, decoder inflate bounds, exact composition and shared image roles. Static review; did not repeat test or mutation runs. |
+| Shared UI/host verification gaps | Pass; no actionable findings | Inspected accepted-source propagation, draft isolation, request supersession, canvas presentation, registered commands, unsupported host behavior and pixel-sampling assertions. Compared generated wide/compact proof screenshots with the Connected Editor reference; did not rerun the browser or packaged host. |
+
+Neither review closes the full #2322 story or adjudicates the separate pre-existing CLI race #3989. The concrete test runs and negative proofs are recorded below. Protected CI must pass before this preview PR merges.
+
+
 ## Verification
 
 - Focused editor-model tests, browser-test typecheck, real Chromium and VS Code Web sheet journeys, and the shared runner harness with saved assets. Inspect the actual UI beside the Connected Editor mock. Use protected CI and independent exact-head review before merge.
@@ -188,4 +200,4 @@ Rejected: none.
 - The packaged VS Code Web source proof passed: unsupported bounded image reads show an honest reason and no fabricated canvas, while native TextDocument editing, source-and-payload checkpoint restore, exact save/reopen and refused writes remain intact.
 - Wide (1600 × 1000) and compact (560 × 1000) real-pixel screenshots were inspected against the Connected Editor Tileset workspace. The wide surface keeps a compact overview and named-region navigator beside the dominant artwork canvas and adjacent source inspector. The existing outer workbench's context-panel/layout work remains with Epic 30.3, not hidden in this preview slice.
 - Deliberate breaks failed exact composition, signed clipping, layer visibility/order, managed recipes, collision/link/cycle/missing-reference checks, UTF-8 refusal, cancellation, aggregate limits, input-free behavior, pre-decode PNG validation, frame/source supersession, Refresh invalidation, project forwarding and mixed-role image reuse. All were restored before the reported passing checks. Integration defects #3990, #3991, #3993, #3994 and #3996 are fixed in this slice; the separate pre-existing CLI aggregate-read race is tracked by #3989 and remains open.
-- Independent exact-head review and protected CI remain pending. The full #2322 ticket stays open: visual region creation/manipulation and reference-preserving native brushes are the next slices; only new managed-payload publication is deferred to Epic 15.
+- Independent contract/resource and UI/host reviews passed at code head `7c05c91ef4b441bc15b1005fddad476755ff0328`; protected CI is still pending for PR #3998. The full #2322 ticket stays open: visual region creation/manipulation and reference-preserving native brushes are the next slices; only new managed-payload publication is deferred to Epic 15.
