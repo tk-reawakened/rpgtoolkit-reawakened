@@ -106,7 +106,15 @@ export async function runVscodeNativeSceneProof(page: Page, expect: Expect, work
   const editor = async (): Promise<Frame> => {
     let found: Frame | undefined;
     await expect.poll(async () => {
-      for (const frame of page.frames()) if (await frame.getByRole("main", { name: "Native scene" }).isVisible().catch(() => false)) { found = frame; return true; }
+      for (const frame of page.frames()) {
+        if (!await frame.getByRole("main", { name: "Native scene" }).isVisible().catch(() => false)) continue;
+        let visible = true;
+        for (let ancestor: Frame | null = frame; ancestor !== null && ancestor.parentFrame() !== null; ancestor = ancestor.parentFrame()) {
+          const element = await ancestor.frameElement().catch(() => null);
+          if (element === null || !await element.isVisible().catch(() => false)) { visible = false; break; }
+        }
+        if (visible) { found = frame; return true; }
+      }
       return false;
     }, { timeout: 30_000 }).toBe(true);
     if (found === undefined) throw new Error("The native scene terrain editor did not open");
@@ -219,6 +227,7 @@ export async function runVscodeNativeSceneProof(page: Page, expect: Expect, work
   await openNativeQuickOpenFile(page, expect, MANAGED_SCENE_PATH);
   const managedTab = page.getByRole("tab").filter({ hasText: "managed-proof.tkrscn" }).first();
   await expect(managedTab).toBeVisible();
+  await expect(managedTab).toHaveAttribute("aria-selected", "true");
   const managedView = await editor();
   await expect(managedView.getByRole("grid", { name: "Scene cells" })).toBeVisible();
   await managedView.getByRole("button", { name: "Preview build", exact: true }).click();
