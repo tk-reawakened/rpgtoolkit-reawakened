@@ -1835,12 +1835,13 @@ test("browser artwork save refuses visibly when the saved-revision checkpoint ca
   expect(await storedBytes(page, folder, fixture.path)).toEqual(originalBytes);
 });
 
-const BOARD_VIEW = { width: 640, height: 384 };
 const SOURCE_SHAPE = { sizeX: 2, sizeY: 2, coordType: 0 };
-const sourceViewport: Viewport = clampViewport(SOURCE_SHAPE, { x: 0, y: 0, zoomIndex: 2, ...BOARD_VIEW });
 
 /** A pixel of the board's own engine picture, read from the real canvas at the board coordinate. */
 async function boardPixel(canvas: Locator, x: number, y: number): Promise<number[]> {
+  // The view is as large as the box the editor gives the board, so its size is read from the canvas.
+  const view = await canvas.evaluate((element) => ({ width: (element as HTMLCanvasElement).width, height: (element as HTMLCanvasElement).height }));
+  const sourceViewport: Viewport = clampViewport(SOURCE_SHAPE, { x: 0, y: 0, zoomIndex: 2, ...view });
   const screen = boardToScreen(sourceViewport, x, y);
   return canvas.evaluate((element, point) => {
     if (!(element instanceof HTMLCanvasElement)) throw new Error("The board preview is not a canvas");

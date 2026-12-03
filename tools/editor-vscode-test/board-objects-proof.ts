@@ -85,12 +85,30 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   const slot = async (value: number | "") => { await inspector().getByLabel("Stored slot", { exact: true }).selectOption(String(value)); await host.settle(); };
   const apply = async () => { await inspector().getByRole("button", { name: "Apply", exact: true }).click(); await host.settle(); };
   const canvas = () => editor.locator("canvas.tkr-board-canvas");
+  // The board view is as large as the box the editor gives it and scrolls when the board is larger. At 100% a scroll
+  // position is the board pixel at the view's corner, so the scroll box says which part of the board is shown.
   const canvasViewport = async () => {
-    const dimensions = await canvas().evaluate((element) => ({ width: (element as HTMLCanvasElement).width, height: (element as HTMLCanvasElement).height }));
-    return clampViewport({ sizeX: 8, sizeY: 8, coordType: 0 }, { x: 0, y: 0, zoomIndex: 2, ...dimensions });
+    const view = await canvas().evaluate((element) => {
+      const target = element as HTMLCanvasElement;
+      const box = target.parentElement!;
+      return { width: target.width, height: target.height, x: box.scrollLeft, y: box.scrollTop };
+    });
+    return clampViewport({ sizeX: 8, sizeY: 8, coordType: 0 }, { zoomIndex: 2, ...view });
   };
-  const canvasCoordinates = async () => {
+  /** Where board pixels are on the page; with `reveal`, the view is first scrolled, as a user would, to show that point. */
+  const canvasCoordinates = async (reveal?: { readonly x: number; readonly y: number }) => {
     const surface = canvas(); await surface.scrollIntoViewIfNeeded();
+    if (reveal !== undefined) {
+      await surface.evaluate(async (element, point) => {
+        const target = element as HTMLCanvasElement;
+        const box = target.parentElement!;
+        box.scrollLeft = Math.max(0, point.x - target.width / 2);
+        box.scrollTop = Math.max(0, point.y - target.height / 2);
+        // The scroll event moves the viewport, and the canvas redraws on the next frames.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      }, reveal);
+      await host.settle();
+    }
     const viewport = await canvasViewport();
     const bounds = await surface.boundingBox(); if (bounds === null) throw new Error("The board canvas is not visible");
     const scaleX = bounds.width / viewport.width;
@@ -281,7 +299,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
 
   await mode("programs");
   await editor.locator('[data-tool="draw"]').click();
-  const programCoordinates = await canvasCoordinates();
+  const programCoordinates = await canvasCoordinates({ x: 208, y: 32 });
   for (const point of [{ x: 192, y: 32 }, { x: 224, y: 32 }]) {
     const at = programCoordinates(point.x, point.y);
     await host.page.mouse.click(at.x, at.y); await host.settle();

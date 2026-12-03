@@ -2074,8 +2074,6 @@ export async function runVscodeWebProof(
   await runBoardCanvasScenario(page, expect, host);
 }
 
-const CANVAS_VIEW = { width: 640, height: 384 };
-
 /**
  * Story 12.10 in the packaged custom editor inside VS Code for the Web: for each coordinate layout a board is drawn on with
  * the real mouse, navigated with the real wheel (zoom around the pointer, scroll across and down), a layer is hidden, and
@@ -2102,6 +2100,8 @@ async function runBoardCanvasScenario(page: Page, expect: Expect, host: ProofHos
     await canvas.scrollIntoViewIfNeeded();
     let box = (await canvas.boundingBox())!;
     expect(box.width, `${entry.label}: the canvas is on the page`).toBeGreaterThan(100);
+    // The board view is as large as the box the editor gives it, so its size is read from the canvas.
+    const CANVAS_VIEW = await canvas.evaluate((element) => ({ width: (element as HTMLCanvasElement).width, height: (element as HTMLCanvasElement).height }));
     let viewport: Viewport = clampViewport(shape, { x: 0, y: 0, zoomIndex: 2, width: CANVAS_VIEW.width, height: CANVAS_VIEW.height });
     const onPage = (view: Viewport, cell: Cell): { x: number; y: number } => {
       const middle = cellCentre(shape, cell.x, cell.y);
@@ -2120,7 +2120,10 @@ async function runBoardCanvasScenario(page: Page, expect: Expect, host: ProofHos
     const emptyPixel = await pixel();
 
     // Navigation first: the real wheel zooms and scrolls; none of it is an edit, so the file and the state stay as they were.
-    const focus = onPage(viewport, centre);
+    // A whole page pixel: the canvas can sit at a fractional page offset, and the wheel's pointer position the editor zooms
+    // around must be the same point the model zooms around, or the zoom's rounding can differ by one board pixel.
+    const exact = onPage(viewport, centre);
+    const focus = { x: Math.round(exact.x), y: Math.round(exact.y) };
     await page.mouse.move(focus.x, focus.y);
     await page.keyboard.down("Control");
     await page.mouse.wheel(0, -100);

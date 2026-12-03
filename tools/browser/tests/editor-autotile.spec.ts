@@ -26,7 +26,6 @@ const grass = Array.from(readFileSync(new URL(`${EXAMPLES}Tiles/Grass.tst`, impo
 const village = Array.from(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail1.tst", import.meta.url)));
 const validMain = Array.from(readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url)));
 const EDITOR_URL = "/tools/browser/editor-web/index.html";
-const VIEW = { width: 640, height: 384 };
 
 interface ProofWindow extends Window { __tkrCspViolations?: string[]; __tkrPickerReady?: true; __tkrTestFolder?: FileSystemDirectoryHandle }
 type PickerInput = { readonly path: string; readonly bytes: readonly number[] };
@@ -69,7 +68,8 @@ const canvas = (page: Page): Locator => page.locator("canvas.tkr-board-canvas");
 function onPage(box: { x: number; y: number; width: number; height: number }, viewport: Viewport, shape: BoardShape, cell: Cell): { x: number; y: number } {
   const centre = cellCentre(shape, cell.x, cell.y);
   const screen = boardToScreen(viewport, centre.x, centre.y);
-  return { x: box.x + (screen.x * box.width) / VIEW.width, y: box.y + (screen.y * box.height) / VIEW.height };
+  // The view shows the board's pixels 1:1, so a view pixel is a page pixel from the canvas's corner.
+  return { x: box.x + screen.x, y: box.y + screen.y };
 }
 
 test.use({ actionTimeout: 10_000 });
@@ -105,7 +105,9 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
   const extent = boardExtent(shape);
   const centre = pixelToCell(shape, extent.width / 2, extent.height / 2)!;
   const near = (dx: number, dy: number): Cell => ({ x: centre.x + dx, y: centre.y + dy });
-  const viewport = clampViewport(shape, { x: 0, y: 0, zoomIndex: 2, width: VIEW.width, height: VIEW.height });
+  // The view is as large as the box the editor gives the board.
+  const view = await canvas(page).evaluate((element) => ({ width: (element as HTMLCanvasElement).width, height: (element as HTMLCanvasElement).height }));
+  const viewport = clampViewport(shape, { x: 0, y: 0, zoomIndex: 2, ...view });
   const where = async (cell: Cell): Promise<{ x: number; y: number }> => {
     await canvas(page).scrollIntoViewIfNeeded();
     return onPage((await canvas(page).boundingBox())!, viewport, shape, cell);

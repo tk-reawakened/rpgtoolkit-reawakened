@@ -13,7 +13,6 @@ test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
 const tileset = Array.from(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail1.tst", import.meta.url)));
 const validMain = Array.from(readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url)));
-const VIEW = { width: 640, height: 384 };
 const EDITOR_URL = "/tools/browser/editor-web/index.html";
 const SHAPE: BoardShape = { sizeX: 8, sizeY: 8, coordType: 0 };
 
@@ -59,10 +58,11 @@ const tilesOf = (board: Board, layer: number): string[] => {
   return board.tileMatrix.slice(layer * cells, (layer + 1) * cells).map((index) => board.lut[index] ?? "");
 };
 const onPage = (box: { x: number; y: number; width: number; height: number }, cell: Cell): { x: number; y: number } => {
-  const viewport = clampViewport(SHAPE, { x: 0, y: 0, zoomIndex: 2, width: VIEW.width, height: VIEW.height });
+  // The view shows the board's pixels 1:1 and is as large as the canvas's box on the page.
+  const viewport = clampViewport(SHAPE, { x: 0, y: 0, zoomIndex: 2, width: Math.round(box.width), height: Math.round(box.height) });
   const centre = cellCentre(SHAPE, cell.x, cell.y);
   const screen = boardToScreen(viewport, centre.x, centre.y);
-  return { x: box.x + (screen.x * box.width) / VIEW.width, y: box.y + (screen.y * box.height) / VIEW.height };
+  return { x: box.x + screen.x, y: box.y + screen.y };
 };
 
 async function newBoard(page: Page): Promise<string> {

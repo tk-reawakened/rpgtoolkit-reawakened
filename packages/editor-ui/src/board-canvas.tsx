@@ -1,5 +1,6 @@
 import type { Colorref } from "@tk-reawakened/core";
 import {
+  boardExtent,
   boardObjectGuide,
   boardObjectLabel,
   cellCentre,
@@ -31,7 +32,7 @@ import {
   type Pixel,
   type Stamp,
 } from "@tk-reawakened/editor-model";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ShadeUi } from "./board-lighting-view.tsx";
 
 /** The most cells outlined in one frame, so a very zoomed-out view of a huge board stays quick. */
@@ -327,6 +328,46 @@ function paint(context: CanvasRenderingContext2D, source: CanvasImageSource | nu
 export function BoardCanvas(props: BoardCanvasProps) {
   const { editor, state, picture } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const scrollExtent = useRef<HTMLDivElement>(null);
+  const zoom = zoomOf(state.viewport);
+  const extent = boardExtent(props.board);
+  // Where the scroll box should be for this viewport: the board pixel at the view's corner, in screen pixels. A board
+  // smaller than the view is centred (a negative origin) and has nothing to scroll.
+  const scrollLeft = Math.max(0, state.viewport.x * zoom);
+  const scrollTop = Math.max(0, state.viewport.y * zoom);
+
+  // The view is as large as the box the host gives the board, so the canvas fills the editor's width.
+  useEffect(() => {
+    const box = scroller.current;
+    if (box === null || typeof ResizeObserver === "undefined") return;
+    const fit = (): void => {
+      const width = Math.floor(box.clientWidth);
+      const height = Math.floor(box.clientHeight);
+      if (width > 0 && height > 0) editor.setViewSize(width, height);
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    fit();
+    return () => observer.disconnect();
+  }, [editor]);
+
+  // The scroll bars follow the viewport. A gap under one board pixel is the rounding of a scroll-bar drag at a high
+  // zoom, so it is left alone rather than pulling the thumb back under the pointer.
+  useLayoutEffect(() => {
+    // The scroll range is the board at this zoom. It is set through the CSSOM, never a style attribute (ADR 0025
+    // decision 6), and before the scroll position so the range already holds it.
+    const range = scrollExtent.current;
+    if (range !== null) {
+      range.style.inlineSize = `${Math.ceil(extent.width * zoom)}px`;
+      range.style.blockSize = `${Math.ceil(extent.height * zoom)}px`;
+    }
+    const box = scroller.current;
+    if (box === null) return;
+    const slack = Math.max(1, zoom);
+    if (Math.abs(box.scrollLeft - scrollLeft) >= slack) box.scrollLeft = scrollLeft;
+    if (Math.abs(box.scrollTop - scrollTop) >= slack) box.scrollTop = scrollTop;
+  });
   const gesture = useRef<ShadeGesture | null>(null);
   const [, redraw] = useState(0);
   const setGesture = (next: ShadeGesture | null): void => { gesture.current = next; redraw((count) => count + 1); };
@@ -433,6 +474,18 @@ export function BoardCanvas(props: BoardCanvasProps) {
   };
 
   return (
+    <div
+      ref={scroller}
+      class="tkr-board-scroller"
+      // A scroll-bar drag or a native scroll moves the viewport; the viewport stays the one source of what is shown.
+      onScroll={(event) => {
+        const box = event.currentTarget;
+        const dx = box.scrollLeft - scrollLeft;
+        const dy = box.scrollTop - scrollTop;
+        if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) editor.scrollBy(dx, dy);
+      }}
+    >
+    <div ref={scrollExtent} class="tkr-board-scroll-extent" aria-hidden="true" />
     <canvas
       ref={canvas}
       class="tkr-board-canvas"
@@ -483,9 +536,12 @@ export function BoardCanvas(props: BoardCanvasProps) {
       onPointerCancel={() => { setGesture(null); editor.pointerCancel(); }}
       onWheel={(event) => {
         event.preventDefault();
-        editor.wheel(event.deltaY !== 0 ? event.deltaY : event.deltaX, modifiers(event), position(event));
+        // A trackpad moves both ways at once; a wheel turns one way, and its axis follows T-21 (Shift or a middle click).
+        if (!event.ctrlKey && event.deltaX !== 0 && event.deltaY !== 0) editor.scrollBy(event.deltaX, event.deltaY);
+        else editor.wheel(event.deltaY !== 0 ? event.deltaY : event.deltaX, modifiers(event), position(event));
       }}
       onContextMenu={(event) => event.preventDefault()}
     />
+    </div>
   );
 }
