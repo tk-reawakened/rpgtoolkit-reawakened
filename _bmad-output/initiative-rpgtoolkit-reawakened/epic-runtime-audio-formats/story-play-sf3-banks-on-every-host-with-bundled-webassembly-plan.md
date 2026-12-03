@@ -12,11 +12,7 @@ review: ''
 review_source: ''
 lenses_ran: []
 review_loop_iteration: 0
-context:
-  - docs/guardrails.md
-  - docs/spec/engine/runners.md
-  - docs/spec/engine/audio-media.md
-  - docs/adr/0047-players-and-editor-webviews-allow-bundled-webassembly.md
+context: [docs/guardrails.md, docs/spec/engine/runners.md, docs/spec/engine/audio-media.md, docs/adr/0047-players-and-editor-webviews-allow-bundled-webassembly.md]
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
