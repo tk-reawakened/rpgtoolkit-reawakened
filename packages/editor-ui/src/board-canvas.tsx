@@ -329,6 +329,7 @@ export function BoardCanvas(props: BoardCanvasProps) {
   const { editor, state, picture } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const scrollExtent = useRef<HTMLDivElement>(null);
   const zoom = zoomOf(state.viewport);
   const extent = boardExtent(props.board);
   // Where the scroll box should be for this viewport: the board pixel at the view's corner, in screen pixels. A board
@@ -354,6 +355,13 @@ export function BoardCanvas(props: BoardCanvasProps) {
   // The scroll bars follow the viewport. A gap under one board pixel is the rounding of a scroll-bar drag at a high
   // zoom, so it is left alone rather than pulling the thumb back under the pointer.
   useLayoutEffect(() => {
+    // The scroll range is the board at this zoom. It is set through the CSSOM, never a style attribute (ADR 0025
+    // decision 6), and before the scroll position so the range already holds it.
+    const range = scrollExtent.current;
+    if (range !== null) {
+      range.style.inlineSize = `${Math.ceil(extent.width * zoom)}px`;
+      range.style.blockSize = `${Math.ceil(extent.height * zoom)}px`;
+    }
     const box = scroller.current;
     if (box === null) return;
     const slack = Math.max(1, zoom);
@@ -477,7 +485,7 @@ export function BoardCanvas(props: BoardCanvasProps) {
         if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) editor.scrollBy(dx, dy);
       }}
     >
-    <div class="tkr-board-scroll-extent" aria-hidden="true" style={{ inlineSize: `${Math.ceil(extent.width * zoom)}px`, blockSize: `${Math.ceil(extent.height * zoom)}px` }} />
+    <div ref={scrollExtent} class="tkr-board-scroll-extent" aria-hidden="true" />
     <canvas
       ref={canvas}
       class="tkr-board-canvas"
