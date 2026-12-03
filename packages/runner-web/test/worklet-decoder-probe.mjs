@@ -16,6 +16,40 @@ export const waitMessage = (port, kind, timeoutMs = 5000, accept = () => true) =
   port.addEventListener("message", handler);
   port.start();
 });
+function waitForMeasurement(port, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let lastProgressFrames = 0;
+    let timer;
+    const timeout = () => {
+      port.removeEventListener("message", handler);
+      const error = new Error("worklet did not report measured");
+      error.lastProgressFrames = lastProgressFrames;
+      reject(error);
+    };
+    const resetTimeout = () => {
+      clearTimeout(timer);
+      timer = setTimeout(timeout, timeoutMs);
+    };
+    const handler = (event) => {
+      if (event.data.kind === "measurement-progress") {
+        const frames = event.data.frames;
+        if (Number.isSafeInteger(frames) && frames > lastProgressFrames) {
+          lastProgressFrames = frames;
+          resetTimeout();
+        }
+        return;
+      }
+      if (event.data.kind !== "measured") return;
+      clearTimeout(timer);
+      port.removeEventListener("message", handler);
+      resolve(event.data);
+    };
+    resetTimeout();
+    port.addEventListener("message", handler);
+    port.start();
+  });
+}
+
 export async function measureCapture(meter, frames = 24000, control = null, timeoutMsOverride = null) {
   const context = meter.context;
   const sampleRate = Number(context?.sampleRate);
@@ -23,7 +57,7 @@ export async function measureCapture(meter, frames = 24000, control = null, time
     ? frames / sampleRate * 1000 * 3
     : 5000;
   const timeoutMs = timeoutMsOverride ?? Math.max(5000, Math.ceil(Number.isFinite(renderedMs) ? renderedMs : 5000));
-  const result = waitMessage(meter.port, "measured", timeoutMs);
+  const result = waitForMeasurement(meter.port, timeoutMs);
   const firstWindowFrames = Math.min(frames, 24_000);
   meter.port.postMessage({
     kind: control === null ? "measure" : "measure-control",
@@ -41,6 +75,7 @@ export async function measureCapture(meter, frames = 24000, control = null, time
       state: context?.state ?? null,
       currentTime: context?.currentTime ?? null,
       timeoutMs,
+      meterFramesProcessed: error?.lastProgressFrames ?? 0,
     })}`, { cause: error });
   }
 }

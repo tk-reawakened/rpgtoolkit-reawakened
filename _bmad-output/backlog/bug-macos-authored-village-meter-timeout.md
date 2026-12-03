@@ -29,7 +29,7 @@ The macOS desktop authored-village proof times out while waiting for the product
 
 ## Cause Hypothesis
 
-Unknown. The meter may not receive/process the expected audio, or its observation may miss a valid worklet report because of the handler, graph, processor scheduling, or test harness lifecycle. The two failures establish recurrence on the same head but do not identify which layer is responsible.
+Evidence locates the defect in the test observation policy, not the production audio graph or a missing response handler. The 144,000-frame fallback-bank capture used a fixed 9-second deadline derived from three times the requested 3-second render duration. The first exact-head run reached AudioContext `currentTime` 2.7813 seconds at timeout; attempt 2 reached 2.5253 seconds. Both contexts were still `running`. The meter's `process()` decrements remaining frames from actual audio render quanta and posts `measured` only after the requested capture completes; the helper registers its message listener before sending the request. The worklet can therefore be progressing while the fixed wall-clock observation deadline expires. The repeated logs show slow progress, not a completed silent measurement or a no-response handler failure.
 
 ## Acceptance Criteria
 
@@ -56,3 +56,5 @@ Unknown. The meter may not receive/process the expected audio, or its observatio
 
 - The current worktree was based on fresh `origin/main`; backlog ID 71 was free there. No GitHub issue was created.
 - Do not merely increase the timeout, retry as diagnosis, suppress the error, or relax the audio assertion.
+
+- Corrected the observer to use the same 9-second limit as an inactivity watchdog: it is restarted only by strictly increasing worklet frame-progress reports. A capture without progress still times out; the terminal response and full-frame PCM-energy checks remain unchanged. Scoped tests simulate slow progress beyond the original deadline and separately prove the no-progress timeout and nonzero meter energy.
