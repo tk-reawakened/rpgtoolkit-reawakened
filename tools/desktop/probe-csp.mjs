@@ -4,11 +4,18 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { evaluateSf2Playback } from "./worklet-decoder-verdict.mjs";
+export const SF2_METER_EVALUATION_TIMEOUT_MS = 150_000;
+
+export const evaluateLongMeterCapture = (evaluate, runnerFilename, workletFilename, probeName) => evaluate(
+  `import('/apps/desktop/${runnerFilename}').then(m => m.${probeName}('/apps/desktop/${workletFilename}'))`,
+  { timeoutMs: SF2_METER_EVALUATION_TIMEOUT_MS },
+);
+
 
 export async function verifySf2AfterDecoderRejection(evaluate, runnerFilename, workletFilename, pendingPhase) {
   const pageDecoderPendingBeforeMeasurement = await evaluate("window.__decoderProbePending");
   const pageDecoderLifecycleBeforeMeasurement = await evaluate("window.__decoderProbeLifecycle");
-  const playback = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`);
+  const playback = await evaluateLongMeterCapture(evaluate, runnerFilename, workletFilename, "probeSf2WhileDecoderPending");
   const pageDecoderPending = await evaluate("window.__decoderProbePending");
   const pageDecoderLifecycle = await evaluate("window.__decoderProbeLifecycle");
   const rejectedBefore = pageDecoderLifecycleBeforeMeasurement?.rejected;
@@ -117,7 +124,7 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
       || workletFailure.pcmEnergy <= 0.0001 || workletFailure.plainEnergy <= 0.0001) {
       throw new Error(`worklet decoder failure or ordinary audio: ${JSON.stringify(workletFailure)}`);
     }
-    const fallback = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeGraphFallback('/apps/desktop/${workletFilename}'))`);
+    const fallback = await evaluateLongMeterCapture(evaluate, runnerFilename, workletFilename, "probeGraphFallback");
     if (fallback.retained !== "plain" || fallback.energy <= 0.0001 || !fallback.reset || fallback.restored !== "plain") {
       throw new Error(`worklet bank fallback/reset failed: ${JSON.stringify(fallback)}`);
     }
@@ -249,7 +256,7 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
     if (!pending.passedGate || pending.tick <= 0 || pending.error !== undefined) {
       throw new Error(`desktop game did not remain playable while decoder initialization was pending: ${JSON.stringify(pending)}`);
     }
-    const sf2WhilePending = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`);
+    const sf2WhilePending = await evaluateLongMeterCapture(evaluate, runnerFilename, workletFilename, "probeSf2WhileDecoderPending");
     const decoderStillPending = await evaluate("window.__decoderProbePending");
     const decoderLifecycleStillPending = await evaluate("window.__decoderProbeLifecycle");
     const sf2WhilePendingVerdict = evaluateSf2Playback({
