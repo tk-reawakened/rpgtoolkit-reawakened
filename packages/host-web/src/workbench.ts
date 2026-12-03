@@ -426,6 +426,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   };
   let version = 0;
   let disposed = false;
+  const packageReads = new AbortController();
   let openPrefs: (() => void) | null = null;
   let openNewBoard: (() => void) | null = null;
   /** Each run's pane, by its tab key. A pane is hidden, never detached, while another tab is in front: moving the player's frame would reload it. */
@@ -1311,7 +1312,10 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       return result.ok ? null : result.error.message;
     },
     onPackage: async (mainPath, releaseVersion) => {
-      const prepared = await prepareGamePackage({ workspace, services, mainPath, version: releaseVersion });
+      const prepared = await prepareGamePackage({
+        workspace, services, mainPath, version: releaseVersion, projectId: project.project.id,
+        signal: packageReads.signal, checkInputState: null,
+      });
       return prepared.ok ? { ok: true, prepared: prepared.value } : prepared;
     },
     onDownload: async (artifact) => {
@@ -1452,6 +1456,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       openNewBoard?.();
       closeScripts?.();
       disposed = true;
+      packageReads.abort();
       project.setRunPresenter(null);
       launcher.dispose();
       creatorTests.dispose();

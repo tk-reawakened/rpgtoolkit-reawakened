@@ -104,8 +104,9 @@ export async function lowerSceneTileSlots(
   if (problems.length > 0) return { ok: false, problems };
   const pixels = detail.size * detail.size;
   let tombstone: TilesetTile | undefined;
-  const encoded: TilesetTile[] = [];
-  for (const allocation of allocations) {
+  const encoded: TilesetTile[] = Array(allocations.length);
+  const groups = new Map<string, { readonly index: number; readonly allocation: Allocation }[]>();
+  for (const [index, allocation] of allocations.entries()) {
     if (allocation === null) {
       if (tombstone === undefined) {
         const bytes = new Uint8Array(pixels * detail.bytesPerPixel);
@@ -113,19 +114,29 @@ export async function lowerSceneTileSlots(
         else for (let pos = 0; pos < bytes.length; pos += 3) { bytes[pos + 1] = 1; bytes[pos + 2] = 2; }
         tombstone = { pixels: bytes };
       }
-      encoded.push(tombstone);
+      encoded[index] = tombstone;
       continue;
     }
     if (allocation === undefined) throw new Error("validated tile slot table has a hole");
-    const crop = await resolveCrop(allocation.sample);
-    if (crop === null) { problems.push({ path: allocation.path, message: "Cannot resolve this tile's source pixels." }); continue; }
-    const result = encodeSceneTileCrop(detail.code, crop.image, crop.rect, allocation.tile.visual.transparent, allocation.tile.kitbash);
-    if (!result.ok) {
-      const where = result.error.x === undefined ? "" : ` (pixel ${result.error.x}, ${result.error.y})`;
-      problems.push({ path: allocation.path, message: result.error.message + where });
-    } else encoded.push(result.tile);
+    const key = "source" in allocation.sample ? `managed:${fold(allocation.sample.source)}` : `slot:${index}`;
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, [{ index, allocation }]);
+    else group.push({ index, allocation });
   }
-  if (problems.length > 0) return { ok: false, problems };
+  const cropProblems: { readonly index: number; readonly problem: Problem }[] = [];
+  // Source grouping bounds live managed compositions; array positions still mean persistent numeric slots.
+  for (const group of groups.values()) {
+    for (const { index, allocation } of group) {
+      const crop = await resolveCrop(allocation.sample);
+      if (crop === null) { cropProblems.push({ index, problem: { path: allocation.path, message: "Cannot resolve this tile's source pixels." } }); continue; }
+      const result = encodeSceneTileCrop(detail.code, crop.image, crop.rect, allocation.tile.visual.transparent, allocation.tile.kitbash);
+      if (!result.ok) {
+        const where = result.error.x === undefined ? "" : ` (pixel ${result.error.x}, ${result.error.y})`;
+        cropProblems.push({ index, problem: { path: allocation.path, message: result.error.message + where } });
+      } else encoded[index] = result.tile;
+    }
+  }
+  if (cropProblems.length > 0) return { ok: false, problems: cropProblems.sort((a, b) => a.index - b.index).map(({ problem }) => problem) };
   const tst = writeTileset({ version: 20, detail, tiles: encoded, residue: new Uint8Array() });
   if (!tst.ok) return { ok: false, problems: [{ path: "outputBinding", message: tst.error.message }] };
 

@@ -1,5 +1,6 @@
-import { buildTerrainSceneLaunch, loadTerrainSceneProjectInventory, previewTerrainSceneProject, registerTerrainSceneConflictReview, reviewTerrainSceneConflicts, terrainSceneAssets, type BoardPicture, type TerrainSceneDocument, type TerrainSceneConflictDialogs } from "@tk-reawakened/editor-model";
+import { buildTerrainSceneLaunch, createWorkspaceSceneInputCheck, loadTerrainSceneProjectInventory, previewTerrainSceneProject, registerTerrainSceneConflictReview, reviewTerrainSceneConflicts, terrainSceneAssets, type BoardPicture, type TerrainSceneDocument, type TerrainSceneConflictDialogs } from "@tk-reawakened/editor-model";
 import { createTerrainSceneAssets, mountTerrainScene, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createTerrainSceneMount } from "./terrain-scene-mount.ts";
 import type { WebProject } from "./index.ts";
 
@@ -20,6 +21,9 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
   container.append(status, retry, content);
   let mounted: ViewHandle | null = null;
   let disposed = false;
+  const lifetime = new AbortController();
+  let inventoryRead: AbortController | null = null;
+  let previewRead: AbortController | null = null;
   let busy = false;
   let refreshInventory = (): void => {};
   retry.addEventListener("click", () => {
@@ -28,6 +32,7 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
     refreshInventory();
   });
   const fs = project.services.fs;
+  const checkInputState = createWorkspaceSceneInputCheck(project.workspace, document.identity.path);
   let recoveryNotice: string | null = null;
   const report = (message: string): void => {
     if (disposed) return;
@@ -78,8 +83,14 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
   let read = 0;
   const load = async (): Promise<boolean> => {
     const mine = ++read;
+    inventoryRead?.abort();
+    const controller = new AbortController();
+    inventoryRead = controller;
     let inventory: Awaited<ReturnType<typeof loadTerrainSceneProjectInventory>>;
-    try { inventory = await loadTerrainSceneProjectInventory(fs, document.identity.path, document.getSnapshot().text); }
+    try { inventory = await loadTerrainSceneProjectInventory({
+      fs, projectId: project.project.id, scenePath: document.identity.path, sceneText: document.getSnapshot().text,
+      signal: AbortSignal.any([lifetime.signal, controller.signal]), checkInputState,
+    }); }
     catch (error) { inventory = { ok: false, problems: [{ path: document.identity.path, message: String(error) }] }; }
     if (disposed || mine !== read) return false;
     // A failed read clears the roles instead of leaving the last good ones on screen as current.
@@ -117,28 +128,48 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
       },
       onSave: () => { void save(); },
       onPreview: async (): Promise<BoardPicture> => {
+        previewRead?.abort();
+        const controller = new AbortController();
+        previewRead = controller;
+        const sceneText = document.getSnapshot().text;
+        const stop = document.subscribe(() => { if (document.getSnapshot().text !== sceneText) controller.abort(); });
         try {
           const preview = await previewTerrainSceneProject({
             fs,
             projectId: project.project.id,
+            signal: AbortSignal.any([lifetime.signal, controller.signal]),
+            checkInputState,
             scenePath: document.identity.path,
-            sceneText: document.getSnapshot().text,
+            sceneText,
           });
           if (!preview.ok) return { ok: false, message: preview.problems.map(({ path, message }) => `${path}: ${message}`).join("; ") };
           const { preview: picture } = preview;
           return { ok: true, width: picture.width, height: picture.height, rgba: picture.rgba, warnings: picture.warnings, objectBounds: picture.objectBounds };
         } catch (error) {
           return { ok: false, message: error instanceof Error ? error.message : String(error) };
-        }
+        } finally { stop(); }
       },
       ...(main === null || run === undefined ? {} : { onRun: () => {
         void (async () => {
           if (!await save() || disposed) return;
-          const launch = await buildTerrainSceneLaunch({ fs, main, projectFolder, scenePath: document.identity.path });
+          const source = document.getSnapshot().text;
+          const controller = new AbortController();
+          const stop = document.subscribe(() => { if (document.getSnapshot().text !== source) controller.abort(); });
+          const check = createWorkspaceSceneInputCheck(project.workspace, null);
+          try {
+          const launch = await buildTerrainSceneLaunch({
+            fs, projectId: project.project.id, main, projectFolder, scenePath: document.identity.path,
+            signal: AbortSignal.any([lifetime.signal, controller.signal]), checkInputState: check,
+          });
           if (disposed) return;
           if (!launch.ok) { report(launch.error.message); return; }
-          const started = await run.startGame(launch.value);
+          const started = await run.startGame(launch.value, () => {
+            if (disposed || controller.signal.aborted) return platformError("unavailable", "The scene changed while Play was preparing. Play again.");
+            const state = check(launch.value.expectedFiles!.map(({ path }) => path));
+            return state.ok ? platformOk(undefined) : platformError("unavailable", state.message);
+          });
           if (!started.ok) report(started.error.message);
+          } finally { stop(); }
         })().catch((error: unknown) => report(String(error)));
       } }),
     });
@@ -151,7 +182,7 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
     report(`Terrain asset inventory failed: ${String(error)}`);
   });
   return {
-    dispose() { disposed = true; lifecycle.dispose(); unregisterConflictReview(); mounted?.dispose(); status.remove(); retry.remove(); content.remove(); },
+    dispose() { disposed = true; lifetime.abort(); inventoryRead?.abort(); previewRead?.abort(); lifecycle.dispose(); unregisterConflictReview(); mounted?.dispose(); status.remove(); retry.remove(); content.remove(); },
     /** The workbench re-shows a retained view here: re-read the tilesets so its rules are never the ones from before a recipe edit. */
     refreshAssets() { void lifecycle.refresh(); },
   };

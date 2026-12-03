@@ -246,6 +246,12 @@ export {
 export {
   previewArtworkSource,
   previewManagedArtworkSample,
+  prepareManagedArtworkSource,
+  type PrepareManagedArtworkSourceOptions,
+  type PreparedManagedArtworkSourceResult,
+  type ArtworkSourceInput,
+  type ArtworkSourceFramesResult,
+  type ArtworkSourceRegionResult,
   type ArtworkSourcePreviewOptions,
   type ArtworkSourcePreviewResult,
   type ManagedArtworkSample,
@@ -403,7 +409,8 @@ export {
 export { inspectTerrainRoles, type TerrainRoleReport } from "./terrain-matcher.ts";
 export { loadTerrainSceneProjectInventory, prepareTerrainSceneProject, previewTerrainSceneProject, terrainSceneAssets, terrainSceneTilesets, type TerrainSceneAssetsData, type TerrainSceneProjectInventory, type TerrainSceneTileset, writePreparedTerrainSceneProject } from "./terrain-scene-project.ts";
 export { buildTerrainSceneLaunch } from "./terrain-scene-launch.ts";
-export { createSceneBuildOwnership, createSceneBuildOwnershipStorage, type SceneBuildCheck, type SceneBuildConflictKind } from "./scene-build-ownership.ts";
+export { createWorkspaceSceneInputCheck, type SceneInputStateCheck } from "./scene-input-state.ts";
+export { createSceneBuildOwnership, createSceneBuildOwnershipStorage, createSceneBuildOwnershipReader, verifySceneBuildFreshness, type SceneBuildCheck, type SceneBuildConflictKind, type SceneBuildProvenance, type SceneBuildOwnershipReader } from "./scene-build-ownership.ts";
 export { registerTerrainSceneConflictReview } from "./terrain-scene-save.ts";
 export { reviewTerrainSceneConflicts, terrainSceneBoardPath, type TerrainSceneConflictDialogs, type TerrainSceneConflictChoice, type TerrainSceneRecoveryReview } from "./terrain-scene-conflicts.ts";
 export { encodeScenePng } from "./scene-png.ts";

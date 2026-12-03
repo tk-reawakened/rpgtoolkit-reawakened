@@ -1,4 +1,4 @@
-import { decodeTexture, foldPath, inspectCanonicalArtworkPng, imageDimensions, utf8Decode, type DecodedTexture } from "@tk-reawakened/core";
+import { decodeTexture, foldPath, inspectCanonicalArtworkPng, imageDimensions, utf8Decode, utf8Encode, type DecodedTexture } from "@tk-reawakened/core";
 import { readArtworkSourceWithMetrics, type ArtworkFrame, type ArtworkSource, type ArtworkSourceReadWithMetricsResult, type NativeTileSample } from "@tk-reawakened/native-data";
 import type { DirectoryEntry, FileSystemService, ReadSignal } from "@tk-reawakened/platform-services";
 import { sha256Hex } from "./document-history.ts";
@@ -31,13 +31,33 @@ export interface ManagedArtworkSamplePreviewOptions extends PreviewIoOptions {
 export type ManagedArtworkSamplePreviewResult =
   | { readonly ok: true; readonly picture: DecodedTexture; readonly rect: readonly [number, number, number, number] }
   | { readonly ok: false; readonly message: string };
+export interface ArtworkSourceInput { readonly sha256: string; readonly byteLength: number }
+export type ArtworkSourceFramesResult =
+  | { readonly ok: false; readonly message: string }
+  | { readonly ok: true; readonly frames: ReadonlyMap<string, DecodedTexture> };
+export type ArtworkSourceRegionResult =
+  | { readonly ok: false; readonly message: string }
+  | { readonly ok: true; readonly rect: readonly [number, number, number, number] };
+export type PreparedManagedArtworkSourceResult =
+  | { readonly ok: false; readonly message: string }
+  | {
+      readonly ok: true;
+      readonly sourcePath: string;
+      readonly artwork: ArtworkSource;
+      readonly inputs: ReadonlyMap<string, ArtworkSourceInput>;
+      readonly compositionVisits: number;
+      readonly resolveRegion: (frameId: string, regionId: string) => ArtworkSourceRegionResult;
+      readonly compose: () => ArtworkSourceFramesResult;
+    };
+export interface PrepareManagedArtworkSourceOptions extends PreviewIoOptions { readonly sourcePath: string }
 type ParsedArtworkSource = Extract<ArtworkSourceReadWithMetricsResult, { readonly ok: true }>;
-type CompositionOptions = PreviewIoOptions & { readonly sourcePath: string; readonly frameId: string };
+type CompositionOptions = PreviewIoOptions & { readonly sourcePath: string; readonly frameId?: string };
 type ResolvedPath = { readonly path: string; readonly key: string };
 type LoadedSource = { readonly path: ResolvedPath; readonly artwork: ArtworkSource };
-type PreparedRoot = { readonly path: ResolvedPath; readonly frame: ArtworkFrame; readonly listings: Map<string, readonly DirectoryEntry[]> };
-type ImageRecord = { readonly path: ResolvedPath; managed: boolean; bytes?: Uint8Array; decoded?: DecodedTexture; width?: number; height?: number };
+type PreparedRoot = { readonly path: ResolvedPath; readonly listings: Map<string, readonly DirectoryEntry[]> };
+type ImageRecord = { readonly path: ResolvedPath; managed: boolean; bytes?: Uint8Array; digest?: string; decoded?: DecodedTexture; width?: number; height?: number };
 type FrameNode = { readonly key: string; readonly source: LoadedSource; readonly frame: ArtworkFrame; readonly dependencies: FrameNode[] };
+type CompositionPreparation = PreparedManagedArtworkSourceResult;
 const abortError = (): Error => new Error("Artwork preview was cancelled.");
 const isAborted = (signal: ReadSignal): boolean => signal.aborted;
 function assertLive(signal: ReadSignal): void { if (isAborted(signal)) throw abortError(); }
@@ -82,9 +102,6 @@ async function resolveProjectPath(options: PreviewIoOptions, path: string, listi
   return { path: resolved, key: folded(resolved) };
 }
 
-function frameHasPixels(frame: ArtworkFrame): boolean {
-  return frame.cels.length > 0 || frame.overrides.length > 0 || (frame.recipe?.inputs.length ?? 0) > 0;
-}
 function frameById(source: LoadedSource, id: string): ArtworkFrame {
   const frame = source.artwork.frames.find((candidate) => candidate.id === id);
   if (frame === undefined) throw new Error(`Artwork source ${source.path.path} has no frame named ${id}.`);
@@ -95,6 +112,19 @@ function regionRect(source: LoadedSource, frame: ArtworkFrame, id: string): read
   const rect = frame.regions.find((candidate) => candidate.region === id)?.rect;
   if (rect === undefined) throw new Error(`Frame ${frame.id} in ${source.path.path} has no rectangle for region ${id}.`);
   return rect;
+}
+function createRootRegionResolver(sourcePath: string, artwork: ArtworkSource, signal: ReadSignal): (frameId: string, regionId: string) => ArtworkSourceRegionResult {
+  const source: LoadedSource = { path: { path: sourcePath, key: folded(sourcePath) }, artwork };
+  return (frameId, regionId) => {
+    try {
+      assertLive(signal);
+      const rect = regionRect(source, frameById(source, frameId), regionId);
+      assertLive(signal);
+      return { ok: true, rect };
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : "The artwork region could not be resolved." };
+    }
+  };
 }
 function frameKey(source: LoadedSource, frameId: string): string { return `${source.path.key}\u0000${frameId}`; }
 function addRectVisit(total: number, targetWidth: number, targetHeight: number, sourceWidth: number, sourceHeight: number, x: number, y: number): number {
@@ -109,41 +139,82 @@ function rangeValid(rect: readonly [number, number, number, number], width: numb
 }
 function canonicalFold(path: string): string { return folded(path); }
 
+/** Read and validate a complete managed artwork closure without decoding or composing pixels. */
+export async function prepareManagedArtworkSource(options: PrepareManagedArtworkSourceOptions): Promise<PreparedManagedArtworkSourceResult> {
+  const projectId = options.projectId;
+  const sourcePathText = options.sourcePath;
+  const fs = options.fs;
+  const signal = options.signal;
+  try {
+    assertLive(signal);
+    const sourcePath = normalizedPath(sourcePathText);
+    if (sourcePath === null) throw new Error(`Unsafe project path: ${sourcePathText}`);
+    if (!folded(sourcePath).endsWith(".tkrart")) throw new Error("The artwork source path must end in .tkrart.");
+    const listings = new Map<string, readonly DirectoryEntry[]>();
+    const io: PreviewIoOptions = { projectId, fs, signal };
+    const rootPath = await resolveProjectPath(io, sourcePath, listings);
+    const read = await fs.readProjectBounded(projectId, rootPath.path, MAX_YAML_BYTES, signal);
+    assertLive(signal);
+    if (!read.ok) throw new Error(`Cannot read artwork source ${rootPath.path}: ${read.error.message}`);
+    if (read.value.length > MAX_YAML_BYTES) throw new Error(`Artwork source ${rootPath.path} exceeded its 4 MiB bounded read limit.`);
+    let text: string;
+    try { text = utf8Decode(read.value); } catch { throw new Error(`Artwork source ${rootPath.path} is not valid UTF-8.`); }
+    const parsed = readArtworkSourceWithMetrics(text);
+    if (!parsed.ok) throw new Error(`Artwork source ${rootPath.path} is invalid: ${parsed.problems.map((problem) => problem.message).join("; ")}`);
+    const prepared = await composeArtworkSource({ projectId, sourcePath: rootPath.path, fs, signal }, parsed, { path: rootPath, listings }, read.value);
+    assertLive(signal);
+    return prepared;
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "The managed artwork source could not be prepared." };
+  }
+}
+
 /** Resolve and compose one accepted native-artwork frame without modifying project files. */
 export async function previewArtworkSource(options: ArtworkSourcePreviewOptions): Promise<ArtworkSourcePreviewResult> {
+  const signal = options.signal;
+  const projectId = options.projectId;
+  const sourcePathText = options.sourcePath;
+  const sourceText = options.sourceText;
+  const frameId = options.frameId;
+  const fs = options.fs;
   try {
-    const signal = options.signal;
     assertLive(signal);
-    const rootPathText = normalizedPath(options.sourcePath);
-    if (rootPathText === null) throw new Error(`Unsafe project path: ${options.sourcePath}`);
+    const rootPathText = normalizedPath(sourcePathText);
+    if (rootPathText === null) throw new Error(`Unsafe project path: ${sourcePathText}`);
     if (!folded(rootPathText).endsWith(".tkrart")) throw new Error("The artwork source path must end in .tkrart.");
-    const rootParsed = readArtworkSourceWithMetrics(options.sourceText);
+    const rootParsed = readArtworkSourceWithMetrics(sourceText);
     if (!rootParsed.ok) throw new Error(rootParsed.problems.map((problem) => problem.message).join("; "));
-    const composed = await composeArtworkSource({ ...options, sourcePath: rootPathText, signal }, rootParsed);
+    const noInputs = rootParsed.artwork.frames.every((frame) => frame.cels.length === 0 && frame.overrides.length === 0 && (frame.recipe?.inputs.length ?? 0) === 0);
+    const listings = new Map<string, readonly DirectoryEntry[]>();
+    const acceptedRoot = noInputs ? { path: { path: rootPathText, key: folded(rootPathText) }, listings } : null;
+    const composed = await composeArtworkSource({ projectId, sourcePath: rootPathText, frameId, fs, signal }, rootParsed, acceptedRoot, utf8Encode(sourceText));
     assertLive(signal);
-    return composed;
+    if (!composed.ok) return composed;
+    const frames = composed.compose();
+    assertLive(signal);
+    if (!frames.ok) return frames;
+    const picture = frames.frames.get(frameId);
+    if (picture === undefined) return { ok: false, message: `Artwork source has no frame named ${frameId}.` };
+    return { ok: true, picture };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "The artwork preview could not be prepared." };
   }
 }
 
-async function composeArtworkSource(options: CompositionOptions, rootParsed: ParsedArtworkSource, preparedRoot: PreparedRoot | null = null): Promise<ArtworkSourcePreviewResult> {
+async function composeArtworkSource(options: CompositionOptions, rootParsed: ParsedArtworkSource, preparedRoot: PreparedRoot | null, rootBytes: Uint8Array): Promise<CompositionPreparation> {
   try {
     assertLive(options.signal);
-    const rootFrame = preparedRoot?.frame ?? rootParsed.artwork.frames.find((frame) => frame.id === options.frameId);
-    if (rootFrame === undefined) throw new Error(`Artwork source has no frame named ${options.frameId}.`);
-    if (!frameHasPixels(rootFrame) && preparedRoot === null) {
-      assertLive(options.signal);
-      return { ok: true, picture: { w: rootParsed.artwork.canvas[0], h: rootParsed.artwork.canvas[1], rgba: new Uint8Array(rootParsed.artwork.canvas[0] * rootParsed.artwork.canvas[1] * 4) } };
-    }
-
     const listings = preparedRoot?.listings ?? new Map<string, readonly DirectoryEntry[]>();
     const rootResolved = preparedRoot?.path ?? await resolveProjectPath(options, options.sourcePath, listings);
     const rootSource: LoadedSource = { path: rootResolved, artwork: rootParsed.artwork };
     const sources = new Map<string, LoadedSource>([[rootResolved.key, rootSource]]);
+    const inputs = new Map<string, ArtworkSourceInput>();
+    inputs.set(rootResolved.path, { sha256: await sha256Hex(rootBytes), byteLength: rootBytes.length });
+    assertLive(options.signal);
+
     const payloadPaths = new Map<string, ResolvedPath>();
     const nodes = new Map<string, FrameNode>();
-    let yamlBytes = rootParsed.metrics.utf8Bytes;
+    let yamlBytes = rootBytes.length;
     let coreNodes = rootParsed.metrics.coreNodes;
     let layers = rootParsed.metrics.layers;
     let regions = rootParsed.metrics.regions;
@@ -174,9 +245,12 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
       if (read.value.length > remaining) throw new Error(`Artwork source ${resolved.path} exceeded its bounded read limit.`);
       let text: string;
       try { text = utf8Decode(read.value); } catch { throw new Error(`Artwork source ${resolved.path} is not valid UTF-8.`); }
+      const digest = await sha256Hex(read.value);
+      inputs.set(resolved.path, { sha256: digest, byteLength: read.value.length });
+      assertLive(options.signal);
       const parsed = readArtworkSourceWithMetrics(text);
       if (!parsed.ok) throw new Error(`Artwork source ${resolved.path} is invalid: ${parsed.problems.map((problem) => problem.message).join("; ")}`);
-      yamlBytes += parsed.metrics.utf8Bytes;
+      yamlBytes += read.value.length;
       coreNodes += parsed.metrics.coreNodes;
       layers += parsed.metrics.layers;
       regions += parsed.metrics.regions;
@@ -259,8 +333,7 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
         }
       }
     }
-    const rootNode = nodes.get(frameKey(rootSource, options.frameId));
-    if (rootNode === undefined) throw new Error(`Artwork source has no frame named ${options.frameId}.`);
+    if (options.frameId !== undefined && !nodes.has(frameKey(rootSource, options.frameId))) throw new Error(`Artwork source has no frame named ${options.frameId}.`);
 
     const images = new Map<string, ImageRecord>();
     const imageFor = async (resolved: ResolvedPath, managed: boolean): Promise<ImageRecord> => {
@@ -297,10 +370,13 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
       if (read.value.length > remaining) throw encodedBudget.boundedReadError(image.path.path);
       encodedBudget.record(image.path.key, image.path.path, read.value.length);
       image.bytes = read.value;
+      image.digest = await sha256Hex(read.value);
+      inputs.set(image.path.path, { sha256: image.digest, byteLength: read.value.length });
+      assertLive(options.signal);
       if (image.managed) {
         const match = /^\.tkr-artwork-pixels\/([a-f0-9]{64})\.png$/i.exec(image.path.path);
         if (match === null) throw new Error(`Managed artwork payload path ${image.path.path} is invalid.`);
-        if (await sha256Hex(read.value) !== match[1]!.toLowerCase()) throw new Error(`Managed artwork payload ${image.path.path} does not match its SHA-256 filename.`);
+        if (image.digest !== match[1]!.toLowerCase()) throw new Error(`Managed artwork payload ${image.path.path} does not match its SHA-256 filename.`);
         assertLive(options.signal);
         const canonical = inspectCanonicalArtworkPng(read.value);
         if ("issue" in canonical) throw new Error(`Managed artwork payload ${image.path.path} is invalid: ${canonical.issue}.`);
@@ -352,93 +428,108 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
     const canvasBytes = canvasPixels * 4;
     if (canvasBytes > MAX_LIVE_RGBA_BYTES) throw new Error("Artwork composition exceeds the 256 MiB live RGBA limit.");
 
-    for (const image of images.values()) {
-      assertLive(options.signal);
-      const decoded = decodeTexture(image.bytes!, image.path.path);
-      if (!decoded.ok) throw new Error(`Artwork image ${image.path.path} cannot be decoded: ${decoded.error.message}`);
-      if (decoded.value.w !== image.width || decoded.value.h !== image.height) throw new Error(`Artwork image ${image.path.path} changed dimensions while being checked.`);
-      image.decoded = decoded.value;
-    }
-
-    const composed = new Map<string, DecodedTexture>();
-    let performedVisits = 0;
-    const checkWork = () => {
-      performedVisits += 1;
-      if ((performedVisits & 0x3fff) === 0) assertLive(options.signal);
-    };
-    const clipped = (target: Uint8Array, targetWidth: number, targetHeight: number, source: Uint8Array, sourceWidth: number, sourceHeight: number, offsetX: number, offsetY: number, opacity: number | null, crop?: readonly [number, number, number, number]): void => {
-      const cropX = crop?.[0] ?? 0; const cropY = crop?.[1] ?? 0;
-      const drawWidth = crop?.[2] ?? sourceWidth; const drawHeight = crop?.[3] ?? sourceHeight;
-      const x0 = Math.max(0, offsetX); const y0 = Math.max(0, offsetY);
-      const x1 = Math.min(targetWidth, offsetX + drawWidth); const y1 = Math.min(targetHeight, offsetY + drawHeight);
-      for (let y = y0; y < y1; y++) {
-        const sourceY = cropY + y - offsetY;
-        for (let x = x0; x < x1; x++) {
-          checkWork();
-          const sourceIndex = (sourceY * sourceWidth + cropX + x - offsetX) * 4;
-          const targetIndex = (y * targetWidth + x) * 4;
-          if (opacity === null) {
-            const alpha = source[sourceIndex + 3]!;
-            if (alpha === 0) target[targetIndex] = target[targetIndex + 1] = target[targetIndex + 2] = 0;
-            else { target[targetIndex] = source[sourceIndex]!; target[targetIndex + 1] = source[sourceIndex + 1]!; target[targetIndex + 2] = source[sourceIndex + 2]!; }
-            target[targetIndex + 3] = alpha;
-            continue;
-          }
-          const sourceAlpha = source[sourceIndex + 3]!;
-          const alpha = Math.floor((sourceAlpha * opacity + 127) / 255);
-          const destAlpha = target[targetIndex + 3]!;
-          const numerator = alpha * 255 + destAlpha * (255 - alpha);
-          if (numerator === 0) {
-            target[targetIndex] = target[targetIndex + 1] = target[targetIndex + 2] = target[targetIndex + 3] = 0;
-            continue;
-          }
-          const outAlpha = Math.floor((numerator + 127) / 255);
-          for (let channel = 0; channel < 3; channel++) {
-            target[targetIndex + channel] = Math.floor((source[sourceIndex + channel]! * alpha * 255 + target[targetIndex + channel]! * destAlpha * (255 - alpha) + Math.floor(numerator / 2)) / numerator);
-          }
-          target[targetIndex + 3] = outAlpha;
+    let cachedFrames: ReadonlyMap<string, DecodedTexture> | undefined;
+    const compose = (): ArtworkSourceFramesResult => {
+      if (options.signal.aborted) return { ok: false, message: abortError().message };
+      if (cachedFrames !== undefined) return { ok: true, frames: cachedFrames };
+      try {
+        for (const image of images.values()) {
+          assertLive(options.signal);
+          const decoded = decodeTexture(image.bytes!, image.path.path);
+          if (!decoded.ok) throw new Error(`Artwork image ${image.path.path} cannot be decoded: ${decoded.error.message}`);
+          if (decoded.value.w !== image.width || decoded.value.h !== image.height) throw new Error(`Artwork image ${image.path.path} changed dimensions while being checked.`);
+          image.decoded = decoded.value;
         }
+        const composed = new Map<string, DecodedTexture>();
+        let performedVisits = 0;
+        const checkWork = () => {
+          performedVisits += 1;
+          if ((performedVisits & 0x3fff) === 0) assertLive(options.signal);
+        };
+        const clipped = (target: Uint8Array, targetWidth: number, targetHeight: number, source: Uint8Array, sourceWidth: number, sourceHeight: number, offsetX: number, offsetY: number, opacity: number | null, crop?: readonly [number, number, number, number]): void => {
+          const cropX = crop?.[0] ?? 0; const cropY = crop?.[1] ?? 0;
+          const drawWidth = crop?.[2] ?? sourceWidth; const drawHeight = crop?.[3] ?? sourceHeight;
+          const x0 = Math.max(0, offsetX); const y0 = Math.max(0, offsetY);
+          const x1 = Math.min(targetWidth, offsetX + drawWidth); const y1 = Math.min(targetHeight, offsetY + drawHeight);
+          for (let y = y0; y < y1; y++) {
+            const sourceY = cropY + y - offsetY;
+            for (let x = x0; x < x1; x++) {
+              checkWork();
+              const sourceIndex = (sourceY * sourceWidth + cropX + x - offsetX) * 4;
+              const targetIndex = (y * targetWidth + x) * 4;
+              if (opacity === null) {
+                const alpha = source[sourceIndex + 3]!;
+                if (alpha === 0) target[targetIndex] = target[targetIndex + 1] = target[targetIndex + 2] = 0;
+                else { target[targetIndex] = source[sourceIndex]!; target[targetIndex + 1] = source[sourceIndex + 1]!; target[targetIndex + 2] = source[sourceIndex + 2]!; }
+                target[targetIndex + 3] = alpha;
+                continue;
+              }
+              const sourceAlpha = source[sourceIndex + 3]!;
+              const alpha = Math.floor((sourceAlpha * opacity + 127) / 255);
+              const destAlpha = target[targetIndex + 3]!;
+              const numerator = alpha * 255 + destAlpha * (255 - alpha);
+              if (numerator === 0) {
+                target[targetIndex] = target[targetIndex + 1] = target[targetIndex + 2] = target[targetIndex + 3] = 0;
+                continue;
+              }
+              const outAlpha = Math.floor((numerator + 127) / 255);
+              for (let channel = 0; channel < 3; channel++) {
+                target[targetIndex + channel] = Math.floor((source[sourceIndex + channel]! * alpha * 255 + target[targetIndex + channel]! * destAlpha * (255 - alpha) + Math.floor(numerator / 2)) / numerator);
+              }
+              target[targetIndex + 3] = outAlpha;
+            }
+          }
+        };
+        for (const node of topological) {
+          assertLive(options.signal);
+          const width = node.source.artwork.canvas[0]; const height = node.source.artwork.canvas[1];
+          const rgba = new Uint8Array(width * height * 4);
+          for (const input of node.frame.recipe?.inputs ?? []) {
+            let pixels: Uint8Array; let sourceWidth: number; let sourceHeight: number;
+            let crop: readonly [number, number, number, number];
+            if ("source" in input.sample) {
+              const dependency = sources.get(folded(normalizedPath(input.sample.source)!));
+              if (dependency === undefined) throw new Error(`Managed recipe source ${input.sample.source} was not resolved.`);
+              const depFrame = frameById(dependency, input.sample.frame);
+              crop = regionRect(dependency, depFrame, input.sample.region);
+              const picture = composed.get(frameKey(dependency, depFrame.id));
+              if (picture === undefined) throw new Error(`Managed recipe frame ${depFrame.id} could not be composed.`);
+              pixels = picture.rgba; sourceWidth = picture.w; sourceHeight = picture.h;
+            } else {
+              const image = images.get(folded(normalizedPath(input.sample.file)!))!;
+              crop = input.sample.rect;
+              pixels = image.decoded!.rgba; sourceWidth = image.decoded!.w; sourceHeight = image.decoded!.h;
+            }
+            clipped(rgba, width, height, pixels, sourceWidth, sourceHeight, input.offset[0], input.offset[1], 255, crop);
+          }
+          const celByLayer = new Map(node.frame.cels.map((cel) => [cel.layer, cel] as const));
+          for (const layer of node.source.artwork.layers) {
+            const cel = celByLayer.get(layer.id);
+            if (cel === undefined || !layer.visible || layer.opacity === 0) continue;
+            const image = images.get(folded(normalizedPath(cel.png)!))!;
+            clipped(rgba, width, height, image.decoded!.rgba, image.decoded!.w, image.decoded!.h, cel.offset[0], cel.offset[1], layer.opacity);
+          }
+          for (const patch of node.frame.overrides) {
+            const image = images.get(folded(normalizedPath(patch.png)!))!;
+            clipped(rgba, width, height, image.decoded!.rgba, image.decoded!.w, image.decoded!.h, patch.offset[0], patch.offset[1], null);
+          }
+          composed.set(node.key, { w: width, h: height, rgba });
+        }
+        assertLive(options.signal);
+        const rootFrames = new Map<string, DecodedTexture>();
+        for (const frame of rootParsed.artwork.frames) {
+          const picture = composed.get(frameKey(rootSource, frame.id));
+          if (picture === undefined) throw new Error(`The requested artwork frame ${frame.id} was not composed.`);
+          rootFrames.set(frame.id, picture);
+        }
+        cachedFrames = rootFrames;
+        return { ok: true, frames: cachedFrames };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : "The artwork preview could not be prepared." };
       }
     };
-    for (const node of topological) {
-      assertLive(options.signal);
-      const width = node.source.artwork.canvas[0]; const height = node.source.artwork.canvas[1];
-      const rgba = new Uint8Array(width * height * 4);
-      for (const input of node.frame.recipe?.inputs ?? []) {
-        let pixels: Uint8Array; let sourceWidth: number; let sourceHeight: number;
-        let crop: readonly [number, number, number, number];
-        if ("source" in input.sample) {
-          const dependency = sources.get(folded(normalizedPath(input.sample.source)!));
-          if (dependency === undefined) throw new Error(`Managed recipe source ${input.sample.source} was not resolved.`);
-          const depFrame = frameById(dependency, input.sample.frame);
-          crop = regionRect(dependency, depFrame, input.sample.region);
-          const picture = composed.get(frameKey(dependency, depFrame.id));
-          if (picture === undefined) throw new Error(`Managed recipe frame ${depFrame.id} could not be composed.`);
-          pixels = picture.rgba; sourceWidth = picture.w; sourceHeight = picture.h;
-        } else {
-          const image = images.get(folded(normalizedPath(input.sample.file)!))!;
-          crop = input.sample.rect;
-          pixels = image.decoded!.rgba; sourceWidth = image.decoded!.w; sourceHeight = image.decoded!.h;
-        }
-        clipped(rgba, width, height, pixels, sourceWidth, sourceHeight, input.offset[0], input.offset[1], 255, crop);
-      }
-      const celByLayer = new Map(node.frame.cels.map((cel) => [cel.layer, cel] as const));
-      for (const layer of node.source.artwork.layers) {
-        const cel = celByLayer.get(layer.id);
-        if (cel === undefined || !layer.visible || layer.opacity === 0) continue;
-        const image = images.get(folded(normalizedPath(cel.png)!))!;
-        clipped(rgba, width, height, image.decoded!.rgba, image.decoded!.w, image.decoded!.h, cel.offset[0], cel.offset[1], layer.opacity);
-      }
-      for (const patch of node.frame.overrides) {
-        const image = images.get(folded(normalizedPath(patch.png)!))!;
-        clipped(rgba, width, height, image.decoded!.rgba, image.decoded!.w, image.decoded!.h, patch.offset[0], patch.offset[1], null);
-      }
-      composed.set(node.key, { w: width, h: height, rgba });
-    }
-    assertLive(options.signal);
-    const picture = composed.get(rootNode.key);
-    if (picture === undefined) throw new Error("The requested artwork frame was not composed.");
-    return { ok: true, picture };
+    const resolveRegion = createRootRegionResolver(rootResolved.path, rootParsed.artwork, options.signal);
+    return { ok: true, sourcePath: rootResolved.path, artwork: rootParsed.artwork, inputs, compositionVisits: visits, resolveRegion, compose };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "The artwork preview could not be prepared." };
   }
@@ -469,9 +560,8 @@ export async function previewManagedArtworkSample(options: ManagedArtworkSampleP
     try { text = utf8Decode(read.value); } catch { throw new Error(`Artwork source ${rootPath.path} is not valid UTF-8.`); }
     const rootParsed = readArtworkSourceWithMetrics(text);
     if (!rootParsed.ok) throw new Error(`Artwork source ${rootPath.path} is invalid: ${rootParsed.problems.map((problem) => problem.message).join("; ")}`);
-    const rootSource: LoadedSource = { path: rootPath, artwork: rootParsed.artwork };
-    const frame = frameById(rootSource, frameId);
-    const rect = regionRect(rootSource, frame, regionId);
+    const rectResult = createRootRegionResolver(rootPath.path, rootParsed.artwork, readSignal)(frameId, regionId);
+    if (!rectResult.ok) return rectResult;
 
     const compositionOptions: CompositionOptions = {
       projectId,
@@ -480,10 +570,15 @@ export async function previewManagedArtworkSample(options: ManagedArtworkSampleP
       fs,
       signal: readSignal,
     };
-    const composed = await composeArtworkSource(compositionOptions, rootParsed, { path: rootPath, frame, listings });
+    const composed = await composeArtworkSource(compositionOptions, rootParsed, { path: rootPath, listings }, read.value);
     assertLive(readSignal);
     if (!composed.ok) return composed;
-    return { ok: true, picture: composed.picture, rect };
+    const frames = composed.compose();
+    assertLive(readSignal);
+    if (!frames.ok) return frames;
+    const picture = frames.frames.get(frameId);
+    if (picture === undefined) return { ok: false, message: `Artwork source has no frame named ${frameId}.` };
+    return { ok: true, picture, rect: rectResult.rect };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "The managed artwork preview could not be prepared." };
   }

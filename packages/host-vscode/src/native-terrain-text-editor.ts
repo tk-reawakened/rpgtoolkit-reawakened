@@ -6,6 +6,7 @@ import { playVscodeTerrainScene } from "./terrain-scene-host.ts";
 import { relativeToWorkspace } from "./launch-prompts.ts";
 import { applyNativeTextEdit } from "./native-text-edit.ts";
 import { createLatestRead, createTerrainAssetRefreshTrigger } from "./terrain-assets-trigger.ts";
+import { vscodeSceneInputCheck, vscodeSceneRead } from "./scene-input-state.ts";
 
 type Panel = { readonly panel: vscode.WebviewPanel; initialized: boolean; status: string | null; assetStatus: string | null };
 
@@ -30,7 +31,13 @@ export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionC
     const revision = document.version;
     const task = (existing?.promise ?? Promise.resolve(null)).then(async (): Promise<string | null> => {
       if (document.version !== revision || document.isDirty) return "Scene changed during build; save again.";
-      const prepared = await prepareTerrainSceneProject({ fs, scenePath, ownership: owner });
+      const read = vscodeSceneRead(folder.uri, () => document.version === revision && !document.isDirty);
+      try {
+      const prepared = await prepareTerrainSceneProject({
+        fs, scenePath, ownership: owner, projectId: folder.uri.toString(),
+        signal: read.signal,
+        checkInputState: vscodeSceneInputCheck(folder.uri, null),
+      });
       if (!prepared.ok) return prepared.problems.map(({ path, message }) => `${path}: ${message}`).join("; ");
       let authorizedPaths: readonly string[] | null = [];
       if (prepared.check.conflicts.length > 0) {
@@ -56,6 +63,7 @@ export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionC
       if (document.version !== revision || document.isDirty) return "Scene changed during review; save again.";
       const written = await writePreparedTerrainSceneProject(prepared, owner, authorizedPaths);
       return written.ok ? null : `Scene was saved, but generated outputs were not all written: ${written.message} ${written.outcomes.map(({ path, status, message }) => `${path} (${status}): ${message}`).join("; ")}`;
+      } finally { read.dispose(); }
     }).catch((error: unknown) => `Scene was saved, but building failed: ${error instanceof Error ? error.message : String(error)}`);
     builds.set(key, { version: revision, promise: task });
     void task.then(() => { if (builds.get(key)?.promise === task) builds.delete(key); });
@@ -94,7 +102,7 @@ export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionC
     if (contentChanges.length > 0) terrainRefresh.edited(document.uri.path);
   }));
   context.subscriptions.push(vscode.workspace.onDidSaveTextDocument((document) => terrainRefresh.saved(document.uri.path)));
-  const watcher = vscode.workspace.createFileSystemWatcher("**/*.{tkrtst,tkrtle,tkrpack,bmp,gif,jpg,jpeg,png}");
+  const watcher = vscode.workspace.createFileSystemWatcher("**/*.{tkrtst,tkrtle,tkrpack,tkrart,bmp,gif,jpg,jpeg,png}");
   context.subscriptions.push(watcher);
   context.subscriptions.push(watcher.onDidCreate((uri) => terrainRefresh.edited(uri.path)));
   context.subscriptions.push(watcher.onDidChange((uri) => terrainRefresh.edited(uri.path)));
@@ -112,12 +120,20 @@ export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionC
       let inventory: TerrainSceneProjectInventory | null = null;
       let assets = terrainSceneAssets({ ok: false, problems: [] });
       let ownerPaths = new Set<string>();
+      let inventoryRead: ReturnType<typeof vscodeSceneRead> | null = null;
+      let previewRead: ReturnType<typeof vscodeSceneRead> | null = null;
       const assetReader = folder === undefined || projectPath === undefined ? null : createLatestRead(
         async () => {
-          try { return await loadTerrainSceneProjectInventory(createVscodeFileSystem(folder.uri), projectPath, document.getText()); }
+          inventoryRead?.dispose();
+          const read = vscodeSceneRead(folder.uri, () => !disposed);
+          inventoryRead = read;
+          try { return await loadTerrainSceneProjectInventory({
+            fs: createVscodeFileSystem(folder.uri), projectId: folder.uri.toString(), scenePath: projectPath, sceneText: document.getText(),
+            signal: read.signal, checkInputState: vscodeSceneInputCheck(folder.uri, projectPath),
+          }); }
           catch (error) {
             return { ok: false as const, problems: [{ path: projectPath, message: `Cannot load terrain assets: ${error instanceof Error ? error.message : String(error)}` }] };
-          }
+          } finally { read.dispose(); if (inventoryRead === read) inventoryRead = null; }
         },
         (fresh) => {
           if (disposed) return;
@@ -178,10 +194,15 @@ export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionC
           const scenePath = relativeToWorkspace(folder.uri, document.uri);
           if (scenePath === undefined) { await reply({ ok: false, message: "The scene is outside its workspace folder." }); return; }
           const revision = document.version;
+          previewRead?.dispose();
+          const read = vscodeSceneRead(folder.uri, () => !disposed && document.version === revision);
+          previewRead = read;
           try {
             const preview = await previewTerrainSceneProject({
               fs: createVscodeFileSystem(folder.uri),
               projectId: folder.uri.toString(),
+              signal: read.signal,
+              checkInputState: vscodeSceneInputCheck(folder.uri, scenePath),
               scenePath,
               sceneText: document.getText(),
             });
@@ -192,7 +213,7 @@ export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionC
             } : { ok: false, message: preview.problems.map(({ path, message }) => `${path}: ${message}`).join("; ") });
           } catch (error) {
             await reply({ ok: false, message: error instanceof Error ? error.message : String(error) });
-          }
+          } finally { read.dispose(); if (previewRead === read) previewRead = null; }
         } else if (value.type === "save") {
           try {
             if (document.isDirty && await vscode.workspace.save(document.uri) === undefined) { sendStatus(target, "The scene was not saved."); return; }
@@ -209,7 +230,7 @@ export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionC
         }
       });
       void postAssets();
-      panel.onDidDispose(() => { disposed = true; assetReloads.delete(postAssets); set.delete(target); if (set.size === 0) panels.delete(key); });
+      panel.onDidDispose(() => { disposed = true; inventoryRead?.dispose(); previewRead?.dispose(); assetReloads.delete(postAssets); set.delete(target); if (set.size === 0) panels.delete(key); });
       panel.webview.html = html(panel.webview, context);
     },
   };

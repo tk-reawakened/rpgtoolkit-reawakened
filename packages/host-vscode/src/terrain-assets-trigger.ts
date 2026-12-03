@@ -1,7 +1,7 @@
 /**
  * When a native scene's assets must be read again in VS Code. Text changes are debounced; a save reads at once.
  */
-const TERRAIN_ASSET = /\.(?:tkrtst|tkrtle|tkrpack|bmp|gif|jpe?g|png)$/i;
+const TERRAIN_ASSET = /\.(?:tkrtst|tkrtle|tkrpack|tkrart|bmp|gif|jpe?g|png)$/i;
 
 export function isTerrainAssetPath(path: string): boolean {
   return TERRAIN_ASSET.test(path);

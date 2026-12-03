@@ -3,6 +3,7 @@ import { buildTerrainSceneLaunch, resolveDocumentPath } from "@tk-reawakened/edi
 import { platformError, platformOk, type RunService } from "@tk-reawakened/platform-services";
 import { createVscodeFileSystem } from "./filesystem.ts";
 import { projectFolderChoices, relativeToWorkspace } from "./launch-prompts.ts";
+import { vscodeSceneInputCheck, vscodeSceneRead } from "./scene-input-state.ts";
 
 export async function playVscodeTerrainScene(document: vscode.TextDocument, runForProject: (root: vscode.Uri) => RunService, report: (message: string) => void): Promise<void> {
   const folder = vscode.workspace.getWorkspaceFolder(document.uri);
@@ -26,9 +27,17 @@ export async function playVscodeTerrainScene(document: vscode.TextDocument, runF
   if (scenePath === undefined) { report("The scene is outside the workspace folder."); return; }
   const projectFolder = (await vscode.window.showQuickPick(await projectFolderChoices(folder.uri), { title: "Choose the game's asset folder" }))?.folder;
   if (projectFolder === undefined) return;
-  const prepared = await buildTerrainSceneLaunch({ fs, main, projectFolder, scenePath });
+  const read = vscodeSceneRead(folder.uri, () => document.version === revision && !document.isDirty);
+  const checkInputState = vscodeSceneInputCheck(folder.uri, null);
+  const prepared = await buildTerrainSceneLaunch({
+    fs, main, projectFolder, scenePath, projectId: folder.uri.toString(),
+    signal: read.signal, checkInputState,
+  }).finally(() => read.dispose());
   if (!prepared.ok) { report(prepared.error.message); return; }
-  const started = await runForProject(folder.uri).startGame(prepared.value, () => document.version === revision && !document.isDirty
-    ? platformOk(undefined) : platformError("unavailable", "The scene changed while Play was preparing. Play again."));
+  const started = await runForProject(folder.uri).startGame(prepared.value, () => {
+    if (document.version !== revision || document.isDirty) return platformError("unavailable", "The scene changed while Play was preparing. Play again.");
+    const state = checkInputState(prepared.value.expectedFiles!.map(({ path }) => path));
+    return state.ok ? platformOk(undefined) : platformError("unavailable", state.message);
+  });
   if (!started.ok) report(started.error.message);
 }

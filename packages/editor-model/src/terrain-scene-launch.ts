@@ -1,8 +1,10 @@
 import { BinaryReader, coordLayout, foldPath, pixelToTile, readMainFile, stripTypeFolder, toSlashes, usesPixelCoordinates } from "@tk-reawakened/core";
-import { platformError, platformOk, prepareBoardLaunch, type BoardLaunch, type FileSystemService, type PlatformResult } from "@tk-reawakened/platform-services";
+import { platformError, platformOk, prepareBoardLaunch, type BoardLaunch, type FileSystemService, type PlatformResult, type ReadSignal } from "@tk-reawakened/platform-services";
 import { resolveDocumentPath } from "./workspace.ts";
 import { sha256Hex } from "./document-history.ts";
 import { compileSceneProject, sameSceneBuildBytes } from "./terrain-scene-project.ts";
+import { createSceneBuildOwnershipReader, verifySceneBuildFreshness } from "./scene-build-ownership.ts";
+import type { SceneInputStateCheck } from "./scene-input-state.ts";
 
 const safePath = (path: string): boolean => path.length > 0 && !path.startsWith("/") && !path.includes("\\") && !/^[A-Za-z]:/.test(path)
   && !/[\u0000-\u001f\u007f]/.test(path) && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
@@ -12,12 +14,16 @@ const safePath = (path: string): boolean => path.length > 0 && !path.startsWith(
  * (docs/spec/engine/main-loop-and-startup.md#reawakened-board-test-startup).
  */
 export async function buildTerrainSceneLaunch(options: {
-  readonly fs: Pick<FileSystemService, "list" | "read">;
+  readonly fs: Pick<FileSystemService, "list" | "read" | "listProject" | "readProjectBounded">;
+  readonly projectId: string;
+  readonly signal: ReadSignal;
+  readonly checkInputState: SceneInputStateCheck | null;
   readonly main: string;
   readonly projectFolder: string;
   readonly scenePath: string;
 }): Promise<PlatformResult<BoardLaunch>> {
-  const { fs, main, projectFolder, scenePath } = options;
+  const { fs, projectId, signal, checkInputState, main, projectFolder, scenePath } = options;
+  if (signal.aborted) return platformError("unavailable", "Scene Play was cancelled.");
   if (!safePath(main) || (projectFolder !== "" && !safePath(projectFolder)) || !safePath(scenePath) || !/\.tkrscn$/i.test(scenePath)) {
     return platformError("invalid-path", "The main, project folder and scene must use project-relative paths.");
   }
@@ -45,32 +51,35 @@ export async function buildTerrainSceneLaunch(options: {
   const prefix = projectFolder === "" ? "" : `${projectFolder}/`;
   const party = await resolve(`${prefix}Chrs/${character}`);
   if (!party.ok) return party;
-  const build = await compileSceneProject({ fs, scenePath });
+  const build = await compileSceneProject({ fs, projectId, signal, checkInputState, scenePath });
   if (!build.ok) return platformError("invalid-request", build.problems.map(({ path, message }) => `${path}: ${message}`).join("; "));
+  const fresh = await verifySceneBuildFreshness({ fs, projectId, signal, storage: createSceneBuildOwnershipReader(fs) }, scenePath, build.built.outputs);
+  if (!fresh.ok) return platformError("invalid-request", fresh.message);
 
   // Use the computed board for start coordinates and bind the host's entire frozen copy to these exact bytes.
-  const expected = new Map(build.inputs);
-  expected.set(mainPath.value, mainBytes.value);
+  const expected = new Map([...build.inputs].map(([path, input]) => [path, input.sha256]));
   let savedBoard: string | undefined;
-  for (const { path, bytes } of build.built.outputs) {
-    const actual = build.files.get(foldPath(path));
-    const stale = () => platformError("invalid-request", `${path} is not current. Save the scene and try Play again.`);
-    if (actual === undefined) return stale();
-    const read = await fs.read(actual);
-    if (!read.ok || !sameSceneBuildBytes(bytes, read.value)) return stale();
-    expected.set(actual, bytes);
-    if (foldPath(path) === foldPath(boardPath)) savedBoard = actual;
+  try {
+    expected.set(mainPath.value, await sha256Hex(mainBytes.value));
+    for (const { path, bytes } of build.built.outputs) {
+      const actual = build.files.get(foldPath(path));
+      const stale = () => platformError("invalid-request", `${path} is not current. Save the scene and try Play again.`);
+      if (actual === undefined) return stale();
+      const read = await fs.read(actual);
+      if (!read.ok || !sameSceneBuildBytes(bytes, read.value)) return stale();
+      expected.set(actual, await sha256Hex(bytes));
+      if (foldPath(path) === foldPath(boardPath)) savedBoard = actual;
+    }
+  } catch (error) {
+    return platformError("unavailable", `Cannot verify the scene build for Play: ${String(error)}`);
   }
   if (savedBoard === undefined) return platformError("invalid-request", `The scene build did not produce ${boardPath}.`);
   const compiled = build.built.board;
   const start = compiled.properties.start;
   const position = usesPixelCoordinates(compiled.coordType) ? start : pixelToTile(coordLayout(compiled.coordType), compiled.sizeX, start.x, start.y);
-  const expectedFiles = [];
-  try {
-    for (const [path, bytes] of expected) expectedFiles.push({ path, sha256: await sha256Hex(bytes) });
-  } catch (error) {
-    return platformError("unavailable", `Could not identify the saved scene build: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  const verified = await build.verifyInputs();
+  if (!verified.ok) return platformError("unavailable", verified.message);
+  const expectedFiles = [...expected].map(([path, sha256]) => ({ path, sha256 }));
   const launch: BoardLaunch = { kind: "board", main: mainPath.value, projectFolder, start: { board: savedBoard, x: position.x, y: position.y, layer: start.layer }, party: [party.value], expectedFiles };
   const checked = prepareBoardLaunch(launch);
   return checked.ok ? platformOk(launch) : checked;

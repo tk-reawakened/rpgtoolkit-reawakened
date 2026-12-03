@@ -9,6 +9,7 @@ import { createCheckpointGroups, type CheckpointGroup, type CheckpointGroups, ty
 import { DEFAULT_HISTORY_POLICY } from "./history-policy.ts";
 import { openHistoryPreview, type HistoryPreviewOpen } from "./history-support.ts";
 import { connectTerrainSceneSave } from "./terrain-scene-save.ts";
+import { createWorkspaceSceneInputCheck } from "./scene-input-state.ts";
 import { withTilesetProjectWriteLock } from "./project-path-write-lock.ts";
 
 /**
@@ -254,7 +255,8 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   const documentStorage: DocumentStorage = { readProject: fs.readProject.bind(fs), writeProject: fs.writeProject.bind(fs), history: sink };
   const documents = new Map<string, AnyDocument>();
   const register = (document: AnyDocument): void => {
-    if (document.kind === "terrain-scene") connectTerrainSceneSave(asTerrainSceneDocument(document), fs, historyStore, projectId);
+    if (document.kind === "terrain-scene") connectTerrainSceneSave(asTerrainSceneDocument(document), fs, historyStore, projectId,
+      createWorkspaceSceneInputCheck({ documents: () => [...documents.values()], pendingEdits: pendingEditsOf }, document.identity.path));
     documents.set(document.identity.key, document);
   };
   const opening = new Map<string, Promise<WorkspaceOpenResult>>();

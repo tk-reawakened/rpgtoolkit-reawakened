@@ -12,9 +12,12 @@ import {
   type PackageFile,
   writeDistributionPackage,
 } from "@tk-reawakened/core";
-import type { FileSystemService, PackageExportService, PlatformServices } from "@tk-reawakened/platform-services";
+import type { FileSystemService, PackageExportService, PlatformServices, ReadSignal } from "@tk-reawakened/platform-services";
 import { compileSceneProject, sameSceneBuildBytes } from "./terrain-scene-project.ts";
 import type { DocumentWorkspace } from "./workspace.ts";
+import { sha256Hex } from "./document-history.ts";
+import { createSceneBuildOwnershipReader, verifySceneBuildFreshness } from "./scene-build-ownership.ts";
+import { createWorkspaceSceneInputCheck, type SceneInputStateCheck } from "./scene-input-state.ts";
 
 const RESERVED_HISTORY_FOLDER = ".tkr-history";
 const RESERVED_EXPORT_FOLDER = ".tkr-exports";
@@ -69,6 +72,10 @@ export type PackageExportOutcome =
 export interface PrepareGamePackageOptions {
   readonly workspace: DocumentWorkspace;
   readonly services: Pick<PlatformServices, "fs" | "packageExport">;
+  readonly projectId: string;
+  readonly signal: ReadSignal;
+  /** Extra live host documents outside this workspace; null when the workspace owns them all. */
+  readonly checkInputState: SceneInputStateCheck | null;
   readonly mainPath: string;
   /** The release version is author-entered; the legacy `.gam` format has no version field. */
   readonly version: string;
@@ -173,6 +180,14 @@ function requiredAssetPath(folder: "Prg" | "Boards" | "Chrs", reference: string)
  * limits follow docs/spec/formats/packaging-and-paths.md; test-only programs follow ADR 0022 D9 / TOOL-5.
  */
 export async function prepareGamePackage(options: PrepareGamePackageOptions): Promise<PackageExportOutcome> {
+  const { projectId, signal, checkInputState: hostInputCheck } = options;
+  if (signal.aborted) return failure("Packaging was cancelled.");
+  const workspaceInputCheck = createWorkspaceSceneInputCheck(options.workspace, null);
+  const checkInputState: SceneInputStateCheck = hostInputCheck === null ? workspaceInputCheck : (paths) => {
+    const inputs = [...paths];
+    const checked = workspaceInputCheck(inputs);
+    return checked.ok ? hostInputCheck(inputs) : checked;
+  };
   const version = options.version.trim();
   if (version.length === 0) return failure("Enter a release version before packaging the game.");
   if (version.length > 128) return failure("The release version must be 128 characters or fewer.");
@@ -214,6 +229,8 @@ export async function prepareGamePackage(options: PrepareGamePackageOptions): Pr
 
   const collected = await collectFiles(options.services.fs, options.mainPath, options.inventoryFilter ?? isExcluded);
   if (!collected.ok) return collected;
+  if (signal.aborted) return failure("Packaging was cancelled.");
+  const managedInputPaths = new Set<string>();
   // The archive writer uses these captured bytes, not a second filesystem read of the generated files.
   const scenes = collected.excludedFiles.filter((path) => {
     const key = foldPath(path);
@@ -222,13 +239,16 @@ export async function prepareGamePackage(options: PrepareGamePackageOptions): Pr
   if (scenes.length > 0) {
     const archiveFiles = new Map(collected.files.map(({ path, bytes }) => [foldPath(path), bytes]));
     for (const scenePath of scenes) {
-      const build = await compileSceneProject({ fs: options.services.fs, scenePath });
+      const build = await compileSceneProject({ fs: options.services.fs, projectId, signal, checkInputState, scenePath });
       if (!build.ok) return failure(`Cannot verify the build for ${scenePath}: ${build.problems.map(({ path, message }) => `${path}: ${message}`).join("; ")}`);
+      if (build.built.outputs.some(({ provenance }) => provenance !== null)) for (const path of build.inputs.keys()) managedInputPaths.add(path);
       const current = await build.verifyInputs();
       if (!current.ok) return failure(`Cannot verify the build for ${scenePath}: ${current.message}`);
-      for (const [path, bytes] of build.inputs) {
+      const fresh = await verifySceneBuildFreshness({ fs: options.services.fs, projectId, signal, storage: createSceneBuildOwnershipReader(options.services.fs) }, scenePath, build.built.outputs);
+      if (!fresh.ok) return failure(`Cannot verify the build for ${scenePath}: ${fresh.message}`);
+      for (const [path, input] of build.inputs) {
         const captured = archiveFiles.get(foldPath(path));
-        if (captured !== undefined && !sameSceneBuildBytes(bytes, captured)) return failure(`${path} changed during package preflight. Try again.`);
+        if (captured !== undefined && await sha256Hex(captured) !== input.sha256) return failure(`${path} changed during package preflight. Try again.`);
       }
       for (const { path, bytes } of build.built.outputs) {
         const captured = archiveFiles.get(foldPath(path));
@@ -277,6 +297,9 @@ export async function prepareGamePackage(options: PrepareGamePackageOptions): Pr
   const digest = await exportService.sha256(archive.value);
   if (!digest.ok) return failure(`Could not calculate the install descriptor's SHA-256: ${digest.error.message}`);
   if (!/^[0-9a-f]{64}$/.test(digest.value)) return failure("The host returned an invalid SHA-256 digest for the package.");
+  if (signal.aborted) return failure("Packaging was cancelled.");
+  const inputState = checkInputState(managedInputPaths);
+  if (!inputState.ok) return failure(inputState.message);
 
   const gameId = deriveGameId(mainFile.bytes, derivePackageIdentity(collected.files));
   const descriptor = {

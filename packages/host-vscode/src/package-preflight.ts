@@ -3,6 +3,7 @@ import { createDocumentWorkspace, prepareGamePackage, type PreparedGamePackage }
 import type { PackageDestinationKind } from "./package-save.ts";
 import { dirtyPackagingDocuments } from "./packaging-inputs.ts";
 import { createVscodeServices } from "./services.ts";
+import { vscodeSceneInputCheck, vscodeSceneRead } from "./scene-input-state.ts";
 
 /** How a host answers "what is already at this output path". */
 export async function vscodeDestinationKind(uri: vscode.Uri): Promise<PackageDestinationKind> {
@@ -96,6 +97,7 @@ export async function preflightGamePackage(
 
   const services = createVscodeServices(folder.uri, context, () => 0);
   const workspace = createDocumentWorkspace({ projectId: folder.uri.toString(), services });
+  const read = vscodeSceneRead(folder.uri, null);
   try {
     // Packaging reads saved files; it must never save for the author. A save would commit edits the author cancelled
     // packaging to keep unsaved, so refuse and name what has to be saved first. Native text editors are tracked by VS
@@ -112,7 +114,11 @@ export async function preflightGamePackage(
       void vscode.window.showErrorMessage(`Save these open documents before packaging: ${unsaved.join(", ")}. Packaging does not save them for you.`);
       return undefined;
     }
-    const prepared = await prepareGamePackage({ workspace, services, mainPath, version: releaseVersion });
+    const prepared = await prepareGamePackage({
+      workspace, services, mainPath, version: releaseVersion, projectId: folder.uri.toString(),
+      signal: read.signal,
+      checkInputState: vscodeSceneInputCheck(folder.uri, null),
+    });
     if (!prepared.ok) {
       void vscode.window.showErrorMessage(prepared.message);
       return undefined;
@@ -132,5 +138,6 @@ export async function preflightGamePackage(
     return { folder: folder.uri, prepared: prepared.value };
   } finally {
     workspace.dispose();
+    read.dispose();
   }
 }

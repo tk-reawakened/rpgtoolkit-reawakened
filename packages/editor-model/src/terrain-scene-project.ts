@@ -1,23 +1,24 @@
 import { decodeTexture, utf8Decode, utf8Encode, type DecodedTexture } from "@tk-reawakened/core";
 import { documentId, foldId, readAssetPack, readScene, readTile, readTileset, type NativeTile, type NativeTileSample, type Scene, type Tileset } from "@tk-reawakened/native-data";
-import type { FileSystemService } from "@tk-reawakened/platform-services";
+import type { FileSystemService, ReadSignal } from "@tk-reawakened/platform-services";
 import { buildScene, type SceneBuildResult } from "./scene-build.ts";
 import { previewBuiltScene, type SceneBuildPreview } from "./scene-build-preview.ts";
 import type { BoardPreviewOptions, PreviewStorage } from "./board-preview.ts";
-import type { SceneTileCrop } from "./scene-tile-slots.ts";
-import type { SceneBuildCheck, SceneBuildOutput, SceneBuildWriteResult } from "./scene-build-ownership.ts";
+import type { SceneBuildCheck, SceneBuildOutput, SceneBuildProvenance, SceneBuildWriteResult } from "./scene-build-ownership.ts";
 import { projectLayoutForDocumentPath } from "./reserved-folders.ts";
 import type { TerrainScenePack } from "./scene-pack-placements.ts";
 import { sha256Hex } from "./document-history.ts";
 import { inspectTerrainRoles, type TerrainRoleReport } from "./terrain-matcher.ts";
+import { prepareManagedArtworkSource, type PreparedManagedArtworkSourceResult } from "./artwork-source-preview.ts";
+import { createSceneManagedArtwork } from "./scene-managed-artwork.ts";
+import type { SceneInputStateCheck } from "./scene-input-state.ts";
 
-type ProjectFs = Pick<FileSystemService, "list" | "read">;
+type ProjectFs = Pick<FileSystemService, "list" | "read" | "listProject" | "readProjectBounded">;
 type Ownership = {
   readonly check: (scene: string, outputs: readonly SceneBuildOutput[]) => Promise<{ readonly ok: true; readonly check: SceneBuildCheck } | { readonly ok: false; readonly message: string }>;
   readonly write: (review: SceneBuildCheck, outputs: readonly SceneBuildOutput[], authorizedPaths?: readonly string[], verifyInputs?: () => Promise<Verification>) => Promise<SceneBuildWriteResult>;
 };
 type Problem = { readonly path: string; readonly message: string };
-type ManagedSample = Extract<NativeTileSample, { readonly source: string }>;
 type Built = Extract<SceneBuildResult, { readonly ok: true }>;
 type InventoryWithFiles = {
   readonly ok: true;
@@ -79,16 +80,20 @@ export type TerrainSceneProjectPreparation =
 const identity = (path: string): string => foldId(documentId(path));
 const safePath = (path: string): boolean => path.length > 0 && !path.startsWith("/") && !path.includes("\\") && !/^[A-Za-z]:/.test(path) && !/[\u0000-\u001f\u007f]/.test(path) && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
+const assertActive = (signal: ReadSignal): void => { if (signal.aborted) throw new Error("Scene build was cancelled."); };
+const inventoryFailure = (path: string, error: unknown): InventoryFailure => ({ ok: false, problems: [{ path, message: message(error) }] });
 const tilesetGame = (path: string): string => identity(/^Game\/[^/]+(?=\/)/i.exec(path)?.[0] ?? "");
 
 type InventoryPaths = { readonly ok: true; readonly files: ReadonlyMap<string, string> };
 
-async function projectFiles(fs: ProjectFs): Promise<InventoryPaths | InventoryFailure> {
+async function projectFiles(fs: ProjectFs, signal: ReadSignal): Promise<InventoryPaths | InventoryFailure> {
   const files = new Map<string, string>();
   const pending = [""];
   while (pending.length > 0) {
+    assertActive(signal);
     const folder = pending.pop()!;
     const listing = await fs.list(folder);
+    assertActive(signal);
     if (!listing.ok) return { ok: false, problems: [{ path: folder, message: `Cannot inventory project: ${listing.error.message}` }] };
     for (const entry of listing.value) {
       if (!safePath(entry.name) || entry.name.includes("/")) return { ok: false, problems: [{ path: folder, message: "The project contains an unsafe directory entry." }] };
@@ -107,8 +112,8 @@ async function projectFiles(fs: ProjectFs): Promise<InventoryPaths | InventoryFa
 }
 
 /** Inventory the build's tileset and standalone tile inputs. Packs are read only when a scene uses them. */
-async function inventory(fs: ProjectFs, gameFolder: string, readFile: (path: string) => Promise<Uint8Array>): Promise<InventoryWithFiles | InventoryFailure> {
-  const project = await projectFiles(fs);
+async function inventory(fs: ProjectFs, gameFolder: string, readFile: (path: string) => Promise<Uint8Array>, signal: ReadSignal): Promise<InventoryWithFiles | InventoryFailure> {
+  const project = await projectFiles(fs, signal);
   if (!project.ok) return project;
   const { files } = project;
   const tilesets = new Map<string, Tileset>();
@@ -116,11 +121,13 @@ async function inventory(fs: ProjectFs, gameFolder: string, readFile: (path: str
   const problems: Problem[] = [];
   const game = identity(gameFolder);
   for (const path of [...files.values()].sort()) {
+    assertActive(signal);
     const key = identity(path);
     if (!key.endsWith(".tkrtle") && !key.endsWith(".tkrtst")) continue;
     if (key.endsWith(".tkrtst") && tilesetGame(path) !== game) continue;
     try {
       const text = utf8Decode(await readFile(path));
+      assertActive(signal);
       if (key.endsWith(".tkrtle")) {
         const parsed = readTile(text);
         if (parsed.ok) nativeTiles.set(path, parsed.tile);
@@ -134,7 +141,11 @@ async function inventory(fs: ProjectFs, gameFolder: string, readFile: (path: str
   }
   return problems.length > 0 ? { ok: false, problems } : { ok: true, tilesets, files, nativeTiles };
 }
-async function tilesetContentRevisions(fs: ProjectFs, project: InventoryWithFiles, usedTilesets: ReadonlySet<string>): Promise<{ readonly ok: true; readonly revisions: ReadonlyMap<string, string> } | InventoryFailure> {
+async function tilesetContentRevisions(options: ProjectBuildInputs, project: InventoryWithFiles, usedTilesets: ReadonlySet<string>): Promise<{ readonly ok: true; readonly revisions: ReadonlyMap<string, string> } | InventoryFailure> {
+  const { fs, projectId, signal } = options;
+  type Prepared = Extract<PreparedManagedArtworkSourceResult, { readonly ok: true }>;
+  type ManagedRevision = { readonly ok: true; readonly path: string; readonly digest: string; readonly resolveRegion: Prepared["resolveRegion"] } | { readonly ok: false; readonly message: string };
+  const managedRevisions = new Map<string, ManagedRevision>();
   const sampleHashes = new Map<string, string>();
   const revisions = new Map<string, string>();
   for (const [tilesetPath, tileset] of project.tilesets) {
@@ -148,7 +159,27 @@ async function tilesetContentRevisions(fs: ProjectFs, project: InventoryWithFile
           : nativeTile.visual.cels.map(({ sample }) => sample);
       const sampleFiles: [string, string][] = [];
       for (const sample of samples) {
-        const referencePath = "file" in sample ? sample.file : sample.source;
+        assertActive(signal);
+        if ("source" in sample) {
+          const key = identity(sample.source);
+          let revision = managedRevisions.get(key);
+          if (revision === undefined) {
+            const prepared = await prepareManagedArtworkSource({ fs, projectId, signal, sourcePath: sample.source });
+            assertActive(signal);
+            revision = prepared.ok ? {
+              ok: true, path: prepared.sourcePath, resolveRegion: prepared.resolveRegion,
+              digest: await sha256Hex(utf8Encode(JSON.stringify([...prepared.inputs].map(([path, input]) => [path, input.sha256]).sort(([a], [b]) => a! < b! ? -1 : a! > b! ? 1 : 0)))),
+            } : prepared;
+            managedRevisions.set(key, revision);
+          }
+          const selected = revision.ok ? revision.resolveRegion(sample.frame, sample.region) : revision;
+          if (!selected.ok) {
+            if (usedByScene) return inventoryFailure(sample.source, selected.message);
+            sampleFiles.push([sample.source, `unreadable:${selected.message}`]);
+          } else if (revision.ok) sampleFiles.push([revision.path, revision.digest]);
+          continue;
+        }
+        const referencePath = sample.file;
         const samplePath = project.files.get(identity(referencePath));
         if (samplePath === undefined) {
           if (usedByScene) return { ok: false, problems: [{ path: referencePath, message: "Tile sample source does not exist in the project." }] };
@@ -183,9 +214,20 @@ async function tilesetContentRevisions(fs: ProjectFs, project: InventoryWithFile
  * A pack that is only reachable through a placement is marked `external`, so the picker can resolve
  * and open it without offering it as a new authoring choice.
  */
-export async function loadTerrainSceneProjectInventory(fs: ProjectFs, scenePath: string, sceneText?: string): Promise<TerrainSceneProjectInventory> {
+export async function loadTerrainSceneProjectInventory(options: ProjectBuildInputs): Promise<TerrainSceneProjectInventory> {
+  const request = captureBuildInputs(options);
+  try {
+    assertActive(request.signal);
+    const result = await inventoryForScene(request);
+    assertActive(request.signal);
+    return result;
+  } catch (error) { return inventoryFailure(request.scenePath, error); }
+}
+
+async function inventoryForScene(options: ProjectBuildInputs): Promise<TerrainSceneProjectInventory> {
+  const { fs, signal, scenePath, sceneText } = options;
   const { projectFolder } = projectLayoutForDocumentPath(scenePath);
-  const result = await inventory(fs, projectFolder, (path) => readProjectFile(fs, path));
+  const result = await inventory(fs, projectFolder, (path) => readProjectFile(fs, path), signal);
   if (!result.ok) return result;
   let text = sceneText;
   if (text === undefined) {
@@ -193,6 +235,7 @@ export async function loadTerrainSceneProjectInventory(fs: ProjectFs, scenePath:
     try { text = utf8Decode(await readProjectFile(fs, saved)); }
     catch { text = undefined; }
   }
+  assertActive(signal);
   const parsedScene = text === undefined ? null : readScene(text);
   const usedTilesets = new Set<string>();
   const owners = new Map<string, string[]>();
@@ -224,7 +267,7 @@ export async function loadTerrainSceneProjectInventory(fs: ProjectFs, scenePath:
       if (recipe?.resolver.provider === "builtin" && recipe.resolver.id === "neighbour-match" && recipe.resolver.version === "1.0.0") usedTilesets.add(key);
     }
   }
-  const content = await tilesetContentRevisions(fs, result, usedTilesets);
+  const content = await tilesetContentRevisions(options, result, usedTilesets);
   if (!content.ok) return content;
   const members = new Set([...result.tilesets.values()].flatMap(({ tiles }) => tiles.map(({ tile }) => identity(tile))));
   const references = new Set<string>();
@@ -270,16 +313,23 @@ export async function loadTerrainSceneProjectInventory(fs: ProjectFs, scenePath:
 
 type ProjectBuildInputs = {
   readonly fs: ProjectFs;
+  readonly projectId: string;
+  readonly signal: ReadSignal;
+  readonly checkInputState: SceneInputStateCheck | null;
   readonly scenePath: string;
   readonly sceneText?: string;
-  readonly resolveManagedCrop?: (sample: ManagedSample) => Promise<SceneTileCrop | null>;
 };
+function captureBuildInputs(options: ProjectBuildInputs): ProjectBuildInputs {
+  const { fs, projectId, signal, checkInputState, scenePath, sceneText } = options;
+  return { fs, projectId, signal, checkInputState, scenePath, ...(sceneText === undefined ? {} : { sceneText }) };
+}
+type SceneBuildInput = { readonly sha256: string; readonly byteLength: number; readonly readLimit: number | null };
 type Verification = { readonly ok: true } | { readonly ok: false; readonly message: string };
 type CompiledSceneProject = {
   readonly ok: true;
   readonly scene: Scene;
   readonly built: Built;
-  readonly inputs: ReadonlyMap<string, Uint8Array>;
+  readonly inputs: ReadonlyMap<string, SceneBuildInput>;
   readonly files: ReadonlyMap<string, string>;
   readonly verifyInputs: () => Promise<Verification>;
 };
@@ -295,33 +345,47 @@ async function readProjectFile(fs: ProjectFs, path: string): Promise<Uint8Array>
 }
 
 export async function compileSceneProject(options: ProjectBuildInputs): Promise<CompiledSceneProject | InventoryFailure> {
-  const { fs, scenePath } = options;
-  if (!safePath(scenePath)) return { ok: false, problems: [{ path: scenePath, message: "Scene path must be project-relative." }] };
-  const inputs = new Map<string, Uint8Array>();
+  const request = captureBuildInputs(options);
+  try {
+    assertActive(request.signal);
+    const result = await compileSceneRequest(request);
+    assertActive(request.signal);
+    return result;
+  } catch (error) { return inventoryFailure(request.scenePath, error); }
+}
+
+async function compileSceneRequest(options: ProjectBuildInputs): Promise<CompiledSceneProject | InventoryFailure> {
+  const { fs, projectId, signal, checkInputState, scenePath, sceneText } = options;
+  if (!safePath(scenePath)) return inventoryFailure(scenePath, "Scene path must be project-relative.");
+  const inputs = new Map<string, SceneBuildInput>();
+  const readCache = new Map<string, Uint8Array>();
   const observe = async (path: string): Promise<Uint8Array> => {
-    const present = inputs.get(path);
+    assertActive(signal);
+    const present = readCache.get(path);
     if (present !== undefined) return present;
     const bytes = await readProjectFile(fs, path);
-    inputs.set(path, bytes);
+    assertActive(signal);
+    const sha256 = await sha256Hex(bytes);
+    assertActive(signal);
+    inputs.set(path, { sha256, byteLength: bytes.byteLength, readLimit: null });
+    readCache.set(path, bytes);
     return bytes;
   };
   const { projectFolder } = projectLayoutForDocumentPath(scenePath);
-  const project = await inventory(fs, projectFolder, observe);
+  const project = await inventory(fs, projectFolder, observe, signal);
   if (!project.ok) return project;
   const actualScenePath = project.files.get(identity(scenePath)) ?? scenePath;
-  let text: string;
-  try {
-    if (options.sceneText === undefined) text = utf8Decode(await observe(actualScenePath));
-    else {
-      text = options.sceneText;
-      inputs.set(actualScenePath, utf8Encode(text));
-    }
-  } catch (error) {
-    return { ok: false, problems: [{ path: scenePath, message: `Cannot read scene: ${message(error)}` }] };
+  const text = sceneText ?? utf8Decode(await observe(actualScenePath));
+  if (sceneText !== undefined) {
+    const bytes = utf8Encode(sceneText);
+    inputs.set(actualScenePath, { sha256: await sha256Hex(bytes), byteLength: bytes.byteLength, readLimit: null });
   }
+  assertActive(signal);
   const parsed = readScene(text);
   if (!parsed.ok) return { ok: false, problems: parsed.problems.map((problem) => ({ path: scenePath, message: `${problem.path}: ${problem.message}` })) };
   const images = new Map<string, DecodedTexture>();
+  const managed = createSceneManagedArtwork({ fs, projectId, signal, checkInputState });
+  const sceneDependencies = new Set<string>([actualScenePath]);
   const readFile = async (path: string): Promise<Uint8Array> => {
     const canonical = documentId(path);
     if (!safePath(canonical)) throw new Error(`Invalid project path ${path}.`);
@@ -329,26 +393,27 @@ export async function compileSceneProject(options: ProjectBuildInputs): Promise<
     if (actual === undefined) throw new Error(`File ${path} was not found in the project.`);
     return observe(actual);
   };
+  const readSceneDependency = async (path: string): Promise<Uint8Array> => {
+    const bytes = await readFile(path);
+    sceneDependencies.add(project.files.get(identity(path))!);
+    return bytes;
+  };
   const built = await buildScene({
     scene: parsed.scene,
     scenePath: actualScenePath,
     projectFolder,
     async resolvePack(path) {
-      const result = readAssetPack(utf8Decode(await readFile(path)));
+      const result = readAssetPack(utf8Decode(await readSceneDependency(path)));
       if (!result.ok) throw new Error(`${path}: ${result.problems.map((problem) => `${problem.path}: ${problem.message}`).join("; ")}`);
       return result.assetPack;
     },
-    readSource: async (path) => project.files.has(identity(path)) ? readFile(path) : null,
+    readSource: async (path) => project.files.has(identity(path)) ? readSceneDependency(path) : null,
     terrain: {
       tilesets: project.tilesets,
       loadTile: async (path) => project.nativeTiles.get(project.files.get(identity(path)) ?? "") ?? null,
       async resolveCrop(sample) {
-        if ("source" in sample) {
-          if (options.resolveManagedCrop === undefined) throw new Error(`Managed source ${sample.source} requires an available managed crop resolver.`);
-          const crop = await options.resolveManagedCrop(sample);
-          if (crop === null) throw new Error(`Cannot resolve managed source ${sample.source}, frame ${sample.frame}, region ${sample.region}.`);
-          return crop;
-        }
+        assertActive(signal);
+        if ("source" in sample) return managed.crop(sample);
         const key = identity(sample.file);
         let image = images.get(key);
         if (image === undefined) {
@@ -364,32 +429,97 @@ export async function compileSceneProject(options: ProjectBuildInputs): Promise<
       },
     },
   });
+  managed.release();
+  images.clear();
+  readCache.clear();
   if (!built.ok) return built;
-  return { ok: true, scene: parsed.scene, built, inputs, files: project.files, async verifyInputs() {
-    const current = await projectFiles(fs);
-    if (!current.ok) return { ok: false, message: current.problems.map((problem) => `${problem.path}: ${problem.message}`).join("; ") };
-    const game = identity(projectFolder);
-    for (const [key, path] of current.files) {
-      if (key.endsWith(".tkrtst") && tilesetGame(path) === game && !project.tilesets.has(path)) {
-        return { ok: false, message: `Tileset ${path} was added or renamed during the build. Save again.` };
+  for (const [path, input] of managed.inputs) {
+    const previous = inputs.get(path);
+    if (previous !== undefined && previous.sha256 !== input.sha256) return inventoryFailure(path, "Input changed while resolving scene artwork. Build again.");
+    inputs.set(path, { sha256: input.sha256, byteLength: input.byteLength, readLimit: input.byteLength });
+  }
+  for (const output of built.outputs) {
+    const actual = project.files.get(identity(output.path));
+    if (actual !== undefined && inputs.has(actual)) return inventoryFailure(output.path, "A generated output would overwrite a build input.");
+  }
+
+  const provenance = (binding: string, dependencies: ReadonlySet<string>): SceneBuildProvenance => ({
+    generator: "native-scene", version: "1", binding,
+    inputs: [...dependencies].sort().map((path) => {
+      const input = inputs.get(path)!;
+      return { path, sha256: input.sha256, byteLength: input.byteLength };
+    }),
+  });
+  const producerProvenance = new Map<string, SceneBuildProvenance | null>();
+  for (const output of built.outputs) {
+    const producer = output.producer;
+    if (producer === undefined || producerProvenance.has(producer)) continue;
+    const tileset = project.tilesets.get(producer)!;
+    const dependencies = new Set<string>([producer]);
+    let hasManagedInput = false;
+    for (const member of tileset.tiles) {
+      const path = project.files.get(identity(member.tile))!;
+      dependencies.add(path);
+      const tile = project.nativeTiles.get(path)!;
+      const samples = tile.visual.sample === undefined ? tile.visual.cels.map(({ sample }) => sample) : [tile.visual.sample];
+      for (const sample of samples) {
+        if ("source" in sample) {
+          hasManagedInput = true;
+          for (const input of managed.sources.get(identity(sample.source))!.keys()) dependencies.add(input);
+        } else dependencies.add(project.files.get(identity(sample.file))!);
       }
     }
-    for (const [path, expected] of inputs) {
-      const read = await fs.read(path);
-      if (current.files.get(identity(path)) !== path || !read.ok || !sameSceneBuildBytes(expected, read.value)) {
-        return { ok: false, message: `${path} changed on disk during the build. Save again.` };
+    for (const path of dependencies) sceneDependencies.add(path);
+    producerProvenance.set(producer, hasManagedInput ? provenance(JSON.stringify(tileset.outputBinding), dependencies) : null);
+  }
+  const sceneProvenance = managed.sources.size === 0 ? null : provenance(JSON.stringify({
+    scene: actualScenePath, outputs: built.outputs.filter((output) => output.producer === undefined).map(({ path }) => path).sort(),
+  }), sceneDependencies);
+  const checkAuthoringInputs = (): Verification => sceneProvenance === null || checkInputState === null ? { ok: true } : checkInputState(sceneDependencies);
+  const authoring = checkAuthoringInputs();
+  if (!authoring.ok) return inventoryFailure(scenePath, authoring.message);
+  const preparedBuild: Built = {
+    ...built,
+    outputs: built.outputs.map((output) => {
+      const inputProvenance = output.producer === undefined ? sceneProvenance : producerProvenance.get(output.producer)!;
+      return inputProvenance === null ? output : { ...output, provenance: inputProvenance };
+    }),
+  };
+  return { ok: true, scene: parsed.scene, built: preparedBuild, inputs, files: project.files, async verifyInputs() {
+    try {
+      assertActive(signal);
+      const authoring = checkAuthoringInputs();
+      if (!authoring.ok) return authoring;
+      const current = await projectFiles(fs, signal);
+      if (!current.ok) return { ok: false, message: current.problems.map((problem) => `${problem.path}: ${problem.message}`).join("; ") };
+      const game = identity(projectFolder);
+      for (const [key, path] of current.files) {
+        if (key.endsWith(".tkrtst") && tilesetGame(path) === game && !project.tilesets.has(path)) {
+          return { ok: false, message: `Tileset ${path} was added or renamed during the build. Save again.` };
+        }
       }
-    }
-    return { ok: true };
+      for (const [path, expected] of inputs) {
+        assertActive(signal);
+        const read = expected.readLimit === null ? await fs.read(path) : await fs.readProjectBounded(projectId, path, expected.readLimit, signal);
+        assertActive(signal);
+        if (current.files.get(identity(path)) !== path || !read.ok || (expected.readLimit !== null && read.value.byteLength !== expected.readLimit) || await sha256Hex(read.value) !== expected.sha256) {
+          return { ok: false, message: `${path} changed on disk during the build. Save again.` };
+        }
+      }
+      assertActive(signal);
+      return checkAuthoringInputs();
+    } catch (error) { return { ok: false, message: message(error) }; }
   } };
 }
 
 /** Prepare the same build as Play and preview, checking destinations before a save can write. */
 export async function prepareTerrainSceneProject(options: ProjectBuildInputs & { readonly ownership: Ownership }): Promise<TerrainSceneProjectPreparation> {
-  const compiled = await compileSceneProject(options);
+  const request = captureBuildInputs(options);
+  const { ownership } = options;
+  const compiled = await compileSceneProject(request);
   if (!compiled.ok) return compiled;
-  const checked = await options.ownership.check(compiled.files.get(identity(options.scenePath)) ?? options.scenePath, compiled.built.outputs);
-  return checked.ok ? { ...compiled, check: checked.check } : { ok: false, problems: [{ path: options.scenePath, message: checked.message }] };
+  const checked = await ownership.check(compiled.files.get(identity(request.scenePath)) ?? request.scenePath, compiled.built.outputs);
+  return checked.ok ? { ...compiled, check: checked.check } : inventoryFailure(request.scenePath, checked.message);
 }
 
 /** Render the project build in memory; no ownership check or persistence is needed to verify its picture. */
@@ -397,8 +527,12 @@ export async function previewTerrainSceneProject(
   options: ProjectBuildInputs & { readonly fs: ProjectFs & PreviewStorage; readonly projectId: string },
   previewOptions: BoardPreviewOptions = {},
 ): Promise<SceneBuildPreview> {
-  const compiled = await compileSceneProject(options);
-  return compiled.ok ? previewBuiltScene(options.fs, options.projectId, options.scenePath, compiled.built, previewOptions) : compiled;
+  const request = captureBuildInputs(options);
+  const { fs } = options;
+  const compiled = await compileSceneProject(request);
+  if (!compiled.ok) return compiled;
+  const preview = await previewBuiltScene(fs, request.projectId, request.scenePath, compiled.built, previewOptions);
+  return request.signal.aborted ? inventoryFailure(request.scenePath, "Scene preview was cancelled.") : preview;
 }
 
 /** Write only the exact reviewed outputs; conflicts require explicit path authorization. */
