@@ -3,7 +3,7 @@ title: 'Prove compressed audio on mobile and WebKit hosts'
 type: 'feature'
 ticket: '4'
 created: '2026-12-01'
-status: 'in-progress'
+status: 'blocked'
 baseline_revision: 'bbbf3dc2cbac629611fe018bcced809471eb0284'
 route: 'full'
 route_source: 'auto'
@@ -57,8 +57,8 @@ context: ['docs/guardrails.md', 'docs/adr/0044-media-import-contracts-and-tool-l
 - [x] `tools/mobile/proof.mjs` — wire the compressed sequence into the same shipped Android API 36 WebView session without weakening the existing SF3 provenance checks; runtime evidence is tracked separately below.
 - [x] `tools/mobile/test/compressed-audio-proof.test.mjs` — test fixture identities, bounded package script, all seven format rows, missing/duplicate/tampered rows, bad lengths, incomplete/silent/drifting loops, and the unsupported control.
 - [x] `.github/workflows/ci.yml` — confirmed the existing API 36 emulator lane builds the generated fixture package, runs `pnpm mobile:proof`, and uploads `readings.json`; the test file is already included in `pnpm mobile:proof:test`, so no workflow edit was necessary.
-- [x] `_bmad-output/initiative-rpgtoolkit-reawakened/epic-runtime-audio-formats/discovery/mobile-webkit-compressed-audio-evidence.md` — record the implementation, artifact contract, and explicit Apple/older-WebKit protocol and unproven rows.
-- [ ] Run the API 36 CI proof and retain its actual Android/WebView report; the local workstation has no ADB emulator/device.
+- [x] `_bmad-output/initiative-rpgtoolkit-reawakened/epic-runtime-audio-formats/discovery/mobile-webkit-compressed-audio-evidence.md` — record exact Android artifact provenance, separate Capacitor iOS/Safari rows, fixture identities, build/serve prerequisites, and the missing Apple capture-collector blocker; Apple results remain unproven.
+- [x] Exact-head Android API 36 CI proof passed in run 46788469918 on `2eb417fe0e00fce15a83a102032da35ecb0b1032`; artifact `15561606947` records package/APK hashes and the 48 kHz four-period result.
 
 **Acceptance Criteria:**
 - Given the shipped Android APK on API 36, when each supported authored fixture is played and looped, then the artifact records its exact header and ready lengths, observed loop period/output, device/WebView version and package/APK hashes; an unsupported codec has an explicit diagnostic row.
@@ -70,9 +70,13 @@ context: ['docs/guardrails.md', 'docs/adr/0044-media-import-contracts-and-tool-l
 
 The package helper embeds the seven authored browser fixtures unchanged and adds an invalid Ogg control plus a bounded board-entry script. The proof-only Worklet observer captures four PCM periods per prepared looping voice, calculates non-silence and period-to-period error, and reports only summaries. Validation requires one matching prepared/play/capture row per format, the header-derived frame count and `lengthTicks`, the matching 30-tick loop period, exact fixture/package/APK identity, Android API 36 and the selected WebView provider/version, and an explicit invalid-format diagnostic. The existing SF3 native-output capture and its independent provenance checks are preserved.
 
-No production codec, audio contract, or normative host policy changed. The API 36 result is still pending a hosted emulator run; the Apple current-WebKit and older-WebKit rows are explicitly unproven and require a person with the relevant Apple devices.
+No production codec, audio contract, or normative host policy changed. Android API 36 is proven by exact-head CI run 46788469918 on commit `2eb417fe0e00fce15a83a102032da35ecb0b1032`; the uploaded artifact contains its exact package/APK and host metadata. Capacitor iOS and Safari on macOS remain unproven. Standalone iOS Safari is supplemental and is not required for #3673 closure absent an owner ruling.
 
-The generated fixture package was built locally, but not played on Android: `demo.tpk`, 654,785 bytes, SHA-256 `eb05f371d0abe214b4b17ad46fb37ad3478c0d0e725df15123ba3376d1163413`.
+The local generated `demo.tpk` (654,785 bytes; SHA-256 `eb05f371d0abe214b4b17ad46fb37ad3478c0d0e725df15123ba3376d1163413`) was not played on Android and is not the CI-installed package. Use artifact `15561606947` for the actual Android package identity.
+
+## Operator wait state
+
+**Blocked on repository tooling and operator evidence:** the build workflow recognizes `blocked` but has no `awaiting-operator` status token. No Apple collector currently emits the required host identity, header/ready lengths, sample rate, four loop periods and unsupported/silence diagnostics from macOS Safari or Capacitor iOS; see [host matrix and evidence](discovery/mobile-webkit-compressed-audio-evidence.md#host-matrix-and-evidence). Implement and verify those collection paths before asking an operator to run them; then provide current and below-floor macOS Safari and Capacitor iOS hosts. iOS Safari is supplemental only. This is not done and no required Apple row can be closed by the Android proof.
 ## Plan Change Log
 
 - 2026-12-01 — added a bounded shipped-player compressed-audio proof, package metadata/fixture identity checks, output-loop validation, and the Apple/older-WebKit operator evidence protocol; left the Android runtime artifact pending CI and Apple results unproven.

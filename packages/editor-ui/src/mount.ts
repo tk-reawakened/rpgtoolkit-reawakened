@@ -137,7 +137,7 @@ export interface ViewContext {
    * The host door: the view reports edits through `document.edited` (AD-19, AD-20) and reads `capabilities` to say
    * what the host cannot do instead of implying it can (ADR 0022 D3.5, D3.6).
    */
-  readonly services: Pick<PlatformServices, "document" | "capabilities" | "imageExport"> & { readonly fs?: Pick<PlatformServices["fs"], "readProject"> & Partial<Pick<PlatformServices["fs"], "list">>; readonly language?: PlatformServices["language"]; readonly clipboard?: PlatformServices["clipboard"] };
+  readonly services: Pick<PlatformServices, "document" | "capabilities" | "imageExport"> & { readonly fs?: Pick<PlatformServices["fs"], "readProject"> & Partial<Pick<PlatformServices["fs"], "list" | "listProject" | "readProjectBounded">>; readonly language?: PlatformServices["language"]; readonly clipboard?: PlatformServices["clipboard"] };
   /** Persistent wizard and recovery operations owned by the authoritative document host. */
   readonly animationAuthoring?: AnimationAuthoring;
   /** One project-bound browser service is shared across this workspace's views, never a module-global selection. */
@@ -333,7 +333,10 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
   } else if (isNativeClipView(document)) {
     view = createElement(NativeClipView, { doc: document, pendingEdits, capabilities, onEdited });
   } else if (isArtworkSourceView(document)) {
-    view = createElement(ArtworkSourceView, { doc: document, pendingEdits, capabilities, onEdited });
+    const fs = ctx.services.fs;
+    const previewStorage = fs?.listProject !== undefined && fs.readProjectBounded !== undefined
+      ? { listProject: fs.listProject.bind(fs), readProjectBounded: fs.readProjectBounded.bind(fs) } : null;
+    view = createElement(ArtworkSourceView, { doc: document, pendingEdits, capabilities, onEdited, previewStorage });
   } else if (isNativeSkinView(document)) {
     view = createElement(NativeSkinView, {
       doc: document,
@@ -348,12 +351,16 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       ...(ctx.navigation?.pickAsset === undefined ? {} : { pickAsset: ctx.navigation.pickAsset }),
     });
   } else if (isNativeGeometryView(document)) {
+    const hostFs = ctx.services.fs;
+    const previewStorage = hostFs?.listProject !== undefined && hostFs.readProjectBounded !== undefined
+      ? { listProject: hostFs.listProject.bind(hostFs), readProjectBounded: hostFs.readProjectBounded.bind(hostFs) } : null;
     const browserFs = ctx.browser?.fs;
     view = createElement(NativeGeometryView, {
       doc: document,
       pendingEdits,
       capabilities,
       onEdited,
+      previewStorage,
       ...(browserFs === undefined ? {} : { readFile: async (path: string) => { const result = await browserFs.read(path); return result.ok ? result.value : null; } }),
     });
   } else if (isSpecialMoveView(document)) {

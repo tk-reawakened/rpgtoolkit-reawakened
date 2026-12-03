@@ -31,3 +31,31 @@ test("browser marks stay with the owning game while views switch and reopen in o
   equal(project.browserSessionForGame("Games/B/main.gam"), gameBView, "the other game's session also survives switching away");
   notEqual(project.browserSessionForGame(null), gameAView, "an ownerless view does not share a game's session");
 });
+
+test("a folder project's bounded reads preserve bytes, limits and the active project lifetime", async () => {
+  const blob = new Blob([new Uint8Array([7, 8, 9])]);
+  let opens = 0;
+  const root = {
+    ...emptyRoot,
+    async getFileHandle(name: string) {
+      if (name !== "pixels.bin") throw new DOMException("Not found", "NotFoundError");
+      opens++;
+      return { getFile: async () => blob };
+    },
+  } as unknown as FileSystemDirectoryHandle;
+  const project = createFolderProject(root, { id: "web:bounded", name: "Bounded" });
+  const signal = new AbortController().signal;
+  try {
+    const result = await project.services.fs.readProjectBounded(project.project.id, "pixels.bin", 3, signal);
+    equal(result.ok, true, result.ok ? undefined : result.error.message);
+    if (result.ok) deepEqual([...result.value], [7, 8, 9]);
+    const overflow = await project.services.fs.readProjectBounded(project.project.id, "pixels.bin", 2, signal);
+    equal(overflow.ok, false);
+    if (!overflow.ok) equal(overflow.error.message.includes("bounded read limit"), true);
+    const before = opens;
+    equal((await project.services.fs.readProjectBounded("web:other", "pixels.bin", 3, signal)).ok, false);
+    project.deactivate();
+    equal((await project.services.fs.readProjectBounded(project.project.id, "pixels.bin", 3, signal)).ok, false);
+    equal(opens, before, "retired or foreign project requests never reopen the folder");
+  } finally { project.deactivate(); }
+});

@@ -495,8 +495,8 @@ async function main() {
     const opened = launched.value.opened;
     log.push(...launched.value.log);
 
-    const evaluate = async (expression) => {
-      const result = await page.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    const evaluate = async (expression, { timeoutMs } = {}) => {
+      const result = await page.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, { timeoutMs });
       if (result.exceptionDetails !== undefined) throw new Error(result.exceptionDetails.text ?? "evaluation failed");
       return result.result.value;
     };

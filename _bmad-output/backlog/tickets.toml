@@ -18,4 +18,4 @@
 # ID 65 maps issue #3637 (collapsed lighting review Escape).
 # ID 66 maps issue #3758 (browser player AudioContext probe timeouts).
 # IDs 67 and 68 map existing audio issues #3740 and #3706.
-next_id = 69
+next_id = 73

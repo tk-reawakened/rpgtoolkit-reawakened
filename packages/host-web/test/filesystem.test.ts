@@ -2,7 +2,7 @@ import { deepEqual, equal, ok, rejects } from "node:assert/strict";
 import { test } from "node:test";
 import { createWebFileSystem, readBoundedWebProjectFile } from "../src/filesystem.ts";
 
-type FakeFile = { bytes: Uint8Array; denyWrite?: boolean; reportedSize?: number };
+type FakeFile = { bytes: Uint8Array; denyWrite?: boolean; reportedSize?: number; streamFactory?: () => ReadableStream<Uint8Array> };
 type FakeNode = FakeDirectory | FakeFile;
 
 class FakeDirectory {
@@ -35,7 +35,7 @@ class FakeDirectory {
         size: file.reportedSize ?? file.bytes.length,
         lastModified: 1,
         arrayBuffer: async () => file.bytes.slice().buffer,
-        stream: () => new ReadableStream<Uint8Array>({
+        stream: () => file.streamFactory?.() ?? new ReadableStream<Uint8Array>({
           start(controller) { controller.enqueue(file.bytes.slice()); controller.close(); },
         }),
         slice: (start = 0, end = file.bytes.length) => ({ arrayBuffer: async () => file.bytes.slice(start, end).buffer }) as Blob,
@@ -83,15 +83,93 @@ test("web filesystem obeys project-relative path, file operation and unsupported
   const watched = await fs.watch("", () => undefined);
   ok(!watched.ok && watched.error.code === "unavailable");
 });
-test("web project bounded reads refuse oversized files and stream accepted contents", async () => {
-  const { root } = fixture();
-  const bytes = await readBoundedWebProjectFile(root as unknown as FileSystemDirectoryHandle, "game.gam", 3);
-  deepEqual([...bytes], [1, 2, 3]);
+test("web project bounded reads enforce actual bytes, snapshot length and zero/exact limits", async () => {
+  const { root, fs } = fixture();
+  const signal = new AbortController().signal;
+  const exact = await fs.readProjectBounded("project", "game.gam", 3, signal);
+  ok(exact.ok);
+  deepEqual([...exact.value], [1, 2, 3]);
+  const emptyFile = { bytes: new Uint8Array() };
+  root.children.set("empty.bin", emptyFile);
+  const empty = await fs.readProjectBounded("project", "empty.bin", 0, signal);
+  ok(empty.ok);
+  deepEqual([...empty.value], []);
+  deepEqual([...await readBoundedWebProjectFile(root as unknown as FileSystemDirectoryHandle, "empty.bin", 0, signal)], []);
+  const zero = await fs.readProjectBounded("project", "game.gam", 0, signal);
+  ok(!zero.ok);
+
   const file = root.children.get("game.gam");
   if (!file || file instanceof FakeDirectory) throw new Error("fixture file missing");
   file.reportedSize = 2;
-  await rejects(readBoundedWebProjectFile(root as unknown as FileSystemDirectoryHandle, "game.gam", 2), /bounded read limit/);
+  file.bytes = new Uint8Array([1, 2, 3, 4]);
+  await rejects(readBoundedWebProjectFile(root as unknown as FileSystemDirectoryHandle, "game.gam", 3, signal), /exceeded the 3-byte bounded read limit/);
+  file.reportedSize = 4;
+  file.bytes = new Uint8Array([1, 2, 3]);
+  await rejects(readBoundedWebProjectFile(root as unknown as FileSystemDirectoryHandle, "game.gam", 4, signal), /changed or was truncated/);
 });
+
+test("web project bounded reads cancel blocked reads and release listeners and locks", async () => {
+  const { root, fs } = fixture();
+  let cancelled = false;
+  let aborted = false;
+  let stream: ReadableStream<Uint8Array> | undefined;
+  let markReadStarted = (): void => undefined;
+  let stopRead: (() => void) | undefined;
+  const readStarted = new Promise<void>((resolve) => { markReadStarted = resolve; });
+  const listeners = new Set<() => void>();
+  const signal = {
+    get aborted() { return aborted; },
+    addEventListener(_type: "abort", listener: () => void) { listeners.add(listener); },
+    removeEventListener(_type: "abort", listener: () => void) { listeners.delete(listener); },
+  };
+  const file = root.children.get("game.gam");
+  if (!file || file instanceof FakeDirectory) throw new Error("fixture file missing");
+  file.streamFactory = () => stream = new ReadableStream<Uint8Array>({
+    pull() {
+      markReadStarted();
+      return new Promise<void>((resolve) => { stopRead = resolve; });
+    },
+    cancel() {
+      cancelled = true;
+      stopRead?.();
+    },
+  });
+  const pending = fs.readProjectBounded("project", "game.gam", 3, signal);
+  await readStarted;
+  equal(listeners.size, 1);
+  aborted = true;
+  for (const listener of listeners) listener();
+  equal(cancelled, true);
+  const result = await pending;
+  ok(!result.ok);
+  equal(listeners.size, 0);
+  if (!stream) throw new Error("stream fixture missing");
+  equal(stream.locked, false);
+});
+
+test("web project bounded reads reject pre-abort, wrong project and invalid path", async () => {
+  const { root, fs } = fixture();
+  let fileLookups = 0;
+  const getFileHandle = root.getFileHandle.bind(root);
+  root.getFileHandle = async (name, options) => {
+    fileLookups += 1;
+    return getFileHandle(name, options);
+  };
+  const controller = new AbortController();
+  controller.abort();
+  const preAborted = await fs.readProjectBounded("project", "game.gam", 3, controller.signal);
+  ok(!preAborted.ok);
+  equal(preAborted.error.code, "io-error");
+  equal(fileLookups, 0);
+  const wrongProject = await fs.readProjectBounded("other", "game.gam", 3, new AbortController().signal);
+  ok(!wrongProject.ok);
+  equal(wrongProject.error.code, "unavailable");
+  const invalidPath = await fs.readProjectBounded("project", "../game.gam", 3, new AbortController().signal);
+  ok(!invalidPath.ok);
+  equal(invalidPath.error.code, "invalid-path");
+  equal(fileLookups, 0);
+});
+
 test("web filesystem reads a bounded file prefix", async () => {
   const { fs } = fixture();
   const prefix = await fs.readPrefix?.("game.gam", 2);

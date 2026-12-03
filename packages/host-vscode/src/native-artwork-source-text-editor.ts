@@ -51,7 +51,7 @@ export function createNativeArtworkSourceTextEditorProvider(
     const key = keyFor(document);
     return {
       identity, dirty: document.isDirty, readOnly: null, canUndo: false, canRedo: false, edits: [],
-      saving: savingDocuments.has(key), saveError: null, conflict: null, artwork: parsed.value.artwork,
+      saving: savingDocuments.has(key), saveError: null, conflict: null, artwork: parsed.value.artwork, sourceText: parsed.value.text,
     };
   };
   const checkBacking = async (document: vscode.TextDocument): Promise<void> => {
@@ -85,6 +85,7 @@ export function createNativeArtworkSourceTextEditorProvider(
       ...lastValid,
       dirty: document.isDirty,
       saving: savingDocuments.has(key),
+      sourceText: document.getText(),
       readOnly: { code: "no-same-version-writer", message: `The source is invalid. The visual editor is read-only until it is valid. ${invalidReason(document)}` },
     };
   };

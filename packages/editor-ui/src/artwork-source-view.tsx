@@ -1,10 +1,11 @@
-import { createEditTracker, defineCommands, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
-import type { Capability, DocumentEdited } from "@tk-reawakened/platform-services";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { createEditTracker, defineCommands, previewArtworkSource, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
+import { platformError, type Capability, type DocumentEdited, type FileSystemService, type ReadSignal } from "@tk-reawakened/platform-services";
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { ArtworkRegionMap } from "./artwork-region-map.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
+import { AssetRefreshContext } from "./asset-refresh.ts";
 
 export type ArtworkSourceViewDocument = ViewDocument<ArtworkSourceSnapshot, ArtworkSourceCommand>;
 export interface ArtworkSourceViewProps {
@@ -12,10 +13,15 @@ export interface ArtworkSourceViewProps {
   readonly capabilities: ReadonlySet<Capability>;
   readonly pendingEdits: PendingEdits;
   readonly onEdited: (event: DocumentEdited) => void;
+  readonly previewStorage: Pick<FileSystemService, "listProject" | "readProjectBounded"> | null;
 }
 type Drafts = Readonly<Record<string, string>>;
 const draftKey = (namespace: string, recordId: string, property: string): string => JSON.stringify([namespace, recordId, property]);
 const problem = (error: unknown): string => error instanceof Error ? error.message : String(error);
+const UNAVAILABLE_PREVIEW_STORAGE: Pick<FileSystemService, "listProject" | "readProjectBounded"> = {
+  listProject: async () => platformError("unavailable", "This host cannot safely stream artwork dependencies. Source editing and the geometry map remain available."),
+  readProjectBounded: async () => platformError("unavailable", "This host cannot safely stream artwork dependencies. Source editing and the geometry map remain available."),
+};
 
 interface RegionCropContext {
   readonly enabled: boolean;
@@ -148,10 +154,17 @@ function CanvasGrowthEditor({ canvas, disabled, value, revision, hasDraft, basel
 }
 
 /** Edits approved artwork-source fields through the shared document lifecycle; pixels and recipes are not authored here. */
-export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }: ArtworkSourceViewProps) {
+export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, previewStorage }: ArtworkSourceViewProps) {
   const snapshot = useDocumentSnapshot(doc);
+  const assetRevision = useContext(AssetRefreshContext);
+  const loadPreview = useMemo(() => (frameId: string, signal: ReadSignal) => previewArtworkSource({
+    projectId: doc.identity.projectId, sourcePath: doc.identity.path, sourceText: snapshot.sourceText,
+    frameId, fs: previewStorage ?? UNAVAILABLE_PREVIEW_STORAGE, signal,
+  }), [doc.identity.projectId, doc.identity.path, snapshot.sourceText, previewStorage, assetRevision]);
   const submitted = useRef(createEditTracker());
   const queue = useRef(Promise.resolve());
+  const pendingRegionNames = useRef(new Set<string>());
+  const pendingRegionIds = useRef(new Set<string>());
   const revisions = useRef<Record<string, number>>({});
   const [drafts, setDrafts] = useState<Drafts>({});
   const draftsRef = useRef(drafts);
@@ -297,6 +310,34 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
     input?.focus({ preventScroll: true });
     input?.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
+  const cropDraftRegions = new Set<string>();
+  for (const frame of artwork.frames) for (const { region } of frame.regions) {
+    if (CROP_AXES.some((axis) => dirtyGeometryAxes.current.has(draftKey("geometry", `${frame.id}:${region}`, axis)))) {
+      cropDraftRegions.add(`${frame.id}:${region}`);
+    }
+  }
+  const createRegion = async (frameId: string, rect: readonly [number, number, number, number]): Promise<{ readonly frameId: string; readonly regionId: string } | null> => {
+    if (disabled) return null;
+    const names = new Set([...artwork.regions.map((region) => region.name), ...pendingRegionNames.current]);
+    let ordinal = 1;
+    while (names.has(`Region ${ordinal}`)) ordinal += 1;
+    const name = `Region ${ordinal}`;
+    const reservedIds = new Set([...artwork.regions.map((region) => region.id), ...artwork.retired.regions, ...pendingRegionIds.current]);
+    let regionId: string;
+    do { regionId = `region-${globalThis.crypto.randomUUID()}`; } while (reservedIds.has(regionId));
+    pendingRegionNames.current.add(name);
+    pendingRegionIds.current.add(regionId);
+    try {
+      const accepted = await run({ type: "add-artwork-source-region", frameId, regionId, name, rect });
+      return accepted ? { frameId, regionId } : null;
+    } finally {
+      pendingRegionNames.current.delete(name);
+      pendingRegionIds.current.delete(regionId);
+    }
+  };
+  const editRegion = (frameId: string, regionId: string, previousRect: readonly [number, number, number, number], rect: readonly [number, number, number, number]): void => {
+    void run({ type: "set-artwork-source-region-rect", frameId, regionId, previousRect, rect });
+  };
   return <main class="tkr-artwork-source-editor" aria-label="Native artwork source">
     <header>
       <h1>Native artwork source</h1>
@@ -311,7 +352,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
       {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <button type="button" disabled={resolving} onClick={() => void resolve("reload")}>Use the version on disk</button>}
     </section>}
     {Object.keys(drafts).length > 0 && <p role="status">Unapplied field changes will not be saved. <button type="button" onClick={discardDrafts}>Discard unapplied changes</button></p>}
-    <ArtworkRegionMap artwork={artwork} inspectEnabled={!disabled} onInspect={inspectCrop}>
+    <ArtworkRegionMap artwork={artwork} preview={loadPreview} inspectEnabled={!disabled} mutationsEnabled={!disabled}
+      cropDraftRegions={cropDraftRegions} onInspect={inspectCrop} onCreateRegion={createRegion} onEditRegion={editRegion}>
     <aside class="tkr-artwork-source-inspector" aria-label="Source inspector" ref={inspector}>
     <h2>Source inspector</h2>
     <CanvasGrowthEditor canvas={artwork.canvas} disabled={disabled}
