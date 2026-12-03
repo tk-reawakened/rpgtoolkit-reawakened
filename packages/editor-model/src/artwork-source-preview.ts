@@ -1,5 +1,5 @@
 import { decodeTexture, foldPath, inspectCanonicalArtworkPng, imageDimensions, utf8Decode, type DecodedTexture } from "@tk-reawakened/core";
-import { readArtworkSourceWithMetrics, type ArtworkFrame, type ArtworkSource } from "@tk-reawakened/native-data";
+import { readArtworkSourceWithMetrics, type ArtworkFrame, type ArtworkSource, type ArtworkSourceReadWithMetricsResult, type NativeTileSample } from "@tk-reawakened/native-data";
 import type { DirectoryEntry, FileSystemService, ReadSignal } from "@tk-reawakened/platform-services";
 import { sha256Hex } from "./document-history.ts";
 import { createArtworkSourcePreviewBudget } from "./artwork-source-preview-budget.ts";
@@ -15,35 +15,43 @@ const MAX_CANVAS_PIXELS = 16_777_216;
 const MAX_VISITS = 67_108_864;
 const MAX_LIVE_RGBA_BYTES = 256 * 1024 * 1024;
 type PreviewFs = Pick<FileSystemService, "listProject" | "readProjectBounded">;
-export interface ArtworkSourcePreviewOptions {
-  readonly projectId: string;
+type PreviewIoOptions = { readonly projectId: string; readonly fs: PreviewFs; readonly signal: ReadSignal };
+export interface ArtworkSourcePreviewOptions extends PreviewIoOptions {
   readonly sourcePath: string;
   readonly sourceText: string;
   readonly frameId: string;
-  readonly fs: PreviewFs;
-  readonly signal: ReadSignal;
 }
 export type ArtworkSourcePreviewResult =
   | { readonly ok: true; readonly picture: DecodedTexture }
   | { readonly ok: false; readonly message: string };
+export type ManagedArtworkSample = Extract<NativeTileSample, { readonly source: string }>;
+export interface ManagedArtworkSamplePreviewOptions extends PreviewIoOptions {
+  readonly sample: ManagedArtworkSample;
+}
+export type ManagedArtworkSamplePreviewResult =
+  | { readonly ok: true; readonly picture: DecodedTexture; readonly rect: readonly [number, number, number, number] }
+  | { readonly ok: false; readonly message: string };
+type ParsedArtworkSource = Extract<ArtworkSourceReadWithMetricsResult, { readonly ok: true }>;
+type CompositionOptions = PreviewIoOptions & { readonly sourcePath: string; readonly frameId: string };
 type ResolvedPath = { readonly path: string; readonly key: string };
 type LoadedSource = { readonly path: ResolvedPath; readonly artwork: ArtworkSource };
+type PreparedRoot = { readonly path: ResolvedPath; readonly frame: ArtworkFrame; readonly listings: Map<string, readonly DirectoryEntry[]> };
 type ImageRecord = { readonly path: ResolvedPath; managed: boolean; bytes?: Uint8Array; decoded?: DecodedTexture; width?: number; height?: number };
 type FrameNode = { readonly key: string; readonly source: LoadedSource; readonly frame: ArtworkFrame; readonly dependencies: FrameNode[] };
-
 const abortError = (): Error => new Error("Artwork preview was cancelled.");
 const isAborted = (signal: ReadSignal): boolean => signal.aborted;
 function assertLive(signal: ReadSignal): void { if (isAborted(signal)) throw abortError(); }
 function folded(value: string): string { return foldPath(value); }
 function safeSegments(path: string): string[] | null {
-  if (!path || path.startsWith("/") || path.includes("\\") || /^[A-Za-z]:/.test(path) || /[\u0000-\u001f\u007f]/.test(path)) return null;
+  if (!path || path.startsWith("/") || path.includes("\\") || /[\u0000-\u001f\u007f]/.test(path)) return null;
   const parts = path.split("/").filter((part) => part !== "" && part !== ".");
-  return parts.length > 0 && !parts.includes("..") ? parts : null;
+  if (parts.length === 0 || parts.includes("..") || /^[A-Za-z][A-Za-z\d+.-]*:/.test(parts[0]!)) return null;
+  return parts;
 }
 function normalizedPath(path: string): string | null { const parts = safeSegments(path); return parts === null ? null : parts.join("/"); }
 function isFileEntry(entry: DirectoryEntry): boolean { return entry.kind === "file"; }
 
-async function resolveProjectPath(options: ArtworkSourcePreviewOptions, path: string, listingCache: Map<string, readonly DirectoryEntry[]>): Promise<ResolvedPath> {
+async function resolveProjectPath(options: PreviewIoOptions, path: string, listingCache: Map<string, readonly DirectoryEntry[]>): Promise<ResolvedPath> {
   const normalized = normalizedPath(path);
   if (normalized === null) throw new Error(`Unsafe project path: ${path}`);
   const parts = normalized.split("/");
@@ -104,21 +112,33 @@ function canonicalFold(path: string): string { return folded(path); }
 /** Resolve and compose one accepted native-artwork frame without modifying project files. */
 export async function previewArtworkSource(options: ArtworkSourcePreviewOptions): Promise<ArtworkSourcePreviewResult> {
   try {
-    assertLive(options.signal);
+    const signal = options.signal;
+    assertLive(signal);
     const rootPathText = normalizedPath(options.sourcePath);
     if (rootPathText === null) throw new Error(`Unsafe project path: ${options.sourcePath}`);
-    if (!rootPathText.toLowerCase().endsWith(".tkrart")) throw new Error("The artwork source path must end in .tkrart.");
+    if (!folded(rootPathText).endsWith(".tkrart")) throw new Error("The artwork source path must end in .tkrart.");
     const rootParsed = readArtworkSourceWithMetrics(options.sourceText);
     if (!rootParsed.ok) throw new Error(rootParsed.problems.map((problem) => problem.message).join("; "));
-    const rootFrame = rootParsed.artwork.frames.find((frame) => frame.id === options.frameId);
+    const composed = await composeArtworkSource({ ...options, sourcePath: rootPathText, signal }, rootParsed);
+    assertLive(signal);
+    return composed;
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "The artwork preview could not be prepared." };
+  }
+}
+
+async function composeArtworkSource(options: CompositionOptions, rootParsed: ParsedArtworkSource, preparedRoot: PreparedRoot | null = null): Promise<ArtworkSourcePreviewResult> {
+  try {
+    assertLive(options.signal);
+    const rootFrame = preparedRoot?.frame ?? rootParsed.artwork.frames.find((frame) => frame.id === options.frameId);
     if (rootFrame === undefined) throw new Error(`Artwork source has no frame named ${options.frameId}.`);
-    if (!frameHasPixels(rootFrame)) {
+    if (!frameHasPixels(rootFrame) && preparedRoot === null) {
       assertLive(options.signal);
       return { ok: true, picture: { w: rootParsed.artwork.canvas[0], h: rootParsed.artwork.canvas[1], rgba: new Uint8Array(rootParsed.artwork.canvas[0] * rootParsed.artwork.canvas[1] * 4) } };
     }
 
-    const listings = new Map<string, readonly DirectoryEntry[]>();
-    const rootResolved = await resolveProjectPath(options, rootPathText, listings);
+    const listings = preparedRoot?.listings ?? new Map<string, readonly DirectoryEntry[]>();
+    const rootResolved = preparedRoot?.path ?? await resolveProjectPath(options, options.sourcePath, listings);
     const rootSource: LoadedSource = { path: rootResolved, artwork: rootParsed.artwork };
     const sources = new Map<string, LoadedSource>([[rootResolved.key, rootSource]]);
     const payloadPaths = new Map<string, ResolvedPath>();
@@ -143,7 +163,7 @@ export async function previewArtworkSource(options: ArtworkSourcePreviewOptions)
 
     const getSource = async (sourcePath: string): Promise<LoadedSource> => {
       const resolved = await resolveProjectPath(options, sourcePath, listings);
-      if (!resolved.path.toLowerCase().endsWith(".tkrart")) throw new Error(`Managed artwork source ${resolved.path} must end in .tkrart.`);
+      if (!folded(resolved.path).endsWith(".tkrart")) throw new Error(`Managed artwork source ${resolved.path} must end in .tkrart.`);
       const cached = sources.get(resolved.key);
       if (cached !== undefined) return cached;
       const remaining = MAX_YAML_BYTES - yamlBytes;
@@ -421,5 +441,50 @@ export async function previewArtworkSource(options: ArtworkSourcePreviewOptions)
     return { ok: true, picture };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "The artwork preview could not be prepared." };
+  }
+}
+/** Preview a managed sample from its saved source manifest and return the exact named crop. */
+export async function previewManagedArtworkSample(options: ManagedArtworkSamplePreviewOptions): Promise<ManagedArtworkSamplePreviewResult> {
+  const projectId = options.projectId;
+  const fs = options.fs;
+  const readSignal = options.signal;
+  const sample = options.sample;
+  const sourceText = sample.source;
+  const frameId = sample.frame;
+  const regionId = sample.region;
+  try {
+    assertLive(readSignal);
+    const sourcePath = normalizedPath(sourceText);
+    if (sourcePath === null) throw new Error(`Unsafe project path: ${sourceText}`);
+    if (!folded(sourcePath).endsWith(".tkrart")) throw new Error("The artwork source path must end in .tkrart.");
+
+    const listings = new Map<string, readonly DirectoryEntry[]>();
+    const previewOptions: PreviewIoOptions = { projectId, fs, signal: readSignal };
+    const rootPath = await resolveProjectPath(previewOptions, sourcePath, listings);
+    const read = await fs.readProjectBounded(projectId, rootPath.path, MAX_YAML_BYTES, readSignal);
+    assertLive(readSignal);
+    if (!read.ok) throw new Error(`Cannot read artwork source ${rootPath.path}: ${read.error.message}`);
+    if (read.value.length > MAX_YAML_BYTES) throw new Error(`Artwork source ${rootPath.path} exceeded its 4 MiB bounded read limit.`);
+    let text: string;
+    try { text = utf8Decode(read.value); } catch { throw new Error(`Artwork source ${rootPath.path} is not valid UTF-8.`); }
+    const rootParsed = readArtworkSourceWithMetrics(text);
+    if (!rootParsed.ok) throw new Error(`Artwork source ${rootPath.path} is invalid: ${rootParsed.problems.map((problem) => problem.message).join("; ")}`);
+    const rootSource: LoadedSource = { path: rootPath, artwork: rootParsed.artwork };
+    const frame = frameById(rootSource, frameId);
+    const rect = regionRect(rootSource, frame, regionId);
+
+    const compositionOptions: CompositionOptions = {
+      projectId,
+      sourcePath: rootPath.path,
+      frameId,
+      fs,
+      signal: readSignal,
+    };
+    const composed = await composeArtworkSource(compositionOptions, rootParsed, { path: rootPath, frame, listings });
+    assertLive(readSignal);
+    if (!composed.ok) return composed;
+    return { ok: true, picture: composed.picture, rect };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "The managed artwork preview could not be prepared." };
   }
 }
