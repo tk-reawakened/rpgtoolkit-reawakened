@@ -33,6 +33,7 @@ Only the test probe changes. Do not modify production audio or the CI gate. Do n
 The test-only meter emits `measurement-progress` after each 24,000 newly processed frames. Its waiter accepts only strictly increasing progress no greater than the requested frame count, retains the inactivity timeout, and enforces a monotonic absolute deadline at three inactivity windows. It accepts `measured` only for the exact requested frame count. Both ordinary captures and the armed post-rejection capture use this waiter; selected-voice and PCM-energy assertions remain unchanged.
 
 Deterministic fake-clock tests cover a full sound-bearing capture beyond the first inactivity window, a never-completing capture bounded by the absolute deadline, duplicate/backward/out-of-range progress, a short terminal reply, and a no-progress timeout. The meter unit and desktop CSP contract tests pass. No production audio code, desktop gate, or failed live macOS proof was changed or rerun.
+The SF2-after-rejection evaluation also contains two full 3-second captures, a controlled meter capture, and bounded ready/rejection/play waits. Its single page evaluation now receives a per-request 150-second CDP limit (covering the inner absolute deadlines plus setup headroom); the CDP handshake and every other request keep the existing 30-second default. A focused test verifies the override applies only to this selected evaluation and does not change later request bounds.
 
 ## Verification
 

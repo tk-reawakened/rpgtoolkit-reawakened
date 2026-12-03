@@ -42,8 +42,10 @@ test("decoder-rejection probe measures SF2 and verifies the raw rejected-page li
   const playback = passingPlayback();
   const lifecycle = rejectedPageDecoder();
   const responses = [false, lifecycle, playback, false, lifecycle];
-  const evaluate = async (expression) => {
+  const evaluateOptions = [];
+  const evaluate = async (expression, options) => {
     calls.push(expression);
+    evaluateOptions.push(options);
     return responses[calls.length - 1];
   };
 
@@ -59,6 +61,7 @@ test("decoder-rejection probe measures SF2 and verifies the raw rejected-page li
   assert.ok(calls[2].includes("'/apps/desktop/worklet.js'"));
   assert.equal(calls[3], "window.__decoderProbePending");
   assert.equal(calls[4], "window.__decoderProbeLifecycle");
+  assert.deepEqual(evaluateOptions, [undefined, undefined, { timeoutMs: 150_000 }, undefined, undefined]);
 });
 
 test("decoder-rejection probe rejects an absent raw page state instead of coercing it", async () => {

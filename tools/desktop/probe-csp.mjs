@@ -4,11 +4,18 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { evaluateSf2Playback } from "./worklet-decoder-verdict.mjs";
+export const SF2_METER_EVALUATION_TIMEOUT_MS = 150_000;
+
+const evaluateSf2MeterCapture = (evaluate, runnerFilename, workletFilename) => evaluate(
+  `import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`,
+  { timeoutMs: SF2_METER_EVALUATION_TIMEOUT_MS },
+);
+
 
 export async function verifySf2AfterDecoderRejection(evaluate, runnerFilename, workletFilename, pendingPhase) {
   const pageDecoderPendingBeforeMeasurement = await evaluate("window.__decoderProbePending");
   const pageDecoderLifecycleBeforeMeasurement = await evaluate("window.__decoderProbeLifecycle");
-  const playback = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`);
+  const playback = await evaluateSf2MeterCapture(evaluate, runnerFilename, workletFilename);
   const pageDecoderPending = await evaluate("window.__decoderProbePending");
   const pageDecoderLifecycle = await evaluate("window.__decoderProbeLifecycle");
   const rejectedBefore = pageDecoderLifecycleBeforeMeasurement?.rejected;
@@ -249,7 +256,7 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
     if (!pending.passedGate || pending.tick <= 0 || pending.error !== undefined) {
       throw new Error(`desktop game did not remain playable while decoder initialization was pending: ${JSON.stringify(pending)}`);
     }
-    const sf2WhilePending = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeSf2WhileDecoderPending('/apps/desktop/${workletFilename}'))`);
+    const sf2WhilePending = await evaluateSf2MeterCapture(evaluate, runnerFilename, workletFilename);
     const decoderStillPending = await evaluate("window.__decoderProbePending");
     const decoderLifecycleStillPending = await evaluate("window.__decoderProbeLifecycle");
     const sf2WhilePendingVerdict = evaluateSf2Playback({
