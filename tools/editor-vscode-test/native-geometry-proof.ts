@@ -11,6 +11,21 @@ type Expect = typeof playwrightExpect;
 const boardPath = "Boards/garden-geometry.brd";
 const terrain = (surface: Surface) => surface.getByRole("region", { name: "Scene terrain editor" });
 
+async function expectPicturePixel(surface: Surface, expect: Expect, x: number, y: number, rgba: readonly number[]): Promise<void> {
+  const canvas = surface.getByRole("region", { name: "Collision and walk-behind", exact: true }).locator(".tkr-geometry-picture canvas");
+  await expect.poll(() => canvas.evaluate((element, point) => {
+    const picture = element as HTMLCanvasElement;
+    const drawing = picture.parentElement?.querySelector<SVGSVGElement>("[data-tkr-geometry-canvas]");
+    const context = picture.getContext("2d");
+    if (drawing === null || drawing === undefined || context === null) throw new Error("The native geometry picture did not render.");
+    const view = drawing.viewBox.baseVal;
+    return Array.from(context.getImageData(
+      Math.floor((point.x + 0.5 - view.x) * picture.width / view.width),
+      Math.floor((point.y + 0.5 - view.y) * picture.height / view.height), 1, 1,
+    ).data);
+  }, { x, y })).toEqual(rgba);
+}
+
 export async function proveNativeGeometry(expect: Expect, host: {
   readonly read: (path: string) => Promise<Uint8Array>;
   readonly openScene: () => Promise<Surface>;
@@ -29,6 +44,8 @@ export async function proveNativeGeometry(expect: Expect, host: {
   };
   await (await chooseFence()).getByRole("button", { name: "Open tile source", exact: true }).click();
   let tile = await host.openedOwner(GEOMETRY_TILE);
+  await expectPicturePixel(tile, expect, 1, 1, [27, 159, 55, 255]);
+  await expectPicturePixel(tile, expect, 16, 16, [0, 0, 0, 0]);
   await drawNativeShape(tile, expect, "solid", "Fence rails", [[16, 5], [16, 12]]);
   equal(await text(GEOMETRY_TILE), geometryTileText, "applying the shape does not implicitly save the owner");
   tile = await host.verifyOwnerHistory(tile);
@@ -48,6 +65,8 @@ export async function proveNativeGeometry(expect: Expect, host: {
   await palette.getByLabel("Pack asset", { exact: true }).selectOption("arch");
   await palette.getByRole("button", { name: "Open pack source", exact: true }).click();
   const pack = await host.openedOwner(GEOMETRY_PACK);
+  await expectPicturePixel(pack, expect, -15, -31, [27, 159, 55, 255]);
+  await expectPicturePixel(pack, expect, 0, -16, [0, 0, 0, 0]);
   await pack.getByRole("region", { name: "Collision and walk-behind", exact: true }).getByLabel("Pack asset", { exact: true }).selectOption("arch");
   await drawNativeShape(pack, expect, "under", "Lintel", [[-12, -27], [12, -27], [12, -20], [-12, -20]]);
   equal(await text(GEOMETRY_PACK), geometryPackText);

@@ -160,6 +160,10 @@ See [the native scene import contract](spec/formats/native-scene.md#import-from-
 
 Use **Open tile source** or **Open pack source** from the native scene editor to edit the original asset. An open solid barrier can stop a player at a fence rail without blocking the whole tile. A closed walk-behind region lets the player pass behind the artwork but does not stop movement. A tile's points are relative to its top-left corner; a pack asset's points are relative to its anchor. The source editor shows both kinds of shape over the artwork.
 
+A native tile can use a crop from an ordinary picture or a named region in a saved `.tkrart` source. For a managed sample, the geometry editor resolves its source, frame ID and region ID through the bounded artwork-preview pipeline and shows that region's actual pixels and dimensions, with the crop's top-left at the tile's origin. It does not show the whole artwork canvas, resize the crop, or assume a 32×32 legacy tile. For an animated tile, this geometry view previews the first authored cel.
+
+While a managed preview is loading, unavailable or invalid, show the reason and leave its picture bounds unknown. Remove any previous sample's pixels and bounds immediately when its reference or asset revision changes; a late result must not restore them. A convenient grid extent is navigation space, not an invented picture frame. Geometry remains editable when preview is unavailable, including on a host without bounded project reads. Opening the view, refreshing assets and editing geometry never publish pixels or replace the managed source/frame/region references.
+
 Choose a pack asset and place it on the scene. Move, copy or delete it as one object, or use **Open placement source** to edit its shared asset. A copy gets its own placement ID but keeps its link to the pack. Saving the source changes the linked placements the next time the scene is built; it does not rewrite the scene. The `.brd` output is generated, not the place to edit these records.
 
 See [tile geometry](spec/formats/native-tile.md#geometry-and-program-activation) and [pack placements](spec/formats/native-scene.md#pack-placements).
