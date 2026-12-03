@@ -91,6 +91,21 @@ test("meter progress cannot extend the capture beyond its absolute deadline", as
   assert.equal(port.listeners.size, 0);
 });
 
+test("late progress cannot renew an overdue inactivity deadline", async () => {
+  const port = new SilentMessagePort();
+  const timers = new FakeTimers();
+  const pending = measureCapture(createMeter(port), 48_000, null, 30, timers);
+  timers.setTime(31);
+  port.dispatch({ kind: "measurement-progress", frames: 24_000 });
+  await assert.rejects(pending, (error) => {
+    assert.match(error.message, /"meterFramesProcessed":0/);
+    assert.equal(error.cause.message, "worklet did not report measured");
+    return true;
+  });
+  assert.equal(port.listeners.size, 0);
+  assert.equal(timers.pending.size, 0);
+});
+
 test("meter rejects a terminal response at the absolute deadline", async () => {
   const port = new SilentMessagePort();
   const timers = new FakeTimers();

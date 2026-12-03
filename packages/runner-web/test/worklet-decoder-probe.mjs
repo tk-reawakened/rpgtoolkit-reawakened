@@ -25,6 +25,7 @@ const defaultMeterTimers = {
 function waitForMeasurement(port, timeoutMs, expectedFrames, timers = defaultMeterTimers) {
   return new Promise((resolve, reject) => {
     const absoluteDeadline = timers.now() + timeoutMs * 3;
+    let inactivityDeadline = timers.now() + timeoutMs;
     let lastProgressFrames = 0;
     let timer = null;
     const removeListener = () => port.removeEventListener("message", handler);
@@ -36,17 +37,22 @@ function waitForMeasurement(port, timeoutMs, expectedFrames, timers = defaultMet
       reject(error);
     };
     const timeout = () => fail(new Error("worklet did not report measured"));
-    const resetTimeout = () => {
+    const scheduleTimeout = () => {
       if (timer !== null) timers.clearTimeout(timer);
-      const remainingMs = absoluteDeadline - timers.now();
+      const remainingMs = Math.min(absoluteDeadline, inactivityDeadline) - timers.now();
       if (remainingMs <= 0) {
         timeout();
         return;
       }
-      timer = timers.setTimeout(timeout, Math.min(timeoutMs, remainingMs));
+      timer = timers.setTimeout(timeout, remainingMs);
+    };
+    const resetInactivityDeadline = () => {
+      inactivityDeadline = timers.now() + timeoutMs;
+      scheduleTimeout();
     };
     const handler = (event) => {
-      if (timers.now() >= absoluteDeadline) {
+      const now = timers.now();
+      if (now >= absoluteDeadline || now >= inactivityDeadline) {
         timeout();
         return;
       }
@@ -54,7 +60,7 @@ function waitForMeasurement(port, timeoutMs, expectedFrames, timers = defaultMet
         const frames = event.data.frames;
         if (Number.isSafeInteger(frames) && frames > lastProgressFrames && frames <= expectedFrames) {
           lastProgressFrames = frames;
-          resetTimeout();
+          resetInactivityDeadline();
         }
         return;
       }
@@ -68,7 +74,7 @@ function waitForMeasurement(port, timeoutMs, expectedFrames, timers = defaultMet
       removeListener();
       resolve(event.data);
     };
-    resetTimeout();
+    scheduleTimeout();
     port.addEventListener("message", handler);
     port.start();
   });
