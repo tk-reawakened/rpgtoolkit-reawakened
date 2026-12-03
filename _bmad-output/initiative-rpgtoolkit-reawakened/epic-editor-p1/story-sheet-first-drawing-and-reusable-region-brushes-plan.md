@@ -2,14 +2,14 @@
 title: 'Sheet-first drawing and reusable region brushes'
 type: feature
 ticket: 23
-status: in-review
+status: in-progress
 baseline_revision: 28db4d0478de1ae6586811ef1cf30d9163f8b768
 route: full
 route_source: auto
 risk: high
 review: quick
 review_source: pinned
-slice_review_base: 6c1b232a7186bf5c89503b613a5faae32b6370ee
+slice_review_base: 2ad644557c2b5cf013115abca538437b1934f39b
 lenses_ran: [quick]
 ---
 
@@ -94,6 +94,21 @@ Owner continuation: implement real native pixels first, then visual named-region
 - [ ] Prove exact low-alpha/layer/recipe/patch results, signed destination clipping, stable frame/region lookup, duplicate canonical paths, missing/cyclic/colliding references, malformed PNG/digest/UTF-8, bounded stream overflow/change/cancellation, aggregate refusal before decode/allocation, late-result suppression, refresh and accepted-unsaved-source rendering. Keep boundary fixtures tiny or use byte/work accounting rather than allocating to production limits. Existing map and source-edit tests must still pass. Exercise the actual Chromium browser-folder path and packaged VS Code's honest unsupported-input boundary; preserve save/reopen and source authority. Inspect wide and compact screenshots against the Connected Editor reference. Obtain independent review of the final head and protected CI before merge.
 
 Implementation ownership: filesystem contracts/adapters and their tests form one slice; shared preview planning/composition and reusable image inspection form another. The integrating session owns source snapshot propagation, shared UI, browser/packaged proofs, documentation and PR delivery. No implementation worker runs a whole build or suite while edits remain in flight.
+
+### Native visual region-authoring slice
+
+Continue #2322 in isolated `feat/2322-native-region-authoring`, initially based on preview PR #3998 at `2ad644557c2b5cf013115abca538437b1934f39b`. Wait for that PR's protected merge before merging this slice; then rebase only this slice onto the merged main revision. Do not touch the owner's checkout or close #2322 yet. No new PNG publication, region deletion or brush placement is hidden in this slice.
+
+- [ ] Add source-preserving `addArtworkSourceRegion(source, frameId, regionId, name, rect)` in native-data. Atomically insert one global `{id,name}` and one selected-frame `{region,rect}` without regenerating existing records. Support valid block and flow/JSON lists, including empty lists, comments and CRLF; reuse the existing splice/reader conventions. Refuse missing frames, active/retired IDs, invalid names/rectangles and all native aggregate limits before returning an edit. Existing IDs, other frames and unowned bytes stay intact.
+- [ ] Extend `ArtworkSourceCommand` with `{type:"add-artwork-source-region", frameId, regionId, name, rect}`. Validate unknown command input, capture a fresh frozen rectangle for standalone history, and apply both source inserts as one command/Undo entry. Preserve native TextDocument authority through the existing generic VS Code codec route; never write a parallel source copy. Reuse the existing `set-artwork-source-region-rect` command and its `previousRect` stale guard for completed move/resize gestures.
+- [ ] Add registered Draw new region, Create whole-canvas region and gesture begin/update/finish/cancel actions in the shared map. Use browser SVG coordinate transforms and pointer capture rather than rebuilding browser layout. Creation includes both endpoint pixels and works in all directions; move clamps without changing size; four corner handles resize against the fixed opposite corner with minimum one-pixel size. Show a provisional outline only, commit once on release, and drop no-ops. Explicit cancellation, capture loss, frame change and disposal must never commit.
+- [ ] Allocate a fresh browser UUID-backed region ID for each creation, not a reusable counter; check identity at the writer boundary. Keep deterministic tests by providing controlled UUID results in the test environment. Preserve every unrelated field draft; disable only direct manipulation of a region with its own crop draft and all mutations in read-only/conflict/saving states. Handle accepted-snapshot-before-ack and ack-before-snapshot ordering without selecting or focusing a nonexistent/newly unrelated record. Keep keyboard creation and numeric crop editing equivalent to the pointer route, including unsupported-preview hosts.
+- [ ] Prove source preservation, fresh/retired ID rules, invalid/boundary and stale refusals, borrowed tuple safety, one-step Undo/Redo, separate gestures, actual signed pointer geometry, all corner clamps, cancellation/no-op, overlapping regions, delayed acknowledgements and draft isolation. New unit cases run individually below one second and have negative sensitivity evidence. Parent verifies real browser draw/move/resize, exact save/reopen and unchanged payloads, plus packaged VS Code creation/Undo/Redo/save through its TextDocument. Inspect wide/compact views against Connected Editor; record bounded browser-test exceptions where needed. Independent exact-head review and protected CI precede merge.
+
+Shared interfaces and ownership: the model worker owns native-data artwork writer/exports/tests and editor-model artwork command handling/tests; the UI worker owns region-map/source-view interactions, styling and their unit tests. The integrating session owns documentation, browser and packaged-host journeys, final joins and PR delivery. The new command's fields above are the shared contract. Map-to-view callbacks may remain internal; all host mutation crosses the existing document command path. No whole build or suite runs mid-flight.
+
+Impact scan: `ArtworkSourceCommand` is consumed by the model codec, `AnyCommand` union and shared artwork view; region strings occur in their unit fixtures. VS Code uses the generic codec route rather than an artwork-specific command switch. Existing serialized variants are unchanged; this is an additive authoring command, not a runtime/save or native-file schema change. The declared `ArtworkRegionMap` callers are the shared source view and its map tests.
+
 
 
 ## Plan Change Log
