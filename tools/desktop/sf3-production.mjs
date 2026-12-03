@@ -227,6 +227,7 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
         Promise.all([summarize(bank), summarize(midi)]).then(([bankEvidence, midiEvidence]) => {
           const ordered = bankEvidence.requestOrder < acceptedBank.order
             && acceptedBank.requestOrder === bankEvidence.requestOrder && acceptedBank.installed === true
+            && acceptedBank.order < midiEvidence.requestOrder
             && midiEvidence.requestOrder < ready.order && ready.requestOrder === midiEvidence.requestOrder
             && ready.order < play.order;
           const sameGameMusic = midiEvidence.track === "music" && cue.track === midiEvidence.track
@@ -252,6 +253,23 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
     || !received.ordered || !received.sameGameMusic) {
     throw new Error(`desktop worklet evidence did not bind the packaged bank and game music cue in order: ${JSON.stringify(received)}`);
   }
+
+  const held = await evaluate(`(() => {
+    const session = window.__session;
+    if (session === undefined || typeof session.advance !== "function") return false;
+    const advance = session.advance.bind(session);
+    window.__desktopSf3RestoreAdvance = () => {
+      session.advance = advance;
+      delete window.__desktopSf3RestoreAdvance;
+    };
+    session.advance = async (...args) => {
+      if (window.__desktopSf3CaptureHold === true) return;
+      return advance(...args);
+    };
+    window.__desktopSf3CaptureHold = true;
+    return true;
+  })()`);
+  if (!held) throw new Error("desktop live session cannot hold game simulation during selected-voice render capture");
 
   const windows = await evaluate(`new Promise(async (resolve, reject) => {
     const node = window.__desktopSf3Graph.node;
@@ -304,6 +322,10 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
       reject(error);
     }
   })`);
+  await evaluate(`(() => {
+    window.__desktopSf3CaptureHold = false;
+    window.__desktopSf3RestoreAdvance?.();
+  })()`);
   const output = windows.active;
   const muted = { ...windows.muted, baselineRms: output.rms, voice: windows.voice, volume: 0 };
   const recovered = { ...windows.recovered, voice: windows.voice, volume: windows.volume };

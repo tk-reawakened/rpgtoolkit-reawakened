@@ -49,6 +49,12 @@ test("desktop production evidence rejects a competing voice in measured windows"
   assert.throws(() => assertDesktopAudioEvidence(proof, expected), /full contiguous fixture-specific active render-window/);
 });
 
+
+test("desktop production evidence rejects loading the MIDI before bank acceptance", () => {
+  const proof = evidence();
+  proof.acceptedBank.order = proof.midi.requestOrder;
+  assert.throws(() => assertDesktopAudioEvidence(proof, expected), /before the MIDI load/);
+});
 test("desktop production evidence rejects an unbound game cue or out-of-order playback", () => {
   const proof = evidence();
   proof.play.cue = 13;

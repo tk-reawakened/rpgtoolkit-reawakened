@@ -10,8 +10,9 @@ export function assertDesktopAudioEvidence(evidence, expected) {
   "does not match the exact expected bank bytes");
   requireEvidence(evidence.acceptedBank?.bank?.id === expected.bankAsset
     && evidence.acceptedBank.installed === true && evidence.acceptedBank.requestOrder === evidence.bank.requestOrder
-    && evidence.bank.requestOrder < evidence.acceptedBank.order,
-  "was not accepted from the matching production worklet request");
+    && evidence.bank.requestOrder < evidence.acceptedBank.order
+    && evidence.acceptedBank.order < evidence.midi?.requestOrder,
+  "was not accepted from the matching production worklet request before the MIDI load");
   requireEvidence(evidence.midi !== null && typeof evidence.midi === "object"
     && evidence.midi.unknownBytes === false && evidence.midi.byteLength > 0
     && evidence.midi.sha256 === expected.midiSha256 && evidence.midi.asset === expected.midiAsset
