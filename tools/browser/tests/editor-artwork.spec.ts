@@ -2222,6 +2222,7 @@ test("browser native artwork keeps same-ID layer, frame and region name drafts i
     .toEqual(Array.from(new TextEncoder().encode(saved)));
   for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
   await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
+  await expect(page.getByRole("tab", { name: fixture.path, exact: true })).toHaveCount(0);
   await openFile(page, fixture.path);
   const reopened = page.getByRole("main", { name: "Native artwork source" });
   await expect(reopened.getByRole("region", { name: "Artwork layers" }).getByRole("listitem").first().getByLabel("Name")).toHaveValue("Layer draft");
