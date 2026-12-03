@@ -6,7 +6,7 @@
 //   node tools/mobile/build.mjs
 
 import { build } from "esbuild";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
@@ -21,9 +21,15 @@ const root = resolve(here, "..", "..");
 assertNoBuildOutputCollisions();
 mkdirSync(join(root, "apps", "mobile"), { recursive: true });
 const mobile = join(root, "packages", "runner-mobile");
-
+const appleProof = process.env.MOBILE_APPLE_PROOF === "1";
+if (appleProof && process.env.MOBILE_PROVENANCE_INSTRUMENT !== "1") {
+  throw new Error("MOBILE_APPLE_PROOF requires MOBILE_PROVENANCE_INSTRUMENT=1");
+}
 await build({
-  ...(await playerBundleOptions(root, { instrumented: process.env.MOBILE_PROVENANCE_INSTRUMENT === "1" })),
+  ...(await playerBundleOptions(root, {
+    instrumented: process.env.MOBILE_PROVENANCE_INSTRUMENT === "1",
+    target: appleProof ? "safari15" : "chrome120",
+  })),
   outfile: hostBuildOutput(root, "mobile", "player-mobile.js"),
 });
 
@@ -35,7 +41,7 @@ await build({
   bundle: true,
   format: "iife",
   platform: "browser",
-  target: "chrome120",
+  target: appleProof ? "safari15" : "chrome120",
   logLevel: "warning",
 });
 assertOnlyBundledDecoderWasm([
@@ -53,10 +59,32 @@ cpSync(hostBuildOutput(root, "mobile", "audio-worklet.js"), join(mobileAppAssets
 const provenanceManifestPath = join(mobileAppAssets, "audio-worklet.provenance.json");
 const rawWasmControlPath = join(mobileAppAssets, "raw-wasm-control.wasm");
 const originalPlayerMemberPath = join(mobileAppAssets, "player-mobile.original.js");
+const appleProofBootstrapPath = join(mobileAppAssets, "apple-host-audio-proof-bootstrap.js");
+const appleProofManifestPath = join(mobileAppAssets, "apple-host-audio-proof.json");
 // Proof-only files must not survive into an ordinary build that reuses this dist directory.
 rmSync(provenanceManifestPath, { force: true });
 rmSync(rawWasmControlPath, { force: true });
 rmSync(originalPlayerMemberPath, { force: true });
+rmSync(appleProofBootstrapPath, { force: true });
+rmSync(appleProofManifestPath, { force: true });
+if (appleProof) {
+  await build({
+    entryPoints: [join(here, "apple-host-audio-proof-bootstrap.mjs")],
+    outfile: appleProofBootstrapPath,
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    nodePaths: [join(mobile, "node_modules")],
+    target: "safari15",
+    logLevel: "warning",
+  });
+  const indexPath = join(mobile, "dist", "index.html");
+  const index = readFileSync(indexPath, "utf8");
+  const playerScript = '    <script src="/apps/mobile/player-mobile.js"></script>';
+  if (!index.includes(playerScript)) throw new Error("proof-only Apple player script insertion point changed");
+  writeFileSync(indexPath, index.replace(playerScript,
+    '    <script type="module" src="/apps/mobile/apple-host-audio-proof-bootstrap.js"></script>'));
+}
 
 // A proof-only build may prepend WebAssembly provenance instrumentation to the packaged worklet. The seam sits after
 // bundling and before packaging, so the shipped build and CSP are untouched: the ordinary build never sets this.
@@ -65,7 +93,10 @@ if (process.env.MOBILE_PROVENANCE_INSTRUMENT === "1") {
   const { createHash } = await import("node:crypto");
   const { writeFileSync: writeNow } = await import("node:fs");
   const playerPath = join(mobileAppAssets, "player-mobile.js");
-  const originalPlayer = await derivePlayerBundle(root, { instrumented: false });
+  const originalPlayer = await derivePlayerBundle(root, {
+    instrumented: false,
+    target: appleProof ? "safari15" : "chrome120",
+  });
   const instrumentedPlayer = readFileSync(playerPath);
   const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
   if (!instrumentedPlayer.includes(Buffer.from("__tkrMobileHostAudioProof"))
@@ -103,7 +134,7 @@ if (process.env.MOBILE_PROVENANCE_INSTRUMENT === "1") {
 }
 
 // The bundled-asset list the page reads, plus the actual font/cursor files, so fetches work on a device without a dev server.
-const { readdirSync, writeFileSync } = await import("node:fs");
+const { readdirSync } = await import("node:fs");
 const folders = ["media/fonts", "media/cursors", "media/soundfonts", "stock/stock_menu", "stock/stock_battle", "stock/stock_rpg"];
 const bundled = folders.flatMap((folder) => {
   mkdirSync(join(mobile, "dist", folder), { recursive: true });
@@ -130,6 +161,46 @@ mkdirSync(join(mobile, "dist", "public"), { recursive: true });
 const demoName = "demo.tpk";
 cpSync(demoPackage, join(mobile, "dist", "public", demoName));
 cpSync(demoDescriptor, join(mobile, "dist", "public", `${demoName}.json`));
+if (appleProof) {
+  const { createHash } = await import("node:crypto");
+  const proofEvidencePath = join(dirname(demoPackage), "proof.json");
+  if (!existsSync(proofEvidencePath)) throw new Error("Apple proof build requires proof.json next to the generated demo.tpk");
+  const packageBytes = readFileSync(demoPackage);
+  const packageDescriptor = JSON.parse(readFileSync(demoDescriptor, "utf8"));
+  const evidence = JSON.parse(readFileSync(proofEvidencePath, "utf8"));
+  const packageSha256 = createHash("sha256").update(packageBytes).digest("hex");
+  if (packageDescriptor.sha256 !== packageSha256 || evidence.package?.sha256 !== packageSha256
+    || evidence.package?.size !== packageBytes.length || !Array.isArray(evidence.compressedAudio?.fixtures)) {
+    throw new Error("Apple proof package, descriptor, and compressed-audio evidence do not share exact package identity");
+  }
+  const provenance = JSON.parse(readFileSync(provenanceManifestPath, "utf8"));
+  const mobilePackage = JSON.parse(readFileSync(join(mobile, "package.json"), "utf8"));
+  const rootPackage = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const capacitorConfig = JSON.parse(readFileSync(join(mobile, "capacitor.config.json"), "utf8"));
+  const buildIdentity = {
+    appId: capacitorConfig.appId,
+    capacitorCoreVersion: mobilePackage.dependencies["@capacitor/core"],
+    capacitorAppVersion: mobilePackage.dependencies["@capacitor/app"],
+    capacitorDeviceVersion: mobilePackage.dependencies["@capacitor/device"],
+    capacitorIosVersion: rootPackage.devDependencies["@capacitor/ios"],
+    capacitorCliVersion: rootPackage.devDependencies["@capacitor/cli"],
+  };
+  writeFileSync(appleProofManifestPath, `${JSON.stringify({
+    schema: 1,
+    artifact: "apple-host-proof-instrumented-test-only",
+    packageSha256,
+    packageSize: packageBytes.length,
+    compressedAudio: evidence.compressedAudio,
+    playerSha256: provenance.playerInstrumentedSha256,
+    workletSha256: provenance.instrumentedSha256,
+    buildIdentity,
+    provenance: {
+      playerOriginalSha256: provenance.playerOriginalSha256,
+      workletOriginalSha256: provenance.unmodifiedSha256,
+      workletPrefixBytes: provenance.prefixBytes,
+    },
+  }, null, 2)}\n`);
+}
 
 console.log("built runner-mobile: apps/mobile/player-mobile.js and dist/ (the Capacitor webDir)");
 void readFileSync;

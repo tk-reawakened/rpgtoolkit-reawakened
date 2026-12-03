@@ -5,7 +5,7 @@
 import { build } from "esbuild";
 import { join } from "node:path";
 
-export async function playerBundleOptions(root, { instrumented }) {
+export async function playerBundleOptions(root, { instrumented, target = "chrome120" }) {
   const plugins = instrumented
     ? [(await import("./host-audio-proof-instrumentation.mjs")).mobileHostAudioProofPlugin()]
     : [];
@@ -15,15 +15,15 @@ export async function playerBundleOptions(root, { instrumented }) {
     bundle: true,
     format: "iife",
     platform: "browser",
-    target: "chrome120",
+    target,
     logLevel: "warning",
     plugins,
   };
 }
 
 /** Build the player bundle in memory from the sources under `root`; the caller compares it with packaged bytes. */
-export async function derivePlayerBundle(root, { instrumented }) {
-  const result = await build({ ...(await playerBundleOptions(root, { instrumented })), outfile: "player-mobile.js", write: false });
+export async function derivePlayerBundle(root, { instrumented, target = "chrome120" }) {
+  const result = await build({ ...(await playerBundleOptions(root, { instrumented, target })), outfile: "player-mobile.js", write: false });
   if (result.outputFiles.length !== 1) throw new Error(`player bundle derivation produced ${result.outputFiles.length} files`);
   return Buffer.from(result.outputFiles[0].contents);
 }

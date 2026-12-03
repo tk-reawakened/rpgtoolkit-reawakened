@@ -6,7 +6,9 @@ import {
   COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT,
   COMPRESSED_AUDIO_START_KEY,
   INVALID_AUDIO_ASSET,
-} from "./compressed-audio-proof-package.mjs";
+  INVALID_AUDIO_SHA256,
+  INVALID_AUDIO_SIZE,
+} from "./compressed-audio-proof-contract.mjs";
 
 const sha256Pattern = /^[a-f0-9]{64}$/;
 const assetKey = (asset) => String(asset).replaceAll("\\", "/").replace(/^\/+/, "").toLowerCase();
@@ -33,19 +35,19 @@ export function validateCompressedAudioFixtureManifest(compressedAudio) {
     requireCondition(fixture !== undefined, `compressed-audio fixture row is missing: ${expected.format}`);
     requireCondition(assetKey(fixture.asset) === assetKey(`Media/${expected.file}`),
       `${expected.format} fixture asset mismatch: ${fixture.asset}`);
-    requireCondition(sha256Pattern.test(fixture.sha256 ?? ""), `${expected.format} fixture SHA-256 is invalid`);
-    requireCondition(Number.isSafeInteger(fixture.size) && fixture.size > 0, `${expected.format} fixture size is invalid`);
-    requireCondition(sha256Pattern.test(fixture.decoderInputSha256 ?? "")
-      && Number.isSafeInteger(fixture.decoderInputSize) && fixture.decoderInputSize > 0,
-    `${expected.format} decoder-input identity is invalid`);
+    requireCondition(fixture.sha256 === expected.sha256 && fixture.size === expected.size,
+      `${expected.format} fixture does not match its independently pinned packaged-byte identity`);
+    requireCondition(fixture.decoderInputSha256 === expected.decoderInputSha256
+      && fixture.decoderInputSize === expected.decoderInputSize,
+    `${expected.format} decoder input does not match its independently pinned size/SHA-256 identity`);
     requireCondition(fixture.expectedLengthTicks === COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
       `${expected.format} expected header length changed: ${fixture.expectedLengthTicks}`);
   }
   const invalid = compressedAudio.invalid;
   requireCondition(invalid !== null && typeof invalid === "object" && assetKey(invalid.asset) === assetKey(INVALID_AUDIO_ASSET),
     "invalid-media control fixture is missing or has the wrong asset path");
-  requireCondition(sha256Pattern.test(invalid.sha256 ?? "") && Number.isSafeInteger(invalid.size) && invalid.size > 0,
-    "invalid-media control identity is malformed");
+  requireCondition(invalid.sha256 === INVALID_AUDIO_SHA256 && invalid.size === INVALID_AUDIO_SIZE,
+    "invalid-media control does not match its independently pinned size/SHA-256 identity");
   const sequence = compressedAudio.sequence;
   requireCondition(sequence?.startKey === COMPRESSED_AUDIO_START_KEY && !("initialDelaySeconds" in sequence),
     "compressed-audio sequence must start on the harness key gate after the SF3 capture, not on a timer");
@@ -62,7 +64,128 @@ export function validateCompressedAudioFixtureManifest(compressedAudio) {
   return { fixtures: [...byFormat.values()], invalid, sequence };
 }
 
-export function validateCompressedAudioProof({
+
+export function validateAppleHostIdentity(identity) {
+  requireCondition(identity !== null && typeof identity === "object", "Apple compressed-audio proof has no runtime host identity");
+  if (identity.kind !== "macos-safari-page-runtime-authenticated" && identity.kind !== "capacitor-ios") {
+    throw new Error(`Apple compressed-audio proof is not from macOS Safari or Capacitor iOS: ${String(identity.kind)}`);
+  }
+  requireCondition(typeof identity.userAgent === "string" && identity.userAgent.includes("AppleWebKit/"),
+    "Apple compressed-audio proof has no raw Apple WebKit user agent");
+  requireCondition(Array.isArray(identity.automationHints) && identity.automationHints.length === 0 && identity.webdriver !== true,
+    "Apple compressed-audio proof indicates automated-browser execution");
+  requireCondition(sha256Pattern.test(identity.playerSha256 ?? "") && sha256Pattern.test(identity.workletSha256 ?? ""),
+    "Apple compressed-audio proof has no exact instrumented player/worklet artifact hashes");
+  const buildIdentity = identity.buildIdentity;
+  requireCondition(buildIdentity !== null && typeof buildIdentity === "object"
+    && typeof buildIdentity.appId === "string" && buildIdentity.appId.length > 0
+    && [buildIdentity.capacitorCoreVersion, buildIdentity.capacitorAppVersion,
+      buildIdentity.capacitorDeviceVersion, buildIdentity.capacitorIosVersion, buildIdentity.capacitorCliVersion]
+      .every((version) => typeof version === "string" && /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(version)),
+  "Apple compressed-audio proof lacks exact app and Capacitor package versions");
+  requireCondition(typeof identity.osVersion === "string" && identity.osVersion.length > 0,
+    "Apple compressed-audio proof has no exact OS version");
+  const userAgentWebkitVersion = identity.userAgent.match(/AppleWebKit\/([\d.]+)/u)?.[1] ?? null;
+  requireCondition(typeof identity.webkitVersion === "string" && /^\d+(?:\.\d+)+$/.test(identity.webkitVersion)
+    && identity.webkitVersionSource === "user-agent-applewebkit"
+    && identity.webkitVersion === userAgentWebkitVersion,
+  "Apple compressed-audio proof lacks an exact runtime AppleWebKit version from the user agent");
+  if (identity.kind === "macos-safari-page-runtime-authenticated") {
+    let pageUrl;
+    try { pageUrl = new URL(identity.browserIdentity?.requestedPageUrl); } catch { pageUrl = null; }
+    const runTokens = pageUrl?.searchParams.getAll("run") ?? [];
+    const runToken = runTokens.length === 1 ? runTokens[0] : null;
+    const userAgentSafariVersion = identity.userAgent.match(/Version\/([\d.]+).*Safari\//u)?.[1] ?? null;
+    requireCondition(identity.capacitorPlatform === null
+      && identity.browserName === "Safari (active page runtime challenge authenticated)"
+      && typeof identity.browserVersion === "string" && identity.browserVersion.length > 0
+      && identity.browserVersion === identity.browserIdentity?.safariVersion
+      && identity.browserVersion === userAgentSafariVersion
+      && identity.browserVersionSource === "same-host-osascript"
+      && identity.browserIdentity?.source === "osascript-frontmost-safari-current-tab"
+      && identity.browserIdentity.verified === true
+      && identity.browserIdentity.binding === "active-safari-page-runtime-nonce-challenge"
+      && identity.browserIdentity.pageRuntimeAuthenticated === true
+      && identity.browserIdentity.authenticationScope === "Safari active-tab JavaScript nonce matched through Apple Events; the HTTP socket process itself is not attested."
+      && identity.browserIdentity.frontmostBundleId === "com.apple.Safari"
+      && /^[a-f0-9]{64}$/.test(runToken ?? "")
+      && Array.from(pageUrl.searchParams.keys()).length === 1
+      && identity.browserIdentity.runToken === runToken
+      && typeof identity.browserIdentity.currentTabUrl === "string"
+      && identity.browserIdentity.currentTabUrl === identity.browserIdentity.requestedPageUrl
+      && pageUrl?.protocol === "http:" && pageUrl.hostname === "127.0.0.1"
+      && pageUrl.pathname === "/" && pageUrl.hash === ""
+      && identity.osVersionSource === "same-host-sw_vers"
+      && buildIdentity.appVersion === null && buildIdentity.appBuild === null,
+    "macOS Safari proof lacks an authenticated active-page runtime challenge or exact user-agent WebKit version");
+  } else {
+    const native = identity.nativeIdentity;
+    const device = native?.deviceInfo;
+    const app = native?.appInfo;
+    requireCondition(identity.capacitorPlatform === "ios" && identity.osVersionSource === "capacitor-device-native"
+      && identity.browserName === "WKWebView" && identity.browserVersion === identity.webkitVersion
+      && identity.browserVersionSource === "user-agent-applewebkit"
+      && native?.source === "capacitor-native-plugins"
+      && device?.platform === "ios" && device.operatingSystem === "ios"
+      && device.osVersion === identity.osVersion && device.webViewVersion === null
+      && app?.id === buildIdentity.appId
+      && typeof app.version === "string" && app.version.length > 0
+      && typeof app.build === "string" && app.build.length > 0
+      && buildIdentity.appVersion === app.version && buildIdentity.appBuild === app.build,
+    "Capacitor iOS proof lacks matching native OS/app/build identity or exact user-agent WebKit version");
+  }
+  return identity;
+}
+
+function appleHostBelowSupportFloor(identity) {
+  const version = identity.osVersion.match(/^(\d+)\.(\d+)(?:\.(\d+))?$/);
+  requireCondition(version !== null, `Apple host OS version is not exact: ${identity.osVersion}`);
+  const [floorMajor, floorMinor] = identity.kind === "macos-safari-page-runtime-authenticated" ? [15, 4] : [18, 4];
+  const major = Number(version[1]);
+  const minor = Number(version[2]);
+  return major < floorMajor || major === floorMajor && minor < floorMinor;
+}
+
+export function validateAppleCompressedAudioProof(input) {
+  requireCondition(input?.apkSha256 === undefined && input?.platform === undefined
+    && input?.deviceModel === undefined && input?.webView === undefined,
+  "Android proof fields cannot be relabeled as Apple host evidence");
+  requireCondition(Number.isSafeInteger(input?.packageSize) && input.packageSize > 0,
+    "Apple compressed-audio proof has no exact package size");
+  const hostIdentity = input?.hostIdentity ?? { kind: "unverified-host" };
+  const proof = validateCompressedAudioProofData({ ...input, hostIdentity }, true);
+  try {
+    validateAppleHostIdentity(hostIdentity);
+  } catch (error) {
+    return {
+      ...proof,
+      acceptanceStatus: "fail",
+      hostIdentity,
+      hostIdentityStatus: "unverified",
+      hostIdentityFailure: String(error),
+      packageSize: input.packageSize,
+      capture: "proof-instrumented production AudioWorklet PCM output; not speaker/acoustic evidence",
+    };
+  }
+  const belowSupportFloor = appleHostBelowSupportFloor(hostIdentity);
+  const appleFormatCount = COMPRESSED_AUDIO_FIXTURES.length;
+  const oggOutcomes = proof.fixtures.filter(({ format }) => format === "ogg-opus" || format === "ogg-vorbis");
+  const acceptanceStatus = belowSupportFloor
+    ? proof.fixtures.length === appleFormatCount && oggOutcomes.length === 2
+      && oggOutcomes.every(({ status }) => status === "unsupported") ? "pass" : "fail"
+    : proof.fixtures.length === appleFormatCount
+      && proof.fixtures.every(({ status }) => status === "played") ? "pass" : "fail";
+  return {
+    ...proof,
+    acceptanceStatus,
+    hostIdentity,
+    hostIdentityStatus: "verified",
+    packageSize: input.packageSize,
+    capture: "proof-instrumented production AudioWorklet PCM output; not speaker/acoustic evidence",
+  };
+}
+
+function validateCompressedAudioProofData({
   compressedAudio,
   packageSha256,
   apkSha256,
@@ -74,20 +197,35 @@ export function validateCompressedAudioProof({
   hostAudioDecodeInputs,
   loopCaptures,
   invalidAudioSilenceCaptures,
+  unsupportedHostSilenceCaptures = [],
   invalidAudioWarning,
-}) {
+  hostIdentity = null,
+}, appleHostNeutral = false) {
   const manifest = validateCompressedAudioFixtureManifest(compressedAudio);
   requireCondition(sha256Pattern.test(packageSha256 ?? ""), "compressed-audio proof has no exact package SHA-256");
-  requireCondition(sha256Pattern.test(apkSha256 ?? ""), "compressed-audio proof has no exact APK SHA-256");
-  requireCondition(typeof platform === "string" && platform.includes("API 36"), `compressed-audio proof is not API 36: ${platform}`);
-  requireCondition(typeof deviceModel === "string" && deviceModel.length > 0, "compressed-audio proof has no Android device model");
-  requireCondition(webView !== null && typeof webView?.package === "string" && typeof webView?.version === "string"
-    && webView.package.length > 0 && webView.version.length > 0, "compressed-audio proof has no exact Android WebView identity");
+  if (hostIdentity === null && !appleHostNeutral) {
+    requireCondition(sha256Pattern.test(apkSha256 ?? ""), "compressed-audio proof has no exact APK SHA-256");
+    requireCondition(typeof platform === "string" && platform.includes("API 36"), `compressed-audio proof is not API 36: ${platform}`);
+    requireCondition(typeof deviceModel === "string" && deviceModel.length > 0, "compressed-audio proof has no Android device model");
+    requireCondition(webView !== null && typeof webView?.package === "string" && typeof webView?.version === "string"
+      && webView.package.length > 0 && webView.version.length > 0, "compressed-audio proof has no exact Android WebView identity");
+  } else if (!appleHostNeutral) {
+    validateAppleHostIdentity(hostIdentity);
+  }
+  const supportFloorVersion = typeof hostIdentity?.osVersion === "string"
+    ? hostIdentity.osVersion.match(/^(\d+)\.(\d+)(?:\.\d+)?$/) : null;
+  const supportFloor = hostIdentity?.kind === "macos-safari-page-runtime-authenticated" ? [15, 4]
+    : hostIdentity?.kind === "capacitor-ios" ? [18, 4] : null;
+  const olderAppleHost = supportFloor !== null && supportFloorVersion !== null
+    && (Number(supportFloorVersion[1]) < supportFloor[0]
+      || Number(supportFloorVersion[1]) === supportFloor[0] && Number(supportFloorVersion[2]) < supportFloor[1]);
   requireCondition(Array.isArray(records), "mobile worklet event trace is missing");
   requireCondition(Array.isArray(loopCaptures), "mobile worklet loop-capture trace is missing");
   requireCondition(Array.isArray(invalidAudioSilenceCaptures), "invalid-media isolated-silence trace is missing");
+  requireCondition(Array.isArray(unsupportedHostSilenceCaptures), "older-host unsupported-format silence evidence is missing");
   requireCondition(Array.isArray(hostAudioDecodeInputs), "original host decoder input evidence is missing");
-  requireCondition(Array.isArray(packagedAssetIntegrity), "compressed-audio APK asset integrity evidence is missing");
+  requireCondition(Array.isArray(packagedAssetIntegrity), "compressed-audio package asset integrity evidence is missing");
+
 
   const integrityByFormat = new Map();
   for (const row of packagedAssetIntegrity) {
@@ -122,6 +260,52 @@ export function validateCompressedAudioProof({
     const plays = records.filter((record) => record.direction === "out" && record.kind === "play"
       && assetKey(record.asset) === expectedAsset);
     const captures = loopCaptures.filter((capture) => assetKey(capture.asset) === expectedAsset);
+    const hostLoads = records.filter((record) => record.direction === "out" && record.kind === "load"
+      && assetKey(record.asset) === expectedAsset);
+    const hostErrors = records.filter((record) => record.direction === "in" && record.kind === "error"
+      && assetKey(record.asset) === expectedAsset);
+    const stops = records.filter((record) => record.direction === "out" && record.kind === "stop"
+      && assetKey(record.asset) === expectedAsset);
+    const hostSilence = unsupportedHostSilenceCaptures.filter((capture) => assetKey(capture.asset) === expectedAsset);
+    if ((appleHostNeutral || hostIdentity !== null) && inputs.length === 1 && hostLoads.length === 1 && hostErrors.length === 1
+      && typeof hostErrors[0].code === "string" && hostErrors[0].code.length > 0 && stops.length === 1
+      && prepared.length === 0 && readyEvents.length === 0 && plays.length === 0 && captures.length === 0
+      && hostSilence.length === 1) {
+      const [input] = inputs;
+      const [load] = hostLoads;
+      const [error] = hostErrors;
+      const [stop] = stops;
+      const [silence] = hostSilence;
+      requireCondition(load.requestId === input.requestId && error.requestId === input.requestId
+        && load.assetDataByteLength === expected.size && load.assetBytesSha256 === expected.sha256
+        && input.nodeIdentity === load.nodeIdentity && Number.isSafeInteger(input.contextId)
+        && input.nodeIdentity.startsWith(`${input.contextId}:`) && input.voice === load.voice
+        && input.resultRequestId === null && input.resultVoice === null && input.resultAsset === null
+        && load.track === "music" && load.nodeIdentity === error.nodeIdentity && error.nodeIdentity === stop.nodeIdentity
+        && load.voice === error.voice && error.voice === stop.voice
+        && Number.isSafeInteger(load.seq) && load.seq < error.seq && error.seq < stop.seq,
+      `${expected.format} decoder-error result is not bound to the exact request, packaged bytes, and same voice: ${JSON.stringify({ input, load, error, stop })}`);
+      requireCondition(silence.nodeIdentity === load.nodeIdentity && silence.voice === load.voice
+        && assetKey(silence.asset) === expectedAsset && silence.track === load.track
+        && silence.startFrame === load.currentFrame && silence.stopFrame === stop.currentFrame
+        && silence.firstOutputFrame === silence.startFrame && silence.frameSequenceValid === true
+        && silence.complete === true && silence.isolated === true
+        && Number.isSafeInteger(silence.capturedFrames) && silence.capturedFrames === silence.stopFrame - silence.startFrame
+        && Number.isFinite(silence.sampleRate) && silence.sampleRate > 0
+        && silence.capturedFrames >= silence.sampleRate * 0.25
+        && Number.isFinite(silence.outputPeak) && silence.outputPeak >= 0,
+      `${expected.format} decoder-error result lacks a complete isolated output capture: ${JSON.stringify(silence)}`);
+      fixtures.push({
+        format: expected.format, asset: expected.asset, fixtureSha256: integrity.sha256, fixtureSize: integrity.size,
+        headerLengthTicks: expected.expectedLengthTicks, readyLengthTicks: null,
+        status: error.code === "format.unsupported" && silence.outputPeak === 0 ? "unsupported" : "failed",
+        code: error.code,
+        requiredBySupportFloor: olderAppleHost && (expected.format === "ogg-opus" || expected.format === "ogg-vorbis"),
+        sampleRateHz: silence.sampleRate,
+        loop: false, observedSilenceFrames: silence.capturedFrames, outputPeak: silence.outputPeak,
+      });
+      continue;
+    }
     requireCondition(inputs.length === 1, `${expected.format} must have exactly one observed input at the host decoder boundary; got ${inputs.length}`);
     requireCondition(prepared.length === 1, `${expected.format} must have exactly one real prepared-PCM event; got ${prepared.length}`);
     requireCondition(readyEvents.length === 1, `${expected.format} must have exactly one actual worklet ready event; got ${readyEvents.length}`);
@@ -172,6 +356,17 @@ export function validateCompressedAudioProof({
     `${expected.format} loop output has a frame gap or did not remain active for four header-derived periods from its selected cue`);
     requireCondition(Number.isFinite(capture.outputPeak) && capture.outputPeak > 0.001,
       `${expected.format} loop output was silent or below the non-silence threshold`);
+    const expectedPeriodSamples = lengthFrames * capture.channels;
+    requireCondition(Number.isSafeInteger(capture.channels) && capture.channels > 0
+      && Array.isArray(capture.periodStatistics) && capture.periodStatistics.length === 4
+      && capture.periodStatistics.every((row, index) => row.period === index + 1
+        && row.sampleCount === expectedPeriodSamples && Number.isFinite(row.rms) && row.rms > 0),
+    `${expected.format} lacks full per-period sample-count and RMS evidence`);
+    requireCondition(Array.isArray(capture.repeatComparisons) && capture.repeatComparisons.length === 3
+      && capture.repeatComparisons.every((row, index) => row.fromPeriod === index + 1 && row.toPeriod === index + 2
+        && row.sampleCount === expectedPeriodSamples && Number.isFinite(row.rmsError)
+        && Number.isFinite(row.maxError) && row.maxError <= 0.00001),
+    `${expected.format} lacks all three adjacent-period PCM comparisons`);
     requireCondition(Number.isFinite(capture.repeatMaxError) && capture.repeatMaxError <= 0.00001,
       `${expected.format} PCM did not repeat at the measured source-period boundary: ${capture.repeatMaxError}`);
     requireCondition(Number.isFinite(capture.sourceGain) && capture.sourceGain > 0
@@ -179,11 +374,13 @@ export function validateCompressedAudioProof({
     `${expected.format} output does not match the selected prepared PCM at its cue offset: gain=${capture.sourceGain}, maxError=${capture.sourceMaxError}`);
 
     fixtures.push({
+      status: "played",
       format: expected.format,
       asset: expected.asset,
       fixtureSha256: integrity.sha256,
       fixtureSize: integrity.size,
       headerLengthTicks: expected.expectedLengthTicks,
+      requiredBySupportFloor: olderAppleHost && (expected.format === "ogg-opus" || expected.format === "ogg-vorbis"),
       readyLengthTicks: ready.lengthTicks,
       sampleRateHz: preparation.outputRateHz,
       periodFrames: preparation.periodFrames,
@@ -195,6 +392,9 @@ export function validateCompressedAudioProof({
       outputPeak: capture.outputPeak,
       maximumRepeatError: capture.repeatMaxError,
       maximumSelectedPcmError: capture.sourceMaxError,
+      periodStatistics: capture.periodStatistics.map(({ period, sampleCount, rms }) => ({ period, sampleCount, rms })),
+      repeatComparisons: capture.repeatComparisons.map(({ fromPeriod, toPeriod, sampleCount, rmsError, maxError }) =>
+        ({ fromPeriod, toPeriod, sampleCount, rmsError, maxError })),
     });
   }
 
@@ -243,12 +443,19 @@ export function validateCompressedAudioProof({
 
   return {
     status: "observed",
-    platform,
-    deviceModel,
-    webView: { package: webView.package, version: webView.version },
+    platform: hostIdentity?.kind ?? platform,
+    ...(hostIdentity === null ? {
+      deviceModel,
+      webView: { package: webView.package, version: webView.version },
+      apkSha256,
+      capture: "proof-instrumented production AudioWorklet PCM output; not Android speaker/acoustic evidence",
+    } : {
+      hostIdentity,
+      playerSha256: hostIdentity.playerSha256,
+      workletSha256: hostIdentity.workletSha256,
+      capture: "proof-instrumented production AudioWorklet PCM output; not speaker/acoustic evidence",
+    }),
     packageSha256,
-    apkSha256,
-    capture: "proof-instrumented production AudioWorklet PCM output; not Android speaker/acoustic evidence",
     packagedAssetIntegrity,
     fixtures,
     unsupportedControl: {
@@ -263,4 +470,7 @@ export function validateCompressedAudioProof({
       observedSilencePeak: silence.outputPeak,
     },
   };
+}
+export function validateCompressedAudioProof(input) {
+  return validateCompressedAudioProofData(input);
 }

@@ -771,7 +771,8 @@ test("worklet rejects a matching prepared signal while another voice can contrib
   probe.port.onmessage({ data: "audio-events" });
   const capture = probe.port.sent.find((message) => message.kind === "audio-events").hostAudioLoopCaptures[0];
   equal(capture.capturedFrames, 1024);
-  equal(capture.repeatMaxError, 0);
+  equal(capture.repeatMaxError > 0, true);
+  equal(capture.repeatMaxError < 0.001, true);
   equal(capture.sourceMaxError > 0, true, "the competing voice contributed a nonzero sample");
   equal(capture.sourceMaxError < 0.001, true, "the competitor stays within the selected-PCM error tolerance");
   equal(capture.soleContributor, false);
@@ -1112,7 +1113,7 @@ test("verifies compressed-audio bytes and format identity from the package insid
     opusRow.sha256 = sha(vorbisBytes);
     const wrongFormat = createApk(wrongFormatBytes, wrongFormatMetadata, "wrong-format.apk");
     throws(() => verifyMobileApkFixture(wrongFormat.apkPath, wrongFormat.fixture),
-      /member differs from its declared format\/size\/SHA identity/);
+      /does not match its independently pinned packaged-byte identity/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

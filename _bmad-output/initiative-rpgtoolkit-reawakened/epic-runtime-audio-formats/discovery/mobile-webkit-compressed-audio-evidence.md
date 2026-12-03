@@ -1,6 +1,6 @@
 # #3673 — Mobile compressed-audio evidence
 
-**Status:** Android API 36 proof passed in exact-head CI run [46788469918](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/46788469918) on commit `2eb417fe0e00fce15a83a102032da35ecb0b1032`; the retained `mobile-android-api36-proof` artifact contains its exact package/APK and host identity. Capacitor iOS, current and older Safari/WebKit rows remain unproven and are blocked on missing Apple capture tooling as well as host access. No Apple result is inferred from Android. This document does not amend [ADR 0044](../../../../docs/adr/0044-media-import-contracts-and-tool-licensing.md) or infer support from OS-version claims.
+**Status:** Android API 36 proof passed in exact-head CI run [46788469918](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/46788469918) on commit `2eb417fe0e00fce15a83a102032da35ecb0b1032`; the retained `mobile-android-api36-proof` artifact contains its exact package/APK and host identity. The proof-only Apple collector now exists, but Capacitor iOS and current/older macOS Safari remain unproven until operators run it on those hosts and retain the JSON reports. No Apple result is inferred from Android. This document does not amend [ADR 0044](../../../../docs/adr/0044-media-import-contracts-and-tool-licensing.md) or infer support from OS-version claims.
 
 ## Android API 36
 
@@ -21,12 +21,12 @@ Issue #3673 and the frozen approved plan require the shipped Capacitor Android a
 | Host | Acceptance result | Evidence status |
 |---|---|---|
 | Capacitor Android, API 36 | Seven formats: 30 header/ready ticks, loop cue, four captured 24,000-frame periods at 48 kHz, positive peaks, repeat and selected-PCM error 0; invalid Ogg is `format.unsupported`, unprepared/unplayed, 26,240 silent frames | Proven by exact-head CI run [46788469918](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/46788469918), [mobile job](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/46788469918/job/143146807551), artifact [`mobile-android-api36-proof` (`15561606947`)](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/46788469918/artifacts/15561606947). Android 16 API 36 x86_64; WebView 133.0.6943.137; package SHA-256 `f71f859d530cac05c0eac7ea71af9cf27793182ce8e2bdd838179b49df7f9d51`; APK SHA-256 `cd32d77b4322fc03bb82da08d48989cae91067ae562cd1e6496401e44bd761fa`. This is WebView graph output, not speaker/acoustic evidence. |
-| Capacitor iOS, iOS/iPadOS 18.4+ | Same seven-format length/loop/unsupported matrix in the actual Capacitor app | Unproven; repository has no iOS run/capture/report path |
-| Safari on macOS 15.4+ | Same seven-format length/loop/unsupported matrix in actual Safari | Unproven; repository has no Safari capture/report path |
-| Safari on iOS/iPadOS 18.4+ | Supplemental only; if measured, report separately from Capacitor and macOS Safari | Unproven; optional, not a #3673 closure requirement |
-| Capacitor iOS below 18.4 | Observe Opus and Vorbis rejection separately; record remaining formats independently | Unproven; no iOS run/capture/report path |
-| Safari on macOS below 15.4 | Observe Opus and Vorbis rejection separately; record remaining formats independently | Unproven; no Safari capture/report path |
-| Safari on iOS/iPadOS below 18.4 | Supplemental only; if measured, report separately from Capacitor iOS | Unproven; optional, not a #3673 closure requirement |
+| Capacitor iOS, iOS/iPadOS 18.4+ | Same seven-format length/loop/unsupported matrix in the actual Capacitor app | Unproven; proof-only collector is available, but no real iOS run/report exists |
+| Safari on macOS 15.4+ | Same seven-format length/loop/unsupported matrix in actual Safari | Unproven; proof-only collector is available, but no real Safari run/report exists |
+| Safari on iOS/iPadOS 18.4+ | Supplemental only; if measured, report separately from Capacitor and macOS Safari | Unproven; optional, not a #3673 closure requirement; Apple collector intentionally rejects standalone iOS Safari |
+| Capacitor iOS below 18.4 | Observe Opus and Vorbis rejection separately; record remaining formats independently | Unproven; collector can record the runtime outcomes, but no real iOS run/report exists |
+| Safari on macOS below 15.4 | Observe Opus and Vorbis rejection separately; record remaining formats independently | Unproven; collector can record the runtime outcomes, but no real Safari run/report exists |
+| Safari on iOS/iPadOS below 18.4 | Supplemental only; if measured, report separately from Capacitor iOS | Unproven; optional, not a #3673 closure requirement; Apple collector intentionally rejects standalone iOS Safari |
 
 ### Fixture identities and expected results
 
@@ -44,11 +44,45 @@ Each authored fixture has a 30-tick expected header and ready length. On hosts a
 
 For every host, the invalid Ogg control must produce `format.unsupported` and silence. Below the applicable WebKit floor, Opus and Vorbis must each be attempted and each must actually report `format.unsupported` with silence; version alone is not evidence. Record MP3, FLAC and each WAV as observed success, unsupported or failure without predicting their older-host results.
 
-### Repository prerequisite before Apple operator runs
+### Apple-host collector and operator procedure
 
-There is no current Apple collection method to hand to a device operator. `tools/mobile/proof.mjs` is an Android/ADB flow; its report and proof instrumentation are Android-specific. The `tools/browser/tests/live-player.spec.ts` AudioWorklet observer runs under Playwright and does not create an untouched report from Safari or a Capacitor iOS app. A manual Safari visit can show that a sound appears to play, but cannot satisfy this ticket's measured ready lengths, four-period PCM loop capture, source identity and unsupported/silence evidence. iOS Safari also cannot stand in for Capacitor iOS. Therefore Apple evidence is blocked on repository tooling, not merely on access to devices.
+The proof-only collector has been added for the two required Apple hosts: macOS Safari and the actual Capacitor iOS app. It uses the production player and AudioWorklet, records actual host-decoder input/output, and refuses automated browsers or standalone iOS Safari. Its PCM report is graph-output evidence, not speaker/acoustic evidence. Keep each Apple matrix row unproven until its required host has a retained report with `acceptanceStatus: "pass"`.
 
-The required repository work is a supported Apple proof collector for macOS Safari and Capacitor iOS; it must capture host/app/OS versions, build and package hashes, per-format header and ready lengths, output rate, four measured loop periods, non-silence, explicit unsupported diagnostics plus silence, and emit a retained machine-readable report. Standalone iOS Safari capture is supplemental, not a closure requirement without an owner ruling. The collector must not change decoder policy, use page-state injection to manufacture results, or claim acoustic output without a separate physical-output measurement. Until the required collector and its host-specific execution paths exist, keep required Apple rows unproven and do not hand the earlier manual checklist to an operator as sufficient evidence.
+Build the proof package and player from the checked-out revision on the Mac that will run the host:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm fixtures:fetch
+pnpm make-package fixtures/legacy/demo --closing-plan golden/closing/plan.json --game demo --out fixtures/packages/demo.tpk --title Demo
+pnpm mobile:apple-proof
+```
+
+This writes the exact proof package and build manifest to `artifacts/mobile-apple-proof/` and the proof-instrumented webDir to `packages/runner-mobile/dist/`. The report records the package size/SHA-256, app ID/version and Capacitor core/iOS/CLI versions, running player/worklet hashes, original uninstrumented player/worklet hashes and instrumentation prefix size, actual OS/Safari-or-WKWebView/WebKit versions, every fixture's package and decoder-input identity, ready/header ticks, sample rate, full four-period loop output/error, and unsupported/error/silence rows. The build is a test artifact; it is not a production release.
+
+For each macOS Safari version to be measured, run the server and Safari on that same Mac:
+
+```sh
+pnpm mobile:apple-proof:serve
+```
+
+Use only the unique `http://127.0.0.1:<printed-port>/?run=<printed-run-token>` URL printed by that process. The server creates a fresh per-run URL and page nonce; the collector additionally asks frontmost Safari through Apple Events to prove that the active page owns the runtime nonce. This binds the active Safari page runtime, not the operating-system identity of the HTTP socket process. In Safari, enable **Develop → Allow JavaScript from Apple Events**. In macOS **System Settings → Privacy & Security → Automation**, allow the terminal application to control Safari and System Events. If the Apple Events page challenge cannot be completed, the row is unverified and must not pass.
+
+Open that exact URL in real macOS Safari (not Playwright/WebKit), click **Start compressed audio proof**, then use a trusted keyboard Enter press repeatedly until the in-game board appears and press **P** to run the actual player sequence. Wait for the completed status, choose **Download proof JSON**, and attach that report to the issue. Repeat separately on every current or below-floor Safari/macOS host; the report stores the actual Safari/macOS versions plus the exact `AppleWebKit/<version>` observed from the page user agent. An absent or malformed WebKit version fails closed.
+
+For each required Capacitor iOS version, from `packages/runner-mobile/` generate the native project once, sync the proof build, and open it in Xcode:
+
+```sh
+cd packages/runner-mobile
+pnpm exec cap add ios
+pnpm exec cap sync ios
+pnpm exec cap open ios
+```
+
+In Xcode, run the app on the actual iPhone/iPad or iOS simulator being measured. Tap **Start compressed audio proof**; use a physical external keyboard to press Enter until the in-game board appears and press **P** to start the player sequence. Wait for the completed status, then tap **Save proof JSON**. The report is written to the app's Documents directory; use Xcode's **Devices and Simulators → Download Container** to retrieve it from `AppData/Documents/` and attach it to the issue. Record which target was a physical device versus a simulator; retain the exact native iOS version and exact `AppleWebKit/<version>` parsed from the live WKWebView user agent. A missing/malformed WebKit version is unverified, not inferred from the OS version.
+
+Each report must contain the exact package/player/worklet and original-source provenance hashes, all seven authored fixture identities, and a row per format with actual 30-tick header/ready lengths, output sample rate, observed `played`/`unsupported`/`failed` status, and exact decoder error if unsupported. A played row needs a non-silent capture of four complete loop periods with per-period sample counts and measured PCM errors; unsupported rows must show no preparation/play event and a complete isolated silent capture with sample rate. Invalid Ogg must report `format.unsupported`, no preparation/playback, and continuous measured silence. At/above macOS 15.4 or iOS/iPadOS 18.4, all seven formats must play; below those floors, Ogg Opus and Vorbis must both be attempted and actually report `format.unsupported` plus silence, while other results are recorded individually and never inferred. Attach failed/incomplete reports too, but do not close an unrun row or claim that Android/Chromium/Playwright evidence is Apple evidence.
+
 
 ### Reproducing the web fixture package (preparation only)
 
