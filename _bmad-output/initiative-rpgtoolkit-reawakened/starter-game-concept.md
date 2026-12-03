@@ -4,7 +4,7 @@
 **Captured:** 2026-12-03, from Jensen’s BMad party discussion.
 **Tracking:** [Epic 33 — BASIC DEMO and the reusable starter asset library](epic-basic-demo/epic-basic-demo.md), [GitHub #4036](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4036). Story breakdown and implementation have not started.
 
-A tiny, complete, sarcastic RPG that comes ready to play with a new TK Reawakened project. Its entrance is outrageously flashy; its adventure is deliberately modest. New creators can play it, understand it, and turn it into their own game.
+A tiny, complete, sarcastic RPG that comes ready to play when a creator chooses demo content for a new TK Reawakened project. Its entrance is outrageously flashy; its adventure is deliberately modest. New creators can play it, understand it, and turn it into their own game.
 
 ## What Jensen wants
 
