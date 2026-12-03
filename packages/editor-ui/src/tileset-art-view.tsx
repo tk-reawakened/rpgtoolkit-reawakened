@@ -1303,7 +1303,10 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
               }
               return;
             }
-            if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
+            // The focused canvas owns Space and the arrows with or without Shift, so they never scroll the editor pane.
+            if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "Space", "Spacebar"].includes(event.key)) event.preventDefault();
+            if (event.shiftKey) return;
             const next = event.key === "ArrowLeft" ? { x: Math.max(0, cursor.x - 1), y: cursor.y }
               : event.key === "ArrowRight" ? { x: Math.min(active.width - 1, cursor.x + 1), y: cursor.y }
               : event.key === "ArrowUp" ? { x: cursor.x, y: Math.max(0, cursor.y - 1) }

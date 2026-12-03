@@ -1294,6 +1294,13 @@ fieldset.tkr-web-project-controls {
   min-block-size: 0;
 }
 
+/* The pane is the document's scroll container: the browser host's
+   .tkr-browser-editor-columns clips so split panes keep their size, so a form
+   taller than the pane (game settings, item, character) must scroll here. */
+.tkr-editor-pane {
+  overflow: auto;
+}
+
 
 /* Header Run control (ADR 0022 D8.7), in normal flow beside shared commands. */
 .tkr-run-control {

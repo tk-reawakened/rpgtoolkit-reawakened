@@ -913,6 +913,36 @@ test("save preserves accepted pixels while an active stroke preview stays privat
     restoreCanvas();
   }
 });
+test("the focused pixel canvas keeps Space and the arrows, with or without Shift, so they never scroll the editor pane", async () => {
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  const restoreCanvas = installTestCanvas();
+  await act(() => { handle = mount(el, { document: realViewDocument(opened.document, () => opened.document.save()), services: host, pendingEdits: createPendingEdits() }); });
+  try {
+    const canvas = el.querySelector<HTMLCanvasElement>('canvas[aria-label="Pixel canvas"]');
+    ok(canvas);
+    for (const key of [" ", "ArrowDown", "ArrowRight"]) {
+      for (const shiftKey of [false, true]) {
+        const event = new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true });
+        await act(() => { canvas.dispatchEvent(event); });
+        equal(event.defaultPrevented, true, `${shiftKey ? "Shift+" : ""}${key === " " ? "Space" : key} stays with the canvas`);
+      }
+    }
+    const shortcut = new KeyboardEvent("keydown", { key: " ", ctrlKey: true, bubbles: true, cancelable: true });
+    await act(() => { canvas.dispatchEvent(shortcut); });
+    equal(shortcut.defaultPrevented, false, "a Ctrl chord is left to the workbench");
+  } finally {
+    await act(() => handle?.dispose());
+    el.remove();
+    restoreCanvas();
+  }
+});
+
 test("wrap-scroll amount clamps to the reloaded tile dimensions", async () => {
   const initial = exampleTileset();
   const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
