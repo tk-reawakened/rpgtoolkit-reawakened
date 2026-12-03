@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { judgeMovement } from "./probe-judge.mjs";
 import { electronBinary } from "./electron-binary.mjs";
 import { probeDesktopCsp } from "./probe-csp.mjs";
+import { probeSf3Production } from "./sf3-production.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -472,6 +473,11 @@ async function main() {
       if (result.exceptionDetails !== undefined) throw new Error(result.exceptionDetails.text ?? "evaluation failed");
       return result.result.value;
     };
+    if (process.argv.includes("--sf3-production")) {
+      const proof = await probeSf3Production(page, evaluate, sleep);
+      console.log(JSON.stringify({ package: pkg, sf3Production: proof }, null, 2));
+      return;
+    }
     const status = () => evaluate("window.__live ?? null");
     const press = async (name) => {
       const key = KEY[name];
