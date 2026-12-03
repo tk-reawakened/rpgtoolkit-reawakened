@@ -1,10 +1,10 @@
 ---
 title: "Host conformance returns before a disk-version choice finishes"
 type: 'bugfix'
-ticket: '72'
+ticket: '73'
 created: '2026-12-03'
 status: 'built'
-baseline_revision: 'da94b0a8fb087109d5b3b7b749d73570340faf41'
+baseline_revision: 'f36f8d10d94a4210ae0c8a38abb4d81f50a8a444'
 route: 'oneshot'
 route_source: 'auto'
 risk: 'medium'
@@ -27,11 +27,11 @@ context: ['AGENTS.md', 'docs/guardrails.md']
 
 ## Implementation Notes
 
-The root cause is asynchronous action completion in the conformance driver, not document-model conflict resolution: `MountedView.click` dispatches a DOM click and returns, while the view resolves conflicts in a detached promise chain. The choice remains disabled until the handler settles. No production save or conflict behavior was changed.
+The failure path points to asynchronous conformance-driver completion: `MountedView.click` dispatches and returns while conflict resolution continues in a detached promise chain. The independent review confirmed that driver race and found no production blocker; keep production-vs-test attribution cautious until refreshed review and merge.
 
-The deterministic regression holds the history write and proves the choice remains pending while the view shows `Mine`, the disk contains `Theirs`, and the local model remains dirty. After release, the view loads `Theirs` cleanly. Removing the test adapter's wait makes the regression fail at the pending-choice assertion; restoring it makes the focused suite pass.
+The deterministic regression holds the history write and proves the choice remains pending while the view shows `Mine`, the disk contains `Theirs`, and the local model remains dirty. After release, the view loads `Theirs` cleanly. A post-completion exact-byte assertion runs immediately before the next phase writes `Theirs again`.
 
-Final isolated-worktree verification passed all 78 host-conformance tests and `typecheck:tests`. Existing CI was inspected but not rerun. Local independent review was unavailable; the requested draft PR will be the review handoff.
+The full 78-case host-conformance file and typecheck passed before the review follow-up. After the byte assertion, the targeted conflict case passed on all 3 host variants and typecheck passed. PR run 47207870553 passed 26 checks at the earlier remote head; the original CI run 47199345037 was inspected, not rerun. Fresh PR CI remains required after this renumbered head is pushed.
 
 ## Verification
 
