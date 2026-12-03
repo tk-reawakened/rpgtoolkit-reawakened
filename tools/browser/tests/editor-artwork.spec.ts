@@ -2151,6 +2151,88 @@ test("browser artwork save refuses visibly when the saved-revision checkpoint ca
   expect(await storedBytes(page, folder, fixture.path)).toEqual(originalBytes);
 });
 
+// Permanent fast-test exception (#3971): real browser commands and saved/reopened filesystem
+// bytes cannot be proved by mounted unit tests. This integration journey is bounded to 30 seconds.
+test("browser native artwork keeps same-ID layer, frame and region name drafts independent", async ({ page }, testInfo) => {
+  test.setTimeout(30_000);
+  page.setDefaultTimeout(10_000);
+  const fixture = artworkCheckpointFixture();
+  const sharedId = "shared";
+  const source = fixture.source
+    .replace("  - {id: ink, name: Ink,", `  - {id: ${sharedId}, name: Ink,`)
+    .replace("  - {id: whole, name: Whole}", `  - {id: ${sharedId}, name: Bank}`)
+    .replace("  - id: still", `  - id: ${sharedId}`)
+    .replaceAll("{layer: ink,", `{layer: ${sharedId},`)
+    .replaceAll("{region: whole, rect:", `{region: ${sharedId}, rect:`);
+  const sourceBytes = Array.from(new TextEncoder().encode(source));
+  const files = fixture.files.map((file) => file.path === fixture.path ? { ...file, bytes: sourceBytes } : file);
+  const folder = await installProject(page, files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, fixture.path);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  const layers = editor.getByRole("region", { name: "Artwork layers" });
+  const frames = editor.getByRole("region", { name: "Artwork frames" });
+  const regions = editor.getByRole("region", { name: "Artwork regions" });
+  const layerName = layers.getByRole("listitem").first().getByLabel("Name");
+  const frameName = frames.getByRole("listitem").first().getByLabel("Name");
+  const regionName = regions.getByRole("listitem").first().getByLabel("Name");
+  const apply = async (input: Locator): Promise<void> => {
+    await input.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  };
+  const originalBytes = sourceBytes;
+  await expect(layerName).toHaveValue("Ink");
+  await expect(frameName).toHaveValue("Still");
+  await expect(regionName).toHaveValue("Bank");
+  await layerName.fill("Layer draft");
+  await frameName.fill("Frame draft");
+  await regionName.fill("Region draft");
+  await expect(layerName).toHaveValue("Layer draft");
+  await expect(frameName).toHaveValue("Frame draft");
+  await expect(regionName).toHaveValue("Region draft");
+  await page.screenshot({ path: testInfo.outputPath("native-artwork-same-id-name-drafts.png") });
+  await apply(layerName);
+  await expect(layers.getByRole("listitem").first().locator("legend")).toHaveText("Layer draft (shared)");
+  await expect(frameName).toHaveValue("Frame draft");
+  await expect(regionName).toHaveValue("Region draft");
+  await expect(editor.getByText(/Unapplied field changes will not be saved/)).toBeVisible();
+  const save = page.getByRole("button", { name: "Save active editor", exact: true });
+  await expect(save).toBeDisabled();
+  expect(await storedBytes(page, folder, fixture.path)).toEqual(originalBytes);
+  await editor.getByRole("button", { name: "Discard unapplied changes", exact: true }).click();
+  await expect(frameName).toHaveValue("Still");
+  await expect(regionName).toHaveValue("Bank");
+  await expect(layers.getByRole("listitem").first().getByLabel("Name")).toHaveValue("Layer draft");
+  const command = async (label: string): Promise<void> => {
+    await page.keyboard.press("Control+Shift+P");
+    const search = page.getByRole("combobox", { name: "Search commands and files" });
+    await search.fill(label);
+    await page.getByRole("option").filter({ has: page.getByText(label, { exact: true }) }).click();
+    await expect(search).toBeHidden();
+  };
+  await command("Undo");
+  await expect(layers.getByRole("listitem").first().getByLabel("Name")).toHaveValue("Ink");
+  await command("Redo");
+  await expect(layers.getByRole("listitem").first().getByLabel("Name")).toHaveValue("Layer draft");
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  const saved = source.replace("name: Ink", 'name: "Layer draft"');
+  await expect(editor.getByRole("status")).toHaveText("Artwork source saved.");
+  await expect.poll(() => storedBytes(page, folder, fixture.path))
+    .toEqual(Array.from(new TextEncoder().encode(saved)));
+  for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
+  await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
+  await expect(page.getByRole("tab", { name: fixture.path, exact: true })).toHaveCount(0);
+  await openFile(page, fixture.path);
+  const reopened = page.getByRole("main", { name: "Native artwork source" });
+  await expect(reopened.getByRole("region", { name: "Artwork layers" }).getByRole("listitem").first().getByLabel("Name")).toHaveValue("Layer draft");
+  await expect(reopened.getByRole("region", { name: "Artwork frames" }).getByRole("listitem").first().getByLabel("Name")).toHaveValue("Still");
+  await expect(reopened.getByRole("region", { name: "Artwork regions" }).getByRole("listitem").first().getByLabel("Name")).toHaveValue("Bank");
+  await expect.poll(() => storedBytes(page, folder, fixture.path))
+    .toEqual(Array.from(new TextEncoder().encode(saved)));
+  for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
+});
+
 const SOURCE_SHAPE = { sizeX: 2, sizeY: 2, coordType: 0 };
 
 /** A pixel of the board's own engine picture, read from the real canvas at the board coordinate. */

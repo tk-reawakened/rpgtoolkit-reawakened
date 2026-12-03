@@ -14,7 +14,7 @@ export interface ArtworkSourceViewProps {
   readonly onEdited: (event: DocumentEdited) => void;
 }
 type Drafts = Readonly<Record<string, string>>;
-const draftKey = (recordId: string, property: string): string => JSON.stringify([recordId, property]);
+const draftKey = (namespace: string, recordId: string, property: string): string => JSON.stringify([namespace, recordId, property]);
 const problem = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 interface RegionCropContext {
@@ -219,16 +219,16 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   };
   const disabled = snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving;
   const artwork = snapshot.artwork;
-  const value = (recordId: string, property: string, actual: string | number): string => drafts[draftKey(recordId, property)] ?? String(actual);
+  const value = (key: string, actual: string | number): string => drafts[key] ?? String(actual);
   const geometryDraft = <T extends readonly number[]>(key: string, axes: readonly string[], actual: T): GeometryDraft<T> => {
-    const hasDraft = axes.some((axis) => dirtyGeometryAxes.current.has(draftKey(key, axis)));
+    const hasDraft = axes.some((axis) => dirtyGeometryAxes.current.has(draftKey("geometry", key, axis)));
     const baseline = geometryBases.current[key];
     return {
       hasDraft, baseline: baseline?.value as T | undefined,
-      value: (axis, accepted) => value(key, axis, accepted),
-      revision: (axis) => revisions.current[draftKey(key, axis)] ?? 0,
+      value: (axis, accepted) => value(draftKey("geometry", key, axis), accepted),
+      revision: (axis) => revisions.current[draftKey("geometry", key, axis)] ?? 0,
       setValue: (axis, nextValue) => {
-        const fieldKey = draftKey(key, axis);
+        const fieldKey = draftKey("geometry", key, axis);
         if (!hasDraft) geometryBases.current[key] = { value: actual };
         dirtyGeometryAxes.current.add(fieldKey);
         revisions.current[fieldKey] = (revisions.current[fieldKey] ?? 0) + 1;
@@ -239,14 +239,14 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
         if (baseline === undefined || geometryBases.current[key] !== baseline) return;
         baseline.value = acceptedGeometry;
         axes.forEach((axis, index) => {
-          const fieldKey = draftKey(key, axis);
+          const fieldKey = draftKey("geometry", key, axis);
           if ((revisions.current[fieldKey] ?? 0) === submittedRevisions[index]) dirtyGeometryAxes.current.delete(fieldKey);
         });
-        if (!axes.some((axis) => dirtyGeometryAxes.current.has(draftKey(key, axis)))) delete geometryBases.current[key];
+        if (!axes.some((axis) => dirtyGeometryAxes.current.has(draftKey("geometry", key, axis)))) delete geometryBases.current[key];
         setDrafts((previous) => {
           const updated = { ...previous };
           axes.forEach((axis, index) => {
-            const fieldKey = draftKey(key, axis);
+            const fieldKey = draftKey("geometry", key, axis);
             if ((revisions.current[fieldKey] ?? 0) === submittedRevisions[index]) delete updated[fieldKey];
           });
           return updated;
@@ -254,10 +254,10 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
       },
       discardDraft: () => {
         delete geometryBases.current[key];
-        for (const axis of axes) dirtyGeometryAxes.current.delete(draftKey(key, axis));
+        for (const axis of axes) dirtyGeometryAxes.current.delete(draftKey("geometry", key, axis));
         setDrafts((previous) => {
           const updated = { ...previous };
-          for (const axis of axes) delete updated[draftKey(key, axis)];
+          for (const axis of axes) delete updated[draftKey("geometry", key, axis)];
           return updated;
         });
       },
@@ -268,27 +268,28 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
     return <RegionCropEditor key={key} frameId={frameId} regionId={regionId} rect={rect}
       canvas={artwork.canvas} disabled={disabled} {...geometryDraft(key, CROP_AXES, rect)} run={run} report={setMessage} />;
   };
-  const field = (collection: "layers" | "regions" | "frames", recordId: string, property: string, label: string, actual: string | number) => <label>
-    {label}{" "}<input type="text" value={value(recordId, property, actual)} disabled={disabled} onInput={(event) => {
-      const key = draftKey(recordId, property);
-      revisions.current[key] = (revisions.current[key] ?? 0) + 1;
-      const text = event.currentTarget.value;
-      setDrafts((previous) => ({ ...previous, [key]: text }));
-    }} />{" "}
-    <button type="button" disabled={disabled} onClick={() => {
-      const key = draftKey(recordId, property);
-      const revision = revisions.current[key] ?? 0;
-      const raw = value(recordId, property, actual);
-      if (typeof actual === "number" && (raw.trim() === "" || !Number.isInteger(Number(raw)))) { setMessage(`${label} must be a whole number.`); return; }
-      const command: ArtworkSourceCommand = {
-        type: "set-artwork-source-property", collection, recordId, property,
-        value: typeof actual === "number" ? Number(raw) : raw,
-      };
-      void run(command).then((accepted) => {
-        if (accepted && (revisions.current[key] ?? 0) === revision) setDrafts((previous) => { const next = { ...previous }; delete next[key]; return next; });
-      });
-    }}>Apply</button>
-  </label>;
+  const field = (collection: "layers" | "regions" | "frames", recordId: string, property: string, label: string, actual: string | number) => {
+    const key = draftKey(collection, recordId, property);
+    return <label>
+      {label}{" "}<input type="text" value={value(key, actual)} disabled={disabled} onInput={(event) => {
+        revisions.current[key] = (revisions.current[key] ?? 0) + 1;
+        const text = event.currentTarget.value;
+        setDrafts((previous) => ({ ...previous, [key]: text }));
+      }} />{" "}
+      <button type="button" disabled={disabled} onClick={() => {
+        const revision = revisions.current[key] ?? 0;
+        const raw = value(key, actual);
+        if (typeof actual === "number" && (raw.trim() === "" || !Number.isInteger(Number(raw)))) { setMessage(`${label} must be a whole number.`); return; }
+        const command: ArtworkSourceCommand = {
+          type: "set-artwork-source-property", collection, recordId, property,
+          value: typeof actual === "number" ? Number(raw) : raw,
+        };
+        void run(command).then((accepted) => {
+          if (accepted && (revisions.current[key] ?? 0) === revision) setDrafts((previous) => { const next = { ...previous }; delete next[key]; return next; });
+        });
+      }}>Apply</button>
+    </label>;
+  };
   const inspectCrop = (frameId: string, regionId: string): void => {
     const input = inspector.current?.querySelector<HTMLInputElement>(
       `[data-artwork-frame="${frameId}"][data-artwork-region="${regionId}"] input[name="x"]`,

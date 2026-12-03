@@ -106,18 +106,18 @@ contract: artwork-source
 version: 1.0.0-pre.1
 canvas: [4, 4]
 layers:
-  - {id: ink, name: Ink, visible: true, opacity: 255} # layer comment survives
+  - {id: still, name: Ink, visible: true, opacity: 255} # layer comment survives
   - {id: shade, name: Shade, visible: true, opacity: 128}
 regions:
-  - {id: bank, name: Bank}
+  - {id: still, name: Bank}
 frames:
   - id: still
     name: Still
     durationMs: 200
     cels:
-      - {layer: ink, png: ${NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH}, offset: [0, 0]}
+      - {layer: still, png: ${NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH}, offset: [0, 0]}
       - {layer: shade, png: ${SHADE_PAYLOAD_PATH}, offset: [0, 0]}
-    regions: [{region: bank, rect: [0, 0, 4, 4]}]
+    regions: [{region: still, rect: [0, 0, 4, 4]}]
     recipe:
       inputs:
         - sample: {source: art/roof-base.tkrart, frame: base, region: full}
@@ -127,9 +127,9 @@ frames:
     name: Alternate
     durationMs: 300
     cels:
-      - {layer: ink, png: ${NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH}, offset: [0, 0]}
+      - {layer: still, png: ${NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH}, offset: [0, 0]}
       - {layer: shade, png: ${SHADE_PAYLOAD_PATH}, offset: [0, 0]}
-    regions: [{region: bank, rect: [0, 0, 4, 4]}]
+    regions: [{region: still, rect: [0, 0, 4, 4]}]
     recipe: null
     overrides: []
 retired: {layers: [], frames: [], regions: []}
@@ -155,6 +155,14 @@ interface Host {
   resumeRead(): void;
   nativeRestoreReadEvents(): readonly { readonly kind: "readFile"; readonly path: string }[];
   restart(page: Page): Promise<Page>;
+}
+
+const stillRecord = (view: Frame, collection: "layers" | "frames" | "regions") =>
+  view.getByRole("region", { name: `Artwork ${collection}` }).getByRole("group", { name: /\(still\)$/ });
+
+async function assertUnaffectedNames(view: Frame, expect: Expect): Promise<void> {
+  await expect(stillRecord(view, "frames").getByLabel("Name")).toHaveValue("Still");
+  await expect(stillRecord(view, "regions").getByLabel("Name")).toHaveValue("Bank");
 }
 
 /** Prove the shipped VS Code host owns source edits, saved revision groups, payload restoration and refused writes. */
@@ -187,9 +195,9 @@ export async function runVscodeNativeArtworkSourceProof(
     await expect(sourceView.getByRole("status")).toHaveText("Artwork source saved.");
     await expect(sourceView).not.toContainText(/\b(?:current|fresh(?:ness)?|up[-\s]to[-\s]date)\b/i);
   };
-  const inkLayer = async () => (await editor()).getByRole("region", { name: "Artwork layers" }).getByRole("group", { name: /\(ink\)$/ });
+  const inkLayer = async () => stillRecord(await editor(), "layers");
   const layerName = async () => (await inkLayer()).getByLabel("Name");
-  const cropRegion = async () => (await editor()).getByRole("group", { name: /Still \(still\)$/ }).getByRole("group", { name: "bank crop" });
+  const cropRegion = async () => stillRecord(await editor(), "frames").getByRole("group", { name: "still crop" });
   const command = async (title: string): Promise<void> => {
     await page.keyboard.press("ControlOrMeta+Shift+P");
     const widget = page.locator(".quick-input-widget");
@@ -239,7 +247,7 @@ export async function runVscodeNativeArtworkSourceProof(
   await expect(initialView.getByText(/generated outputs are not authored by this view/i)).toBeVisible();
   const crop = await cropRegion();
   const map = initialView.locator('svg[aria-label="Region map"]');
-  const mappedCrop = initialView.locator('[data-artwork-map-region="bank"]');
+  const mappedCrop = initialView.locator('[data-artwork-map-region="still"]');
   const geometryStyles = await map.evaluate((element) => ({
     map: getComputedStyle(element).display,
     geometry: getComputedStyle(element.closest(".tkr-artwork-source-workspace")!).display,
@@ -264,11 +272,40 @@ export async function runVscodeNativeArtworkSourceProof(
   await command("Redo");
   await expect(crop.getByLabel("X")).toHaveValue("1");
   await expect(crop.getByLabel("Width")).toHaveValue("3");
-  await applyLayerName("Saved Ink");
+  // All three records share an ID. Applying the layer name must leave the other two drafts pending.
+  const layer = await inkLayer();
+  const frame = stillRecord(initialView, "frames");
+  const region = stillRecord(initialView, "regions");
+  const layerInput = layer.getByLabel("Name");
+  const frameInput = frame.getByLabel("Name");
+  const regionInput = region.getByLabel("Name");
+  await assertUnaffectedNames(initialView, expect);
+  await layerInput.fill("Saved Ink");
+  await frameInput.fill("Pending Frame");
+  await regionInput.fill("Pending Region");
+  await expect(layerInput).toHaveValue("Saved Ink");
+  await expect(frameInput).toHaveValue("Pending Frame");
+  await expect(regionInput).toHaveValue("Pending Region");
+  await layerInput.locator("xpath=..").getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(layer.locator("legend")).toHaveText("Saved Ink (still)");
+  await expect(frame.locator(":scope > legend")).toHaveText("Still (still)");
+  await expect(region.locator("legend")).toHaveText("Bank (still)");
+  await expect(frameInput).toHaveValue("Pending Frame");
+  await expect(regionInput).toHaveValue("Pending Region");
+  const saveButton = initialView.getByRole("button", { name: "Save", exact: true });
+  await expect(saveButton).toBeDisabled();
+  await expect.poll(() => host.readBacking(path)).toEqual(original);
+  await initialView.getByRole("button", { name: "Discard unapplied changes", exact: true }).click();
+  await expect(saveButton).toBeEnabled();
+  await expect(layerInput).toHaveValue("Saved Ink");
+  await assertUnaffectedNames(initialView, expect);
   await command("Undo");
   await expect(await layerName()).toHaveValue("Ink");
+  await assertUnaffectedNames(initialView, expect);
   await command("Redo");
   await expect(await layerName()).toHaveValue("Saved Ink");
+  await assertUnaffectedNames(initialView, expect);
+  await expect.poll(() => host.readBacking(path)).toEqual(original);
   const existingCheckpointIds = new Set((await host.checkpointGroups()).map((group) => group.id));
   await initialView.getByRole("button", { name: "Focus selected region", exact: true }).click();
   await expect(map).toHaveAttribute("viewBox", "1 0 3 4");
@@ -281,13 +318,17 @@ export async function runVscodeNativeArtworkSourceProof(
   await command("View: Close Editor");
   await expect(page.getByRole("tab", { name: /roof\.tkrart/ })).toHaveCount(0);
   await openNativeQuickOpenFile(page, expect, path);
-  const immediatelyReopenedInk = (await editor()).getByRole("region", { name: "Artwork layers" }).getByRole("group", { name: /\(ink\)$/ });
-  await expect(immediatelyReopenedInk.getByLabel("Name")).toHaveValue("Saved Ink");
+  const savedView = await editor();
+  await expect(stillRecord(savedView, "layers").getByLabel("Name")).toHaveValue("Saved Ink");
+  await assertUnaffectedNames(savedView, expect);
   const savedCrop = await cropRegion();
   await expect(savedCrop.getByLabel("X")).toHaveValue("1");
   await expect(savedCrop.getByLabel("Width")).toHaveValue("3");
-  await expect((await editor()).locator('[data-artwork-map-region="bank"]')).toHaveAttribute("width", "3");
+  await expect(savedView.locator('[data-artwork-map-region="still"]')).toHaveAttribute("width", "3");
   await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
+  for (const { path: filePath, bytes } of NATIVE_ARTWORK_SOURCE_CLOSURE_FILES) {
+    await expect.poll(() => host.readBacking(filePath)).toEqual(bytes);
+  }
 
   // The saved revision group includes transitive sources, unique payloads, and the absent referenced source.
   const checkpointPrefix = `Previous saved artwork source revision: ${path}`;
@@ -332,8 +373,7 @@ export async function runVscodeNativeArtworkSourceProof(
   }
   // A later-created file is kept as uncertain; the named group has no evidence authorizing its deletion.
   await expect.poll(() => host.readBackingIfPresent(NATIVE_ARTWORK_SOURCE_LINK_PATH)).toEqual(missingCreatedAfterCheckpoint);
-  const restoredLayers = (await editor()).getByRole("region", { name: "Artwork layers" });
-  const restoredInk = restoredLayers.getByRole("group", { name: /\(ink\)$/ });
+  const restoredInk = await inkLayer();
   await expect(restoredInk.locator("legend")).toContainText("Ink");
   await expect(restoredInk.getByLabel("Name")).toHaveValue("Ink");
 
@@ -344,7 +384,7 @@ export async function runVscodeNativeArtworkSourceProof(
   const canvasWidth = canvasSize.getByRole("spinbutton", { name: "Canvas width" });
   const canvasHeight = canvasSize.getByRole("spinbutton", { name: "Canvas height" });
   const grownMap = grownEditor.locator('svg[aria-label="Region map"]');
-  const grownCrop = grownEditor.locator('[data-artwork-map-region="bank"]');
+  const grownCrop = grownEditor.locator('[data-artwork-map-region="still"]');
   await grownEditor.getByRole("button", { name: "Whole canvas", exact: true }).click();
   await expect(canvasWidth).toHaveValue("4");
   await expect(canvasHeight).toHaveValue("4");
@@ -476,7 +516,7 @@ export async function runVscodeNativeArtworkCheckpointRefusalProof(
   }, { timeout: 30_000 }).toBe(true);
   if (found === undefined) throw new Error("The native artwork source view did not open");
   const editorFrame = found;
-  const layer = editorFrame.getByRole("region", { name: "Artwork layers" }).getByRole("group", { name: /\(ink\)$/ });
+  const layer = stillRecord(editorFrame, "layers");
   const layerName = layer.getByLabel("Name");
   await expect(layerName).toHaveValue("Ink");
   await layerName.fill("Checkpoint Refused Ink");
@@ -486,8 +526,7 @@ export async function runVscodeNativeArtworkCheckpointRefusalProof(
   const savedBefore = await host.readBacking(NATIVE_ARTWORK_SOURCE_PROOF_PATH);
   const failureStart = host.writeFailureDetails().length;
   await host.withCheckpointWriteRefused(async () => {
-    await editorFrame.getByRole("group", { name: /Still \(still\)$/ })
-      .getByRole("group", { name: "bank crop" }).getByLabel("X").press("ControlOrMeta+s");
+    await stillRecord(editorFrame, "frames").getByRole("group", { name: "still crop" }).getByLabel("X").press("ControlOrMeta+s");
     await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PROOF_PATH)).toEqual(savedBefore);
     await expect(layer.getByLabel("Name")).toHaveValue("Checkpoint Refused Ink");
     await expect(page.locator(".notifications-toasts")).toContainText(/save was cancelled/i);
