@@ -1753,9 +1753,10 @@ test("browser native artwork edits and reopens per-frame crop geometry without w
   await page.setViewportSize({ width: 1600, height: 1000 });
   await reopened.getByRole("heading", { name: "Native artwork source", exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("native-region-map-wide.png") });
-  await page.getByRole("button", { name: "Split editor", exact: true }).click();
-  await expect(reopened).toHaveCount(2);
-  const narrow = reopened.first();
+  await page.getByRole("button", { name: "Collapse left sidebar", exact: true }).click();
+  await page.getByRole("button", { name: "Collapse right inspector", exact: true }).click();
+  await page.setViewportSize({ width: 560, height: 1000 });
+  const narrow = reopened;
   await expect.poll(() => narrow.evaluate((element) => element.clientWidth < 600 && element.scrollWidth <= element.clientWidth)).toBe(true);
   await narrow.getByRole("button", { name: "Edit selected crop", exact: true }).click();
   await expect(narrow.getByRole("group", { name: "whole crop" }).first().getByLabel("X")).toBeFocused();
