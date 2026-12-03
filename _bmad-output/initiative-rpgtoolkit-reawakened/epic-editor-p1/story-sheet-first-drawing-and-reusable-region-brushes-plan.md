@@ -97,7 +97,7 @@ Implementation ownership: filesystem contracts/adapters and their tests form one
 
 ### Native visual region-authoring slice
 
-Continue #2322 in isolated `feat/2322-native-region-authoring`, initially based on preview PR #3998 at `2ad644557c2b5cf013115abca538437b1934f39b`. Preview PR #3998 passed protected CI and merged at `441937e6320fe9912795456b65df768e9af0ae25`. Rebase only this slice onto merged main after its active implementation workers have joined and their work is committed. Do not touch the owner's checkout or close #2322 yet. No new PNG publication, region deletion or brush placement is hidden in this slice.
+Continue #2322 in isolated `feat/2322-native-region-authoring`, initially based on preview PR #3998 at `2ad644557c2b5cf013115abca538437b1934f39b`. Preview PR #3998 passed protected CI and merged at `441937e6320fe9912795456b65df768e9af0ae25`. After the implementation workers joined and their work was committed, this slice was rebased onto that merged main and published as [PR #4009](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4009). The owner's checkout remains untouched and #2322 stays open. No new PNG publication, region deletion or brush placement is hidden in this slice.
 
 - [x] Add source-preserving `addArtworkSourceRegion(source, frameId, regionId, name, rect)` in native-data. Atomically insert one global `{id,name}` and one selected-frame `{region,rect}` without regenerating existing records. Support valid block and flow/JSON lists, including empty lists, comments and CRLF; reuse the existing splice/reader conventions. Refuse missing frames, active/retired IDs, invalid names/rectangles and all native aggregate limits before returning an edit. Existing IDs, other frames and unowned bytes stay intact.
 - [x] Extend `ArtworkSourceCommand` with `{type:"add-artwork-source-region", frameId, regionId, name, rect}`. Validate unknown command input, capture a fresh frozen rectangle for standalone history, and apply both source inserts as one command/Undo entry. Preserve native TextDocument authority through the existing generic VS Code codec route; never write a parallel source copy. Reuse the existing `set-artwork-source-region-rect` command and its `previousRect` stale guard for completed move/resize gestures.
@@ -187,6 +187,15 @@ Two independent read-only reviews assessed code head `7c05c91ef4b441bc15b1005fdd
 
 Neither review closes the full #2322 story or adjudicates the separate pre-existing CLI race #3989. The concrete test runs and negative proofs are recorded below. Protected CI must pass before this preview PR merges.
 
+### 2026-12-03 — Native visual region-authoring review
+
+Code review complete: 0 decision-needed, 0 patch, 0 defer, 0 rejected. Both independent quick reviews passed at code head `2364e6cee47aeb39bb474a9369b980efeb519065` against base `441937e6320fe9912795456b65df768e9af0ae25`.
+
+- Contract/model review inspected native insertion syntax, atomic refusal, source preservation, copied history input, stable identity and the generic VS Code codec route.
+- UI/host review inspected gesture geometry, cancellation and command routing, delayed selection/draft handling, browser/packaged-host proof code and the actual wide/compact screenshots.
+- These were read-only reviews, not additional test runs. Parent-run verification is recorded below. Protected CI still gates PR #4009, and the full #2322 story remains open.
+- Rejected: none.
+
 
 ## Verification
 
@@ -225,4 +234,4 @@ Neither review closes the full #2322 story or adjudicates the separate pre-exist
 - Eight real Chromium native-artwork journeys passed. The new journey exercised inclusive drawing, direct drag, actual corner targets, no-op and cancelled gestures, separate Undo/Redo entries, fresh identities after Undo, untouched drafts/payloads, save/reopen and one-pixel crops. The pre-existing overlapping/forced-color and keyboard proofs remain active; keyboard reachability no longer pins incidental toolbar tab counts.
 - The packaged VS Code proof passed through native creation, TextDocument Undo/Redo, save/reopen, unrelated source/payload preservation, checkpoint recovery and refused writes. It uses the numeric/whole-canvas creation route without pretending unsupported pixel dependencies can be previewed.
 - Parent inspected the generated wide and compact surfaces: visible artwork remains central, overview/region selection stays beside it at wide sizes, crop editing remains in the inspector, and responsive scrolling preserves access at compact sizes. Resize targets are actual 24-CSS-pixel fill hit areas with separate 8-pixel marks, not zero-height paths or invisible scaled strokes.
-- Review/integration defects are tracked in #4000 and #4002–#4008 and fixed in this slice. #3989 remains an unrelated pre-existing CLI race; #4001 tracks the next native-brush preview integration gap. Exact-head independent review and protected CI are still required before merging this slice; #2322 stays open for reference-preserving artwork-to-tile-to-scene brushes.
+- Review/integration defects are tracked in #4000 and #4002–#4008 and fixed in this slice. #3989 remains an unrelated pre-existing CLI race; #4001 tracks the next native-brush preview integration gap. Exact-head independent reviews passed; protected CI is still required before merging this slice. #2322 stays open for reference-preserving artwork-to-tile-to-scene brushes.
