@@ -34,6 +34,7 @@ export function observeDesktopWorklet() {
         const requests = new WeakMap();
         const loads = new Map();
         const activeVoices = new Set();
+        const voiceStartFrames = new Map();
         let sequence = 0;
         let capture = null;
         const recordBytes = (kind, fields, input) => {
@@ -46,27 +47,38 @@ export function observeDesktopWorklet() {
         this.port.onmessage = (event) => {
           const message = event.data?.message;
           if (event.data?.kind === "tkr.desktop.proof.capture-window") {
-            const { phase, frames, voice } = event.data;
+            const { phase, frames, loopFrames, voice } = event.data;
             if (capture !== null || !["active", "muted", "recovered"].includes(phase)
-              || !Number.isSafeInteger(voice) || !Number.isSafeInteger(frames) || frames < globalThis.sampleRate * 3
-              || frames > globalThis.sampleRate * 4) {
-              send({ kind: "tkr.desktop.proof.capture-error", phase, reason: "invalid-or-overlapping-window" });
+              || !Number.isSafeInteger(voice) || !Number.isSafeInteger(frames) || frames !== loopFrames
+              || loopFrames < globalThis.sampleRate / 2 || loopFrames > globalThis.sampleRate * 5) {
+              send({ kind: "tkr.desktop.proof.capture-error", phase, reason: "invalid-or-overlapping-loop-window" });
             } else {
-              capture = { phase, voice, targetFrames: frames, capturedFrames: 0, startFrame: null, firstOutputFrame: null,
-                lastOutputFrame: null, contiguous: true, noCompetingVoice: true, samples: new Float32Array(frames) };
+              capture = { phase, voice, targetFrames: frames, loopFrames, capturedFrames: 0, startFrame: null,
+                targetStartFrame: null, phaseOriginFrame: null, lastOutputFrame: null, contiguous: true,
+                noCompetingVoice: true, samples: new Float32Array(frames) };
             }
             return;
           }
           if (message?.kind === "setBank") {
-            const request = { order: ++sequence, bank: message.bank, bytes: message.bankBytes };
+            const request = { order: ++sequence, bank: message.bank, bankSha: message.bankSha, bytes: message.bankBytes };
             if (message.bank !== null) requests.set(message.bank, request);
             recordBytes("tkr.desktop.proof.bank", { bank: message.bank, bankSha: message.bankSha, requestOrder: request.order },
               message.bankBytes);
           } else if (message?.kind === "load") {
             const load = { order: ++sequence, asset: message.asset, track: message.track, voice: message.voice };
+            const activeBank = this.sink?.currentBank ?? null;
+            const bankRequest = activeBank === null ? undefined : requests.get(activeBank);
+            load.bankAtLoad = activeBank;
+            load.bankRequestOrderAtLoad = bankRequest?.order ?? null;
+            load.bankShaAtLoad = bankRequest?.bankSha ?? null;
+            load.bankBytesMatchRequestAtLoad = bankRequest !== undefined
+              && this.sink.currentBankBytes === bankRequest.bytes;
             loads.set(message.voice, load);
-            recordBytes("tkr.desktop.proof.midi", { asset: message.asset, track: message.track, voice: message.voice, requestOrder: load.order },
-              message.data);
+            recordBytes("tkr.desktop.proof.midi", {
+              asset: message.asset, track: message.track, voice: message.voice, requestOrder: load.order,
+              bankAtLoad: load.bankAtLoad, bankRequestOrderAtLoad: load.bankRequestOrderAtLoad,
+              bankShaAtLoad: load.bankShaAtLoad, bankBytesMatchRequestAtLoad: load.bankBytesMatchRequestAtLoad,
+            }, message.data);
           } else if (["play", "resume", "stop", "pause"].includes(message?.kind)) {
             const load = loads.get(message.voice);
             if (message.kind === "play" || message.kind === "resume") activeVoices.add(message.voice);
@@ -100,27 +112,37 @@ export function observeDesktopWorklet() {
           return send(message, ...transfer);
         };
         this.__desktopProofProcess = (outputs, currentFrame) => {
-          if (capture === null) return;
           const channels = outputs?.[0] ?? [];
-          if (channels.length === 0 || channels[0]?.length === 0) return;
-          if (capture.startFrame === null) {
-            capture.startFrame = currentFrame;
-            capture.firstOutputFrame = currentFrame;
+          const channel = channels[0];
+          if (channel === undefined || channel.length === 0) return;
+          for (const voice of activeVoices) {
+            if (!voiceStartFrames.has(voice)) voiceStartFrames.set(voice, currentFrame);
           }
-          if (currentFrame !== capture.lastOutputFrame && capture.lastOutputFrame !== null) capture.contiguous = false;
+          if (capture === null || !activeVoices.has(capture.voice)) return;
+          if (capture.phaseOriginFrame === null) {
+            capture.phaseOriginFrame = voiceStartFrames.get(capture.voice) ?? null;
+            if (capture.phaseOriginFrame === null) return;
+            const elapsedFrames = currentFrame - capture.phaseOriginFrame;
+            const loopOffset = elapsedFrames % capture.loopFrames;
+            capture.targetStartFrame = currentFrame + (loopOffset === 0 ? 0 : capture.loopFrames - loopOffset);
+          }
+          if (capture.targetStartFrame === null || capture.targetStartFrame >= currentFrame + channel.length) return;
+          const sourceOffset = Math.max(0, capture.targetStartFrame - currentFrame);
+          const windowStartFrame = currentFrame + sourceOffset;
+          if (capture.startFrame === null) capture.startFrame = windowStartFrame;
+          if (windowStartFrame !== capture.lastOutputFrame && capture.lastOutputFrame !== null) capture.contiguous = false;
           if (!activeVoices.has(capture.voice)) capture.noCompetingVoice = false;
           for (const voice of activeVoices) if (voice !== capture.voice) capture.noCompetingVoice = false;
-          const channel = channels[0];
-          const count = Math.min(channel.length, capture.targetFrames - capture.capturedFrames);
-          capture.samples.set(channel.subarray(0, count), capture.capturedFrames);
+          const count = Math.min(channel.length - sourceOffset, capture.targetFrames - capture.capturedFrames);
+          capture.samples.set(channel.subarray(sourceOffset, sourceOffset + count), capture.capturedFrames);
           capture.capturedFrames += count;
-          capture.lastOutputFrame = currentFrame + count;
+          capture.lastOutputFrame = windowStartFrame + count;
           if (capture.capturedFrames === capture.targetFrames) {
-            const complete = capture.contiguous && capture.firstOutputFrame === capture.startFrame;
             const samples = capture.samples;
             send({ kind: "tkr.desktop.proof.audio-window", phase: capture.phase, startFrame: capture.startFrame,
-              endFrame: capture.lastOutputFrame, capturedFrames: capture.capturedFrames, sampleRate: globalThis.sampleRate,
-              channelCount: channels.length, complete, contiguous: capture.contiguous, noCompetingVoice: capture.noCompetingVoice,
+              endFrame: capture.lastOutputFrame, phaseOriginFrame: capture.phaseOriginFrame, loopFrames: capture.loopFrames,
+              capturedFrames: capture.capturedFrames, sampleRate: globalThis.sampleRate, channelCount: channels.length,
+              complete: capture.contiguous, contiguous: capture.contiguous, noCompetingVoice: capture.noCompetingVoice,
               samples }, [samples.buffer]);
             capture = null;
           }

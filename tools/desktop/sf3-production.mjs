@@ -63,13 +63,23 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
               let peak = 0;
               let sum = 0;
               for (const value of samples) { peak = Math.max(peak, Math.abs(value)); sum += value * value; }
+              const rms = Math.sqrt(sum / samples.length);
+              const profileBins = 16;
+              const normalizedRmsProfile = Array.from({ length: profileBins }, (_, bin) => {
+                const start = Math.floor(bin * samples.length / profileBins);
+                const end = Math.floor((bin + 1) * samples.length / profileBins);
+                let energy = 0;
+                for (let index = start; index < end; index += 1) energy += samples[index] * samples[index];
+                return Math.sqrt(energy / (end - start)) / (rms || 1);
+              });
               const pcmSha256Promise = crypto.subtle.digest("SHA-256", samples.buffer).then(digest =>
                 [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join(""));
               void pcmSha256Promise.then(pcmSha256 => window.__desktopSf3AudioWindows.push({
                 phase: message.phase, startFrame: message.startFrame, endFrame: message.endFrame,
+                phaseOriginFrame: message.phaseOriginFrame, loopFrames: message.loopFrames,
                 frames: message.capturedFrames, sampleRate: message.sampleRate, channelCount: message.channelCount,
                 complete: message.complete, contiguous: message.contiguous, noCompetingVoice: message.noCompetingVoice,
-                peak, rms: Math.sqrt(sum / samples.length), pcmSha256,
+                peak, rms, normalizedRmsProfile, pcmSha256,
               }));
               return;
             }
@@ -160,29 +170,160 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
 
 
   if (expected.missingBankControl) {
-    const bankEvidence = await evaluate(`new Promise(resolve => setTimeout(() => {
-      const messages = window.__desktopSf3WorkletMessages ?? [];
-      const request = messages.find(message => message.kind === "tkr.desktop.proof.bank");
-      const acceptance = messages.find(message => message.kind === "tkr.desktop.proof.bank-accepted");
-      resolve({
-        request: request === undefined ? null : {
-          bank: request.bank, bankSha: request.bankSha, requestOrder: request.requestOrder, byteLength: request.byteLength,
-          unknownBytes: request.unknownBytes,
-        },
-        acceptance: acceptance === undefined ? null : {
-          bank: acceptance.bank, requestOrder: acceptance.requestOrder, installed: acceptance.installed, order: acceptance.order,
-        },
-      });
-    }, 1500))`);
-    const request = bankEvidence.request;
-    const acceptance = bankEvidence.acceptance;
-    const installedExpectedGameBank = request !== null && request.unknownBytes !== true
-      && request.bank?.id === expected.bankAsset && request.bankSha === expected.bankSha256
-      && acceptance?.installed === true && acceptance.requestOrder === request.requestOrder
-      && acceptance.bank?.id === expected.bankAsset;
-    bankEvidence.expectedGameBankAbsent = !installedExpectedGameBank;
-    if (!bankEvidence.expectedGameBankAbsent) {
-      throw new Error(`live missing-bank negative control unexpectedly installed the expected game bank: ${JSON.stringify(bankEvidence)}`);
+    const held = await evaluate(`(() => {
+      const session = window.__session;
+      if (session === undefined || typeof session.advance !== "function") return false;
+      const advance = session.advance.bind(session);
+      window.__desktopSf3RestoreAdvance = () => {
+        session.advance = advance;
+        delete window.__desktopSf3RestoreAdvance;
+      };
+      session.advance = async (...args) => {
+        if (window.__desktopSf3CaptureHold === true) return;
+        return advance(...args);
+      };
+      window.__desktopSf3CaptureHold = true;
+      return true;
+    })()`);
+    if (!held) throw new Error("desktop missing-bank session cannot hold game simulation for its diagnostic render milestone");
+    const bankEvidence = await evaluate(`new Promise((resolve, reject) => {
+      const graph = window.__desktopSf3Graph;
+      const node = graph.node;
+      const deadline = Date.now() + 15_000;
+      let timer;
+      let onMessage;
+      let settled = false;
+      const fail = error => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (onMessage !== undefined) node.port.removeEventListener("message", onMessage);
+        window.__desktopSf3CaptureHold = false;
+        window.__desktopSf3RestoreAdvance?.();
+        reject(error instanceof Error ? error.message : String(error));
+      };
+      const summarizeRequest = async request => {
+        const bytes = request.bytes instanceof Uint8Array ? request.bytes : null;
+        const digest = bytes === null ? null : await crypto.subtle.digest("SHA-256", bytes);
+        const sha256 = digest === null ? null
+          : [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+        const byteLength = bytes?.byteLength ?? null;
+        return {
+          bank: request.bank, bankSha: request.bankSha, requestOrder: request.requestOrder, order: request.order,
+          byteLength, unknownBytes: bytes === null || request.unknownBytes || request.byteLength !== byteLength, sha256,
+        };
+      };
+      const inspect = () => {
+        if (settled) return;
+        const messages = window.__desktopSf3WorkletMessages ?? [];
+        const cues = window.__desktopSf3Cues ?? [];
+        const midi = messages.find(message => message.kind === "tkr.desktop.proof.midi"
+          && message.asset === ${JSON.stringify(expected.midiAsset)});
+        const ready = midi === undefined ? undefined : messages.find(message =>
+          message.kind === "tkr.desktop.proof.ready" && message.voice === midi.voice);
+        const play = midi === undefined ? undefined : messages.find(message =>
+          message.kind === "tkr.desktop.proof.play-event" && message.action === "play" && message.voice === midi.voice);
+        const cue = play === undefined ? undefined : cues.find(item =>
+          item.kind === "media.play" && item.cueId === play.cue && item.track === "music"
+          && item.asset === midi.asset);
+        if (midi === undefined || ready === undefined || play === undefined || cue === undefined) {
+          if (Date.now() >= deadline) {
+            fail(new Error("missing-bank control did not reach a selected MIDI voice and game-cue diagnostic milestone: "
+              + JSON.stringify({ midi, ready, play, cues })));
+          } else {
+            setTimeout(inspect, 25);
+          }
+          return;
+        }
+        const ordered = midi.requestOrder < ready.order && ready.requestOrder === midi.requestOrder
+          && ready.order < play.order && play.voice === midi.voice && play.track === "music"
+          && play.asset === midi.asset && play.loop === true && play.cue === cue.cueId
+          && cue.track === "music" && cue.asset === midi.asset && Number.isSafeInteger(cue.voice);
+        if (!ordered) {
+          fail(new Error("missing-bank diagnostic did not preserve ordered selected-voice MIDI ready, play, and game-cue identity: "
+            + JSON.stringify({ midi, ready, play, cue })));
+          return;
+        }
+        const loopFrames = Math.floor((ready.lengthTicks * graph.context.sampleRate + 30) / 60);
+        onMessage = async ({ data }) => {
+          if (data?.kind === "tkr.desktop.proof.capture-error" && data.phase === "active") {
+            fail(new Error("missing-bank worklet rejected the full-loop diagnostic capture: " + data.reason));
+            return;
+          }
+          if (data?.kind !== "tkr.desktop.proof.audio-window" || data.phase !== "active" || settled) return;
+          node.port.removeEventListener("message", onMessage);
+          try {
+            const captured = data.samples instanceof Float32Array ? data.samples : null;
+            if (captured === null) throw new Error("missing-bank diagnostic capture had no PCM bytes");
+            let peak = 0;
+            let sum = 0;
+            for (const value of captured) { peak = Math.max(peak, Math.abs(value)); sum += value * value; }
+            const digest = await crypto.subtle.digest("SHA-256", captured.buffer);
+            const pcmSha256 = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+            const trace = window.__desktopSf3WorkletMessages ?? [];
+            const requests = await Promise.all(trace.filter(message => message.kind === "tkr.desktop.proof.bank")
+              .map(summarizeRequest));
+            const requestByOrder = new Map(requests.map(request => [request.requestOrder, request]));
+            const acceptances = trace.filter(message => message.kind === "tkr.desktop.proof.bank-accepted").map(message => {
+              const request = requestByOrder.get(message.requestOrder);
+              return {
+                bank: message.bank, requestOrder: message.requestOrder, installed: message.installed, order: message.order,
+                requestBankId: request?.bank?.id ?? null, requestEventOrder: request?.order ?? null,
+                requestSha256: request?.sha256 ?? null, requestUnknownBytes: request?.unknownBytes ?? true,
+              };
+            });
+            const uncorrelatedInstalled = acceptances.some(acceptance => acceptance.installed === true
+              && (acceptance.requestOrder === null || acceptance.requestBankId !== acceptance.bank?.id
+                || acceptance.requestUnknownBytes === true || acceptance.requestEventOrder === null
+                || acceptance.requestEventOrder >= acceptance.order));
+            const expectedBankInstalled = acceptances.some(acceptance => acceptance.installed === true
+              && acceptance.bank?.id === ${JSON.stringify(expected.bankAsset)}
+              && acceptance.requestSha256 === ${JSON.stringify(expected.bankSha256)});
+            const unresolvedExpectedBank = acceptances.some(acceptance => acceptance.installed === true
+              && acceptance.bank?.id === ${JSON.stringify(expected.bankAsset)}
+              && (acceptance.requestSha256 === null || acceptance.requestUnknownBytes === true));
+            const expectedGameBankAbsent = !expectedBankInstalled && !unresolvedExpectedBank && !uncorrelatedInstalled;
+            const diagnostic = {
+              phase: data.phase, startFrame: data.startFrame, endFrame: data.endFrame,
+              phaseOriginFrame: data.phaseOriginFrame, loopFrames: data.loopFrames,
+              phaseAligned: Number.isSafeInteger(data.phaseOriginFrame) && data.startFrame >= data.phaseOriginFrame
+                && (data.startFrame - data.phaseOriginFrame) % data.loopFrames === 0,
+              frames: data.capturedFrames, sampleRate: data.sampleRate, channelCount: data.channelCount,
+              complete: data.complete, contiguous: data.contiguous, noCompetingVoice: data.noCompetingVoice,
+              peak, rms: Math.sqrt(sum / captured.length), pcmSha256,
+            };
+            settled = true;
+            clearTimeout(timer);
+            resolve({
+              milestone: { midi: { asset: midi.asset, track: midi.track, voice: midi.voice, requestOrder: midi.requestOrder },
+                ready, play, cue },
+              diagnostic, requests, acceptances, traceComplete: true, traceCorrelated: !uncorrelatedInstalled,
+              expectedBankAsset: ${JSON.stringify(expected.bankAsset)},
+              expectedBankSha256: ${JSON.stringify(expected.bankSha256)},
+              expectedGameBankAbsent,
+            });
+          } catch (error) {
+            fail(error);
+          }
+        };
+        node.port.addEventListener("message", onMessage);
+        node.port.postMessage({ kind: "tkr.desktop.proof.capture-window", phase: "active", voice: play.voice,
+          frames: loopFrames, loopFrames });
+      };
+      timer = setTimeout(() => fail(new Error("missing-bank selected-voice diagnostic capture timed out")), 30_000);
+      inspect();
+    })`);
+    await evaluate(`(() => {
+      window.__desktopSf3CaptureHold = false;
+      window.__desktopSf3RestoreAdvance?.();
+    })()`);
+    if (bankEvidence.traceComplete !== true || bankEvidence.traceCorrelated !== true
+      || bankEvidence.expectedGameBankAbsent !== true || bankEvidence.diagnostic?.complete !== true
+      || bankEvidence.diagnostic?.contiguous !== true || bankEvidence.diagnostic?.noCompetingVoice !== true
+      || bankEvidence.diagnostic?.phaseAligned !== true
+      || bankEvidence.diagnostic?.frames !== bankEvidence.diagnostic?.loopFrames
+      || bankEvidence.diagnostic?.endFrame - bankEvidence.diagnostic?.startFrame !== bankEvidence.diagnostic?.loopFrames) {
+      throw new Error(`live missing-bank negative control did not prove the full correlated request/acceptance trace through a full-loop diagnostic milestone: ${JSON.stringify(bankEvidence)}`);
     }
     return {
       gameBank: live.bank?.asset ?? null,
@@ -208,7 +349,7 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
       const digest = known ? await crypto.subtle.digest("SHA-256", bytes) : null;
       const sha256 = digest === null ? null
         : [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
-      return { ...fields, sha256, unknownBytes: !known || record.unknownBytes };
+      return { ...fields, sha256, unknownBytes: !known || record.unknownBytes || record.byteLength !== bytes.byteLength };
     };
     const inspect = () => {
       const messages = window.__desktopSf3WorkletMessages ?? [];
@@ -225,9 +366,14 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
         item.kind === "media.play" && item.cueId === play.cue);
       if (bank !== undefined && midi !== undefined && acceptedBank !== undefined && ready !== undefined && play !== undefined && cue !== undefined) {
         Promise.all([summarize(bank), summarize(midi)]).then(([bankEvidence, midiEvidence]) => {
-          const ordered = bankEvidence.requestOrder < acceptedBank.order
+          const ordered = bankEvidence.requestOrder < bankEvidence.order
+            && bankEvidence.order < acceptedBank.order
             && acceptedBank.requestOrder === bankEvidence.requestOrder && acceptedBank.installed === true
             && acceptedBank.order < midiEvidence.requestOrder
+            && midiEvidence.bankAtLoad?.id === bankEvidence.bank?.id
+            && midiEvidence.bankRequestOrderAtLoad === bankEvidence.requestOrder
+            && midiEvidence.bankShaAtLoad === bankEvidence.bankSha
+            && midiEvidence.bankBytesMatchRequestAtLoad === true
             && midiEvidence.requestOrder < ready.order && ready.requestOrder === midiEvidence.requestOrder
             && ready.order < play.order;
           const sameGameMusic = midiEvidence.track === "music" && cue.track === midiEvidence.track
@@ -275,7 +421,8 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
     const node = window.__desktopSf3Graph.node;
     const voice = ${JSON.stringify(received.midi.voice)};
     const volume = ${JSON.stringify(received.play.volume)};
-    const frames = window.__desktopSf3Graph.context.sampleRate * 3;
+    const loopFrames = Math.floor((${JSON.stringify(received.ready.lengthTicks)} * window.__desktopSf3Graph.context.sampleRate + 30) / 60);
+    const frames = loopFrames;
     const waitForVolume = target => new Promise((done, fail) => {
       const timer = setTimeout(() => { node.port.removeEventListener("message", onMessage); fail(new Error("voice-volume acknowledgement timed out")); }, 10_000);
       const onMessage = ({ data }) => {
@@ -288,7 +435,7 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
       node.port.postMessage({ kind: "message", message: { kind: "setVolume", scope: "voice", voice, bus: null, volume: target } });
     });
     const capture = phase => new Promise((done, fail) => {
-      const timer = setTimeout(() => { node.port.removeEventListener("message", onMessage); fail(new Error(\`three-second \${phase} render capture timed out\`)); }, 20_000);
+      const timer = setTimeout(() => { node.port.removeEventListener("message", onMessage); fail(new Error(\`full-loop \${phase} render capture timed out\`)); }, 20_000);
       const onMessage = async ({ data }) => {
         if (data?.kind === "tkr.desktop.proof.capture-error" && data.phase === phase) {
           clearTimeout(timer);
@@ -309,7 +456,7 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
         fail(new Error(\`page did not digest the \${phase} PCM window\`));
       };
       node.port.addEventListener("message", onMessage);
-      node.port.postMessage({ kind: "tkr.desktop.proof.capture-window", phase, voice, frames });
+      node.port.postMessage({ kind: "tkr.desktop.proof.capture-window", phase, voice, frames, loopFrames });
     });
     try {
       const active = await capture("active");
@@ -317,7 +464,7 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
       const muted = await capture("muted");
       await waitForVolume(volume);
       const recovered = await capture("recovered");
-      resolve({ voice, volume, frames, active, muted, recovered });
+      resolve({ voice, volume, frames, loopFrames, active, muted, recovered });
     } catch (error) {
       reject(error);
     }
@@ -329,12 +476,16 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
   const output = windows.active;
   const muted = { ...windows.muted, baselineRms: output.rms, voice: windows.voice, volume: 0 };
   const recovered = { ...windows.recovered, voice: windows.voice, volume: windows.volume };
-  const alignedWindows = [output, muted, recovered].every((window) => window.complete && window.contiguous
+  const phaseAligned = [output, muted, recovered].every((window) => window.loopFrames === windows.loopFrames
+    && Number.isSafeInteger(window.phaseOriginFrame) && window.phaseOriginFrame === output.phaseOriginFrame
+    && window.startFrame >= window.phaseOriginFrame
+    && (window.startFrame - window.phaseOriginFrame) % windows.loopFrames === 0);
+  const alignedWindows = phaseAligned && [output, muted, recovered].every((window) => window.complete && window.contiguous
     && window.noCompetingVoice && window.frames === windows.frames && window.sampleRate === live.graph.sampleRate
-    && window.endFrame - window.startFrame === windows.frames);
+    && window.endFrame - window.startFrame === windows.frames && window.frames === window.loopFrames);
   if (!alignedWindows || output.peak <= 1e-5 || output.rms <= 1e-6
     || muted.rms >= output.rms * 0.05 || recovered.rms <= output.rms * 0.5) {
-    throw new Error(`desktop worklet did not produce complete isolated active/muted/recovered output windows: ${JSON.stringify({ windows, alignedWindows })}`);
+    throw new Error(`desktop worklet did not produce complete phase-aligned isolated active/muted/recovered loop output: ${JSON.stringify({ windows, alignedWindows })}`);
   }
   const decoderUses = await evaluate(`(async () => {
     await window.__tkrWasmProvenance.probeForeign();
@@ -415,6 +566,7 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
     output,
     muted,
     recovered,
+    phaseAligned,
     alignedWindows,
     csp: security.csp,
     inlineScriptBlocked: security.inlineScriptBlocked,
@@ -423,6 +575,6 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
     syntheticProbeProcessorAbsent: security.noSyntheticProbeProcessor,
     externalScripts: security.externalScripts,
     runtimeDecoder: security.runtimeDecoder,
-    provenanceGate: "ordered production bank request/accept and music load/ready/cue/play, exact runtime decoder bytes/callers, and three contiguous 120-tick active/muted/recovered render windows",
+    provenanceGate: "ordered bank request/accept, bank-bound full-loop MIDI load/ready/cue/play, approved decoder runtime bytes/callers, and phase-aligned full-loop active/muted/recovered render windows",
   };
 }

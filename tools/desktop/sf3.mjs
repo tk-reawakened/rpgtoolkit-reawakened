@@ -17,6 +17,36 @@ const proofWorklet = join(root, "apps", "desktop", proofWorkletName);
 const proofWorkletUrl = `app://player/apps/desktop/${proofWorkletName}`;
 let proofWorkletCreated = false;
 let cspProbeCreated = false;
+function pcmControlDistance(left, right) {
+  if (!Array.isArray(left.normalizedRmsProfile) || left.normalizedRmsProfile.length === 0
+    || left.normalizedRmsProfile.length !== right.normalizedRmsProfile?.length
+    || !(left.rms > 0) || !(right.rms > 0)) return Number.POSITIVE_INFINITY;
+  let profileError = 0;
+  for (let index = 0; index < left.normalizedRmsProfile.length; index += 1) {
+    const difference = left.normalizedRmsProfile[index] - right.normalizedRmsProfile[index];
+    profileError += difference * difference;
+  }
+  const profileDistance = Math.sqrt(profileError / left.normalizedRmsProfile.length);
+  return Math.hypot(Math.log(left.rms / right.rms), profileDistance);
+}
+
+function sameBankControlDistances(sf3Proof, sameBankProof, sf2Proof) {
+  const sameBank = pcmControlDistance(sf3Proof.output, sameBankProof.output);
+  const pairedBank = pcmControlDistance(sf3Proof.output, sf2Proof.output);
+  if (sf3Proof.bank.sha256 !== sameBankProof.bank.sha256
+    || sf3Proof.bank.bankSha !== sameBankProof.bank.bankSha
+    || sf3Proof.midi.sha256 !== sameBankProof.midi.sha256
+    || sf3Proof.output.sampleRate !== sameBankProof.output.sampleRate
+    || sf3Proof.output.loopFrames !== sameBankProof.output.loopFrames
+    || sameBank > 0.25 || pairedBank <= Math.max(0.1, sameBank * 3)) {
+    throw new Error(`same-bank control did not bound repeat PCM variation below the SF3/SF2 distinction: ${JSON.stringify({
+      sameBank, pairedBank, sf3BankSha256: sf3Proof.bank.sha256, repeatBankSha256: sameBankProof.bank.sha256,
+      sf3MidiSha256: sf3Proof.midi.sha256, repeatMidiSha256: sameBankProof.midi.sha256,
+    })}`);
+  }
+  return { sameBank, pairedBank };
+}
+
 try {
   if (packages.error !== undefined) throw packages.error;
   const originalWorklet = readFileSync(worklet);
@@ -47,11 +77,12 @@ try {
     servedOriginalPayloadSha256,
     proofPrefixLines,
   };
+  const sf3BankBytes = readFileSync(join(root, "packages", "synth", "test", "fixtures", "test-minimal.sf3"));
+  const sf2BankBytes = readFileSync(join(root, "media", "soundfonts", "TK-16.sf2"));
   const runs = [
-    { label: "SF3 under .sf2", game: packages.sf3, bankKind: "sf3",
-      bankBytes: readFileSync(join(root, "packages", "synth", "test", "fixtures", "test-minimal.sf3")) },
-    { label: "paired SF2", game: packages.sf2, bankKind: "sf2",
-      bankBytes: readFileSync(join(root, "media", "soundfonts", "TK-16.sf2")) },
+    { label: "SF3 under .sf2", game: packages.sf3, bankKind: "sf3", bankBytes: sf3BankBytes },
+    { label: "same-bank SF3 control", game: packages.sf3, bankKind: "sf3", bankBytes: sf3BankBytes },
+    { label: "paired SF2", game: packages.sf2, bankKind: "sf2", bankBytes: sf2BankBytes },
   ];
   const proofs = [];
   const probeEnv = {
@@ -87,13 +118,18 @@ try {
     }
     proofs.push(report.sf3Production);
   }
+  const [sf3Proof, sameBankProof, sf2Proof] = proofs;
+  const controlDistances = sameBankControlDistances(sf3Proof, sameBankProof, sf2Proof);
+  console.log(`Same-bank SF3 PCM variation ${controlDistances.sameBank.toFixed(6)}; paired SF3/SF2 PCM distance ${controlDistances.pairedBank.toFixed(6)}.`);
   for (const [index, run] of runs.entries()) {
-    const pairedPcmSha256 = proofs[1 - index].output?.pcmSha256;
+    const pairedPcmSha256 = run.bankKind === "sf3" ? sf2Proof.output?.pcmSha256 : sf3Proof.output?.pcmSha256;
     assertDesktopAudioEvidence({
       ...proofs[index],
       pairedPcmSha256,
     }, {
       ...expected,
+      sameBankPcmDistance: controlDistances.sameBank,
+      pairedPcmDistance: controlDistances.pairedBank,
       bankSha256: createHash("sha256").update(run.bankBytes).digest("hex"),
     });
   }
@@ -125,9 +161,14 @@ try {
   }
   const missingProof = missingReport.sf3Production;
   if (missing.status !== 0 || missingProof?.missingBankControl !== true
+    || missingProof.bankEvidence?.traceComplete !== true || missingProof.bankEvidence?.traceCorrelated !== true
     || missingProof.bankEvidence?.expectedGameBankAbsent !== true
+    || missingProof.bankEvidence?.diagnostic?.phaseAligned !== true
+    || missingProof.bankEvidence?.diagnostic?.complete !== true
+    || missingProof.bankEvidence?.diagnostic?.frames !== missingProof.bankEvidence?.diagnostic?.loopFrames
+    || !Array.isArray(missingProof.bankEvidence?.requests) || !Array.isArray(missingProof.bankEvidence?.acceptances)
     || missingProof.workletIdentity?.canonicalSha256 !== originalWorkletSha256) {
-    throw new Error(`live missing-bank negative control did not demonstrate absence of the expected game bank: ${JSON.stringify(missingReport)}`);
+    throw new Error(`live missing-bank negative control did not demonstrate absence of the expected game bank through its full-loop request/acceptance trace: ${JSON.stringify(missingReport)}`);
   }
   console.log("Live missing-bank negative control did not install the expected game bank bytes.");
 } finally {
