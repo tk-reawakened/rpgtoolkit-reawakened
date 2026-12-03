@@ -9,45 +9,145 @@ class SilentMessagePort {
   removeEventListener(_kind, listener) { this.listeners.delete(listener); }
   postMessage(message) { this.posted.push(message); }
   start() {}
-}
-
-class ProgressMessagePort extends SilentMessagePort {
   dispatch(data) {
     for (const listener of this.listeners) listener({ data });
   }
-  postMessage(message) {
-    super.postMessage(message);
-    if (message.kind !== "measure") return;
-    setTimeout(() => this.dispatch({ kind: "measurement-progress", frames: 24_000 }), 20);
-    setTimeout(() => this.dispatch({
-      kind: "measured",
-      energy: 0.5,
-      firstWindowEnergy: 0.5,
-      frames: message.frames,
-    }), 40);
+}
+
+class FakeTimers {
+  currentTime = 0;
+  nextId = 0;
+  pending = new Map();
+  now = () => this.currentTime;
+  setTimeout = (callback, delay) => {
+    const id = this.nextId++;
+    this.pending.set(id, { callback, due: this.currentTime + delay });
+    return id;
+  };
+  clearTimeout = (id) => this.pending.delete(id);
+  advanceBy(milliseconds) {
+    const end = this.currentTime + milliseconds;
+    while (true) {
+      const next = [...this.pending.entries()]
+        .filter(([, timer]) => timer.due <= end)
+        .sort((left, right) => left[1].due - right[1].due || left[0] - right[0])[0];
+      if (!next) break;
+      const [id, timer] = next;
+      this.pending.delete(id);
+      this.currentTime = timer.due;
+      timer.callback();
+    }
+    this.currentTime = end;
+  }
+  setTime(milliseconds) {
+    this.currentTime = milliseconds;
   }
 }
 
-test("meter waits while audio frames continue to make progress and returns the full capture", async () => {
-  const port = new ProgressMessagePort();
-  const meter = {
-    port,
-    context: { sampleRate: 48_000, state: "running", currentTime: 0 },
-  };
-  const capture = await measureCapture(meter, 48_000, null, 30);
+function createMeter(port) {
+  return { port, context: { sampleRate: 48_000, state: "running", currentTime: 0 } };
+}
+
+test("meter waits through bounded progress and returns the full capture", async () => {
+  const port = new SilentMessagePort();
+  const timers = new FakeTimers();
+  const pending = measureCapture(createMeter(port), 48_000, null, 30, timers);
+  timers.advanceBy(29);
+  port.dispatch({ kind: "measurement-progress", frames: 24_000 });
+  timers.advanceBy(29);
+  port.dispatch({ kind: "measurement-progress", frames: 48_000 });
+  timers.advanceBy(29);
+  port.dispatch({
+    kind: "measured",
+    energy: 0.5,
+    firstWindowEnergy: 0.5,
+    frames: 48_000,
+  });
+  const capture = await pending;
   assert.equal(capture.frames, 48_000);
   assert.equal(capture.energy, 0.5);
+  assert.equal(timers.currentTime, 87);
+  assert.equal(port.listeners.size, 0);
   assert.deepEqual(port.posted, [{ kind: "measure", frames: 48_000, firstWindowFrames: 24_000 }]);
+});
+
+test("meter progress cannot extend the capture beyond its absolute deadline", async () => {
+  const port = new SilentMessagePort();
+  const timers = new FakeTimers();
+  const pending = measureCapture(createMeter(port), 96_000, null, 30, timers);
+  timers.advanceBy(29);
+  port.dispatch({ kind: "measurement-progress", frames: 24_000 });
+  timers.advanceBy(29);
+  port.dispatch({ kind: "measurement-progress", frames: 48_000 });
+  timers.advanceBy(29);
+  port.dispatch({ kind: "measurement-progress", frames: 72_000 });
+  timers.advanceBy(3);
+  await assert.rejects(pending, (error) => {
+    assert.match(error.message, /worklet meter capture failed/);
+    assert.match(error.message, /"meterFramesProcessed":72000/);
+    assert.equal(error.cause.message, "worklet did not report measured");
+    return true;
+  });
+  assert.equal(port.listeners.size, 0);
+});
+
+test("meter rejects a terminal response at the absolute deadline", async () => {
+  const port = new SilentMessagePort();
+  const timers = new FakeTimers();
+  const pending = measureCapture(createMeter(port), 48_000, null, 30, timers);
+  timers.advanceBy(29);
+  port.dispatch({ kind: "measurement-progress", frames: 12_000 });
+  timers.advanceBy(29);
+  port.dispatch({ kind: "measurement-progress", frames: 24_000 });
+  timers.advanceBy(29);
+  port.dispatch({ kind: "measurement-progress", frames: 36_000 });
+  timers.setTime(90);
+  port.dispatch({ kind: "measured", energy: 0.5, frames: 48_000 });
+  await assert.rejects(pending, (error) => {
+    assert.equal(error.cause.message, "worklet did not report measured");
+    return true;
+  });
+  assert.equal(port.listeners.size, 0);
+});
+
+test("duplicate, backward, and out-of-range progress do not reset the inactivity timeout", async () => {
+  const port = new SilentMessagePort();
+  const timers = new FakeTimers();
+  const pending = measureCapture(createMeter(port), 48_000, null, 30, timers);
+  timers.advanceBy(29);
+  port.dispatch({ kind: "measurement-progress", frames: 24_000 });
+  timers.advanceBy(29);
+  port.dispatch({ kind: "measurement-progress", frames: 24_000 });
+  port.dispatch({ kind: "measurement-progress", frames: 12_000 });
+  port.dispatch({ kind: "measurement-progress", frames: 48_001 });
+  port.dispatch({ kind: "measurement-progress", frames: Number.MAX_SAFE_INTEGER + 1 });
+  timers.advanceBy(1);
+  await assert.rejects(pending, (error) => {
+    assert.match(error.message, /"meterFramesProcessed":24000/);
+    assert.equal(error.cause.message, "worklet did not report measured");
+    return true;
+  });
+  assert.equal(port.listeners.size, 0);
+});
+
+test("meter rejects a terminal response that does not contain the full capture", async () => {
+  const port = new SilentMessagePort();
+  const pending = measureCapture(createMeter(port), 48_000, null, 30, new FakeTimers());
+  port.dispatch({ kind: "measured", energy: 0.5, frames: 47_999 });
+  await assert.rejects(pending, (error) => {
+    assert.match(error.cause.message, /incomplete capture: 47999 of 48000 frames/);
+    return true;
+  });
+  assert.equal(port.listeners.size, 0);
 });
 
 test("meter no-reply timeout rejects with diagnostics and removes its listener", async () => {
   const port = new SilentMessagePort();
-  const meter = {
-    port,
-    context: { sampleRate: 44_100, state: "running", currentTime: 0 },
-  };
-  await assert.rejects(measureCapture(meter, 128, null, 5), (error) => {
-    assert.match(error.message, /worklet meter timed out/);
+  const timers = new FakeTimers();
+  const pending = measureCapture(createMeter(port), 128, null, 5, timers);
+  timers.advanceBy(5);
+  await assert.rejects(pending, (error) => {
+    assert.match(error.message, /worklet meter capture failed/);
     assert.match(error.message, /"frames":128/);
     assert.equal(error.cause.message, "worklet did not report measured");
     return true;
@@ -55,3 +155,4 @@ test("meter no-reply timeout rejects with diagnostics and removes its listener",
   assert.equal(port.listeners.size, 0);
   assert.deepEqual(port.posted, [{ kind: "measure", frames: 128, firstWindowFrames: 128 }]);
 });
+
