@@ -9,8 +9,8 @@ route_source: auto
 risk: high
 review: quick
 review_source: pinned
-slice_review_base: 1828b8c51837f7097687cb1acd838bb6966f09fd
-lenses_ran: [quick-behavior, quick-proof]
+slice_review_base: 5233ed13a38ec28f120adf79110ce9e6eafb38bf
+lenses_ran: []
 ---
 
 <frozen-after-approval reason="human-owned intent">
@@ -72,6 +72,18 @@ lenses_ran: [quick-behavior, quick-proof]
 - Given a crop edit accepted in the inspector or undone externally, the map and overview must show the accepted geometry, not unapplied input text. Switching frames must retain any unapplied fields. When a selected frame/region disappears, select a remaining valid record or explicitly show an empty frame; never show stale geometry.
 - Add `artwork-region-map.test.ts`, retain the existing crop-draft tests, and extend `tools/browser/tests/editor-artwork.spec.ts` and `tools/editor-vscode-test/native-artwork-source-proof.ts` with these boundaries. Verify a narrow editor pane, inspect the actual UI alongside the mock, and exercise save/reopen with map selection in real Chromium and packaged VS Code. Keep #2322 in progress after this slice.
 - The frame-switch edge test exposed #3938: a changed command set reached its new controls before `useEditorCommands` installed the new IDs. Construct the replacement registry during render when the set changes, retaining latest-context binding and the existing enabled-state update for stable sets. Verify the scope and workbench adapter consumers as well as the map.
+
+### Native canvas-growth slice
+
+The region map merged in [#3969](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3969). The next slice implements the existing Growth acceptance row for native manifests, under the [native artwork editor rules](../../../docs/editor-features.md#native-editable-artwork-source). It does not change the file format, #3742 TextDocument authority, or #3858/Epic15 new-payload publication deferral. Keep this story in progress.
+
+- [ ] Add source-preserving `growArtworkSourceCanvas(source, canvas)` in native-data and the `grow-artwork-source-canvas` document command with required `previousCanvas` and `canvas` two-number tuples. Refuse stale dimensions, any shrinking axis, unchanged dimensions, non-integers and existing dimension/aggregate limits without partial edits. Preserve other concurrent record edits. One accepted operation is one Undo entry.
+- [ ] Add a **Canvas size** fieldset in the source inspector with `canvas-width` and `canvas-height` numeric inputs, accessible names **Canvas width** and **Canvas height**, and registered `artworkSource.growCanvas` / `artworkSource.discardCanvasGrowth` actions. Share the existing geometry-draft mechanism with crop fields; do not create a second document authority or pending-edit convention. Keep unapplied values, stale baselines and newer input across delayed acknowledgement; scoped discard must preserve other drafts.
+- [ ] Prove exact two-value YAML edits, all IDs/regions/offsets/references and existing PNG bytes unchanged, bounds and stale refusals, one-step Undo/Redo, and no additional payload publication. Test both sides of each dimension and the aggregate all-frame boundary without allocating large rasters.
+- [ ] Exercise the real Chromium and packaged VS Code TextDocument routes: draft-only values leave the accepted map unchanged; Grow updates whole-canvas geometry and preserves the selected crop; native Undo/Redo and save/reopen retain exact source bytes and payloads. Inspect wide/compact UI against the Connected Editor hierarchy, obtain independent review of the final head, and require protected CI before merge.
+
+The additive command-union scan found the codec, its model tests, the shared source view and its tests, and the existing export/AnyCommand union. The format stamp and stored history envelope are unchanged; old command variants are retained. Recorded golden/replay/snapshot files contain no artwork-source command variant in the literal sweep. A separate pre-existing scalar-draft namespace collision is tracked in [#3971](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3971), not silently included in this slice.
+
 
 ## Plan Change Log
 
