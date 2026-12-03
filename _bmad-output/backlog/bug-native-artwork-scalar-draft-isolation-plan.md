@@ -3,14 +3,14 @@ title: Native artwork scalar draft isolation
 type: bugfix
 ticket: 70
 created: 2026-12-02
-status: in-progress
+status: in-review
 baseline_revision: a7d8a711cc283ddccac03c46b537302c8d9d16e7
 route: full
 route_source: auto
 risk: medium
-review: ''
-review_source: ''
-lenses_ran: []
+review: 'quick'
+review_source: 'pinned'
+lenses_ran: [quick, edge-cases]
 review_loop_iteration: 0
 context:
   - '{project-root}/docs/guardrails.md'
@@ -54,10 +54,10 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `packages/editor-ui/src/artwork-source-view.tsx` — include the namespace in private draft/revision keys and update every local reader/writer together. Keep the existing acceptance revision guard and geometry draft identity guard.
-- [ ] `packages/editor-ui/test/artwork-source-view.test.ts` — prove independent values, partial application and Save refusal, both acknowledgement orderings, newer input, discard and exact saved source. Demonstrate the regression fails without namespace isolation.
-- [ ] `tools/browser/tests/editor-artwork.spec.ts` — exercise all three same-ID name fields, Apply, remaining drafts, Save refusal, discard/history and exact save/reopen with untouched payloads. Inspect the actual surface.
-- [ ] `tools/editor-vscode-test/native-artwork-source-proof.ts` — prove the same-ID boundary through native TextDocument routing while retaining the existing recovery/refusal proof.
+- [x] `packages/editor-ui/src/artwork-source-view.tsx` — include the namespace in private draft/revision keys and update every local reader/writer together. Keep the existing acceptance revision guard and geometry draft identity guard.
+- [x] `packages/editor-ui/test/artwork-source-view.test.ts` — prove independent values, partial application and Save refusal, both acknowledgement orderings, newer input, discard and exact saved source. Demonstrate the regression fails without namespace isolation.
+- [x] `tools/browser/tests/editor-artwork.spec.ts` — exercise all three same-ID name fields, Apply, remaining drafts, Save refusal, discard/history and exact save/reopen with untouched payloads. Inspect the actual surface.
+- [x] `tools/editor-vscode-test/native-artwork-source-proof.ts` — prove the same-ID boundary through native TextDocument routing while retaining the existing recovery/refusal proof.
 - [ ] Run the scoped static checks, focused unit files and both host proofs after the last code edit. Obtain independent review, use protected CI at the final head, merge and close #3971, and remove only the clean merged worktree.
 
 **Acceptance Criteria:**
@@ -65,12 +65,20 @@ context:
 - Given a disabled editing state or geometry draft, when the existing focused regressions run, then their behavior remains unchanged.
 
 ## Implementation Notes
+- Scalar fields use collection, record ID and property for both draft values and acknowledgement revisions. Geometry retains its separate namespace and existing draft identity guards.
+- Both real hosts retain the existing canvas/map and inspector layout. Native workbench authority is unchanged; the new native regression proves the view Save control remains disabled, not new workbench-shortcut refusal semantics.
+- Before independent review, the proof fixture/navigation defects in #3983, invalid browser references and expected quoting in #3984, and unacknowledged keyboard-Save assertion in #3985 were corrected.
 
 
 ## Plan Change Log
 
 
 ## Review Triage Log
+| Finding | Verdict | Evidence and disposition |
+|---|---|---|
+| #3983: interrupted native proof edit | medium | Source review found duplicate `inkLayer`, displaced navigation and malformed alternate-frame cels. Repaired before both packaged modes passed. |
+| #3984: browser proof fixture and saved bytes | medium | Generated YAML was incorrectly treated as helper source text, leaving dangling references; expected name quoting also differed from the writer. Corrected all root references and exact saved bytes; the browser journey passed. |
+| #3985: premature keyboard-Save disk assertion | low | Original bytes were already present before the asynchronous shortcut outcome. Removed that unsupported assertion path; retained the disabled view Save control and later accepted native shortcut Save proof. |
 
 
 ## Verification
@@ -80,3 +88,6 @@ context:
 - `TKR_BROWSER_SUITE=editor-web PLAYWRIGHT_PORT=4187 pnpm exec playwright test tools/browser/tests/editor-artwork.spec.ts --grep 'browser (native artwork|artwork saves checkpoint)' --workers=1` — same-ID behavior and existing native journeys pass.
 - Build the packaged extension and run the native artwork source and checkpoint-refusal modes with the existing cached VS Code Web harness, sequentially.
 - Validate the tracker store and unique #3971 mapping. The ticket's referenced contracts and design are present, its assumptions are marked, and its criteria cover the failure and preservation boundaries.
+- Observed at implementation revision `4d4f35315dc933c68114abb201a3c66c151808f9`: 31 focused units, seven Chromium journeys and both packaged native modes passed. The three new units also passed alone at 63.462 ms, 83.90225 ms and 81.963041 ms.
+- Negative probes: removing the namespace failed all three new cases on cross-record values; weakening the exact revision guard failed both delayed-response cases on lost newer text. Both probes were restored before the positive run.
+- The new real-browser journey took 1.3 seconds, then passed again at 1.5 seconds with its explicit 30-second bound. Its inline permanent fast-test exception names the real-host boundary. Browser typecheck, lint and tracker-store validation passed after that addition.

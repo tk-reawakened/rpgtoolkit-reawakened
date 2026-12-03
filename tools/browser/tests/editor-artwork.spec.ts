@@ -2151,7 +2151,10 @@ test("browser artwork save refuses visibly when the saved-revision checkpoint ca
   expect(await storedBytes(page, folder, fixture.path)).toEqual(originalBytes);
 });
 
+// Permanent fast-test exception (#3971): real browser commands and saved/reopened filesystem
+// bytes cannot be proved by mounted unit tests. This integration journey is bounded to 30 seconds.
 test("browser native artwork keeps same-ID layer, frame and region name drafts independent", async ({ page }, testInfo) => {
+  test.setTimeout(30_000);
   page.setDefaultTimeout(10_000);
   const fixture = artworkCheckpointFixture();
   const sharedId = "shared";
