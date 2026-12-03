@@ -3,7 +3,7 @@ title: Native artwork scalar draft isolation
 type: bugfix
 ticket: 70
 created: 2026-12-02
-status: in-review
+status: built
 baseline_revision: a7d8a711cc283ddccac03c46b537302c8d9d16e7
 route: full
 route_source: auto
@@ -58,7 +58,9 @@ context:
 - [x] `packages/editor-ui/test/artwork-source-view.test.ts` — prove independent values, partial application and Save refusal, both acknowledgement orderings, newer input, discard and exact saved source. Demonstrate the regression fails without namespace isolation.
 - [x] `tools/browser/tests/editor-artwork.spec.ts` — exercise all three same-ID name fields, Apply, remaining drafts, Save refusal, discard/history and exact save/reopen with untouched payloads. Inspect the actual surface.
 - [x] `tools/editor-vscode-test/native-artwork-source-proof.ts` — prove the same-ID boundary through native TextDocument routing while retaining the existing recovery/refusal proof.
-- [ ] Run the scoped static checks, focused unit files and both host proofs after the last code edit. Obtain independent review, use protected CI at the final head, merge and close #3971, and remove only the clean merged worktree.
+- [x] Run the affected static checks, focused units and both host proofs after their last relevant code changes. Obtain independent review and re-review every fix.
+
+**Delivery gate:** Require protected CI at the final reviewed head before merging and closing #3971. Record the merge and remove only the clean, merged worktree; GitHub remains the delivery-status authority.
 
 **Acceptance Criteria:**
 - Given the reproduction in the linked bug, when exercised in both real hosts, then each record retains its own draft and only the chosen name is applied.
@@ -79,6 +81,11 @@ context:
 | #3983: interrupted native proof edit | medium | Source review found duplicate `inkLayer`, displaced navigation and malformed alternate-frame cels. Repaired before both packaged modes passed. |
 | #3984: browser proof fixture and saved bytes | medium | Generated YAML was incorrectly treated as helper source text, leaving dangling references; expected name quoting also differed from the writer. Corrected all root references and exact saved bytes; the browser journey passed. |
 | #3985: premature keyboard-Save disk assertion | low | Original bytes were already present before the asynchronous shortcut outcome. Removed that unsupported assertion path; retained the disabled view Save control and later accepted native shortcut Save proof. |
+| Quick lens: browser reopen could reuse the live document (#3987) | medium | Omitting Close still passed. Added a zero-tab assertion before reopen; the omitted-Close probe then failed with one tab present, and restored Close passed. |
+| Edge-case lens: same browser reopen gap (#3987) | medium | Independently traced `openFile` and workspace reuse. Grouped with the quick finding as one patch; the same failure-sensitive guard resolves it. |
+| CI: native-clip reopen blocked by a modal (#3988) | medium, deferred | The unmodified clip journey failed in run 47047266356 while 119 other browser cases passed. Root cause remains unproven; recorded separately, without changing clip behavior or bypassing the gate. |
+
+Both independent lenses approved code head `ef0315176d2491ca8d0b7ea11db77fdb2b8f3f28` after re-review. No implementation finding remains. The unrelated CI finding is not claimed fixed.
 
 
 ## Verification
@@ -91,3 +98,4 @@ context:
 - Observed at implementation revision `4d4f35315dc933c68114abb201a3c66c151808f9`: 31 focused units, seven Chromium journeys and both packaged native modes passed. The three new units also passed alone at 63.462 ms, 83.90225 ms and 81.963041 ms.
 - Negative probes: removing the namespace failed all three new cases on cross-record values; weakening the exact revision guard failed both delayed-response cases on lost newer text. Both probes were restored before the positive run.
 - The new real-browser journey took 1.3 seconds, then passed again at 1.5 seconds with its explicit 30-second bound. Its inline permanent fast-test exception names the real-host boundary. Browser typecheck, lint and tracker-store validation passed after that addition.
+- After the #3987 close guard, the focused real-browser journey passed at 1.5 seconds, with browser test typecheck and ESLint passing. The guard's negative result was the exact saved tab remaining present, not an unrelated timeout.
