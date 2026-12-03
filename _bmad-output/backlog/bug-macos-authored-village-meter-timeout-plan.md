@@ -1,7 +1,7 @@
 ---
 title: 'macOS authored-village desktop proof times out waiting for worklet meter'
 type: 'bugfix'
-ticket: '71'
+ticket: '72'
 created: '2026-12-03'
 status: 'in-progress'
 baseline_revision: '7c28b890e8d4984d8b47b63eaca240d403752774'
@@ -32,7 +32,7 @@ One-shot is appropriate: the diagnosis targets a test-only meter and helper with
 Only the test probe changes. Do not modify production audio or the CI gate. Do not accept a partial capture, suppress a timeout, retry as diagnosis, or relax the full-frame/energy assertions. A no-progress capture must still fail within the existing timeout.
 The test-only meter emits `measurement-progress` after each 24,000 newly processed frames. Its waiter accepts only strictly increasing progress no greater than the requested frame count, retains the inactivity timeout, and enforces a monotonic absolute deadline at three inactivity windows. It accepts `measured` only for the exact requested frame count. Both ordinary captures and the armed post-rejection capture use this waiter; selected-voice and PCM-energy assertions remain unchanged.
 
-Focused checks pass: 9 meter/probe tests, 6 desktop CSP tests, and 12 CDP+CSP tests. Deterministic fake-clock cases cover sound-bearing completion beyond the first inactivity window, browser-style fractional timer truncation, progress/completion after inactivity or the absolute deadline, duplicate/backward/out-of-range progress, short terminal captures, and no reply. Meter assertions preserve valid sound and silence. Syntax checks passed; no production audio code, desktop gate, or failed live macOS proof was changed or rerun.
+Focused checks pass: meter/probe 9/9, desktop CSP+CDP 12/12, BMad ticket 34/34, and issue-preflight/store 89/89. Full store validation and #4018 stock preflight pass at backlog ID 72; `pnpm audit --prod` reports no known vulnerabilities. On head `02a468e8c5aa0901ded5786cfe98c73bc08c8707`, CI run 47199345037's macOS desktop proof passed. The overall run failed because the merged #4038 ticket reused ID 71 (corrected locally to 72) and unrelated unit shard 3 host-conformance expected “Theirs” but got “Mine” (tracked separately as #2165). No production audio code or desktop gate was changed.
 The SF2-after-rejection and graph-fallback page evaluations both receive a per-request 150-second CDP limit, covering their nested meter deadlines, explicit waits, and setup headroom; all other evaluations and the CDP handshake remain at 30 seconds. The meter waiter checks its monotonic inactivity and absolute deadlines on every incoming message, so scheduler-delayed timeout callbacks cannot let late progress or completion renew/beat an expired deadline.
 
 ## Verification
