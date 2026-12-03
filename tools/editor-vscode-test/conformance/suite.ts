@@ -544,6 +544,10 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
         same(await titleOnDisk(host, GAME), "Mine", "an explicit later save writes the kept local version");
       }
 
+      if (host.capabilities.has("conflictReload")) {
+        sameBytes(await host.disk(GAME), theirs, "the completed reload leaves external bytes unchanged");
+      }
+
       await editor.type("Mine again");
       await host.writeOutside(GAME, retitled(fixture, "Theirs again"));
       await host.settle();
