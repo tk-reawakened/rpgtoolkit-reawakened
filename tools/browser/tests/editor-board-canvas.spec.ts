@@ -27,7 +27,6 @@ import {
 // file system and the pointer events are the browser's own.
 
 const tileset = Array.from(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail1.tst", import.meta.url)));
-const VIEW = { width: 640, height: 384 };
 /** The shipped editor page: it opens the project's game and mounts the shared workbench (Files, tabs, board editors). */
 const EDITOR_URL = "/tools/browser/editor-web/index.html";
 const validMain = Array.from(readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url)));
@@ -115,7 +114,8 @@ const state = (page: Page): Locator => page.locator(".tkr-board-state");
 function onPage(box: { x: number; y: number; width: number; height: number }, viewport: Viewport, shape: BoardShape, cell: Cell): { x: number; y: number } {
   const centre = cellCentre(shape, cell.x, cell.y);
   const screen = boardToScreen(viewport, centre.x, centre.y);
-  return { x: box.x + (screen.x * box.width) / VIEW.width, y: box.y + (screen.y * box.height) / VIEW.height };
+  // The view shows the board's pixels 1:1 and is as large as the canvas's box on the page.
+  return { x: box.x + screen.x, y: box.y + screen.y };
 }
 
 for (const system of SYSTEMS) {
@@ -158,6 +158,9 @@ for (const system of SYSTEMS) {
     await canvas.scrollIntoViewIfNeeded();
     let box = (await canvas.boundingBox())!;
     expect(box.width).toBeGreaterThan(100);
+    // The view is as large as the box the editor gives the board.
+    const VIEW = await canvas.evaluate((element) => ({ width: (element as HTMLCanvasElement).width, height: (element as HTMLCanvasElement).height }));
+    expect(VIEW).toEqual({ width: Math.round(box.width), height: Math.round(box.height) });
     let viewport = clampViewport(shape, { x: 0, y: 0, zoomIndex: 2, width: VIEW.width, height: VIEW.height });
 
     // Navigation first, with the real wheel: Ctrl+wheel zooms a fixed step around the pointer, the wheel scrolls up and

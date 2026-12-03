@@ -2024,6 +2024,31 @@ fieldset.tkr-web-project-controls {
 }
 .tkr-board-warnings { padding-inline-start: calc(var(--tkr-space-3) + 1em); }
 
+/* The board view fills the stage's width. The extent sizes the scroll range to the board at the current zoom; the canvas
+   stays pinned in the visible box and draws the part of the board the viewport names. */
+.tkr-board-scroller {
+  display: grid;
+  align-self: stretch;
+  min-inline-size: 0;
+  block-size: max(15rem, 60dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.tkr-board-scroller > .tkr-board-scroll-extent,
+.tkr-board-scroller > .tkr-board-canvas {
+  grid-area: 1 / 1;
+}
+.tkr-board-scroller > .tkr-board-canvas {
+  position: sticky;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  align-self: start;
+  justify-self: start;
+}
+.tkr-board-scroll-extent {
+  pointer-events: none;
+}
+
 .tkr-board-canvas {
   display: block;
   max-inline-size: 100%;
