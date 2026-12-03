@@ -35,6 +35,7 @@ export function observeDesktopWorklet() {
         const loads = new Map();
         const activeVoices = new Set();
         const voiceStartFrames = new Map();
+        const voiceStartPositionFrames = new Map();
         let sequence = 0;
         let capture = null;
         const recordBytes = (kind, fields, input) => {
@@ -54,8 +55,8 @@ export function observeDesktopWorklet() {
               send({ kind: "tkr.desktop.proof.capture-error", phase, reason: "invalid-or-overlapping-loop-window" });
             } else {
               capture = { phase, voice, targetFrames: frames, loopFrames, capturedFrames: 0, startFrame: null,
-                targetStartFrame: null, phaseOriginFrame: null, lastOutputFrame: null, contiguous: true,
-                noCompetingVoice: true, samples: new Float32Array(frames) };
+                targetStartFrame: null, phaseOriginFrame: null, phaseOffsetFrames: null, lastOutputFrame: null,
+                contiguous: true, noCompetingVoice: true, samples: new Float32Array(frames) };
             }
             return;
           }
@@ -81,11 +82,20 @@ export function observeDesktopWorklet() {
             }, message.data);
           } else if (["play", "resume", "stop", "pause"].includes(message?.kind)) {
             const load = loads.get(message.voice);
-            if (message.kind === "play" || message.kind === "resume") activeVoices.add(message.voice);
-            else activeVoices.delete(message.voice);
+            if (message.kind === "play" || message.kind === "resume") {
+              activeVoices.add(message.voice);
+              voiceStartFrames.delete(message.voice);
+              const positionTicks = message.kind === "play" ? message.positionTicks : null;
+              voiceStartPositionFrames.set(message.voice, Number.isFinite(positionTicks) && positionTicks >= 0
+                ? Math.floor(positionTicks * globalThis.sampleRate / 60) : null);
+            } else {
+              activeVoices.delete(message.voice);
+              voiceStartFrames.delete(message.voice);
+              voiceStartPositionFrames.delete(message.voice);
+            }
             send({ kind: "tkr.desktop.proof.play-event", order: ++sequence, action: message.kind, voice: message.voice,
               track: message.track ?? load?.track ?? null, asset: load?.asset ?? null, cue: message.cue ?? null,
-              volume: message.volume ?? null, loop: message.loop ?? null });
+              positionTicks: message.positionTicks ?? null, volume: message.volume ?? null, loop: message.loop ?? null });
           }
           receive.call(this.port, event);
           if (message?.kind === "setVolume" && message.scope === "voice") {
@@ -118,13 +128,20 @@ export function observeDesktopWorklet() {
           for (const voice of activeVoices) {
             if (!voiceStartFrames.has(voice)) voiceStartFrames.set(voice, currentFrame);
           }
-          if (capture === null || !activeVoices.has(capture.voice)) return;
+          if (capture === null) return;
           if (capture.phaseOriginFrame === null) {
             capture.phaseOriginFrame = voiceStartFrames.get(capture.voice) ?? null;
-            if (capture.phaseOriginFrame === null) return;
+            const sourcePositionFrames = voiceStartPositionFrames.get(capture.voice);
+            if (capture.phaseOriginFrame === null || !Number.isSafeInteger(sourcePositionFrames)) {
+              send({ kind: "tkr.desktop.proof.capture-error", phase: capture.phase,
+                reason: "selected-voice-play-position-is-unknown" });
+              capture = null;
+              return;
+            }
+            capture.phaseOffsetFrames = sourcePositionFrames % capture.loopFrames;
             const elapsedFrames = currentFrame - capture.phaseOriginFrame;
-            const loopOffset = elapsedFrames % capture.loopFrames;
-            capture.targetStartFrame = currentFrame + (loopOffset === 0 ? 0 : capture.loopFrames - loopOffset);
+            const sourcePhaseFrames = (capture.phaseOffsetFrames + elapsedFrames) % capture.loopFrames;
+            capture.targetStartFrame = currentFrame + (capture.loopFrames - sourcePhaseFrames) % capture.loopFrames;
           }
           if (capture.targetStartFrame === null || capture.targetStartFrame >= currentFrame + channel.length) return;
           const sourceOffset = Math.max(0, capture.targetStartFrame - currentFrame);
@@ -140,7 +157,8 @@ export function observeDesktopWorklet() {
           if (capture.capturedFrames === capture.targetFrames) {
             const samples = capture.samples;
             send({ kind: "tkr.desktop.proof.audio-window", phase: capture.phase, startFrame: capture.startFrame,
-              endFrame: capture.lastOutputFrame, phaseOriginFrame: capture.phaseOriginFrame, loopFrames: capture.loopFrames,
+              endFrame: capture.lastOutputFrame, phaseOriginFrame: capture.phaseOriginFrame,
+              phaseOffsetFrames: capture.phaseOffsetFrames, loopFrames: capture.loopFrames,
               capturedFrames: capture.capturedFrames, sampleRate: globalThis.sampleRate, channelCount: channels.length,
               complete: capture.contiguous, contiguous: capture.contiguous, noCompetingVoice: capture.noCompetingVoice,
               samples }, [samples.buffer]);

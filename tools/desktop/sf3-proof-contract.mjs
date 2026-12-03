@@ -1,6 +1,19 @@
 function requireEvidence(condition, detail) {
   if (!condition) throw new Error(`desktop production audio evidence ${detail}`);
 }
+export function audioWindowDistance(left, right) {
+  if (!Array.isArray(left.normalizedRmsProfile) || left.normalizedRmsProfile.length === 0
+    || left.normalizedRmsProfile.length !== right.normalizedRmsProfile?.length
+    || !(left.rms > 0) || !(right.rms > 0)) return Number.POSITIVE_INFINITY;
+  let profileError = 0;
+  for (let index = 0; index < left.normalizedRmsProfile.length; index += 1) {
+    const difference = left.normalizedRmsProfile[index] - right.normalizedRmsProfile[index];
+    profileError += difference * difference;
+  }
+  const profileDistance = Math.sqrt(profileError / left.normalizedRmsProfile.length);
+  return Math.hypot(Math.log(left.rms / right.rms), profileDistance);
+}
+
 
 export function assertDesktopAudioEvidence(evidence, expected) {
   requireEvidence(evidence !== null && typeof evidence === "object", "is missing");
@@ -21,9 +34,11 @@ export function assertDesktopAudioEvidence(evidence, expected) {
     && evidence.midi.bankRequestOrderAtLoad === evidence.bank.requestOrder
     && evidence.midi.bankShaAtLoad === expected.bankSha256 && evidence.midi.bankBytesMatchRequestAtLoad === true
     && evidence.ready?.voice === evidence.midi.voice && evidence.ready.lengthTicks >= 120
-    && evidence.ready.requestOrder === evidence.midi.requestOrder && evidence.midi.requestOrder < evidence.ready.order,
+    && evidence.ready.requestOrder === evidence.midi.requestOrder
+    && evidence.midi.requestOrder < evidence.midi.order && evidence.midi.order < evidence.ready.order,
   "does not match the exact ready music MIDI request bound to the accepted bank bytes at load time");
   requireEvidence(Number.isInteger(evidence.midi.voice) && evidence.play?.voice === evidence.midi.voice
+    && Number.isFinite(evidence.play.positionTicks) && evidence.play.positionTicks >= 0
     && Number.isFinite(evidence.play.volume) && evidence.play.volume > 0
     && evidence.play.cue === evidence.gameCue?.cueId && Number.isInteger(evidence.gameCue?.voice)
     && evidence.gameCue.track === "music" && evidence.gameCue.asset === expected.midiAsset
@@ -33,12 +48,16 @@ export function assertDesktopAudioEvidence(evidence, expected) {
   const sampleRate = evidence.output?.sampleRate;
   const loopFrames = Number.isSafeInteger(sampleRate)
     ? Math.floor((evidence.midi.lengthTicks * sampleRate + 30) / 60) : 0;
+  const phaseOffsetFrames = Number.isSafeInteger(sampleRate) && loopFrames > 0
+    ? Math.floor(evidence.play.positionTicks * sampleRate / 60) % loopFrames : -1;
   requireEvidence(Number.isSafeInteger(sampleRate) && sampleRate > 0
     && Number.isSafeInteger(evidence.output.channelCount) && evidence.output.channelCount > 0
-    && Number.isSafeInteger(loopFrames) && evidence.output.frames === loopFrames
+    && Number.isSafeInteger(loopFrames) && loopFrames > 0 && evidence.output.frames === loopFrames
     && evidence.output.loopFrames === loopFrames && Number.isSafeInteger(evidence.output.phaseOriginFrame)
-    && evidence.output.startFrame >= evidence.output.phaseOriginFrame
-    && (evidence.output.startFrame - evidence.output.phaseOriginFrame) % loopFrames === 0
+    && Number.isSafeInteger(evidence.output.phaseOffsetFrames) && evidence.output.phaseOffsetFrames === phaseOffsetFrames
+    && Number.isSafeInteger(evidence.output.startFrame) && evidence.output.startFrame >= evidence.output.phaseOriginFrame
+    && Number.isSafeInteger(evidence.output.endFrame)
+    && (evidence.output.startFrame - evidence.output.phaseOriginFrame + phaseOffsetFrames) % loopFrames === 0
     && evidence.output.endFrame - evidence.output.startFrame === loopFrames
     && evidence.output.complete === true && evidence.output.contiguous === true && evidence.output.noCompetingVoice === true
     && Number.isFinite(evidence.output?.peak) && evidence.output.peak > 1e-5
@@ -58,8 +77,10 @@ export function assertDesktopAudioEvidence(evidence, expected) {
     && evidence.recovered.loopFrames === loopFrames && evidence.recovered.frames === loopFrames
     && Number.isSafeInteger(evidence.recovered.phaseOriginFrame)
     && evidence.recovered.phaseOriginFrame === evidence.output.phaseOriginFrame
-    && evidence.recovered.startFrame >= evidence.recovered.phaseOriginFrame
-    && (evidence.recovered.startFrame - evidence.recovered.phaseOriginFrame) % loopFrames === 0
+    && evidence.recovered.phaseOffsetFrames === phaseOffsetFrames
+    && Number.isSafeInteger(evidence.recovered.startFrame) && evidence.recovered.startFrame >= evidence.recovered.phaseOriginFrame
+    && Number.isSafeInteger(evidence.recovered.endFrame)
+    && (evidence.recovered.startFrame - evidence.recovered.phaseOriginFrame + phaseOffsetFrames) % loopFrames === 0
     && evidence.recovered.endFrame - evidence.recovered.startFrame === loopFrames
     && evidence.recovered.rms > evidence.output.rms * 0.5,
   "did not recover selected-voice PCM over a phase-aligned full MIDI loop");
@@ -68,8 +89,10 @@ export function assertDesktopAudioEvidence(evidence, expected) {
     && evidence.muted.loopFrames === loopFrames && evidence.muted.frames === loopFrames
     && Number.isSafeInteger(evidence.muted.phaseOriginFrame)
     && evidence.muted.phaseOriginFrame === evidence.output.phaseOriginFrame
-    && evidence.muted.startFrame >= evidence.muted.phaseOriginFrame
-    && (evidence.muted.startFrame - evidence.muted.phaseOriginFrame) % loopFrames === 0
+    && evidence.muted.phaseOffsetFrames === phaseOffsetFrames
+    && Number.isSafeInteger(evidence.muted.startFrame) && evidence.muted.startFrame >= evidence.muted.phaseOriginFrame
+    && Number.isSafeInteger(evidence.muted.endFrame)
+    && (evidence.muted.startFrame - evidence.muted.phaseOriginFrame + phaseOffsetFrames) % loopFrames === 0
     && evidence.muted.endFrame - evidence.muted.startFrame === loopFrames
     && Number.isFinite(evidence.muted.baselineRms) && evidence.muted.baselineRms > 1e-6
     && Number.isFinite(evidence.muted.rms) && evidence.muted.rms < evidence.muted.baselineRms * 0.05,

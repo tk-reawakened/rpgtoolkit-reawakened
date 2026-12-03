@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { createSf3GamePackages } from "./sf3-game-package.mjs";
-import { assertDesktopAudioEvidence } from "./sf3-proof-contract.mjs";
+import { assertDesktopAudioEvidence, audioWindowDistance } from "./sf3-proof-contract.mjs";
 import { desktopWorkletProofPrefix } from "./worklet-proof-observer.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -17,22 +17,10 @@ const proofWorklet = join(root, "apps", "desktop", proofWorkletName);
 const proofWorkletUrl = `app://player/apps/desktop/${proofWorkletName}`;
 let proofWorkletCreated = false;
 let cspProbeCreated = false;
-function pcmControlDistance(left, right) {
-  if (!Array.isArray(left.normalizedRmsProfile) || left.normalizedRmsProfile.length === 0
-    || left.normalizedRmsProfile.length !== right.normalizedRmsProfile?.length
-    || !(left.rms > 0) || !(right.rms > 0)) return Number.POSITIVE_INFINITY;
-  let profileError = 0;
-  for (let index = 0; index < left.normalizedRmsProfile.length; index += 1) {
-    const difference = left.normalizedRmsProfile[index] - right.normalizedRmsProfile[index];
-    profileError += difference * difference;
-  }
-  const profileDistance = Math.sqrt(profileError / left.normalizedRmsProfile.length);
-  return Math.hypot(Math.log(left.rms / right.rms), profileDistance);
-}
 
 function sameBankControlDistances(sf3Proof, sameBankProof, sf2Proof) {
-  const sameBank = pcmControlDistance(sf3Proof.output, sameBankProof.output);
-  const pairedBank = pcmControlDistance(sf3Proof.output, sf2Proof.output);
+  const sameBank = audioWindowDistance(sf3Proof.output, sameBankProof.output);
+  const pairedBank = audioWindowDistance(sf3Proof.output, sf2Proof.output);
   if (sf3Proof.bank.sha256 !== sameBankProof.bank.sha256
     || sf3Proof.bank.bankSha !== sameBankProof.bank.bankSha
     || sf3Proof.midi.sha256 !== sameBankProof.midi.sha256

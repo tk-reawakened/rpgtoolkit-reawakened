@@ -76,7 +76,8 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
                 [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join(""));
               void pcmSha256Promise.then(pcmSha256 => window.__desktopSf3AudioWindows.push({
                 phase: message.phase, startFrame: message.startFrame, endFrame: message.endFrame,
-                phaseOriginFrame: message.phaseOriginFrame, loopFrames: message.loopFrames,
+                phaseOriginFrame: message.phaseOriginFrame, phaseOffsetFrames: message.phaseOffsetFrames,
+                loopFrames: message.loopFrames,
                 frames: message.capturedFrames, sampleRate: message.sampleRate, channelCount: message.channelCount,
                 complete: message.complete, contiguous: message.contiguous, noCompetingVoice: message.noCompetingVoice,
                 peak, rms, normalizedRmsProfile, pcmSha256,
@@ -235,16 +236,20 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
           }
           return;
         }
-        const ordered = midi.requestOrder < ready.order && ready.requestOrder === midi.requestOrder
-          && ready.order < play.order && play.voice === midi.voice && play.track === "music"
-          && play.asset === midi.asset && play.loop === true && play.cue === cue.cueId
+        const loopFrames = Math.floor((ready.lengthTicks * graph.context.sampleRate + 30) / 60);
+        const sourceOffsetFrames = Number.isFinite(play.positionTicks) && play.positionTicks >= 0 && loopFrames > 0
+          ? Math.floor(play.positionTicks * graph.context.sampleRate / 60) % loopFrames : null;
+        const ordered = midi.requestOrder < midi.order && midi.order < ready.order
+          && ready.requestOrder === midi.requestOrder && ready.order < play.order
+          && Number.isSafeInteger(sourceOffsetFrames)
+          && play.voice === midi.voice && play.track === "music" && play.asset === midi.asset
+          && play.loop === true && play.cue === cue.cueId
           && cue.track === "music" && cue.asset === midi.asset && Number.isSafeInteger(cue.voice);
         if (!ordered) {
           fail(new Error("missing-bank diagnostic did not preserve ordered selected-voice MIDI ready, play, and game-cue identity: "
             + JSON.stringify({ midi, ready, play, cue })));
           return;
         }
-        const loopFrames = Math.floor((ready.lengthTicks * graph.context.sampleRate + 30) / 60);
         onMessage = async ({ data }) => {
           if (data?.kind === "tkr.desktop.proof.capture-error" && data.phase === "active") {
             fail(new Error("missing-bank worklet rejected the full-loop diagnostic capture: " + data.reason));
@@ -285,9 +290,11 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
             const expectedGameBankAbsent = !expectedBankInstalled && !unresolvedExpectedBank && !uncorrelatedInstalled;
             const diagnostic = {
               phase: data.phase, startFrame: data.startFrame, endFrame: data.endFrame,
-              phaseOriginFrame: data.phaseOriginFrame, loopFrames: data.loopFrames,
-              phaseAligned: Number.isSafeInteger(data.phaseOriginFrame) && data.startFrame >= data.phaseOriginFrame
-                && (data.startFrame - data.phaseOriginFrame) % data.loopFrames === 0,
+              phaseOriginFrame: data.phaseOriginFrame, phaseOffsetFrames: data.phaseOffsetFrames, loopFrames: data.loopFrames,
+              phaseAligned: data.phaseOffsetFrames === sourceOffsetFrames
+                && Number.isSafeInteger(data.phaseOriginFrame) && Number.isSafeInteger(data.startFrame)
+                && data.startFrame >= data.phaseOriginFrame && Number.isSafeInteger(loopFrames) && loopFrames > 0
+                && (data.startFrame - data.phaseOriginFrame + sourceOffsetFrames) % loopFrames === 0,
               frames: data.capturedFrames, sampleRate: data.sampleRate, channelCount: data.channelCount,
               complete: data.complete, contiguous: data.contiguous, noCompetingVoice: data.noCompetingVoice,
               peak, rms: Math.sqrt(sum / captured.length), pcmSha256,
@@ -374,11 +381,12 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
             && midiEvidence.bankRequestOrderAtLoad === bankEvidence.requestOrder
             && midiEvidence.bankShaAtLoad === bankEvidence.bankSha
             && midiEvidence.bankBytesMatchRequestAtLoad === true
-            && midiEvidence.requestOrder < ready.order && ready.requestOrder === midiEvidence.requestOrder
-            && ready.order < play.order;
+            && midiEvidence.requestOrder < midiEvidence.order && midiEvidence.order < ready.order
+            && ready.requestOrder === midiEvidence.requestOrder && ready.order < play.order;
           const sameGameMusic = midiEvidence.track === "music" && cue.track === midiEvidence.track
             && cue.asset === midiEvidence.asset && Number.isSafeInteger(cue.voice)
             && cue.cueId === play.cue && play.voice === midiEvidence.voice
+            && Number.isFinite(play.positionTicks) && play.positionTicks >= 0
             && play.track === midiEvidence.track && play.asset === midiEvidence.asset && play.loop === true;
           resolve({ bank: bankEvidence, acceptedBank, midi: midiEvidence, ready, play, cue, ordered, sameGameMusic });
         }, reject);
@@ -476,10 +484,14 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
   const output = windows.active;
   const muted = { ...windows.muted, baselineRms: output.rms, voice: windows.voice, volume: 0 };
   const recovered = { ...windows.recovered, voice: windows.voice, volume: windows.volume };
+  const expectedPhaseOffsetFrames = Number.isFinite(received.play.positionTicks)
+    ? Math.floor(received.play.positionTicks * output.sampleRate / 60) % windows.loopFrames : null;
   const phaseAligned = [output, muted, recovered].every((window) => window.loopFrames === windows.loopFrames
     && Number.isSafeInteger(window.phaseOriginFrame) && window.phaseOriginFrame === output.phaseOriginFrame
-    && window.startFrame >= window.phaseOriginFrame
-    && (window.startFrame - window.phaseOriginFrame) % windows.loopFrames === 0);
+    && window.phaseOffsetFrames === expectedPhaseOffsetFrames
+    && window.phaseOffsetFrames === output.phaseOffsetFrames && Number.isSafeInteger(window.startFrame)
+    && window.startFrame >= window.phaseOriginFrame && Number.isSafeInteger(window.phaseOffsetFrames)
+    && (window.startFrame - window.phaseOriginFrame + window.phaseOffsetFrames) % windows.loopFrames === 0);
   const alignedWindows = phaseAligned && [output, muted, recovered].every((window) => window.complete && window.contiguous
     && window.noCompetingVoice && window.frames === windows.frames && window.sampleRate === live.graph.sampleRate
     && window.endFrame - window.startFrame === windows.frames && window.frames === window.loopFrames);
