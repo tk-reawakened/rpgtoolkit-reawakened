@@ -104,6 +104,78 @@ async function settleUntil(done: () => boolean, message = "the artwork source ed
   ok(done(), message);
 }
 
+function canvasControls(root: HTMLElement) {
+  const scope = root.querySelector<HTMLElement>("[data-artwork-canvas-growth]");
+  ok(scope);
+  const width = scope.querySelector<HTMLInputElement>('input[name="canvas-width"]');
+  const height = scope.querySelector<HTMLInputElement>('input[name="canvas-height"]');
+  const grow = [...scope.querySelectorAll("button")].find((button) => button.textContent === "Grow canvas");
+  ok(width && height && grow);
+  return { scope, width, height, grow };
+}
+
+test("canvas growth keeps newer same-axis and cross-axis drafts through delayed acknowledgements", async () => {
+  const s = await setup();
+  try {
+    const steps = [
+      { axis: "width", value: "6", pending: "height", newer: "7", accepted: "6,4", final: "6,7" },
+      { axis: "height", value: "8", pending: "width", newer: "9", accepted: "6,8", final: "9,8" },
+      { axis: "width", value: "10", pending: "width", newer: "11", accepted: "10,8", final: "11,8" },
+      { axis: "height", value: "10", pending: "height", newer: "11", accepted: "11,10", final: "11,11" },
+    ] as const;
+    for (const step of steps) {
+      const controls = canvasControls(s.root);
+      await type(controls[step.axis], step.value);
+      const before = s.model.getSnapshot().artwork.canvas.toString();
+      s.gate.delayed = true;
+      s.gate.release = undefined;
+      await act(() => controls.grow.click());
+      await settleUntil(() => s.gate.release !== undefined, `Grow ${step.axis}=${step.value} must reach the delayed document apply`);
+      await type(controls[step.pending], step.newer);
+      equal(s.model.getSnapshot().artwork.canvas.toString(), before);
+      await act(() => s.gate.release!());
+      await settleUntil(() => s.model.getSnapshot().artwork.canvas.toString() === step.accepted);
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      equal(canvasControls(s.root)[step.pending].value, step.newer);
+      equal(s.save.disabled, true, "a newer dimension draft must still block Save");
+      await act(() => canvasControls(s.root).grow.click());
+      await settleUntil(() => s.model.getSnapshot().artwork.canvas.toString() === step.final);
+      await settleUntil(() => !s.save.disabled, "the completed scenario must settle its acknowledgement before the next scenario");
+    }
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("stale canvas growth refuses replacement and scoped discard preserves another record's draft", async () => {
+  const s = await setup();
+  try {
+    s.gate.delayed = false;
+    const controls = canvasControls(s.root);
+    await type(controls.width, "6");
+    await type(controls.height, "7");
+    await type(s.name, "Keep this layer draft");
+    await act(() => { ok(s.model.apply({ type: "grow-artwork-source-canvas", previousCanvas: [4, 4], canvas: [5, 4] }).ok); });
+    await act(() => controls.grow.click());
+    equal(s.model.getSnapshot().artwork.canvas.toString(), "5,4");
+    equal(controls.width.value, "6");
+    equal(controls.height.value, "7");
+    ok(s.root.textContent?.includes("The canvas changed elsewhere. Your draft is preserved"));
+    const discard = [...controls.scope.querySelectorAll("button")].find((button) => button.textContent === "Discard canvas changes");
+    ok(discard);
+    await act(() => discard.click());
+    equal(controls.width.value, "5");
+    equal(controls.height.value, "4");
+    equal(s.name.value, "Keep this layer draft");
+    equal(s.save.disabled, true);
+    equal(s.model.getSnapshot().artwork.layers[0]?.name, "Ink");
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
 test("a later artwork draft survives an earlier Apply acknowledgment", async () => {
   const s = await setup();
   try {
@@ -246,7 +318,7 @@ const blockedStates: readonly [string, Pick<ArtworkSourceSnapshot, "readOnly" | 
   ["saving", { readOnly: null, conflict: null, saving: true }],
 ];
 for (const [state, snapshot] of blockedStates) {
-  test(`a ${state} artwork document disables crop inspection without disabling its map`, async () => {
+  test(`a ${state} artwork document disables crop inspection and canvas growth without disabling its map`, async () => {
     const s = await setup(snapshot);
     try {
       const inspect = [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Edit selected crop");
@@ -256,6 +328,10 @@ for (const [state, snapshot] of blockedStates) {
       equal(x.disabled, true);
       equal(inspect.disabled, true);
       equal(focus.disabled, false);
+      const canvas = canvasControls(s.root);
+      equal(canvas.width.disabled, true);
+      equal(canvas.height.disabled, true);
+      equal(canvas.grow.disabled, true);
       await act(() => focus.click());
       equal(focus.getAttribute("aria-pressed"), "true");
     } finally {

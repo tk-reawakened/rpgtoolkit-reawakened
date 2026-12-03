@@ -1,12 +1,14 @@
 import { err, ok, utf8Decode, utf8Encode, type Result } from "@tk-reawakened/core";
-import { readArtworkSource, setArtworkSourceProperty, setArtworkSourceRegionRect, type ArtworkRegionRect, type ArtworkSource } from "@tk-reawakened/native-data";
+import { growArtworkSourceCanvas, readArtworkSource, setArtworkSourceProperty, setArtworkSourceRegionRect, type ArtworkRegionRect, type ArtworkSource } from "@tk-reawakened/native-data";
 import { createBinaryDocument, openBinaryDocument, type DocumentCodec, type DocumentStorage, type EditorDocument, type OpenResult as GenericOpenResult, type Rejection, type DocumentSnapshot } from "./binary-document.ts";
 import type { DocumentIdentity } from "./identity.ts";
 
 type RegionRect = ArtworkRegionRect["rect"];
+type CanvasSize = ArtworkSource["canvas"];
 export type ArtworkSourceCommand =
   | { readonly type: "set-artwork-source-property"; readonly collection: "layers" | "regions" | "frames"; readonly recordId: string; readonly property: string; readonly value: string | number | boolean }
-  | { readonly type: "set-artwork-source-region-rect"; readonly frameId: string; readonly regionId: string; readonly previousRect: RegionRect; readonly rect: RegionRect };
+  | { readonly type: "set-artwork-source-region-rect"; readonly frameId: string; readonly regionId: string; readonly previousRect: RegionRect; readonly rect: RegionRect }
+  | { readonly type: "grow-artwork-source-canvas"; readonly previousCanvas: CanvasSize; readonly canvas: CanvasSize };
 export interface ArtworkSourceModel { readonly text: string; readonly artwork: ArtworkSource }
 export type ArtworkSourceSnapshot = DocumentSnapshot<ArtworkSourceCommand> & { readonly artwork: ArtworkSource };
 export type ArtworkSourceDocument = EditorDocument<ArtworkSourceSnapshot, ArtworkSourceCommand>;
@@ -27,9 +29,14 @@ const regionRect = (model: ArtworkSourceModel, frameId: string, regionId: string
   model.artwork.frames.find((frame) => frame.id === frameId)?.regions.find((region) => region.region === regionId)?.rect;
 const matchesRect = (actual: RegionRect | undefined, expected: RegionRect): boolean =>
   actual !== undefined && AXES.every((index) => actual[index] === expected[index]);
+const isCanvas = (value: unknown): value is CanvasSize =>
+  Array.isArray(value) && value.length === 2 && value.every(Number.isInteger);
+const matchesCanvas = (actual: CanvasSize, expected: CanvasSize): boolean =>
+  actual[0] === expected[0] && actual[1] === expected[1];
 function isCommand(value: unknown): value is ArtworkSourceCommand {
   if (typeof value !== "object" || value === null) return false;
   const command = value as Record<string, unknown>;
+  if (command.type === "grow-artwork-source-canvas") return isCanvas(command.previousCanvas) && isCanvas(command.canvas);
   if (command.type === "set-artwork-source-region-rect") {
     return typeof command.frameId === "string" && typeof command.regionId === "string"
       && isRect(command.previousRect) && isRect(command.rect);
@@ -41,7 +48,11 @@ function isCommand(value: unknown): value is ArtworkSourceCommand {
     && (typeof command.value === "string" || typeof command.value === "number" || typeof command.value === "boolean");
 }
 function edit(model: ArtworkSourceModel, command: ArtworkSourceCommand): ArtworkSourceModel | null {
-  const result = command.type === "set-artwork-source-region-rect"
+  const result = command.type === "grow-artwork-source-canvas"
+    ? matchesCanvas(model.artwork.canvas, command.previousCanvas)
+      ? growArtworkSourceCanvas(model.text, command.canvas)
+      : null
+    : command.type === "set-artwork-source-region-rect"
     ? matchesRect(regionRect(model, command.frameId, command.regionId), command.previousRect)
       ? setArtworkSourceRegionRect(model.text, command.frameId, command.regionId, command.rect)
       : null
@@ -60,9 +71,16 @@ const codec: DocumentCodec<ArtworkSourceModel, ArtworkSourceCommand, { readonly 
   readOnlyReason: () => null,
   isCommand,
   apply: (model, command) => edit(model, command) ?? model,
-  label: (command) => command.type === "set-artwork-source-region-rect" ? "Move or resize artwork region" : "Edit artwork source property",
+  label: (command) => command.type === "grow-artwork-source-canvas" ? "Grow artwork canvas"
+    : command.type === "set-artwork-source-region-rect" ? "Move or resize artwork region" : "Edit artwork source property",
   refuse: (next, command, previous): Rejection | null => {
     if (!isCommand(command)) return { reason: "invalid", message: "Invalid artwork source command." };
+    if (command.type === "grow-artwork-source-canvas" && next.text === previous.text) {
+      if (!matchesCanvas(previous.artwork.canvas, command.previousCanvas)) {
+        return { reason: "invalid", message: "The canvas changed. Discard the unapplied dimensions and try again." };
+      }
+      return { reason: "invalid", message: "Increase the canvas in whole pixels without shrinking either dimension, within 8,192 per side and 16,777,216 pixels across all frames." };
+    }
     if (command.type === "set-artwork-source-region-rect" && next.text === previous.text) {
       if (!matchesRect(regionRect(previous, command.frameId, command.regionId), command.previousRect)) {
         return { reason: "invalid", message: "The region changed or no longer exists in this frame. Discard the unapplied values and try again." };

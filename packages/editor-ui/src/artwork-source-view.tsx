@@ -31,24 +31,29 @@ const REGION_CROP_COMMANDS = defineCommands<RegionCropContext>([
 ]);
 
 type CropRect = readonly [number, number, number, number];
-interface RegionCropEditorProps {
-  readonly frameId: string;
-  readonly regionId: string;
-  readonly rect: CropRect;
-  readonly canvas: readonly [number, number];
-  readonly disabled: boolean;
+type CanvasSize = ArtworkSourceSnapshot["artwork"]["canvas"];
+const CROP_AXES = ["X", "Y", "Width", "Height"] as const;
+const CANVAS_AXES = ["Width", "Height"] as const;
+interface GeometryDraft<T extends readonly number[]> {
   readonly value: (axis: string, actual: number) => string;
   readonly revision: (axis: string) => number;
   readonly hasDraft: boolean;
-  readonly baseline: CropRect | undefined;
+  readonly baseline: T | undefined;
   readonly setValue: (axis: string, value: string) => void;
-  readonly run: (command: ArtworkSourceCommand) => Promise<boolean>;
-  readonly accepted: (revisions: readonly number[], rect: CropRect) => void;
+  readonly accepted: (revisions: readonly number[], geometry: T) => void;
   readonly discardDraft: () => void;
+}
+interface RegionCropEditorProps extends GeometryDraft<CropRect> {
+  readonly frameId: string;
+  readonly regionId: string;
+  readonly rect: CropRect;
+  readonly canvas: CanvasSize;
+  readonly disabled: boolean;
+  readonly run: (command: ArtworkSourceCommand) => Promise<boolean>;
   readonly report: (message: string) => void;
 }
 function RegionCropEditor({ frameId, regionId, rect, canvas, disabled, value, revision, hasDraft, baseline, setValue, run, accepted, discardDraft, report }: RegionCropEditorProps) {
-  const axes = ["X", "Y", "Width", "Height"] as const;
+  const axes = CROP_AXES;
   const apply = (): void => {
     if (hasDraft && baseline !== undefined && axes.some((_, index) => baseline[index] !== rect[index])) {
       report(`The ${regionId} crop changed elsewhere (draft baseline ${baseline.join(",")}, current ${rect.join(",")}). Your draft is preserved. Discard it explicitly or re-enter the crop against the current geometry.`);
@@ -89,7 +94,60 @@ function RegionCropEditor({ frameId, regionId, rect, canvas, disabled, value, re
   </CommandScope>;
 }
 
-/** Edits approved scalar artwork-source fields through the shared document lifecycle; pixels and recipes are not authored here. */
+interface CanvasGrowthContext {
+  readonly enabled: boolean;
+  readonly hasDraft: boolean;
+  readonly apply: () => void;
+  readonly discard: () => void;
+}
+const CANVAS_GROWTH_COMMANDS = defineCommands<CanvasGrowthContext>([
+  { id: "artworkSource.growCanvas", label: "Grow artwork canvas", description: "Add space at the right and bottom using the inspector's whole-pixel dimensions. Keep existing artwork and named crops unchanged; undo both dimensions together.", category: "Edit",
+    enabled: (context) => context.enabled || "The artwork source cannot be edited now", run: (context) => context.apply() },
+  { id: "artworkSource.discardCanvasGrowth", label: "Discard artwork canvas changes", description: "Discard only the unapplied canvas dimensions and show the accepted size.", category: "Edit",
+    enabled: (context) => context.hasDraft || "There are no canvas changes to discard", run: (context) => context.discard() },
+]);
+interface CanvasGrowthEditorProps extends GeometryDraft<CanvasSize> {
+  readonly canvas: CanvasSize;
+  readonly disabled: boolean;
+  readonly run: (command: ArtworkSourceCommand) => Promise<boolean>;
+  readonly report: (message: string) => void;
+}
+function CanvasGrowthEditor({ canvas, disabled, value, revision, hasDraft, baseline, setValue, run, accepted, discardDraft, report }: CanvasGrowthEditorProps) {
+  const stale = hasDraft && baseline !== undefined && CANVAS_AXES.some((_, index) => baseline[index] !== canvas[index]);
+  const apply = (): void => {
+    if (stale) {
+      report("The canvas changed elsewhere. Your draft is preserved; discard it before re-entering the dimensions.");
+      return;
+    }
+    const width = value("Width", canvas[0]), height = value("Height", canvas[1]);
+    if (width.trim() === "" || height.trim() === "" || !Number.isInteger(Number(width)) || !Number.isInteger(Number(height))) {
+      report("Canvas width and height must be whole numbers.");
+      return;
+    }
+    const next: CanvasSize = [Number(width), Number(height)];
+    const revisions = CANVAS_AXES.map(revision);
+    void run({ type: "grow-artwork-source-canvas", previousCanvas: hasDraft && baseline !== undefined ? baseline : canvas, canvas: next })
+      .then((wasAccepted) => { if (wasAccepted) accepted(revisions, next); });
+  };
+  const commands = useEditorCommands(CANVAS_GROWTH_COMMANDS, { enabled: !disabled, hasDraft, apply, discard: () => {
+    discardDraft();
+    report("The canvas draft was discarded.");
+  } });
+  return <CommandScope as="fieldset" data-tkr-editor="Artwork canvas" data-artwork-canvas-growth="" commands={commands}>
+    <legend>Canvas size</legend>
+    {CANVAS_AXES.map((axis, index) => <label key={axis}>
+      {axis}{" "}<input type="number" name={`canvas-${axis.toLowerCase()}`} aria-label={`Canvas ${axis.toLowerCase()}`}
+        min={canvas[index]!} max={8192} value={value(axis, canvas[index]!)} disabled={disabled}
+        onInput={(event) => setValue(axis, event.currentTarget.value)} />
+    </label>)}
+    <p>Add space at the right and bottom. Existing artwork and named crops keep their positions and sizes.</p>
+    <CommandButton command="artworkSource.growCanvas">Grow canvas</CommandButton>
+    {hasDraft && <CommandButton command="artworkSource.discardCanvasGrowth">Discard canvas changes</CommandButton>}
+    {stale && <p role="status">The canvas changed elsewhere. Your draft is preserved; discard it before re-entering the dimensions.</p>}
+  </CommandScope>;
+}
+
+/** Edits approved artwork-source fields through the shared document lifecycle; pixels and recipes are not authored here. */
 export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }: ArtworkSourceViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const submitted = useRef(createEditTracker());
@@ -98,15 +156,15 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   const [drafts, setDrafts] = useState<Drafts>({});
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
-  const cropBases = useRef<Record<string, CropRect>>({});
-  const dirtyCropAxes = useRef(new Set<string>());
+  const geometryBases = useRef<Record<string, readonly number[]>>({});
+  const dirtyGeometryAxes = useRef(new Set<string>());
   const [message, setMessage] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
   const inspector = useRef<HTMLElement>(null);
   const discardDrafts = (): void => {
     setDrafts({});
-    cropBases.current = {};
-    dirtyCropAxes.current.clear();
+    geometryBases.current = {};
+    dirtyGeometryAxes.current.clear();
   };
   useLayoutEffect(() => pendingEdits.register({
     busy: () => submitted.current.busy(),
@@ -162,50 +220,50 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
   const disabled = snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving;
   const artwork = snapshot.artwork;
   const value = (recordId: string, property: string, actual: string | number): string => drafts[draftKey(recordId, property)] ?? String(actual);
-  const regionRect = (frameId: string, regionId: string, rect: CropRect) => {
-    const regionKey = `${frameId}:${regionId}`;
-    const baseline = cropBases.current[regionKey];
-    const hasDraft = ["X", "Y", "Width", "Height"].some((axis) => dirtyCropAxes.current.has(draftKey(regionKey, axis)));
-    return <RegionCropEditor key={regionKey} frameId={frameId} regionId={regionId} rect={rect}
-      canvas={artwork.canvas} disabled={disabled} hasDraft={hasDraft} baseline={baseline}
-      value={(axis, actual) => value(regionKey, axis, actual)}
-      revision={(axis) => revisions.current[draftKey(regionKey, axis)] ?? 0}
-      setValue={(axis, nextValue) => {
-        const key = draftKey(regionKey, axis);
-        if (!dirtyCropAxes.current.has(key)) {
-          if (!hasDraft) cropBases.current[regionKey] = [...rect] as CropRect;
-          dirtyCropAxes.current.add(key);
-        }
-        revisions.current[key] = (revisions.current[key] ?? 0) + 1;
-        setDrafts((previous) => ({ ...previous, [key]: nextValue }));
-      }}
-      run={run}
-      accepted={(submittedRevisions, acceptedRect) => {
-        cropBases.current[regionKey] = [...acceptedRect] as CropRect;
-        const axes = ["X", "Y", "Width", "Height"] as const;
+  const geometryDraft = <T extends readonly number[]>(key: string, axes: readonly string[], actual: T): GeometryDraft<T> => {
+    const hasDraft = axes.some((axis) => dirtyGeometryAxes.current.has(draftKey(key, axis)));
+    return {
+      hasDraft, baseline: geometryBases.current[key] as T | undefined,
+      value: (axis, accepted) => value(key, axis, accepted),
+      revision: (axis) => revisions.current[draftKey(key, axis)] ?? 0,
+      setValue: (axis, nextValue) => {
+        const fieldKey = draftKey(key, axis);
+        if (!hasDraft) geometryBases.current[key] = actual;
+        dirtyGeometryAxes.current.add(fieldKey);
+        revisions.current[fieldKey] = (revisions.current[fieldKey] ?? 0) + 1;
+        setDrafts((previous) => ({ ...previous, [fieldKey]: nextValue }));
+      },
+      accepted: (submittedRevisions, acceptedGeometry) => {
+        geometryBases.current[key] = acceptedGeometry;
         axes.forEach((axis, index) => {
-          const key = draftKey(regionKey, axis);
-          if ((revisions.current[key] ?? 0) === submittedRevisions[index]) dirtyCropAxes.current.delete(key);
+          const fieldKey = draftKey(key, axis);
+          if ((revisions.current[fieldKey] ?? 0) === submittedRevisions[index]) dirtyGeometryAxes.current.delete(fieldKey);
         });
-        if (!axes.some((axis) => dirtyCropAxes.current.has(draftKey(regionKey, axis)))) delete cropBases.current[regionKey];
+        if (!axes.some((axis) => dirtyGeometryAxes.current.has(draftKey(key, axis)))) delete geometryBases.current[key];
         setDrafts((previous) => {
           const updated = { ...previous };
           axes.forEach((axis, index) => {
-            const key = draftKey(regionKey, axis);
-            if ((revisions.current[key] ?? 0) === submittedRevisions[index]) delete updated[key];
+            const fieldKey = draftKey(key, axis);
+            if ((revisions.current[fieldKey] ?? 0) === submittedRevisions[index]) delete updated[fieldKey];
           });
           return updated;
         });
-      }}
-      discardDraft={() => {
-        delete cropBases.current[regionKey];
-        for (const axis of ["X", "Y", "Width", "Height"]) {
-          const key = draftKey(regionKey, axis);
-          dirtyCropAxes.current.delete(key);
-          setDrafts((previous) => { const updated = { ...previous }; delete updated[key]; return updated; });
-        }
-      }}
-      report={setMessage} />;
+      },
+      discardDraft: () => {
+        delete geometryBases.current[key];
+        for (const axis of axes) dirtyGeometryAxes.current.delete(draftKey(key, axis));
+        setDrafts((previous) => {
+          const updated = { ...previous };
+          for (const axis of axes) delete updated[draftKey(key, axis)];
+          return updated;
+        });
+      },
+    };
+  };
+  const regionRect = (frameId: string, regionId: string, rect: CropRect) => {
+    const key = `${frameId}:${regionId}`;
+    return <RegionCropEditor key={key} frameId={frameId} regionId={regionId} rect={rect}
+      canvas={artwork.canvas} disabled={disabled} {...geometryDraft(key, CROP_AXES, rect)} run={run} report={setMessage} />;
   };
   const field = (collection: "layers" | "regions" | "frames", recordId: string, property: string, label: string, actual: string | number) => <label>
     {label}{" "}<input type="text" value={value(recordId, property, actual)} disabled={disabled} onInput={(event) => {
@@ -252,6 +310,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
     <ArtworkRegionMap artwork={artwork} inspectEnabled={!disabled} onInspect={inspectCrop}>
     <aside class="tkr-artwork-source-inspector" aria-label="Source inspector" ref={inspector}>
     <h2>Source inspector</h2>
+    <CanvasGrowthEditor canvas={artwork.canvas} disabled={disabled}
+      {...geometryDraft("@canvas", CANVAS_AXES, artwork.canvas)} run={run} report={setMessage} />
     <section aria-label="Artwork layers"><h2>Layers ({artwork.layers.length})</h2><ol>{artwork.layers.map((layer) => <li key={layer.id}>
       <fieldset><legend>{layer.name} ({layer.id})</legend>
         {field("layers", layer.id, "name", "Name", layer.name)}

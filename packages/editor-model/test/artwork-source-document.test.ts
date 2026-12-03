@@ -98,6 +98,48 @@ test("native frame region geometry refuses stale drafts and crops outside the ca
   }).ok, false);
   deepEqual(document.serialize(), utf8Encode(SOURCE));
 });
+
+test("native canvas growth is one undoable manifest edit and preserves unrelated concurrent record edits", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(TWO_FRAME_SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  ok(document.apply({ type: "set-artwork-source-property", collection: "frames", recordId: "rest", property: "name", value: "Idle" }).ok);
+  const renamed = TWO_FRAME_SOURCE.replace("name: Rest # keep comment", "name: \"Idle\" # keep comment");
+  const before = document.getSnapshot().artwork;
+  const applied = document.apply({ type: "grow-artwork-source-canvas", previousCanvas: [64, 32], canvas: [96, 48] });
+  ok(applied.ok);
+  const grown = renamed.replace("canvas: [64, 32]", "canvas: [96, 48]");
+  deepEqual(document.serialize(), utf8Encode(grown));
+  deepEqual(document.getSnapshot().artwork, { ...before, canvas: [96, 48] });
+  equal(document.undo(applied.editId).ok, true);
+  deepEqual(document.serialize(), utf8Encode(renamed));
+  equal(document.redo(applied.editId).ok, true);
+  deepEqual(document.serialize(), utf8Encode(grown));
+  ok((await document.save()).ok);
+  deepEqual(host.bytesOf(PATH), utf8Encode(grown));
+  const reopened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(reopened.ok);
+  deepEqual(reopened.document.serialize(), utf8Encode(grown));
+});
+
+test("native canvas growth refuses stale dimensions and invalid bounds without history or partial edits", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(TWO_FRAME_SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  for (const [previousCanvas, canvas] of [
+    [[63, 32], [96, 48]], [[64, 31], [96, 48]], [[64, 32], [64, 32]],
+    [[64, 32], [63, 48]], [[64, 32], [96, 31]], [[64, 32], [96.5, 48]],
+    [[64, 32], [8192, 1025]], [[64, 32], [8193, 32]],
+  ] as const) {
+    const applied = document.apply({ type: "grow-artwork-source-canvas", previousCanvas, canvas });
+    equal(applied.ok, false, `refuse ${previousCanvas.toString()} → ${canvas.toString()}`);
+    deepEqual(document.serialize(), utf8Encode(TWO_FRAME_SOURCE));
+    equal(document.getSnapshot().dirty, false);
+    equal(document.getSnapshot().edits.length, 0);
+  }
+});
 test("artwork source commands resolve stable record IDs rather than array positions", async () => {
   const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(TWO_FRAME_SOURCE) } });
   const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
