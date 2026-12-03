@@ -2031,7 +2031,9 @@ fieldset.tkr-web-project-controls {
   align-self: stretch;
   min-inline-size: 0;
   block-size: max(15rem, 60dvh);
-  overflow: auto;
+  /* Always-present scroll bars keep the view's size the same whether or not the board overflows: with `auto`, a zoom
+     that adds a bar would shrink the view, which resizes and re-centres the board under the pointer. */
+  overflow: scroll;
   overscroll-behavior: contain;
 }
 .tkr-board-scroller > .tkr-board-scroll-extent,

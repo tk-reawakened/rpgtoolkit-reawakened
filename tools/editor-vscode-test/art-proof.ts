@@ -1,7 +1,7 @@
 // Actual VS Code custom-editor conformance for the owned art experiment (#1726), not library admission.
 // File oracle: docs/spec/formats/tiles.md#tile-data. Lifecycle: ADR0022 D1–D3 and ADR0026.
 import { BinaryReader, expandTileToRgba, readBoard, readTileBitmap, readTileset, writeTileset } from "@tk-reawakened/core";
-import { boardToScreen, clampViewport, type Viewport } from "@tk-reawakened/editor-model";
+import { boardToScreen, clampViewport } from "@tk-reawakened/editor-model";
 import type { expect as playwrightExpect, Frame, Locator, Page } from "@playwright/test";
 import { openNativeQuickOpenFile } from "./native-quick-open.ts";
 
@@ -522,9 +522,7 @@ function displayPixel(bytes: Uint8Array, x: number, y: number): number[] {
   return rgba[3] === 0 ? [0, 0, 0, 0] : rgba;
 }
 
-const SOURCE_VIEW = { width: 640, height: 384 };
 const SOURCE_SHAPE = { sizeX: 2, sizeY: 2, coordType: 0 };
-const SOURCE_VIEWPORT: Viewport = clampViewport(SOURCE_SHAPE, { x: 0, y: 0, zoomIndex: 2, ...SOURCE_VIEW });
 
 async function boardFrames(page: Page, expect: Expect, count: number): Promise<Frame[]> {
   let found: Frame[] = [];
@@ -564,7 +562,9 @@ async function editSourceTileFromBoard(page: Page, expect: Expect, host: NativeA
   await actions.instrument(board);
   const canvasOf = board.locator("canvas.tkr-board-canvas");
   const boardPixel = async (x: number, y: number): Promise<number[]> => {
-    const screen = boardToScreen(SOURCE_VIEWPORT, x, y);
+    // The board view is as large as the box the editor gives it, so its size is read from the canvas.
+    const view = await canvasOf.evaluate((element) => ({ width: (element as HTMLCanvasElement).width, height: (element as HTMLCanvasElement).height }));
+    const screen = boardToScreen(clampViewport(SOURCE_SHAPE, { x: 0, y: 0, zoomIndex: 2, ...view }), x, y);
     return canvasOf.evaluate((element, point) => {
       const target = element as HTMLCanvasElement;
       const context = target.getContext("2d");
