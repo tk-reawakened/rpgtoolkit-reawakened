@@ -28,6 +28,7 @@ import { stopChild } from "./child-process.mjs";
 import { connect } from "./cdp-client.mjs";
 import { gpuFallbackArgs, InfrastructureError, launchWithRecovery } from "./gpu-retry.mjs";
 import { BinaryReader, deriveGameId, derivePackageIdentity, loadPackage, readDistributionManifest, readMainFile, writeDistributionPackage, writeMainFile } from "@tk-reawakened/core";
+import { desktopStartupFailure, hasAdvancingLiveStatus } from "./startup-diagnostics.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
@@ -437,6 +438,7 @@ async function main() {
         "--serve", root,
         "--game", pkg,
         "--page", "packages/runner-desktop/app/player.html",
+        "--tkr-test-startup-trace",
       ],
       {
         cwd: root,
@@ -462,8 +464,8 @@ async function main() {
       const pageTarget = await targets(browserPort);
       attachedPage = connect(pageTarget.webSocketDebuggerUrl);
       attachedDebugger = connect(await nodeDebuggerTarget(nodePort));
-      const evaluateOnPage = async (expression) => {
-        const result = await attachedPage.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+      const evaluateOnPage = async (expression, { timeoutMs } = {}) => {
+        const result = await attachedPage.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, { timeoutMs });
         if (result.exceptionDetails !== undefined) throw new Error(result.exceptionDetails.text ?? "evaluation failed");
         return result.result.value;
       };
@@ -472,12 +474,18 @@ async function main() {
       let live = null;
       for (let poll = 0; poll < 80; poll += 1) {
         live = await evaluateOnPage("window.__live ?? null");
-        if (live !== null && typeof live.tick === "number" && live.tick > 0) break;
+        if (hasAdvancingLiveStatus(live)) break;
         await sleep(100);
       }
-      if (live === null) throw new Error("the live page published no status");
-      if (live.error !== undefined) throw new Error(String(live.error));
-      return { child: spawned, page: attachedPage, mainDebugger: attachedDebugger, userDataDirectory: directory, opened: live, log: chunks };
+      const startupFailure = async (reason) => desktopStartupFailure({
+        reason,
+        target: pageTarget,
+        evaluatePage: evaluateOnPage,
+      });
+      if (live?.error !== undefined) throw await startupFailure(`the live player reported an error: ${String(live.error)}`);
+      if (!hasAdvancingLiveStatus(live)) throw await startupFailure("the live page did not publish an advancing status");
+      const startupTrace = await evaluateOnPage("window.__tkrStartupTrace ?? null");
+      return { child: spawned, page: attachedPage, mainDebugger: attachedDebugger, userDataDirectory: directory, opened: live, startupTrace, log: chunks };
     } catch (error) {
       await cleanupProbe(spawned, attachedDebugger, attachedPage, directory);
       if (error instanceof Error) error.log = `${chunks.join("")}${error.log ?? ""}`;
@@ -493,6 +501,7 @@ async function main() {
     mainDebugger = launched.value.mainDebugger;
     userDataDirectory = launched.value.userDataDirectory;
     const opened = launched.value.opened;
+    const startupTrace = launched.value.startupTrace;
     log.push(...launched.value.log);
 
     const evaluate = async (expression, { timeoutMs } = {}) => {
@@ -504,7 +513,7 @@ async function main() {
       const bankKindIndex = process.argv.indexOf("--expected-bank");
       if (bankKindIndex < 0) throw new Error("desktop SF3 production proof requires --expected-bank sf3|sf2");
       const proof = await probeSf3Production(page, evaluate, sleep, sf3ExpectedAudio(process.argv[bankKindIndex + 1]));
-      console.log(JSON.stringify({ package: pkg, sf3Production: proof }, null, 2));
+      console.log(JSON.stringify({ package: pkg, startupTrace, sf3Production: proof }, null, 2));
       return;
     }
     const status = () => evaluate("window.__live ?? null");
@@ -862,6 +871,7 @@ async function main() {
         : null,
       tick: finalTick,
       opened: { tick: opened.tick, player: opened.player ?? null },
+      startupTrace,
       fits,
       emulatedScaleBoundary,
       attempts,
