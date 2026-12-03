@@ -397,12 +397,22 @@ test("Apple/WebKit evidence remains explicitly unproven until operator runs are 
   );
   const evidence = readFileSync(evidencePath, "utf8");
   for (const host of [
-    "Safari on macOS 15.4 or later",
-    "Safari on iOS/iPadOS 18.4 or later",
-    "Safari/WebKit older than macOS 15.4 / iOS 18.4",
+    "Capacitor iOS, iOS/iPadOS 18.4+",
+    "Safari on macOS 15.4+",
+    "Capacitor iOS below 18.4",
+    "Safari on macOS below 15.4",
   ]) {
     const row = evidence.split("\n").find((line) => line.startsWith(`| ${host} |`));
     assert.ok(row, `missing platform evidence row: ${host}`);
-    assert.ok(row.includes("| Unproven — operator run required |"), `unexpected result for ${host}`);
+    assert.ok(row.includes("Unproven"), `unexpected result for ${host}`);
+  }
+  for (const host of [
+    "Safari on iOS/iPadOS 18.4+",
+    "Safari on iOS/iPadOS below 18.4",
+  ]) {
+    const row = evidence.split("\n").find((line) => line.startsWith(`| ${host} |`));
+    assert.ok(row?.includes("Supplemental only"), `missing supplemental-host scope: ${host}`);
+    assert.ok(row.includes("optional, not a #3673 closure requirement"), `iOS Safari became a closure requirement: ${host}`);
+    assert.ok(row.includes("Unproven"), `optional host result was overstated: ${host}`);
   }
 });
