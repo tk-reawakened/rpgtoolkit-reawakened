@@ -182,6 +182,20 @@ function packagePath() {
   );
   return out;
 }
+function sf3ExpectedAudio(bankKind) {
+  const bankPath = bankKind === "sf3"
+    ? join(root, "packages", "synth", "test", "fixtures", "test-minimal.sf3")
+    : bankKind === "sf2" ? join(root, "media", "soundfonts", "TK-16.sf2") : null;
+  if (bankPath === null) throw new Error(`unknown desktop SF3 proof bank: ${bankKind}`);
+  const bankBytes = readFileSync(bankPath);
+  const midiBytes = readFileSync(join(root, "packages", "core", "test", "fixtures", "audio", "files", "midi0-480-default-tempo.mid"));
+  return {
+    bankAsset: "media/game.sf2",
+    bankSha256: createHash("sha256").update(bankBytes).digest("hex"),
+    midiAsset: "media/vip - title2.mid",
+    midiSha256: createHash("sha256").update(midiBytes).digest("hex"),
+  };
+}
 
 async function targets(port) {
   for (let attempt = 0; attempt < 200; attempt += 1) {
@@ -474,7 +488,9 @@ async function main() {
       return result.result.value;
     };
     if (process.argv.includes("--sf3-production")) {
-      const proof = await probeSf3Production(page, evaluate, sleep);
+      const bankKindIndex = process.argv.indexOf("--expected-bank");
+      if (bankKindIndex < 0) throw new Error("desktop SF3 production proof requires --expected-bank sf3|sf2");
+      const proof = await probeSf3Production(page, evaluate, sleep, sf3ExpectedAudio(process.argv[bankKindIndex + 1]));
       console.log(JSON.stringify({ package: pkg, sf3Production: proof }, null, 2));
       return;
     }

@@ -1,6 +1,6 @@
 ---
 title: 'Desktop SF3 production-game proof'
-type: 'story'
+type: 'feature'
 ticket: '5'
 created: '2026-12-03'
 status: 'in-progress'
@@ -60,14 +60,14 @@ context: [docs/guardrails.md, docs/spec/engine/runners.md, docs/spec/engine/audi
 - Given the desktop CI matrix, when it runs the proof, then each configured desktop OS records a passing SF3/SF2 pair; no mobile, VS Code, or physical-speaker result is inferred.
 
 ## Implementation Notes
-The runner creates the same-origin `new Function` probe only in ignored desktop build output and removes it with the temporary game packages; no CSP or VS Code policy was changed.
+The runner temporarily instruments the built same-origin worklet to report exact received bank/MIDI bytes, selected-voice mute acknowledgement, and runtime decoder bytes from the page and worklet realms; it restores the original worklet in `finally`. The same-origin `new Function` probe exists only in ignored desktop build output and is removed with the temporary packages. No CSP or VS Code policy was changed.
 
 
 ## Verification
 
 **Commands:**
-- `pnpm desktop:audio-probe:test` -- PASS (20 tests).
+- `pnpm desktop:audio-probe:test` -- PASS (19 tests).
 - `pnpm desktop:build` -- PASS; desktop player/worklet output passed the bundled-decoder assertion.
-- `pnpm desktop:sf3` -- PASS locally on macOS; both production game packages emitted non-silent worklet output, with unchanged app CSP, blocked inline/eval controls, and app-origin bundled-decoder provenance. This is not yet cross-host CI evidence.
-- `pnpm exec eslint tools/desktop/probe-input.mjs tools/desktop/sf3-production.mjs tools/desktop/sf3-game-package.mjs tools/desktop/sf3-game-package.test.mjs tools/desktop/sf3.mjs` -- PASS.
+- `pnpm desktop:sf3` -- PASS locally on macOS; the SF3 and SF2 packages used identical MIDI bytes, received and accepted their exact distinct bank bytes in the production worklet, produced distinct non-silent PCM fingerprints, and produced page/worklet runtime decoder bytes matching the approved digest. The selected voice's acknowledged mute at volume 0 reduced measured PCM in both runs. Existing app CSP, blocked inline/eval controls, and app-origin worklet were observed. Digital output is not physical-speaker evidence.
+- `pnpm exec eslint tools/desktop/probe-input.mjs tools/desktop/sf3-production.mjs tools/desktop/sf3-game-package.mjs tools/desktop/sf3-game-package.test.mjs tools/desktop/sf3.mjs tools/desktop/worklet-proof-observer.mjs tools/desktop/sf3-proof-contract.mjs tools/desktop/sf3-proof-contract.test.mjs` -- PASS.
 - Desktop matrix CI -- pending PR.
