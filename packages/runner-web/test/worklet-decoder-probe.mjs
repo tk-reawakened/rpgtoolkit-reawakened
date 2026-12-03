@@ -44,7 +44,15 @@ function waitForMeasurement(port, timeoutMs, expectedFrames, timers = defaultMet
         timeout();
         return;
       }
-      timer = timers.setTimeout(timeout, remainingMs);
+      timer = timers.setTimeout(() => {
+        timer = null;
+        const now = timers.now();
+        if (now >= absoluteDeadline || now >= inactivityDeadline) {
+          timeout();
+          return;
+        }
+        scheduleTimeout();
+      }, Math.ceil(remainingMs));
     };
     const resetInactivityDeadline = () => {
       inactivityDeadline = timers.now() + timeoutMs;

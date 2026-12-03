@@ -19,9 +19,13 @@ class FakeTimers {
   nextId = 0;
   pending = new Map();
   now = () => this.currentTime;
+  constructor({ truncateDelays = false } = {}) {
+    this.truncateDelays = truncateDelays;
+  }
   setTimeout = (callback, delay) => {
     const id = this.nextId++;
-    this.pending.set(id, { callback, due: this.currentTime + delay });
+    const effectiveDelay = this.truncateDelays ? Math.trunc(delay) : delay;
+    this.pending.set(id, { callback, due: this.currentTime + effectiveDelay });
     return id;
   };
   clearTimeout = (id) => this.pending.delete(id);
@@ -69,6 +73,24 @@ test("meter waits through bounded progress and returns the full capture", async 
   assert.equal(timers.currentTime, 87);
   assert.equal(port.listeners.size, 0);
   assert.deepEqual(port.posted, [{ kind: "measure", frames: 48_000, firstWindowFrames: 24_000 }]);
+});
+
+test("fractional deadlines survive browser-style setTimeout truncation", async () => {
+  const port = new SilentMessagePort();
+  const timers = new FakeTimers({ truncateDelays: true });
+  const pending = measureCapture(createMeter(port), 48_000, null, 30, timers);
+  timers.setTime(29.25);
+  port.dispatch({ kind: "measurement-progress", frames: 12_000 });
+  timers.setTime(58.5);
+  port.dispatch({ kind: "measurement-progress", frames: 24_000 });
+  timers.setTime(87.25);
+  port.dispatch({ kind: "measurement-progress", frames: 36_000 });
+  timers.advanceBy(2);
+  timers.setTime(89.75);
+  port.dispatch({ kind: "measured", energy: 0.5, frames: 48_000 });
+  assert.equal((await pending).frames, 48_000);
+  assert.equal(port.listeners.size, 0);
+  assert.equal(timers.pending.size, 0);
 });
 
 test("meter progress cannot extend the capture beyond its absolute deadline", async () => {
