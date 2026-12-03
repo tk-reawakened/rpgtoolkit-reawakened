@@ -3,7 +3,7 @@ type: bugfix
 title: "Patch the production DOMPurify dependency"
 ticket: bug-production-audit-dompurify
 tracker_id: "#4038"
-status: in-progress
+status: done
 risk: low
 ---
 
@@ -19,4 +19,4 @@ Use the reported CI audit failure as the baseline. After the update, require a f
 
 ## Completion
 
-The PR must cite `Fixes #4038`. Its merge closes this bug only; starter Epic #4036 remains open.
+PR [#4051](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4051) merged after independent review and successful CI run `47196371868`, closing #4038. The frozen install, production audit, licence/provenance checks, editor static build and ticket checks passed. Starter Epic #4036 remains open.
