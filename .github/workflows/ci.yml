@@ -515,6 +515,14 @@ jobs:
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
         timeout-minutes: 18
         run: xvfb-run -a pnpm desktop:input
+      - name: Prove packaged SF3 and SF2 game audio in Electron
+        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os != 'Linux'
+        timeout-minutes: 18
+        run: pnpm desktop:sf3
+      - name: Prove packaged SF3 and SF2 game audio in Electron under Xvfb
+        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
+        timeout-minutes: 18
+        run: xvfb-run -a pnpm desktop:sf3
       - name: Prove authored village pixels in Electron
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os != 'Linux'
         timeout-minutes: 18
