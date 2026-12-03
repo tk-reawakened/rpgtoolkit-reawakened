@@ -217,6 +217,40 @@ Code review complete: 0 decision-needed, 0 patch, 0 defer, 0 rejected. Both inde
 - Rejected: none.
 
 
+### 2026-12-03 — Managed tile preview review
+
+Independent model/contract and UI/host reviews inspected implementation `b0ebdcd05e` (unchanged in `020a93eff`). Triage: 0 decision-needed, 17 patch groups, 0 deferred, 0 rejected. The owner has authorized autonomous fixes and delivery. The protected gate passed for the reviewed revision, but that does not discharge these findings or verify the forthcoming fixes.
+
+- [x] [Review][Patch][high] #4019 A1/B1: A→B→A reuses old managed and ordinary previews while replacement reads remain pending (`native-geometry-view.tsx:198–284`). Request identity now differs from sample identity.
+- [x] [Review][Patch][high] #4020 A2/B2: the navigation clamp clipped valid 4500/8192-pixel crops and displayed shape coordinates (`native-geometry-view.tsx:214–225,369–374`). Picture bounds and authored points remain exact.
+- [x] [Review][Patch][high] #4021 B3: rounded canvas dimensions disagreed with SVG letterboxing and pointer inversion (`native-geometry-view.tsx:224–225,293–298,363–366`). Real integer mouse positions now agree with the browser's inverse SVG transform.
+- [x] [Review][Patch][high] #4022 A3/A10: URI and dot-prefixed drive paths reached project I/O (`artwork-source-preview.ts:45–50,115–137,446–452`). Both public entry points reject them before I/O.
+- [x] [Review][Patch][medium] #4023 A4: selecting a blank saved managed frame bypassed whole-source cycle/resource preflight (`artwork-source-preview.ts:126–158`). Only the separate accepted-text no-I/O shortcut remains.
+- [x] [Review][Patch][medium] #4024 A5/B4: both public composition handoffs could return success after cancellation (`artwork-source-preview.ts:120,471–473`).
+- [x] [Review][Patch][medium] #4025 A6/B5: cancellation tests passed with `controller.abort()` removed (`native-geometry-view.test.ts:418–473`). They now assert the superseded provider signal.
+- [x] [Review][Patch][medium] #4026 A7: first-authored-cel coverage also passed for playback-first selection because both orders agreed (`native-geometry-view.test.ts:42–45,376–399`). Orders now differ.
+- [x] [Review][Patch][medium] #4027 A8: ordinary tile/pack proofs passed with every raster discarded (`native-geometry-view.test.ts:206,322`; `native-geometry-proof.ts:30–58`). Unit and real-host proofs now assert known pixels.
+- [x] [Review][Patch][medium] #4016 A9/B6: the packaged reopen assertion used the HTML-title selector for an SVG child title (`native-artwork-source-proof.ts:560–562`). The residual selector is corrected.
+- [x] [Review][Patch][medium] #4028 A12: digest coverage did not establish preflight order (`artwork-source-preview.test.ts:492–505`). A malformed, wrong-digest payload now requires digest refusal before PNG inspection.
+- [x] [Review][Patch][medium] #4029 A13: managed-root tests passed when root bytes were omitted from aggregate YAML accounting (`artwork-source-preview.ts:142,165–170`). Exact remaining allowance and one-byte overflow are covered.
+- [x] [Review][Patch][medium] #4030 A17: requested-frame proofs used only the first source frame (`artwork-source-preview.test.ts:380–422`; browser journey). A later frame now has distinct pixels and a distinct rectangle.
+- [x] [Review][Patch][medium] #4031 A18: stale-result checks could finish before the superseded result arrived (`native-geometry-view.test.ts:443–445,469–473`). They now drain a distinguishable obsolete terminal outcome.
+- [x] [Review][Patch][medium] #4032 A19/B7: geometry-only redraws recopied and reuploaded unchanged crop pixels (`native-geometry-view.tsx:286–300`). Prepared surfaces and the owned pixel buffer are reused.
+- [x] [Review][Patch][medium] #4033 B8: null main/staging canvas contexts silently left a managed frame without pixels (`native-geometry-view.tsx:201–206,286–298`). Rendering refusal is explicit and geometry stays usable.
+- [x] [Review][Patch][low] #4034 A11/A20: mutable JavaScript callers could change the sample tuple or project across I/O (`artwork-source-preview.ts:443–471`). Scalar/reference capture keeps one request identity.
+
+Repeated confirmations retain the same verdict as their corresponding group. No findings were discarded. Independent model and UI follow-up reviews confirmed the fixes below; the final adaptive-grid counterexample was corrected and perturbation-proven.
+
+Follow-up review identified seven further patch groups; none require an owner decision:
+- [x] [Review][Patch][medium] #4039: accepted-text composition retains its original cancellation signal through public return when the caller reuses its options object.
+- [x] [Review][Patch][medium] #4040: root and dependency extension checks use ASCII-only folding, not Unicode lowercase.
+- [x] [Review][Patch][medium] #4041: mutable-request tests assert the original project and signal on bounded reads as well as listings.
+- [x] [Review][Patch][medium] #4046: navigation overhang limits are picture-relative, keeping geometry immediately beyond an 8192-pixel crop visible.
+- [x] [Review][Patch][medium] #4047: a replacement request drops the obsolete crop reference. This is established by code inspection, not a heap measurement.
+- [x] [Review][Patch][medium] #4048: the wide browser proof asserts an opaque marker at x=8160, beyond the old clipping limit.
+- [x] [Review][Patch][medium] #4049: a valid 65536-pixel pack anchor exercises adaptive grid fallback and fails with fixed 512-pixel spacing.
+- [x] [Review][Patch][medium] #4050: null-picture assertions compare a boolean predicate rather than formatting a large DOM object on failure; the managed ABA perturbation now reports its assertion promptly.
+
 ## Verification
 
 - Focused editor-model tests, browser-test typecheck, real Chromium and VS Code Web sheet journeys, and the shared runner harness with saved assets. Inspect the actual UI beside the Connected Editor mock. Use protected CI and independent exact-head review before merge.
@@ -255,3 +289,12 @@ Code review complete: 0 decision-needed, 0 patch, 0 defer, 0 rejected. Both inde
 - The packaged VS Code proof passed through native creation, TextDocument Undo/Redo, save/reopen, unrelated source/payload preservation, checkpoint recovery and refused writes. It uses the numeric/whole-canvas creation route without pretending unsupported pixel dependencies can be previewed.
 - Parent inspected the generated wide and compact surfaces: visible artwork remains central, overview/region selection stays beside it at wide sizes, crop editing remains in the inspector, and responsive scrolling preserves access at compact sizes. Resize targets are actual 24-CSS-pixel fill hit areas with separate 8-pixel marks, not zero-height paths or invisible scaled strokes.
 - Review/integration defects are tracked in #4000 and #4002–#4008 and fixed in this slice. #3989 remains an unrelated pre-existing CLI race; #4001 tracks the next native-brush preview integration gap. Exact-head independent reviews passed; protected CI is still required before merging this slice. #2322 stays open for reference-preserving artwork-to-tile-to-scene brushes.
+
+### Managed native tile preview verification
+
+- Focused production builds, model/UI/browser/packaged-proof typechecks and changed TypeScript lint passed. Five model/UI test files passed 70 cases, each below one second; the exact 4 MiB boundary case took about 201 ms.
+- Three real Chromium journeys passed: managed crop/refresh/refusal/later-frame pixels, full-width and letterboxed geometry, and ordinary tile/pack source editing with actual raster assertions. Wide and compact images were inspected beside the Connected Editor artwork workspace. The empty legacy tileset sidebar and outer contextual-inspector layout still belong to the connected-shell work; this prerequisite does not claim that visual cutover.
+- Packaged VS Code artwork-source and native-scene modes passed, including unsupported bounded-preview messaging, managed geometry save/reopen, ordinary raster pixels, reusable geometry, and scene rebuilds.
+- Twenty isolated load-time perturbations proved the model/UI guards, including both public cancellation handoffs, request snapshots, exact YAML accounting, source-frame selection, ABA/late results, first-authored-cel choice, ordinary pixels, staging reuse, unavailable canvases, overhang and adaptive grids. Real-browser perturbations separately proved far-edge pixels, canvas letterboxing and pointer inversion. Every temporary mutation was restored. These establish the named guards, not blanket mutation coverage.
+- A first pointer fixture landed on integer mouse positions where both transforms rounded identically. The final fixture selects real integer positions that distinguish SVG meet from stretching; restoring the faulty transform fails with authored Y=2 instead of 1. The digest proof establishes refusal precedence; no separate decoder-call instrumentation or heap-release measurement is claimed.
+- PR #4017 remains subject to its updated protected gate. #2322 remains open for reference-preserving artwork-to-tile-to-scene brush integration.

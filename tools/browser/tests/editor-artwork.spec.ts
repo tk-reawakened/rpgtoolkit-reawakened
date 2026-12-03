@@ -2937,16 +2937,30 @@ test("browser native managed tile previews the named crop and refreshes its real
   await page.setViewportSize({ width: 1600, height: 1000 });
   const errors = observeErrors(page);
   const roof = artworkRoofFixture();
-  const source = roof.source.replace("[1, 1, 1, 1]", "[12, 8, 40, 36]");
+  const source = roof.source.replace("[1, 1, 1, 1]", "[12, 8, 40, 36]")
+    .replace("retired: {layers: [], frames: [], regions: []}", `  - id: later
+    name: Later
+    durationMs: 100
+    cels:
+      - {layer: ink, png: ${roof.roofPath}, offset: [0, 8]}
+    regions:
+      - {region: edge, rect: [4, 2, 24, 30]}
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}`);
   const tilePath = "Tiles/managed-roof.tkrtle";
   const sample = `sample: {source: ${roof.fixture.path}, frame: still, region: edge}`;
   const tile = `# Keep the shared artwork reference.\ncontract: tile\nversion: 1.0.0-pre.1\nname: Managed roof\nprojection: 2d\nrole: wall\nvisual: {transparent: {mode: alpha}, ${sample}}\n`;
   const keyedTilePath = "Tiles/keyed-roof.tkrtle";
   const keyedTile = tile.replace("name: Managed roof", "name: Keyed roof").replace("{mode: alpha}", "{mode: colorKey, color: [165, 77, 52]}");
+  const laterTilePath = "Tiles/later-managed-roof.tkrtle";
+  const laterSample = `sample: {source: ${roof.fixture.path}, frame: later, region: edge}`;
+  const laterTile = tile.replaceAll(sample, laterSample).replace("name: Managed roof", "name: Later managed roof");
   const files = roof.files.map((file) => file.path === roof.fixture.path
     ? { path: file.path, bytes: Array.from(new TextEncoder().encode(source)) } : file);
   files.push({ path: tilePath, bytes: Array.from(new TextEncoder().encode(tile)) });
   files.push({ path: keyedTilePath, bytes: Array.from(new TextEncoder().encode(keyedTile)) });
+  files.push({ path: laterTilePath, bytes: Array.from(new TextEncoder().encode(laterTile)) });
   const folder = await installProject(page, files);
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
@@ -2991,6 +3005,17 @@ test("browser native managed tile previews the named crop and refreshes its real
   expect(await storedBytes(page, folder, keyedTilePath)).toEqual(Array.from(new TextEncoder().encode(keyedTile)));
   await page.getByRole("tab", { name: tilePath, exact: true }).click();
   await expect.poll(() => pixel(20, 6)).toEqual([165, 77, 52, 255]);
+  await openFile(page, laterTilePath);
+  const laterGeometry = page.getByRole("region", { name: "Collision and walk-behind", exact: true });
+  const laterFrame = laterGeometry.locator("svg rect").filter({ hasText: /^Picture frame$/ });
+  await expect(laterFrame).toHaveAttribute("width", "24");
+  await expect(laterFrame).toHaveAttribute("height", "30");
+  await expect.poll(() => pixel(20, 8)).toEqual([0, 0, 0, 0]);
+  await expect.poll(() => pixel(20, 18)).toEqual([89, 42, 35, 255]);
+
+  await openFile(page, tilePath);
+  await expect(pictureFrame).toHaveAttribute("width", "40");
+
 
   // Edit the source through its real UI; returning to the retained tile view must invalidate the crop.
   await openFile(page, roof.fixture.path);
@@ -3033,5 +3058,144 @@ test("browser native managed tile previews the named crop and refreshes its real
   for (const [path, bytes] of roof.fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
   expect(await storedBytes(page, folder, roof.roofPath)).toEqual(roof.roof);
   expect(await savedCheckpointGroups(page, folder)).toEqual(checkpoints);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+// Permanent fast-test exception: real managed-source crops, canvas pixels, SVG-mapped pointer input and OPFS saves cross
+// the browser boundary; this Chromium proof is bounded to 20 seconds.
+
+test("browser native managed geometry includes wide crops and aligns letterboxed authored clicks", async ({ page }, testInfo) => {
+  test.setTimeout(20_000);
+  page.setDefaultTimeout(10_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const errors = observeErrors(page);
+  const roof = artworkRoofFixture();
+  const pixels = proofPng(64, 33, () => [89, 42, 35, 255]);
+  const pixelPath = `.tkr-artwork-pixels/${createHash("sha256").update(new Uint8Array(pixels)).digest("hex")}.png`;
+  const sourcePath = "Art/large-geometry.tkrart";
+  const source = `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [8192, 48]
+layers:
+  - {id: ink, name: Ink, visible: true, opacity: 255}
+  - {id: edge, name: Edge marker, visible: true, opacity: 255}
+regions:
+  - {id: wide, name: Wide crop}
+  - {id: tall, name: Tall crop}
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels:
+      - {layer: ink, png: ${pixelPath}, offset: [0, 0]}
+      - {layer: edge, png: ${pixelPath}, offset: [8128, 0]}
+    regions:
+      - {region: wide, rect: [0, 0, 8192, 48]}
+      - {region: tall, rect: [0, 0, 4096, 33]}
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`;
+  const managedTile = (name: string, region: string) => `contract: tile
+version: 1.0.0-pre.1
+name: ${name}
+projection: 2d
+role: wall
+visual: {transparent: {mode: alpha}, sample: {source: ${sourcePath}, frame: still, region: ${region}}}
+`;
+  const widePath = "Tiles/wide-managed.tkrtle";
+  const tallPath = "Tiles/tall-managed.tkrtle";
+  const files = [...roof.files, { path: pixelPath, bytes: pixels }, { path: sourcePath, bytes: Array.from(new TextEncoder().encode(source)) },
+    { path: widePath, bytes: Array.from(new TextEncoder().encode(managedTile("Wide managed", "wide"))) },
+    { path: tallPath, bytes: Array.from(new TextEncoder().encode(managedTile("Tall managed", "tall"))) }];
+  const folder = await installProject(page, files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, widePath);
+  const wide = page.getByRole("region", { name: "Collision and walk-behind", exact: true });
+  const wideFrame = wide.locator("svg rect").filter({ hasText: /^Picture frame$/ });
+  const picturePixel = (surface: typeof wide, x: number, y: number) => surface.evaluate((element, point) => {
+    const svg = element.querySelector<SVGSVGElement>("[data-tkr-geometry-canvas]");
+    const canvas = element.querySelector<HTMLCanvasElement>(".tkr-geometry-picture canvas");
+    const context = canvas?.getContext("2d");
+    const matrix = svg?.getScreenCTM();
+    if (svg === null || svg === undefined || canvas === null || canvas === undefined || context === null || context === undefined || matrix === null || matrix === undefined) {
+      throw new Error("The managed crop did not render aligned canvas and SVG surfaces.");
+    }
+    const screen = new DOMPoint(point.x, point.y).matrixTransform(matrix);
+    const bounds = canvas.getBoundingClientRect();
+    return Array.from(context.getImageData(
+      Math.floor((screen.x - bounds.left) * canvas.width / bounds.width),
+      Math.floor((screen.y - bounds.top) * canvas.height / bounds.height), 1, 1,
+    ).data);
+  }, { x, y });
+  await expect(wideFrame).toHaveAttribute("x", "0");
+  await expect(wideFrame).toHaveAttribute("y", "0");
+  await expect(wideFrame).toHaveAttribute("width", "8192");
+  await expect(wideFrame).toHaveAttribute("height", "48");
+  await expect.poll(() => picturePixel(wide, 8160, 16)).toEqual([89, 42, 35, 255]);
+  await expect.poll(() => wide.locator("[data-tkr-geometry-canvas]").evaluate((element) => {
+    const view = (element as SVGSVGElement).viewBox.baseVal;
+    return [view.x <= 0, view.y <= 0, view.x + view.width >= 8192, view.y + view.height >= 48].every(Boolean);
+  })).toBe(true);
+  await wide.getByRole("button", { name: "New solid barrier", exact: true }).click();
+  await wide.getByLabel("Shape label", { exact: true }).fill("Beyond limit");
+  await wide.getByRole("button", { name: "Add point", exact: true }).click();
+  await wide.getByLabel("Point 1 X", { exact: true }).fill("5000");
+  await wide.getByLabel("Point 1 Y", { exact: true }).fill("1");
+  await wide.getByRole("button", { name: "Add point", exact: true }).click();
+  await wide.getByLabel("Point 2 X", { exact: true }).fill("5001");
+  await wide.getByLabel("Point 2 Y", { exact: true }).fill("3");
+  await wide.getByRole("button", { name: "Apply shape", exact: true }).click();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect.poll(async () => new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, widePath))))
+    .toContain("points: [[5000, 1], [5001, 3]]");
+
+  await openFile(page, tallPath);
+  const tall = page.getByRole("region", { name: "Collision and walk-behind", exact: true });
+  const tallSvg = tall.locator("[data-tkr-geometry-canvas]");
+  const tallFrame = tall.locator("svg rect").filter({ hasText: /^Picture frame$/ });
+  await expect(tallFrame).toHaveAttribute("width", "4096");
+  await expect(tallFrame).toHaveAttribute("height", "33");
+  await expect.poll(() => picturePixel(tall, 32, 32)).toEqual([89, 42, 35, 255]);
+  await tall.getByRole("button", { name: "New solid barrier", exact: true }).click();
+  await tall.getByLabel("Shape label", { exact: true }).fill("Letterboxed clicks");
+  const clickAuthored = async (x: number, y: number) => {
+    const point = await tallSvg.evaluate((element, authored) => {
+      const svg = element as SVGSVGElement;
+      const matrix = svg.getScreenCTM();
+      if (matrix === null) throw new Error("The geometry SVG has no screen transform.");
+      const screen = new DOMPoint(authored.x, authored.y).matrixTransform(matrix);
+      const bounds = svg.getBoundingClientRect();
+      const inverse = matrix.inverse();
+      const view = svg.viewBox.baseVal;
+      let selected: { x: number; y: number; expectedX: number; expectedY: number } | null = null;
+      // Choose an integer mouse position that actually distinguishes SVG meet from a stretched viewport.
+      for (let y = Math.ceil(bounds.top); y < bounds.bottom; y += 1) {
+        const click = new DOMPoint(Math.floor(screen.x), y);
+        const expected = click.matrixTransform(inverse);
+        const expectedY = Math.round(expected.y);
+        if (expectedY === Math.round(view.y + (y - bounds.top) * view.height / bounds.height)) continue;
+        if (selected === null || Math.abs(y - screen.y) < Math.abs(selected.y - screen.y)) {
+          selected = { x: click.x, y, expectedX: Math.round(expected.x), expectedY };
+        }
+      }
+      if (selected === null) throw new Error("The fixture has no integer click that distinguishes letterboxing from stretching.");
+      return selected;
+    }, { x, y });
+    await page.mouse.click(point.x, point.y);
+    return point;
+  };
+  const first = await clickAuthored(8, 10);
+  await expect(tall.getByLabel("Point 1 X", { exact: true })).toHaveValue(String(first.expectedX));
+  await expect(tall.getByLabel("Point 1 Y", { exact: true })).toHaveValue(String(first.expectedY));
+  const second = await clickAuthored(24, 30);
+  await expect(tall.getByLabel("Point 2 X", { exact: true })).toHaveValue(String(second.expectedX));
+  await expect(tall.getByLabel("Point 2 Y", { exact: true })).toHaveValue(String(second.expectedY));
+  await tall.getByRole("button", { name: "Apply shape", exact: true }).click();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect.poll(async () => new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, tallPath))))
+    .toContain(`points: [[${first.expectedX}, ${first.expectedY}], [${second.expectedX}, ${second.expectedY}]]`);
   await assertCleanSurface(page, errors, testInfo);
 });

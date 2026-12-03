@@ -1,4 +1,4 @@
-import { after, before, test } from "node:test";
+import { after, afterEach, before, beforeEach, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createHash } from "node:crypto";
@@ -6,8 +6,9 @@ import { deflateSync } from "node:zlib";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { createDocumentIdentity, openNativeGeometryDocument, type NativeGeometryKind } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import type { PlatformServices } from "@tk-reawakened/platform-services";
+import type { PlatformServices, ReadSignal } from "@tk-reawakened/platform-services";
 import type { mount as mountEditor } from "../src/index.ts";
+import { createBrowserSession } from "../dist/brush.js";
 
 let mount: typeof mountEditor;
 let act: (callback: () => void | Promise<void>) => void | Promise<void>;
@@ -18,6 +19,9 @@ before(async () => {
   ({ mount } = await import("@tk-reawakened/editor-ui"));
 });
 after(() => GlobalRegistrator.unregister());
+let recording: ReturnType<typeof recordCanvasPictures>;
+beforeEach(() => { recording = recordCanvasPictures(); });
+afterEach(() => recording.restore());
 
 const TILE_PATH = "Tiles/fence.tkrtle";
 const PACK_PATH = "Packs/props.tkrpack";
@@ -41,7 +45,7 @@ const MANAGED_TILE = TILE.replace(
 );
 const MANAGED_CELS_TILE = TILE.replace(
   "sample: {file: art/fence.png, rect: [0, 0, 32, 32]}",
-  "cels:\n    - {id: first, sample: {source: Art/first.tkrart, frame: still, region: crop}}\n    - {id: second, sample: {source: Art/second.tkrart, frame: still, region: crop}}\n  timeline: {frames: [{cel: first, ms: 100}, {cel: second, ms: 100}]}",
+  "cels:\n    - {id: first, sample: {source: Art/first.tkrart, frame: still, region: crop}}\n    - {id: second, sample: {source: Art/second.tkrart, frame: still, region: crop}}\n  timeline: {frames: [{cel: second, ms: 100}, {cel: first, ms: 100}]}",
 );
 function checksum(bytes: Uint8Array): number {
   let value = 0xffffffff;
@@ -60,21 +64,24 @@ function pngChunk(type: string, data: Uint8Array): Uint8Array {
   view.setUint32(8 + data.length, checksum(result.subarray(4, 8 + data.length)), false);
   return result;
 }
-const pixels = Array.from({ length: 12 }, (_, index) => [index + 1, 60, 120, 255] as const);
-const header = new Uint8Array(13);
-new DataView(header.buffer).setUint32(0, 4, false);
-new DataView(header.buffer).setUint32(4, 3, false);
-header[8] = 8;
-header[9] = 6;
-const scanlines = new Uint8Array(3 * 17);
-for (let row = 0; row < 3; row += 1) {
-  for (let column = 0; column < 4; column += 1) scanlines.set(pixels[row * 4 + column]!, row * 17 + 1 + column * 4);
+function fixturePng(width: number, height: number, pixel: (x: number, y: number) => readonly number[]): Uint8Array {
+  const header = new Uint8Array(13);
+  new DataView(header.buffer).setUint32(0, width, false);
+  new DataView(header.buffer).setUint32(4, height, false);
+  header[8] = 8;
+  header[9] = 6;
+  const stride = width * 4 + 1;
+  const scanlines = new Uint8Array(height * stride);
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) scanlines.set(pixel(x, y), y * stride + 1 + x * 4);
+  const chunks = [pngChunk("IHDR", header), pngChunk("IDAT", new Uint8Array(deflateSync(scanlines))), pngChunk("IEND", new Uint8Array())];
+  const bytes = new Uint8Array(8 + chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+  bytes.set([137, 80, 78, 71, 13, 10, 26, 10]);
+  let offset = 8;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+  return bytes;
 }
-const chunks = [pngChunk("IHDR", header), pngChunk("IDAT", new Uint8Array(deflateSync(scanlines))), pngChunk("IEND", new Uint8Array())];
-const MANAGED_PNG = new Uint8Array(8 + chunks.reduce((sum, chunk) => sum + chunk.length, 0));
-MANAGED_PNG.set([137, 80, 78, 71, 13, 10, 26, 10]);
-let pngOffset = 8;
-for (const chunk of chunks) { MANAGED_PNG.set(chunk, pngOffset); pngOffset += chunk.length; }
+const MANAGED_PNG = fixturePng(4, 3, (x, y) => [y * 4 + x + 1, 60, 120, 255]);
+const ORDINARY_PNG = fixturePng(64, 32, (x) => [x < 32 ? 10 : 210, 70, 90, 255]);
 const MANAGED_PNG_DIGEST = createHash("sha256").update(MANAGED_PNG).digest("hex");
 const MANAGED_SOURCE = [
   "contract: artwork-source", "version: 1.0.0-pre.1", "canvas: [4, 3]",
@@ -122,6 +129,7 @@ function recordCanvasPictures() {
   const originalImageData = Object.getOwnPropertyDescriptor(globalThis, "ImageData");
   ok(originalContext);
   const painted = new WeakMap<HTMLCanvasElement, Uint8ClampedArray>();
+  const uploads: Uint8ClampedArray[] = [];
   class CapturedImageData {
     readonly data: Uint8ClampedArray;
     constructor(data: Uint8ClampedArray) { this.data = data; }
@@ -133,7 +141,7 @@ function recordCanvasPictures() {
       return {
         imageSmoothingEnabled: false,
         clearRect: () => { painted.delete(this); },
-        putImageData: (image: CapturedImageData) => { painted.set(this, image.data); },
+        putImageData: (image: CapturedImageData) => { uploads.push(image.data); painted.set(this, image.data); },
         drawImage: (source: HTMLCanvasElement) => {
           const pixels = painted.get(source);
           if (pixels !== undefined) painted.set(this, pixels);
@@ -142,6 +150,7 @@ function recordCanvasPictures() {
     },
   });
   return {
+    uploads,
     pixels(root: HTMLElement): number[] {
       const canvas = root.querySelector<HTMLCanvasElement>(".tkr-geometry-picture canvas");
       return canvas === null ? [] : Array.from(painted.get(canvas) ?? []);
@@ -174,7 +183,7 @@ async function open(
   const root = document.createElement("div");
   document.body.append(root);
   const services = options.bounded === false ? { ...host, fs: { readProject: host.fs.readProject } } : host;
-  const handle = mount(root, { document: opened.document, services });
+  const handle = mount(root, { document: opened.document, services, browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" } } });
   const text_ = () => new TextDecoder().decode(opened.document.serialize());
   return { doc: opened.document, root, handle, text: text_, host };
 }
@@ -201,13 +210,21 @@ async function settleManagedPreview(root: HTMLElement, signal: AbortSignal): Pro
     await act(async () => { await nextTurn(); });
   } while (root.querySelector("[data-tkr-managed-preview]")?.textContent?.startsWith("Loading managed artwork"));
 }
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+const drain = () => act(async () => { await nextTurn(); });
 const status = (root: HTMLElement): string => root.querySelector("[data-tkr-geometry-status]")?.textContent ?? "";
 
 test("a fence barrier is drawn from labelled fields, applied once, and the author's text stays", async () => {
-  const { doc, root, handle, text } = await open("native-tile", TILE_PATH, TILE);
+  const { doc, root, handle, text } = await open("native-tile", TILE_PATH, TILE, { files: { "art/fence.png": ORDINARY_PNG } });
   try {
     ok(root.querySelector("section[data-tkr-geometry]"), "the editor region is present");
     ok(root.querySelector("svg[data-tkr-geometry-canvas]"), "the drawing surface is present");
+    await drain();
+    deepEqual(recording.pixels(root).slice(0, 4), [10, 70, 90, 255], "the ordinary tile's picture is painted behind its geometry");
     await click(buttonOf(root, "New solid barrier"));
     ok(buttonOf(root, "Apply shape").disabled, "an empty draft cannot be applied");
     await type(fieldOf(root, "Shape label") as HTMLInputElement, "Rail");
@@ -320,11 +337,15 @@ test("a walk-behind region is always closed and carries the chosen mask bits", a
 });
 
 test("a pack asset is chosen first; the other asset and the pack's text are not touched", async () => {
-  const { root, handle, text } = await open("native-asset-pack", PACK_PATH, PACK);
+  const { root, handle, text } = await open("native-asset-pack", PACK_PATH, PACK, { files: { "Bitmap/props.png": ORDINARY_PNG } });
   try {
+    await drain();
+    deepEqual(recording.pixels(root).slice(0, 4), [10, 70, 90, 255], "the first pack asset paints its own crop");
     const select = fieldOf(root, "Pack asset") as HTMLSelectElement;
     deepEqual([...select.options].map((option) => option.value), ["gate", "fence"]);
     await act(() => { select.value = "fence"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await drain();
+    deepEqual(recording.pixels(root).slice(0, 4), [210, 70, 90, 255], "the second pack asset paints the offset crop, not the first asset");
     await click(buttonOf(root, "New solid barrier"));
     ok((fieldOf(root, "Pack asset") as HTMLSelectElement).disabled, "the asset cannot change under an open draft");
     await type(fieldOf(root, "Shape label") as HTMLInputElement, "Rail");
@@ -387,11 +408,13 @@ test("the first authored managed cel is selected and geometry edits do not reloa
     ok(root.textContent?.includes("Picture frame: x 0 to 2, y 0 to 3"), "the first cel's existing managed source resolves successfully");
     ok(pictureFrameOf(root), "the first cel's resolved crop supplies actual preview bounds");
     const initialListings = listed;
+    const initialUploads = recording.uploads.length;
     await click(buttonOf(root, "New solid barrier"));
     await type(fieldOf(root, "Shape label") as HTMLInputElement, "Rail");
     await click(buttonOf(root, "Add point"));
     await click(buttonOf(root, "Add point"));
-    await type(fieldOf(root, "Point 2 X") as HTMLInputElement, "1");
+    for (const x of ["96", "160", "240"]) await type(fieldOf(root, "Point 2 X") as HTMLInputElement, x);
+    equal(recording.uploads.length, initialUploads, "viewport extent changes reuse the unchanged pixels rather than uploading them again");
     await click(buttonOf(root, "Apply shape"));
     await settle();
     equal(listed, initialListings, "editing geometry does not re-resolve the unchanged sample");
@@ -416,11 +439,10 @@ test("a managed offset non-square crop defines tile-local picture bounds", { tim
   } finally { handle.dispose(); root.remove(); }
 });
 test("asset refresh cancels a pending managed preview and ignores its late completion", { timeout: 1_000 }, async (t) => {
-  // This test package targets ES2022, which does not include Promise.withResolvers.
-  let unblock: () => void = () => {};
-  let started: () => void = () => {};
-  const blocked = new Promise<void>((resolve) => { unblock = resolve; });
-  const began = new Promise<void>((resolve) => { started = resolve; });
+  const blocked = deferred();
+  const began = deferred();
+  const completed = deferred();
+  const signals: ReadSignal[] = [];
   let reads = 0;
   const { root, handle } = await open("native-tile", TILE_PATH, MANAGED_TILE, {
     files: MANAGED_FILES,
@@ -429,53 +451,64 @@ test("asset refresh cancels a pending managed preview and ignores its late compl
       services.fs.readProjectBounded = async (...args) => {
         if (args[1] === "Art/first.tkrart") {
           reads += 1;
-          if (reads === 1) { started(); await blocked; }
+          if (reads === 1) {
+            signals.push(args[3]); began.resolve(); await blocked.promise;
+            completed.resolve();
+            throw new Error("obsolete refresh result");
+          }
         }
         return readProjectBounded(...args);
       };
     },
   });
   try {
-    await act(async () => { await began; });
+    await act(async () => { await began.promise; });
     await act(() => handle.refreshAssets?.());
+    equal(signals[0]?.aborted, true, "refresh aborts the obsolete provider request");
     await settleManagedPreview(root, t.signal);
     ok(root.textContent?.includes("Picture frame: x 0 to 2, y 0 to 3"), "the refreshed crop has its resolved bounds");
-    unblock();
-    await settleManagedPreview(root, t.signal);
+    blocked.resolve();
+    await completed.promise;
+    await drain();
     ok(root.textContent?.includes("Picture frame: x 0 to 2, y 0 to 3"), "the cancelled earlier completion cannot replace the refreshed crop");
     equal(reads, 2);
-  } finally { unblock(); handle.dispose(); root.remove(); }
+  } finally { blocked.resolve(); handle.dispose(); root.remove(); }
 });
 test("a changed managed sample rejects the earlier sample's late result", { timeout: 1_000 }, async (t) => {
-  let unblock: () => void = () => {};
-  let started: () => void = () => {};
-  const blocked = new Promise<void>((resolve) => { unblock = resolve; });
-  const began = new Promise<void>((resolve) => { started = resolve; });
+  const blocked = deferred();
+  const began = deferred();
+  const completed = deferred();
+  const signals: ReadSignal[] = [];
   const { doc, root, handle } = await open("native-tile", TILE_PATH, MANAGED_TILE, {
     files: MANAGED_FILES,
     beforeMount: (services) => {
       const readProjectBounded = services.fs.readProjectBounded.bind(services.fs);
       services.fs.readProjectBounded = async (...args) => {
-        if (args[1] === "Art/first.tkrart") { started(); await blocked; }
+        if (args[1] === "Art/first.tkrart") {
+          signals.push(args[3]); began.resolve(); await blocked.promise;
+          completed.resolve();
+          throw new Error("obsolete first artwork result");
+        }
         return readProjectBounded(...args);
       };
     },
   });
   try {
-    await act(async () => { await began; });
+    await act(async () => { await began.promise; });
     const changed = doc.restoreVersion(new TextEncoder().encode(MANAGED_TILE.replace("Art/first.tkrart", "Art/second.tkrart")));
     ok(changed.ok);
     await settleManagedPreview(root, t.signal);
-    unblock();
-    await settleManagedPreview(root, t.signal);
+    equal(signals[0]?.aborted, true, "changing the sample aborts its prior provider request");
+    blocked.resolve();
+    await completed.promise;
+    await drain();
     ok(root.textContent?.includes("Art/second.tkrart"), "the current sample's failure is shown");
     ok(!root.textContent?.includes("Art/first.tkrart"), "the superseded sample cannot restore its pixels or status");
     ok(root.textContent?.match(/picture bounds unknown/i), "reference changes immediately discard prior bounds");
-  } finally { unblock(); handle.dispose(); root.remove(); }
+  } finally { blocked.resolve(); handle.dispose(); root.remove(); }
 });
 
 test("managed color-key changes and refresh clear prior pixels before effects, even when navigation bounds stay fixed", { timeout: 1_000 }, async (t) => {
-  const recording = recordCanvasPictures();
   let ui: Awaited<ReturnType<typeof open>> | null = null;
   const source = `${MANAGED_TILE}\nsolid:\n  - {label: Extent, closed: false, points: [[-8, -8], [40, 40]]}\n`;
   try {
@@ -512,6 +545,141 @@ test("managed color-key changes and refresh clear prior pixels before effects, e
   } finally {
     ui?.handle.dispose();
     ui?.root.remove();
-    recording.restore();
   }
+});
+
+test("returning to a managed sample waits for a new request instead of restoring cached pixels", { timeout: 1_000 }, async (t) => {
+  const aGate = deferred(); const bGate = deferred();
+  const aBegan = deferred(); const bBegan = deferred(); const bCompleted = deferred();
+  const signals: ReadSignal[] = [];
+  let aReads = 0;
+  const replacement = new TextEncoder().encode(MANAGED_SOURCE.replace("[1, 0, 2, 3]", "[0, 1, 4, 1]"));
+  const { doc, root, handle } = await open("native-tile", TILE_PATH, MANAGED_TILE, {
+    files: { ...MANAGED_FILES, "Art/second.tkrart": new TextEncoder().encode(MANAGED_SOURCE) },
+    beforeMount: (host) => {
+      const read = host.fs.readProjectBounded.bind(host.fs);
+      host.fs.readProjectBounded = async (...args) => {
+        if (args[1] === "Art/first.tkrart" && ++aReads > 1) {
+          aBegan.resolve(); await aGate.promise;
+          return { ok: true, value: replacement };
+        }
+        if (args[1] === "Art/second.tkrart") {
+          signals.push(args[3]); bBegan.resolve(); await bGate.promise;
+          bCompleted.resolve(); throw new Error("obsolete B result");
+        }
+        return read(...args);
+      };
+    },
+  });
+  try {
+    await settleManagedPreview(root, t.signal);
+    deepEqual(recording.pixels(root).slice(0, 4), [2, 60, 120, 255]);
+    ok(doc.restoreVersion(new TextEncoder().encode(MANAGED_TILE.replace("Art/first.tkrart", "Art/second.tkrart"))).ok);
+    await act(async () => { await bBegan.promise; });
+    ok(doc.restoreVersion(new TextEncoder().encode(MANAGED_TILE)).ok);
+    await act(async () => { await aBegan.promise; });
+    equal(signals[0]?.aborted, true);
+    equal(pictureFrameOf(root) === null, true, "the replacement has no stale picture bounds");
+    deepEqual(recording.pixels(root), [], "old A pixels are not eligible for the new A request");
+    ok(root.textContent?.includes("Loading managed artwork"));
+    aGate.resolve();
+    await settleManagedPreview(root, t.signal);
+    ok(root.textContent?.includes("Picture frame: x 0 to 4, y 0 to 1"));
+    deepEqual(recording.pixels(root), [5, 6, 7, 8].flatMap((red) => [red, 60, 120, 255]));
+    bGate.resolve(); await bCompleted.promise; await drain();
+    deepEqual(recording.pixels(root), [5, 6, 7, 8].flatMap((red) => [red, 60, 120, 255]));
+  } finally { aGate.resolve(); bGate.resolve(); handle.dispose(); root.remove(); }
+});
+
+test("returning to an ordinary pack asset does not repaint its obsolete pixels", { timeout: 1_000 }, async () => {
+  const bGate = deferred(); const aGate = deferred();
+  const bBegan = deferred(); const aBegan = deferred(); const bCompleted = deferred();
+  let reads = 0;
+  const changed = fixturePng(64, 32, () => [30, 220, 50, 255]);
+  const { root, handle } = await open("native-asset-pack", PACK_PATH, PACK, {
+    files: { "Bitmap/props.png": ORDINARY_PNG },
+    beforeMount: (host) => {
+      const read = host.fs.read.bind(host.fs);
+      host.fs.read = async (...args) => {
+        if (args[0] === "Bitmap/props.png") {
+          reads += 1;
+          if (reads === 2) {
+            bBegan.resolve(); await bGate.promise; bCompleted.resolve();
+            throw new Error("obsolete ordinary B");
+          }
+          if (reads === 3) { aBegan.resolve(); await aGate.promise; return { ok: true, value: changed }; }
+        }
+        return read(...args);
+      };
+    },
+  });
+  const select = fieldOf(root, "Pack asset") as HTMLSelectElement;
+  try {
+    await drain();
+    deepEqual(recording.pixels(root).slice(0, 4), [10, 70, 90, 255]);
+    await act(() => { select.value = "fence"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await bBegan.promise;
+    await act(() => { select.value = "gate"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await aBegan.promise;
+    deepEqual(recording.pixels(root), [], "returning to A cannot restore the old A bitmap");
+    aGate.resolve(); await drain();
+    deepEqual(recording.pixels(root).slice(0, 4), [30, 220, 50, 255]);
+    bGate.resolve(); await bCompleted.promise; await drain();
+    deepEqual(recording.pixels(root).slice(0, 4), [30, 220, 50, 255]);
+  } finally { aGate.resolve(); bGate.resolve(); handle.dispose(); root.remove(); }
+});
+
+for (const missing of ["main", "staging"] as const) {
+  test(`a missing ${missing} canvas context reports unavailable managed pixels without disabling geometry`, { timeout: 1_000 }, async (t) => {
+    const recordedContext = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      configurable: true,
+      value(this: HTMLCanvasElement) {
+        return (this.isConnected ? "main" : "staging") === missing ? null : recordedContext.call(this, "2d");
+      },
+    });
+    const { root, handle } = await open("native-tile", TILE_PATH, MANAGED_TILE, { files: MANAGED_FILES });
+    try {
+      await settleManagedPreview(root, t.signal);
+      ok(root.textContent?.includes("could not create a canvas"));
+      equal(pictureFrameOf(root) === null, true, "unavailable rendering has no picture bounds");
+      deepEqual(recording.pixels(root), []);
+      equal(buttonOf(root, "New solid barrier").disabled, false);
+    } finally { handle.dispose(); root.remove(); }
+  });
+}
+
+test("wide managed crops keep their full bounds and authored points while the grid stays bounded", { timeout: 1_000 }, async (t) => {
+  const blank = [
+    "contract: artwork-source", "version: 1.0.0-pre.1", "canvas: [8192, 4]", "layers: []",
+    "regions: [{id: crop, name: Crop}]", "frames:",
+    "  - {id: still, name: Still, durationMs: 100, cels: [], regions: [{region: crop, rect: [0, 0, 8192, 4]}], recipe: null, overrides: []}",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const tile = `${MANAGED_TILE}solid:\n  - {label: Wide, closed: false, points: [[5000, 1], [8204, 3]]}\n`;
+  const { root, handle } = await open("native-tile", TILE_PATH, tile, { files: { "Art/first.tkrart": new TextEncoder().encode(blank) } });
+  try {
+    await settleManagedPreview(root, t.signal);
+    const surface = root.querySelector<SVGSVGElement>("svg[data-tkr-geometry-canvas]");
+    ok(surface);
+    const [x, , width] = surface.getAttribute("viewBox")!.split(" ").map(Number);
+    ok(x! + width! >= 8204, "geometry just beyond a large picture remains in view");
+    equal(pictureFrameOf(root)?.getAttribute("width"), "8192");
+    equal(surface.querySelector("polyline")?.getAttribute("points"), "5000,1 8204,3");
+    ok(surface.querySelectorAll("line").length <= 84, "large picture bounds do not create an unbounded grid");
+  } finally { handle.dispose(); root.remove(); }
+});
+
+test("a distant pack anchor keeps its complete picture and a bounded adaptive grid", { timeout: 1_000 }, async () => {
+  const pack = PACK.replace("anchor: {x: 16, y: 32", "anchor: {x: 65536, y: 32");
+  const { root, handle } = await open("native-asset-pack", PACK_PATH, pack, { files: { "Bitmap/props.png": ORDINARY_PNG } });
+  try {
+    await drain();
+    const surface = root.querySelector<SVGSVGElement>("svg[data-tkr-geometry-canvas]");
+    ok(surface);
+    const [x, , width] = surface.getAttribute("viewBox")!.split(" ").map(Number);
+    ok(x! <= -65536 && x! + width! >= 0);
+    deepEqual(recording.pixels(root).slice(0, 4), [10, 70, 90, 255]);
+    ok(surface.querySelectorAll("line").length <= 84, "the grid adapts beyond the largest fixed step");
+  } finally { handle.dispose(); root.remove(); }
 });

@@ -11,7 +11,7 @@ import {
   type PendingEdits,
 } from "@tk-reawakened/editor-model";
 import type { Capability, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
-import { useContext, useEffect, useId, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -40,8 +40,9 @@ type ArtLayer = {
   readonly y: number;
   readonly colorKey?: readonly [number, number, number];
 };
-type Picture = { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly rgba: Uint8ClampedArray };
-type PicturePreview = { readonly key: string; readonly pictures: readonly Picture[]; readonly note: string };
+type Picture = { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly rgba: Uint8ClampedArray<ArrayBuffer> };
+type PreviewRequest = { readonly serial: number };
+type PicturePreview = { readonly request: PreviewRequest; readonly pictures: readonly Picture[]; readonly note: string };
 const NO_PICTURES: readonly Picture[] = [];
 type Owner = {
   readonly id: string | undefined;
@@ -78,7 +79,7 @@ const DRAWING_PIXELS = 640;
 const KIND_NAME: Readonly<Record<Kind, string>> = { solid: "solid barrier", under: "walk-behind region" };
 
 const problem = (error: unknown): string => error instanceof Error ? error.message : String(error);
-const clamp = (value: number): number => Math.max(-VIEW_LIMIT, Math.min(VIEW_LIMIT, value));
+const clamp = (value: number, minimum: number, maximum: number): number => Math.max(minimum, Math.min(maximum, value));
 
 /** The shapes, the picture frame and the picture crops of whatever the document edits right now. */
 function ownerOf(source: NativeGeometrySource, assetId: string): Owner | null {
@@ -180,6 +181,8 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
   const submitted = useRef(createEditTracker());
   const queue = useRef(Promise.resolve());
   const canvas = useRef<HTMLCanvasElement>(null);
+  const requestSequence = useRef(0);
+  const staged = useRef<{ readonly pictures: readonly Picture[]; readonly surfaces: readonly HTMLCanvasElement[] } | null>(null);
   const assetSelectId = useId();
   const [assetId, setAssetId] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -198,7 +201,9 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
   const previewKey = managed === null
     ? JSON.stringify(["ordinary", doc.identity.projectId, layersKey, assetRevision, readFile !== undefined])
     : JSON.stringify(["managed", doc.identity.projectId, managed.sample.source, managed.sample.frame, managed.sample.region, managed.colorKey, assetRevision, previewStorage !== null]);
-  const currentPreview = preview?.key === previewKey ? preview : null;
+  // A repeated sample is a new request, not permission to restore an earlier result.
+  const request = useMemo(() => ({ serial: ++requestSequence.current }), [previewKey, readFile, previewStorage]);
+  const currentPreview = preview?.request === request ? preview : null;
   const visiblePictures = currentPreview?.pictures ?? NO_PICTURES;
   const managedPicture = visiblePictures[0];
   const pictureFrame = managed === null
@@ -213,26 +218,38 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
 
   // The extent: known picture frame (if any), origin and every point. Unknown bounds never become a picture frame.
   const corners: Point[] = [[0, 0]];
-  if (owner !== null) for (const shape of [...owner.solid, ...owner.under]) for (const point of shape.points) corners.push(point);
+  const minX = Math.min(0, pictureFrame?.x ?? 0) - VIEW_LIMIT;
+  const minY = Math.min(0, pictureFrame?.y ?? 0) - VIEW_LIMIT;
+  const maxX = Math.max(0, pictureFrame === null ? 0 : pictureFrame.x + pictureFrame.width) + VIEW_LIMIT;
+  const maxY = Math.max(0, pictureFrame === null ? 0 : pictureFrame.y + pictureFrame.height) + VIEW_LIMIT;
+  if (owner !== null) for (const shape of [...owner.solid, ...owner.under]) for (const point of shape.points) corners.push([clamp(point[0], minX, maxX), clamp(point[1], minY, maxY)]);
+  for (const point of checked?.points ?? []) corners.push([clamp(point[0], minX, maxX), clamp(point[1], minY, maxY)]);
   if (pictureFrame !== null) corners.push([pictureFrame.x, pictureFrame.y], [pictureFrame.x + pictureFrame.width, pictureFrame.y + pictureFrame.height]);
-  for (const point of checked?.points ?? []) corners.push(point);
-  const xs = corners.map((point) => clamp(point[0]));
-  const ys = corners.map((point) => clamp(point[1]));
+  const xs = corners.map((point) => point[0]);
+  const ys = corners.map((point) => point[1]);
   const x0 = Math.floor((Math.min(...xs) - 8) / 8) * 8;
   const y0 = Math.floor((Math.min(...ys) - 8) / 8) * 8;
   const view: Frame = { x: x0, y: y0, width: Math.ceil((Math.max(...xs) + 8) / 8) * 8 - x0, height: Math.ceil((Math.max(...ys) + 8) / 8) * 8 - y0 };
   const fit = DRAWING_PIXELS / Math.max(view.width, view.height);
-  const scale = fit >= 1 ? Math.min(12, Math.floor(fit)) : fit;
-  const step = [8, 32, 128, 512].find((candidate) => Math.max(view.width, view.height) / candidate <= 40) ?? 512;
+  const desiredScale = fit >= 1 ? Math.min(12, Math.floor(fit)) : fit;
+  const surfaceWidth = Math.max(1, Math.round(view.width * desiredScale));
+  const surfaceHeight = Math.max(1, Math.round(view.height * desiredScale));
+  // Match SVG's xMidYMid meet transform, including letterboxing after pixel rounding.
+  const scale = Math.min(surfaceWidth / view.width, surfaceHeight / view.height);
+  const offsetX = (surfaceWidth - view.width * scale) / 2;
+  const offsetY = (surfaceHeight - view.height * scale) / 2;
+  const step = [8, 32, 128, 512].find((candidate) => Math.max(view.width, view.height) / candidate <= 40)
+    ?? Math.ceil(Math.max(view.width, view.height) / (40 * 512)) * 512;
   const lines = (from: number, length: number): number[] => {
     const found: number[] = [];
     for (let at = Math.ceil(from / step) * step; at <= from + length; at += step) found.push(at);
     return found;
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setPreview(null);
     let cancelled = false;
     const finish = (pictures: readonly Picture[], note: string): void => {
-      if (!cancelled) setPreview({ key: previewKey, pictures, note });
+      if (!cancelled) setPreview({ request, pictures, note });
     };
     if (managed !== null) {
       if (previewStorage === null) return;
@@ -281,23 +298,41 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
       finish(made, note);
     })();
     return () => { cancelled = true; };
-  }, [previewKey, readFile, previewStorage]);
+  }, [request]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const surface = canvas.current;
-    if (surface === null || typeof document === "undefined" || typeof ImageData === "undefined") return;
+    if (surface === null) return;
     const context = surface.getContext("2d");
-    if (context === null) return;
-    context.clearRect(0, 0, surface.width, surface.height);
+    context?.clearRect(0, 0, surface.width, surface.height);
+    if (visiblePictures.length === 0) { staged.current = null; return; }
+    const unavailable = (): void => {
+      staged.current = null;
+      setPreview({
+        request, pictures: NO_PICTURES,
+        note: `${managed === null ? "Picture" : "Managed artwork"} preview unavailable: this host could not create a canvas for the verified pixels.${managed === null ? "" : " Picture bounds are unknown; geometry remains editable."}`,
+      });
+    };
+    if (context === null || typeof ImageData === "undefined") { unavailable(); return; }
     context.imageSmoothingEnabled = false;
-    for (const picture of visiblePictures) {
-      const staging = document.createElement("canvas");
-      staging.width = picture.width;
-      staging.height = picture.height;
-      staging.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(picture.rgba), picture.width, picture.height), 0, 0);
-      context.drawImage(staging, (picture.x - view.x) * scale, (picture.y - view.y) * scale, picture.width * scale, picture.height * scale);
+    let prepared = staged.current;
+    if (prepared?.pictures !== visiblePictures) {
+      const surfaces: HTMLCanvasElement[] = [];
+      for (const picture of visiblePictures) {
+        const staging = document.createElement("canvas");
+        staging.width = picture.width;
+        staging.height = picture.height;
+        const stagingContext = staging.getContext("2d");
+        if (stagingContext === null) { unavailable(); return; }
+        stagingContext.putImageData(new ImageData(picture.rgba, picture.width, picture.height), 0, 0);
+        surfaces.push(staging);
+      }
+      staged.current = prepared = { pictures: visiblePictures, surfaces };
     }
-  }, [visiblePictures, view.x, view.y, view.width, view.height, scale]);
+    for (const [index, picture] of visiblePictures.entries()) {
+      context.drawImage(prepared.surfaces[index]!, offsetX + (picture.x - view.x) * scale, offsetY + (picture.y - view.y) * scale, picture.width * scale, picture.height * scale);
+    }
+  }, [visiblePictures, view.x, view.y, surfaceWidth, surfaceHeight, scale, offsetX, offsetY]);
 
   // A draft whose asset or shape the document no longer has cannot stay open (an undo or an outside edit took it away).
   useEffect(() => {
@@ -363,11 +398,14 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
   const authored = (event: { readonly clientX: number; readonly clientY: number; readonly currentTarget: Element }): Point | null => {
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
-    return [Math.round(view.x + (event.clientX - rect.left) * view.width / rect.width), Math.round(view.y + (event.clientY - rect.top) * view.height / rect.height)];
+    const screenScale = Math.min(rect.width / view.width, rect.height / view.height);
+    const left = rect.left + (rect.width - view.width * screenScale) / 2;
+    const top = rect.top + (rect.height - view.height * screenScale) / 2;
+    return [Math.round(view.x + (event.clientX - left) / screenScale), Math.round(view.y + (event.clientY - top) / screenScale)];
   };
 
   const outline = (points: readonly Point[], closed: boolean, color: string, dashed: boolean, key: string) => {
-    const list = points.map(([x, y]) => `${clamp(x)},${clamp(y)}`).join(" ");
+    const list = points.map(([x, y]) => `${x},${y}`).join(" ");
     const dash = dashed ? "5 3" : "none";
     return closed
       ? <polygon key={key} points={list} fill={color} fill-opacity={0.22} stroke={color} stroke-width={2} stroke-dasharray={dash} vector-effect="non-scaling-stroke" />
@@ -400,10 +438,10 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
       ? "Choose New solid barrier or New walk-behind region, or pick a shape to edit."
       : "Click the drawing to add a point, or use the point fields. Nothing is written until you choose Apply shape.")}</p>
     <div class="tkr-geometry-picture">
-      <canvas key={previewKey} ref={canvas} width={Math.round(view.width * scale)} height={Math.round(view.height * scale)} aria-hidden="true" />
+      <canvas key={request.serial} ref={canvas} width={surfaceWidth} height={surfaceHeight} aria-hidden="true" />
       <svg data-tkr-geometry-canvas="true" role="img"
         aria-label={`Drawing of ${owner.name}'s shapes. Coordinates are whole pixels from ${owner.origin}. Click to add a point to the open shape.`}
-        width={Math.round(view.width * scale)} height={Math.round(view.height * scale)} viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
+        width={surfaceWidth} height={surfaceHeight} viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
         onClick={(event) => {
           if (draft === null || disabled) return;
           const point = authored(event);
@@ -419,7 +457,7 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
         {owner.under.map((shape, index) => editing("under", index) ? null : outline(shape.points, true, "#3366ff", false, `u${index}`))}
         {owner.solid.map((shape, index) => editing("solid", index) ? null : outline(shape.points, shape.closed, "#dd3333", false, `s${index}`))}
         {draft !== null && checked !== null && checked.points.length > 0 && outline(checked.points, (draft.kind === "under" || draft.closed) && checked.points.length > 2, draft.kind === "solid" ? "#ff8800" : "#00aaaa", true, "draft")}
-        {draft !== null && checked !== null && checked.points.map(([x, y], index) => <circle key={`p${index}`} cx={clamp(x)} cy={clamp(y)} r={4 / scale} fill="#ffffff" stroke="#000000" vector-effect="non-scaling-stroke"><title>Point {index + 1}: {x}, {y}</title></circle>)}
+        {draft !== null && checked !== null && checked.points.map(([x, y], index) => <circle key={`p${index}`} cx={x} cy={y} r={4 / scale} fill="#ffffff" stroke="#000000" vector-effect="non-scaling-stroke"><title>Point {index + 1}: {x}, {y}</title></circle>)}
         <path d={`M ${-6 / scale} 0 H ${6 / scale} M 0 ${-6 / scale} V ${6 / scale}`} stroke="currentColor" stroke-width={2} fill="none" vector-effect="non-scaling-stroke"><title>Origin (0, 0): {owner.origin}</title></path>
       </svg>
     </div>

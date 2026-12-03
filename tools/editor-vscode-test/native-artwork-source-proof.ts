@@ -559,7 +559,7 @@ export async function runVscodeNativeArtworkSourceProof(
   await openNativeQuickOpenFile(page, expect, tilePath);
   const tileReopened = (await geometryEditor()).getByRole("region", { name: "Collision and walk-behind", exact: true });
   await expect(tileReopened.locator('[data-tkr-shape="solid:0"]')).toContainText("Managed rail");
-  await expect(tileReopened.getByTitle("Picture frame", { exact: true })).toHaveCount(0);
+  await expect(tileReopened.locator("svg rect").filter({ hasText: /^Picture frame$/ })).toHaveCount(0);
   expect(await host.readBacking(tilePath)).toEqual(savedManagedTile);
   await command("View: Close Editor");
   await openNativeQuickOpenFile(page, expect, path);
