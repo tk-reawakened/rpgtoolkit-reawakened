@@ -163,6 +163,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   }), [doc.identity.projectId, doc.identity.path, snapshot.sourceText, previewStorage, assetRevision]);
   const submitted = useRef(createEditTracker());
   const queue = useRef(Promise.resolve());
+  const pendingRegionNames = useRef(new Set<string>());
+  const pendingRegionIds = useRef(new Set<string>());
   const revisions = useRef<Record<string, number>>({});
   const [drafts, setDrafts] = useState<Drafts>({});
   const draftsRef = useRef(drafts);
@@ -308,6 +310,34 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     input?.focus({ preventScroll: true });
     input?.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
+  const cropDraftRegions = new Set<string>();
+  for (const frame of artwork.frames) for (const { region } of frame.regions) {
+    if (CROP_AXES.some((axis) => dirtyGeometryAxes.current.has(draftKey("geometry", `${frame.id}:${region}`, axis)))) {
+      cropDraftRegions.add(`${frame.id}:${region}`);
+    }
+  }
+  const createRegion = async (frameId: string, rect: readonly [number, number, number, number]): Promise<{ readonly frameId: string; readonly regionId: string } | null> => {
+    if (disabled) return null;
+    const names = new Set([...artwork.regions.map((region) => region.name), ...pendingRegionNames.current]);
+    let ordinal = 1;
+    while (names.has(`Region ${ordinal}`)) ordinal += 1;
+    const name = `Region ${ordinal}`;
+    const reservedIds = new Set([...artwork.regions.map((region) => region.id), ...artwork.retired.regions, ...pendingRegionIds.current]);
+    let regionId: string;
+    do { regionId = `region-${globalThis.crypto.randomUUID()}`; } while (reservedIds.has(regionId));
+    pendingRegionNames.current.add(name);
+    pendingRegionIds.current.add(regionId);
+    try {
+      const accepted = await run({ type: "add-artwork-source-region", frameId, regionId, name, rect });
+      return accepted ? { frameId, regionId } : null;
+    } finally {
+      pendingRegionNames.current.delete(name);
+      pendingRegionIds.current.delete(regionId);
+    }
+  };
+  const editRegion = (frameId: string, regionId: string, previousRect: readonly [number, number, number, number], rect: readonly [number, number, number, number]): void => {
+    void run({ type: "set-artwork-source-region-rect", frameId, regionId, previousRect, rect });
+  };
   return <main class="tkr-artwork-source-editor" aria-label="Native artwork source">
     <header>
       <h1>Native artwork source</h1>
@@ -322,7 +352,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <button type="button" disabled={resolving} onClick={() => void resolve("reload")}>Use the version on disk</button>}
     </section>}
     {Object.keys(drafts).length > 0 && <p role="status">Unapplied field changes will not be saved. <button type="button" onClick={discardDrafts}>Discard unapplied changes</button></p>}
-    <ArtworkRegionMap artwork={artwork} preview={loadPreview} inspectEnabled={!disabled} onInspect={inspectCrop}>
+    <ArtworkRegionMap artwork={artwork} preview={loadPreview} inspectEnabled={!disabled} mutationsEnabled={!disabled}
+      cropDraftRegions={cropDraftRegions} onInspect={inspectCrop} onCreateRegion={createRegion} onEditRegion={editRegion}>
     <aside class="tkr-artwork-source-inspector" aria-label="Source inspector" ref={inspector}>
     <h2>Source inspector</h2>
     <CanvasGrowthEditor canvas={artwork.canvas} disabled={disabled}

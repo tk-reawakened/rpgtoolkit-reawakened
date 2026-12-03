@@ -62,6 +62,46 @@ test("artwork source preserves records through edit, undo, redo, save and reopen
   equal(reopened.document.getSnapshot().artwork.frames[0]?.cels[0]?.png, ".tkr-artwork-pixels/1111111111111111111111111111111111111111111111111111111111111111.png");
 });
 
+test("native region creation is one frozen standalone command per gesture across Undo/Redo and Save", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  const firstRect: [number, number, number, number] = [1, 2, 10, 11];
+  const first = document.apply({ type: "add-artwork-source-region", frameId: "rest", regionId: "awning", name: "Awning", rect: firstRect });
+  ok(first.ok);
+  firstRect[0] = 31;
+  const second = document.apply({ type: "add-artwork-source-region", frameId: "rest", regionId: "chimney", name: "Chimney", rect: [20, 0, 8, 12] });
+  ok(second.ok);
+  const created = document.serialize();
+  const artwork = document.getSnapshot().artwork;
+  deepEqual(artwork.regions.slice(-2), [{ id: "awning", name: "Awning" }, { id: "chimney", name: "Chimney" }]);
+  deepEqual(artwork.frames[0]?.regions.slice(-2).map((entry) => entry.rect), [[1, 2, 10, 11], [20, 0, 8, 12]]);
+  equal(document.undo(second.editId).ok, true);
+  equal(document.getSnapshot().artwork.regions.at(-1)?.id, "awning");
+  equal(document.undo(first.editId).ok, true);
+  equal(document.getSnapshot().artwork.regions.some((entry) => entry.id === "awning"), false);
+  equal(document.redo(first.editId).ok, true);
+  equal(document.redo(second.editId).ok, true);
+  deepEqual(document.serialize(), created);
+  firstRect[1] = 29;
+  equal(document.undo(second.editId).ok, true);
+  equal(document.undo(first.editId).ok, true);
+  equal(document.redo(first.editId).ok, true);
+  equal(document.redo(second.editId).ok, true);
+  deepEqual(document.serialize(), created);
+});
+
+test("native region creation rejects unknown and invalid input without history", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  equal(artworkSourceCodec.isCommand({ type: "create-region", frameId: "rest", regionId: "bad", name: "Unknown", rect: [0, 0, 1, 1] }), false);
+  const invalid = document.apply({ type: "add-artwork-source-region", frameId: "rest", regionId: "bad", name: "", rect: [0, 0, 1, 1] });
+  equal(invalid.ok, false);
+  deepEqual(document.serialize(), utf8Encode(SOURCE));
+});
 test("native frame region geometry edits undo, redo, save and reopen without changing its identity or pixel references", async () => {
   const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
   const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
