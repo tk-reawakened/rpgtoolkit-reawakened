@@ -1,16 +1,21 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import test from "node:test";
-import { artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, readArtworkSource, setArtworkSourceProperty, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
+import { artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, readArtworkSource, readArtworkSourceWithMetrics, setArtworkSourceProperty, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
 
 const PNG = `.tkr-artwork-pixels/${"1".repeat(64)}.png`;
 const SOURCE = `# author comment\ncontract: artwork-source\nversion: 1.0.0-pre.1\ncanvas: [4, 4]\nlayers:\n  - {id: ink, name: Ink, visible: true, opacity: 255} # layer residue\nregions:\n  - {id: bank, name: Bank}\nframes:\n  - id: still\n    name: Still\n    durationMs: 200\n    cels:\n      - {layer: ink, png: ${PNG}, offset: [0, 0]}\n    regions:\n      - {region: bank, rect: [0, 0, 4, 4]}\n    recipe: null\n    overrides: []\nretired: {layers: [], frames: [], regions: []}\n`;
 
 void test("artwork source reads a valid layered, framed document without losing its authored source", () => {
-  const result = readArtworkSource(SOURCE);
+  const result = readArtworkSourceWithMetrics(SOURCE);
   ok(result.ok);
   equal(result.artwork.layers[0]?.id, "ink");
   equal(result.artwork.frames[0]?.regions[0]?.region, "bank");
-  equal(result.source, SOURCE);
+  equal(result.metrics.utf8Bytes, new TextEncoder().encode(SOURCE).length);
+  equal(result.metrics.coreNodes, 70);
+  deepEqual(
+    [result.metrics.layers, result.metrics.regions, result.metrics.frames, result.metrics.cels, result.metrics.regionRects, result.metrics.recipeInputs, result.metrics.patches, result.metrics.frameCanvasPixels],
+    [1, 1, 1, 1, 1, 0, 0, 16],
+  );
   const written = writeArtworkSource(result.artwork, result.source);
   ok(written.ok);
   equal(written.text, SOURCE);

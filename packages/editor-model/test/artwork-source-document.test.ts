@@ -46,10 +46,13 @@ test("artwork source preserves records through edit, undo, redo, save and reopen
   ok(applied.ok);
   const edited = SOURCE.replace("name: Rest # keep comment", "name: \"Idle\" # keep comment");
   deepEqual(document.serialize(), utf8Encode(edited));
+  equal(document.getSnapshot().sourceText, edited, "preview text is the accepted unsaved source, including comments");
   equal(document.undo(applied.editId).ok, true);
   deepEqual(document.serialize(), utf8Encode(SOURCE));
+  equal(document.getSnapshot().sourceText, SOURCE);
   equal(document.redo(applied.editId).ok, true);
   deepEqual(document.serialize(), utf8Encode(edited));
+  equal(document.getSnapshot().sourceText, edited);
   ok((await document.save()).ok);
   deepEqual(host.bytesOf(PATH), utf8Encode(edited));
   const reopened = await openArtworkSourceDocument(host.fs, IDENTITY);

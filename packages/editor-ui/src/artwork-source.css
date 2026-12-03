@@ -1,4 +1,4 @@
-/* Native artwork source geometry map. Pixel previews and editing tools are intentionally out of scope. */
+/* Native artwork's shared preview, region map and source inspector. */
 .tkr-artwork-source-editor {
   container: tkr-artwork-source / inline-size;
   color: var(--tkr-fg-primary);
@@ -169,6 +169,19 @@
   stroke: var(--tkr-border-strong);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
+}
+
+.tkr-artwork-pixel-layer { pointer-events: none; }
+.tkr-artwork-pixels {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  image-rendering: pixelated;
+  background: repeating-conic-gradient(var(--tkr-bg-stage) 0% 25%, var(--tkr-bg-panel) 0% 50%) 0 / 16px 16px;
+}
+
+.tkr-artwork-region-map[data-preview="ready"] :is(.tkr-artwork-region-shape, .tkr-artwork-overview-shape) {
+  fill: transparent;
 }
 
 .tkr-artwork-region-shape {

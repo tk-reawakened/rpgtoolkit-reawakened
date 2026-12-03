@@ -10,7 +10,7 @@ export type ArtworkSourceCommand =
   | { readonly type: "set-artwork-source-region-rect"; readonly frameId: string; readonly regionId: string; readonly previousRect: RegionRect; readonly rect: RegionRect }
   | { readonly type: "grow-artwork-source-canvas"; readonly previousCanvas: CanvasSize; readonly canvas: CanvasSize };
 export interface ArtworkSourceModel { readonly text: string; readonly artwork: ArtworkSource }
-export type ArtworkSourceSnapshot = DocumentSnapshot<ArtworkSourceCommand> & { readonly artwork: ArtworkSource };
+export type ArtworkSourceSnapshot = DocumentSnapshot<ArtworkSourceCommand> & { readonly artwork: ArtworkSource; readonly sourceText: string };
 export type ArtworkSourceDocument = EditorDocument<ArtworkSourceSnapshot, ArtworkSourceCommand>;
 export type ArtworkSourceOpenResult = GenericOpenResult<ArtworkSourceDocument>;
 
@@ -64,7 +64,7 @@ function edit(model: ArtworkSourceModel, command: ArtworkSourceCommand): Artwork
   const parsed = readArtworkSource(result.text);
   return parsed.ok ? { text: result.text, artwork: parsed.artwork } : null;
 }
-const codec: DocumentCodec<ArtworkSourceModel, ArtworkSourceCommand, { readonly artwork: ArtworkSource }> = {
+const codec: DocumentCodec<ArtworkSourceModel, ArtworkSourceCommand, { readonly artwork: ArtworkSource; readonly sourceText: string }> = {
   kind: "artwork-source",
   read,
   write,
@@ -97,7 +97,7 @@ const codec: DocumentCodec<ArtworkSourceModel, ArtworkSourceCommand, { readonly 
     return next.text === previous.text ? { reason: "invalid", message: "The artwork source property change is invalid or makes no change." } : null;
   },
   summary: (model) => `Artwork source: ${model.artwork.frames.length} frames, ${model.artwork.layers.length} layers`,
-  fields: (model) => ({ artwork: model.artwork }),
+  fields: (model) => ({ artwork: model.artwork, sourceText: model.text }),
 };
 export const artworkSourceCodec = codec;
 export function openArtworkSourceDocument(storage: DocumentStorage, identity: DocumentIdentity): Promise<ArtworkSourceOpenResult> {

@@ -124,8 +124,8 @@ export {
 } from "./skin.ts";
 export {
   ARTWORK_SOURCE_CONTRACT, ARTWORK_SOURCE_VERSION,
-  readArtworkSource, writeArtworkSource, setArtworkSourceProperty, setArtworkSourceRegionRect, growArtworkSourceCanvas, artworkSourceReferences,
-  type ArtworkPath, type ArtworkProblem, type ArtworkSource, type ArtworkSourceReadResult, type ArtworkSourceWriteResult,
+  readArtworkSource, readArtworkSourceWithMetrics, writeArtworkSource, setArtworkSourceProperty, setArtworkSourceRegionRect, growArtworkSourceCanvas, artworkSourceReferences,
+  type ArtworkPath, type ArtworkProblem, type ArtworkSource, type ArtworkSourceMetrics, type ArtworkSourceReadResult, type ArtworkSourceReadWithMetricsResult, type ArtworkSourceWriteResult,
   type ArtworkLayer, type ArtworkRegion, type ArtworkFrame, type ArtworkCel, type ArtworkRegionRect,
   type ArtworkSample, type ArtworkRecipe, type ArtworkPatch,
 } from "./artwork-source.ts";

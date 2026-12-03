@@ -35,12 +35,13 @@ function source(): Artwork {
   };
 }
 
+const unavailablePreview = async () => ({ ok: false as const, message: "No pixel inputs in this geometry fixture." });
 async function setup(artwork: Artwork) {
   const root = document.createElement("div");
   document.body.append(root);
   const inspected: [string, string][] = [];
   const update = async (next: Artwork, inspectEnabled = true) => {
-    await act(() => render(h(ArtworkRegionMap, { artwork: next, inspectEnabled, children: null, onInspect: (frameId, regionId) => inspected.push([frameId, regionId]) }), root));
+    await act(() => render(h(ArtworkRegionMap, { artwork: next, preview: unavailablePreview, inspectEnabled, children: null, onInspect: (frameId, regionId) => inspected.push([frameId, regionId]) }), root));
   };
   await update(artwork);
   const command = async (id: string) => {

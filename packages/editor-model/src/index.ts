@@ -243,6 +243,7 @@ export {
   type ArtworkSourceOpenResult,
   type ArtworkSourceSnapshot,
 } from "./artwork-source-document.ts";
+export { previewArtworkSource, type ArtworkSourcePreviewOptions, type ArtworkSourcePreviewResult } from "./artwork-source-preview.ts";
 export {
   createNativeSkinDocument,
   nativeSkinCodec,

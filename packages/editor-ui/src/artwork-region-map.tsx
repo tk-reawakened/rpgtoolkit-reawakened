@@ -2,11 +2,13 @@ import { defineCommands, type ArtworkSourceSnapshot } from "@tk-reawakened/edito
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { useArtworkPixelCanvases, useArtworkPreview, type ArtworkFramePreview } from "./artwork-pixel-preview.tsx";
 
 type Artwork = ArtworkSourceSnapshot["artwork"];
 
 interface ArtworkRegionMapProps {
   readonly artwork: Artwork;
+  readonly preview: ArtworkFramePreview;
   readonly inspectEnabled: boolean;
   readonly children: ComponentChildren;
   readonly onInspect: (frameId: string, regionId: string) => void;
@@ -20,6 +22,7 @@ interface RegionMapCommandContext {
   readonly whole: () => void;
   readonly focus: () => void;
   readonly inspect: () => void;
+  readonly refresh: () => void;
 }
 
 function mapCommandId(kind: "frame" | "region", id: string): string {
@@ -28,7 +31,7 @@ function mapCommandId(kind: "frame" | "region", id: string): string {
   return `artworkRegionMap.${kind}.${part}`;
 }
 
-export function ArtworkRegionMap({ artwork, inspectEnabled, onInspect, children }: ArtworkRegionMapProps) {
+export function ArtworkRegionMap({ artwork, preview, inspectEnabled, onInspect, children }: ArtworkRegionMapProps) {
   const [frameId, setFrameId] = useState(artwork.frames[0]?.id ?? "");
   const frame = artwork.frames.find((candidate) => candidate.id === frameId) ?? artwork.frames[0];
   const regionNames = useMemo(() => new Map(artwork.regions.map((region) => [region.id, region.name])), [artwork.regions]);
@@ -42,6 +45,8 @@ export function ArtworkRegionMap({ artwork, inspectEnabled, onInspect, children 
   const [focused, setFocused] = useState(false);
   const isFocused = focused && selectedRegion !== undefined;
   const selectedFrameId = frame?.id ?? "";
+  const pixels = useArtworkPreview(preview, selectedFrameId);
+  const canvases = useArtworkPixelCanvases(pixels.picture, pixels.fail);
   const mapRef = useRef<SVGSVGElement>(null);
   const frameControlRef = useRef<HTMLSelectElement>(null);
   const restoreMapFocus = useRef(false);
@@ -84,6 +89,8 @@ export function ArtworkRegionMap({ artwork, inspectEnabled, onInspect, children 
     { id: "artworkRegionMap.inspectRegion", label: "Edit selected crop", description: "Move focus to the selected region's crop inspector.", category: "View" as const,
       enabled: (context: RegionMapCommandContext) => !context.hasSelection ? "Select a region first" : context.inspectEnabled || "The artwork source cannot be edited now",
       run: (context: RegionMapCommandContext) => context.inspect() },
+    { id: "artworkRegionMap.refreshPreview", label: "Refresh artwork preview", description: "Read the artwork's images again and show this frame without editing or saving its source.", category: "View" as const,
+      run: (context: RegionMapCommandContext) => context.refresh() },
   ]), [artwork.frames, regions]);
   const registry = useEditorCommands(commands, {
     hasSelection: selectedRegion !== undefined,
@@ -107,13 +114,14 @@ export function ArtworkRegionMap({ artwork, inspectEnabled, onInspect, children 
       setFocused(true);
     },
     inspect: () => { if (frame !== undefined && selectedRegion !== undefined) onInspect(frame.id, selectedRegion.id); },
+    refresh: pixels.refresh,
   });
   const run = (id: string): void => { registry.execute(id); };
   const rect = isFocused ? selectedRegion.rect : [0, 0, artwork.canvas[0], artwork.canvas[1]] as const;
   const viewBox = rect.join(" ");
 
   return <CommandScope class="tkr-artwork-source-workspace" commands={registry}>
-    <section class="tkr-artwork-region-map">
+    <section class="tkr-artwork-region-map" data-preview={pixels.picture !== null ? "ready" : pixels.loading ? "loading" : "unavailable"}>
     <nav class="tkr-artwork-region-navigation" aria-label="Artwork regions">
       <label class="tkr-artwork-region-frame-label">Frame
         <select ref={frameControlRef} aria-label="Artwork frame" value={selectedFrameId} onChange={(event) => run(mapCommandId("frame", event.currentTarget.value))}>
@@ -122,6 +130,9 @@ export function ArtworkRegionMap({ artwork, inspectEnabled, onInspect, children 
       </label>
       {frame !== undefined && <svg class="tkr-artwork-region-overview" viewBox={`0 0 ${artwork.canvas[0]} ${artwork.canvas[1]}`} role="img" aria-label="Region overview">
         <rect class="tkr-artwork-region-canvas" x="0" y="0" width={artwork.canvas[0]} height={artwork.canvas[1]} />
+        {pixels.picture !== null && <foreignObject x="0" y="0" width={artwork.canvas[0]} height={artwork.canvas[1]} class="tkr-artwork-pixel-layer" aria-hidden="true">
+          <canvas ref={canvases.overview} class="tkr-artwork-pixels" width={canvases.overviewWidth} height={canvases.overviewHeight} />
+        </foreignObject>}
         {selectedRegion !== undefined && <rect class="tkr-artwork-overview-shape"
           data-artwork-overview-region={selectedRegion.id}
           x={selectedRegion.rect[0]} y={selectedRegion.rect[1]}
@@ -140,12 +151,15 @@ export function ArtworkRegionMap({ artwork, inspectEnabled, onInspect, children 
     </nav>
     <div class="tkr-artwork-region-workspace">
       <h2>Region map</h2>
-      <p class="tkr-artwork-region-description">Crop positions and sizes only. Artwork pixels are not displayed.</p>
+      <p class="tkr-artwork-region-description" aria-live="polite" data-artwork-preview-status>{pixels.message}</p>
       {frame === undefined ? <p class="tkr-artwork-region-empty">This artwork source has no frames.</p> : <svg ref={mapRef}
         class="tkr-artwork-region-map-svg" viewBox={viewBox} role="group" aria-label="Region map"
         onFocusCapture={(event) => setFocusRegionId((event.target as Element).getAttribute("data-artwork-map-region") ?? "")}>
         <svg x={rect[0]} y={rect[1]} width={rect[2]} height={rect[3]} viewBox={viewBox} overflow="hidden" role="presentation">
           <rect class="tkr-artwork-region-canvas" x="0" y="0" width={artwork.canvas[0]} height={artwork.canvas[1]} />
+          {pixels.picture !== null && <foreignObject x="0" y="0" width={artwork.canvas[0]} height={artwork.canvas[1]} class="tkr-artwork-pixel-layer" aria-hidden="true">
+            <canvas ref={canvases.main} class="tkr-artwork-pixels" width={pixels.picture.w} height={pixels.picture.h} data-artwork-pixels />
+          </foreignObject>}
           {regions.map((region) => <rect key={region.id} class="tkr-artwork-region-shape"
             x={region.rect[0]} y={region.rect[1]} width={region.rect[2]} height={region.rect[3]}
             data-artwork-map-region={region.id} data-editor-commands="exclude"
@@ -168,6 +182,7 @@ export function ArtworkRegionMap({ artwork, inspectEnabled, onInspect, children 
         <CommandButton command="artworkRegionMap.wholeCanvas" aria-pressed={!isFocused}>Whole canvas</CommandButton>
         <CommandButton command="artworkRegionMap.focusRegion" aria-pressed={isFocused}>Focus selected region</CommandButton>
         <CommandButton command="artworkRegionMap.inspectRegion">Edit selected crop</CommandButton>
+        <CommandButton command="artworkRegionMap.refreshPreview">Refresh artwork preview</CommandButton>
       </div>
     </div>
     </section>
