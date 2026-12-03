@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,15 +12,22 @@ const probe = join(root, "tools", "desktop", "probe-input.mjs");
 const packages = createSf3GamePackages(root);
 const cspProbe = join(root, "apps", "desktop", "sf3-csp-eval-probe.js");
 const worklet = join(root, "apps", "desktop", "audio-worklet.js");
-let originalWorklet = null;
-let workletInstrumented = false;
+const proofWorkletName = `audio-worklet-proof-${randomUUID()}.js`;
+const proofWorklet = join(root, "apps", "desktop", proofWorkletName);
+const proofWorkletUrl = `app://player/apps/desktop/${proofWorkletName}`;
+let proofWorkletCreated = false;
 let cspProbeCreated = false;
 try {
   if (packages.error !== undefined) throw packages.error;
-  if (!existsSync(worklet)) throw new Error(`desktop worklet bundle is missing: ${worklet}`);
-  originalWorklet = readFileSync(worklet);
-  writeFileSync(worklet, Buffer.concat([desktopWorkletProofPrefix(), originalWorklet]));
-  workletInstrumented = true;
+  const originalWorklet = readFileSync(worklet);
+  const proofPrefix = desktopWorkletProofPrefix();
+  const proofPrefixLines = proofPrefix.toString().split("\n").length - 1;
+  const servedWorklet = Buffer.concat([proofPrefix, originalWorklet]);
+  const originalWorkletSha256 = createHash("sha256").update(originalWorklet).digest("hex");
+  const servedOriginalPayloadSha256 = createHash("sha256").update(servedWorklet.subarray(proofPrefix.length)).digest("hex");
+  if (servedOriginalPayloadSha256 !== originalWorkletSha256) throw new Error("proof worklet copy does not preserve the canonical worklet bytes");
+  writeFileSync(proofWorklet, servedWorklet, { flag: "wx" });
+  proofWorkletCreated = true;
   if (existsSync(cspProbe)) throw new Error(`refusing to overwrite ${cspProbe}`);
   cspProbeCreated = true;
   writeFileSync(cspProbe, `try {
@@ -35,6 +42,10 @@ try {
     bankAsset: "media/game.sf2",
     midiAsset: "media/vip - title2.mid",
     midiSha256: createHash("sha256").update(midiBytes).digest("hex"),
+    proofWorkletUrl,
+    originalWorkletSha256,
+    servedOriginalPayloadSha256,
+    proofPrefixLines,
   };
   const runs = [
     { label: "SF3 under .sf2", game: packages.sf3, bankKind: "sf3",
@@ -43,12 +54,19 @@ try {
       bankBytes: readFileSync(join(root, "media", "soundfonts", "TK-16.sf2")) },
   ];
   const proofs = [];
+  const probeEnv = {
+    ...process.env,
+    TKR_DESKTOP_SF3_PROOF_WORKLET_URL: proofWorkletUrl,
+    TKR_DESKTOP_SF3_ORIGINAL_WORKLET_SHA256: originalWorkletSha256,
+    TKR_DESKTOP_SF3_SERVED_ORIGINAL_PAYLOAD_SHA256: servedOriginalPayloadSha256,
+    TKR_DESKTOP_SF3_PROOF_PREFIX_LINES: String(proofPrefixLines),
+  };
   for (const run of runs) {
     console.log(`Desktop production audio proof: ${run.label}`);
     const result = spawnSync(process.execPath, [probe, "--sf3-production", "--expected-bank", run.bankKind, "--game", run.game], {
       cwd: root,
       encoding: "utf8",
-      env: process.env,
+      env: probeEnv,
     });
     if (result.error !== undefined) throw result.error;
     if (result.stdout !== "") console.log(result.stdout.trim());
@@ -61,6 +79,12 @@ try {
       throw new Error(`${run.label} desktop production proof did not emit its JSON report: ${String(error)}`);
     }
     if (report.sf3Production === undefined) throw new Error(`${run.label} desktop production proof omitted evidence`);
+    if (report.sf3Production.workletIdentity?.requestedUrl !== "app://player/apps/desktop/audio-worklet.js"
+      || report.sf3Production.workletIdentity?.servedUrl !== proofWorkletUrl
+      || report.sf3Production.workletIdentity?.canonicalSha256 !== originalWorkletSha256
+      || report.sf3Production.workletIdentity?.servedOriginalPayloadSha256 !== originalWorkletSha256) {
+      throw new Error(`${run.label} desktop proof did not preserve and identify the canonical/served worklet pair`);
+    }
     proofs.push(report.sf3Production);
   }
   for (const [index, run] of runs.entries()) {
@@ -73,8 +97,41 @@ try {
       bankSha256: createHash("sha256").update(run.bankBytes).digest("hex"),
     });
   }
+  const swapped = spawnSync(process.execPath, [probe, "--sf3-production", "--expected-bank", "sf3", "--game", packages.sf2], {
+    cwd: root, encoding: "utf8", env: probeEnv, maxBuffer: 16 * 1024 * 1024, timeout: 60_000,
+  });
+  if (swapped.error !== undefined) throw swapped.error;
+  let swappedReport;
+  try {
+    swappedReport = JSON.parse(swapped.stdout);
+  } catch (error) {
+    throw new Error(`live swapped-bank negative control emitted no report: ${String(error)}`);
+  }
+  if (swapped.status === 0 || !String(swappedReport.error).includes("did not bind the packaged bank and game music cue in order")) {
+    throw new Error(`live swapped-bank negative control did not reject the SF2 package against expected SF3 bytes: ${JSON.stringify(swappedReport)}`);
+  }
+  console.log("Live swapped-bank negative control rejected the paired SF2 game when expected SF3 bytes were supplied.");
+
+  const missing = spawnSync(process.execPath, [probe, "--sf3-production", "--expected-bank", "sf3", "--game", packages.missing], {
+    cwd: root, encoding: "utf8", env: { ...probeEnv, TKR_DESKTOP_SF3_MISSING_BANK_CONTROL: "1" },
+    maxBuffer: 16 * 1024 * 1024, timeout: 60_000,
+  });
+  if (missing.error !== undefined) throw missing.error;
+  let missingReport;
+  try {
+    missingReport = JSON.parse(missing.stdout);
+  } catch (error) {
+    throw new Error(`live missing-bank negative control emitted no report: ${String(error)}`);
+  }
+  const missingProof = missingReport.sf3Production;
+  if (missing.status !== 0 || missingProof?.missingBankControl !== true
+    || missingProof.bankEvidence?.expectedGameBankAbsent !== true
+    || missingProof.workletIdentity?.canonicalSha256 !== originalWorkletSha256) {
+    throw new Error(`live missing-bank negative control did not demonstrate absence of the expected game bank: ${JSON.stringify(missingReport)}`);
+  }
+  console.log("Live missing-bank negative control did not install the expected game bank bytes.");
 } finally {
-  if (workletInstrumented && originalWorklet !== null) writeFileSync(worklet, originalWorklet);
+  if (proofWorkletCreated) rmSync(proofWorklet, { force: true, maxRetries: 10, retryDelay: 100 });
   if (cspProbeCreated) rmSync(cspProbe, { force: true, maxRetries: 10, retryDelay: 100 });
   rmSync(packages.directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }

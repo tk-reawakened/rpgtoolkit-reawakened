@@ -36,6 +36,7 @@ export function createSf3GamePackages(root) {
   const banks = [
     { name: "sf3", bytes: sf3 },
     { name: "sf2", bytes: sf2 },
+    { name: "missing", bytes: null },
   ];
   try {
     for (const bank of banks) {
@@ -45,12 +46,12 @@ export function createSf3GamePackages(root) {
         audioSettings: { ...audioSettings, defaultSoundFont: "media/game.sf2" },
       });
       if (!rewritten.ok) throw new Error(`could not write desktop demo audio settings: ${rewritten.error.message}`);
-      const tree = files.map((file) => {
+      const tree = files.filter((file) => bank.bytes !== null || file.path.toLowerCase() !== "media/game.sf2").map((file) => {
         if (file.path === main.path) return { path: file.path, bytes: rewritten.value };
         if (file.path === midiPath.path) return { path: file.path, bytes: midi };
         return file;
       });
-      tree.push({ path: "media/game.sf2", bytes: bank.bytes });
+      if (bank.bytes !== null) tree.push({ path: "media/game.sf2", bytes: bank.bytes });
       const packaged = writeDistributionPackage({
         files: tree,
         manifest: { schema: manifest.value.schema, main: manifest.value.main, index: tree.map((file) => file.path) },
@@ -70,7 +71,7 @@ export function createSf3GamePackages(root) {
       writeFileSync(`${packagePath}.json`, `${JSON.stringify(descriptor, null, 2)}\n`);
       bank.path = packagePath;
     }
-    return { directory, sf3: banks[0].path, sf2: banks[1].path };
+    return { directory, sf3: banks[0].path, sf2: banks[1].path, missing: banks[2].path };
   } catch (error) {
     return { directory, error };
   }

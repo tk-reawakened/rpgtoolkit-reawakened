@@ -41,6 +41,25 @@ test("paired desktop games carry the same MIDI and select actual SF3 and SF2 ban
       assert.ok(midi, `${name} package includes the startup MIDI`);
       if (midi !== undefined) midiBytes.push(Buffer.from(midi.bytes));
     }
+    const missingBytes = new Uint8Array(readFileSync(games.missing));
+    const missingGame = loadPackage({ kind: "tpk", name: "Missing.tpk", bytes: missingBytes });
+    assert.equal(missingGame.ok, true, "the missing-bank negative-control package parses");
+    if (missingGame.ok) {
+      assert.equal(missingGame.value.files.some((file) => file.path.toLowerCase() === "media/game.sf2"), false,
+        "the missing-bank package omits the selected bank file");
+      const manifest = readDistributionManifest(missingGame.value);
+      assert.equal(manifest.ok, true, "the missing-bank package manifest parses");
+      if (manifest.ok) {
+        const mainFile = missingGame.value.files.find((file) => file.path === manifest.value.main);
+        assert.ok(mainFile, "the missing-bank package keeps the real game main file");
+        if (mainFile !== undefined) {
+          const main = readMainFile(new BinaryReader(mainFile.bytes, mainFile.path));
+          assert.equal(main.ok, true, "the missing-bank package main file parses");
+          if (main.ok) assert.equal(main.value.audioSettings?.defaultSoundFont, "media/game.sf2",
+            "the missing-bank game still requests its absent bank through production settings");
+        }
+      }
+    }
     assert.equal(midiBytes.length, 2);
     assert.deepEqual(midiBytes[0], midiBytes[1], "both production game paths use the same MIDI stimulus");
   } finally {

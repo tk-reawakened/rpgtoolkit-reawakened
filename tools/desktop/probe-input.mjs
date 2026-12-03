@@ -189,11 +189,24 @@ function sf3ExpectedAudio(bankKind) {
   if (bankPath === null) throw new Error(`unknown desktop SF3 proof bank: ${bankKind}`);
   const bankBytes = readFileSync(bankPath);
   const midiBytes = readFileSync(join(root, "packages", "core", "test", "fixtures", "audio", "files", "midi0-480-default-tempo.mid"));
+  const proofWorkletUrl = process.env.TKR_DESKTOP_SF3_PROOF_WORKLET_URL;
+  const originalWorkletSha256 = process.env.TKR_DESKTOP_SF3_ORIGINAL_WORKLET_SHA256;
+  const servedOriginalPayloadSha256 = process.env.TKR_DESKTOP_SF3_SERVED_ORIGINAL_PAYLOAD_SHA256;
+  const proofPrefixLines = Number(process.env.TKR_DESKTOP_SF3_PROOF_PREFIX_LINES);
+  if (proofWorkletUrl === undefined || originalWorkletSha256 === undefined || servedOriginalPayloadSha256 === undefined
+    || !Number.isSafeInteger(proofPrefixLines)) {
+    throw new Error("desktop production proof requires isolated worklet identity metadata");
+  }
   return {
     bankAsset: "media/game.sf2",
     bankSha256: createHash("sha256").update(bankBytes).digest("hex"),
     midiAsset: "media/vip - title2.mid",
     midiSha256: createHash("sha256").update(midiBytes).digest("hex"),
+    proofWorkletUrl,
+    originalWorkletSha256,
+    servedOriginalPayloadSha256,
+    proofPrefixLines,
+    missingBankControl: process.env.TKR_DESKTOP_SF3_MISSING_BANK_CONTROL === "1",
   };
 }
 
