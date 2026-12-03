@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { verifySf2AfterDecoderRejection } from "./probe-csp.mjs";
+import { evaluateLongMeterCapture, SF2_METER_EVALUATION_TIMEOUT_MS, verifySf2AfterDecoderRejection } from "./probe-csp.mjs";
 
 function passingPlayback() {
   return {
@@ -42,8 +42,10 @@ test("decoder-rejection probe measures SF2 and verifies the raw rejected-page li
   const playback = passingPlayback();
   const lifecycle = rejectedPageDecoder();
   const responses = [false, lifecycle, playback, false, lifecycle];
-  const evaluate = async (expression) => {
+  const evaluateOptions = [];
+  const evaluate = async (expression, options) => {
     calls.push(expression);
+    evaluateOptions.push(options);
     return responses[calls.length - 1];
   };
 
@@ -59,6 +61,19 @@ test("decoder-rejection probe measures SF2 and verifies the raw rejected-page li
   assert.ok(calls[2].includes("'/apps/desktop/worklet.js'"));
   assert.equal(calls[3], "window.__decoderProbePending");
   assert.equal(calls[4], "window.__decoderProbeLifecycle");
+  assert.deepEqual(evaluateOptions, [undefined, undefined, { timeoutMs: 150_000 }, undefined, undefined]);
+});
+
+test("fallback capture evaluation gets a selected finite timeout", async () => {
+  const calls = [];
+  const evaluate = async (expression, options) => {
+    calls.push({ expression, options });
+  };
+  await evaluateLongMeterCapture(evaluate, "runner.js", "worklet.js", "probeGraphFallback");
+  assert.deepEqual(calls, [{
+    expression: "import('/apps/desktop/runner.js').then(m => m.probeGraphFallback('/apps/desktop/worklet.js'))",
+    options: { timeoutMs: SF2_METER_EVALUATION_TIMEOUT_MS },
+  }]);
 });
 
 test("decoder-rejection probe rejects an absent raw page state instead of coercing it", async () => {
