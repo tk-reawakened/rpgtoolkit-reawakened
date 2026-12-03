@@ -236,15 +236,24 @@ export async function runVscodeNativeArtworkSourceProof(
   await expect(initialView.getByText(/2 cel\(s\).*1 recipe input\(s\)/)).toBeVisible();
   await expect(initialView.getByText(/generated outputs are not authored by this view/i)).toBeVisible();
   const crop = await cropRegion();
+  const map = initialView.locator('svg[aria-label="Region map"]');
+  const mappedCrop = initialView.locator('[data-artwork-map-region="bank"]');
+  await expect(map).toHaveAttribute("viewBox", "0 0 4 4");
+  await initialView.getByRole("button", { name: "Edit selected crop", exact: true }).click();
+  await expect(crop.getByLabel("X")).toBeFocused();
   await crop.getByLabel("X").fill("1");
   await crop.getByLabel("Width").fill("3");
   await crop.getByRole("button", { name: "Apply crop" }).click();
   await expect(crop.getByLabel("X")).toHaveValue("1");
   await expect(crop.getByLabel("Width")).toHaveValue("3");
   await expect(initialView.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
+  await expect(mappedCrop).toHaveAttribute("x", "1");
+  await expect(mappedCrop).toHaveAttribute("width", "3");
   await command("Undo");
   await expect(crop.getByLabel("X")).toHaveValue("0");
   await expect(crop.getByLabel("Width")).toHaveValue("4");
+  await expect(mappedCrop).toHaveAttribute("x", "0");
+  await expect(mappedCrop).toHaveAttribute("width", "4");
   await command("Redo");
   await expect(crop.getByLabel("X")).toHaveValue("1");
   await expect(crop.getByLabel("Width")).toHaveValue("3");
@@ -254,6 +263,11 @@ export async function runVscodeNativeArtworkSourceProof(
   await command("Redo");
   await expect(await layerName()).toHaveValue("Saved Ink");
   const existingCheckpointIds = new Set((await host.checkpointGroups()).map((group) => group.id));
+  await initialView.getByRole("button", { name: "Focus selected region", exact: true }).click();
+  await expect(map).toHaveAttribute("viewBox", "1 0 3 4");
+  await expect(mappedCrop).toHaveAttribute("x", "1");
+  await initialView.getByRole("button", { name: "Edit selected crop", exact: true }).click();
+  await expect((await cropRegion()).getByLabel("X")).toBeFocused();
   await (await cropRegion()).getByLabel("X").press("ControlOrMeta+s");
   await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
   await assertSavedArtworkSaveDoesNotClaimOutputFreshness();
@@ -265,6 +279,7 @@ export async function runVscodeNativeArtworkSourceProof(
   const savedCrop = await cropRegion();
   await expect(savedCrop.getByLabel("X")).toHaveValue("1");
   await expect(savedCrop.getByLabel("Width")).toHaveValue("3");
+  await expect((await editor()).locator('[data-artwork-map-region="bank"]')).toHaveAttribute("width", "3");
   await expect.poll(() => host.readBacking(path)).toEqual(expectedSaved);
 
   // The saved revision group includes transitive sources, unique payloads, and the absent referenced source.

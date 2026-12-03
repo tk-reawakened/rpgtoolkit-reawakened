@@ -1674,7 +1674,7 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   await assertCleanSurface(page, errors, testInfo);
 });
 
-test("browser native artwork edits and reopens per-frame crop geometry without writing pixels", async ({ page }) => {
+test("browser native artwork edits and reopens per-frame crop geometry without writing pixels", async ({ page }, testInfo) => {
   page.setDefaultTimeout(10_000);
   const fixture = artworkCheckpointFixture();
   const folder = await installProject(page, fixture.files);
@@ -1684,9 +1684,48 @@ test("browser native artwork edits and reopens per-frame crop geometry without w
   await openFile(page, fixture.path);
   const editor = page.getByRole("main", { name: "Native artwork source" });
   const crop = editor.getByRole("group", { name: "whole crop" }).first();
+  const map = editor.locator('svg[aria-label="Region map"]');
+  const mappedCrop = editor.locator('[data-artwork-map-region="whole"]');
+  const overviewCrop = editor.locator('[data-artwork-overview-region="whole"]');
+  const frame = editor.getByRole("combobox", { name: "Artwork frame" });
+  const command = async (label: string): Promise<void> => {
+    await page.keyboard.press("Control+Shift+P");
+    const search = page.getByRole("combobox", { name: "Search commands and files" });
+    await search.fill(label);
+    await search.press("Enter");
+    await expect(search).toBeHidden();
+  };
+  await expect(map).toHaveAttribute("viewBox", "0 0 2 2");
+  await expect(editor.getByText("Crop positions and sizes only. Artwork pixels are not displayed.", { exact: true })).toBeVisible();
+  await editor.getByRole("button", { name: "Select Whole (whole)", exact: true }).press("Enter");
+  await editor.getByRole("button", { name: "Edit selected crop", exact: true }).click();
+  await expect(crop.getByLabel("X")).toBeFocused();
   await crop.getByLabel("X").fill("1");
   await crop.getByLabel("Width").fill("1");
+  await expect(mappedCrop).toHaveAttribute("width", "2");
+  await frame.selectOption("flash");
+  await expect(mappedCrop).toHaveAttribute("x", "0");
+  await frame.selectOption("still");
+  await expect(crop.getByLabel("X")).toHaveValue("1");
+  await expect(crop.getByLabel("Width")).toHaveValue("1");
+  await expect(mappedCrop).toHaveAttribute("width", "2");
+  await expect.poll(() => storedBytes(page, folder, fixture.path))
+    .toEqual(Array.from(new TextEncoder().encode(fixture.source)));
   await crop.getByRole("button", { name: "Apply crop" }).click();
+  await expect(mappedCrop).toHaveAttribute("x", "1");
+  await expect(overviewCrop).toHaveAttribute("width", "1");
+  await frame.selectOption("flash");
+  await expect(mappedCrop).toHaveAttribute("width", "2");
+  await frame.selectOption("still");
+  await editor.getByRole("button", { name: "Focus selected region", exact: true }).click();
+  await expect(map).toHaveAttribute("viewBox", "1 0 1 2");
+  await command("Undo");
+  await expect(mappedCrop).toHaveAttribute("x", "0");
+  await expect(overviewCrop).toHaveAttribute("width", "2");
+  await expect(map).toHaveAttribute("viewBox", "0 0 2 2");
+  await command("Redo");
+  await expect(mappedCrop).toHaveAttribute("x", "1");
+  await expect(map).toHaveAttribute("viewBox", "1 0 1 2");
   const after = fixture.source.replace("rect: [0, 0, 2, 2]", "rect: [1, 0, 1, 2]");
   await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes`, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Save active editor" }).click();
@@ -1703,6 +1742,26 @@ test("browser native artwork edits and reopens per-frame crop geometry without w
   await expect(reopenedCrop.getByLabel("Width")).toHaveValue("1");
   await expect.poll(() => storedBytes(page, folder, fixture.path))
     .toEqual(Array.from(new TextEncoder().encode(after)));
+  const checkpoints = await savedCheckpointGroups(page, folder);
+  await reopened.getByRole("button", { name: "Focus selected region", exact: true }).click();
+  await expect(map).toHaveAttribute("viewBox", "1 0 1 2");
+  await reopened.getByRole("button", { name: "Whole canvas", exact: true }).click();
+  await expect(map).toHaveAttribute("viewBox", "0 0 2 2");
+  await expect(page.getByRole("tab", { name: fixture.path, exact: true })).toBeVisible();
+  expect(await savedCheckpointGroups(page, folder)).toEqual(checkpoints);
+  expect(await storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(after)));
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await reopened.getByRole("heading", { name: "Native artwork source", exact: true }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("native-region-map-wide.png") });
+  await page.getByRole("button", { name: "Split editor", exact: true }).click();
+  await expect(reopened).toHaveCount(2);
+  const narrow = reopened.first();
+  await expect.poll(() => narrow.evaluate((element) => element.clientWidth < 600 && element.scrollWidth <= element.clientWidth)).toBe(true);
+  await narrow.getByRole("button", { name: "Edit selected crop", exact: true }).click();
+  await expect(narrow.getByRole("group", { name: "whole crop" }).first().getByLabel("X")).toBeFocused();
+  await narrow.getByRole("heading", { name: "Native artwork source", exact: true }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("native-region-map-narrow.png") });
+  expect(await page.evaluate(() => (window as ProofWindow).__tkrCspViolations)).toEqual([]);
 });
 
 test("browser native artwork palette applies and discards only the focused crop", async ({ page }) => {

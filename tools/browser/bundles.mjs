@@ -57,6 +57,7 @@ export function copyEditorStatics(root) {
     "packages/editor-ui/src/tileset-browser.css",
     "packages/editor-ui/src/tileset-art.css",
     "packages/editor-ui/src/board-objects.css",
+    "packages/editor-ui/src/artwork-source.css",
     "packages/editor-ui/src/program-view.css",
     "packages/editor-ui/src/visual-events.css",
     "packages/editor-ui/src/skin-view.css",
