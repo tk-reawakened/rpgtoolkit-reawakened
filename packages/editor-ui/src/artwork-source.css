@@ -156,9 +156,11 @@
 
 .tkr-artwork-region-map-svg {
   display: block;
-  inline-size: 100%;
+  inline-size: calc(100% - 24px);
+  margin: 12px;
   block-size: clamp(16rem, 55vh, 34rem);
   min-inline-size: 0;
+  overflow: visible;
   border: 1px solid var(--tkr-border-strong);
   border-radius: var(--tkr-radius-sm);
   background: var(--tkr-bg-stage);
@@ -189,7 +191,7 @@
   stroke: var(--tkr-border-subtle);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
-  cursor: pointer;
+  cursor: grab;
 }
 
 .tkr-artwork-region-shape[aria-pressed="true"],
@@ -198,7 +200,9 @@
   stroke: var(--tkr-selection-border);
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
+  cursor: move;
 }
+.tkr-artwork-region-shape[aria-pressed="true"] { cursor: move; }
 
 .tkr-artwork-region-selection {
   fill: none;
@@ -219,6 +223,55 @@
 
 .tkr-artwork-region-map-svg:has(.tkr-artwork-region-shape:focus-visible) .tkr-artwork-region-focus {
   visibility: visible;
+}
+.tkr-artwork-region-map-svg {
+  touch-action: none;
+}
+
+.tkr-artwork-region-map-svg[data-tool="draw"] { cursor: crosshair; }
+
+.tkr-artwork-region-handle {
+  fill: transparent;
+  stroke: none;
+  cursor: nwse-resize;
+  pointer-events: fill;
+}
+.tkr-artwork-region-handle-mark {
+  fill: var(--tkr-bg-stage);
+  stroke: var(--tkr-selection-border);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.tkr-artwork-region-handle[data-artwork-region-handle="nw"],
+.tkr-artwork-region-handle[data-artwork-region-handle="se"] { cursor: nwse-resize; }
+.tkr-artwork-region-handle[data-artwork-region-handle="ne"],
+.tkr-artwork-region-handle[data-artwork-region-handle="sw"] { cursor: nesw-resize; }
+
+.tkr-artwork-region-gesture {
+  fill: color-mix(in srgb, var(--tkr-accent) 12%, transparent);
+  stroke: var(--tkr-focus-ring);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.tkr-artwork-region-map-svg :is(.tkr-artwork-region-handle, [data-artwork-region-cursor]):focus-visible {
+  outline: 2px solid var(--tkr-focus-ring);
+}
+.tkr-artwork-region-list button {
+  display: grid;
+  gap: var(--tkr-space-1);
+}
+
+.tkr-artwork-region-id {
+  max-inline-size: 100%;
+  overflow: hidden;
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tkr-artwork-region-actions {

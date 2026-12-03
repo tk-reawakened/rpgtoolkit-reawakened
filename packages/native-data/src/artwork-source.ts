@@ -373,6 +373,76 @@ export function setArtworkSourceRegionRect(source: string, frameId: string, regi
   const checked = readArtworkSource(text);
   return checked.ok ? { ok: true, text } : checked;
 }
+/** Add a globally named region and its crop to one frame without reprinting existing YAML. */
+export function addArtworkSourceRegion(source: string, frameId: string, regionId: string, name: string, rect: ArtworkRegionRect["rect"]): ArtworkSourceEditResult {
+  const parsed = parseSource(source);
+  if (parsed.problems.length > 0) return { ok: false, problems: parsed.problems };
+  const artwork = parsed.value as ArtworkSource;
+  const problem = (path: ArtworkPath, message: string): ArtworkSourceEditResult => ({
+    ok: false, problems: [{ kind: "edit", path: pathText(path), message, line: null }],
+  });
+  if (typeof regionId !== "string" || !ID.test(regionId)) return problem(["regions"], "Region ID must match [a-z][a-z0-9-]{0,63}.");
+  if (artwork.regions.some((region) => region.id === regionId) || artwork.retired.regions.includes(regionId)) return problem(["regions"], `Region ID ${regionId} is active or retired.`);
+  if (typeof name !== "string" || name.trim().length === 0) return problem(["regions"], "Region name must not be empty.");
+  if (typeof frameId !== "string" || !artwork.frames.some((frame) => frame.id === frameId)) return problem(["frames"], "The selected frame does not exist.");
+  if (!Array.isArray(rect) || rect.length !== 4 || ![0, 1, 2, 3].every((i) => Number.isInteger(rect[i]))) return problem(["frames", frameId, "regions"], "Region rectangle must contain four whole-pixel coordinates.");
+  const [x, y, width, height] = rect;
+  if (x < 0 || y < 0 || width < 1 || height < 1 || x + width > artwork.canvas[0] || y + height > artwork.canvas[1]) return problem(["frames", frameId, "regions"], "Region rectangle must have positive size wholly within the canvas.");
+  const root = parsed.document.contents;
+  if (!isMap(root)) return problem([], "Document root is not editable.");
+  const rootRegions = root.get("regions", true);
+  const frameIndex = artwork.frames.findIndex((frame) => frame.id === frameId);
+  const frameNode = parsed.document.getIn(["frames", frameIndex], true);
+  const frameRegions = isMap(frameNode) ? frameNode.get("regions", true) : null;
+  if (!isSeq(rootRegions) || !isSeq(frameRegions)) return problem(["frames", frameId, "regions"], "Region lists are not editable.");
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const append = (node: Node, record: unknown): Splice | null => {
+    if (!isSeq(node)) return null;
+    const list = node;
+    const range = list.range;
+    if (!range) return null;
+    const textRecord = JSON.stringify(record);
+    const last = list.items.at(-1) as Node | undefined;
+    if (list.flow === true) {
+      const close = range[1] - 1;
+      if (source[close] !== "]") return null;
+      if (last === undefined) return { start: close, end: close, text: textRecord };
+      if (!last.range) return null;
+      const suffix = source.slice(last.range[2], close);
+      let hasTrailingComma = false;
+      for (let index = 0; index < suffix.length;) {
+        const character = suffix[index]!;
+        if (character === " " || character === "\t" || character === "\r" || character === "\n") { index += 1; continue; }
+        if (character === "#") {
+          while (index < suffix.length && suffix[index] !== "\n") index += 1;
+          continue;
+        }
+        hasTrailingComma = character === ",";
+        break;
+      }
+      if (hasTrailingComma) return { start: close, end: close, text: textRecord };
+      return { start: last.range[2], end: last.range[2], text: `, ${textRecord}` };
+    }
+    if (last === undefined || !last.range) return null;
+    const first = list.items[0] as Node | undefined;
+    if (!first?.range) return null;
+    const firstLine = source.lastIndexOf("\n", first.range[0]) + 1;
+    const firstIndent = /^[ \t]*/.exec(source.slice(firstLine))?.[0] ?? "";
+    let at = last.range[2];
+    if (at === 0 || source[at - 1] !== "\n") {
+      while (at < source.length && source[at] !== "\n") at += 1;
+      if (at < source.length) at += 1;
+    }
+    const prefix = at === source.length && (at === 0 || source[at - 1] !== "\n") ? newline : "";
+    return { start: at, end: at, text: `${prefix}${firstIndent}- ${textRecord}${newline}` };
+  };
+  const globalSplice = append(rootRegions, { id: regionId, name });
+  const cropSplice = append(frameRegions, { region: regionId, rect });
+  if (!globalSplice || !cropSplice) return problem(["regions"], "Could not locate both region lists for a source-preserving insertion.");
+  const text = applySplices(source, [globalSplice, cropSplice]);
+  const checked = readArtworkSource(text);
+  return checked.ok ? { ok: true, text } : checked;
+}
 
 /** Grow the existing canvas without moving artwork, rewriting other YAML, or creating pixel payloads. */
 export function growArtworkSourceCanvas(source: string, canvas: ArtworkSource["canvas"]): ArtworkSourceEditResult {

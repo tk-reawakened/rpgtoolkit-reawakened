@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import type { expect as playwrightExpect, Frame, Page } from "@playwright/test";
+import { artworkSourceCodec } from "@tk-reawakened/editor-model";
 import { openNativeQuickOpenFile } from "./native-quick-open.ts";
 
 type Expect = typeof playwrightExpect;
@@ -480,12 +481,48 @@ export async function runVscodeNativeArtworkSourceProof(
   expect(baseText).toContain("art/trim.tkrart");
   await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
   expect(baseText).toContain(NATIVE_ARTWORK_SOURCE_LINK_PATH);
+  // Create through the shared view, then exercise native TextDocument Undo/Redo and actual close/reopen.
+  await reopened.getByRole("button", { name: "Create whole-canvas region", exact: true }).click();
+  const createdRegion = reopened.locator('[data-artwork-map-region^="region-"]');
+  await expect(createdRegion).toHaveCount(1);
+  const createdId = await createdRegion.getAttribute("data-artwork-map-region");
+  if (createdId === null) throw new Error("The native creation did not retain a region ID.");
+  await expect(createdRegion).toHaveAttribute("width", "6");
+  await expect(createdRegion).toHaveAttribute("height", "5");
+  await command("Undo");
+  await expect(createdRegion).toHaveCount(0);
+  await command("Redo");
+  await expect(createdRegion).toHaveAttribute("data-artwork-map-region", createdId);
+  await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
+  await save();
+  await assertSavedArtworkSaveDoesNotClaimOutputFreshness();
+  const regionSavedValue = await host.readBacking(path);
+  const originalArtwork = artworkSourceCodec.read(refusedValue, path);
+  const createdArtwork = artworkSourceCodec.read(regionSavedValue, path);
+  if (!originalArtwork.ok || !createdArtwork.ok) throw new Error("Native region creation must save a valid source.");
+  expect(createdArtwork.value.artwork.frames.find((frame) => frame.id === "still")?.regions.find((region) => region.region === createdId)?.rect)
+    .toEqual([0, 0, 6, 5]);
+  expect({
+    ...createdArtwork.value.artwork,
+    regions: createdArtwork.value.artwork.regions.filter((region) => region.id !== createdId),
+    frames: createdArtwork.value.artwork.frames.map((frame) => ({
+      ...frame, regions: frame.regions.filter((region) => region.region !== createdId),
+    })),
+  }).toEqual(originalArtwork.value.artwork);
+  await command("View: Close Editor");
+  await expect.poll(() => reopened.isDetached()).toBe(true);
+  await openNativeQuickOpenFile(page, expect, path);
+  const regionReopened = await editor();
+  await expect(regionReopened.locator(`[data-artwork-map-region="${createdId}"]`)).toHaveAttribute("width", "6");
+  await expect(regionReopened.locator(`[data-artwork-map-region="${createdId}"]`)).toHaveAttribute("height", "5");
+  await expect.poll(() => host.readBacking(path)).toEqual(regionSavedValue);
+  await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
   // A linked dependency is refused before its target is read; the prior saved source stays authoritative.
   const symlinkReadStart = host.readEvents().length;
   await host.withOutsideSymlink(NATIVE_ARTWORK_SOURCE_LINK_PATH, async () => {
     await applyLayerName("Link Refused Ink");
     await save();
-    await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
+    await expect.poll(() => host.readBacking(path)).toEqual(regionSavedValue);
     await expect(await layerName()).toHaveValue("Link Refused Ink");
     await expect(page.locator(".notifications-toasts")).toContainText(/save was cancelled/i);
     expect(host.readEvents().slice(symlinkReadStart).some((event) =>
