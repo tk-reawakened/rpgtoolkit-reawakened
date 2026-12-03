@@ -223,9 +223,11 @@ export async function runVscodeNativeArtworkSourceProof(
   };
   const path = NATIVE_ARTWORK_SOURCE_PROOF_PATH;
   const sourceText = new TextDecoder().decode(original);
+  const grownText = sourceText.replace("canvas: [4, 4]", "canvas: [6, 5]");
+  const expectedGrown = new TextEncoder().encode(grownText);
   const croppedText = sourceText.replace("rect: [0, 0, 4, 4]", "rect: [1, 0, 3, 4]");
   const expectedSaved = new TextEncoder().encode(croppedText.replace("name: Ink", 'name: "Saved Ink"'));
-  const expectedRefused = new TextEncoder().encode(sourceText.replace("name: Ink", 'name: "Refused Ink"'));
+  const expectedRefused = new TextEncoder().encode(grownText.replace("name: Ink", 'name: "Refused Ink"'));
   const missingCreatedAfterCheckpoint = NATIVE_ARTWORK_SOURCE_DEPENDENCIES[0]!.bytes;
   await Promise.all(NATIVE_ARTWORK_SOURCE_CLOSURE_FILES.map(({ path: filePath, bytes }) => host.writeBacking(filePath, bytes)));
   await expect.poll(() => host.readBackingIfPresent(NATIVE_ARTWORK_SOURCE_LINK_PATH)).toBeNull();
@@ -335,6 +337,58 @@ export async function runVscodeNativeArtworkSourceProof(
   await expect(restoredInk.locator("legend")).toContainText("Ink");
   await expect(restoredInk.getByLabel("Name")).toHaveValue("Ink");
 
+
+  // Canvas dimensions are drafts until the registered Grow canvas command applies both together.
+  const grownEditor = await editor();
+  const canvasSize = grownEditor.getByRole("group", { name: "Canvas size" });
+  const canvasWidth = canvasSize.getByRole("spinbutton", { name: "Canvas width" });
+  const canvasHeight = canvasSize.getByRole("spinbutton", { name: "Canvas height" });
+  const grownMap = grownEditor.locator('svg[aria-label="Region map"]');
+  const grownCrop = grownEditor.locator('[data-artwork-map-region="bank"]');
+  await grownEditor.getByRole("button", { name: "Whole canvas", exact: true }).click();
+  await expect(canvasWidth).toHaveValue("4");
+  await expect(canvasHeight).toHaveValue("4");
+  await canvasWidth.fill("6");
+  await canvasHeight.fill("5");
+  await expect(grownMap).toHaveAttribute("viewBox", "0 0 4 4");
+  await expect((await editor()).getByText("Canvas 4 × 4 px")).toBeVisible();
+  await expect.poll(() => host.readBacking(path)).toEqual(original);
+  await canvasSize.getByRole("button", { name: "Grow canvas", exact: true }).click();
+  await expect(grownMap).toHaveAttribute("viewBox", "0 0 6 5");
+  await expect((await editor()).getByText("Canvas 6 × 5 px")).toBeVisible();
+  await expect(grownCrop).toHaveAttribute("x", "0");
+  await expect(grownCrop).toHaveAttribute("y", "0");
+  await expect(grownCrop).toHaveAttribute("width", "4");
+  await expect(grownCrop).toHaveAttribute("height", "4");
+  await command("Undo");
+  await expect(canvasWidth).toHaveValue("4");
+  await expect(canvasHeight).toHaveValue("4");
+  await expect(grownMap).toHaveAttribute("viewBox", "0 0 4 4");
+  await command("Redo");
+  await expect(canvasWidth).toHaveValue("6");
+  await expect(canvasHeight).toHaveValue("5");
+  await expect(grownMap).toHaveAttribute("viewBox", "0 0 6 5");
+  await save();
+  await expect.poll(() => host.readBacking(path)).toEqual(expectedGrown);
+  for (const { path: filePath, bytes } of NATIVE_ARTWORK_SOURCE_CLOSURE_FILES) {
+    await expect.poll(() => host.readBacking(filePath)).toEqual(bytes);
+  }
+  await command("View: Close Editor");
+  await expect.poll(() => grownEditor.isDetached()).toBe(true);
+  await openNativeQuickOpenFile(page, expect, path);
+  const reopenedGrowth = await editor();
+  const reopenedCanvasSize = reopenedGrowth.getByRole("group", { name: "Canvas size" });
+  await expect(reopenedCanvasSize.getByRole("spinbutton", { name: "Canvas width" })).toHaveValue("6");
+  await expect(reopenedCanvasSize.getByRole("spinbutton", { name: "Canvas height" })).toHaveValue("5");
+  await expect(reopenedGrowth.locator('svg[aria-label="Region map"]')).toHaveAttribute("viewBox", "0 0 6 5");
+  await expect.poll(() => host.readBacking(path)).toEqual(expectedGrown);
+  for (const { path: filePath, bytes } of NATIVE_ARTWORK_SOURCE_CLOSURE_FILES) {
+    await expect.poll(() => host.readBacking(filePath)).toEqual(bytes);
+  }
+
+  // The later scalar-write refusal must leave the already-grown TextDocument source authoritative.
+  await expect(await layerName()).toHaveValue("Ink");
+
   // A real host write refusal leaves local text dirty and the old file authoritative; the host log proves the write was attempted.
   const refusedValue = expectedRefused;
   const failedWriteStart = host.failedWriteEvents().length;
@@ -342,7 +396,7 @@ export async function runVscodeNativeArtworkSourceProof(
   await host.withBackingWriteRefused(path, async () => {
     await applyLayerName("Refused Ink");
     await save();
-    await expect.poll(() => host.readBacking(path)).toEqual(original);
+    await expect.poll(() => host.readBacking(path)).toEqual(expectedGrown);
     await expect(await layerName()).toHaveValue("Refused Ink");
     await expect((await editor()).getByText(/VS Code could not save/i)).toBeVisible();
   });
@@ -357,7 +411,10 @@ export async function runVscodeNativeArtworkSourceProof(
   // A saved manifest reopens after a host restart; the proof does not claim unsaved-buffer recovery.
   page = await host.restart(page);
   await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
-  await editor();
+  const restartedEditor = await editor();
+  const restartedCanvasSize = restartedEditor.getByRole("group", { name: "Canvas size" });
+  await expect(restartedCanvasSize.getByRole("spinbutton", { name: "Canvas width" })).toHaveValue("6");
+  await expect(restartedCanvasSize.getByRole("spinbutton", { name: "Canvas height" })).toHaveValue("5");
   const reopenedCrop = await cropRegion();
   await expect(reopenedCrop.getByLabel("X")).toHaveValue("0");
   await expect(reopenedCrop.getByLabel("Width")).toHaveValue("4");
@@ -373,6 +430,7 @@ export async function runVscodeNativeArtworkSourceProof(
   await expect(reopenedManifestCrop.getByLabel("X")).toHaveValue("0");
   await expect(reopenedManifestCrop.getByLabel("Width")).toHaveValue("4");
   const savedText = new TextDecoder().decode(await host.readBacking(path));
+  expect(savedText).toBe(new TextDecoder().decode(refusedValue));
   for (const retained of ["art/roof-base.tkrart", "frame: base", "region: full", "vendor.example", "version: \"1.0.0\"", "opaque: keep", "# authored comment survives", "# layer comment survives"]) {
     expect(savedText).toContain(retained);
   }

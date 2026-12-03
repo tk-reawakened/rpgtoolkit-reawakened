@@ -9,8 +9,8 @@ route_source: auto
 risk: high
 review: quick
 review_source: pinned
-slice_review_base: 1828b8c51837f7097687cb1acd838bb6966f09fd
-lenses_ran: [quick-behavior, quick-proof]
+slice_review_base: 5233ed13a38ec28f120adf79110ce9e6eafb38bf
+lenses_ran: [quick]
 ---
 
 <frozen-after-approval reason="human-owned intent">
@@ -59,7 +59,7 @@ lenses_ran: [quick-behavior, quick-proof]
 - A named legacy region brush saves a new `.tbm` using just the selected `.tstN` references and cell tints, with a separate file identity. Refuse stale selected references and existing filenames. This gives the brush a durable identity without using the source rectangle's current coordinates as its name.
 - The Chromium journey in `tools/browser/tests/editor-artwork.spec.ts` covers opening a sheet through the layout chooser, zoom and grid without edits, cross-cell paint and one undo/redo, exact source bytes after reopen, selected-region mirror and overlapping move, a named brush drawn on two boards, and original board references and runner pixels after growth. In the growth focused tests, reversing both target writes fails the order/partial-save assertions; removing the saved-baseline guard makes a dirty tileset get accepted instead of being refused.
 - The packaged VS Code Web journey in `tools/editor-vscode-test/art-proof.ts` covers native Undo for a cross-cell stroke, exact saved TST bytes, in-place growth, and closed-file **Project recovery** that restores the earlier bitmap without shrinking the tileset. A stale native Undo entry may still trigger a workbench save prompt even though the editor model and disk are unchanged ([#3899](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3899)).
-- Native `.tkrart` has a separate text authority and currently exposes scalar source edits only. This legacy slice does not claim editor-owned native pixel drafts, named native region placement, or new-payload save/refusal on an edited native draft. Keep #2322 open; preserve the distinct #3742 and #3858 host constraints.
+- Native `.tkrart` retains its separate text authority. The manifest-only slices below add crop geometry and canvas growth; they do not claim editor-owned native pixel drafts, named native region placement, or new-payload save/refusal on an edited native draft. Keep #2322 open; preserve the distinct #3742 and #3858 host constraints.
 
 - The retained native manifest-only crop editor edits one existing `(frame ID, region ID)` rectangle in place. Apply checks the previously displayed geometry, validates positive in-canvas bounds, preserves YAML outside the four coordinates, and participates in the existing undo/save/reopen lifecycle. It does not edit pixels, create native payloads, publish PNGs, add native placements, or change VS Code document authority.
 
@@ -72,6 +72,18 @@ lenses_ran: [quick-behavior, quick-proof]
 - Given a crop edit accepted in the inspector or undone externally, the map and overview must show the accepted geometry, not unapplied input text. Switching frames must retain any unapplied fields. When a selected frame/region disappears, select a remaining valid record or explicitly show an empty frame; never show stale geometry.
 - Add `artwork-region-map.test.ts`, retain the existing crop-draft tests, and extend `tools/browser/tests/editor-artwork.spec.ts` and `tools/editor-vscode-test/native-artwork-source-proof.ts` with these boundaries. Verify a narrow editor pane, inspect the actual UI alongside the mock, and exercise save/reopen with map selection in real Chromium and packaged VS Code. Keep #2322 in progress after this slice.
 - The frame-switch edge test exposed #3938: a changed command set reached its new controls before `useEditorCommands` installed the new IDs. Construct the replacement registry during render when the set changes, retaining latest-context binding and the existing enabled-state update for stable sets. Verify the scope and workbench adapter consumers as well as the map.
+
+### Native canvas-growth slice
+
+The region map merged in [#3969](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3969). The next slice implements the existing Growth acceptance row for native manifests, under the [native artwork editor rules](../../../docs/editor-features.md#native-editable-artwork-source). It does not change the file format, #3742 TextDocument authority, or #3858/Epic15 new-payload publication deferral. Keep this story in progress.
+
+- [x] Add source-preserving `growArtworkSourceCanvas(source, canvas)` in native-data and the `grow-artwork-source-canvas` document command with required `previousCanvas` and `canvas` two-number tuples. Refuse stale dimensions, any shrinking axis, unchanged dimensions, non-integers and existing dimension/aggregate limits without partial edits. Preserve other concurrent record edits. One accepted operation is one Undo entry.
+- [x] Add a **Canvas size** fieldset in the source inspector with `canvas-width` and `canvas-height` numeric inputs, accessible names **Canvas width** and **Canvas height**, and registered `artworkSource.growCanvas` / `artworkSource.discardCanvasGrowth` actions. Share the existing geometry-draft mechanism with crop fields; do not create a second document authority or pending-edit convention. Keep unapplied values, stale baselines and newer input across delayed acknowledgement; scoped discard must preserve other drafts.
+- [x] Prove exact two-value YAML edits, all IDs/regions/offsets/references and existing PNG bytes unchanged, bounds and stale refusals, one-step Undo/Redo, and no additional payload publication. Test both sides of each dimension and the aggregate all-frame boundary without allocating large rasters.
+- [x] Exercise the real Chromium and packaged VS Code TextDocument routes: draft-only values leave the accepted map unchanged; Grow updates whole-canvas geometry and preserves the selected crop; native Undo/Redo and save/reopen retain exact source bytes and payloads. Inspect wide/compact UI against the Connected Editor hierarchy and obtain independent review of the final code head. Protected CI remains a merge condition, not a claimed local result.
+
+The additive command-union scan found the codec, its model tests, the shared source view and its tests, and the existing export/AnyCommand union. The format stamp and stored history envelope are unchanged; old command variants are retained. Recorded golden/replay/snapshot files contain no artwork-source command variant in the literal sweep. A separate pre-existing scalar-draft namespace collision is tracked in [#3971](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3971), not silently included in this slice.
+
 
 ## Plan Change Log
 
@@ -125,6 +137,19 @@ Bounded review at `099d43e52e` found one remaining #3959 ordering: zooming throu
 - Proof lens, offline HTTP-cache masking: **false**. Removing only the stylesheet's shell allowlist entry made the exact offline assertion fail (`block` → `inline`); restoring it passed. The reviewer inspected the negative and positive logs and withdrew the finding.
 - Proof lens, no real saving/conflict recovery assertion: **false as an established production defect or unmet per-state host requirement**. The shared snapshot-derived disabled state and the map's live enable/disable transition are covered; no separate stale flag was found. Add a real post-save inspection assertion to the existing browser journey without inventing a conflict workflow in this geometry-only slice.
 
+### 2026-12-02 — native canvas-growth review
+
+Quick review: **0 decision-needed, 4 patch findings resolved, 0 new deferrals, 0 rejected**. All four findings were verified as medium-severity patch items. Two independent reviewers approved code head `8d233d39e538263739f6587c34bc8c2b61dafa65` against `5233ed13a38ec28f120adf79110ce9e6eafb38bf`; each also reviewed the other's fix area. No remaining findings. This verdict covers canvas growth, not completion of #2322.
+
+- [x] [Review][Patch] Capture both canvas tuples immutably and keep growth out of coalescing. Mutating either caller-owned tuple after Save previously changed Redo; reusing a coalescing key could bypass stale-baseline refusal. Separate negative cases failed before the fix and pass after it. [#3978](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3978), `packages/editor-model/src/artwork-source-document.ts:73`.
+- [x] [Review][Patch] Validate both coordinates directly, not through the input array's `every` method. Sparse tuples previously passed the command guard, and a caller-owned method could change validation. Negative cases failed before direct-index validation and pass after it. [#3979](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3979), `packages/editor-model/src/artwork-source-document.ts:32`, `packages/native-data/src/artwork-source.ts:347`.
+- [x] [Review][Patch] Bind each delayed acknowledgement to the exact draft identity. Scoped and global discard previously allowed an old response to rebase a fresh canvas or crop draft. Both regressions fail before the identity fix and pass afterward. Their first microtask-based tests were false green; the corrected tests await the real pending-edit hub before asserting. [#3976](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3976), [#3980](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3980), `packages/editor-ui/src/artwork-source-view.tsx:237`.
+- [x] [Review][Patch] Prove that the exact grown VS Code editor frame detaches before reopening. Omitting Close now fails the guard. A basename-wide zero-tab assertion was itself incorrect because another matching tab remains; the final guard observes the captured frame instead. [#3977](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3977), [#3981](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3981), `tools/editor-vscode-test/native-artwork-source-proof.ts:376`.
+
+The integration also corrected the browser proof's visible-control targets ([#3972](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3972)), a retained locator from an already closed VS Code frame ([#3973](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3973)), advancement before the previous delayed acknowledgement settled ([#3974](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3974)), and a no-shrink assertion masked by crop bounds ([#3975](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3975)). The separate pre-existing scalar-draft namespace issue #3971 remains open.
+
+Rejected: none.
+
 ## Verification
 
 - Focused editor-model tests, browser-test typecheck, real Chromium and VS Code Web sheet journeys, and the shared runner harness with saved assets. Inspect the actual UI beside the Connected Editor mock. Use protected CI and independent exact-head review before merge.
@@ -135,3 +160,11 @@ Bounded review at `099d43e52e` found one remaining #3959 ordering: zooming throu
 - Both packaged VS Code Web modes passed: native source TextDocument routing, actual layout, save/reopen, source-and-payload checkpoint restore, refused writes, and checkpoint-write refusal. These modes were run manually; this slice does not claim new CI enrollment.
 - Wide (1600 × 1000), compact (560 × 1000), focused compact inspector, and forced-color screenshots were inspected. The tracked Connected Editor ZIP was opened from a temporary extraction and its Tileset workspace compared with the navigator/map/inspector hierarchy.
 - Failure sensitivity: first-frame-only geometry, stale selection fallback, raw hyphenated command IDs, ignored disabled state, missing ancestor scopes, HTML-only focus restoration, quadratic registry work, missing offline CSS, wrong-frame inspection, bypassed draft refusals, and broken packaged CSS each failed their behavior assertions before restoration. Further deliberate breaks failed the live-registry action, disjoint selection focus, letterbox hit, painted keyboard-focus, forced-color hover, and unselected-outline guards. Every mutation was restored before the final passing runs.
+
+### Native canvas-growth verification
+
+- Final unperturbed builds for editor-ui, host-web, runner-web and host-vscode, native-data/model/UI/browser test typechecks, nine changed TypeScript files' lint, and the command-control audit passed. The audit remains at 256 own-action controls in 41 files; no allowance was added.
+- Four focused unit files passed **46 tests**, each below one second. All fourteen new cases also ran individually below one second. Coverage includes both borrowed tuple mutations, separate Undo entries despite a reused coalescing key, stale/invalid/boundary refusal without partial edits, newer same-axis/cross-axis input, both discard routes, snapshot-before-ack ordering, and readonly/conflict/save gates.
+- **Six real Chromium journeys passed**, including the new native-growth journey. Draft dimensions leave accepted geometry and disk unchanged; Grow, Undo/Redo, scoped discard, save and reopen preserve exact source and payload bytes. Wide (1600 × 1000) and compact (560 × 1000) screenshots were inspected against the Connected Editor reference: canvas controls remain in the adjacent source inspector, beside the central map, with no pretend pixel preview.
+- Both packaged VS Code Web modes passed after the exact-frame close assertion was corrected: native source TextDocument routing, growth, native Undo/Redo, actual close/reopen, source-and-payload checkpoint restore, refused writes, and checkpoint-write refusal. No new CI enrollment is claimed.
+- Negative proofs failed when the no-shrink guard, expected-canvas guard, newer-draft revision guard, or actual webview Close action was removed. The first three failed their behavior assertions; the last failed the exact-frame detachment assertion before reopen. All perturbations were restored before the final passing runs.

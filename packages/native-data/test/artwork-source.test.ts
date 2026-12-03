@@ -1,6 +1,6 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import test from "node:test";
-import { artworkSourceReferences, checkDocuments, readArtworkSource, setArtworkSourceProperty, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
+import { artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, readArtworkSource, setArtworkSourceProperty, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
 
 const PNG = `.tkr-artwork-pixels/${"1".repeat(64)}.png`;
 const SOURCE = `# author comment\ncontract: artwork-source\nversion: 1.0.0-pre.1\ncanvas: [4, 4]\nlayers:\n  - {id: ink, name: Ink, visible: true, opacity: 255} # layer residue\nregions:\n  - {id: bank, name: Bank}\nframes:\n  - id: still\n    name: Still\n    durationMs: 200\n    cels:\n      - {layer: ink, png: ${PNG}, offset: [0, 0]}\n    regions:\n      - {region: bank, rect: [0, 0, 4, 4]}\n    recipe: null\n    overrides: []\nretired: {layers: [], frames: [], regions: []}\n`;
@@ -23,6 +23,53 @@ void test("property edits splice one scalar and retain comments, ordering and au
   equal(result.text.includes("# layer residue"), true);
   equal(result.text.includes("opacity: 127"), true);
   equal(result.text.replace("opacity: 127", "opacity: 255"), SOURCE);
+});
+
+void test("canvas growth splices only changed dimensions and preserves crops, offsets, references and opaque text", () => {
+  const authored = SOURCE.replace("canvas: [4, 4]", "canvas:\n  - 0x04 # width\n  - 4 # height")
+    .replace("offset: [0, 0]", "offset: [5, -1]")
+    .replace("recipe: null", "recipe: {inputs: [{sample: {source: art/missing.tkrart, frame: still, region: bank}, offset: [1, -1]}]}")
+    .replace("overrides: []", `overrides: [{png: ${PNG}, offset: [4, 0]}]`)
+    + "pluginData: {com.example.growth: {version: '1.0.0', data: [future, values]}} # retain opaque bytes\n";
+  const before = readArtworkSource(authored);
+  ok(before.ok);
+  for (const canvas of [[8, 6], [4, 6]] as const) {
+    const result = growArtworkSourceCanvas(authored, canvas);
+    ok(result.ok);
+    const expected = authored.replace("- 4 # height", "- 6 # height");
+    equal(result.text, canvas[0] === 4 ? expected : expected.replace("- 0x04 # width", "- 8 # width"));
+    const after = readArtworkSource(result.text);
+    ok(after.ok);
+    deepEqual(after.artwork, { ...before.artwork, canvas });
+    deepEqual(artworkSourceReferences(after.artwork), artworkSourceReferences(before.artwork));
+  }
+});
+
+void test("canvas growth refuses shrinking either axis, unchanged sizes and invalid dimensions", () => {
+  const roomy = SOURCE.replace("canvas: [4, 4]", "canvas: [8, 8]");
+  for (const canvas of [[7, 9], [9, 7]] as const) {
+    equal(growArtworkSourceCanvas(roomy, canvas).ok, false, "shrinking must be refused even when every existing crop still fits");
+  }
+  for (const canvas of [[3, 5], [5, 3], [4, 4], [4.5, 5], [5, 4.5], [-1, 5], [5, -1], [8193, 4], [4, 8193], [Infinity, 4], [4, NaN]] as const) {
+    const result = growArtworkSourceCanvas(SOURCE, canvas);
+    equal(result.ok, false, `refuse canvas ${canvas.toString()}`);
+  }
+});
+
+void test("canvas growth validates sparse tuples without calling shadowed array methods", () => {
+  equal(growArtworkSourceCanvas(SOURCE, new Array<number>(2) as unknown as ArtworkSource["canvas"]).ok, false);
+  const canvas = Object.assign([6, 4] as [number, number], { every: 0 });
+  const result = growArtworkSourceCanvas(SOURCE, canvas);
+  ok(result.ok);
+  equal(result.text, SOURCE.replace("canvas: [4, 4]", "canvas: [6, 4]"));
+});
+
+void test("canvas growth enforces the all-frame pixel boundary without allocating rasters", () => {
+  const twoFrames = SOURCE.replace("frames:\n", "frames:\n  - {id: blank, name: Blank, durationMs: 100, cels: [], regions: [], recipe: null, overrides: []}\n");
+  equal(growArtworkSourceCanvas(SOURCE, [8192, 2048]).ok, true);
+  equal(growArtworkSourceCanvas(SOURCE, [8192, 2049]).ok, false);
+  equal(growArtworkSourceCanvas(twoFrames, [8192, 1024]).ok, true);
+  equal(growArtworkSourceCanvas(twoFrames, [8192, 1025]).ok, false);
 });
 
 void test("duplicate IDs are rejected within their own namespace but can be reused across namespaces", () => {

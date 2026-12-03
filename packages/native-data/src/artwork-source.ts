@@ -336,6 +336,32 @@ export function setArtworkSourceRegionRect(source: string, frameId: string, regi
   return checked.ok ? { ok: true, text } : checked;
 }
 
+/** Grow the existing canvas without moving artwork, rewriting other YAML, or creating pixel payloads. */
+export function growArtworkSourceCanvas(source: string, canvas: ArtworkSource["canvas"]): ArtworkSourceEditResult {
+  const parsed = parseSource(source);
+  if (parsed.problems.length > 0) return { ok: false, problems: parsed.problems };
+  const previous = (parsed.value as ArtworkSource).canvas;
+  const problem = (message: string): ArtworkSourceEditResult => ({
+    ok: false, problems: [{ kind: "edit", path: "canvas", message, line: null }],
+  });
+  if (!Array.isArray(canvas) || canvas.length !== 2 || !Number.isInteger(canvas[0]) || !Number.isInteger(canvas[1])
+    || canvas[0] < previous[0] || canvas[1] < previous[1]
+    || (canvas[0] === previous[0] && canvas[1] === previous[1])) {
+    return problem("Increase at least one whole-pixel canvas dimension without shrinking either dimension.");
+  }
+  const node = parsed.document.getIn(["canvas"], true);
+  if (!isSeq(node)) return problem("The existing canvas dimensions are not editable.");
+  const splices: Splice[] = [];
+  for (const index of [0, 1] as const) {
+    const coordinate = node.items[index];
+    if (!isScalar(coordinate) || coordinate.range == null) return problem("The existing canvas dimensions are not editable.");
+    if (coordinate.value !== canvas[index]) splices.push({ start: coordinate.range[0], end: coordinate.range[1], text: String(canvas[index]) });
+  }
+  const text = applySplices(source, splices);
+  const checked = readArtworkSource(text);
+  return checked.ok ? { ok: true, text } : checked;
+}
+
 /** Project-relative references in a valid manifest; missing targets are not rewritten or guessed. */
 export type ArtworkSourceReference = {
   readonly path: string;
