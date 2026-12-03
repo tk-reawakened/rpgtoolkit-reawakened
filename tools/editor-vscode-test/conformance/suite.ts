@@ -90,6 +90,8 @@ export interface ConformanceHost {
   refuseWrites(refuse: boolean): void;
   /** Hold the next write the host starts (only that one) until it is released. */
   holdNextWrite(): HeldWrite;
+  /** Hold the next history write so a test can prove a conflict choice waits for keeping local work. */
+  holdNextHistoryWrite?(): HeldWrite;
   /** Hold the next file read for a path, for deterministic editor-switch race proofs. */
   deferNextRead?(path: string): DeferredRead;
   /** Number of active-editor Revert File command dispatches observed by this host. */
@@ -504,7 +506,24 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
       same(editor.title(), "Mine", "and still shown");
       if (host.capabilities.has("conflictReload")) {
         check(editor.hasButton("Use the version on disk"), "the browser exposes reload when its capability permits it");
-        await editor.choose("Use the version on disk");
+        const held = host.holdNextHistoryWrite?.();
+        if (held !== undefined) {
+          let choiceReturned = false;
+          const choice = editor.choose("Use the version on disk").then(() => { choiceReturned = true; });
+          try {
+            await held.started;
+            await host.settle();
+            check(!choiceReturned, "reloading waits until the unsaved version has been kept in history");
+            same(editor.title(), "Mine", "the local version remains visible while history is being kept");
+            sameBytes(await host.disk(GAME), theirs, "the external version is not overwritten while reload is pending");
+            check(editor.model.getSnapshot().dirty && editor.hostDirty(), "the local version remains unsaved while reload is pending");
+          } finally {
+            held.release();
+          }
+          await choice;
+        } else {
+          await editor.choose("Use the version on disk");
+        }
         same(editor.title(), "Theirs", "the disk's version is loaded by choice");
         check(!editor.model.getSnapshot().dirty && !editor.hostDirty() && !editor.conflictShown(), "and it is clean");
       } else {
