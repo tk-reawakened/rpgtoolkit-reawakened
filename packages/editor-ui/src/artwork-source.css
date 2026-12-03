@@ -134,6 +134,10 @@
   outline-offset: 2px;
 }
 
+.tkr-artwork-region-map .tkr-artwork-region-shape:focus {
+  outline: none;
+}
+
 .tkr-artwork-region-workspace {
   display: grid;
   grid-column: 2;
@@ -183,6 +187,27 @@
   vector-effect: non-scaling-stroke;
 }
 
+.tkr-artwork-region-selection {
+  fill: none;
+  stroke: var(--tkr-selection-border);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.tkr-artwork-region-focus {
+  fill: none;
+  stroke: var(--tkr-focus-ring);
+  stroke-width: 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.tkr-artwork-region-map-svg:has(.tkr-artwork-region-shape:focus-visible) .tkr-artwork-region-focus {
+  visibility: visible;
+}
+
 .tkr-artwork-region-actions {
   display: flex;
   flex-wrap: wrap;
@@ -209,6 +234,10 @@
   .tkr-artwork-region-navigation {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
     align-items: start;
+  }
+  .tkr-artwork-region-list {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   }
   .tkr-artwork-region-workspace { grid-column: 1; }
 }
@@ -238,15 +267,28 @@
 }
 
 @media (forced-colors: active) {
-  .tkr-artwork-region-shape,
-  .tkr-artwork-overview-shape {
-    fill: Canvas;
-    stroke: CanvasText;
+  .tkr-artwork-region-map button:hover,
+  .tkr-artwork-region-map button[aria-pressed="true"] {
+    color: HighlightText;
+    background: Highlight;
+    border-color: Highlight;
   }
 
-  .tkr-artwork-region-shape[aria-pressed="true"],
+  .tkr-artwork-region-shape,
+  .tkr-artwork-region-shape[aria-pressed="true"] {
+    fill: none;
+    stroke: CanvasText;
+    pointer-events: all;
+  }
+
+  .tkr-artwork-region-shape[aria-pressed="true"] {
+    stroke: Highlight;
+  }
+
   .tkr-artwork-overview-shape {
     fill: Highlight;
     stroke: Highlight;
   }
+
+  .tkr-artwork-region-selection { stroke: Highlight; }
 }

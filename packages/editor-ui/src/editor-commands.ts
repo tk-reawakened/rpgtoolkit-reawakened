@@ -77,7 +77,15 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
       .filter((element) => element.matches(SCOPE) && element.closest(SURFACE) === (surface ? root : null));
     const visibleBoardShelf = root !== null && root === activeDocument && root.getAttribute("data-tkr-editor") === "Board"
       ? scope.querySelector<HTMLElement>(`${BOARD_SHELF}:not([hidden])`) : null;
-    const scopeElements = visibleBoardShelf === null ? ownScopes : [...ownScopes, ...visibleBoardShelf.querySelectorAll<HTMLElement>(SCOPE)];
+    // Nested editor surfaces inherit declared scopes from their own active document, nearest ancestor first.
+    const inheritedScopes: HTMLElement[] = [];
+    if (root !== null && activeDocument !== null && activeDocument !== root && activeDocument.contains(root)) {
+      for (let parent = root.parentElement; parent !== null; parent = parent.parentElement) {
+        if (parent.matches(SCOPE)) inheritedScopes.push(parent);
+        if (parent === activeDocument) break;
+      }
+    }
+    const scopeElements = [...(visibleBoardShelf === null ? ownScopes : [...ownScopes, ...visibleBoardShelf.querySelectorAll<HTMLElement>(SCOPE)]), ...inheritedScopes];
     const declared: { readonly element: HTMLElement; readonly registry: CommandRegistry; readonly command: WorkbenchCommand }[] = [];
     const declaredIds = new Set<string>();
     for (const element of scopeElements) {
@@ -117,13 +125,14 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
     previousDeclared = declaredSignature;
     previousRoot = root;
     unregister();
-    const declaredCommands = declared.map(({ element, registry: local, command }): WorkbenchCommand => ({
+    const declaredCommands = declared.map(({ element, command }): WorkbenchCommand => ({
       ...command,
       // Commands captured before a focus/tab change can never act on a scope that is no longer the focused one.
       run: () => {
         if (disposed || active !== root || root === null || !scope.contains(element)
-          || !(root.contains(element) || visibleBoardShelf?.contains(element) === true) || !available(element)) return;
-        local.execute(command.id);
+          || !(root.contains(element) || visibleBoardShelf?.contains(element) === true
+            || (activeDocument !== null && activeDocument.contains(element) && element.contains(root))) || !available(element)) return;
+        commandScopeRegistry(element)?.execute(command.id);
       },
     }));
     const adapted = next.filter((entry) => !declaredIds.has(entry.commandId ?? "")).map((entry): WorkbenchCommand => {

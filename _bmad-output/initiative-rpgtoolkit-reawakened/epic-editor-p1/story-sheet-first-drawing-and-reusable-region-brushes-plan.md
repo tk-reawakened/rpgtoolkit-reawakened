@@ -2,7 +2,7 @@
 title: 'Sheet-first drawing and reusable region brushes'
 type: feature
 ticket: 23
-status: in-review
+status: in-progress
 baseline_revision: 28db4d0478de1ae6586811ef1cf30d9163f8b768
 route: full
 route_source: auto
@@ -10,6 +10,7 @@ risk: high
 review: quick
 review_source: pinned
 slice_review_base: 1828b8c51837f7097687cb1acd838bb6966f09fd
+lenses_ran: [quick-behavior, quick-proof]
 ---
 
 <frozen-after-approval reason="human-owned intent">
@@ -76,6 +77,59 @@ slice_review_base: 1828b8c51837f7097687cb1acd838bb6966f09fd
 
 ## Review Triage Log
 
+Native region-map review at `d9c6db7ce1c2b2e8f5b97d597497243581af7094` against `1828b8c51837f7097687cb1acd838bb6966f09fd`: both independent lenses requested changes. Duplicate findings are consolidated below; none is deferred with pixel editing.
+
+| Finding | Disposition | Proof required |
+| --- | --- | --- |
+| Changing frame command sets leave obsolete registrations (#3938) | Accept: bind each declared set before rendering its controls | Distinct-region frame switches and removed selections |
+| Valid hyphenated source IDs fail command registration (#3939) | Accept: lossless command-ID encoding, unchanged authored IDs | Distinct hyphenated/non-hyphenated targets select and inspect correctly |
+| Map palette commands disappear in the inspector (#3940) | Accept: mount-owned document root, shared ancestor scope, bounded inheritance | Actual palette actions from property and focused crop fields; no background leakage |
+| Inspect remains enabled for disabled crop fields (#3941) | Accept: share document edit availability; leave navigation enabled | Read-only, conflict and saving cases; restored editability |
+| Focused viewport tabs to clipped shapes (#3942) | Accept: focused-map tab order excludes non-selected shapes | Separated crops, named-list selection and whole-canvas keyboard access |
+| Palette Escape loses SVG invoker focus (#3943) | Accept: restore focusable SVG invokers | Real Chromium SVG focus → palette → Escape |
+| Enclosing rectangles hide selection in forced colors (#3944) | Accept: final decorative selection outline | Forced-color enclosing-region proof; unchanged hit targets |
+| Region command lookup and batch registration are quadratic (#3945) | Accept: indexed lookup and linear batch registration | Deterministic work counts plus replacement, order and unregister behavior |
+| Inspector proof covers only the first frame | Accept: strengthen host journeys | Assert the second frame's actual crop input receives focus |
+| Packaged/offline style delivery is not asserted | Accept: computed-style assertions on actual hosts | Offline reload and packaged VS Code map layout |
+| Duplicate document surface disables shared Save (#3952) | Accept: preserve the boundary supplied by `mount` | Layer-name checkpoint closure and crop palette Save journeys |
+| SVG `tabIndex` casing prevents real keyboard focus (#3953) | Accept: lowercase SVG `tabindex` | Actual map focus before the palette opens and after Escape |
+| Compact navigator wastes space beside a single-column region list (#3955) | Accept: full-width, intrinsically wrapping list tracks | Inspect the actual 560 px screenshot |
+| Review-fix integration and failure diagnostics defects (#3950, #3951, #3954, #3956) | Accept: restore the program-focus ref, correct the nested-scope fixture, settle keyboard events, assert scalar DOM identities | Scoped typechecks and bounded positive/negative regression runs |
+
+## Code Review
+
+### 2026-12-02 — native geometry-map re-review
+
+Two independent, read-only reviews examined the frozen working diff `f8aea5200060325cc2980418899dae5fcad2544b7eac45172baced25d2ba9414` against `1828b8c51837f7097687cb1acd838bb6966f09fd`. Triage: **0 decision-needed, 10 patch, 0 defer, 5 rejected**. The owner has authorized applying fixes and continuing through protected PR review and merge.
+
+- [x] [Review][Patch][high] Mark SVG selection as selection for the command-control audit (#3958) — `artwork-region-map.tsx:115`; it already dispatches a registered command.
+- [x] [Review][Patch][medium] Transfer map focus when palette selection clips or removes its invoker (#3959) — `artwork-region-map.tsx:69–70`; actual disjoint-region and frame-change focus assertions pass.
+- [x] [Review][Patch][medium] Keep the focused crop's keyboard indicator visible inside its clipped viewport (#3960) — use a non-scaling SVG focus stroke, and suppress the native outline on both pointer and keyboard focus.
+- [x] [Review][Patch][medium] Pair forced-color hover text and background (#3961) — `HighlightText` and `Highlight` remain readable after the shared background transition.
+- [x] [Review][Patch][medium] Resolve captured actions against the live scope registry (#3962) — a reused DOM node cannot authorize removed commands from an old registry.
+- [x] [Review][Patch][medium] Preserve unselected overlapping crop outlines in forced colors (#3963) — transparent crop fills preserve geometry before and after selecting an enclosing crop.
+- [x] [Review][Patch][medium] Clip focused content and pointer targets to the authored crop (#3964) — an inner SVG viewport excludes aspect-ratio margins from crop hit targets.
+- [x] [Review][Patch][low] Exercise real SVG keyboard acquisition and both Enter and Space; compare painted focus and blur states.
+- [x] [Review][Patch][low] Prove the narrow inspector stacks and its focused field is visible; retain both inspector and navigator screenshots.
+- [x] [Review][Patch][low] Strengthen crop-save boundaries: unchanged PNG bytes, frame/region selection without checkpoints, exact palette Save from a focused crop, and post-save inspection.
+
+The added proof fixtures also exposed and fixed #3965–#3968: invalid component data props, absent pre-save history, a transition-sensitive hover assertion, and ambiguous Save/Save As search selection. These are test-harness fixes, not changes to product save semantics.
+
+#### Rejected
+
+- Behavior lens, packaged second-frame coverage: **false as a slice blocker**. The plan requires actual second-frame focus, not duplication on every host; Chromium asserts the Flash frame's X input at lines 1706–1710. The reviewer withdrew the blocker.
+- Proof lens, packaged second-frame coverage: **false as a slice blocker**, independently reported and withdrawn for the same concrete Chromium evidence. Packaged VS Code still proves source save/reopen and refusal authority.
+- Proof lens, missing automatic native VS Code modes: **false as a new slice defect**. Both switches and their absence from the protected lane already exist at the pinned base; both real packaged modes passed manually. This remains an explicitly reported CI-coverage limitation.
+- Proof lens, offline HTTP-cache masking: **false**. Removing only the stylesheet's shell allowlist entry made the exact offline assertion fail (`block` → `inline`); restoring it passed. The reviewer inspected the negative and positive logs and withdrew the finding.
+- Proof lens, no real saving/conflict recovery assertion: **false as an established production defect or unmet per-state host requirement**. The shared snapshot-derived disabled state and the map's live enable/disable transition are covered; no separate stale flag was found. Add a real post-save inspection assertion to the existing browser journey without inventing a conflict workflow in this geometry-only slice.
+
 ## Verification
 
 - Focused editor-model tests, browser-test typecheck, real Chromium and VS Code Web sheet journeys, and the shared runner harness with saved assets. Inspect the actual UI beside the Connected Editor mock. Use protected CI and independent exact-head review before merge.
+
+- Final restored source: scoped editor-ui/host-web/runner-web/host-vscode builds, UI/model/browser test typechecks, changed TypeScript/build-script lint, and the command-control audit passed. The audit reports 256 existing own-action controls in 41 files; no allowance was added.
+- Six focused unit files passed **52 tests**. All twelve new cases ran individually below one second; the slowest test in the final combined run was 205 ms.
+- **Five real Chromium journeys passed**, including offline CSS, actual Tab/Enter/Space behavior, disjoint-region and frame-change focus, clipping and pointer hit tests, forced-color hover and overlapping outlines, exact palette Save, unchanged PNG payloads, checkpoint-free navigation, save/reopen, draft refusals, and narrow inspector visibility.
+- Both packaged VS Code Web modes passed: native source TextDocument routing, actual layout, save/reopen, source-and-payload checkpoint restore, refused writes, and checkpoint-write refusal. These modes were run manually; this slice does not claim new CI enrollment.
+- Wide (1600 × 1000), compact (560 × 1000), focused compact inspector, and forced-color screenshots were inspected. The tracked Connected Editor ZIP was opened from a temporary extraction and its Tileset workspace compared with the navigator/map/inspector hierarchy.
+- Failure sensitivity: first-frame-only geometry, stale selection fallback, raw hyphenated command IDs, ignored disabled state, missing ancestor scopes, HTML-only focus restoration, quadratic registry work, missing offline CSS, wrong-frame inspection, bypassed draft refusals, and broken packaged CSS each failed their behavior assertions before restoration. Further deliberate breaks failed the live-registry action, disjoint selection focus, letterbox hit, painted keyboard-focus, forced-color hover, and unselected-outline guards. Every mutation was restored before the final passing runs.

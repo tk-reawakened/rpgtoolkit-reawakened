@@ -249,8 +249,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
       {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <button type="button" disabled={resolving} onClick={() => void resolve("reload")}>Use the version on disk</button>}
     </section>}
     {Object.keys(drafts).length > 0 && <p role="status">Unapplied field changes will not be saved. <button type="button" onClick={discardDrafts}>Discard unapplied changes</button></p>}
-    <div class="tkr-artwork-source-workspace">
-    <ArtworkRegionMap artwork={artwork} onInspect={inspectCrop} />
+    <ArtworkRegionMap artwork={artwork} inspectEnabled={!disabled} onInspect={inspectCrop}>
     <aside class="tkr-artwork-source-inspector" aria-label="Source inspector" ref={inspector}>
     <h2>Source inspector</h2>
     <section aria-label="Artwork layers"><h2>Layers ({artwork.layers.length})</h2><ol>{artwork.layers.map((layer) => <li key={layer.id}>
@@ -272,7 +271,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited }:
       </fieldset>
     </li>)}</ol></section>
     </aside>
-    </div>
+    </ArtworkRegionMap>
     {message !== null && <p role="status">{message}</p>}
   </main>;
 }

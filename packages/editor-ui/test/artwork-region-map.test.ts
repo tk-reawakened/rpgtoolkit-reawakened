@@ -39,12 +39,18 @@ async function setup(artwork: Artwork) {
   const root = document.createElement("div");
   document.body.append(root);
   const inspected: [string, string][] = [];
-  const update = async (next: Artwork) => {
-    await act(() => render(h(ArtworkRegionMap, { artwork: next, onInspect: (frameId, regionId) => inspected.push([frameId, regionId]) }), root));
+  const update = async (next: Artwork, inspectEnabled = true) => {
+    await act(() => render(h(ArtworkRegionMap, { artwork: next, inspectEnabled, children: null, onInspect: (frameId, regionId) => inspected.push([frameId, regionId]) }), root));
   };
   await update(artwork);
   const command = async (id: string) => {
     const button = root.querySelector<HTMLButtonElement>(`button[data-command="artworkRegionMap.${id}"]`);
+    ok(button);
+    await act(() => button.click());
+  };
+  const region = async (id: string) => {
+    const button = [...root.querySelectorAll<HTMLButtonElement>(".tkr-artwork-region-list button")]
+      .find((candidate) => candidate.textContent?.endsWith(`(${id})`));
     ok(button);
     await act(() => button.click());
   };
@@ -60,7 +66,7 @@ async function setup(artwork: Artwork) {
   };
   const viewBox = () => root.querySelector('svg[aria-label="Region map"]')?.getAttribute("viewBox");
   const dispose = async () => { await act(() => render(null, root)); root.remove(); };
-  return { root, inspected, update, command, frame, rect, viewBox, dispose };
+  return { root, inspected, update, command, frame, region, rect, viewBox, dispose };
 }
 
 test("region selection uses each frame's authored geometry and leaves the artwork unchanged", async () => {
@@ -71,7 +77,7 @@ test("region selection uses each frame's authored geometry and leaves the artwor
     deepEqual(ui.rect("data-artwork-map-region", "bank"), [0, 0, 16, 16]);
     await ui.frame("flash");
     deepEqual(ui.rect("data-artwork-map-region", "bank"), [8, 4, 4, 8]);
-    await ui.command("region.overlap");
+    await ui.region("overlap");
     deepEqual(ui.rect("data-artwork-overview-region", "overlap"), [8, 4, 4, 8]);
     await ui.command("focusRegion");
     equal(ui.viewBox(), "8 4 4 8");
@@ -92,13 +98,13 @@ test("accepted geometry and disappearing selections never leave stale map or ins
   const ui = await setup(artwork);
   try {
     await ui.frame("flash");
-    await ui.command("region.overlap");
+    await ui.region("overlap");
     await ui.command("focusRegion");
     const revised = { ...artwork, frames: artwork.frames.map((frame) => frame.id === "flash"
       ? { ...frame, regions: [{ region: "bank", rect: [10, 6, 3, 5] as const }] }
       : frame) };
     await ui.update(revised);
-    equal(ui.root.querySelector('[data-artwork-map-region="overlap"]'), null);
+    equal(ui.root.querySelector('[data-artwork-map-region="overlap"]') === null, true);
     deepEqual(ui.rect("data-artwork-overview-region", "bank"), [10, 6, 3, 5]);
     equal(ui.viewBox(), "10 6 3 5");
     await ui.command("inspectRegion");
@@ -116,8 +122,8 @@ test("an empty frame has no stale geometry or enabled crop action", async () => 
   try {
     await ui.command("focusRegion");
     await ui.frame("blank");
-    equal(ui.root.querySelector("[data-artwork-map-region]"), null);
-    equal(ui.root.querySelector("[data-artwork-overview-region]"), null);
+    equal(ui.root.querySelector("[data-artwork-map-region]") === null, true);
+    equal(ui.root.querySelector("[data-artwork-overview-region]") === null, true);
     equal(ui.viewBox(), "0 0 32 24");
     ok(ui.root.textContent?.includes("This frame has no named regions."));
     for (const id of ["focusRegion", "inspectRegion"]) {
@@ -125,5 +131,51 @@ test("an empty frame has no stale geometry or enabled crop action", async () => 
       await ui.command(id);
     }
     deepEqual(ui.inspected, []);
+  } finally { await ui.dispose(); }
+});
+
+test("hyphenated native IDs retain distinct frame and region command targets", async () => {
+  const base = source();
+  const artwork: Artwork = {
+    ...base,
+    regions: [{ id: "bank-west", name: "West bank" }, { id: "bankwest", name: "Other bank" }],
+    frames: [
+      { ...base.frames[0]!, id: "still-frame", regions: [{ region: "bank-west", rect: [0, 0, 4, 4] }, { region: "bankwest", rect: [4, 0, 4, 4] }] },
+      { ...base.frames[1]!, id: "flash-frame", regions: [{ region: "bank-west", rect: [8, 4, 4, 8] }] },
+    ],
+  };
+  const original = structuredClone(artwork);
+  const ui = await setup(artwork);
+  try {
+    await ui.region("bankwest");
+    await ui.command("inspectRegion");
+    deepEqual(ui.inspected, [["still-frame", "bankwest"]]);
+    await ui.frame("flash-frame");
+    deepEqual(ui.rect("data-artwork-map-region", "bank-west"), [8, 4, 4, 8]);
+    await ui.command("inspectRegion");
+    deepEqual(ui.inspected.at(-1), ["flash-frame", "bank-west"]);
+    await ui.frame("still-frame");
+    await ui.region("bank-west");
+    await ui.command("inspectRegion");
+    deepEqual(ui.inspected.at(-1), ["still-frame", "bank-west"]);
+    deepEqual(artwork, original);
+  } finally { await ui.dispose(); }
+});
+
+test("a blocked inspector leaves map navigation available without a misleading edit action", async () => {
+  const artwork = source();
+  const ui = await setup(artwork);
+  try {
+    await ui.update(artwork, false);
+    equal(ui.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.inspectRegion"]')?.disabled, true);
+    await ui.frame("flash");
+    await ui.region("overlap");
+    await ui.command("focusRegion");
+    equal(ui.viewBox(), "8 4 4 8");
+    await ui.command("inspectRegion");
+    deepEqual(ui.inspected, []);
+    await ui.update(artwork, true);
+    await ui.command("inspectRegion");
+    deepEqual(ui.inspected, [["flash", "overlap"]]);
   } finally { await ui.dispose(); }
 });

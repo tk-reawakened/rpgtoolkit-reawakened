@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import { equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createDocumentIdentity, openArtworkSourceDocument, type ArtworkSourceCommand, type ArtworkSourceDocument } from "@tk-reawakened/editor-model";
+import { createDocumentIdentity, openArtworkSourceDocument, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { ArtworkSourceViewDocument } from "../src/artwork-source-view.tsx";
 import type { mount as mountEditor, ViewHandle } from "../src/index.ts";
@@ -58,15 +58,16 @@ interface Setup {
   readonly services: MemoryPlatformServices;
 }
 
-async function setup(): Promise<Setup> {
+async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict" | "saving"> | null = null): Promise<Setup> {
   const host = createMemoryPlatformServices({ files: { [PATH]: new TextEncoder().encode(SOURCE) } });
   const opened = await openArtworkSourceDocument(host.fs, createDocumentIdentity("memory-project", PATH));
   ok(opened.ok);
   const model = opened.document;
   const gate: Gate = { delayed: true, release: undefined };
+  const blockedSnapshot = blocked === null ? null : { ...model.getSnapshot(), ...blocked };
   const view: ArtworkSourceViewDocument = {
     kind: model.kind, identity: model.identity,
-    getSnapshot: () => model.getSnapshot(), subscribe: (listener) => model.subscribe(listener),
+    getSnapshot: () => blockedSnapshot ?? model.getSnapshot(), subscribe: (listener) => model.subscribe(listener),
     apply: async (command: ArtworkSourceCommand) => {
       if (gate.delayed) {
         gate.delayed = false;
@@ -238,3 +239,28 @@ test("a stale crop draft survives a second view's geometry edit until registered
     s.root.remove();
   }
 });
+
+const blockedStates: readonly [string, Pick<ArtworkSourceSnapshot, "readOnly" | "conflict" | "saving">][] = [
+  ["read-only", { readOnly: { code: "history-preview", message: "Earlier saved version" }, conflict: null, saving: false }],
+  ["conflict", { readOnly: null, conflict: { document: PATH, kind: "changed", externalTitle: null, message: "The source changed on disk" }, saving: false }],
+  ["saving", { readOnly: null, conflict: null, saving: true }],
+];
+for (const [state, snapshot] of blockedStates) {
+  test(`a ${state} artwork document disables crop inspection without disabling its map`, async () => {
+    const s = await setup(snapshot);
+    try {
+      const inspect = [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Edit selected crop");
+      const focus = [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Focus selected region");
+      const x = s.root.querySelector<HTMLInputElement>('[data-artwork-frame="still"] input[name="x"]');
+      ok(inspect && focus && x);
+      equal(x.disabled, true);
+      equal(inspect.disabled, true);
+      equal(focus.disabled, false);
+      await act(() => focus.click());
+      equal(focus.getAttribute("aria-pressed"), "true");
+    } finally {
+      s.handle.dispose();
+      s.root.remove();
+    }
+  });
+}

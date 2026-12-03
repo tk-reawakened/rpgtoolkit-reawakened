@@ -238,6 +238,11 @@ export async function runVscodeNativeArtworkSourceProof(
   const crop = await cropRegion();
   const map = initialView.locator('svg[aria-label="Region map"]');
   const mappedCrop = initialView.locator('[data-artwork-map-region="bank"]');
+  const geometryStyles = await map.evaluate((element) => ({
+    map: getComputedStyle(element).display,
+    geometry: getComputedStyle(element.closest(".tkr-artwork-source-workspace")!).display,
+  }));
+  expect(geometryStyles).toEqual({ map: "block", geometry: "grid" });
   await expect(map).toHaveAttribute("viewBox", "0 0 4 4");
   await initialView.getByRole("button", { name: "Edit selected crop", exact: true }).click();
   await expect(crop.getByLabel("X")).toBeFocused();

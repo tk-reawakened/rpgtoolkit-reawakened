@@ -41,7 +41,7 @@ const ScopeContext = createContext<ScopeChain | null>(null);
 
 function findCommand(chain: ScopeChain | null, id: string): { readonly registry: CommandRegistry; readonly command: WorkbenchCommand } | null {
   for (let link = chain; link !== null; link = link.parent) {
-    const command = link.registry.getCommands().find((candidate) => candidate.id === id);
+    const command = link.registry.getCommand(id);
     if (command !== undefined) return { registry: link.registry, command };
   }
   return null;
