@@ -16,14 +16,86 @@ export const waitMessage = (port, kind, timeoutMs = 5000, accept = () => true) =
   port.addEventListener("message", handler);
   port.start();
 });
-export async function measureCapture(meter, frames = 24000, control = null, timeoutMsOverride = null) {
+const defaultMeterTimers = {
+  now: () => performance.now(),
+  setTimeout: (callback, delay) => setTimeout(callback, delay),
+  clearTimeout: (timer) => clearTimeout(timer),
+};
+
+function waitForMeasurement(port, timeoutMs, expectedFrames, timers = defaultMeterTimers) {
+  return new Promise((resolve, reject) => {
+    const absoluteDeadline = timers.now() + timeoutMs * 3;
+    let inactivityDeadline = timers.now() + timeoutMs;
+    let lastProgressFrames = 0;
+    let timer = null;
+    const removeListener = () => port.removeEventListener("message", handler);
+    const fail = (error) => {
+      if (timer !== null) timers.clearTimeout(timer);
+      timer = null;
+      removeListener();
+      error.lastProgressFrames = lastProgressFrames;
+      reject(error);
+    };
+    const timeout = () => fail(new Error("worklet did not report measured"));
+    const scheduleTimeout = () => {
+      if (timer !== null) timers.clearTimeout(timer);
+      const remainingMs = Math.min(absoluteDeadline, inactivityDeadline) - timers.now();
+      if (remainingMs <= 0) {
+        timeout();
+        return;
+      }
+      timer = timers.setTimeout(() => {
+        timer = null;
+        const now = timers.now();
+        if (now >= absoluteDeadline || now >= inactivityDeadline) {
+          timeout();
+          return;
+        }
+        scheduleTimeout();
+      }, Math.ceil(remainingMs));
+    };
+    const resetInactivityDeadline = () => {
+      inactivityDeadline = timers.now() + timeoutMs;
+      scheduleTimeout();
+    };
+    const handler = (event) => {
+      const now = timers.now();
+      if (now >= absoluteDeadline || now >= inactivityDeadline) {
+        timeout();
+        return;
+      }
+      if (event.data.kind === "measurement-progress") {
+        const frames = event.data.frames;
+        if (Number.isSafeInteger(frames) && frames > lastProgressFrames && frames <= expectedFrames) {
+          lastProgressFrames = frames;
+          resetInactivityDeadline();
+        }
+        return;
+      }
+      if (event.data.kind !== "measured") return;
+      if (!Number.isSafeInteger(event.data.frames) || event.data.frames !== expectedFrames) {
+        fail(new Error(`worklet reported incomplete capture: ${event.data.frames} of ${expectedFrames} frames`));
+        return;
+      }
+      if (timer !== null) timers.clearTimeout(timer);
+      timer = null;
+      removeListener();
+      resolve(event.data);
+    };
+    scheduleTimeout();
+    port.addEventListener("message", handler);
+    port.start();
+  });
+}
+
+export async function measureCapture(meter, frames = 24000, control = null, timeoutMsOverride = null, timers = defaultMeterTimers) {
   const context = meter.context;
   const sampleRate = Number(context?.sampleRate);
   const renderedMs = Number.isFinite(frames) && Number.isFinite(sampleRate) && sampleRate > 0
     ? frames / sampleRate * 1000 * 3
     : 5000;
   const timeoutMs = timeoutMsOverride ?? Math.max(5000, Math.ceil(Number.isFinite(renderedMs) ? renderedMs : 5000));
-  const result = waitMessage(meter.port, "measured", timeoutMs);
+  const result = waitForMeasurement(meter.port, timeoutMs, frames, timers);
   const firstWindowFrames = Math.min(frames, 24_000);
   meter.port.postMessage({
     kind: control === null ? "measure" : "measure-control",
@@ -34,16 +106,18 @@ export async function measureCapture(meter, frames = 24000, control = null, time
   try {
     return await result;
   } catch (error) {
-    throw new Error(`worklet meter timed out: ${JSON.stringify({
+    throw new Error(`worklet meter capture failed: ${JSON.stringify({
       frames,
       firstWindowFrames,
       sampleRate: context?.sampleRate ?? null,
       state: context?.state ?? null,
       currentTime: context?.currentTime ?? null,
       timeoutMs,
+      meterFramesProcessed: error?.lastProgressFrames ?? 0,
     })}`, { cause: error });
   }
 }
+
 
 async function measure(meter, frames = 24000) {
   return (await measureCapture(meter, frames)).energy;
@@ -538,7 +612,7 @@ export async function probeSf2WhileDecoderPending(workletUrl) {
     meter.port.postMessage({ kind: "arm", voice: 2, frames: afterFailureFrames, firstWindowFrames });
     const armedTiming = await armed;
     const captureTimeoutMs = Math.max(5000, Math.ceil(afterFailureFrames / context.sampleRate * 1000 * 3));
-    const captureResult = waitMessage(meter.port, "measured", captureTimeoutMs);
+    const captureResult = waitForMeasurement(meter.port, captureTimeoutMs, afterFailureFrames);
     const playHandled = waitMessage(graph.node.port, "probe.play-handled", 5000, (event) => event.voice === 2);
     const probeObservations = [];
     const observeProbe = ({ data }) => {

@@ -1,29 +1,33 @@
 import { decodeTexture } from "@tk-reawakened/core";
 import {
   createEditTracker,
+  previewManagedArtworkSample,
   type GeometrySolid,
   type GeometryUnder,
+  type ManagedArtworkSamplePreviewOptions,
   type NativeGeometryCommand,
   type NativeGeometrySnapshot,
   type NativeGeometrySource,
   type PendingEdits,
 } from "@tk-reawakened/editor-model";
-import type { Capability, DocumentEdited } from "@tk-reawakened/platform-services";
-import { useContext, useEffect, useId, useRef, useState } from "preact/hooks";
+import type { Capability, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
-
-export type NativeGeometryViewDocument = ViewDocument<NativeGeometrySnapshot, NativeGeometryCommand>;
-
 export interface NativeGeometryViewProps {
   readonly doc: NativeGeometryViewDocument;
   readonly capabilities: ReadonlySet<Capability>;
   readonly pendingEdits: PendingEdits;
   readonly onEdited: (event: DocumentEdited) => void;
-  /** Reads a project file so the owner's picture can sit behind the grid; without it the grid stands alone. */
+  /** Reads a project file so the owner's ordinary picture can sit behind the grid. */
   readonly readFile?: (path: string) => Promise<Uint8Array | null>;
+  /** Bounded, project-scoped access for resolving managed artwork samples. */
+  readonly previewStorage: Pick<FileSystemService, "listProject" | "readProjectBounded"> | null;
 }
+
+export type NativeGeometryViewDocument = ViewDocument<NativeGeometrySnapshot, NativeGeometryCommand>;
+
 
 type Point = readonly [number, number];
 type Kind = "solid" | "under";
@@ -36,14 +40,19 @@ type ArtLayer = {
   readonly y: number;
   readonly colorKey?: readonly [number, number, number];
 };
-type Picture = { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly rgba: Uint8ClampedArray };
+type Picture = { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly rgba: Uint8ClampedArray<ArrayBuffer> };
+type PreviewRequest = { readonly serial: number };
+type PicturePreview = { readonly request: PreviewRequest; readonly pictures: readonly Picture[]; readonly note: string };
+const NO_PICTURES: readonly Picture[] = [];
 type Owner = {
   readonly id: string | undefined;
   readonly name: string;
   readonly solid: readonly GeometrySolid[];
   readonly under: readonly GeometryUnder[];
-  readonly frame: Frame;
+  /** Null means no picture frame is known yet (managed sample unresolved or unavailable). */
+  readonly frame: Frame | null;
   readonly layers: readonly ArtLayer[];
+  readonly managed: { readonly sample: ManagedArtworkSamplePreviewOptions["sample"]; readonly colorKey: readonly [number, number, number] | null } | null;
   readonly origin: string;
 };
 type DraftPoint = { readonly x: string; readonly y: string };
@@ -70,7 +79,7 @@ const DRAWING_PIXELS = 640;
 const KIND_NAME: Readonly<Record<Kind, string>> = { solid: "solid barrier", under: "walk-behind region" };
 
 const problem = (error: unknown): string => error instanceof Error ? error.message : String(error);
-const clamp = (value: number): number => Math.max(-VIEW_LIMIT, Math.min(VIEW_LIMIT, value));
+const clamp = (value: number, minimum: number, maximum: number): number => Math.max(minimum, Math.min(maximum, value));
 
 /** The shapes, the picture frame and the picture crops of whatever the document edits right now. */
 function ownerOf(source: NativeGeometrySource, assetId: string): Owner | null {
@@ -78,11 +87,19 @@ function ownerOf(source: NativeGeometrySource, assetId: string): Owner | null {
     const { tile } = source;
     const sample = tile.visual.sample ?? tile.visual.cels?.[0]?.sample;
     const key = tile.visual.transparent.mode === "colorKey" ? { colorKey: tile.visual.transparent.color } : {};
-    const layers: ArtLayer[] = sample !== undefined && "file" in sample ? [{ file: sample.file, rect: sample.rect, x: 0, y: 0, ...key }] : [];
-    const size = layers[0] === undefined ? [32, 32] : [layers[0].rect[2], layers[0].rect[3]];
+    if (sample !== undefined && "source" in sample) {
+      return {
+        id: undefined, name: tile.name, solid: tile.solid ?? [], under: tile.under ?? [],
+        frame: null, layers: [],
+        managed: { sample, colorKey: tile.visual.transparent.mode === "colorKey" ? tile.visual.transparent.color : null },
+        origin: "the tile's top-left corner",
+      };
+    }
+    const layers: ArtLayer[] = sample !== undefined ? [{ file: sample.file, rect: sample.rect, x: 0, y: 0, ...key }] : [];
+    const size = layers[0] === undefined ? null : [layers[0].rect[2], layers[0].rect[3]];
     return {
       id: undefined, name: tile.name, solid: tile.solid ?? [], under: tile.under ?? [],
-      frame: { x: 0, y: 0, width: size[0]!, height: size[1]! }, layers, origin: "the tile's top-left corner",
+      frame: size === null ? null : { x: 0, y: 0, width: size[0]!, height: size[1]! }, layers, managed: null, origin: "the tile's top-left corner",
     };
   }
   const { pack } = source;
@@ -100,7 +117,7 @@ function ownerOf(source: NativeGeometrySource, assetId: string): Owner | null {
       x: -asset.anchor.x, y: -asset.anchor.y,
       width: Math.max(0, ...asset.visuals.map((visual) => visual.rect[2])), height: Math.max(0, ...asset.visuals.map((visual) => visual.rect[3])),
     },
-    layers, origin: "the asset's anchor",
+    layers, managed: null, origin: "the asset's anchor",
   };
 }
 
@@ -158,88 +175,164 @@ function crop(texture: { readonly w: number; readonly h: number; readonly rgba: 
  * docs/spec/formats/native-asset-pack.md#fields). Points are whole pixels from the owner's own origin and may be
  * negative. A draft is written nowhere until Apply; Cancel leaves the document untouched.
  */
-export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, readFile }: NativeGeometryViewProps) {
+export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, readFile, previewStorage }: NativeGeometryViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const assetRevision = useContext(AssetRefreshContext);
   const submitted = useRef(createEditTracker());
   const queue = useRef(Promise.resolve());
   const canvas = useRef<HTMLCanvasElement>(null);
+  const requestSequence = useRef(0);
+  const staged = useRef<{ readonly pictures: readonly Picture[]; readonly surfaces: readonly HTMLCanvasElement[] } | null>(null);
   const assetSelectId = useId();
   const [assetId, setAssetId] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pointer, setPointer] = useState<Point | null>(null);
   const [resolving, setResolving] = useState(false);
-  const [pictures, setPictures] = useState<readonly Picture[]>([]);
-  const [artNote, setArtNote] = useState("");
+  const [preview, setPreview] = useState<PicturePreview | null>(null);
   useEffect(() => pendingEdits.register(submitted.current), [pendingEdits]);
 
   const owner = ownerOf(snapshot.geometry, assetId);
   const checked = draft === null ? null : checkDraft(draft);
   const stale = draft !== null && (draft.ownerId !== (owner?.id ?? "") || (draft.index !== null && owner?.[draft.kind][draft.index] === undefined));
   const disabled = snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving;
+  const managed = owner?.managed ?? null;
+  const layersKey = JSON.stringify(owner?.layers ?? []);
+  const previewKey = managed === null
+    ? JSON.stringify(["ordinary", doc.identity.projectId, layersKey, assetRevision, readFile !== undefined])
+    : JSON.stringify(["managed", doc.identity.projectId, managed.sample.source, managed.sample.frame, managed.sample.region, managed.colorKey, assetRevision, previewStorage !== null]);
+  // A repeated sample is a new request, not permission to restore an earlier result.
+  const request = useMemo(() => ({ serial: ++requestSequence.current }), [previewKey, readFile, previewStorage]);
+  const currentPreview = preview?.request === request ? preview : null;
+  const visiblePictures = currentPreview?.pictures ?? NO_PICTURES;
+  const managedPicture = visiblePictures[0];
+  const pictureFrame = managed === null
+    ? owner?.frame ?? null
+    : managedPicture === undefined ? null : { x: 0, y: 0, width: managedPicture.width, height: managedPicture.height };
+  const artNote = currentPreview?.note ?? (managed !== null
+    ? previewStorage === null
+      ? "Managed artwork preview unavailable: this host cannot safely stream artwork dependencies. Picture bounds are unknown; geometry remains editable."
+      : "Loading managed artwork preview…"
+    : owner?.layers.length === 0 ? "This owner names no ordinary picture file, so only the grid is drawn."
+      : readFile === undefined ? "No picture is available here, so only the grid is drawn." : "");
 
-  // The extent: the picture frame, the origin and every point, kept inside a sane range.
+  // The extent: known picture frame (if any), origin and every point. Unknown bounds never become a picture frame.
   const corners: Point[] = [[0, 0]];
-  if (owner !== null) {
-    corners.push([owner.frame.x, owner.frame.y], [owner.frame.x + owner.frame.width, owner.frame.y + owner.frame.height]);
-    for (const shape of [...owner.solid, ...owner.under]) for (const point of shape.points) corners.push(point);
-  }
-  for (const point of checked?.points ?? []) corners.push(point);
-  const xs = corners.map((point) => clamp(point[0]));
-  const ys = corners.map((point) => clamp(point[1]));
+  const minX = Math.min(0, pictureFrame?.x ?? 0) - VIEW_LIMIT;
+  const minY = Math.min(0, pictureFrame?.y ?? 0) - VIEW_LIMIT;
+  const maxX = Math.max(0, pictureFrame === null ? 0 : pictureFrame.x + pictureFrame.width) + VIEW_LIMIT;
+  const maxY = Math.max(0, pictureFrame === null ? 0 : pictureFrame.y + pictureFrame.height) + VIEW_LIMIT;
+  if (owner !== null) for (const shape of [...owner.solid, ...owner.under]) for (const point of shape.points) corners.push([clamp(point[0], minX, maxX), clamp(point[1], minY, maxY)]);
+  for (const point of checked?.points ?? []) corners.push([clamp(point[0], minX, maxX), clamp(point[1], minY, maxY)]);
+  if (pictureFrame !== null) corners.push([pictureFrame.x, pictureFrame.y], [pictureFrame.x + pictureFrame.width, pictureFrame.y + pictureFrame.height]);
+  const xs = corners.map((point) => point[0]);
+  const ys = corners.map((point) => point[1]);
   const x0 = Math.floor((Math.min(...xs) - 8) / 8) * 8;
   const y0 = Math.floor((Math.min(...ys) - 8) / 8) * 8;
   const view: Frame = { x: x0, y: y0, width: Math.ceil((Math.max(...xs) + 8) / 8) * 8 - x0, height: Math.ceil((Math.max(...ys) + 8) / 8) * 8 - y0 };
   const fit = DRAWING_PIXELS / Math.max(view.width, view.height);
-  const scale = fit >= 1 ? Math.min(12, Math.floor(fit)) : fit;
-  const step = [8, 32, 128, 512].find((candidate) => Math.max(view.width, view.height) / candidate <= 40) ?? 512;
+  const desiredScale = fit >= 1 ? Math.min(12, Math.floor(fit)) : fit;
+  const surfaceWidth = Math.max(1, Math.round(view.width * desiredScale));
+  const surfaceHeight = Math.max(1, Math.round(view.height * desiredScale));
+  // Match SVG's xMidYMid meet transform, including letterboxing after pixel rounding.
+  const scale = Math.min(surfaceWidth / view.width, surfaceHeight / view.height);
+  const offsetX = (surfaceWidth - view.width * scale) / 2;
+  const offsetY = (surfaceHeight - view.height * scale) / 2;
+  const step = [8, 32, 128, 512].find((candidate) => Math.max(view.width, view.height) / candidate <= 40)
+    ?? Math.ceil(Math.max(view.width, view.height) / (40 * 512)) * 512;
   const lines = (from: number, length: number): number[] => {
     const found: number[] = [];
     for (let at = Math.ceil(from / step) * step; at <= from + length; at += step) found.push(at);
     return found;
   };
-
-  const layersKey = JSON.stringify(owner?.layers ?? []);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setPreview(null);
     let cancelled = false;
+    const finish = (pictures: readonly Picture[], note: string): void => {
+      if (!cancelled) setPreview({ request, pictures, note });
+    };
+    if (managed !== null) {
+      if (previewStorage === null) return;
+      const controller = new AbortController();
+      void previewManagedArtworkSample({
+        projectId: doc.identity.projectId, sample: managed.sample, fs: previewStorage, signal: controller.signal,
+      }).then((result) => {
+        if (cancelled) return;
+        if (!result.ok) {
+          finish(NO_PICTURES, `Managed artwork preview unavailable: ${result.message}. Picture bounds are unknown; geometry remains editable.`);
+          return;
+        }
+        const cropped = crop(result.picture, {
+          file: `${managed.sample.source}#${managed.sample.frame}/${managed.sample.region}`,
+          rect: result.rect, x: 0, y: 0,
+          ...(managed.colorKey === null ? {} : { colorKey: managed.colorKey }),
+        });
+        if (typeof cropped === "string") {
+          finish(NO_PICTURES, `Managed artwork preview invalid: ${cropped}. Picture bounds are unknown; geometry remains editable.`);
+        } else {
+          finish([cropped], "");
+        }
+      }).catch((error: unknown) => {
+        finish(NO_PICTURES, `Managed artwork preview unavailable: ${problem(error)}. Picture bounds are unknown; geometry remains editable.`);
+      });
+      return () => { cancelled = true; controller.abort(); };
+    }
     const layers = owner?.layers ?? [];
-    setPictures([]);
-    if (layers.length === 0 || readFile === undefined) { setArtNote(layers.length === 0 ? "This owner names no ordinary picture file, so only the grid is drawn." : "No picture is available here, so only the grid is drawn."); return; }
-    setArtNote("");
+    if (layers.length === 0 || readFile === undefined) return;
     void (async () => {
       const made: Picture[] = [];
+      let note = "";
       for (const layer of layers) {
+        if (cancelled) return;
         try {
           const bytes = await readFile(layer.file);
-          if (bytes === null) { if (!cancelled) setArtNote(`Could not read ${layer.file}; only the grid is drawn.`); continue; }
+          if (cancelled) return;
+          if (bytes === null) { note = `Could not read ${layer.file}; only the grid is drawn.`; continue; }
           const decoded = decodeTexture(bytes, layer.file);
-          if (!decoded.ok) { if (!cancelled) setArtNote(`Could not decode ${layer.file}: ${decoded.error.message}`); continue; }
+          if (!decoded.ok) { note = `Could not decode ${layer.file}: ${decoded.error.message}`; continue; }
           const cropped = crop(decoded.value, layer);
-          if (typeof cropped === "string") { if (!cancelled) setArtNote(cropped); continue; }
+          if (typeof cropped === "string") { note = cropped; continue; }
           made.push(cropped);
-        } catch (error) { if (!cancelled) setArtNote(`Could not read ${layer.file}: ${problem(error)}`); }
+        } catch (error) { note = `Could not read ${layer.file}: ${problem(error)}`; }
       }
-      if (!cancelled) setPictures(made);
+      finish(made, note);
     })();
     return () => { cancelled = true; };
-  }, [layersKey, readFile, assetRevision]);
+  }, [request]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const surface = canvas.current;
-    if (surface === null || typeof document === "undefined" || typeof ImageData === "undefined") return;
+    if (surface === null) return;
     const context = surface.getContext("2d");
-    if (context === null) return;
-    context.clearRect(0, 0, surface.width, surface.height);
+    context?.clearRect(0, 0, surface.width, surface.height);
+    if (visiblePictures.length === 0) { staged.current = null; return; }
+    const unavailable = (): void => {
+      staged.current = null;
+      setPreview({
+        request, pictures: NO_PICTURES,
+        note: `${managed === null ? "Picture" : "Managed artwork"} preview unavailable: this host could not create a canvas for the verified pixels.${managed === null ? "" : " Picture bounds are unknown; geometry remains editable."}`,
+      });
+    };
+    if (context === null || typeof ImageData === "undefined") { unavailable(); return; }
     context.imageSmoothingEnabled = false;
-    for (const picture of pictures) {
-      const staging = document.createElement("canvas");
-      staging.width = picture.width;
-      staging.height = picture.height;
-      staging.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(picture.rgba), picture.width, picture.height), 0, 0);
-      context.drawImage(staging, (picture.x - view.x) * scale, (picture.y - view.y) * scale, picture.width * scale, picture.height * scale);
+    let prepared = staged.current;
+    if (prepared?.pictures !== visiblePictures) {
+      const surfaces: HTMLCanvasElement[] = [];
+      for (const picture of visiblePictures) {
+        const staging = document.createElement("canvas");
+        staging.width = picture.width;
+        staging.height = picture.height;
+        const stagingContext = staging.getContext("2d");
+        if (stagingContext === null) { unavailable(); return; }
+        stagingContext.putImageData(new ImageData(picture.rgba, picture.width, picture.height), 0, 0);
+        surfaces.push(staging);
+      }
+      staged.current = prepared = { pictures: visiblePictures, surfaces };
     }
-  }, [pictures, view.x, view.y, view.width, view.height, scale]);
+    for (const [index, picture] of visiblePictures.entries()) {
+      context.drawImage(prepared.surfaces[index]!, offsetX + (picture.x - view.x) * scale, offsetY + (picture.y - view.y) * scale, picture.width * scale, picture.height * scale);
+    }
+  }, [visiblePictures, view.x, view.y, surfaceWidth, surfaceHeight, scale, offsetX, offsetY]);
 
   // A draft whose asset or shape the document no longer has cannot stay open (an undo or an outside edit took it away).
   useEffect(() => {
@@ -305,11 +398,14 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
   const authored = (event: { readonly clientX: number; readonly clientY: number; readonly currentTarget: Element }): Point | null => {
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
-    return [Math.round(view.x + (event.clientX - rect.left) * view.width / rect.width), Math.round(view.y + (event.clientY - rect.top) * view.height / rect.height)];
+    const screenScale = Math.min(rect.width / view.width, rect.height / view.height);
+    const left = rect.left + (rect.width - view.width * screenScale) / 2;
+    const top = rect.top + (rect.height - view.height * screenScale) / 2;
+    return [Math.round(view.x + (event.clientX - left) / screenScale), Math.round(view.y + (event.clientY - top) / screenScale)];
   };
 
   const outline = (points: readonly Point[], closed: boolean, color: string, dashed: boolean, key: string) => {
-    const list = points.map(([x, y]) => `${clamp(x)},${clamp(y)}`).join(" ");
+    const list = points.map(([x, y]) => `${x},${y}`).join(" ");
     const dash = dashed ? "5 3" : "none";
     return closed
       ? <polygon key={key} points={list} fill={color} fill-opacity={0.22} stroke={color} stroke-width={2} stroke-dasharray={dash} vector-effect="non-scaling-stroke" />
@@ -342,10 +438,10 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
       ? "Choose New solid barrier or New walk-behind region, or pick a shape to edit."
       : "Click the drawing to add a point, or use the point fields. Nothing is written until you choose Apply shape.")}</p>
     <div class="tkr-geometry-picture">
-      <canvas ref={canvas} width={Math.round(view.width * scale)} height={Math.round(view.height * scale)} aria-hidden="true" />
+      <canvas key={request.serial} ref={canvas} width={surfaceWidth} height={surfaceHeight} aria-hidden="true" />
       <svg data-tkr-geometry-canvas="true" role="img"
         aria-label={`Drawing of ${owner.name}'s shapes. Coordinates are whole pixels from ${owner.origin}. Click to add a point to the open shape.`}
-        width={Math.round(view.width * scale)} height={Math.round(view.height * scale)} viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
+        width={surfaceWidth} height={surfaceHeight} viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
         onClick={(event) => {
           if (draft === null || disabled) return;
           const point = authored(event);
@@ -357,16 +453,18 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
         }}>
         {lines(view.x, view.width).map((at) => <line key={`x${at}`} x1={at} y1={view.y} x2={at} y2={view.y + view.height} stroke="currentColor" stroke-opacity={at === 0 ? 0.6 : 0.18} vector-effect="non-scaling-stroke" />)}
         {lines(view.y, view.height).map((at) => <line key={`y${at}`} x1={view.x} y1={at} x2={view.x + view.width} y2={at} stroke="currentColor" stroke-opacity={at === 0 ? 0.6 : 0.18} vector-effect="non-scaling-stroke" />)}
-        <rect x={owner.frame.x} y={owner.frame.y} width={owner.frame.width} height={owner.frame.height} fill="none" stroke="currentColor" stroke-opacity={0.8} stroke-dasharray="4 3" vector-effect="non-scaling-stroke"><title>Picture frame</title></rect>
+        {pictureFrame !== null && <rect x={pictureFrame.x} y={pictureFrame.y} width={pictureFrame.width} height={pictureFrame.height} fill="none" stroke="currentColor" stroke-opacity={0.8} stroke-dasharray="4 3" vector-effect="non-scaling-stroke"><title>Picture frame</title></rect>}
         {owner.under.map((shape, index) => editing("under", index) ? null : outline(shape.points, true, "#3366ff", false, `u${index}`))}
         {owner.solid.map((shape, index) => editing("solid", index) ? null : outline(shape.points, shape.closed, "#dd3333", false, `s${index}`))}
         {draft !== null && checked !== null && checked.points.length > 0 && outline(checked.points, (draft.kind === "under" || draft.closed) && checked.points.length > 2, draft.kind === "solid" ? "#ff8800" : "#00aaaa", true, "draft")}
-        {draft !== null && checked !== null && checked.points.map(([x, y], index) => <circle key={`p${index}`} cx={clamp(x)} cy={clamp(y)} r={4 / scale} fill="#ffffff" stroke="#000000" vector-effect="non-scaling-stroke"><title>Point {index + 1}: {x}, {y}</title></circle>)}
+        {draft !== null && checked !== null && checked.points.map(([x, y], index) => <circle key={`p${index}`} cx={x} cy={y} r={4 / scale} fill="#ffffff" stroke="#000000" vector-effect="non-scaling-stroke"><title>Point {index + 1}: {x}, {y}</title></circle>)}
         <path d={`M ${-6 / scale} 0 H ${6 / scale} M 0 ${-6 / scale} V ${6 / scale}`} stroke="currentColor" stroke-width={2} fill="none" vector-effect="non-scaling-stroke"><title>Origin (0, 0): {owner.origin}</title></path>
       </svg>
     </div>
-    <p>Picture frame: x {owner.frame.x} to {owner.frame.x + owner.frame.width}, y {owner.frame.y} to {owner.frame.y + owner.frame.height}. The cross is (0, 0), {owner.origin}; negative values are left of or above it.{pointer === null ? "" : ` Pointer: ${pointer[0]}, ${pointer[1]}.`}</p>
-    {artNote !== "" && <p>{artNote}</p>}
+    <p>{pictureFrame === null
+      ? `Picture bounds unknown. The grid is navigation space only. The cross is (0, 0), ${owner.origin}; negative values are left of or above it.`
+      : `Picture frame: x ${pictureFrame.x} to ${pictureFrame.x + pictureFrame.width}, y ${pictureFrame.y} to ${pictureFrame.y + pictureFrame.height}. The cross is (0, 0), ${owner.origin}; negative values are left of or above it.`}{pointer === null ? "" : ` Pointer: ${pointer[0]}, ${pointer[1]}.`}</p>
+    {artNote !== "" && <p role={managed === null ? undefined : "status"} data-tkr-managed-preview={managed === null ? undefined : "true"}>{artNote}</p>}
     {(["solid", "under"] as const).map((kind) => <section key={kind} aria-label={kind === "solid" ? "Solid barriers" : "Walk-behind regions"}>
       <h3>{kind === "solid" ? "Solid barriers" : "Walk-behind regions"}</h3>
       <ul aria-label={kind === "solid" ? "Solid barrier list" : "Walk-behind region list"}>
