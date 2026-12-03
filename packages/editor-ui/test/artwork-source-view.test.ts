@@ -28,6 +28,9 @@ const SOURCE = [
   "retired: {layers: [], frames: [], regions: []}",
   "",
 ].join("\n");
+const SHARED_ID_SOURCE = SOURCE.replace(/\b(id|layer|region): (?:ink|bank|still)\b/g, "$1: shared");
+const SCALAR_NAMES = { layers: "Ink", frames: "Still", regions: "Bank" } as const;
+const SCALAR_COLLECTIONS = ["layers", "frames", "regions"] as const;
 
 let mount: typeof mountEditor;
 let act: (callback: () => void | Promise<void>) => Promise<void> | void;
@@ -60,8 +63,8 @@ interface Setup {
   readonly pending: PendingEdits;
 }
 
-async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict" | "saving"> | null = null): Promise<Setup> {
-  const host = createMemoryPlatformServices({ files: { [PATH]: new TextEncoder().encode(SOURCE) } });
+async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict" | "saving"> | null = null, source = SOURCE): Promise<Setup> {
+  const host = createMemoryPlatformServices({ files: { [PATH]: new TextEncoder().encode(source) } });
   const opened = await openArtworkSourceDocument(host.fs, createDocumentIdentity("memory-project", PATH));
   ok(opened.ok);
   const model = opened.document;
@@ -107,6 +110,116 @@ async function settleUntil(done: () => boolean, message = "the artwork source ed
     await act(async () => { await Promise.resolve(); });
   }
   ok(done(), message);
+}
+
+function scalarControls(root: HTMLElement, collection: keyof typeof SCALAR_NAMES) {
+  const scope = root.querySelector<HTMLElement>(`section[aria-label="Artwork ${collection}"]`);
+  ok(scope);
+  const input = scope.querySelector<HTMLInputElement>("input");
+  const apply = [...scope.querySelectorAll("button")].find((button) => button.textContent === "Apply");
+  ok(input && apply);
+  return { input, apply };
+}
+
+test("scalar name drafts isolate equal IDs through apply, discard, history and save", async () => {
+  const s = await setup(null, SHARED_ID_SOURCE);
+  const decoder = new TextDecoder();
+  try {
+    s.gate.delayed = false;
+    const layers = scalarControls(s.root, "layers");
+    const frames = scalarControls(s.root, "frames");
+    const regions = scalarControls(s.root, "regions");
+    await type(layers.input, "Layer draft");
+    await type(frames.input, "Frame draft");
+    await type(regions.input, "Region draft");
+    equal(layers.input.value, "Layer draft");
+    equal(frames.input.value, "Frame draft");
+    equal(regions.input.value, "Region draft");
+    await act(async () => {
+      layers.apply.click();
+      ok((await s.pending.settle("query")).ok);
+    });
+    const expected = SHARED_ID_SOURCE.replace("name: Ink,", 'name: "Layer draft",');
+    equal(decoder.decode(s.model.serialize()), expected);
+    equal(frames.input.value, "Frame draft");
+    equal(regions.input.value, "Region draft");
+    equal(s.save.disabled, true);
+    equal((await s.pending.settle("explicit")).ok, false);
+    equal(decoder.decode(s.services.bytesOf(PATH)), SHARED_ID_SOURCE);
+
+    const discard = [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Discard unapplied changes");
+    ok(discard);
+    await act(() => discard.click());
+    equal(frames.input.value, "Still");
+    equal(regions.input.value, "Bank");
+    equal(decoder.decode(s.model.serialize()), expected);
+    equal(s.save.disabled, false);
+    const edit = s.model.getSnapshot().edits.at(-1);
+    ok(edit);
+    await act(() => { ok(s.model.undo(edit.editId).ok); });
+    equal(decoder.decode(s.model.serialize()), SHARED_ID_SOURCE);
+    equal(layers.input.value, "Ink");
+    await act(() => { ok(s.model.redo(edit.editId).ok); });
+    equal(decoder.decode(s.model.serialize()), expected);
+    equal(frames.input.value, "Still");
+    equal(regions.input.value, "Bank");
+    ok((await s.pending.settle("explicit")).ok);
+    await act(async () => { ok((await s.view.save()).ok); });
+    equal(decoder.decode(s.services.bytesOf(PATH)), expected);
+    const reopened = await openArtworkSourceDocument(s.services.fs, createDocumentIdentity("memory-project", PATH));
+    ok(reopened.ok);
+    equal(decoder.decode(reopened.document.serialize()), expected);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+for (const afterApply of [false, true]) {
+  test(`scalar name acknowledgements preserve independent newer drafts (${afterApply ? "snapshot before response" : "response releases snapshot"})`, async () => {
+    const decoder = new TextDecoder();
+    for (const target of SCALAR_COLLECTIONS) {
+      const s = await setup(null, SHARED_ID_SOURCE);
+      try {
+        s.gate.afterApply = afterApply;
+        for (const collection of SCALAR_COLLECTIONS) {
+          await type(scalarControls(s.root, collection).input, `${collection} draft`);
+        }
+        await act(() => scalarControls(s.root, target).apply.click());
+        await settleUntil(() => s.gate.release !== undefined);
+        equal(s.model.getSnapshot().artwork[target][0]?.name, afterApply ? `${target} draft` : SCALAR_NAMES[target]);
+        for (const collection of SCALAR_COLLECTIONS) {
+          await type(scalarControls(s.root, collection).input, `${collection} newer`);
+        }
+        await act(async () => {
+          s.gate.release!();
+          ok((await s.pending.settle("query")).ok);
+        });
+        for (const collection of SCALAR_COLLECTIONS) {
+          equal(scalarControls(s.root, collection).input.value, `${collection} newer`);
+          equal(s.model.getSnapshot().artwork[collection][0]?.name, collection === target ? `${target} draft` : SCALAR_NAMES[collection]);
+        }
+        await act(async () => {
+          scalarControls(s.root, target).apply.click();
+          ok((await s.pending.settle("query")).ok);
+        });
+        for (const collection of SCALAR_COLLECTIONS) {
+          equal(scalarControls(s.root, collection).input.value, `${collection} newer`);
+        }
+        const expected = SHARED_ID_SOURCE.replace(`name: ${SCALAR_NAMES[target]}`, `name: "${target} newer"`);
+        equal(decoder.decode(s.model.serialize()), expected);
+        equal(s.save.disabled, true, "other namespaces still have unapplied drafts");
+        equal(decoder.decode(s.services.bytesOf(PATH)), SHARED_ID_SOURCE);
+      } finally {
+        await act(async () => {
+          s.gate.release?.();
+          await s.pending.settle("query");
+        });
+        s.handle.dispose();
+        s.root.remove();
+      }
+    }
+  });
 }
 
 function canvasControls(root: HTMLElement) {
