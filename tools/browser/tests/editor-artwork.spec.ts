@@ -6,6 +6,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import { artworkSourceCodec, boardToScreen, clampViewport, type Viewport } from "@tk-reawakened/editor-model";
 import { BinaryReader, createEmptyBoard, expandTileToRgba, readBoard, readTileBitmap, readTileset, TILE_BITMAP_MAGIC, tilesetDetail, writeBoard, writeTileBitmap, writeTileset } from "@tk-reawakened/core";
 import { runTracerScene } from "@tk-reawakened/runner-harness";
+import { drawNativeShape } from "@tk-reawakened/editor-vscode-test/native-geometry-fixture";
 
 type ProofWindow = Window & typeof globalThis & {
   __tkrCspViolations: string[];
@@ -2925,5 +2926,112 @@ test("browser native artwork draws moves and resizes stable regions without publ
   await map.scrollIntoViewIfNeeded();
   await expect(shape).toBeVisible();
   await testInfo.attach("native-regions-compact", { body: await page.screenshot({ path: testInfo.outputPath("native-regions-compact.png") }), contentType: "image/png" });
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("browser native managed tile previews the named crop and refreshes its real bounds without publishing pixels", async ({ page }, testInfo) => {
+  // Permanent fast-test exception: actual OPFS reads, canvas pixels, linked-view reactivation and saved
+  // geometry must cross the browser boundary; unit tests cannot prove that lifecycle. Bound it to 20s.
+  test.setTimeout(20_000);
+  page.setDefaultTimeout(10_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const errors = observeErrors(page);
+  const roof = artworkRoofFixture();
+  const source = roof.source.replace("[1, 1, 1, 1]", "[12, 8, 40, 36]");
+  const tilePath = "Tiles/managed-roof.tkrtle";
+  const sample = `sample: {source: ${roof.fixture.path}, frame: still, region: edge}`;
+  const tile = `# Keep the shared artwork reference.\ncontract: tile\nversion: 1.0.0-pre.1\nname: Managed roof\nprojection: 2d\nrole: wall\nvisual: {transparent: {mode: alpha}, ${sample}}\n`;
+  const keyedTilePath = "Tiles/keyed-roof.tkrtle";
+  const keyedTile = tile.replace("name: Managed roof", "name: Keyed roof").replace("{mode: alpha}", "{mode: colorKey, color: [165, 77, 52]}");
+  const files = roof.files.map((file) => file.path === roof.fixture.path
+    ? { path: file.path, bytes: Array.from(new TextEncoder().encode(source)) } : file);
+  files.push({ path: tilePath, bytes: Array.from(new TextEncoder().encode(tile)) });
+  files.push({ path: keyedTilePath, bytes: Array.from(new TextEncoder().encode(keyedTile)) });
+  const folder = await installProject(page, files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, tilePath);
+  const geometry = page.getByRole("region", { name: "Collision and walk-behind", exact: true });
+  const pictureFrame = geometry.locator("svg rect").filter({ hasText: /^Picture frame$/ });
+  const pixel = (x: number, y: number) => geometry.evaluate((element, point) => {
+    const canvas = element.querySelector<HTMLCanvasElement>(".tkr-geometry-picture canvas");
+    const drawing = element.querySelector<SVGSVGElement>("[data-tkr-geometry-canvas]");
+    const context = canvas?.getContext("2d");
+    if (canvas === null || drawing === null || context === undefined || context === null) throw new Error("The native tile did not paint a real preview.");
+    const box = drawing.viewBox.baseVal;
+    return Array.from(context.getImageData(
+      Math.floor((point.x - box.x + 0.5) * canvas.width / box.width),
+      Math.floor((point.y - box.y + 0.5) * canvas.height / box.height), 1, 1,
+    ).data);
+  }, { x, y });
+  await expect(pictureFrame).toHaveAttribute("x", "0");
+  await expect(pictureFrame).toHaveAttribute("y", "0");
+  await expect(pictureFrame).toHaveAttribute("width", "40");
+  await expect(pictureFrame).toHaveAttribute("height", "36");
+  await expect.poll(() => pixel(20, 6)).toEqual([165, 77, 52, 255]);
+  await expect.poll(() => pixel(0, 0)).toEqual([0, 0, 0, 0]);
+  await drawNativeShape(page, expect, "solid", "Managed rail", [[0, 12], [40, 12]]);
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect.poll(async () => new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, tilePath)))).toContain("Managed rail");
+  const savedTile = await storedBytes(page, folder, tilePath);
+  expect(new TextDecoder().decode(new Uint8Array(savedTile))).toContain(sample);
+  expect(new TextDecoder().decode(new Uint8Array(savedTile))).toContain("# Keep the shared artwork reference.");
+  expect(await storedBytes(page, folder, roof.fixture.path)).toEqual(Array.from(new TextEncoder().encode(source)));
+  await testInfo.attach("managed-tile-wide", { body: await page.screenshot({ path: testInfo.outputPath("managed-tile-wide.png") }), contentType: "image/png" });
+  await page.setViewportSize({ width: 560, height: 1000 });
+  await geometry.locator(".tkr-geometry-picture").scrollIntoViewIfNeeded();
+  await expect(pictureFrame).toBeVisible();
+  await testInfo.attach("managed-tile-compact", { body: await page.screenshot({ path: testInfo.outputPath("managed-tile-compact.png") }), contentType: "image/png" });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await openFile(page, keyedTilePath);
+  await expect(pictureFrame).toHaveAttribute("width", "40");
+  await expect.poll(() => pixel(20, 6)).toEqual([0, 0, 0, 0]);
+  await expect.poll(() => pixel(16, 28)).toEqual([83, 58, 38, 255]);
+  expect(await storedBytes(page, folder, keyedTilePath)).toEqual(Array.from(new TextEncoder().encode(keyedTile)));
+  await page.getByRole("tab", { name: tilePath, exact: true }).click();
+  await expect.poll(() => pixel(20, 6)).toEqual([165, 77, 52, 255]);
+
+  // Edit the source through its real UI; returning to the retained tile view must invalidate the crop.
+  await openFile(page, roof.fixture.path);
+  const artwork = page.getByRole("main", { name: "Native artwork source" });
+  const crop = artwork.getByRole("region", { name: "Artwork frames" }).getByRole("group", { name: /\(still\)$/ })
+    .getByRole("group", { name: "edge crop", exact: true });
+  await crop.getByLabel("Width", { exact: true }).fill("38");
+  await crop.getByRole("button", { name: "Apply crop", exact: true }).click();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect.poll(async () => new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, roof.fixture.path))))
+    .toContain("rect: [12, 8, 38, 36]");
+  await page.getByRole("tab", { name: tilePath, exact: true }).click();
+  await expect(pictureFrame).toHaveAttribute("width", "38");
+  await expect(pictureFrame).toHaveAttribute("height", "36");
+  await expect.poll(() => pixel(20, 6)).toEqual([165, 77, 52, 255]);
+  await expect(geometry.locator('[data-tkr-shape="solid:0"]')).toContainText("Managed rail");
+
+  const checkpoints = await savedCheckpointGroups(page, folder);
+  const damaged = [...roof.fixture.payloads.entries()][4]!;
+  await page.getByRole("tab", { name: roof.fixture.path, exact: true }).click();
+  await writeProjectFile(page, folder, damaged[0], [1, 2, 3]);
+  await page.getByRole("tab", { name: tilePath, exact: true }).click();
+  await expect(geometry).toContainText(/preview unavailable/i);
+  await expect(pictureFrame).toHaveCount(0);
+  await expect(geometry).toContainText(/picture.*unknown/i);
+  await expect.poll(() => geometry.evaluate((element) => {
+    const canvas = element.querySelector<HTMLCanvasElement>(".tkr-geometry-picture canvas");
+    if (canvas === null) return false;
+    const context = canvas.getContext("2d");
+    if (context === null) throw new Error("The native geometry canvas has no context.");
+    return context.getImageData(0, 0, canvas.width, canvas.height).data.some((value, index) => index % 4 === 3 && value !== 0);
+  })).toBe(false);
+  await expect(geometry.getByRole("button", { name: "New solid barrier", exact: true })).toBeEnabled();
+  await writeProjectFile(page, folder, damaged[0], damaged[1]);
+  await page.getByRole("tab", { name: roof.fixture.path, exact: true }).click();
+  await page.getByRole("tab", { name: tilePath, exact: true }).click();
+  await expect(pictureFrame).toHaveAttribute("width", "38");
+  await expect.poll(() => pixel(20, 6)).toEqual([165, 77, 52, 255]);
+  expect(await storedBytes(page, folder, tilePath)).toEqual(savedTile);
+  for (const [path, bytes] of roof.fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
+  expect(await storedBytes(page, folder, roof.roofPath)).toEqual(roof.roof);
+  expect(await savedCheckpointGroups(page, folder)).toEqual(checkpoints);
   await assertCleanSurface(page, errors, testInfo);
 });

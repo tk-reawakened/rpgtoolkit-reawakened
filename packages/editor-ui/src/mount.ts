@@ -351,12 +351,16 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       ...(ctx.navigation?.pickAsset === undefined ? {} : { pickAsset: ctx.navigation.pickAsset }),
     });
   } else if (isNativeGeometryView(document)) {
+    const hostFs = ctx.services.fs;
+    const previewStorage = hostFs?.listProject !== undefined && hostFs.readProjectBounded !== undefined
+      ? { listProject: hostFs.listProject.bind(hostFs), readProjectBounded: hostFs.readProjectBounded.bind(hostFs) } : null;
     const browserFs = ctx.browser?.fs;
     view = createElement(NativeGeometryView, {
       doc: document,
       pendingEdits,
       capabilities,
       onEdited,
+      previewStorage,
       ...(browserFs === undefined ? {} : { readFile: async (path: string) => { const result = await browserFs.read(path); return result.ok ? result.value : null; } }),
     });
   } else if (isSpecialMoveView(document)) {

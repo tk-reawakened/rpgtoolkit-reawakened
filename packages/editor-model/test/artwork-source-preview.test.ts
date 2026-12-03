@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
-import { previewArtworkSource, type ArtworkSourcePreviewResult } from "../src/index.ts";
+import { previewArtworkSource, previewManagedArtworkSample, type ArtworkSourcePreviewResult, type ManagedArtworkSamplePreviewResult } from "../src/index.ts";
 import type { DirectoryEntry, ReadSignal } from "@tk-reawakened/platform-services";
 
 const crc32 = (bytes: Uint8Array): number => {
@@ -51,6 +51,22 @@ function source(base: string, top: string, patch: string): string {
     `    overrides: [{png: .tkr-artwork-pixels/${patch}.png, offset: [1, 0]}]`,
     "retired: {layers: [], frames: [], regions: []}", "",
   ].join("\n");
+}
+function managedManifest(payloadDigest: string, options: { readonly region?: boolean; readonly frameRegion?: boolean; readonly retiredRegion?: boolean; readonly retiredFrame?: boolean } = {}): string {
+  return [
+    "contract: artwork-source", "version: 1.0.0-pre.1", "canvas: [4, 3]",
+    "layers: [{id: ink, name: Ink, visible: true, opacity: 255}]",
+    options.region === false || options.retiredRegion ? "regions: []" : "regions: [{id: crop, name: Crop}]",
+    "frames:",
+    `  - {id: still, name: Still, durationMs: 100, cels: [{layer: ink, png: .tkr-artwork-pixels/${payloadDigest}.png, offset: [1, 1]}],`,
+    `     regions: ${options.region === false || options.frameRegion === false || options.retiredRegion ? "[]" : "[{region: crop, rect: [1, 1, 2, 1]}]"}, recipe: null, overrides: []}`,
+    `retired: {layers: [], frames: ${options.retiredFrame ? "[old]" : "[]"}, regions: ${options.retiredRegion ? "[crop, old]" : "[]"}}`,
+    "",
+  ].join("\n");
+}
+
+function assertManagedSuccess(result: ManagedArtworkSamplePreviewResult): asserts result is Extract<ManagedArtworkSamplePreviewResult, { readonly ok: true }> {
+  if (!result.ok) throw new Error(`expected managed artwork preview success: ${result.message}`);
 }
 function storage(files: Readonly<Record<string, Uint8Array>>, reads: string[] = []) {
   const entries = new Map<string, DirectoryEntry[]>();
@@ -360,4 +376,131 @@ test("managed payload digests and canonical PNG CRCs are checked before decoding
     if (!result.ok && testCase.name === "CRC") assertCondition(result.message.includes("Managed artwork payload"));
     equal(reads.length, 1, "aliases of one canonical image read only once");
   }
+});
+test("managed preview returns the full frame and exact non-square offset crop", async () => {
+  const pixels = png([[11, 22, 33, 255], [44, 55, 66, 255]]);
+  const name = digest(pixels);
+  const reads: string[] = [];
+  const fs = storage({ "Art/root.tkrart": new TextEncoder().encode(managedManifest(name)), [`.tkr-artwork-pixels/${name}.png`]: pixels }, reads);
+  const result = await previewManagedArtworkSample({
+    projectId: "p", sample: { source: "art/root.tkrart", frame: "still", region: "crop" }, fs, signal: signal(),
+  });
+  assertManagedSuccess(result);
+  equal(result.picture.w, 4);
+  equal(result.picture.h, 3);
+  deepEqual([...result.picture.rgba], [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 11, 22, 33, 255, 44, 55, 66, 255, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  ]);
+  deepEqual(result.rect, [1, 1, 2, 1]);
+  deepEqual(reads, ["Art/root.tkrart", `.tkr-artwork-pixels/${name}.png`]);
+});
+
+test("managed preview rejects missing, retired and incomplete references before image reads", async () => {
+  const pixels = png([[1, 2, 3, 255], [4, 5, 6, 255]]);
+  const name = digest(pixels);
+  const cases = [
+    { source: "Art/missing.tkrart", frame: "still", region: "crop", manifest: managedManifest(name), message: "does not exist", rootRead: false },
+    { source: "Art/root.tkrart", frame: "old", region: "crop", manifest: managedManifest(name, { retiredFrame: true }), message: "no frame named", rootRead: true },
+    { source: "Art/root.tkrart", frame: "still", region: "old", manifest: managedManifest(name, { retiredRegion: true }), message: "no region named", rootRead: true },
+    { source: "Art/root.tkrart", frame: "still", region: "crop", manifest: managedManifest(name, { region: false }), message: "no region named", rootRead: true },
+    { source: "Art/root.tkrart", frame: "still", region: "crop", manifest: managedManifest(name, { frameRegion: false }), message: "no rectangle", rootRead: true },
+  ];
+  for (const testCase of cases) {
+    const reads: string[] = [];
+    const fs = storage({
+      "Art/root.tkrart": new TextEncoder().encode(testCase.manifest),
+      [`.tkr-artwork-pixels/${name}.png`]: pixels,
+    }, reads);
+    const result = await previewManagedArtworkSample({
+      projectId: "p", sample: { source: testCase.source, frame: testCase.frame, region: testCase.region }, fs, signal: signal(),
+    });
+    equal(result.ok, false);
+    if (!result.ok) equal(result.message.includes(testCase.message), true, `${testCase.source}#${testCase.frame}/${testCase.region}: ${result.message}`);
+    deepEqual(reads, testCase.rootRead ? ["Art/root.tkrart"] : []);
+  }
+});
+
+test("managed preview reports unsupported bounded root reads without reading pixels", async () => {
+  const pixels = png([[1, 2, 3, 255], [4, 5, 6, 255]]);
+  const name = digest(pixels);
+  const reads: string[] = [];
+  const base = storage({ "Art/root.tkrart": new TextEncoder().encode(managedManifest(name)), [`.tkr-artwork-pixels/${name}.png`]: pixels }, reads);
+  const fs = {
+    listProject: base.listProject,
+    readProjectBounded: async (_projectId: string, path: string) => {
+      reads.push(path);
+      return { ok: false as const, error: { code: "unavailable" as const, message: "bounded reads unavailable" } };
+    },
+  };
+  const result = await previewManagedArtworkSample({
+    projectId: "p", sample: { source: "Art/root.tkrart", frame: "still", region: "crop" }, fs, signal: signal(),
+  });
+  equal(result.ok, false);
+  if (!result.ok) assertCondition(result.message.includes("bounded reads unavailable"));
+  deepEqual(reads, ["Art/root.tkrart"]);
+});
+
+test("managed preview bounds the root manifest before any image read", async () => {
+  const pixels = png([[1, 2, 3, 255], [4, 5, 6, 255]]);
+  const name = digest(pixels);
+  const reads: string[] = [];
+  const base = storage({ "Art/root.tkrart": new TextEncoder().encode(managedManifest(name)), [`.tkr-artwork-pixels/${name}.png`]: pixels }, reads);
+  let requestedBound = 0;
+  const fs = {
+    listProject: base.listProject,
+    readProjectBounded: async (_projectId: string, path: string, maxBytes: number) => {
+      reads.push(path);
+      requestedBound = maxBytes;
+      return { ok: true as const, value: new Uint8Array(maxBytes + 1) };
+    },
+  };
+  const result = await previewManagedArtworkSample({
+    projectId: "p", sample: { source: "Art/root.tkrart", frame: "still", region: "crop" }, fs, signal: signal(),
+  });
+  equal(result.ok, false);
+  if (!result.ok) assertCondition(result.message.includes("4 MiB"));
+  equal(requestedBound, 4 * 1024 * 1024);
+  deepEqual(reads, ["Art/root.tkrart"]);
+});
+
+test("managed preview rejects cancellation after a bounded root read completes late", async () => {
+  let aborted = false;
+  const cancelled: ReadSignal = { get aborted() { return aborted; }, addEventListener() {}, removeEventListener() {} };
+  const pixels = png([[1, 2, 3, 255], [4, 5, 6, 255]]);
+  const name = digest(pixels);
+  const rootBytes = new TextEncoder().encode(managedManifest(name));
+  const reads: string[] = [];
+  const base = storage({ "Art/root.tkrart": rootBytes, [`.tkr-artwork-pixels/${name}.png`]: pixels }, reads);
+  const fs = {
+    listProject: base.listProject,
+    readProjectBounded: async (_projectId: string, path: string) => {
+      reads.push(path);
+      aborted = true;
+      return { ok: true as const, value: rootBytes };
+    },
+  };
+  const result = await previewManagedArtworkSample({
+    projectId: "p", sample: { source: "Art/root.tkrart", frame: "still", region: "crop" }, fs, signal: cancelled,
+  });
+  equal(result.ok, false);
+  if (!result.ok) assertCondition(result.message.includes("cancelled"));
+  deepEqual(reads, ["Art/root.tkrart"]);
+});
+
+test("managed preview preserves payload digest preflight", async () => {
+  const pixels = png([[1, 2, 3, 255], [4, 5, 6, 255]]);
+  const wrongName = "0".repeat(64);
+  const reads: string[] = [];
+  const fs = storage({
+    "Art/root.tkrart": new TextEncoder().encode(managedManifest(wrongName)),
+    [`.tkr-artwork-pixels/${wrongName}.png`]: pixels,
+  }, reads);
+  const result = await previewManagedArtworkSample({
+    projectId: "p", sample: { source: "Art/root.tkrart", frame: "still", region: "crop" }, fs, signal: signal(),
+  });
+  equal(result.ok, false);
+  if (!result.ok) assertCondition(result.message.includes("SHA-256"));
+  deepEqual(reads, ["Art/root.tkrart", `.tkr-artwork-pixels/${wrongName}.png`]);
 });
