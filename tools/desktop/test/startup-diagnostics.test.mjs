@@ -9,7 +9,10 @@ import {
   observedDesktopTarget,
   REQUIRED_STARTUP_STAGES,
   selectExpectedDesktopTarget,
+  selectDesktopBootstrapTarget,
+  isOwnedDesktopBootstrapDocument,
   STARTUP_SNAPSHOT_EXPRESSION,
+  waitForExpectedPageUrl,
 } from "../startup-diagnostics.mjs";
 
 const HASH = "a".repeat(64);
@@ -40,9 +43,67 @@ test("target selection requires the exact app page and preserves safe metadata",
   assert.deepEqual(observedDesktopTarget([wrongUrl]), {
     id: "other-page",
     type: "page",
-    url: "app://player<path>",
+    url: "app://player/packages/other.html",
     title: "TK Reawakened player",
   });
+  assert.deepEqual(observedDesktopTarget([{
+    ...wrongUrl,
+    url: "https://user:secret@example.test/safe/route?token=private",
+  }]), {
+    id: "other-page",
+    type: "page",
+    url: "https://example.test/safe/route",
+    title: "TK Reawakened player",
+  });
+});
+
+test("bootstrap target and loaded document belong to one completed Electron webContents", () => {
+  const blank = {
+    id: "blank-1",
+    type: "page",
+    url: "about:blank",
+    title: "",
+    webSocketDebuggerUrl: "ws://private",
+  };
+  assert.deepEqual(selectDesktopBootstrapTarget([blank]), blank);
+  assert.equal(selectDesktopBootstrapTarget([{ ...blank, url: "" }])?.url, "");
+  assert.equal(selectDesktopBootstrapTarget([blank, { ...blank, id: "blank-2" }]), null);
+  assert.equal(selectDesktopBootstrapTarget([{ ...blank, url: target.url }]), null);
+  const document = {
+    href: "about:blank",
+    readyState: "complete",
+    bootstrap: { processId: 1024, webContentsId: 7 },
+  };
+  assert.equal(isOwnedDesktopBootstrapDocument(document, 1024, 7), true);
+  assert.equal(isOwnedDesktopBootstrapDocument({ ...document, readyState: "loading" }, 1024, 7), false);
+  assert.equal(isOwnedDesktopBootstrapDocument({ ...document, href: target.url }, 1024, 7), false);
+  assert.equal(isOwnedDesktopBootstrapDocument(document, 1025, 7), false);
+  assert.equal(isOwnedDesktopBootstrapDocument(document, 1024, 8), false);
+});
+test("page URL wait accepts the expected navigation after a complete old document", async () => {
+  const documents = [
+    { href: "app://player/packages/previous.html", readyState: "complete" },
+    { href: target.url, readyState: "loading" },
+  ];
+  const observed = await waitForExpectedPageUrl(async () => documents.shift(), target.url, async () => {}, 3);
+  assert.deepEqual(observed, { href: target.url, readyState: "loading" });
+});
+
+test("page URL wait rejects a mismatch that persists through its bounded deadline", async () => {
+  let attempts = 0;
+  let pauses = 0;
+  const observed = await waitForExpectedPageUrl(
+    async () => {
+      attempts += 1;
+      return { href: "app://player/packages/previous.html", readyState: "complete" };
+    },
+    target.url,
+    async () => { pauses += 1; },
+    3,
+  );
+  assert.equal(observed, null);
+  assert.equal(attempts, 3);
+  assert.equal(pauses, 2);
 });
 
 test("readiness requires positive error-free status bound to the complete requested-package trace", () => {
@@ -91,6 +152,7 @@ test("startup timeout preserves target metadata and pending stages without audio
   assert.match(failure.message, /launch-info\.resolved/);
   assert.match(failure.message, /"type":"page"/);
   assert.match(failure.message, /"id":"page-1"/);
+  assert.match(failure.message, /"expectedUrl":"app:\/\/player\/packages\/runner-desktop\/app\/player.html"/);
   assert.doesNotMatch(failure.message, /ws:\/\/must-not-leak|audio success/i);
   assert.match(STARTUP_SNAPSHOT_EXPRESSION, /slice\(-32\)/);
   assert.match(STARTUP_SNAPSHOT_EXPRESSION, /slice\(0, limit\)/);

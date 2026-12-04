@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { judgeMovement } from "./probe-judge.mjs";
 import { electronBinary } from "./electron-binary.mjs";
 import { probeDesktopCsp } from "./probe-csp.mjs";
-import { probeSf3Production } from "./sf3-production.mjs";
+import { installSf3ProofInstrumentation, probeSf3Production } from "./sf3-production.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,8 +32,11 @@ import {
   desktopStartupFailure,
   hasAdvancingLiveStatus,
   hasReadyDesktopStatus,
+  isOwnedDesktopBootstrapDocument,
   observedDesktopTarget,
   selectExpectedDesktopTarget,
+  selectDesktopBootstrapTarget,
+  waitForExpectedPageUrl,
 } from "./startup-diagnostics.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -241,7 +244,7 @@ function sf3ExpectedAudio(bankKind) {
   };
 }
 
-async function targets(port, expectedUrl) {
+async function targets(port, expectedUrl, allowAboutBlank = false) {
   let observed = null;
   for (let attempt = 0; attempt < 200; attempt += 1) {
     try {
@@ -249,7 +252,7 @@ async function targets(port, expectedUrl) {
       if (response.ok) {
         const list = await response.json();
         observed = observedDesktopTarget(list) ?? observed;
-        const page = selectExpectedDesktopTarget(list, expectedUrl);
+        const page = allowAboutBlank ? selectDesktopBootstrapTarget(list) : selectExpectedDesktopTarget(list, expectedUrl);
         if (page !== null) return { page, observed: page };
       }
     } catch {
@@ -436,6 +439,7 @@ async function main() {
   let child = null;
   let page = null;
   let mainDebugger = null;
+  let sf3Audio = null;
   const log = [];
   const sleep = (ms) => new Promise((wait) => setTimeout(wait, ms));
   const traceEnabled = !process.argv.includes("--verify-startup-trace-disabled");
@@ -473,6 +477,7 @@ async function main() {
       "--serve", root,
       "--game", pkg,
       "--page", "packages/runner-desktop/app/player.html",
+      ...(process.argv.includes("--sf3-production") ? ["--tkr-test-defer-navigation"] : []),
       ...(traceEnabled ? ["--tkr-test-startup-trace", "--tkr-test-expected-package-sha256", expectedPackageSha256] : []),
     ];
     const spawned = spawn(
@@ -499,7 +504,8 @@ async function main() {
         waitForDebuggerPort("Chromium remote-debugging port", () => browserDebuggingPort(directory), closed),
         waitForDebuggerPort("Node inspector port", () => inspectorPort, closed),
       ]);
-      const discovery = await targets(browserPort, expectedPageUrl);
+      const deferredNavigation = process.argv.includes("--sf3-production");
+      const discovery = await targets(browserPort, expectedPageUrl, deferredNavigation);
       const pageTarget = discovery.page;
       if (pageTarget === null) {
         throw await desktopStartupFailure({
@@ -523,21 +529,61 @@ async function main() {
         expectedUrl: expectedPageUrl,
         evaluatePage: evaluateOnPage,
       });
-      let pageState = null;
-      try {
-        let exactPageUrl = false;
-        for (let poll = 0; poll < 40; poll += 1) {
-          const observedPage = await evaluateOnPage("({ href: window.location.href, readyState: document.readyState })", { timeoutMs: 1_500 });
-          if (observedPage?.href === expectedPageUrl) {
-            exactPageUrl = true;
-            break;
-          }
-          if (observedPage?.readyState !== "loading") {
-            throw new Error("the attached page settled at a URL other than the exact live player URL");
-          }
+      if (deferredNavigation) {
+        if (sf3Audio === null) throw new Error("desktop SF3 proof did not prepare its observer before the player’s first navigation");
+        const ownerResult = await attachedDebugger.send("Runtime.evaluate", {
+          expression: `(() => {
+            const electron = process.mainModule.require("electron");
+            return {
+              pid: process.pid,
+              userDataDirectory: electron.app.getPath("userData"),
+              webContentsIds: electron.BrowserWindow.getAllWindows().map(window => window.webContents.id),
+            };
+          })()`,
+          returnByValue: true,
+        });
+        const owner = ownerResult.result.value;
+        if (owner?.pid !== spawned.pid || owner?.userDataDirectory !== directory
+          || !Array.isArray(owner.webContentsIds) || owner.webContentsIds.length !== 1
+          || !Number.isSafeInteger(owner.webContentsIds[0])) {
+          throw await startupFailure("the deferred player window does not belong to this Electron launch", new Error(JSON.stringify({
+            pidMatches: owner?.pid === spawned.pid,
+            profileMatches: owner?.userDataDirectory === directory,
+            webContentsCount: owner?.webContentsIds?.length ?? null,
+          })));
+        }
+        let bootstrapPage = null;
+        for (let poll = 0; poll < 80; poll += 1) {
+          bootstrapPage = await evaluateOnPage(`({
+            href: location.href,
+            readyState: document.readyState,
+            bootstrap: window.__tkrDesktopBootstrap ?? null,
+          })`);
+          if (isOwnedDesktopBootstrapDocument(bootstrapPage, owner.pid, owner.webContentsIds[0])) break;
           await sleep(50);
         }
-        if (!exactPageUrl) throw new Error("the attached page did not settle at the exact live player URL");
+        if (!isOwnedDesktopBootstrapDocument(bootstrapPage, owner.pid, owner.webContentsIds[0])) {
+          throw await startupFailure("the exact BrowserWindow did not finish its about:blank bootstrap before instrumentation", new Error(JSON.stringify({
+            href: bootstrapPage?.href ?? null,
+            readyState: bootstrapPage?.readyState ?? null,
+            bootstrapPresent: bootstrapPage?.bootstrap !== null && bootstrapPage?.bootstrap !== undefined,
+            processMatches: bootstrapPage?.bootstrap?.processId === owner.pid,
+            webContentsMatches: bootstrapPage?.bootstrap?.webContentsId === owner.webContentsIds[0],
+          })));
+        }
+        sf3Audio.proofDocumentToken = await installSf3ProofInstrumentation(attachedPage, sf3Audio);
+        const navigation = await attachedPage.send("Page.navigate", { url: expectedPageUrl });
+        if (navigation.errorText !== undefined || typeof navigation.frameId !== "string") {
+          throw await startupFailure("CDP did not acknowledge navigation to the packaged player", new Error(JSON.stringify({
+            errorText: navigation.errorText ?? null,
+            frameIdPresent: typeof navigation.frameId === "string",
+          })));
+        }
+      }
+      let pageState = null;
+      try {
+        const observedPage = await waitForExpectedPageUrl(evaluateOnPage, expectedPageUrl, sleep);
+        if (observedPage === null) throw new Error("the attached page did not settle at the exact live player URL");
         await evaluateOnPage("document.querySelector('#screen')?.focus(); window.dispatchEvent(new Event('focus'));", { timeoutMs: 1_500 });
         for (let poll = 0; poll < 80; poll += 1) {
           pageState = await evaluateOnPage("({ href: window.location.href, live: window.__live ?? null, startupTrace: window.__tkrStartupTrace ?? null })", { timeoutMs: 1_500 });
@@ -568,8 +614,8 @@ async function main() {
         userDataDirectory: directory,
         opened: pageState.live,
         startupTrace,
-        target: observedDesktopTarget([pageTarget]),
         log: chunks,
+        target: observedDesktopTarget([{ ...pageTarget, url: expectedPageUrl }]),
       };
     } catch (error) {
       await cleanupProbe(spawned, attachedDebugger, attachedPage, directory);
@@ -584,6 +630,11 @@ async function main() {
     expectedPackageSha256 = rawArgument("--tkr-test-expected-package-sha256") ?? requestedPackageSha256;
     if (!/^[a-f0-9]{64}$/.test(expectedPackageSha256)) throw new Error("the requested desktop package digest must be a lowercase SHA-256");
     expectedPageUrl = desktopPlayerUrl(traceEnabled, expectedPackageSha256);
+    if (process.argv.includes("--sf3-production")) {
+      const bankKindIndex = process.argv.indexOf("--expected-bank");
+      if (bankKindIndex < 0) throw new Error("desktop SF3 production proof requires --expected-bank sf3|sf2");
+      sf3Audio = { ...sf3ExpectedAudio(process.argv[bankKindIndex + 1]), expectedPackageSha256, expectedPageUrl };
+    }
     const launched = await launchWithRecovery({ attempt: (attempt) => launch(attempt) });
     child = launched.value.child;
     pageMetadata = launched.value.target;
@@ -610,9 +661,7 @@ async function main() {
       return;
     }
     if (process.argv.includes("--sf3-production")) {
-      const bankKindIndex = process.argv.indexOf("--expected-bank");
-      if (bankKindIndex < 0) throw new Error("desktop SF3 production proof requires --expected-bank sf3|sf2");
-      const proof = await probeSf3Production(page, evaluate, sleep, sf3ExpectedAudio(process.argv[bankKindIndex + 1]));
+      const proof = await probeSf3Production(page, evaluate, sleep, sf3Audio);
       console.log(JSON.stringify({ package: basename(pkg), target: pageMetadata, startupTrace, sf3Production: proof }, null, 2));
       return;
     }

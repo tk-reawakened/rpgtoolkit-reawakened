@@ -31,6 +31,16 @@ function safeText(value) {
     .replace(/\b[A-Za-z]:[\\/][^\s"'<>]*/g, "<path>")
     .slice(0, MAX_TEXT_LENGTH);
 }
+function safeUrl(value) {
+  if (value === null || value === undefined) return null;
+  try {
+    const url = new URL(String(value));
+    if (url.protocol === "file:") return "file://<path>";
+    return `${url.protocol}//${url.host}${url.pathname}`.slice(0, MAX_TEXT_LENGTH);
+  } catch {
+    return safeText(value);
+  }
+}
 
 function safeTrace(trace) {
   if (trace === null || typeof trace !== "object") return null;
@@ -54,7 +64,7 @@ function safePage(page) {
   const live = page.live;
   const progress = page.startupProgress;
   return {
-    href: safeText(page.href),
+    href: safeUrl(page.href),
     readyState: safeText(page.readyState),
     title: safeText(page.title),
     status: status === null || status === undefined ? null : {
@@ -92,7 +102,7 @@ function safeTarget(target) {
   return {
     id: safeText(target.id),
     type: safeText(target.type),
-    url: safeText(target.url),
+    url: safeUrl(target.url),
     title: safeText(target.title),
   };
 }
@@ -111,6 +121,32 @@ export function selectExpectedDesktopTarget(entries, expectedUrl) {
     title: typeof target.title === "string" ? target.title : "",
     webSocketDebuggerUrl: target.webSocketDebuggerUrl,
   };
+}
+export function selectDesktopBootstrapTarget(entries) {
+  if (!Array.isArray(entries)) return null;
+  const matches = entries.filter((entry) =>
+    entry?.type === "page"
+    && (entry.url === "" || entry.url === "about:blank")
+    && typeof entry.id === "string"
+    && typeof entry.webSocketDebuggerUrl === "string");
+  if (matches.length !== 1) return null;
+  const target = matches[0];
+  return {
+    id: target.id,
+    type: target.type,
+    url: target.url,
+    title: typeof target.title === "string" ? target.title : "",
+    webSocketDebuggerUrl: target.webSocketDebuggerUrl,
+  };
+}
+
+export function isOwnedDesktopBootstrapDocument(page, expectedProcessId, expectedWebContentsId) {
+  return Number.isSafeInteger(expectedProcessId)
+    && Number.isSafeInteger(expectedWebContentsId)
+    && page?.href === "about:blank"
+    && page.readyState === "complete"
+    && page.bootstrap?.processId === expectedProcessId
+    && page.bootstrap?.webContentsId === expectedWebContentsId;
 }
 
 export function observedDesktopTarget(entries) {
@@ -151,6 +187,14 @@ export function hasCompleteStartupTrace(trace, expectedPackageSha256) {
 export function hasReadyDesktopStatus(live, trace, expectedPackageSha256, traceRequired) {
   return hasAdvancingLiveStatus(live)
     && (!traceRequired || hasCompleteStartupTrace(trace, expectedPackageSha256));
+}
+export async function waitForExpectedPageUrl(evaluatePage, expectedUrl, sleep, attempts = 40) {
+  for (let poll = 0; poll < attempts; poll += 1) {
+    const observedPage = await evaluatePage("({ href: window.location.href, readyState: document.readyState })", { timeoutMs: 1_500 });
+    if (observedPage?.href === expectedUrl) return observedPage;
+    if (poll + 1 < attempts) await sleep(50);
+  }
+  return null;
 }
 
 export const STARTUP_SNAPSHOT_EXPRESSION = `(() => {
@@ -215,7 +259,7 @@ export async function desktopStartupFailure({ reason, originalError, target, exp
     message: safeText(originalError instanceof Error ? originalError.message : String(originalError)),
   };
   const evidence = {
-    expectedUrl: safeText(expectedUrl),
+    expectedUrl: safeUrl(expectedUrl),
     target: safeTarget(target),
     page,
     originalError: errorRecord,

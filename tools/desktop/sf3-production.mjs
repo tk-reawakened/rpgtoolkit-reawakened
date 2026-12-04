@@ -1,5 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+
 import { installWasmProvenance } from "@tk-reawakened/runner-web/testing";
+import { hasReadyDesktopStatus } from "./startup-diagnostics.mjs";
 
 const POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:;";
 const APPROVED_DECODER_SHA256 = readFileSync(new URL("../../packages/runner-web/test/approved-decoder-wasm.sha256", import.meta.url), "utf8").trim();
@@ -27,10 +30,12 @@ function assertRuntimeDecoder(uses, realm, bundleUrl, proofPrefixLines = 0) {
   }));
 }
 
-export async function probeSf3Production(page, evaluate, sleep, expected) {
+export async function installSf3ProofInstrumentation(page, expected) {
+  const proofDocumentToken = randomUUID();
   await page.send("Page.enable");
-  await page.send("Page.addScriptToEvaluateOnNewDocument", {
-    source: `(${installWasmProvenance.toString()})("page");
+  const installation = await page.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `window.__tkrSf3ProofDocumentToken = ${JSON.stringify(proofDocumentToken)};
+      (${installWasmProvenance.toString()})("page");
       (() => {
       window.__desktopSf3Cues = [];
       window.__tkrAudioCueObserver = cue => window.__desktopSf3Cues.push({ ...cue, observerOrder: window.__desktopSf3Cues.length + 1 });
@@ -92,7 +97,14 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
       };
     })();`,
   });
-  await page.send("Page.reload");
+  if (typeof installation.identifier !== "string" || installation.identifier.length === 0) {
+    throw new Error("CDP did not acknowledge installation of the pre-navigation SF3 observer");
+  }
+  return proofDocumentToken;
+}
+
+export async function probeSf3Production(page, evaluate, sleep, expected) {
+  const proofDocumentToken = expected.proofDocumentToken;
   let box = null;
   for (let attempt = 0; attempt < 200 && box === null; attempt += 1) {
     box = await evaluate(`(() => {
@@ -107,6 +119,7 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
   await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x, y: box.y, button: "left", clickCount: 1 });
 
   let live = null;
+  let proofDocumentReady = false;
   for (let attempt = 0; attempt < 600; attempt += 1) {
     live = await evaluate(`(() => {
       const cues = window.__desktopSf3Cues ?? [];
@@ -122,6 +135,8 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
         play: cues.find(cue => cue.kind === 'media.play' && cue.track === 'music'
           && cue.asset === ${JSON.stringify(expected.midiAsset)}) ?? null,
         page: {
+          href: window.location.href,
+          documentToken: window.__tkrSf3ProofDocumentToken ?? null,
           visibilityState: document.visibilityState,
           hasFocus: document.hasFocus(),
           startupTrace: window.__tkrStartupTrace ?? null,
@@ -129,12 +144,15 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
         },
       };
     })()`);
-    if (live.live?.tick > 0 && live.graph !== null && (expected.missingBankControl || live.bank !== null) && live.play !== null) break;
+    proofDocumentReady = live.page?.documentToken === proofDocumentToken
+      && live.page.href === expected.expectedPageUrl
+      && hasReadyDesktopStatus(live.live, live.page.startupTrace, expected.expectedPackageSha256, true);
+    if (proofDocumentReady && live.graph !== null && (expected.missingBankControl || live.bank !== null) && live.play !== null) break;
     await sleep(50);
   }
   const missingBankControl = expected.missingBankControl === true;
-  if (live?.live?.tick <= 0 || live?.graph === null || (!missingBankControl && live?.bank === null) || live?.play === null) {
-    throw new Error(`desktop packaged game did not reach the production audio graph: ${JSON.stringify(live)}`);
+  if (!proofDocumentReady || live?.graph === null || (!missingBankControl && live?.bank === null) || live?.play === null) {
+    throw new Error(`desktop packaged game did not reach the production audio graph on its instrumented first page: ${JSON.stringify(live)}`);
   }
   if ((!missingBankControl && (live.bank.asset !== expected.bankAsset || live.bank.kind !== "soundfont.set"))
     || live.play.kind !== "media.play" || live.play.asset !== expected.midiAsset || live.play.track !== "music"

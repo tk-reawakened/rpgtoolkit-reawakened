@@ -322,7 +322,16 @@ function createWindow(): BrowserWindow {
   });
   window.webContents.on("did-fail-load", (_event, code, description, url) => console.error(`load failed ${code} ${description} ${url}`));
   window.webContents.on("preload-error", (_event, path, error) => console.error(`preload error ${path}: ${error.message}`));
-  window.loadURL(playerPageUrl(page)).catch((error: unknown) => console.error(`loadURL: ${String(error)}`));
+  if (process.argv.includes("--tkr-test-defer-navigation")) {
+    const bootstrap = { processId: process.pid, webContentsId: window.webContents.id };
+    Object.assign(globalThis, { __tkrDesktopProofOwner: bootstrap });
+    window.loadURL("about:blank")
+      .then(() => window.isDestroyed() ? undefined
+        : window.webContents.executeJavaScript(`window.__tkrDesktopBootstrap = ${JSON.stringify(bootstrap)};`))
+      .catch((error: unknown) => console.error(`test bootstrap loadURL: ${String(error)}`));
+  } else {
+    window.loadURL(playerPageUrl(page)).catch((error: unknown) => console.error(`loadURL: ${String(error)}`));
+  }
   playerWindow = window;
   window.on("closed", () => {
     if (playerWindow === window) playerWindow = null;
