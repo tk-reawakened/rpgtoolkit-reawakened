@@ -219,9 +219,12 @@ for (const entry of CASES) {
     const before = doc.getSnapshot();
     const applied = doc.apply(entry.accepted);
     ok(applied.ok);
-    const edit = doc.getSnapshot().edits.at(-1);
+    const appliedSnapshot = doc.getSnapshot();
+    const edit = appliedSnapshot.edits.at(-1);
     ok(edit !== undefined && edit.label.length > 0);
-    equal(doc.getSnapshot().dirty, true);
+    equal(appliedSnapshot.dirty, true);
+    // The snapshot immediately before Undo is the one whose revision Undo must advance past.
+    const beforeUndo = doc.getSnapshot();
     ok(doc.undo(applied.editId).ok);
     const after = doc.getSnapshot();
     equal(after.dirty, false);
@@ -231,6 +234,14 @@ for (const entry of CASES) {
       ok(typeof undoRevision === "number" && typeof previousRevision === "number" && undoRevision > previousRevision,
         "Undo restores the data, not the revision used to reject an in-flight stale board edit");
       deepEqual({ ...restored, edits: [] }, { ...previous, edits: [], canRedo: after.canRedo });
+    } else if ("editRevision" in before && "editRevision" in after && "editRevision" in beforeUndo) {
+      const { editRevision: originalRevision, ...original } = before;
+      const { editRevision: appliedRevision } = beforeUndo;
+      const { editRevision: undoRevision, ...restored } = after;
+      ok(typeof undoRevision === "number" && typeof appliedRevision === "number" && undoRevision > appliedRevision,
+        "Undo advances past the immediately applied revision, which rejects an in-flight stale pixel edit");
+      ok(typeof originalRevision === "number", "the original snapshot carries a revision");
+      deepEqual({ ...restored, edits: [] }, { ...original, edits: [], canRedo: after.canRedo });
     } else {
       deepEqual({ ...after, edits: [] }, { ...before, edits: [], canRedo: after.canRedo });
     }

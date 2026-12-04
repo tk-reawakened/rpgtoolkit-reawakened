@@ -725,6 +725,16 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
         requireCurrentProject(request?.isCurrent);
         if (await fileEntryExists(file.path)) throw new Error(`Creation-only destination already exists: ${file.path}`);
+        const finalRequestRefusal = request === undefined ? null : await request.guard(file.path, bytes);
+        if (finalRequestRefusal !== null) throw new Error(finalRequestRefusal);
+        requireCurrentProject(request?.isCurrent);
+        if (await prerequisitesReady(group, file, intended) !== null) {
+          throw new Error(`${file.path} cannot be written because a dependency changed during the final check.`);
+        }
+        if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
+        requireCurrentProject(request?.isCurrent);
+        const finalRefusal = await env.guard(file.path, false, bytes);
+        if (finalRefusal !== null) throw new Error(finalRefusal);
         requireCurrentProject(request?.isCurrent);
         let result: PlatformResult<void>;
         if (env.write === undefined) {
@@ -856,6 +866,15 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         }
         const lateDependencyRefusal = await prerequisitesReady(group, file);
         if (lateDependencyRefusal !== null) throw new Error(lateDependencyRefusal);
+        if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
+        const finalRefusal = await env.guard(file.path, bytes === null, bytes, ordered);
+        if (finalRefusal !== null) throw new Error(finalRefusal);
+        if (await prerequisitesReady(group, file) !== null) {
+          throw new Error(`${file.path} cannot be written because a dependency changed during the final check.`);
+        }
+        if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
+        const lastRefusal = await env.guard(file.path, bytes === null, bytes, ordered);
+        if (lastRefusal !== null) throw new Error(lastRefusal);
         if (env.write !== undefined) unwrap(await env.write(file.path, bytes, {
           groupId: group.id,
           expected,

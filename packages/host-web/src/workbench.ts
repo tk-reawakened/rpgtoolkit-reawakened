@@ -605,7 +605,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       splitEntry = null;
     }
     if (splitSlot !== null && split !== null) {
-      const document = workspace.documents().find((candidate) => candidate.identity.key === split.documentKey && candidate.kind === "board");
+      const document = workspace.documents().find((candidate) => candidate.identity.key === split.documentKey);
       if (document !== undefined) {
         if (splitEntry === null) {
           const owner = ownersByDocument.get(document.identity.key) ?? fallbackOwnerForPath(document.identity.path);
@@ -1231,13 +1231,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       run: async () => {
         if (splitState.getSnapshot() !== null) return;
         const current = activeDocument();
-        const board = current?.kind === "board" ? current : workspace.documents().find((candidate) => candidate.kind === "board");
-        if (board === undefined) {
-          await tell("Open a board before splitting the editor.");
+        const document = current ?? workspace.documents().find((candidate) => candidate.kind === "board");
+        if (document === undefined) {
+          await tell("Open a document before splitting the editor.");
           return;
         }
         focusedPane = "primary";
-        splitState.open(board.identity.key, board.identity.path);
+        splitState.open(document.identity.key, document.identity.path);
       },
     },
     {
@@ -1248,7 +1248,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     },
   ];
   const selectSplitDocument = async (key: string): Promise<void> => {
-    const document = workspace.documents().find((candidate) => candidate.identity.key === key && candidate.kind === "board");
+    const document = workspace.documents().find((candidate) => candidate.identity.key === key);
     if (document === undefined || document.identity.key === splitEntry?.document.identity.key) return;
     if (splitEntry !== null) {
       const result = await splitEntry.lease.close();

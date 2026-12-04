@@ -6,6 +6,8 @@ import type { AudioOutputApi, Capability, ClipboardService, DialogService, Image
 import { audioOutputFromApi, bindProjectFileSystem, clipboardFromApi, platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createBrowserSession, mount, type AnimationViewDocument, type ArtworkSourceViewDocument, type AuditionPanel, type BattleBackgroundViewDocument, type BoardPreferencesSource, type BoardViewDocument, type BrowserSession, type NativeClipViewDocument, type NativeGeometryViewDocument, type NativeSkinViewDocument, type ProgramPreferencesSource, type ProgramViewDocument, type SourceVisit, type SpecialMoveViewDocument, type SpriteViewDocument, type StatusEffectViewDocument, type TextSurfaceFactory, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { createWebNativeRegionBrushAuthoring } from "./native-region-brush-authoring.ts";
+import { createArtworkPixelAuthoring } from "@tk-reawakened/editor-model";
+import type { ArtworkSourceDocument } from "@tk-reawakened/editor-model";
 import { canPickFile, createPageDialogs, pickOutsideFile } from "./dialogs.ts";
 import { createWebFileSystem, readBoundedWebProjectFile } from "./filesystem.ts";
 import { createWebLanguageService, notifyOnChange, type WebLanguageService } from "./language.ts";
@@ -689,6 +691,9 @@ export function mountDocumentView(
       // The workspace waits for these edits before Save All, close, revert and Save As read the document (#2613).
       pendingEdits: project.workspace.pendingEdits(document),
       nativeRegionBrushAuthoring: createWebNativeRegionBrushAuthoring(project, document, main, () => disposed, resolveOwner),
+      ...(document.kind === "artwork-source" ? {
+        nativeArtworkPixelAuthoring: createArtworkPixelAuthoring(document as ArtworkSourceDocument, { fs: project.services.fs }),
+      } : {}),
       ...(navigation === undefined ? {} : { navigation }),
       ...(audition === undefined ? {} : { audition }),
       ...(boardWorkspace === undefined ? {} : { boardWorkspace }),

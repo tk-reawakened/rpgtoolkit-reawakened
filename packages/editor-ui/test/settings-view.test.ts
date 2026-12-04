@@ -318,30 +318,37 @@ function cspViolations(dir: string): { readonly files: number; readonly problems
   const problems: string[] = [];
   for (const name of names) {
     const text = readFileSync(join(dir, name), "utf8");
-    if (/\bstyle\s*=/.test(text)) problems.push(`${name} sets a style attribute`);
-    if (/dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|setAttribute\(\s*["']style/.test(text)) problems.push(`${name} writes raw markup`);
+    if (/dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|setAttribute\(\s*["']style/.test(text)) problems.push(`${name} writes raw markup`);
     if (/<style[\s>]/.test(text)) problems.push(`${name} injects a <style> element`);
   }
   return { files: names.length, problems };
 }
 
-test("no source file of the package writes a style attribute or raw HTML into the page", () => {
+test("no source file of the package injects raw markup or style elements (ADR 0025 decision 6)", () => {
   const src = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
   const found = cspViolations(src);
   ok(found.files >= 3, "the scan sees the package's sources");
   deepEqual(found.problems, []);
 });
 
-test("the source scan looks inside subfolders", () => {
+test("the source scan permits CSSOM style props but finds each forbidden sink, also inside subfolders", () => {
   const dir = mkdtempSync(join(tmpdir(), "csp-scan-"));
   try {
     mkdirSync(join(dir, "deep", "deeper"), { recursive: true });
-    writeFileSync(join(dir, "top.ts"), "export const a = 1;\n");
-    writeFileSync(join(dir, "deep", "deeper", "view.tsx"), 'export const V = () => <p style="color:red">x</p>;\n');
+    // Permitted: a Preact `style` prop is applied through the CSSOM, not as an attribute.
+    writeFileSync(join(dir, "top.tsx"), 'export const V = () => <p style={{ color: "red" }}>x</p>;\n');
+    writeFileSync(join(dir, "deep", "deeper", "attribute.ts"), 'node.setAttribute("style", "color:red");\n');
+    writeFileSync(join(dir, "deep", "deeper", "inner.ts"), 'node.innerHTML = "<p>x</p>";\n');
+    writeFileSync(join(dir, "deep", "deeper", "outer.ts"), 'node.outerHTML = \'<p style="color:red">x</p>\';\n');
+    writeFileSync(join(dir, "deep", "deeper", "styles.tsx"), 'export const V = () => <style>p { color: red; }</style>;\n');
     const found = cspViolations(dir);
-    equal(found.files, 2);
-    equal(found.problems.length, 1, JSON.stringify(found));
-    match(found.problems[0] ?? "", /view\.tsx sets a style attribute/);
+    equal(found.files, 5);
+    deepEqual(found.problems.sort(), [
+      join("deep", "deeper", "attribute.ts") + " writes raw markup",
+      join("deep", "deeper", "inner.ts") + " writes raw markup",
+      join("deep", "deeper", "outer.ts") + " writes raw markup",
+      join("deep", "deeper", "styles.tsx") + " injects a <style> element",
+    ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -1,6 +1,6 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import test from "node:test";
-import { addArtworkSourceRegion, artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, readArtworkSource, readArtworkSourceWithMetrics, setArtworkSourceProperty, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
+import { addArtworkSourceRegion, artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, readArtworkSourceWithMetrics, setArtworkSourceProperty, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
 
 const PNG = `.tkr-artwork-pixels/${"1".repeat(64)}.png`;
 const SOURCE = `# author comment\ncontract: artwork-source\nversion: 1.0.0-pre.1\ncanvas: [4, 4]\nlayers:\n  - {id: ink, name: Ink, visible: true, opacity: 255} # layer residue\nregions:\n  - {id: bank, name: Bank}\nframes:\n  - id: still\n    name: Still\n    durationMs: 200\n    cels:\n      - {layer: ink, png: ${PNG}, offset: [0, 0]}\n    regions:\n      - {region: bank, rect: [0, 0, 4, 4]}\n    recipe: null\n    overrides: []\nretired: {layers: [], frames: [], regions: []}\n`;
@@ -85,6 +85,51 @@ void test("region insertion handles trailing flow separators, source-derived ind
   ok(jsonEdit.ok);
   const json = JSON.parse(jsonEdit.text) as { regions: readonly { id: string; name: string }[] };
   deepEqual(json.regions.at(-1), { id: "roof-east", name: "East roof" });
+});
+
+void test("native paint-layer insertion preserves the source and appends one valid layer", () => {
+  const inserted = insertArtworkSourceLayer(SOURCE, { id: "ink-copy", name: "Ink copy", visible: true, opacity: 255 });
+  ok(inserted.ok);
+  ok(inserted.text.startsWith("# author comment\n"));
+  ok(inserted.text.includes("# layer residue\n"));
+  const parsed = readArtworkSource(inserted.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.layers.map(({ id }) => id), ["ink", "ink-copy"]);
+});
+
+void test("native layer insertion preserves flow, JSON, comments and CRLF sources", () => {
+  const original = readArtworkSource(SOURCE);
+  ok(original.ok);
+  const json = writeArtworkSource(original.artwork);
+  ok(json.ok);
+  const flow = SOURCE.replace("layers:\n  - {id: ink, name: Ink, visible: true, opacity: 255} # layer residue",
+    "layers: [{id: ink, name: Ink, visible: true, opacity: 255}, # layer residue\n  ]");
+  const layer = { id: "original", name: "Original: \"ink\"", visible: false, opacity: 255 };
+  for (const text of [flow, flow.replace("}, # layer", "} # layer"), SOURCE.replaceAll("\n", "\r\n"), json.text]) {
+    const inserted = insertArtworkSourceLayer(text, layer);
+    ok(inserted.ok, JSON.stringify(inserted));
+    const parsed = readArtworkSource(inserted.text);
+    ok(parsed.ok);
+    deepEqual(parsed.artwork.layers, [...original.artwork.layers, layer]);
+    deepEqual(parsed.artwork.frames, original.artwork.frames);
+    if (text === json.text) {
+      const value: unknown = JSON.parse(inserted.text);
+      ok(value !== null && typeof value === "object" && "layers" in value);
+      deepEqual(value.layers, [...original.artwork.layers, layer]);
+    } else {
+      ok(inserted.text.includes("# layer residue"));
+      const suffix = text.slice(text.indexOf("regions:"));
+      ok(inserted.text.endsWith(suffix));
+    }
+    if (text.includes("\r\n")) equal(/(^|[^\r])\n/.test(inserted.text), false);
+  }
+  const empty = writeArtworkSource({ ...original.artwork, layers: [], frames: original.artwork.frames.map(frame => ({ ...frame, cels: [] })) });
+  ok(empty.ok);
+  const inserted = insertArtworkSourceLayer(empty.text, layer);
+  ok(inserted.ok);
+  const value: unknown = JSON.parse(inserted.text);
+  ok(value !== null && typeof value === "object" && "layers" in value);
+  deepEqual(value.layers, [layer]);
 });
 
 void test("adding a native region refuses retired IDs, missing frames, invalid names and out-of-bounds crops atomically", () => {

@@ -48,13 +48,22 @@ async function setup(artwork: Artwork) {
   const inspected: [string, string][] = [];
   const created: [string, readonly [number, number, number, number]][] = [];
   const edited: [string, string, readonly number[], readonly number[]][] = [];
-  const update = async (next: Artwork, inspectEnabled = true, mutationsEnabled = true, cropDraftRegions = new Set<string>()) => {
-    await act(() => render(h(ArtworkRegionMap, {
-      artwork: next, preview: unavailablePreview, inspectEnabled, mutationsEnabled, cropDraftRegions, children: null,
+  // The artwork view owns the frame, so this host stands in for it: a requested change is applied and the map re-rendered.
+  let selectedFrame = artwork.frames[0]?.id ?? "";
+  let shown: { artwork: Artwork; inspectEnabled: boolean; mutationsEnabled: boolean; cropDraftRegions: ReadonlySet<string> } | null = null;
+  const paint = (): void => {
+    ok(shown);
+    render(h(ArtworkRegionMap, {
+      ...shown, preview: unavailablePreview, children: null, frameId: selectedFrame,
+      onFrameChange: (next: string) => { selectedFrame = next; paint(); },
       onInspect: (frameId, regionId) => inspected.push([frameId, regionId]),
       onCreateRegion: async (frameId, rect) => { created.push([frameId, rect]); return null; },
       onEditRegion: (frameId, regionId, previousRect, rect) => edited.push([frameId, regionId, previousRect, rect]),
-    }), root));
+    }), root);
+  };
+  const update = async (next: Artwork, inspectEnabled = true, mutationsEnabled = true, cropDraftRegions = new Set<string>()) => {
+    shown = { artwork: next, inspectEnabled, mutationsEnabled, cropDraftRegions };
+    await act(() => paint());
   };
   await update(artwork);
   const command = async (id: string) => {

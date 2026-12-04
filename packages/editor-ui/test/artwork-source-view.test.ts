@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type NativeRegionBrushCreation, type PendingEdits } from "@tk-reawakened/editor-model";
+import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ArtworkPixelAuthoring, type ArtworkPixelBasis, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type NativeRegionBrushCreation, type PendingEdits } from "@tk-reawakened/editor-model";
 import { platformOk, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { NativeRegionBrushAuthoring } from "../src/native-region-brush-port.ts";
@@ -82,7 +82,7 @@ interface Setup {
 }
 
 async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict" | "saving"> | null = null, source = SOURCE,
-  nativeRegionBrushAuthoring: NativeRegionBrushAuthoring | null = null): Promise<Setup> {
+  nativeRegionBrushAuthoring: NativeRegionBrushAuthoring | null = null, nativeArtworkPixelAuthoring: ArtworkPixelAuthoring | null = null): Promise<Setup> {
   const host = createMemoryPlatformServices({ files: { [PATH]: new TextEncoder().encode(source) } });
   const opened = await openArtworkSourceDocument(host.fs, createDocumentIdentity("memory-project", PATH));
   ok(opened.ok);
@@ -107,7 +107,7 @@ async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict
   document.body.append(root);
   const pending = createPendingEdits();
   let handle: ViewHandle | undefined;
-  await act(() => { handle = mount(root, { document: view, services: host, pendingEdits: pending, nativeRegionBrushAuthoring }); });
+  await act(() => { handle = mount(root, { document: view, services: host, pendingEdits: pending, nativeRegionBrushAuthoring, nativeArtworkPixelAuthoring }); });
   if (handle === undefined) throw new Error("mount returned nothing");
   const layers = root.querySelector<HTMLElement>('section[aria-label="Artwork layers"]');
   ok(layers !== null);
@@ -139,6 +139,96 @@ function scalarControls(root: HTMLElement, collection: keyof typeof SCALAR_NAMES
   ok(input && apply);
   return { input, apply };
 }
+test("a host without a pixel port opens on Named regions and keeps Pixels unavailable", async () => {
+  const s = await setup();
+  try {
+    const modes = s.root.querySelector<HTMLElement>(".tkr-artwork-source-modes");
+    const pixels = [...(modes?.querySelectorAll("button") ?? [])].find(button => button.textContent === "Pixels");
+    const regions = [...(modes?.querySelectorAll("button") ?? [])].find(button => button.textContent === "Named regions");
+    const map = s.root.querySelector(".tkr-artwork-region-map");
+    ok(pixels && regions && map);
+    equal(regions.getAttribute("aria-pressed"), "true");
+    equal(pixels.getAttribute("aria-pressed"), "false");
+    equal(pixels.disabled, true);
+    equal(map.hasAttribute("hidden"), false);
+    equal(s.root.querySelector(".tkr-artwork-pixel-editor") === null, true, "a pixel editor rendered without a pixel port");
+    ok(s.root.textContent?.includes("native pixel authoring is unavailable"));
+    equal(s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createWholeCanvasRegion"]')?.disabled, false);
+    await act(() => pixels.click());
+    equal(regions.getAttribute("aria-pressed"), "true");
+    equal(map.hasAttribute("hidden"), false);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+function framePort(): { readonly port: ArtworkPixelAuthoring; readonly loads: { readonly frameId: string; readonly layerId: string | null }[] } {
+  const loads: { readonly frameId: string; readonly layerId: string | null }[] = [];
+  const basis = Object.freeze({}) as ArtworkPixelBasis;
+  const refused = async (): Promise<never> => { throw new Error("The frame proof does not edit pixels."); };
+  const port: ArtworkPixelAuthoring = {
+    preview: async ({ frameId, layerId }) => { loads.push({ frameId, layerId }); return { ok: true, picture: { w: 4, h: 4, rgba: new Uint8Array(64) }, basis }; },
+    sample: refused, apply: refused, addLayer: refused, prepareEffect: refused, applyEffect: refused,
+    cancelEffect: () => undefined, dispose: () => undefined,
+  };
+  return { port, loads };
+}
+
+test("Pixels and Named regions follow one frame selection in both directions without hidden pixel I/O", async () => {
+  const { port, loads } = framePort();
+  const s = await setup(null, MULTIFRAME_SOURCE, null, port);
+  try {
+    const pixelsMode = [...s.root.querySelectorAll<HTMLButtonElement>(".tkr-artwork-source-modes button")].find(button => button.textContent === "Pixels");
+    const regionsMode = [...s.root.querySelectorAll<HTMLButtonElement>(".tkr-artwork-source-modes button")].find(button => button.textContent === "Named regions");
+    const pixelFrame = s.root.querySelector<HTMLSelectElement>(".tkr-artwork-pixel-editor select");
+    const regionFrame = s.root.querySelector<HTMLSelectElement>('select[aria-label="Artwork frame"]');
+    ok(pixelsMode && regionsMode && pixelFrame && regionFrame);
+    const choose = async (select: HTMLSelectElement, value: string) => {
+      await act(() => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
+      await settleUntil(() => select.value === value);
+    };
+    const pixelLoads = (frameId: string) => loads.filter(load => load.layerId !== null && load.frameId === frameId).length;
+    const mapLoads = (frameId: string) => loads.filter(load => load.layerId === null && load.frameId === frameId).length;
+
+    // Pixels -> Named regions: the map shows the frame chosen in Pixels, and loads it only once it is visible.
+    await choose(pixelFrame, "flash");
+    equal(mapLoads("flash"), 0);
+    await act(() => regionsMode.click());
+    await settleUntil(() => mapLoads("flash") > 0, "the map never loaded the frame chosen in Pixels");
+    equal(regionFrame.value, "flash");
+
+    // Named regions -> Pixels: the pixel editor shows the map's frame, and reads it only once it is visible.
+    await choose(regionFrame, "still");
+    const hiddenPixelReads = pixelLoads("still");
+    await act(() => pixelsMode.click());
+    await settleUntil(() => pixelLoads("still") > hiddenPixelReads, "the pixel editor never loaded the frame chosen in the map");
+    equal(pixelFrame.value, "still");
+    equal(pixelLoads("still") - hiddenPixelReads, 1);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("crop commands are unavailable in Pixels mode and return in Named regions mode", async () => {
+  const { port } = framePort();
+  const s = await setup(null, SOURCE, null, port);
+  try {
+    const create = () => s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createWholeCanvasRegion"]');
+    const applyCrop = () => s.root.querySelector<HTMLButtonElement>('[data-command="artworkSource.applyRegionCrop"]');
+    equal(create()?.disabled, true);
+    equal(applyCrop()?.disabled, true);
+    const regionsMode = [...s.root.querySelectorAll<HTMLButtonElement>(".tkr-artwork-source-modes button")].find(button => button.textContent === "Named regions");
+    ok(regionsMode);
+    await act(() => regionsMode.click());
+    equal(create()?.disabled, false);
+    equal(applyCrop()?.disabled, false);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
 
 test("scalar name drafts isolate equal IDs through apply, discard, history and save", async () => {
   const s = await setup(null, SHARED_ID_SOURCE);
@@ -434,7 +524,6 @@ test("registered crop commands preserve every axis draft edited during delayed a
       equal(cropForStep()?.querySelector<HTMLInputElement>(`input[name="${step.pendingAxis.toLowerCase()}"]`)?.value, step.pending,
         `a newer ${step.pendingAxis} draft must survive the earlier acknowledgment`);
     }
-    ok(s.root.textContent?.includes("Pixel drawing, recipes and generated outputs are not authored by this view."));
     equal(s.save.disabled, true, "the remaining unapplied axis draft blocks Save");
   } finally {
     s.handle.dispose();

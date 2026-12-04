@@ -633,18 +633,60 @@ test("a queued creation-only request cancels before capture after project switch
   equal(guardCalls, 0);
   equal(host.bytesOf("Tiles/cancelled.tkrart"), undefined);
 });
-test("creation-only validates per file at publication, not once again for each captured destination", async () => {
-  const { host, env } = fixture();
-  let guardCalls = 0;
-  const result = await createCheckpointGroups(env).createOnly([
-    { path: "Tiles/brush.tkrart", bytes: bytes("source") },
-    { path: "Tiles/brush.tkrtle", bytes: bytes("tile"), dependsOn: ["Tiles/brush.tkrart"] },
-  ], async () => { guardCalls++; return null; }, null, null);
-  ok(result.ok);
-  equal(guardCalls, 2);
-  deepEqual(result.value.files.map(({ status }) => status), ["written", "written"]);
-  deepEqual(host.bytesOf("Tiles/brush.tkrart"), bytes("source"));
-  deepEqual(host.bytesOf("Tiles/brush.tkrtle"), bytes("tile"));
+test("creation-only request validation grows linearly with published files", async () => {
+  const measure = async (count: number) => {
+    const { host, env } = fixture();
+    // Capture is complete once the checkpoint manifest is persisted: the manifest write is the last capture-phase
+    // operation, so env.guard calls before it are capture-phase calls and request.guard calls before it are early.
+    let manifestPersisted = false;
+    let captureGuardCalls = 0;
+    let requestGuardCalls = 0;
+    let requestGuardCallsBeforeManifest = 0;
+    const fs: FileSystemService = {
+      ...host.fs,
+      async writeProject(project, path, value) {
+        const written = await host.fs.writeProject(project, path, value);
+        if (/^\.tkr-history\/groups\/[^/]+\.json$/.test(path)) manifestPersisted = true;
+        return written;
+      },
+    };
+    const targets = Array.from({ length: count }, (_, index) => ({
+      path: `Tiles/brush-${index}.tkrtle`,
+      bytes: bytes(`tile-${index}`),
+      dependsOn: index === 0 ? [] : [`Tiles/brush-${index - 1}.tkrtle`],
+    }));
+    const result = await createCheckpointGroups({
+      ...env,
+      fs,
+      async guard(...args) {
+        if (!manifestPersisted) captureGuardCalls++;
+        return env.guard(...args);
+      },
+    }).createOnly(
+      targets,
+      async () => {
+        requestGuardCalls++;
+        if (!manifestPersisted) requestGuardCallsBeforeManifest++;
+        return null;
+      },
+      null, null,
+    );
+    ok(result.ok);
+    deepEqual(result.value.files.map(({ status }) => status), targets.map(() => "written"));
+    for (const target of targets) deepEqual(host.bytesOf(target.path), target.bytes);
+    ok(manifestPersisted, "the capture manifest was persisted");
+    ok(requestGuardCalls > 0, "publication must validate the request");
+    return { captureGuardCalls, requestGuardCalls, requestGuardCallsBeforeManifest };
+  };
+  const two = await measure(2);
+  const four = await measure(4);
+  const six = await measure(6);
+  for (const [count, run] of [[2, two], [4, four], [6, six]] as const) {
+    equal(run.captureGuardCalls, count, `capture checks each of ${count} destinations once`);
+    equal(run.requestGuardCallsBeforeManifest, 0, "the request guard is not consulted before the capture manifest is persisted");
+  }
+  equal(six.requestGuardCalls - four.requestGuardCalls, four.requestGuardCalls - two.requestGuardCalls,
+    "request validation grows by the same amount for each equal increase in published files");
 });
 
 
