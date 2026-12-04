@@ -7,6 +7,7 @@ void test("only files that can affect a scene asset trigger a read", () => {
   ok(isTerrainAssetPath("Tiles/pond.tkrtst"));
   ok(isTerrainAssetPath("Tiles/Water.TKRTLE"));
   ok(isTerrainAssetPath("Packs/props.tkrpack"));
+  ok(isTerrainAssetPath("Artwork/pond.TKRART"));
   ok(isTerrainAssetPath("Tiles/roles-sheet.png"));
   ok(isTerrainAssetPath("Tiles/roles-sheet.jpeg"));
   equal(isTerrainAssetPath("Boards/pond.tkrscn"), false);

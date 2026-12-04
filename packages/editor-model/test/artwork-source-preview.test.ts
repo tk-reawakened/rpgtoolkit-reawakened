@@ -3,6 +3,7 @@ import { deflateSync } from "node:zlib";
 import { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
 import { previewArtworkSource, previewManagedArtworkSample, type ArtworkSourcePreviewResult, type ManagedArtworkSamplePreviewResult } from "../src/index.ts";
+import { prepareManagedArtworkSource } from "../src/artwork-source-preview.ts";
 import type { DirectoryEntry, ReadSignal } from "@tk-reawakened/platform-services";
 
 const crc32 = (bytes: Uint8Array): number => {
@@ -391,20 +392,21 @@ test("transitive canvas aggregate refusal happens before any image payload is re
   deepEqual(reads, ["Art/child.tkrart"]);
 });
 
-test("an input-free selected frame needs no filesystem access", async () => {
+test("selected blank accepted-text preview ignores other frame inputs but saved preparation validates them", async () => {
   const blank = [
     "contract: artwork-source", "version: 1.0.0-pre.1", "canvas: [2, 1]",
-    "layers: [{id: ink, name: Ink, visible: true, opacity: 255}]", "regions: []", "frames:",
+    "layers: []", "regions: []", "frames:",
     "  - {id: empty, name: Empty, durationMs: 100, cels: [], regions: [], recipe: null, overrides: []}",
-    "  - id: used", "    name: Used", "    durationMs: 100",
-    `    cels: [{layer: ink, png: .tkr-artwork-pixels/${"0".repeat(64)}.png, offset: [0, 0]}]`,
-    "    regions: []", "    recipe: null", "    overrides: []",
+    "  - {id: painted, name: Painted, durationMs: 100, cels: [], regions: [], recipe: {inputs: [{sample: {file: Art/missing.png, rect: [0, 0, 1, 1]}, offset: [0, 0]}]}, overrides: []}",
     "retired: {layers: [], frames: [], regions: []}", "",
   ].join("\n");
   const fs = { listProject: async () => { throw new Error("unexpected filesystem access"); }, readProjectBounded: async () => { throw new Error("unexpected filesystem access"); } };
   const result = await previewArtworkSource({ projectId: "p", sourcePath: "missing.tkrart", sourceText: blank, frameId: "empty", fs, signal: signal() });
   assertSuccess(result);
   deepEqual([...result.picture.rgba], [0, 0, 0, 0, 0, 0, 0, 0]);
+  const saved = await prepareManagedArtworkSource({ projectId: "p", sourcePath: "missing.tkrart", fs: storage({ "missing.tkrart": new TextEncoder().encode(blank) }), signal: signal() });
+  equal(saved.ok, false);
+  if (!saved.ok) assertCondition(saved.message.includes("Art/missing.png"));
 });
 
 test("managed root bytes reduce the exact aggregate allowance for transitive manifests", async () => {
@@ -734,4 +736,139 @@ test("both preview wrappers reject cancellation between composition and public r
     if (!result.ok) assertCondition(result.message.includes("cancelled"));
     deepEqual(reads, managed ? ["Art/root.tkrart"] : []);
   }
+});
+test("managed preparation fingerprints the full closure and lazily caches root frames", async () => {
+  const managedPixels = png([[200, 10, 20, 255]]);
+  const rasterPixels = png([[5, 180, 30, 255]]);
+  const managedDigest = digest(managedPixels);
+  const rootText = [
+    "contract: artwork-source", "version: 1.0.0-pre.1", "canvas: [2, 1]", "layers: []",
+    "regions: [{id: root-crop, name: Root Crop}]",
+    "frames:",
+    "  - id: first", "    name: First", "    durationMs: 100", "    cels: []",
+    "    regions: [{region: root-crop, rect: [0, 0, 2, 1]}]",
+    "    recipe: {inputs: [{sample: {source: Art/child.tkrart, frame: child, region: pixel}, offset: [0, 0]}, {sample: {file: Bitmap/raster.png, rect: [0, 0, 1, 1]}, offset: [1, 0]}]}",
+    "    overrides: []",
+    "  - {id: second, name: Second, durationMs: 100, cels: [], regions: [], recipe: null, overrides: []}",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const childText = [
+    "contract: artwork-source", "version: 1.0.0-pre.1", "canvas: [1, 1]",
+    "layers: [{id: ink, name: Ink, visible: true, opacity: 255}]",
+    "regions: [{id: pixel, name: Pixel}]",
+    `frames: [{id: child, name: Child, durationMs: 100, cels: [{layer: ink, png: .tkr-artwork-pixels/${managedDigest}.png, offset: [0, 0]}], regions: [{region: pixel, rect: [0, 0, 1, 1]}], recipe: null, overrides: []}]`,
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const rootBytes = new TextEncoder().encode(rootText);
+  const childBytes = new TextEncoder().encode(childText);
+  const base = storage({
+    "Art/Root.tkrart": rootBytes,
+    "Art/Child.tkrart": childBytes,
+    [`.tkr-artwork-pixels/${managedDigest}.png`]: managedPixels,
+    "Bitmap/raster.png": rasterPixels,
+  });
+  const controller = new AbortController();
+  const prepared = await prepareManagedArtworkSource({
+    projectId: "p", sourcePath: "art/root.tkrart", fs: base, signal: controller.signal,
+  });
+  if (!prepared.ok) throw new Error(`expected preparation success: ${prepared.message}`);
+  equal(prepared.sourcePath, "Art/Root.tkrart");
+  equal(prepared.inputs.size, 4);
+  equal(prepared.inputs.get("Art/Root.tkrart")?.sha256, digest(rootBytes));
+  equal(prepared.inputs.get("Art/Root.tkrart")?.byteLength, rootBytes.length);
+  equal(prepared.inputs.get("Art/Child.tkrart")?.sha256, digest(childBytes));
+  equal(prepared.inputs.get("Bitmap/raster.png")?.sha256, digest(rasterPixels));
+  equal(prepared.inputs.get(`.tkr-artwork-pixels/${managedDigest}.png`)?.sha256, managedDigest);
+  equal(prepared.compositionVisits, 3);
+  deepEqual(prepared.resolveRegion("first", "root-crop"), { ok: true, rect: [0, 0, 2, 1] });
+  equal(prepared.resolveRegion("missing", "root-crop").ok, false);
+  const first = prepared.compose();
+  if (!first.ok) throw new Error(`expected composition success: ${first.message}`);
+  deepEqual([...first.frames.get("first")!.rgba], [200, 10, 20, 255, 5, 180, 30, 255]);
+  deepEqual([...first.frames.get("second")!.rgba], [0, 0, 0, 0, 0, 0, 0, 0]);
+  const again = prepared.compose();
+  if (!again.ok) throw new Error(`expected cached composition success: ${again.message}`);
+  equal(again.frames, first.frames);
+  equal(again.frames.get("first"), first.frames.get("first"));
+  equal(again.frames.get("first")!.rgba, first.frames.get("first")!.rgba);
+  controller.abort();
+  equal(prepared.compose().ok, false);
+  const changedChildBytes = new TextEncoder().encode(`${childText}# non-pixel source edit\n`);
+  const changedInputs = storage({
+    "Art/Root.tkrart": rootBytes,
+    "Art/Child.tkrart": changedChildBytes,
+    [`.tkr-artwork-pixels/${managedDigest}.png`]: managedPixels,
+    "Bitmap/raster.png": rasterPixels,
+  });
+  const changed = await prepareManagedArtworkSource({ projectId: "p", sourcePath: "Art/Root.tkrart", fs: changedInputs, signal: signal() });
+  if (!changed.ok) throw new Error(`expected edited closure preparation success: ${changed.message}`);
+  assertCondition(changed.inputs.get("Art/Child.tkrart")?.sha256 !== prepared.inputs.get("Art/Child.tkrart")?.sha256);
+  equal(changed.inputs.get(`.tkr-artwork-pixels/${managedDigest}.png`)?.sha256, prepared.inputs.get(`.tkr-artwork-pixels/${managedDigest}.png`)?.sha256);
+});
+
+test("managed preparation refuses pre-cancelled requests before project I/O", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const fs = {
+    listProject: async () => { throw new Error("unexpected project listing"); },
+    readProjectBounded: async () => { throw new Error("unexpected project read"); },
+  };
+  const result = await prepareManagedArtworkSource({ projectId: "p", sourcePath: "Art/root.tkrart", fs, signal: controller.signal });
+  equal(result.ok, false);
+  if (!result.ok) assertCondition(result.message.includes("cancelled"));
+});
+
+test("managed preparation validates raster headers but defers pixel decoding", async () => {
+  const bytes = png([[1, 2, 3, 255]]).subarray(0, 33);
+  const text = [
+    "contract: artwork-source", "version: 1.0.0-pre.1", "canvas: [1, 1]", "layers: []", "regions: []",
+    "frames: [{id: still, name: Still, durationMs: 100, cels: [], regions: [], recipe: {inputs: [{sample: {file: Bitmap/truncated.png, rect: [0, 0, 1, 1]}, offset: [0, 0]}]}, overrides: []}]",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const fs = storage({ "Art/root.tkrart": new TextEncoder().encode(text), "Bitmap/truncated.png": bytes });
+  const prepared = await prepareManagedArtworkSource({ projectId: "p", sourcePath: "Art/root.tkrart", fs, signal: signal() });
+  if (!prepared.ok) throw new Error(`header-only preparation should succeed: ${prepared.message}`);
+  equal(prepared.compositionVisits, 1);
+  const composed = prepared.compose();
+  equal(composed.ok, false);
+  if (!composed.ok) assertCondition(composed.message.includes("cannot be decoded"));
+});
+
+test("managed preparation snapshots request capabilities and original cancellation signal", async () => {
+  const text = [
+    "contract: artwork-source", "version: 1.0.0-pre.1", "canvas: [1, 1]", "layers: []", "regions: []",
+    "frames: [{id: still, name: Still, durationMs: 100, cels: [], regions: [], recipe: null, overrides: []}]",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const rootBytes = new TextEncoder().encode(text);
+  const original = storage({ "Art/root.tkrart": rootBytes });
+  const gate = deferred();
+  const observed: string[] = [];
+  const fs = {
+    listProject: async (projectId: string, path: string) => {
+      observed.push(`list:${projectId}:${path}`);
+      if (path === "") await gate.promise;
+      return original.listProject(projectId, path);
+    },
+    readProjectBounded: async (projectId: string, path: string, limit: number, readSignal: ReadSignal) => {
+      observed.push(`read:${projectId}:${path}`);
+      return original.readProjectBounded(projectId, path, limit, readSignal);
+    },
+  };
+  const originalController = new AbortController();
+  const replacementController = new AbortController();
+  const originalSignal = originalController.signal;
+  const options = { projectId: "original", sourcePath: "Art/root.tkrart", fs, signal: originalSignal };
+  const pending = prepareManagedArtworkSource(options);
+  options.projectId = "changed";
+  options.sourcePath = "changed.tkrart";
+  options.fs = { listProject: async () => { throw new Error("replacement capability used"); }, readProjectBounded: async () => { throw new Error("replacement capability used"); } };
+  options.signal = replacementController.signal;
+  gate.resolve();
+  const prepared = await pending;
+  if (!prepared.ok) throw new Error(`expected preparation success: ${prepared.message}`);
+  equal(prepared.sourcePath, "Art/root.tkrart");
+  assertCondition(observed.every((entry) => entry.includes(":original:")));
+  originalController.abort();
+  equal(prepared.compose().ok, false);
 });

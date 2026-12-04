@@ -4,7 +4,7 @@ import { Buffer } from "node:buffer";
 import { deflateSync } from "node:zlib";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { artworkSourceCodec, boardToScreen, clampViewport, type Viewport } from "@tk-reawakened/editor-model";
-import { BinaryReader, createEmptyBoard, expandTileToRgba, readBoard, readTileBitmap, readTileset, TILE_BITMAP_MAGIC, tilesetDetail, writeBoard, writeTileBitmap, writeTileset } from "@tk-reawakened/core";
+import { BinaryReader, createEmptyBoard, createEmptyCharacter, expandTileToRgba, newProjectMainFile, readBoard, readTileBitmap, readTileset, TILE_BITMAP_MAGIC, tilesetDetail, writeBoard, writeCharacter, writeMainFile, writeTileBitmap, writeTileset } from "@tk-reawakened/core";
 import { runTracerScene } from "@tk-reawakened/runner-harness";
 import { drawNativeShape } from "@tk-reawakened/editor-vscode-test/native-geometry-fixture";
 
@@ -3058,6 +3058,300 @@ retired: {layers: [], frames: [], regions: []}`);
   for (const [path, bytes] of roof.fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
   expect(await storedBytes(page, folder, roof.roofPath)).toEqual(roof.roof);
   expect(await savedCheckpointGroups(page, folder)).toEqual(checkpoints);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+// Permanent fast-test exception (#2322): real managed-source resolution, saved-output ownership and game Play cross the
+// browser boundary; the scene compiler's mounted tests cannot prove those host interactions. Bound it to 30 seconds.
+test("browser managed scene builds preserve tile slots and refresh transitive artwork provenance before Play", async ({ page }, testInfo) => {
+  test.setTimeout(30_000);
+  page.setDefaultTimeout(10_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const errors = observeErrors(page);
+  const scenePath = "Boards/managed.tkrscn";
+  const sourcePath = "Art/outer.tkrart";
+  const nestedPath = "Art/inner.tkrart";
+  const color = {
+    red: [220, 30, 40, 255] as Rgba,
+    green: [30, 210, 60, 255] as Rgba,
+    blue: [40, 60, 220, 255] as Rgba,
+    purple: [180, 70, 190, 255] as Rgba,
+  };
+  const stillPng = proofPng(64, 32, (x) => x < 32 ? color.red : color.green);
+  const laterPng = proofPng(64, 32, (x) => x < 32 ? color.blue : color.purple);
+  const payloadPath = (bytes: readonly number[]) =>
+    `.tkr-artwork-pixels/${createHash("sha256").update(new Uint8Array(bytes)).digest("hex")}.png`;
+  const stillPath = payloadPath(stillPng);
+  const laterPath = payloadPath(laterPng);
+  const nested = `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [64, 32]
+layers:
+  - {id: ink, name: Source pixels, visible: true, opacity: 255}
+regions:
+  - {id: left, name: Left}
+  - {id: right, name: Right}
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels:
+      - {layer: ink, png: ${stillPath}, offset: [0, 0]}
+    regions:
+      - {region: left, rect: [0, 0, 32, 32]}
+      - {region: right, rect: [32, 0, 32, 32]}
+    recipe: null
+    overrides: []
+  - id: later
+    name: Later
+    durationMs: 100
+    cels:
+      - {layer: ink, png: ${laterPath}, offset: [0, 0]}
+    regions:
+      - {region: left, rect: [0, 0, 32, 32]}
+      - {region: right, rect: [32, 0, 32, 32]}
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`;
+  const source = `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [64, 32]
+layers: []
+regions:
+  - {id: left, name: Left}
+  - {id: right, name: Right}
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: []
+    regions:
+      - {region: left, rect: [0, 0, 32, 32]}
+      - {region: right, rect: [32, 0, 32, 32]}
+    recipe:
+      inputs:
+        - {sample: {source: ${nestedPath}, frame: still, region: left}, offset: [0, 0]}
+        - {sample: {source: ${nestedPath}, frame: still, region: right}, offset: [32, 0]}
+    overrides: []
+  - id: later
+    name: Later
+    durationMs: 100
+    cels: []
+    regions:
+      - {region: left, rect: [0, 0, 32, 32]}
+      - {region: right, rect: [32, 0, 32, 32]}
+    recipe:
+      inputs:
+        - {sample: {source: ${nestedPath}, frame: later, region: left}, offset: [0, 0]}
+        - {sample: {source: ${nestedPath}, frame: later, region: right}, offset: [32, 0]}
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`;
+  const tilePath = (name: string) => `Tiles/${name}.tkrtle`;
+  const tile = (name: string, frame: string, region: string) => `contract: tile
+version: 1.0.0-pre.1
+name: ${name}
+projection: 2d
+role: floor
+visual: {transparent: {mode: alpha}, sample: {source: ${sourcePath}, frame: ${frame}, region: ${region}}}
+`;
+  const leftPath = tilePath("managed-left");
+  const rightPath = tilePath("managed-right");
+  const laterPathTile = tilePath("managed-later");
+  const tilesetPath = "Tiles/managed.tkrtst";
+  const tileset = `contract: tileset
+version: 1.0.0-pre.2
+name: Managed scene proof
+expects: {projection: 2d, cellSize: [32,32]}
+tiles: [{tile: ${leftPath}}, {tile: ${rightPath}}, {tile: ${laterPathTile}}]
+outputBinding:
+  target: Tiles/managed.tst
+  detail: 1
+  slots:
+    - {slot: 1, tile: ${leftPath}}
+    - {slot: 2, reserved: true}
+    - {slot: 3, tile: ${rightPath}}
+    - {slot: 4, reserved: true}
+    - {slot: 5, tile: ${laterPathTile}}
+    - {slot: 6, reserved: true}
+    - {slot: 7, reserved: true}
+`;
+  const scene = `contract: scene
+version: 1.0.0-pre.2
+projection: 2d
+size: {width: 2, height: 2}
+floors:
+  - id: ground
+    tiles: [[1, 1], [1, 2], [1, 3], [1, 0]]
+tilePalette: [{}, {tile: ${leftPath}}, {tile: ${rightPath}}, {tile: ${laterPathTile}}]
+start: {x: 16, y: 31, floor: ground}
+`;
+  const main = writeMainFile({
+    ...newProjectMainFile(),
+    gameTitle: "Managed scene proof",
+    startupPrg: "",
+    initBoard: "managed.brd",
+    initChar: "hero.tem",
+  });
+  expect(main.ok).toBe(true);
+  if (!main.ok) throw new Error("Could not encode the browser scene fixture's main file.");
+  const character = writeCharacter({
+    ...createEmptyCharacter(),
+    minor: 5,
+    name: "Hero",
+    movementAnimations: Array(8).fill(""),
+    battleStances: Array(6).fill(""),
+  });
+  expect(character.ok).toBe(true);
+  if (!character.ok) throw new Error("Could not encode the browser scene fixture's character.");
+  const text = (value: string): number[] => Array.from(new TextEncoder().encode(value));
+  const files: InputFile[] = [
+    { path: "Main/test.gam", bytes: Array.from(main.value) },
+    { path: "Chrs/hero.tem", bytes: Array.from(character.value) },
+    { path: scenePath, bytes: text(scene) },
+    { path: sourcePath, bytes: text(source) },
+    { path: nestedPath, bytes: text(nested) },
+    { path: stillPath, bytes: stillPng },
+    { path: laterPath, bytes: laterPng },
+    { path: leftPath, bytes: text(tile("Managed left", "still", "left")) },
+    { path: rightPath, bytes: text(tile("Managed right", "still", "right")) },
+    { path: laterPathTile, bytes: text(tile("Managed later", "later", "left")) },
+    { path: tilesetPath, bytes: text(tileset) },
+  ];
+  const folder = await installProject(page, files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, scenePath);
+  const editor = page.getByRole("region", { name: "Scene terrain editor" });
+  const canvas = editor.getByRole("img", { name: "Compiled scene preview" });
+  const save = page.getByRole("button", { name: "Save active editor", exact: true });
+  await save.click();
+  await expect(page.getByText("Scene saved and board built.", { exact: true })).toBeVisible();
+  const boardPath = "Boards/managed.brd";
+  const outputPath = "Tiles/managed.tst";
+  const savedBoard = await storedBytes(page, folder, boardPath);
+  expect(savedBoard.length).toBeGreaterThan(0);
+  const builtBoardResult = readBoard(new BinaryReader(new Uint8Array(savedBoard), boardPath));
+  expect(builtBoardResult.ok).toBe(true);
+  if (!builtBoardResult.ok) throw new Error("The saved managed scene board did not decode.");
+  expect(builtBoardResult.value.tileMatrix.slice(0, 3).map((slot) => builtBoardResult.value.lut[slot])).toEqual([
+    "managed.tst1", "managed.tst3", "managed.tst5",
+  ]);
+  const firstOutput = await storedBytes(page, folder, outputPath);
+  const decodeOutput = (bytes: readonly number[]) => {
+    const decoded = readTileset(new Uint8Array(bytes), outputPath);
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) throw new Error("The saved managed tileset did not decode.");
+    return decoded.value;
+  };
+  const firstTileset = decodeOutput(firstOutput);
+  for (const [slot, expected] of [[0, color.red], [2, color.green], [4, color.blue]] as const) {
+    const rgba = expandTileToRgba(firstTileset, slot);
+    expect(rgba.ok).toBe(true);
+    if (!rgba.ok) throw new Error(`Managed output slot ${slot} did not decode.`);
+    expect(Array.from(rgba.value.subarray((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4))).toEqual(expected);
+  }
+  await editor.getByRole("button", { name: "Preview build", exact: true }).click();
+  await expect(canvas).toBeVisible();
+  for (const [x, y, expected] of [[0, 0, color.red], [1, 0, color.green], [0, 1, color.blue]] as const) {
+    await expect.poll(() => canvas.evaluate((element, cell) => {
+      const context = (element as HTMLCanvasElement).getContext("2d", { willReadFrequently: true });
+      if (context === null) throw new Error("The compiled scene preview has no 2D context.");
+      return Array.from(context.getImageData(cell.x * 32 + 16, cell.y * 32 + 16, 1, 1).data);
+    }, { x, y })).toEqual(expected);
+  }
+  const wideShot = await page.screenshot({ path: testInfo.outputPath("managed-scene-wide.png") });
+  await testInfo.attach("managed-scene-wide", { body: wideShot, contentType: "image/png" });
+  await page.setViewportSize({ width: 560, height: 1000 });
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(canvas).toBeVisible();
+  const compactShot = await page.screenshot({ path: testInfo.outputPath("managed-scene-compact.png") });
+  await testInfo.attach("managed-scene-compact", { body: compactShot, contentType: "image/png" });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+
+  const recordPath = (output: string) =>
+    `.tkr-history/scene-build/${createHash("sha256").update(output.toLowerCase()).digest("hex")}.json`;
+  const firstReceipt = JSON.parse(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, recordPath(outputPath))))) as { version: number; provenanceHash: string | null };
+  expect(firstReceipt.version).toBe(3);
+  expect(firstReceipt.provenanceHash).not.toBeNull();
+  const originalTileset = await storedBytes(page, folder, tilesetPath);
+  const originalScene = await storedBytes(page, folder, scenePath);
+  const originalSource = await storedBytes(page, folder, sourcePath);
+  const originalStill = await storedBytes(page, folder, stillPath);
+  const originalLater = await storedBytes(page, folder, laterPath);
+  for (const path of [leftPath, rightPath, laterPathTile]) expect(await storedBytes(page, folder, path)).toEqual(files.find((file) => file.path === path)!.bytes);
+  const changedNested = nested.replace("name: Source pixels", "name: Renamed source layer");
+  await writeProjectFile(page, folder, nestedPath, text(changedNested));
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Scene saved and board built." })).toBeVisible();
+  await expect.poll(async () => {
+    const receipt = JSON.parse(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, recordPath(outputPath))))) as { provenanceHash: string | null };
+    return receipt.provenanceHash;
+  }).not.toBe(firstReceipt.provenanceHash);
+  const refreshedReceipt = JSON.parse(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, recordPath(outputPath))))) as { version: number; provenanceHash: string | null };
+  expect(refreshedReceipt.version).toBe(3);
+  expect(refreshedReceipt.provenanceHash).not.toBe(firstReceipt.provenanceHash);
+  expect(await storedBytes(page, folder, outputPath)).toEqual(firstOutput);
+  expect(await storedBytes(page, folder, boardPath)).toEqual(savedBoard);
+  expect(await storedBytes(page, folder, tilesetPath)).toEqual(originalTileset);
+  expect(await storedBytes(page, folder, scenePath)).toEqual(originalScene);
+  expect(await storedBytes(page, folder, sourcePath)).toEqual(originalSource);
+  expect(await storedBytes(page, folder, nestedPath)).toEqual(text(changedNested));
+  expect(await storedBytes(page, folder, stillPath)).toEqual(originalStill);
+  expect(await storedBytes(page, folder, laterPath)).toEqual(originalLater);
+  for (const path of [leftPath, rightPath, laterPathTile]) expect(await storedBytes(page, folder, path)).toEqual(files.find((file) => file.path === path)!.bytes);
+  const player = page.frameLocator('iframe[title="Running game"]');
+  await expect(player.locator("#screen")).toBeVisible();
+  await expect(page.locator(".tkr-run-current .tkr-run-snapshot")).toContainText(`Board test at ${boardPath}`);
+  await expect.poll(async () => player.locator("#screen").evaluate(() => {
+    const session = Reflect.get(window, "__session") as { engine?: { drawList(): { commands: readonly { kind: string; source?: { asset?: string; tile?: number } }[] } } } | undefined;
+    return session?.engine?.drawList().commands.flatMap(({ kind, source }) =>
+      kind === "blit" && source?.asset?.endsWith("/managed.tst") && typeof source.tile === "number" ? [source.tile] : []);
+  }), { timeout: 10_000 }).toEqual(expect.arrayContaining([1, 3, 5]));
+  await page.getByLabel("Current run").getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+  for (const undoEdit of [true, false]) {
+    await test.step(undoEdit ? "Reject an edit then undo during player readiness" : "Reject a late scene edit", async () => {
+      let observed!: () => void;
+      let release!: () => void;
+      let pendingRoute: Promise<void> | null = null;
+      const requested = new Promise<void>((resolve) => { observed = resolve; });
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      const playerRoute = "**/packages/runner-web/app/index.html?editor=1";
+      await page.route(playerRoute, (route) => {
+        pendingRoute = gate.then(() => route.continue());
+        observed();
+        return pendingRoute;
+      });
+      try {
+        await page.getByRole("tab", { name: scenePath, exact: true }).click();
+        await editor.getByRole("button", { name: "Play", exact: true }).click();
+        await requested;
+        await page.getByRole("tab", { name: scenePath, exact: true }).click();
+        await editor.getByRole("combobox", { name: "Manual tile", exact: true }).selectOption({ label: rightPath });
+        await editor.getByRole("radio", { name: "Manual tile", exact: true }).check();
+        await editor.getByRole("button", { name: "Cell 0, 0: base", exact: true }).click();
+        await expect(editor.getByRole("button", { name: `Cell 0, 0: tile ${rightPath}`, exact: true })).toHaveText("T");
+        if (undoEdit) {
+          await page.getByRole("button", { name: "Application menu", exact: true }).click();
+          await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+          await page.getByRole("menuitem", { name: /^Undo(?:\b|$)/ }).click();
+          await expect(editor.getByRole("button", { name: "Cell 0, 0: base", exact: true })).toBeVisible();
+          await expect(page.getByRole("tab", { name: scenePath, exact: true })).toHaveAttribute("aria-selected", "true");
+        }
+        release();
+        await expect(page.getByLabel("Current run")).toContainText("The scene changed while Play was preparing. Play again.");
+        await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+        expect(await storedBytes(page, folder, scenePath)).toEqual(originalScene);
+      } finally {
+        release();
+        if (pendingRoute !== null) await pendingRoute;
+        await page.unroute(playerRoute);
+      }
+    });
+  }
   await assertCleanSurface(page, errors, testInfo);
 });
 

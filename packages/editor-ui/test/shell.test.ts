@@ -143,7 +143,7 @@ async function setup(
             sha256: async (bytes: Uint8Array) => platformOk(createHash("sha256").update(bytes).digest("hex")),
             downloadFile: async () => { throw new Error("preflight must not download a package"); },
           };
-          const prepared = await prepareGamePackage({ workspace, services: { ...host, packageExport }, mainPath, version });
+          const prepared = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace, services: { ...host, packageExport }, mainPath, version });
           if (!prepared.ok) return { ok: false, message: prepared.message };
           packageCalls.push(`${mainPath}@${version}`);
           return { ok: true, prepared: prepared.value };

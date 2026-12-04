@@ -1,8 +1,8 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { test } from "node:test";
 import { utf8Decode, utf8Encode } from "@tk-reawakened/core";
-import { platformError, platformOk, type DirectoryEntry, type PlatformResult } from "@tk-reawakened/platform-services";
-import { createSceneBuildOwnership, type SceneBuildOwnershipStorage, type SceneBuildRecord } from "../src/scene-build-ownership.ts";
+import { platformError, platformOk, type DirectoryEntry, type FileSystemService, type PlatformResult, type ReadSignal } from "@tk-reawakened/platform-services";
+import { createSceneBuildOwnership, createSceneBuildOwnershipStorage, type SceneBuildOwnershipReader, type SceneBuildOwnershipStorage, type SceneBuildOutput, type SceneBuildRecord, type SceneBuildRecordV2, verifySceneBuildFreshness } from "../src/scene-build-ownership.ts";
 import { sha256Hex } from "../src/document-history.ts";
 
 const SCENE = "Boards/cottage.tkrscn";
@@ -12,10 +12,13 @@ const location = { kind: "project-folder" as const, description: "test project h
 function setup(initial: Record<string, Uint8Array> = {}) {
   const files = new Map(Object.entries(initial));
   const records = new Map<string, Uint8Array>();
+  const manifests = new Map<string, Uint8Array>();
   const pending = new Set<string>();
   const history: string[] = [];
   const failures = new Set<string>();
+  const reads: string[] = [];
   const writes: string[] = [];
+  const boundedReads: { path: string; maxBytes: number }[] = [];
   const fs = {
     async list(path: string): Promise<PlatformResult<readonly DirectoryEntry[]>> {
       const prefix = path === "" ? "" : `${path}/`;
@@ -32,7 +35,19 @@ function setup(initial: Record<string, Uint8Array> = {}) {
       if (!found) return platformError("not-found", "missing folder");
       return platformOk([...names].map(([name, kind]) => ({ name, kind })));
     },
+    async listProject(_projectId: string, path: string): Promise<PlatformResult<readonly DirectoryEntry[]>> {
+      return fs.list(path);
+    },
+    async readProjectBounded(_projectId: string, path: string, maxBytes: number, signal: ReadSignal): Promise<PlatformResult<Uint8Array>> {
+      boundedReads.push({ path, maxBytes });
+      if (signal.aborted) return platformError("io-error", "cancelled");
+      const bytes = files.get(path);
+      if (bytes === undefined) return platformError("not-found", "missing");
+      if (bytes.byteLength > maxBytes) return platformError("io-error", "bounded read exceeded");
+      return platformOk(bytes.slice());
+    },
     async read(path: string): Promise<PlatformResult<Uint8Array>> {
+      reads.push(path);
       const bytes = files.get(path);
       return bytes === undefined ? platformError("not-found", "missing") : platformOk(bytes.slice());
     },
@@ -42,22 +57,40 @@ function setup(initial: Record<string, Uint8Array> = {}) {
       files.set(path, bytes.slice());
       return platformOk(undefined);
     },
+    async delete(path: string): Promise<PlatformResult<void>> {
+      if (!files.delete(path)) return platformError("not-found", "missing");
+      return platformOk(undefined);
+    },
   };
   const storage: SceneBuildOwnershipStorage = {
     location,
     async readRecord(path) { return platformOk(records.get(path)?.slice() ?? null); },
     async isPending(path) { return platformOk(pending.has(path)); },
-    async markPending(path) {
+    async readManifest(hash) { return platformOk(manifests.get(hash)?.slice() ?? null); },
+    async markPending(path, guard) {
+      const verified = guard?.();
+      if (verified !== undefined && !verified.ok) return platformError("io-error", verified.message);
       if (failures.has(`pending:${path}`)) return platformError("io-error", "pending marker failed");
       pending.add(path);
       return platformOk(undefined);
     },
-    async writeRecord(path, bytes) {
+    async writeManifest(hash, bytes, guard) {
+      const verified = guard?.();
+      if (verified !== undefined && !verified.ok) return platformError("io-error", verified.message);
+      if (failures.has(`manifest:${hash}`)) return platformError("io-error", "manifest write failed");
+      manifests.set(hash, bytes.slice());
+      return platformOk(undefined);
+    },
+    async writeRecord(path, bytes, guard) {
+      const verified = guard?.();
+      if (verified !== undefined && !verified.ok) return platformError("io-error", verified.message);
       if (failures.has(`record:${path}`)) return platformError("io-error", "record write failed");
       records.set(path, bytes.slice());
       return platformOk(undefined);
     },
-    async clearPending(path) {
+    async clearPending(path, guard) {
+      const verified = guard?.();
+      if (verified !== undefined && !verified.ok) return platformError("io-error", verified.message);
       if (failures.has(`clear:${path}`)) return platformError("io-error", "pending cleanup failed");
       pending.delete(path);
       return platformOk(undefined);
@@ -69,11 +102,11 @@ function setup(initial: Record<string, Uint8Array> = {}) {
     ...(projectId === undefined ? {} : { projectId }),
     history: { async keep(path, bytes) { history.push(`${path}:${utf8Decode(bytes)}`); return { outcome: "held" as const }; } },
   });
-  return { fs, files, records, pending, history, failures, storage, ownership, writes };
+  return { fs, files, records, manifests, pending, history, failures, storage, ownership, writes, boundedReads, reads };
 }
 
 async function persistBaseline(records: Map<string, Uint8Array>, scene: string, path: string, bytes: Uint8Array, producer: string = scene): Promise<void> {
-  const record: SceneBuildRecord = { version: 2, scene, producer, output: path, sha256: await sha256Hex(bytes) };
+  const record: SceneBuildRecordV2 = { version: 2, scene, producer, output: path, sha256: await sha256Hex(bytes) };
   records.set(path, utf8Encode(JSON.stringify(record)));
 }
 
@@ -83,22 +116,31 @@ function deferred() {
   const promise = new Promise<void>((settle) => { resolve = settle; });
   return { promise, resolve };
 }
+const activeSignal: ReadSignal = { get aborted() { return false; }, addEventListener() {}, removeEventListener() {} };
+function verifyFreshness(
+  state: { readonly fs: Pick<FileSystemService, "read" | "list" | "listProject" | "readProjectBounded">; readonly storage: SceneBuildOwnershipReader },
+  scene: string,
+  outputs: readonly SceneBuildOutput[],
+  signal: ReadSignal = activeSignal,
+) {
+  return verifySceneBuildFreshness({ projectId: "test-project", signal, fs: state.fs, storage: state.storage }, scene, outputs);
+}
 
 test("durable ownership survives coordinator restart and matching baseline writes normally", async () => {
   const baseline = utf8Encode("first board");
   const state = setup({ [OUTPUT]: baseline });
   await persistBaseline(state.records, SCENE, OUTPUT, baseline);
-  const check = await state.ownership().check(SCENE, [{ path: OUTPUT, bytes: utf8Encode("next board") }]);
+  const check = await state.ownership().check(SCENE, [{ path: OUTPUT, bytes: utf8Encode("next board"), provenance: null }]);
   ok(check.ok);
   deepEqual(check.check.conflicts, []);
   const restarted = state.ownership();
-  const again = await restarted.check(SCENE, [{ path: OUTPUT, bytes: utf8Encode("next board") }]);
+  const again = await restarted.check(SCENE, [{ path: OUTPUT, bytes: utf8Encode("next board"), provenance: null }]);
   ok(again.ok);
-  const saved = await restarted.write(again.check, [{ path: OUTPUT, bytes: utf8Encode("next board") }]);
+  const saved = await restarted.write(again.check, [{ path: OUTPUT, bytes: utf8Encode("next board"), provenance: null }]);
   equal(saved.ok, true);
   equal(state.history.length, 1);
   equal(state.pending.size, 0);
-  const next = await state.ownership().check(SCENE, [{ path: OUTPUT, bytes: utf8Encode("third board") }]);
+  const next = await state.ownership().check(SCENE, [{ path: OUTPUT, bytes: utf8Encode("third board"), provenance: null }]);
   ok(next.ok);
   deepEqual(next.check.conflicts, []);
 });
@@ -113,7 +155,7 @@ test("check reports unowned, changed, deleted, owner mismatch and pending output
   await persistBaseline(state.records, "Boards/other.tkrscn", "Boards/wrong-owner.brd", utf8Encode("wrong owner"));
   await persistBaseline(state.records, SCENE, "Boards/pending.brd", utf8Encode("pending"));
   state.pending.add("Boards/pending.brd");
-  const outputs = ["Boards/unowned.brd", "Boards/changed.brd", "Boards/deleted.brd", "Boards/wrong-owner.brd", "Boards/pending.brd"].map((path) => ({ path, bytes: utf8Encode(path === "Boards/pending.brd" ? "pending" : "new") }));
+  const outputs = ["Boards/unowned.brd", "Boards/changed.brd", "Boards/deleted.brd", "Boards/wrong-owner.brd", "Boards/pending.brd"].map((path) => ({ path, bytes: utf8Encode(path === "Boards/pending.brd" ? "pending" : "new"), provenance: null }));
   const result = await state.ownership().check(SCENE, outputs);
   ok(result.ok);
   deepEqual(result.check.conflicts.map((item) => item.kind), ["unowned", "modified", "missing", "owner-mismatch", "untrusted"]);
@@ -127,19 +169,19 @@ test("malformed and legacy ownership records fail safe until explicitly authoriz
   const bytes = utf8Encode("baseline");
   const state = setup({ [OUTPUT]: bytes });
   state.records.set(OUTPUT, utf8Encode(`{"version":2,"scene":"${SCENE}","producer":"${SCENE}","output":"${OUTPUT}","sha256":"zz"}`));
-  const malformed = await state.ownership().check(SCENE, [{ path: OUTPUT, bytes }]);
+  const malformed = await state.ownership().check(SCENE, [{ path: OUTPUT, bytes, provenance: null }]);
   ok(malformed.ok);
   deepEqual(malformed.check.conflicts.map((item) => item.kind), ["untrusted"]);
-  const refused = await state.ownership().write(malformed.check, [{ path: OUTPUT, bytes }]);
+  const refused = await state.ownership().write(malformed.check, [{ path: OUTPUT, bytes, provenance: null }]);
   equal(refused.ok, false);
   equal(state.writes.length, 0);
   state.records.set(OUTPUT, utf8Encode(JSON.stringify({ version: 1, scene: SCENE, output: OUTPUT, sha256: await sha256Hex(bytes) })));
-  const legacy = await state.ownership().check(SCENE, [{ path: OUTPUT, bytes }]);
+  const legacy = await state.ownership().check(SCENE, [{ path: OUTPUT, bytes, provenance: null }]);
   ok(legacy.ok);
   deepEqual(legacy.check.conflicts.map((item) => item.kind), ["untrusted"]);
-  const repaired = await state.ownership().write(legacy.check, [{ path: OUTPUT, bytes }], [OUTPUT]);
+  const repaired = await state.ownership().write(legacy.check, [{ path: OUTPUT, bytes, provenance: null }], [OUTPUT]);
   equal(repaired.ok, true);
-  const followup = await state.ownership().check(SCENE, [{ path: OUTPUT, bytes }]);
+  const followup = await state.ownership().check(SCENE, [{ path: OUTPUT, bytes, provenance: null }]);
   ok(followup.ok);
   deepEqual(followup.check.conflicts, []);
 });
@@ -151,10 +193,10 @@ test("an interrupted write by another producer stays an ownership conflict, not 
   const state = setup({ [sharedPath]: bytes });
   await persistBaseline(state.records, "Boards/first.tkrscn", sharedPath, bytes, tileset);
   state.pending.add(sharedPath);
-  const checked = await state.ownership().check("Boards/second.tkrscn", [{ path: sharedPath, bytes: utf8Encode("other") }]);
+  const checked = await state.ownership().check("Boards/second.tkrscn", [{ path: sharedPath, bytes: utf8Encode("other"), provenance: null }]);
   ok(checked.ok);
   deepEqual(checked.check.conflicts.map((item) => item.kind), ["owner-mismatch"]);
-  const refused = await state.ownership().write(checked.check, [{ path: sharedPath, bytes: utf8Encode("other") }], [sharedPath]);
+  const refused = await state.ownership().write(checked.check, [{ path: sharedPath, bytes: utf8Encode("other"), provenance: null }], [sharedPath]);
   equal(refused.ok, false);
   equal(state.writes.length, 0);
   deepEqual(utf8Decode(state.files.get(sharedPath)!), "tileset output");
@@ -162,7 +204,7 @@ test("an interrupted write by another producer stays an ownership conflict, not 
 
 test("all outputs are checked before writes and conflict authorization is explicit", async () => {
   const state = setup({ "Boards/a.brd": utf8Encode("unowned a"), "Boards/b.brd": utf8Encode("unowned b") });
-  const outputs = ["Boards/a.brd", "Boards/b.brd"].map((path) => ({ path, bytes: utf8Encode(`built ${path}`) }));
+  const outputs = ["Boards/a.brd", "Boards/b.brd"].map((path) => ({ path, bytes: utf8Encode(`built ${path}`), provenance: null }));
   const review = await state.ownership().check(SCENE, outputs);
   ok(review.ok);
   equal(review.check.conflicts.length, 2);
@@ -178,7 +220,7 @@ test("all outputs are checked before writes and conflict authorization is explic
 
 test("stale review and duplicate outputs cannot authorize a write", async () => {
   const state = setup({ [OUTPUT]: utf8Encode("unowned") });
-  const output = { path: OUTPUT, bytes: utf8Encode("built") };
+  const output = { path: OUTPUT, bytes: utf8Encode("built"), provenance: null };
   const review = await state.ownership().check(SCENE, [output]);
   ok(review.ok);
   const changedPlan = await state.ownership().write(review.check, [{ ...output, bytes: utf8Encode("different reviewed output") }], [OUTPUT]);
@@ -186,7 +228,7 @@ test("stale review and duplicate outputs cannot authorize a write", async () => 
   state.files.set(OUTPUT, utf8Encode("changed after review"));
   const result = await state.ownership().write(review.check, [output], [OUTPUT]);
   equal(result.ok, false);
-  const duplicate = await state.ownership().check(SCENE, [output, { path: OUTPUT.toLowerCase(), bytes: output.bytes }]);
+  const duplicate = await state.ownership().check(SCENE, [output, { path: OUTPUT.toLowerCase(), bytes: output.bytes, provenance: null }]);
   equal(duplicate.ok, false);
 });
 
@@ -199,14 +241,15 @@ test("all outputs enter history before writes; unchanged outputs skip history", 
   await persistBaseline(state.records, SCENE, firstPath, firstOld);
   await persistBaseline(state.records, SCENE, secondPath, secondOld);
   const outputs = [
-    { path: firstPath, bytes: utf8Encode("first new") },
-    { path: secondPath, bytes: utf8Encode("second new") },
+    { path: firstPath, bytes: utf8Encode("first new"), provenance: null },
+    { path: secondPath, bytes: utf8Encode("second new"), provenance: null },
   ];
   const review = await state.ownership().check(SCENE, outputs);
   ok(review.ok);
   const ownership = createSceneBuildOwnership({
     fs: {
       read: (path) => state.fs.read(path),
+      list: (path) => state.fs.list(path),
       async write(path, bytes) {
         equal(state.history.length, 2);
         return state.fs.write(path, bytes);
@@ -252,10 +295,10 @@ test("a shared tileset producer is reused without rewriting; another producer ca
   await persistBaseline(state.records, firstScene, sharedPath, sharedBytes, tileset);
   const originalRecord = state.records.get(sharedPath)!.slice();
   const ownership = state.ownership();
-  const identical = await ownership.check(secondScene, [{ path: sharedPath, bytes: sharedBytes, producer: tileset }]);
+  const identical = await ownership.check(secondScene, [{ path: sharedPath, bytes: sharedBytes, producer: tileset, provenance: null }]);
   ok(identical.ok);
   deepEqual(identical.check.conflicts, []);
-  const reused = await ownership.write(identical.check, [{ path: sharedPath, bytes: sharedBytes, producer: tileset }]);
+  const reused = await ownership.write(identical.check, [{ path: sharedPath, bytes: sharedBytes, producer: tileset, provenance: null }]);
   equal(reused.ok, true);
   deepEqual(reused.outcomes.map((item) => item.status), ["shared"]);
   deepEqual(state.records.get(sharedPath), originalRecord);
@@ -264,10 +307,10 @@ test("a shared tileset producer is reused without rewriting; another producer ca
 
   // A second scene rebuilding from the same tileset producer updates the shared output in place.
   const updatedBytes = utf8Encode("regenerated shared tileset");
-  const update = await ownership.check(secondScene, [{ path: sharedPath, bytes: updatedBytes, producer: tileset }]);
+  const update = await ownership.check(secondScene, [{ path: sharedPath, bytes: updatedBytes, producer: tileset, provenance: null }]);
   ok(update.ok);
   deepEqual(update.check.conflicts, []);
-  const updated = await ownership.write(update.check, [{ path: sharedPath, bytes: updatedBytes, producer: tileset }]);
+  const updated = await ownership.write(update.check, [{ path: sharedPath, bytes: updatedBytes, producer: tileset, provenance: null }]);
   equal(updated.ok, true);
   deepEqual(updated.outcomes.map((item) => item.status), ["written"]);
   const saved = JSON.parse(utf8Decode(state.records.get(sharedPath)!)) as SceneBuildRecord;
@@ -275,10 +318,10 @@ test("a shared tileset producer is reused without rewriting; another producer ca
   equal(state.writes.length, 1);
 
   // A scene-owned build of the same path is a different producer: refused even with identical bytes and authorization.
-  const intruder = await ownership.check(secondScene, [{ path: sharedPath, bytes: updatedBytes }]);
+  const intruder = await ownership.check(secondScene, [{ path: sharedPath, bytes: updatedBytes, provenance: null }]);
   ok(intruder.ok);
   deepEqual(intruder.check.conflicts.map((item) => item.kind), ["owner-mismatch"]);
-  const refused = await ownership.write(intruder.check, [{ path: sharedPath, bytes: utf8Encode("different generated tileset") }], [sharedPath]);
+  const refused = await ownership.write(intruder.check, [{ path: sharedPath, bytes: utf8Encode("different generated tileset"), provenance: null }], [sharedPath]);
   equal(refused.ok, false);
   equal(state.writes.length, 1);
   deepEqual(utf8Decode(state.files.get(sharedPath)!), "regenerated shared tileset");
@@ -290,7 +333,7 @@ test("destination changed during history capture is rechecked and left untouched
   const externalEdit = utf8Encode("external edit after review");
   const state = setup({ [OUTPUT]: oldBytes });
   await persistBaseline(state.records, SCENE, OUTPUT, oldBytes);
-  const output = { path: OUTPUT, bytes: utf8Encode("new build") };
+  const output = { path: OUTPUT, bytes: utf8Encode("new build"), provenance: null };
   const review = await state.ownership().check(SCENE, [output]);
   ok(review.ok);
   const ownership = createSceneBuildOwnership({
@@ -310,20 +353,108 @@ test("destination changed during history capture is rechecked and left untouched
   equal(state.writes.length, 0);
 });
 
+test("destination appearing during manifest publication is preserved without recording ownership", async () => {
+  const inputPath = "Art/race.tkrart";
+  const source = utf8Encode("race source");
+  const external = utf8Encode("created during manifest publication");
+  const state = setup({ [inputPath]: source });
+  const provenance = { generator: "tile-build", version: "1", binding: "race", inputs: [{ path: inputPath, sha256: await sha256Hex(source), byteLength: source.byteLength }] };
+  const outputs = [OUTPUT, "Boards/later.brd"].map((path) => ({ path, bytes: utf8Encode("generated"), provenance }));
+  const originalWriteManifest = state.storage.writeManifest;
+  state.storage.writeManifest = async (hash, bytes, guard) => {
+    const result = await originalWriteManifest(hash, bytes, guard);
+    state.files.set(OUTPUT, external);
+    return result;
+  };
+  const ownership = state.ownership();
+  const review = await ownership.check(SCENE, outputs);
+  ok(review.ok);
+  const result = await ownership.write(review.check, outputs);
+  equal(result.ok, false);
+  deepEqual(result.outcomes.map(({ status }) => status), ["not-written", "not-written"]);
+  deepEqual(state.files.get(OUTPUT), external);
+  equal(state.records.has(OUTPUT), false);
+  equal(state.pending.has(OUTPUT), true);
+  equal(state.files.has("Boards/later.brd"), false);
+  equal(state.writes.some((path) => outputs.some((output) => output.path === path)), false);
+});
+
+test("publication guard changing during manifest write prevents output and later publication", async () => {
+  const inputPath = "Art/guard-manifest.tkrart";
+  const source = utf8Encode("guard source");
+  const state = setup({ [inputPath]: source });
+  const provenance = { generator: "tile-build", version: "1", binding: "guard", inputs: [{ path: inputPath, sha256: await sha256Hex(source), byteLength: source.byteLength }] };
+  const outputs = ["Tiles/guard.tst", "Tiles/guard.tan"].map((path) => ({ path, bytes: utf8Encode("generated"), producer: "Tiles/guard.tkrtst", provenance }));
+  let dirty = false;
+  const originalWriteManifest = state.storage.writeManifest;
+  state.storage.writeManifest = async (hash, bytes, guard) => {
+    const result = await originalWriteManifest(hash, bytes, guard);
+    dirty = true;
+    return result;
+  };
+  const ownership = state.ownership();
+  const review = await ownership.check(SCENE, outputs);
+  ok(review.ok);
+  const result = await ownership.write(review.check, outputs, [], undefined, () =>
+    dirty ? { ok: false, message: "authoring state changed" } : { ok: true });
+  equal(result.ok, false);
+  deepEqual(result.outcomes.map(({ status }) => status), ["not-written", "not-written"]);
+  equal(state.writes.filter((path) => outputs.some((output) => output.path === path)).length, 0);
+  equal(state.records.has(outputs[0]!.path), false);
+  equal(state.pending.has(outputs[0]!.path), true);
+  equal(state.pending.has(outputs[1]!.path), false);
+});
+
+test("publication guard changing during output and receipt writes prevents the remaining prefix", async () => {
+  for (const flipAt of ["output", "receipt"] as const) {
+    const state = setup();
+    const paths = [`Tiles/guard-${flipAt}.tst`, `Tiles/guard-${flipAt}.tan`];
+    const outputs = paths.map((path) => ({ path, bytes: utf8Encode("guarded"), provenance: null }));
+    let dirty = false;
+    const originalWrite = state.fs.write;
+    state.fs.write = async (path, bytes) => {
+      const result = await originalWrite(path, bytes);
+      if (flipAt === "output" && path === paths[0]) dirty = true;
+      return result;
+    };
+    const originalWriteRecord = state.storage.writeRecord;
+    state.storage.writeRecord = async (path, bytes, guard) => {
+      const result = await originalWriteRecord(path, bytes, guard);
+      if (flipAt === "receipt" && path === paths[0]) dirty = true;
+      return result;
+    };
+    const ownership = state.ownership();
+    const review = await ownership.check(SCENE, outputs);
+    ok(review.ok);
+    const result = await ownership.write(review.check, outputs, [], undefined, () =>
+      dirty ? { ok: false, message: "authoring state changed" } : { ok: true });
+    equal(result.ok, false);
+    equal(result.outcomes.length, 2);
+    equal(result.outcomes[1]!.status, "not-written");
+    equal(state.files.has(paths[1]!), false);
+    equal(state.pending.has(paths[1]!), false);
+    equal(state.pending.has(paths[0]!), true);
+    equal(state.writes.includes(paths[1]!), false);
+    equal(state.pending.has(paths[0]!), true);
+    if (flipAt === "output") equal(state.records.has(paths[0]!), false);
+    else equal(state.records.has(paths[0]!), true);
+  }
+});
+
 
 test("file and ownership-record failures are reported and never trusted on next check", async () => {
   const state = setup();
-  const outputs = ["Boards/file-fails.brd", "Boards/record-fails.brd"].map((path) => ({ path, bytes: utf8Encode("built") }));
+  const outputs = ["Boards/file-fails.brd", "Boards/record-fails.brd"].map((path) => ({ path, bytes: utf8Encode("built"), provenance: null }));
   state.failures.add("file:Boards/file-fails.brd");
   state.failures.add("record:Boards/record-fails.brd");
   const review = await state.ownership().check(SCENE, outputs);
   ok(review.ok);
   const result = await state.ownership().write(review.check, outputs);
   equal(result.ok, false);
-  deepEqual(result.outcomes.map((item) => item.status), ["file-failed", "record-failed"]);
+  deepEqual(result.outcomes.map((item) => item.status), ["file-failed", "not-written"]);
   const followup = await state.ownership().check(SCENE, outputs);
   ok(followup.ok);
-  deepEqual(followup.check.conflicts.map((item) => item.kind), ["untrusted", "untrusted"]);
+  deepEqual(followup.check.conflicts.map((item) => item.kind), ["untrusted"]);
   equal(state.records.has(outputs[0]!.path), false);
   equal(state.records.has(outputs[1]!.path), false);
 });
@@ -342,8 +473,8 @@ test("concurrent coordinators on one project cannot overwrite each other, even w
     projectId: "project-1",
     history: { async keep() { return { outcome: "held" as const }; } },
   });
-  const firstOutput = { path: OUTPUT, bytes: utf8Encode("first build") };
-  const secondOutput = { path: OUTPUT, bytes: utf8Encode("second build") };
+  const firstOutput = { path: OUTPUT, bytes: utf8Encode("first build"), provenance: null };
+  const secondOutput = { path: OUTPUT, bytes: utf8Encode("second build"), provenance: null };
   const firstReview = await first.check(SCENE, [firstOutput]);
   const secondReview = await second.check(SCENE, [secondOutput]);
   ok(firstReview.ok && secondReview.ok);
@@ -364,7 +495,7 @@ test("concurrent coordinators on one project cannot overwrite each other, even w
 
 test("the input verifier runs inside the project queue, after history retention, and its failure releases the lock", async () => {
   const state = setup({ [OUTPUT]: utf8Encode("base") });
-  const output = { path: OUTPUT, bytes: utf8Encode("built") };
+  const output = { path: OUTPUT, bytes: utf8Encode("built"), provenance: null };
   const review = await state.ownership().check(SCENE, [output]);
   ok(review.ok);
   deepEqual(review.check.conflicts.map((item) => item.kind), ["unowned"]);
@@ -383,8 +514,8 @@ test("the input verifier runs inside the project queue, after history retention,
 
   const first = state.ownership("project-2");
   const second = state.ownership("project-2");
-  const a = { path: "Boards/queued-a.brd", bytes: utf8Encode("a") };
-  const b = { path: "Boards/queued-b.brd", bytes: utf8Encode("b") };
+  const a = { path: "Boards/queued-a.brd", bytes: utf8Encode("a"), provenance: null };
+  const b = { path: "Boards/queued-b.brd", bytes: utf8Encode("b"), provenance: null };
   const reviewA = await first.check(SCENE, [a]);
   const reviewB = await second.check(SCENE, [b]);
   ok(reviewA.ok && reviewB.ok);
@@ -408,7 +539,7 @@ test("the input verifier runs inside the project queue, after history retention,
 
 test("existing spelling is resolved and ambiguous case-folded paths are refused", async () => {
   const state = setup({ "Boards/Cottage.brd": utf8Encode("existing") });
-  const requested = { path: "boards/cottage.brd", bytes: utf8Encode("rebuilt") };
+  const requested = { path: "boards/cottage.brd", bytes: utf8Encode("rebuilt"), provenance: null };
   const review = await state.ownership().check(SCENE, [requested]);
   ok(review.ok);
   equal(review.check.observations[0]!.resolvedPath, "Boards/Cottage.brd");
@@ -416,20 +547,540 @@ test("existing spelling is resolved and ambiguous case-folded paths are refused"
   equal(written.ok, true);
   equal(state.files.has("boards/cottage.brd"), false);
   deepEqual(utf8Decode(state.files.get("Boards/Cottage.brd")!), "rebuilt");
-  const settled = await state.ownership().check(SCENE, [{ path: "BOARDS/COTTAGE.BRD", bytes: requested.bytes }]);
+  const settled = await state.ownership().check(SCENE, [{ path: "BOARDS/COTTAGE.BRD", bytes: requested.bytes, provenance: null }]);
   ok(settled.ok);
   deepEqual(settled.check.conflicts, []);
   equal(settled.check.observations[0]!.resolvedPath, "Boards/Cottage.brd");
 
   const collided = setup({ "Boards/Out.brd": utf8Encode("one"), "Boards/OUT.brd": utf8Encode("two") });
-  const ambiguous = await collided.ownership().check(SCENE, [{ path: "Boards/out.brd", bytes: utf8Encode("built") }]);
+  const ambiguous = await collided.ownership().check(SCENE, [{ path: "Boards/out.brd", bytes: utf8Encode("built"), provenance: null }]);
   equal(ambiguous.ok, false);
   const ambiguousFolder = setup({ "Boards/Out.brd": utf8Encode("one"), "boards/Other.brd": utf8Encode("two") });
-  equal((await ambiguousFolder.ownership().check(SCENE, [{ path: "BOARDS/Out.brd", bytes: utf8Encode("built") }])).ok, false);
+  equal((await ambiguousFolder.ownership().check(SCENE, [{ path: "BOARDS/Out.brd", bytes: utf8Encode("built"), provenance: null }])).ok, false);
   const duplicateSpelling = await state.ownership().check(SCENE, [
-    { path: "Boards/Cottage.brd", bytes: requested.bytes },
-    { path: "boards/cottage.brd", bytes: requested.bytes },
+    { path: "Boards/Cottage.brd", bytes: requested.bytes, provenance: null },
+    { path: "boards/cottage.brd", bytes: requested.bytes, provenance: null },
   ]);
   equal(duplicateSpelling.ok, false);
   equal(collided.writes.length, 0);
 });
+
+test("managed output receipts refresh metadata for changed inputs and are reusable across scenes", async () => {
+  const inputPath = "Art/pond.tkrart";
+  const inputBytes = utf8Encode("source revision one");
+  const state = setup({ [inputPath]: inputBytes });
+  const producer = "Tilesets/water.tkrtst";
+  const firstScene = "Boards/first.tkrscn";
+  const secondScene = "Boards/second.tkrscn";
+  const outputBytes = utf8Encode("unchanged generated bytes");
+  const outputPaths = ["Tilesets/water.tst", "Tilesets/water.tan"];
+  const oldProvenance = { generator: "tileset-build", version: "3", binding: "water-v1", inputs: [{ path: inputPath, sha256: await sha256Hex(inputBytes), byteLength: inputBytes.byteLength }] };
+  const outputs = outputPaths.map((path) => ({ path, bytes: outputBytes, producer, provenance: oldProvenance }));
+  const ownership = state.ownership();
+
+  const initial = await ownership.check(firstScene, outputs);
+  ok(initial.ok);
+  const built = await ownership.write(initial.check, outputs);
+  ok(built.ok);
+  deepEqual(built.outcomes.map(({ status }) => status), ["written", "written"]);
+  equal(state.manifests.size, 1);
+  ok((await verifyFreshness(state, firstScene, outputs)).ok);
+  deepEqual(state.boundedReads.map(({ path, maxBytes }) => ({ path, maxBytes })), [{ path: inputPath, maxBytes: inputBytes.byteLength }]);
+  ok(!(await verifyFreshness(state, firstScene, outputs.map((output) => ({ ...output, producer: "Tilesets/other.tkrtst" })))).ok);
+  const beforeReuseWrites = state.writes.length;
+  const secondSceneOutputs = outputPaths.map((path) => ({ path, bytes: outputBytes, producer, provenance: oldProvenance }));
+  const sharedReview = await ownership.check(secondScene, secondSceneOutputs);
+  ok(sharedReview.ok);
+  const shared = await ownership.write(sharedReview.check, secondSceneOutputs);
+  ok(shared.ok);
+  deepEqual(shared.outcomes.map(({ status }) => status), ["shared", "shared"]);
+  equal(state.writes.length, beforeReuseWrites);
+  equal(state.history.length, 0);
+  ok((await verifyFreshness(state, secondScene, secondSceneOutputs)).ok);
+
+  const newInputBytes = utf8Encode("source revision two");
+  state.files.set(inputPath, newInputBytes);
+  const newProvenance = { ...oldProvenance, binding: "water-v2", inputs: [{ path: inputPath, sha256: await sha256Hex(newInputBytes), byteLength: newInputBytes.byteLength }] };
+  const refreshedOutputs = outputPaths.map((path) => ({ path, bytes: outputBytes, producer, provenance: newProvenance }));
+  ok(!(await verifyFreshness(state, secondScene, refreshedOutputs)).ok);
+  const refreshedReview = await ownership.check(secondScene, refreshedOutputs);
+  ok(refreshedReview.ok);
+  const refreshed = await ownership.write(refreshedReview.check, refreshedOutputs);
+  ok(refreshed.ok);
+  deepEqual(refreshed.outcomes.map(({ status }) => status), ["unchanged", "unchanged"]);
+  equal(state.writes.length, beforeReuseWrites);
+  equal(state.history.length, 0);
+  equal(state.manifests.size, 2);
+  ok((await verifyFreshness(state, secondScene, refreshedOutputs)).ok);
+
+  const firstReceipt = JSON.parse(utf8Decode(state.records.get(outputPaths[0]!)!)) as { provenanceHash: string };
+  state.manifests.set(firstReceipt.provenanceHash, utf8Encode("tampered"));
+  ok(!(await verifyFreshness(state, secondScene, refreshedOutputs)).ok);
+});
+
+test("managed receipt manifest failure stops later outputs and leaves pending ownership truthful", async () => {
+  const inputPath = "Art/roof.tkrart";
+  const inputBytes = utf8Encode("roof");
+  const state = setup({ [inputPath]: inputBytes });
+  const provenance = {
+    generator: "tile-build",
+    version: "1",
+    binding: "roof-tile",
+    inputs: [{ path: inputPath, sha256: await sha256Hex(inputBytes), byteLength: inputBytes.byteLength }],
+  };
+  const manifest = {
+    producer: "Tiles/roof.tkrtst",
+    generator: provenance.generator,
+    version: provenance.version,
+    binding: provenance.binding,
+    inputs: provenance.inputs,
+  };
+  const manifestHash = await sha256Hex(utf8Encode(`${JSON.stringify(manifest)}\n`));
+  state.failures.add(`manifest:${manifestHash}`);
+  const outputs = ["Tiles/roof.tst", "Tiles/roof.tan"].map((path) => ({
+    path, bytes: utf8Encode("same"), producer: "Tiles/roof.tkrtst", provenance,
+  }));
+  const ownership = state.ownership();
+  const checked = await ownership.check(SCENE, outputs);
+  ok(checked.ok);
+  const result = await ownership.write(checked.check, outputs);
+  equal(result.ok, false);
+  deepEqual(result.outcomes.map(({ status }) => status), ["record-failed", "not-written"]);
+  equal(state.files.has(outputs[0]!.path), false);
+  equal(state.files.has(outputs[1]!.path), false);
+  equal(state.pending.has(outputs[0]!.path), true);
+  equal(state.pending.has(outputs[1]!.path), false);
+});
+
+test("managed freshness rejects v2 ownership and pending or externally changed outputs", async () => {
+  const inputPath = "Art/leaf.tkrart";
+  const inputBytes = utf8Encode("leaf");
+  const outputBytes = utf8Encode("built leaf tile");
+  const state = setup({ [inputPath]: inputBytes, [OUTPUT]: outputBytes });
+  const provenance = { generator: "tile-build", version: "1", binding: "leaf", inputs: [{ path: inputPath, sha256: await sha256Hex(inputBytes), byteLength: inputBytes.byteLength }] };
+  const output = { path: OUTPUT, bytes: outputBytes, provenance };
+  await persistBaseline(state.records, SCENE, OUTPUT, outputBytes);
+  ok(!(await verifyFreshness(state, SCENE, [output])).ok);
+  const check = await state.ownership().check(SCENE, [output]);
+  ok(check.ok);
+  const upgraded = await state.ownership().write(check.check, [output], [OUTPUT]);
+  ok(upgraded.ok);
+  ok((await verifyFreshness(state, SCENE, [output])).ok);
+  state.pending.add(OUTPUT);
+  ok(!(await verifyFreshness(state, SCENE, [output])).ok);
+  state.pending.clear();
+  state.files.set(OUTPUT, utf8Encode("external edit"));
+  ok(!(await verifyFreshness(state, SCENE, [output])).ok);
+});
+
+test("receipt-write and pending-clear failures stop the output prefix and preserve pending markers", async () => {
+  for (const failedStep of ["record", "clear"] as const) {
+    const inputPath = "Art/rug.tkrart";
+    const inputBytes = utf8Encode("rug art");
+    const firstPath = `Tiles/rug-${failedStep}.tst`;
+    const secondPath = `Tiles/rug-${failedStep}.tan`;
+    const state = setup({ [inputPath]: inputBytes });
+    const provenance = { generator: "tile-build", version: "1", binding: "rug", inputs: [{ path: inputPath, sha256: await sha256Hex(inputBytes), byteLength: inputBytes.byteLength }] };
+    const outputs = [firstPath, secondPath].map((path) => ({ path, bytes: utf8Encode("rug tile"), producer: "Tiles/rug.tkrtst", provenance }));
+    state.failures.add(`${failedStep}:${firstPath}`);
+    const ownership = state.ownership();
+    const review = await ownership.check(SCENE, outputs);
+    ok(review.ok);
+    const result = await ownership.write(review.check, outputs);
+    equal(result.ok, false);
+    deepEqual(result.outcomes.map(({ status }) => status), ["record-failed", "not-written"]);
+    equal(state.pending.has(firstPath), true);
+    equal(state.pending.has(secondPath), false);
+    equal(state.files.has(secondPath), false);
+    equal(state.writes.filter((path) => path === secondPath).length, 0);
+  }
+});
+
+test("deferred ownership write uses the captured provenance request", async () => {
+  const inputPath = "Art/captured.tkrart";
+  const inputBytes = utf8Encode("captured source");
+  const state = setup({ [inputPath]: inputBytes });
+  const provenance = { generator: "tile-build", version: "1", binding: "captured", inputs: [{ path: inputPath, sha256: await sha256Hex(inputBytes), byteLength: inputBytes.byteLength }] };
+  const captured = { path: "Tiles/captured.tst", bytes: utf8Encode("captured output"), provenance };
+  const ownership = state.ownership("capture-project");
+  const review = await ownership.check(SCENE, [captured]);
+  ok(review.ok);
+  const entered = deferred();
+  const release = deferred();
+  const writing = ownership.write(review.check, [captured], [], async () => {
+    entered.resolve();
+    await release.promise;
+    return { ok: true };
+  });
+  await entered.promise;
+  provenance.inputs[0]!.sha256 = "f".repeat(64);
+  release.resolve();
+  const result = await writing;
+  ok(result.ok);
+  const immutable = { ...captured, provenance: { ...provenance, inputs: [{ path: inputPath, sha256: await sha256Hex(inputBytes), byteLength: inputBytes.byteLength }] } };
+  ok((await verifyFreshness(state, SCENE, [immutable])).ok);
+});
+
+test("managed provenance rejects invalid digests and case-folded duplicate inputs", async () => {
+  const state = setup();
+  const invalidDigest = {
+    generator: "tile-build",
+    version: "1",
+    binding: "invalid",
+    inputs: [{ path: "Art/one.tkrart", sha256: "not-a-digest", byteLength: 1 }],
+  };
+  const duplicateInputs = {
+    generator: "tile-build",
+    version: "1",
+    binding: "duplicate",
+    inputs: [
+      { path: "Art/one.tkrart", sha256: "a".repeat(64), byteLength: 1 },
+      { path: "art/ONE.tkrart", sha256: "b".repeat(64), byteLength: 1 },
+    ],
+  };
+  for (const provenance of [invalidDigest, duplicateInputs]) {
+    const result = await state.ownership().check(SCENE, [{ path: OUTPUT, bytes: utf8Encode("built"), provenance }]);
+    equal(result.ok, false);
+  }
+  equal(state.writes.length, 0);
+});
+test("managed freshness refuses input growth with the compile-time byte bound", async () => {
+  const inputPath = "Art/bounded.tkrart";
+  const inputBytes = utf8Encode("four");
+  const outputBytes = utf8Encode("built");
+  const state = setup({ [inputPath]: inputBytes, [OUTPUT]: outputBytes });
+  const provenance = { generator: "tile-build", version: "1", binding: "bounded", inputs: [{ path: inputPath, sha256: await sha256Hex(inputBytes), byteLength: inputBytes.byteLength }] };
+  const output = { path: OUTPUT, bytes: outputBytes, provenance };
+  const review = await state.ownership().check(SCENE, [output]);
+  ok(review.ok);
+  ok((await state.ownership().write(review.check, [output], [OUTPUT])).ok);
+  state.boundedReads.length = 0;
+  state.reads.length = 0;
+  state.files.set(inputPath, utf8Encode("file grew after compile"));
+  const result = await verifyFreshness(state, SCENE, [output]);
+  equal(result.ok, false);
+  deepEqual(state.boundedReads, [{ path: inputPath, maxBytes: inputBytes.byteLength }]);
+  equal(state.reads.includes(inputPath), false);
+});
+
+test("producer identity keys shared manifest snapshots and freshness input reads are deduplicated", async () => {
+  const inputPath = "Art/shared.tkrart";
+  const inputBytes = utf8Encode("same managed source");
+  const state = setup({ [inputPath]: inputBytes });
+  const provenance = { generator: "tile-build", version: "1", binding: "shared", inputs: [{ path: inputPath, sha256: await sha256Hex(inputBytes), byteLength: inputBytes.byteLength }] };
+  const outputs = [
+    { path: "Tiles/first.tst", bytes: utf8Encode("same output"), producer: "Tiles/first.tkrtst", provenance },
+    { path: "Tiles/second.tst", bytes: utf8Encode("same output"), producer: "Tiles/second.tkrtst", provenance },
+  ];
+  const ownership = state.ownership();
+  const review = await ownership.check(SCENE, outputs);
+  ok(review.ok);
+  const written = await ownership.write(review.check, outputs);
+  ok(written.ok);
+  equal(state.manifests.size, 2);
+  const receipts = outputs.map(({ path }) => JSON.parse(utf8Decode(state.records.get(path)!)) as { producer: string; provenanceHash: string });
+  deepEqual(receipts.map(({ producer }) => producer), ["Tiles/first.tkrtst", "Tiles/second.tkrtst"]);
+  ok(receipts[0]!.provenanceHash !== receipts[1]!.provenanceHash);
+  const verified = await verifyFreshness(state, SCENE, outputs);
+  ok(verified.ok);
+  deepEqual(state.boundedReads, [{ path: inputPath, maxBytes: inputBytes.byteLength }]);
+});
+
+test("managed freshness stops after cancellation and ordinary outputs remain skipped", async () => {
+  const inputPath = "Art/cancel.tkrart";
+  const inputBytes = utf8Encode("cancel source");
+  const outputBytes = utf8Encode("cancel output");
+  const state = setup({ [inputPath]: inputBytes, [OUTPUT]: outputBytes });
+  const provenance = { generator: "tile-build", version: "1", binding: "cancel", inputs: [{ path: inputPath, sha256: await sha256Hex(inputBytes), byteLength: inputBytes.byteLength }] };
+  const output = { path: OUTPUT, bytes: outputBytes, provenance };
+  const review = await state.ownership().check(SCENE, [output]);
+  ok(review.ok);
+  ok((await state.ownership().write(review.check, [output], [OUTPUT])).ok);
+  let aborted = false;
+  const signal: ReadSignal = { get aborted() { return aborted; }, addEventListener() {}, removeEventListener() {} };
+  const readBounded = state.fs.readProjectBounded;
+  state.fs.readProjectBounded = async (projectId, path, maxBytes, readSignal) => {
+    const result = await readBounded(projectId, path, maxBytes, readSignal);
+    aborted = true;
+    return result;
+  };
+  const cancelled = await verifyFreshness(state, SCENE, [output], signal);
+  equal(cancelled.ok, false);
+  ok(!cancelled.ok && cancelled.message.includes("cancelled"));
+  equal(state.boundedReads.length, 1);
+
+  const stoppedSignal: ReadSignal = { get aborted() { return true; }, addEventListener() {}, removeEventListener() {} };
+  state.reads.length = 0;
+  state.boundedReads.length = 0;
+  const ordinary = await verifyFreshness(state, SCENE, [{ path: OUTPUT, bytes: outputBytes, provenance: null }], stoppedSignal);
+  ok(ordinary.ok);
+  equal(state.reads.length, 0);
+  equal(state.boundedReads.length, 0);
+});
+test("managed freshness freezes exact ownership bytes and pending absence for every mixed output", async () => {
+  const inputPath = "Art/mixed.tkrart";
+  const inputBytes = utf8Encode("mixed source");
+  const managedPath = "Tiles/mixed.tst";
+  const ordinaryPath = "Tiles/mixed.png";
+  const outputBytes = utf8Encode("mixed output");
+  const state = setup({ [inputPath]: inputBytes });
+  const provenance = { generator: "tile-build", version: "1", binding: "mixed", inputs: [{ path: inputPath, sha256: await sha256Hex(inputBytes), byteLength: inputBytes.byteLength }] };
+  const outputs = [
+    { path: managedPath, bytes: outputBytes, producer: "Tiles/mixed.tkrtst", provenance },
+    { path: ordinaryPath, bytes: outputBytes, producer: "Tiles/mixed.tkrtst", provenance: null },
+  ];
+  const ownership = state.ownership();
+  const review = await ownership.check(SCENE, outputs);
+  ok(review.ok);
+  ok((await ownership.write(review.check, outputs)).ok);
+  const verified = await verifyFreshness(state, SCENE, outputs);
+  ok(verified.ok);
+  const expected = new Map(verified.expectedFiles.map((file) => [file.path, file]));
+  const receiptPath = async (path: string) => `.tkr-history/scene-build/${await sha256Hex(utf8Encode(path.toLowerCase()))}.json`;
+  for (const path of [managedPath, ordinaryPath]) {
+    const evidencePath = await receiptPath(path);
+    const bytes = state.records.get(path)!;
+    equal(expected.get(evidencePath)?.sha256, await sha256Hex(bytes));
+    equal(expected.get(evidencePath)?.readLimit, bytes.byteLength);
+    const pendingPath = evidencePath.replace(/\.json$/, ".pending");
+    deepEqual(expected.get(pendingPath), { path: pendingPath, sha256: null, readLimit: null });
+  }
+  const managedRecord = JSON.parse(utf8Decode(state.records.get(managedPath)!)) as { provenanceHash: string };
+  const manifestPath = `.tkr-history/scene-build/inputs/${managedRecord.provenanceHash}.json`;
+  const manifestBytes = state.manifests.get(managedRecord.provenanceHash)!;
+  equal(expected.get(manifestPath)?.sha256, await sha256Hex(manifestBytes));
+  equal(expected.get(manifestPath)?.readLimit, manifestBytes.byteLength);
+
+  state.pending.add(ordinaryPath);
+  equal((await verifyFreshness(state, SCENE, outputs)).ok, false);
+  state.pending.delete(ordinaryPath);
+  state.records.delete(ordinaryPath);
+  equal((await verifyFreshness(state, SCENE, outputs)).ok, false);
+});
+test("mixed managed builds reject ordinary-output receipt and pending-clear failures", async () => {
+  for (const failedStep of ["record", "clear"] as const) {
+    const inputPath = "Art/mixed-failure.tkrart";
+    const inputBytes = utf8Encode("mixed failure source");
+    const state = setup({ [inputPath]: inputBytes });
+    const managedPath = `Tiles/mixed-${failedStep}.tst`;
+    const ordinaryPath = `Tiles/mixed-${failedStep}.png`;
+    const provenance = { generator: "tile-build", version: "1", binding: failedStep, inputs: [{ path: inputPath, sha256: await sha256Hex(inputBytes), byteLength: inputBytes.byteLength }] };
+    const outputs = [
+      { path: managedPath, bytes: utf8Encode("managed output"), producer: "Tiles/mixed.tkrtst", provenance },
+      { path: ordinaryPath, bytes: utf8Encode("ordinary output"), producer: "Tiles/mixed.tkrtst", provenance: null },
+    ];
+    state.failures.add(`${failedStep}:${ordinaryPath}`);
+    const ownership = state.ownership();
+    const review = await ownership.check(SCENE, outputs);
+    ok(review.ok);
+    const result = await ownership.write(review.check, outputs);
+    equal(result.ok, false);
+    deepEqual(result.outcomes.map(({ status }) => status), ["written", "record-failed"]);
+    equal(state.pending.has(ordinaryPath), true);
+    equal((await verifyFreshness(state, SCENE, outputs)).ok, false);
+  }
+});
+
+test("an unchanged-output recheck cannot report success after its authoring guard is invalidated", async () => {
+  const bytes = utf8Encode("already built");
+  const state = setup({ [OUTPUT]: bytes });
+  await persistBaseline(state.records, SCENE, OUTPUT, bytes);
+  const ownership = state.ownership();
+  const outputs = [{ path: OUTPUT, bytes, provenance: null }];
+  const review = await ownership.check(SCENE, outputs);
+  ok(review.ok);
+  let armed = false;
+  let current = true;
+  const read = state.fs.read;
+  state.fs.read = async (path) => {
+    const result = await read(path);
+    if (armed && path === OUTPUT) current = false;
+    return result;
+  };
+  const result = await ownership.write(
+    review.check,
+    outputs,
+    [],
+    async () => { armed = true; return { ok: true }; },
+    () => current ? { ok: true } : { ok: false, message: "Related artwork became dirty." },
+  );
+  equal(result.ok, false);
+  deepEqual(result.outcomes.map(({ status }) => status), ["not-written"]);
+  equal(state.writes.length, 0);
+  equal(state.pending.size, 0);
+});
+
+test("real ownership storage rejects microtask-invalidated pending, receipt, and pending-clear mutations", async () => {
+  const state = setup();
+  const storage = createSceneBuildOwnershipStorage(state.fs);
+  const path = "Boards/microtask.brd";
+  const invalidatedGuard = () => {
+    let valid = true;
+    queueMicrotask(() => { valid = false; });
+    return () => valid ? { ok: true } as const : { ok: false, message: "publication invalidated" } as const;
+  };
+
+  const pendingResult = await storage.markPending(path, invalidatedGuard());
+  equal(pendingResult.ok, false);
+  equal(state.writes.length, 0);
+
+  const receiptResult = await storage.writeRecord(path, utf8Encode("{}"), invalidatedGuard());
+  equal(receiptResult.ok, false);
+  equal(state.writes.length, 0);
+
+  ok((await storage.markPending(path, null)).ok);
+  const markerPath = state.writes[0]!;
+  const clearResult = await storage.clearPending(path, invalidatedGuard());
+  equal(clearResult.ok, false);
+  equal(state.files.has(markerPath), true);
+});
+
+test("unchanged outputs are rejected when pending or managed receipt evidence changes during input verification", async () => {
+  for (const invalidation of ["ordinary-pending", "manifest-missing"] as const) {
+    const inputPath = `Art/${invalidation}.tkrart`;
+    const input = utf8Encode("source");
+    const state = setup({ [inputPath]: input });
+    const managed = `Tiles/${invalidation}.tst`;
+    const ordinary = `Tiles/${invalidation}.png`;
+    const provenance = { generator: "tile-build", version: "1", binding: invalidation, inputs: [{ path: inputPath, sha256: await sha256Hex(input), byteLength: input.byteLength }] };
+    const outputs = [
+      { path: managed, bytes: utf8Encode("managed"), producer: "Tiles/owner.tkrtst", provenance },
+      { path: ordinary, bytes: utf8Encode("ordinary"), producer: "Tiles/owner.tkrtst", provenance: null },
+    ];
+    const ownership = state.ownership();
+    const initial = await ownership.check(SCENE, outputs);
+    ok(initial.ok);
+    ok((await ownership.write(initial.check, outputs)).ok);
+    const review = await ownership.check(SCENE, outputs);
+    ok(review.ok);
+    const priorWrites = state.writes.length;
+    const result = await ownership.write(review.check, outputs, [], async () => {
+      if (invalidation === "ordinary-pending") state.pending.add(ordinary);
+      else state.manifests.clear();
+      return { ok: true };
+    });
+    equal(result.ok, false);
+    deepEqual(result.outcomes.map(({ status }) => status), ["not-written", "not-written"]);
+    equal(state.writes.length, priorWrites);
+  }
+});
+
+test("managed freshness treats case-folded pending file and directory aliases as present", async () => {
+  const inputPath = "Art/case-alias.tkrart";
+  const input = utf8Encode("case alias source");
+  const outputBytes = utf8Encode("built output");
+  const state = setup({ [inputPath]: input, [OUTPUT]: outputBytes });
+  const provenance = { generator: "tile-build", version: "1", binding: "case-alias", inputs: [{ path: inputPath, sha256: await sha256Hex(input), byteLength: input.byteLength }] };
+  const outputs = [{ path: OUTPUT, bytes: outputBytes, provenance }];
+  const ownership = state.ownership();
+  const review = await ownership.check(SCENE, outputs);
+  ok(review.ok);
+  ok((await ownership.write(review.check, outputs, [OUTPUT])).ok);
+  const marker = `.tkr-history/scene-build/${await sha256Hex(utf8Encode(OUTPUT.toLowerCase()))}.pending`;
+
+  state.files.set(marker.toUpperCase(), utf8Encode("pending"));
+  equal((await verifyFreshness(state, SCENE, outputs)).ok, false);
+  state.files.delete(marker.toUpperCase());
+
+  state.files.set(`${marker.toUpperCase()}/child`, utf8Encode("directory"));
+  equal((await verifyFreshness(state, SCENE, outputs)).ok, false);
+  state.files.delete(`${marker.toUpperCase()}/child`);
+
+  state.files.set(marker, utf8Encode("pending"));
+  state.files.set(marker.toUpperCase(), utf8Encode("pending"));
+  const ambiguous = await verifyFreshness(state, SCENE, outputs);
+  equal(ambiguous.ok, false);
+  ok(!ambiguous.ok && ambiguous.message.includes("ambiguous"));
+});
+
+test("save detects a case-aliased pending marker and refuses without authorization", async () => {
+  const bytes = utf8Encode("already built");
+  const state = setup({ [OUTPUT]: bytes });
+  await persistBaseline(state.records, SCENE, OUTPUT, bytes);
+  const marker = `.tkr-history/scene-build/${await sha256Hex(utf8Encode(OUTPUT.toLowerCase()))}.pending`;
+  state.files.set(marker.toUpperCase(), utf8Encode("pending\n"));
+  const outputs = [{ path: OUTPUT, bytes: utf8Encode("replacement"), provenance: null }];
+  const ownership = state.ownership();
+  const review = await ownership.check(SCENE, outputs);
+  ok(review.ok);
+  equal(review.check.observations[0]!.pending, true);
+  const result = await ownership.write(review.check, outputs);
+  equal(result.ok, false);
+  equal(state.writes.length, 0);
+  equal(state.pending.size, 0);
+  const authorized = await ownership.write(review.check, outputs, [OUTPUT]);
+  equal(authorized.ok, false);
+  ok(!authorized.ok && authorized.outcomes[0]?.message.includes("case-aliased pending marker"));
+  deepEqual(state.files.get(OUTPUT), bytes);
+  equal(state.files.has(marker.toUpperCase()), true);
+});
+
+test("explicitly authorized recovery clears pending state that was present in the reviewed snapshot", async () => {
+  const previous = utf8Encode("partial output");
+  const replacement = utf8Encode("recovered output");
+  const state = setup({ [OUTPUT]: previous });
+  await persistBaseline(state.records, SCENE, OUTPUT, previous);
+  state.pending.add(OUTPUT);
+  const outputs = [{ path: OUTPUT, bytes: replacement, provenance: null }];
+  const ownership = state.ownership();
+  const review = await ownership.check(SCENE, outputs);
+  ok(review.ok);
+  equal(review.check.observations[0]!.pending, true);
+  const recovered = await ownership.write(review.check, outputs, [OUTPUT]);
+  equal(recovered.ok, true);
+  equal(state.pending.has(OUTPUT), false);
+  deepEqual(state.files.get(OUTPUT), replacement);
+});
+
+for (const reuse of ["unchanged", "shared"] as const) {
+  for (const invalidation of ["none", "receipt-missing", "receipt-changed", "manifest-missing", "manifest-changed"] as const) {
+    test(`${reuse} output rechecks ${invalidation} evidence after an earlier output is published`, async () => {
+      const inputPath = "Art/reused.tkrart";
+      const input = utf8Encode("managed source");
+      const state = setup({ [inputPath]: input });
+      const first = "Tiles/first.tst";
+      const middle = "Tiles/reused.tst";
+      const last = "Tiles/last.tst";
+      const provenance = {
+        generator: "tile-build", version: "1", binding: "reuse",
+        inputs: [{ path: inputPath, sha256: await sha256Hex(input), byteLength: input.byteLength }],
+      };
+      const original: readonly SceneBuildOutput[] = [
+        { path: first, bytes: utf8Encode("first before"), producer: "Tiles/owner.tkrtst", provenance: null },
+        { path: middle, bytes: utf8Encode("reused"), producer: "Tiles/owner.tkrtst", provenance },
+        { path: last, bytes: utf8Encode("last before"), producer: "Tiles/owner.tkrtst", provenance: null },
+      ];
+      const ownership = state.ownership();
+      const initial = await ownership.check(SCENE, original);
+      ok(initial.ok);
+      ok((await ownership.write(initial.check, original)).ok);
+      const receipt = JSON.parse(utf8Decode(state.records.get(middle)!)) as SceneBuildRecord;
+      ok(receipt.provenanceHash !== null);
+      if (reuse === "shared") state.records.set(middle, utf8Encode(JSON.stringify({ ...receipt, scene: "Boards/other.tkrscn" })));
+      const outputs = original.map((output) => output.path === middle ? output : { ...output, bytes: utf8Encode(`${output.path} after`) });
+      const review = await ownership.check(SCENE, outputs);
+      ok(review.ok);
+      equal(review.check.observations[1]!.skipReason, reuse);
+      const writesBefore = state.writes.length;
+      const writeRecord = state.storage.writeRecord;
+      state.storage.writeRecord = async (path, bytes, guard) => {
+        const result = await writeRecord(path, bytes, guard);
+        if (result.ok && path === first) {
+          if (invalidation === "receipt-missing") state.records.delete(middle);
+          if (invalidation === "receipt-changed") state.records.set(middle, utf8Encode(JSON.stringify({ ...receipt, scene: "Boards/replaced.tkrscn" })));
+          if (invalidation === "manifest-missing") state.manifests.delete(receipt.provenanceHash!);
+          if (invalidation === "manifest-changed") state.manifests.set(receipt.provenanceHash!, utf8Encode("contradictory manifest"));
+        }
+        return result;
+      };
+      const result = await ownership.write(review.check, outputs);
+      equal(result.ok, invalidation === "none");
+      deepEqual(result.outcomes.map(({ status }) => status), invalidation === "none"
+        ? ["written", reuse, "written"]
+        : ["written", "not-written", "not-written"]);
+      deepEqual(state.writes.slice(writesBefore), invalidation === "none" ? [first, last] : [first]);
+      deepEqual(state.files.get(middle), original[1]!.bytes);
+      deepEqual(state.files.get(last), invalidation === "none" ? outputs[2]!.bytes : original[2]!.bytes);
+    });
+  }
+}

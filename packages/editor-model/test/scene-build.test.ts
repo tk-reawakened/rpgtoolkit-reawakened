@@ -235,7 +235,7 @@ test("compiler output for two raster cels plays at exact phase-zero boundaries i
     [eastPath]: utf8Encode(authoredEast.text),
     [imagePath]: png,
   } });
-  const compiled = await compileSceneProject({ fs: host.fs, scenePath });
+  const compiled = await compileSceneProject({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: host.fs, scenePath });
   ok(compiled.ok, compiled.ok ? "" : compiled.problems.map(({ path, message }) => `${path}: ${message}`).join("; "));
   const boardOutput = compiled.built.outputs.find((output) => output.path === `${project}/Boards/pond.brd`);
   const tilesetOutput = compiled.built.outputs.find((output) => output.path === `${project}/Tiles/pond.tst`);
@@ -413,12 +413,12 @@ test("one project scene build keeps terrain, pack art, and traced boundaries in 
     tileOverrides: [{ floor: "ground", cell: [2, 0], tile: { legacy: "walls.tst1" } }],
   } }).ok);
   const path = "Game/Example/Boards/town.brd";
-  const preview = await previewTerrainSceneProject({ fs: host.fs, projectId: "memory-project", scenePath, sceneText: doc.getSnapshot().text });
+  const preview = await previewTerrainSceneProject({ signal: new AbortController().signal, checkInputState: null, fs: host.fs, projectId: "memory-project", scenePath, sceneText: doc.getSnapshot().text });
   ok(preview.ok, preview.ok ? "" : JSON.stringify(preview.problems));
   const changedPixels = new Uint8Array(pixels.length);
   for (let i = 0; i < changedPixels.length; i += 4) changedPixels.set([180, 70, 10, 255], i);
   const changedHost = createMemoryPlatformServices({ files: { ...fsFiles, "Game/Example/Bitmap/sheet.png": encodeScenePng({ w: 32, h: 32, rgba: changedPixels }) } });
-  const changedPreview = await previewTerrainSceneProject({ fs: changedHost.fs, projectId: "memory-project", scenePath, sceneText: doc.getSnapshot().text });
+  const changedPreview = await previewTerrainSceneProject({ signal: new AbortController().signal, checkInputState: null, fs: changedHost.fs, projectId: "memory-project", scenePath, sceneText: doc.getSnapshot().text });
   ok(changedPreview.ok, changedPreview.ok ? "" : JSON.stringify(changedPreview.problems));
   ok(changedPreview.preview.rgba.some((value, index) => value !== preview.preview.rgba[index]), "same-path sampled source bytes change the rendered preview pixels");
   equal(host.bytesOf(path), undefined, "preview must not generate files");
@@ -506,7 +506,7 @@ test("saving checks a built board against its last build and preserves an outsid
     storage: createSceneBuildOwnershipStorage(host.fs),
     history: workspace.history,
   });
-  const options = { fs: host.fs, scenePath: inputs.scenePath, ownership };
+  const options = { fs: host.fs, projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, scenePath: inputs.scenePath, ownership };
   const first = await prepareTerrainSceneProject(options);
   ok(first.ok, first.ok ? "" : JSON.stringify(first.problems));
   deepEqual(first.check.conflicts, []);

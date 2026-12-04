@@ -144,6 +144,8 @@ export interface EditorDocument<Snapshot extends DocumentSnapshot<Command>, Comm
   /** The registered kind of this document (ADR 0026 decision 1). */
   readonly kind: string;
   readonly identity: DocumentIdentity;
+  /** Monotonic accepted document/history revision; save status and other snapshot bookkeeping do not advance it. */
+  readonly editRevision: number;
   getSnapshot(): Snapshot;
   /** Call `listener` after every change to the snapshot; the returned function removes it. */
   subscribe(listener: () => void): () => void;
@@ -430,6 +432,10 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     return encoded.value.slice();
   }
 
+  /** Accepted edits and history navigation advance this; save-status publications do not. */
+  get editRevision(): number {
+    return this.#generation;
+  }
   getSnapshot(): DocumentSnapshot<Command> & Fields {
     return this.#snapshot;
   }

@@ -12,9 +12,12 @@ import {
   type PackageFile,
   writeDistributionPackage,
 } from "@tk-reawakened/core";
-import type { FileSystemService, PackageExportService, PlatformServices } from "@tk-reawakened/platform-services";
-import { compileSceneProject, sameSceneBuildBytes } from "./terrain-scene-project.ts";
+import type { FileSystemService, PackageExportService, PlatformServices, ReadSignal } from "@tk-reawakened/platform-services";
+import { compileSceneProject } from "./terrain-scene-project.ts";
 import type { DocumentWorkspace } from "./workspace.ts";
+import { sha256Hex } from "./document-history.ts";
+import { createSceneBuildOwnershipReader, verifySceneBuildFreshness, type SceneBuildOutput } from "./scene-build-ownership.ts";
+import { createWorkspaceSceneInputCheck, type SceneInputStateCheck } from "./scene-input-state.ts";
 
 const RESERVED_HISTORY_FOLDER = ".tkr-history";
 const RESERVED_EXPORT_FOLDER = ".tkr-exports";
@@ -50,6 +53,24 @@ interface CollectedFiles {
 
 type FileCollectionOutcome = CollectedFiles | { readonly ok: false; readonly message: string };
 
+interface FileInventory {
+  readonly ok: true;
+  readonly files: readonly string[];
+  readonly excludedFiles: readonly string[];
+}
+
+async function packageFileSize(fs: FileSystemService, path: string, signal: ReadSignal): Promise<{ readonly ok: true; readonly size: number } | { readonly ok: false; readonly message: string }> {
+  if (signal.aborted) return failure("Packaging was cancelled.");
+  const stat = await fs.stat(path);
+  if (signal.aborted) return failure("Packaging was cancelled.");
+  if (!stat.ok) return failure(`Could not check ${path} before reading it: ${stat.error.message}`);
+  if (stat.value.kind === "link") return failure(`The project contains a symbolic link at ${path}. This host cannot follow symbolic links safely, so the game was not packaged (L23).`);
+  if (stat.value.kind !== "file") return failure(`${path} changed from a file while the package inventory was being read.`);
+  if (!Number.isSafeInteger(stat.value.size) || stat.value.size < 0) return failure(`The host returned an invalid size for ${path}.`);
+  if (stat.value.size > PACKAGE_LIMITS.maxEntryUncompressedBytes) return failure(`${path} exceeds the per-file package limit (${PACKAGE_LIMITS.maxEntryUncompressedBytes} bytes, L3).`);
+  return { ok: true, size: stat.value.size };
+}
+
 export interface PackageArtifact {
   readonly fileName: string;
   readonly bytes: Uint8Array;
@@ -69,6 +90,10 @@ export type PackageExportOutcome =
 export interface PrepareGamePackageOptions {
   readonly workspace: DocumentWorkspace;
   readonly services: Pick<PlatformServices, "fs" | "packageExport">;
+  readonly projectId: string;
+  readonly signal: ReadSignal;
+  /** Extra live host documents outside this workspace; null when the workspace owns them all. */
+  readonly checkInputState: SceneInputStateCheck | null;
   readonly mainPath: string;
   /** The release version is author-entered; the legacy `.gam` format has no version field. */
   readonly version: string;
@@ -106,58 +131,72 @@ function safeEntryName(name: string): boolean {
   return name.length > 0 && name !== "." && name !== ".." && !name.includes("/") && !name.includes("\\");
 }
 
-async function collectFiles(fs: FileSystemService, mainPath: string, exclude: (path: string, mainPath: string, kind: "file" | "directory") => boolean): Promise<FileCollectionOutcome> {
+/** Discover scenes and enforce inventory limits before capturing any archive body. */
+async function collectFiles(fs: FileSystemService, mainPath: string, signal: ReadSignal, exclude: (path: string, mainPath: string, kind: "file" | "directory") => boolean): Promise<FileInventory | { readonly ok: false; readonly message: string }> {
   const pending: { readonly path: string; readonly excluded: boolean }[] = [{ path: "", excluded: false }];
-  const files: PackageFile[] = [];
+  const files: string[] = [];
   const excludedFiles: string[] = [];
   let entriesSeen = 0;
   let totalBytes = 0;
-
   while (pending.length > 0) {
+    if (signal.aborted) return failure("Packaging was cancelled.");
     const folder = pending.pop()!;
     const before = await fs.stat(folder.path);
+    if (signal.aborted) return failure("Packaging was cancelled.");
     if (!before.ok) return failure(`Could not check ${folder.path || "the project root"} before listing it: ${before.error.message}`);
     if (before.value.kind === "link") return failure(`The project contains a symbolic link at ${folder.path || "the project root"}. This host cannot follow symbolic links safely, so the game was not packaged (L23).`);
     if (before.value.kind !== "directory") return failure(folderKindFailure(folder.path));
     const listing = await fs.list(folder.path);
+    if (signal.aborted) return failure("Packaging was cancelled.");
     if (!listing.ok) return failure(`Could not inventory ${folder.path || "the project root"}: ${listing.error.message}`);
     const after = await fs.stat(folder.path);
+    if (signal.aborted) return failure("Packaging was cancelled.");
     if (!after.ok) return failure(`Could not check ${folder.path || "the project root"} after listing it: ${after.error.message}`);
     if (after.value.kind === "link") return failure(`The project contains a symbolic link at ${folder.path || "the project root"}. This host cannot follow symbolic links safely, so the game was not packaged (L23).`);
     if (after.value.kind !== "directory") return failure(folderKindFailure(folder.path));
     for (const entry of listing.value) {
+      if (signal.aborted) return failure("Packaging was cancelled.");
       entriesSeen += 1;
       if (entriesSeen > PACKAGE_LIMITS.maxEntries) return failure(`The project exceeds the package entry limit (${PACKAGE_LIMITS.maxEntries}, L2).`);
       if (!safeEntryName(entry.name)) return failure(`The project contains an unsafe path entry in ${folder.path || "the project root"}.`);
       const path = folder.path === "" ? entry.name : `${folder.path}/${entry.name}`;
       if (entry.kind === "link") return failure(`The project contains a symbolic link at ${path}. This host cannot follow symbolic links safely, so the game was not packaged (L23).`);
       const excluded = folder.excluded || exclude(path, mainPath, entry.kind);
-      if (entry.kind === "directory") {
-        pending.push({ path, excluded });
-      } else if (excluded) {
-        excludedFiles.push(path);
-      } else {
-        const stat = await fs.stat(path);
-        if (!stat.ok) return failure(`Could not check ${path} before reading it: ${stat.error.message}`);
-        if (stat.value.kind === "link") return failure(`The project contains a symbolic link at ${path}. This host cannot follow symbolic links safely, so the game was not packaged (L23).`);
-        if (stat.value.kind !== "file") return failure(`${path} changed from a file while the package inventory was being read.`);
-        if (!Number.isSafeInteger(stat.value.size) || stat.value.size < 0) return failure(`The host returned an invalid size for ${path}.`);
-        if (stat.value.size > PACKAGE_LIMITS.maxEntryUncompressedBytes) return failure(`${path} exceeds the per-file package limit (${PACKAGE_LIMITS.maxEntryUncompressedBytes} bytes, L3).`);
-        if (totalBytes + stat.value.size > PACKAGE_LIMITS.maxTotalUncompressedBytes) {
-          return failure(`The project exceeds the total package size limit (${PACKAGE_LIMITS.maxTotalUncompressedBytes} bytes, L4).`);
-        }
-        const read = await fs.read(path);
-        if (!read.ok) return failure(`Could not read ${path}: ${read.error.message}`);
-        if (read.value.byteLength > PACKAGE_LIMITS.maxEntryUncompressedBytes) return failure(`${path} exceeds the per-file package limit (${PACKAGE_LIMITS.maxEntryUncompressedBytes} bytes, L3).`);
-        totalBytes += read.value.byteLength;
+      if (entry.kind === "directory") pending.push({ path, excluded });
+      else if (excluded) excludedFiles.push(path);
+      else {
+        const size = await packageFileSize(fs, path, signal);
+        if (!size.ok) return size;
+        totalBytes += size.size;
         if (totalBytes > PACKAGE_LIMITS.maxTotalUncompressedBytes) return failure(`The project exceeds the total package size limit (${PACKAGE_LIMITS.maxTotalUncompressedBytes} bytes, L4).`);
-        files.push({ path, bytes: read.value });
+        files.push(path);
       }
     }
   }
-  files.sort((left, right) => left.path < right.path ? -1 : left.path > right.path ? 1 : 0);
-  excludedFiles.sort((left, right) => left < right ? -1 : left > right ? 1 : 0);
+  files.sort();
+  excludedFiles.sort();
   return { ok: true, files, excludedFiles };
+}
+
+async function captureFiles(fs: FileSystemService, projectId: string, signal: ReadSignal, inventory: FileInventory, readBounds: ReadonlyMap<string, number>): Promise<FileCollectionOutcome> {
+  const files: PackageFile[] = [];
+  let totalBytes = 0;
+  for (const path of inventory.files) {
+    const size = await packageFileSize(fs, path, signal);
+    if (!size.ok) return size;
+    if (signal.aborted) return failure("Packaging was cancelled.");
+    if (totalBytes + size.size > PACKAGE_LIMITS.maxTotalUncompressedBytes) return failure(`The project exceeds the total package size limit (${PACKAGE_LIMITS.maxTotalUncompressedBytes} bytes, L4).`);
+    const bound = readBounds.get(foldPath(path));
+    const read = bound === undefined ? await fs.read(path) : await fs.readProjectBounded(projectId, path, bound, signal);
+    if (signal.aborted) return failure("Packaging was cancelled.");
+    if (!read.ok) return failure(`Could not read ${path}: ${read.error.message}`);
+    if (bound !== undefined && read.value.byteLength !== bound) return failure(`${path} changed during package preflight. Try again.`);
+    if (read.value.byteLength > PACKAGE_LIMITS.maxEntryUncompressedBytes) return failure(`${path} exceeds the per-file package limit (${PACKAGE_LIMITS.maxEntryUncompressedBytes} bytes, L3).`);
+    totalBytes += read.value.byteLength;
+    if (totalBytes > PACKAGE_LIMITS.maxTotalUncompressedBytes) return failure(`The project exceeds the total package size limit (${PACKAGE_LIMITS.maxTotalUncompressedBytes} bytes, L4).`);
+    files.push({ path, bytes: read.value });
+  }
+  return { ok: true, files, excludedFiles: inventory.excludedFiles };
 }
 
 
@@ -169,10 +208,18 @@ function requiredAssetPath(folder: "Prg" | "Boards" | "Chrs", reference: string)
 }
 
 /**
- * Save open documents, preflight the complete project, and use the core's distribution writer. Exclusions and format
+ * Preflight saved project bytes without saving open documents, then use the core's distribution writer. Exclusions and format
  * limits follow docs/spec/formats/packaging-and-paths.md; test-only programs follow ADR 0022 D9 / TOOL-5.
  */
 export async function prepareGamePackage(options: PrepareGamePackageOptions): Promise<PackageExportOutcome> {
+  const { projectId, signal, checkInputState: hostInputCheck } = options;
+  if (signal.aborted) return failure("Packaging was cancelled.");
+  const workspaceInputCheck = createWorkspaceSceneInputCheck(options.workspace, null);
+  const checkInputState: SceneInputStateCheck = hostInputCheck === null ? workspaceInputCheck : (paths) => {
+    const inputs = [...paths];
+    const checked = workspaceInputCheck(inputs);
+    return checked.ok ? hostInputCheck(inputs) : checked;
+  };
   const version = options.version.trim();
   if (version.length === 0) return failure("Enter a release version before packaging the game.");
   if (version.length > 128) return failure("The release version must be 128 characters or fewer.");
@@ -190,10 +237,12 @@ export async function prepareGamePackage(options: PrepareGamePackageOptions): Pr
   const buffered: string[] = [];
   const unsettled: string[] = [];
   for (const document of options.workspace.documents()) {
+    if (signal.aborted) return failure("Packaging was cancelled.");
     const pending = options.workspace.pendingEdits(document);
     let handedOver: { readonly ok: true } | { readonly ok: false; readonly message: string } | undefined;
     if (pending.busy()) {
       const settled = await pending.settle("query");
+      if (signal.aborted) return failure("Packaging was cancelled.");
       handedOver = settled.ok ? { ok: true } : { ok: false, message: settled.message };
     }
     const snapshot = document.getSnapshot();
@@ -212,32 +261,68 @@ export async function prepareGamePackage(options: PrepareGamePackageOptions): Pr
     return failure(`The editor still holds edits for ${names} that are not on disk. Finish or save them, then package again; packaging does not save them for you.`);
   }
 
-  const collected = await collectFiles(options.services.fs, options.mainPath, options.inventoryFilter ?? isExcluded);
+  const inventory = await collectFiles(options.services.fs, options.mainPath, signal, options.inventoryFilter ?? isExcluded);
+  if (!inventory.ok) return inventory;
+  const managedInputPaths = new Set<string>();
+  const readBounds = new Map<string, number>();
+  type Compiled = Extract<Awaited<ReturnType<typeof compileSceneProject>>, { readonly ok: true }>;
+  const builds: {
+    readonly scenePath: string;
+    readonly inputs: Compiled["inputs"];
+    readonly verifyInputs: Compiled["verifyInputs"];
+    readonly outputs: readonly (Omit<SceneBuildOutput, "bytes"> & { readonly sha256: string })[];
+  }[] = [];
+  for (const scenePath of inventory.excludedFiles) {
+    const key = foldPath(scenePath);
+    if (!key.endsWith(".tkrscn") || !/^(?:game\/[^/]+\/)?boards\//.test(key)) continue;
+    if (signal.aborted) return failure("Packaging was cancelled.");
+    const build = await compileSceneProject({ fs: options.services.fs, projectId, signal, checkInputState, scenePath });
+    if (!build.ok) return failure(`Cannot verify the build for ${scenePath}: ${build.problems.map(({ path, message }) => `${path}: ${message}`).join("; ")}`);
+    if (build.built.outputs.some(({ provenance }) => provenance !== null)) for (const path of build.authoringInputs) managedInputPaths.add(path);
+    for (const [path, input] of build.inputs) {
+      if (input.readLimit === null) continue;
+      const previous = readBounds.get(foldPath(path));
+      if (previous !== undefined && previous !== input.readLimit) return failure(`${path} changed during package preflight. Try again.`);
+      readBounds.set(foldPath(path), input.readLimit);
+    }
+    const outputs: (Omit<SceneBuildOutput, "bytes"> & { readonly sha256: string })[] = [];
+    for (const { bytes, ...output } of build.built.outputs) {
+      if (signal.aborted) return failure("Packaging was cancelled.");
+      outputs.push({ ...output, sha256: await sha256Hex(bytes) });
+      if (output.provenance !== null) readBounds.set(foldPath(output.path), bytes.byteLength);
+    }
+    builds.push({ scenePath: build.scenePath, inputs: build.inputs, verifyInputs: build.verifyInputs, outputs });
+  }
+  const collected = await captureFiles(options.services.fs, projectId, signal, inventory, readBounds);
   if (!collected.ok) return collected;
-  // The archive writer uses these captured bytes, not a second filesystem read of the generated files.
-  const scenes = collected.excludedFiles.filter((path) => {
+  const archiveFiles = new Map(collected.files.map(({ path, bytes }) => [foldPath(path), bytes]));
+  const archiveHashes = new Map<string, string>();
+  const capturedHash = async (path: string): Promise<string | null> => {
     const key = foldPath(path);
-    return key.endsWith(".tkrscn") && /^(?:game\/[^/]+\/)?boards\//.test(key);
-  });
-  if (scenes.length > 0) {
-    const archiveFiles = new Map(collected.files.map(({ path, bytes }) => [foldPath(path), bytes]));
-    for (const scenePath of scenes) {
-      const build = await compileSceneProject({ fs: options.services.fs, scenePath });
-      if (!build.ok) return failure(`Cannot verify the build for ${scenePath}: ${build.problems.map(({ path, message }) => `${path}: ${message}`).join("; ")}`);
-      const current = await build.verifyInputs();
-      if (!current.ok) return failure(`Cannot verify the build for ${scenePath}: ${current.message}`);
-      for (const [path, bytes] of build.inputs) {
-        const captured = archiveFiles.get(foldPath(path));
-        if (captured !== undefined && !sameSceneBuildBytes(bytes, captured)) return failure(`${path} changed during package preflight. Try again.`);
-      }
-      for (const { path, bytes } of build.built.outputs) {
-        const captured = archiveFiles.get(foldPath(path));
-        if (captured === undefined || !sameSceneBuildBytes(bytes, captured)) {
-          return failure(`${path} is missing or out of date in the package inventory. Build ${scenePath} before packaging.`);
-        }
-      }
+    const cached = archiveHashes.get(key);
+    if (cached !== undefined) return cached;
+    const bytes = archiveFiles.get(key);
+    if (bytes === undefined) return null;
+    const digest = await sha256Hex(bytes);
+    archiveHashes.set(key, digest);
+    return digest;
+  };
+  for (const build of builds) {
+    const current = await build.verifyInputs();
+    if (!current.ok) return failure(`Cannot verify the build for ${build.scenePath}: ${current.message}`);
+    const fresh = await verifySceneBuildFreshness({ fs: options.services.fs, projectId, signal, storage: createSceneBuildOwnershipReader(options.services.fs) }, build.scenePath, build.outputs);
+    if (!fresh.ok) return failure(`Cannot verify the build for ${build.scenePath}: ${fresh.message}`);
+    for (const [path, input] of build.inputs) {
+      if (signal.aborted) return failure("Packaging was cancelled.");
+      const captured = await capturedHash(path);
+      if (captured !== null && captured !== input.sha256) return failure(`${path} changed during package preflight. Try again.`);
+    }
+    for (const output of build.outputs) {
+      if (signal.aborted) return failure("Packaging was cancelled.");
+      if (await capturedHash(output.path) !== output.sha256) return failure(`${output.path} is missing or out of date in the package inventory. Build ${build.scenePath} before packaging.`);
     }
   }
+  if (signal.aborted) return failure("Packaging was cancelled.");
   const mainFile = collected.files.find(({ path }) => foldPath(path) === foldPath(options.mainPath));
   if (mainFile === undefined) return failure(`The selected main file ${options.mainPath} is missing or excluded.`);
   const mainResult = readMainFile(new BinaryReader(mainFile.bytes, options.mainPath));
@@ -277,6 +362,9 @@ export async function prepareGamePackage(options: PrepareGamePackageOptions): Pr
   const digest = await exportService.sha256(archive.value);
   if (!digest.ok) return failure(`Could not calculate the install descriptor's SHA-256: ${digest.error.message}`);
   if (!/^[0-9a-f]{64}$/.test(digest.value)) return failure("The host returned an invalid SHA-256 digest for the package.");
+  if (signal.aborted) return failure("Packaging was cancelled.");
+  const inputState = checkInputState(managedInputPaths);
+  if (!inputState.ok) return failure(inputState.message);
 
   const gameId = deriveGameId(mainFile.bytes, derivePackageIdentity(collected.files));
   const descriptor = {
