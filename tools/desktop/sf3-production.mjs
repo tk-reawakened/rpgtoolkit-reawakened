@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { installWasmProvenance } from "@tk-reawakened/runner-web/testing";
-import { hasReadyDesktopStatus } from "./startup-diagnostics.mjs";
+import { hasReadyDesktopStatus, safeDesktopUrl } from "./startup-diagnostics.mjs";
 
 const POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:;";
 const APPROVED_DECODER_SHA256 = readFileSync(new URL("../../packages/runner-web/test/approved-decoder-wasm.sha256", import.meta.url), "utf8").trim();
@@ -30,11 +30,101 @@ function assertRuntimeDecoder(uses, realm, bundleUrl, proofPrefixLines = 0) {
   }));
 }
 
+function frameForId(frameTree, frameId) {
+  if (frameTree?.frame?.id === frameId) return frameTree.frame;
+  for (const child of frameTree?.childFrames ?? []) {
+    const frame = frameForId(child, frameId);
+    if (frame !== null) return frame;
+  }
+  return null;
+}
+
+const SF3_PROOF_DOCUMENT_IDENTITY_EXPRESSION = `({
+  href: location.href,
+  installationToken: window.__tkrSf3ProofInstallationToken ?? null,
+  documentToken: window.__tkrSf3ProofDocumentToken ?? null,
+})`;
+
+function createBoundSf3Evaluator(evaluate, context) {
+  if (typeof evaluate !== "function" || typeof context?.installationToken !== "string"
+    || typeof context.documentToken !== "string" || context.documentToken.length === 0
+    || typeof context.frameId !== "string" || typeof context.loaderId !== "string") {
+    throw new Error("SF3 page evaluation requires a committed-document binding");
+  }
+  const installationToken = JSON.stringify(context.installationToken);
+  const documentToken = JSON.stringify(context.documentToken);
+  return async (expression, options) => evaluate(`(async () => {
+    const assertBoundDocument = () => {
+      if (window.__tkrSf3ProofInstallationToken !== ${installationToken}
+        || window.__tkrSf3ProofDocumentToken !== ${documentToken}) {
+        throw new Error("desktop SF3 proof document changed after its first committed navigation");
+      }
+    };
+    assertBoundDocument();
+    const value = await (${expression});
+    assertBoundDocument();
+    return value;
+  })()`, options);
+}
+
+export async function bindSf3ProofDocument(page, navigation, expected, evaluate, sleep) {
+  const frameId = navigation?.frameId;
+  const loaderId = navigation?.loaderId;
+  if (navigation?.errorText !== undefined || typeof frameId !== "string" || typeof loaderId !== "string"
+    || loaderId.length === 0 || typeof expected?.proofDocumentToken !== "string"
+    || typeof expected.expectedPageUrl !== "string" || typeof sleep !== "function") {
+    throw new Error("SF3 proof requires the CDP frameId/loaderId from its first committed game navigation");
+  }
+
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const { frameTree } = await page.send("Page.getFrameTree");
+    const frame = frameForId(frameTree, frameId);
+    if (frame?.loaderId !== loaderId) {
+      await sleep(50);
+      continue;
+    }
+
+    const identity = await evaluate(SF3_PROOF_DOCUMENT_IDENTITY_EXPRESSION);
+    const { frameTree: confirmedTree } = await page.send("Page.getFrameTree");
+    const confirmedFrame = frameForId(confirmedTree, frameId);
+    if (confirmedFrame?.loaderId !== loaderId) {
+      throw new Error("SF3 proof frame was replaced while binding the first committed game document");
+    }
+    if (identity?.href !== expected.expectedPageUrl
+      || identity.installationToken !== expected.proofDocumentToken
+      || typeof identity.documentToken !== "string" || identity.documentToken.length === 0) {
+      throw new Error(`SF3 proof observer did not bind the expected committed game document at ${safeDesktopUrl(identity?.href)}`);
+    }
+    const context = Object.freeze({
+      frameId,
+      loaderId,
+      installationToken: expected.proofDocumentToken,
+      documentToken: identity.documentToken,
+      href: identity.href,
+    });
+    return Object.freeze({
+      ...context,
+      evaluate: createBoundSf3Evaluator(evaluate, context),
+    });
+  }
+  throw new Error("SF3 proof CDP frame did not commit the loader returned by its first game navigation");
+}
+
+function safeLiveForError(live) {
+  if (live === null || typeof live !== "object" || live.page === null || typeof live.page !== "object") return live;
+  return { ...live, page: { ...live.page, href: safeDesktopUrl(live.page.href) } };
+}
+
+
 export async function installSf3ProofInstrumentation(page, expected) {
   const proofDocumentToken = randomUUID();
   await page.send("Page.enable");
   const installation = await page.send("Page.addScriptToEvaluateOnNewDocument", {
-    source: `window.__tkrSf3ProofDocumentToken = ${JSON.stringify(proofDocumentToken)};
+    source: `window.__tkrSf3ProofInstallationToken = ${JSON.stringify(proofDocumentToken)};
+      const documentTokenBytes = new Uint8Array(16);
+      crypto.getRandomValues(documentTokenBytes);
+      window.__tkrSf3ProofDocumentToken = [...documentTokenBytes]
+        .map(byte => byte.toString(16).padStart(2, "0")).join("");
       (${installWasmProvenance.toString()})("page");
       (() => {
       window.__desktopSf3Cues = [];
@@ -103,8 +193,12 @@ export async function installSf3ProofInstrumentation(page, expected) {
   return proofDocumentToken;
 }
 
-export async function probeSf3Production(page, evaluate, sleep, expected) {
-  const proofDocumentToken = expected.proofDocumentToken;
+export async function probeSf3Production(page, rawEvaluate, sleep, expected) {
+  const proofDocumentContext = expected.proofDocumentContext;
+  if (proofDocumentContext === null || typeof proofDocumentContext !== "object") {
+    throw new Error("desktop SF3 production evidence is missing its first committed game-document binding");
+  }
+  const evaluate = proofDocumentContext.evaluate ?? createBoundSf3Evaluator(rawEvaluate, proofDocumentContext);
   let box = null;
   for (let attempt = 0; attempt < 200 && box === null; attempt += 1) {
     box = await evaluate(`(() => {
@@ -137,6 +231,7 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
         page: {
           href: window.location.href,
           documentToken: window.__tkrSf3ProofDocumentToken ?? null,
+          installationToken: window.__tkrSf3ProofInstallationToken ?? null,
           visibilityState: document.visibilityState,
           hasFocus: document.hasFocus(),
           startupTrace: window.__tkrStartupTrace ?? null,
@@ -144,7 +239,8 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
         },
       };
     })()`);
-    proofDocumentReady = live.page?.documentToken === proofDocumentToken
+    proofDocumentReady = live.page?.documentToken === proofDocumentContext.documentToken
+      && live.page.installationToken === proofDocumentContext.installationToken
       && live.page.href === expected.expectedPageUrl
       && hasReadyDesktopStatus(live.live, live.page.startupTrace, expected.expectedPackageSha256, true);
     if (proofDocumentReady && live.graph !== null && (expected.missingBankControl || live.bank !== null) && live.play !== null) break;
@@ -152,7 +248,7 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
   }
   const missingBankControl = expected.missingBankControl === true;
   if (!proofDocumentReady || live?.graph === null || (!missingBankControl && live?.bank === null) || live?.play === null) {
-    throw new Error(`desktop packaged game did not reach the production audio graph on its instrumented first page: ${JSON.stringify(live)}`);
+    throw new Error(`desktop packaged game did not reach the production audio graph on its instrumented first page: ${JSON.stringify(safeLiveForError(live))}`);
   }
   if ((!missingBankControl && (live.bank.asset !== expected.bankAsset || live.bank.kind !== "soundfont.set"))
     || live.play.kind !== "media.play" || live.play.asset !== expected.midiAsset || live.play.track !== "music"
@@ -161,7 +257,7 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
   }
   if (live.workletUrl !== "app://player/apps/desktop/audio-worklet.js"
     || live.servedWorkletUrl !== expected.proofWorkletUrl) {
-    throw new Error(`desktop audio did not request the canonical worklet and serve its isolated proof copy: ${JSON.stringify(live)}`);
+    throw new Error(`desktop audio did not request the canonical worklet and serve its isolated proof copy: ${JSON.stringify(safeLiveForError(live))}`);
   }
 
   const evalProbe = await evaluate(`new Promise(resolve => {
@@ -356,6 +452,7 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
       || bankEvidence.diagnostic?.endFrame - bankEvidence.diagnostic?.startFrame !== bankEvidence.diagnostic?.loopFrames) {
       throw new Error(`live missing-bank negative control did not prove the full correlated request/acceptance trace through a full-loop diagnostic milestone: ${JSON.stringify(bankEvidence)}`);
     }
+    await evaluate("true");
     return {
       gameBank: live.bank?.asset ?? null,
       workletUrl: live.workletUrl,
@@ -578,6 +675,7 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
     worklet: assertRuntimeDecoder(workletUses, "worklet", expected.proofWorkletUrl, expected.proofPrefixLines),
     negativeControls: { page: pageControls, worklet: workletControls },
   };
+  await evaluate("true");
   return {
     gameBank: live.bank.asset,
     midiAsset: live.play.asset,

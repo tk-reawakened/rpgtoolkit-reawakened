@@ -26,21 +26,27 @@ export const REQUIRED_STARTUP_STAGES = [
 function safeText(value) {
   if (value === null || value === undefined) return null;
   return String(value)
+    .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s"'<>]*/gi, (match) => safeDesktopUrl(match))
+    .replace(/\bdata:[^\s"'<>]*/gi, "data:<redacted>")
     .replace(/\bfile:\/\/\/[^\s"'<>]*/gi, "file://<path>")
     .replace(/(?<![:/])\/[^\s"'<>]*/g, "<path>")
     .replace(/\b[A-Za-z]:[\\/][^\s"'<>]*/g, "<path>")
     .slice(0, MAX_TEXT_LENGTH);
 }
-function safeUrl(value) {
+export function safeDesktopUrl(value) {
   if (value === null || value === undefined) return null;
   try {
     const url = new URL(String(value));
-    if (url.protocol === "file:") return "file://<path>";
-    return `${url.protocol}//${url.host}${url.pathname}`.slice(0, MAX_TEXT_LENGTH);
+    if (url.protocol === "app:") {
+      if (url.host !== "player" || url.username !== "" || url.password !== "" || url.port !== "") return "app:<redacted>";
+      return `app://player${url.pathname}`.slice(0, MAX_TEXT_LENGTH);
+    }
+    return `${url.protocol}<redacted>`;
   } catch {
-    return safeText(value);
+    return "<malformed-url>";
   }
 }
+
 
 function safeTrace(trace) {
   if (trace === null || typeof trace !== "object") return null;
@@ -64,7 +70,7 @@ function safePage(page) {
   const live = page.live;
   const progress = page.startupProgress;
   return {
-    href: safeUrl(page.href),
+    href: safeDesktopUrl(page.href),
     readyState: safeText(page.readyState),
     title: safeText(page.title),
     status: status === null || status === undefined ? null : {
@@ -102,7 +108,7 @@ function safeTarget(target) {
   return {
     id: safeText(target.id),
     type: safeText(target.type),
-    url: safeUrl(target.url),
+    url: safeDesktopUrl(target.url),
     title: safeText(target.title),
   };
 }
@@ -259,7 +265,7 @@ export async function desktopStartupFailure({ reason, originalError, target, exp
     message: safeText(originalError instanceof Error ? originalError.message : String(originalError)),
   };
   const evidence = {
-    expectedUrl: safeUrl(expectedUrl),
+    expectedUrl: safeDesktopUrl(expectedUrl),
     target: safeTarget(target),
     page,
     originalError: errorRecord,

@@ -8,13 +8,13 @@ import {
   hasReadyDesktopStatus,
   observedDesktopTarget,
   REQUIRED_STARTUP_STAGES,
+  safeDesktopUrl,
   selectExpectedDesktopTarget,
   selectDesktopBootstrapTarget,
   isOwnedDesktopBootstrapDocument,
   STARTUP_SNAPSHOT_EXPRESSION,
   waitForExpectedPageUrl,
 } from "../startup-diagnostics.mjs";
-
 const HASH = "a".repeat(64);
 const OTHER_HASH = "b".repeat(64);
 const target = {
@@ -52,7 +52,7 @@ test("target selection requires the exact app page and preserves safe metadata",
   }]), {
     id: "other-page",
     type: "page",
-    url: "https://example.test/safe/route",
+    url: "https:<redacted>",
     title: "TK Reawakened player",
   });
 });
@@ -119,6 +119,28 @@ test("readiness requires positive error-free status bound to the complete reques
   assert.equal(hasReadyDesktopStatus({ tick: 1 }, startupTrace(), HASH, true), true);
   assert.equal(hasReadyDesktopStatus({ tick: 1 }, startupTrace(OTHER_HASH), HASH, true), false);
   assert.equal(hasReadyDesktopStatus({ tick: 1 }, null, HASH, false), true);
+});
+
+test("desktop URL evidence preserves only app routes and redacts other payloads", async () => {
+  assert.equal(safeDesktopUrl("app://player/path?token=secret#secret"), "app://player/path");
+  assert.equal(safeDesktopUrl("app://user:secret@player/path?token=secret#secret"), "app:<redacted>");
+  assert.equal(safeDesktopUrl("app://foreign/secret"), "app:<redacted>");
+  assert.equal(safeDesktopUrl("app:opaque"), "app:<redacted>");
+  assert.equal(safeDesktopUrl("data:text/plain,one two"), "data:<redacted>");
+  assert.equal(safeDesktopUrl("not a URL with private-payload"), "<malformed-url>");
+
+  const failure = await desktopStartupFailure({
+    reason: "bootstrap failed at data:text/plain,one two",
+    originalError: new Error("CDP command rejected"),
+    target: { ...target, url: "data:text/html,private-payload" },
+    expectedUrl: "app://player/path?secret",
+    evaluatePage: async () => { throw new Error("snapshot rejected"); },
+  });
+  assert.match(failure.message, /CDP command rejected/);
+  assert.match(failure.message, /snapshot rejected/);
+  assert.match(failure.message, /app:\/\/player\/path/);
+  assert.doesNotMatch(failure.message, /private-payload|data:text|one two/);
+  assert.equal((failure.message.match(/snapshot rejected/g) ?? []).length, 1);
 });
 
 test("startup timeout preserves target metadata and pending stages without audio claims", async () => {
