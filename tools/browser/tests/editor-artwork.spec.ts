@@ -3042,6 +3042,7 @@ retired: {layers: [], frames: [], regions: []}`);
   // Edit the source through its real UI; returning to the retained tile view must invalidate the crop.
   await openFile(page, roof.fixture.path);
   const artwork = page.getByRole("main", { name: "Native artwork source" });
+  await artwork.getByRole("button", { name: "Named regions", exact: true }).click();
   const crop = artwork.getByRole("region", { name: "Artwork frames" }).getByRole("group", { name: /\(still\)$/ })
     .getByRole("group", { name: "edge crop", exact: true });
   await crop.getByLabel("Width", { exact: true }).fill("38");

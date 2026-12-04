@@ -231,6 +231,12 @@ for (const entry of CASES) {
       ok(typeof undoRevision === "number" && typeof previousRevision === "number" && undoRevision > previousRevision,
         "Undo restores the data, not the revision used to reject an in-flight stale board edit");
       deepEqual({ ...restored, edits: [] }, { ...previous, edits: [], canRedo: after.canRedo });
+    } else if ("editRevision" in before && "editRevision" in after) {
+      const { editRevision: previousRevision, ...previous } = before;
+      const { editRevision: undoRevision, ...restored } = after;
+      ok(typeof undoRevision === "number" && typeof previousRevision === "number" && undoRevision > previousRevision,
+        "Undo restores artwork data, not the revision used to reject an in-flight stale pixel edit");
+      deepEqual({ ...restored, edits: [] }, { ...previous, edits: [], canRedo: after.canRedo });
     } else {
       deepEqual({ ...after, edits: [] }, { ...before, edits: [], canRedo: after.canRedo });
     }

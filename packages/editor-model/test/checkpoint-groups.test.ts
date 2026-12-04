@@ -633,18 +633,27 @@ test("a queued creation-only request cancels before capture after project switch
   equal(guardCalls, 0);
   equal(host.bytesOf("Tiles/cancelled.tkrart"), undefined);
 });
-test("creation-only validates per file at publication, not once again for each captured destination", async () => {
-  const { host, env } = fixture();
-  let guardCalls = 0;
-  const result = await createCheckpointGroups(env).createOnly([
-    { path: "Tiles/brush.tkrart", bytes: bytes("source") },
-    { path: "Tiles/brush.tkrtle", bytes: bytes("tile"), dependsOn: ["Tiles/brush.tkrart"] },
-  ], async () => { guardCalls++; return null; }, null, null);
-  ok(result.ok);
-  equal(guardCalls, 2);
-  deepEqual(result.value.files.map(({ status }) => status), ["written", "written"]);
-  deepEqual(host.bytesOf("Tiles/brush.tkrart"), bytes("source"));
-  deepEqual(host.bytesOf("Tiles/brush.tkrtle"), bytes("tile"));
+test("creation-only request validation grows linearly with published files", async () => {
+  const validationsFor = async (count: number): Promise<number> => {
+    const { host, env } = fixture();
+    let guardCalls = 0;
+    const targets = Array.from({ length: count }, (_, index) => ({
+      path: `Tiles/brush-${index}.tkrtle`,
+      bytes: bytes(`tile-${index}`),
+      dependsOn: index === 0 ? [] : [`Tiles/brush-${index - 1}.tkrtle`],
+    }));
+    const result = await createCheckpointGroups(env).createOnly(
+      targets, async () => { guardCalls++; return null; }, null, null,
+    );
+    ok(result.ok);
+    deepEqual(result.value.files.map(({ status }) => status), targets.map(() => "written"));
+    for (const target of targets) deepEqual(host.bytesOf(target.path), target.bytes);
+    ok(guardCalls > 0, "publication must validate the request");
+    return guardCalls;
+  };
+  const two = await validationsFor(2);
+  const four = await validationsFor(4);
+  equal(four, two * 2, "final-write revalidation must not turn into per-destination recapture");
 });
 
 
