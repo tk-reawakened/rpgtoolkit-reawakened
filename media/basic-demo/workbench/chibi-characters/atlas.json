@@ -1,0 +1,37 @@
+{
+  "format": "pixel-art-studio-packed-v1",
+  "image": "atlas.png",
+  "tile_size": 32,
+  "size": [
+    64,
+    64
+  ],
+  "frames": {
+    "hero-south-study": {
+      "rect": [
+        0,
+        0,
+        32,
+        64
+      ],
+      "pivot": [
+        16,
+        64
+      ],
+      "facing": "south"
+    },
+    "mum-south-study": {
+      "rect": [
+        32,
+        0,
+        32,
+        64
+      ],
+      "pivot": [
+        16,
+        64
+      ],
+      "facing": "south"
+    }
+  }
+}
