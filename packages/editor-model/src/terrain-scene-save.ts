@@ -1,12 +1,31 @@
-import type { FileSystemService } from "@tk-reawakened/platform-services";
+import type { FileSystemService, ReadSignal } from "@tk-reawakened/platform-services";
 import type { SaveResult } from "./binary-document.ts";
 import type { DocumentHistoryStore } from "./document-history.ts";
 import { createSceneBuildOwnership, createSceneBuildOwnershipStorage, type SceneBuildCheck } from "./scene-build-ownership.ts";
 import type { TerrainSceneDocument } from "./terrain-scene-document.ts";
 import { prepareTerrainSceneProject, writePreparedTerrainSceneProject } from "./terrain-scene-project.ts";
+import type { SceneInputStateCheck } from "./scene-input-state.ts";
 
 type ConflictReview = (check: SceneBuildCheck) => Promise<readonly string[] | null>;
 const reviews = new WeakMap<TerrainSceneDocument, ConflictReview[]>();
+/** Adapt the model's subscription to the DOM-free platform read signal. */
+function readSavedRevision(document: TerrainSceneDocument, text: string): { readonly signal: ReadSignal; readonly dispose: () => void } {
+  let aborted = false;
+  const listeners = new Set<() => void>();
+  const abort = (): void => {
+    if (aborted) return;
+    aborted = true;
+    for (const listener of listeners) listener();
+    listeners.clear();
+  };
+  const stop = document.subscribe(() => { if (document.getSnapshot().text !== text) abort(); });
+  const signal: ReadSignal = {
+    get aborted() { return aborted; },
+    addEventListener(_type, listener) { listeners.add(listener); },
+    removeEventListener(_type, listener) { listeners.delete(listener); },
+  };
+  return { signal, dispose() { stop(); abort(); } };
+}
 
 /** The attached editor presents generated conflicts; a detached document keeps its safe refusal. */
 export function registerTerrainSceneConflictReview(document: TerrainSceneDocument, review: ConflictReview): () => void {
@@ -21,7 +40,7 @@ export function registerTerrainSceneConflictReview(document: TerrainSceneDocumen
 }
 
 /** Use the same build for toolbar, shortcut, Save All, close-with-save, and Play. */
-export function connectTerrainSceneSave(document: TerrainSceneDocument, fs: FileSystemService, history: DocumentHistoryStore, projectId: string): void {
+export function connectTerrainSceneSave(document: TerrainSceneDocument, fs: FileSystemService, history: DocumentHistoryStore, projectId: string, checkInputState: SceneInputStateCheck): void {
   const saveSource = document.save.bind(document);
   const ownership = createSceneBuildOwnership({ fs, history, storage: createSceneBuildOwnershipStorage(fs), projectId });
   const path = document.identity.path;
@@ -31,6 +50,7 @@ export function connectTerrainSceneSave(document: TerrainSceneDocument, fs: File
     const requested = document.getSnapshot();
     const retry = () => failure(`${path} changed during the build. Save again.`);
     const save = pending.then(async (): Promise<SaveResult> => {
+      let read: ReturnType<typeof readSavedRevision> | null = null;
       try {
         if (requested.readOnly !== null) return saveSource(reason, options);
         if (document.getSnapshot().text !== requested.text) return retry();
@@ -41,7 +61,8 @@ export function connectTerrainSceneSave(document: TerrainSceneDocument, fs: File
           if (check === "conflict") return failure(`${path} changed on disk. Resolve the source conflict before building.`, "conflict");
           if (check === "reloaded" && !document.getSnapshot().dirty) text = document.getSnapshot().text;
         }
-        const prepared = await prepareTerrainSceneProject({ fs, scenePath: path, sceneText: text, ownership });
+        read = readSavedRevision(document, text);
+        const prepared = await prepareTerrainSceneProject({ fs, projectId, signal: read.signal, checkInputState, scenePath: path, sceneText: text, ownership });
         if (!prepared.ok) return failure(prepared.problems.map((problem) => `${problem.path}: ${problem.message}`).join("; "));
         let authorized: readonly string[] = [];
         if (prepared.check.conflicts.length > 0) {
@@ -59,6 +80,7 @@ export function connectTerrainSceneSave(document: TerrainSceneDocument, fs: File
       } catch (error) {
         return failure(`Could not build ${path}: ${error instanceof Error ? error.message : String(error)}`);
       }
+      finally { read?.dispose(); }
     });
     pending = save.then(() => undefined);
     return save;

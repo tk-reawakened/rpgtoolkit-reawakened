@@ -3,7 +3,7 @@
 // resolves through the reserved folders. Each case runs on real bytes against the in-memory double.
 import { test } from "node:test";
 import { deepEqual, equal, match, notEqual, ok, rejects } from "node:assert/strict";
-import { ASSET_FOLDERS, BinaryReader, parse, readBoard, readCharacter, readMainFile, readTileset, tokenize, writeMainFile, type AssetKind, type MainFile } from "@tk-reawakened/core";
+import { ASSET_FOLDERS, BinaryReader, newProjectMainFile, parse, readBoard, readCharacter, readMainFile, readTileset, tokenize, writeMainFile, type AssetKind, type MainFile } from "@tk-reawakened/core";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { bindProjectFileSystem, platformError } from "@tk-reawakened/platform-services";
 import {
@@ -174,6 +174,24 @@ test("a main-file game path resolves existing folder spelling on a case-sensitiv
   });
   deepEqual(await projectLayoutOfMain(host.fs, "memory-project", "Main/Quest.gam"), { projectFolder: "game/quest" });
 });
+test("blank project paths use the canonical Main folder owner; explicit deep paths stay declared", async () => {
+  const blank = writeMainFile({ ...newProjectMainFile(), projectPath: "" });
+  const explicit = writeMainFile({ ...newProjectMainFile(), projectPath: "Game/Other/Deep/World" });
+  ok(blank.ok && explicit.ok);
+  const files = {
+    "Main/root.gam": blank.value,
+    "Game/Quest/Main/blank.gam": blank.value,
+    "Game/Quest/Main/explicit.gam": explicit.value,
+    "Game/Other/Deep/World/Bitmap/pixel.png": new Uint8Array([1]),
+    "Game/Bitmap/unrelated.png": new Uint8Array([1]),
+  };
+  const host = createMemoryPlatformServices({ files });
+  deepEqual(await projectLayoutOfMainFromBytes(host.fs, blank.value, "Main/root.gam"), { projectFolder: "" });
+  deepEqual(await projectLayoutOfMainFromBytes(host.fs, blank.value, "Game/Quest/Main/blank.gam"), { projectFolder: "Game/Quest" });
+  deepEqual(await projectLayoutOfMainFromBytes(host.fs, explicit.value, "Game/Quest/Main/explicit.gam"), { projectFolder: "Game/Other/Deep/World" });
+});
+
+
 test("strict declared layouts fail rather than assuming the root when folder listing is unreadable", async () => {
   const planned = planNewProject(settings({ gameName: "Quest" }));
   ok(planned.ok);

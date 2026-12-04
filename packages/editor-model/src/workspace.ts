@@ -5,10 +5,11 @@ import { retireSavedDocumentUndo, type DocumentHistorySink, type DocumentSnapsho
 import { asTerrainSceneDocument, kindById, kindForPath, type AnyDocument } from "./kinds.ts";
 import { createPendingEdits, type PendingEdits } from "./pending-edits.ts";
 import { createDocumentHistoryStore, createMemoryHistoryStorage, sha256Hex, type DocumentHistoryOptions, type DocumentHistoryStore, type GroupRestoreReport, type HistoryPolicy, type HistoryReason, type HistoryRestorer } from "./document-history.ts";
-import { createCheckpointGroups, type CheckpointGroup, type CheckpointGroups, type CheckpointTarget, type CheckpointUncovered } from "./checkpoint-groups.ts";
+import { createCheckpointGroups, type CheckpointEnvironment, type CheckpointGroup, type CheckpointGroups, type CheckpointTarget, type CheckpointUncovered } from "./checkpoint-groups.ts";
 import { DEFAULT_HISTORY_POLICY } from "./history-policy.ts";
 import { openHistoryPreview, type HistoryPreviewOpen } from "./history-support.ts";
 import { connectTerrainSceneSave } from "./terrain-scene-save.ts";
+import { createWorkspaceSceneInputCheck } from "./scene-input-state.ts";
 import { withTilesetProjectWriteLock } from "./project-path-write-lock.ts";
 
 /**
@@ -194,6 +195,8 @@ export interface WorkspaceOptions {
   readonly isExternalCustomEditorOpen?: (path: string) => boolean;
   /** Host-owned recovery that must be durable before a saved document is replaced. */
   readonly beforeDocumentWrite?: (path: string, previous: Uint8Array, reason: HistoryReason, groupId?: string | null) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+  /** Recover creation-only groups using fresh project authority, including after a host restart. */
+  readonly revalidateCheckpointCreation?: NonNullable<CheckpointEnvironment["revalidateCreation"]>;
 }
 
 function sameBytes(a: Uint8Array | null, b: Uint8Array | null): boolean {
@@ -254,7 +257,8 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   const documentStorage: DocumentStorage = { readProject: fs.readProject.bind(fs), writeProject: fs.writeProject.bind(fs), history: sink };
   const documents = new Map<string, AnyDocument>();
   const register = (document: AnyDocument): void => {
-    if (document.kind === "terrain-scene") connectTerrainSceneSave(asTerrainSceneDocument(document), fs, historyStore, projectId);
+    if (document.kind === "terrain-scene") connectTerrainSceneSave(asTerrainSceneDocument(document), fs, historyStore, projectId,
+      createWorkspaceSceneInputCheck({ documents: () => [...documents.values()], pendingEdits: pendingEditsOf }, document.identity.path));
     documents.set(document.identity.key, document);
   };
   const opening = new Map<string, Promise<WorkspaceOpenResult>>();
@@ -412,6 +416,10 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       return read.error.code === "not-found" ? { ok: true, bytes: null, unsaved: false } : { ok: false, message: read.error.message };
     },
     async apply(path, bytes, context) {
+      const isCurrent = (): boolean => context.isCurrent === null || context.isCurrent();
+      const projectChanged = (): { readonly ok: false; readonly message: string } =>
+        ({ ok: false, message: "The selected project changed; no further files were written." });
+      if (!isCurrent()) return projectChanged();
       const open = documents.get(createDocumentIdentity(projectId, path).key);
       // Whatever the restore captured must still be the current content: a document opened or edited while the restore
       // recorded its history is never overwritten (D12.10 item 9).
@@ -419,14 +427,18 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       if (open !== undefined) {
         if (bytes === null) return { ok: false, message: `${path} is open. Close it, then retry the restore to remove it.` };
         if (options.settleOpenDocument !== undefined && !await options.settleOpenDocument(open)) return { ok: false, message: "The host could not settle the open editor's accepted edits; nothing was restored." };
+        if (!isCurrent()) return projectChanged();
         await pendingEditsOf(open).settle();
+        if (!isCurrent()) return projectChanged();
         if (context.discardHistory === true && open.getSnapshot().dirty) return { ok: false, message: `${path} has unsaved changes; save or discard them before ordered checkpoint recovery.` };
         if (!sameBytes(open.serialize(), context.expected)) return changed();
         const edits = historyOf(open.identity.key);
         const priorIds = context.discardHistory === true ? new Set([...edits.undo, ...edits.redo]) : null;
+        if (!isCurrent()) return projectChanged();
         const applied = open.restoreVersion(bytes);
         if (!applied.ok) return { ok: false, message: applied.rejection.message };
         if (priorIds !== null) {
+          if (!isCurrent()) return projectChanged();
           const saved = await open.save("manual", { groupId: context.groupId });
           if (!saved.ok) return { ok: false, message: `The restored version of ${path} is applied in the editor but could not be saved: ${saved.failure.message}` };
           if (!retireSavedDocumentUndo(open, applied.editId)) {
@@ -441,21 +453,24 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         }
         edits.undo.push(applied.editId);
         edits.redo.length = 0;
+        if (!isCurrent()) return projectChanged();
         const saved = options.restoreOpenDocument === undefined
           ? await open.save("manual", { groupId: context.groupId })
           : await options.restoreOpenDocument(open, applied.editId, context.groupId);
         return saved.ok ? { ok: true } : { ok: false, message: `The restored version of ${path} is applied in the editor but could not be saved: ${saved.failure.message}` };
       }
-      if (context.discardHistory !== true) {
+      if (context.discardHistory !== true && context.isCurrent === null) {
         const external = await options.externalHistory?.apply(path, bytes, context.expected, context.groupId);
         if (external !== null && external !== undefined) return external;
       }
       const onDisk = await fs.readProject(projectId, path);
+      if (!isCurrent()) return projectChanged();
       const actual = onDisk.ok ? onDisk.value : onDisk.error.code === "not-found" ? null : undefined;
       if (actual === undefined) return { ok: false, message: `Could not check ${path} before restoring it: ${onDisk.ok ? "" : onDisk.error.message}` };
       // A document opened while this read was in flight is the editor's to change: writing the file now would bypass its
       // dirty state and its own accepted edits, so the restore refuses and asks for it again (D12.10 item 9).
       const externalOpened = await options.externalHistory?.current(path);
+      if (!isCurrent()) return projectChanged();
       if (documents.get(createDocumentIdentity(projectId, path).key) !== undefined
         || externalOpened !== null && externalOpened !== undefined
         || context.discardHistory === true && options.isExternalCustomEditorOpen?.(path) === true) {
@@ -463,9 +478,13 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       }
       if (!sameBytes(actual, context.expected)) return changed();
       if (bytes === null) {
+        if (!isCurrent()) return projectChanged();
+        context.onTargetWriteStart?.();
         const removed = await fs.deleteProject(projectId, path);
         return removed.ok ? { ok: true } : { ok: false, message: removed.error.message };
       }
+      if (!isCurrent()) return projectChanged();
+      context.onTargetWriteStart?.();
       const written = await fs.writeProject(projectId, path, bytes);
       if (!written.ok) return { ok: false, message: written.error.message };
       try {
@@ -508,6 +527,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     hash: sha256Hex,
     newId: () => `history-${Date.now().toString(36)}-${(++checkpointSequence).toString(36)}`,
     time: () => new Date().toISOString(),
+    ...(options.revalidateCheckpointCreation === undefined ? {} : { revalidateCreation: options.revalidateCheckpointCreation }),
     async guard(path, removing, _intended, context) {
       const open = documents.get(createDocumentIdentity(projectId, path).key);
       if (open === undefined) {

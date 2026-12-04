@@ -121,3 +121,158 @@ void test("painting, reshaping and erasing a terrain region are single undoable 
   ok(doc.undo().ok);
   equal(doc.getSnapshot().text, SOURCE, "every edit undone restores the opened bytes");
 });
+
+void test("native brush stamping updates only owned tile values, preserves sparse gaps, and undoes once", async () => {
+  const source = `${SOURCE}tileOverrides:
+  - floor: ground # keep owned comment
+    cell: [0, 0]
+    tile: {tile: Tiles/old.tkrtle}
+  - floor: ground # sparse gap stays
+    cell: [1, 0]
+    tile: {tile: Tiles/gap.tkrtle}
+`;
+  const doc = await open(source);
+  const command = {
+    type: "stamp-native-region-brush" as const,
+    floor: "ground",
+    x: 0,
+    y: 0,
+    width: 3,
+    height: 1,
+    cells: [
+      { x: 0, y: 0, tilePath: "Tiles/new.tkrtle" },
+      { x: 2, y: 0, tilePath: "Tiles/right.tkrtle" },
+    ],
+  };
+  const accepted = doc.apply(command);
+  ok(accepted.ok, JSON.stringify(accepted));
+  const stamped = doc.getSnapshot().text;
+  ok(stamped.includes("floor: ground # keep owned comment"));
+  ok(stamped.includes("floor: ground # sparse gap stays"));
+  deepEqual(doc.getSnapshot().scene.tileOverrides?.map(({ cell, tile }) => [cell, tile]), [
+    [[0, 0], { tile: "Tiles/new.tkrtle" }],
+    [[1, 0], { tile: "Tiles/gap.tkrtle" }],
+    [[2, 0], { tile: "Tiles/right.tkrtle" }],
+  ]);
+  ok(doc.undo().ok);
+  equal(doc.getSnapshot().text, source, "the whole stamp is one undo step");
+  ok(doc.redo().ok);
+  equal(doc.getSnapshot().text, stamped);
+  const noop = doc.apply(command);
+  ok(!noop.ok, "reapplying an identical stamp is a no-op, not an undo entry");
+  equal(doc.getSnapshot().text, stamped);
+});
+
+void test("native brush stamping rejects invalid footprint and residue-breaking edits atomically", async () => {
+  const doc = await open();
+  const outOfBounds = doc.apply({
+    type: "stamp-native-region-brush",
+    floor: "ground",
+    x: 3,
+    y: 0,
+    width: 2,
+    height: 1,
+    cells: [{ x: 0, y: 0, tilePath: "Tiles/a.tkrtle" }],
+  });
+  ok(!outOfBounds.ok);
+  equal(doc.getSnapshot().text, SOURCE);
+  const malformed = doc.apply({
+    type: "stamp-native-region-brush",
+    floor: "ground",
+    x: 0,
+    y: 0,
+    width: 1,
+    height: 1,
+    cells: [{ x: 1, y: 0, tilePath: "Tiles/a.tkrtle" }],
+  });
+  ok(!malformed.ok);
+  equal(doc.getSnapshot().text, SOURCE);
+});
+
+void test("native brush stamping preserves legacy excess-tile residue", async () => {
+  const source = `${SOURCE}legacy: {excessTiles: [1, 0]}\n`;
+  const doc = await open(source);
+  const accepted = doc.apply({
+    type: "stamp-native-region-brush",
+    floor: "ground",
+    x: 0,
+    y: 0,
+    width: 1,
+    height: 1,
+    cells: [{ x: 0, y: 0, tilePath: "Tiles/floor.tkrtle" }],
+  });
+  ok(accepted.ok, JSON.stringify(accepted));
+  deepEqual(doc.getSnapshot().scene.legacy?.excessTiles, [1, 0]);
+});
+
+void test("native brush stamping refuses a changed final resolved tile without applying its other cells", async () => {
+  const source = `${SOURCE}legacy: {excessTiles: [1, 0]}\n`;
+  const doc = await open(source);
+  const blocked = doc.apply({
+    type: "stamp-native-region-brush", floor: "upper", x: 2, y: 2, width: 2, height: 1,
+    cells: [{ x: 0, y: 0, tilePath: "Tiles/a.tkrtle" }, { x: 1, y: 0, tilePath: "Tiles/b.tkrtle" }],
+  });
+  ok(!blocked.ok);
+  equal(doc.getSnapshot().text, source);
+  equal(doc.getSnapshot().dirty, false);
+
+  for (const [floor, x, width] of [["ground", 3, 1], ["upper", 2, 2]] as const) {
+    const safe = await open(source);
+    const accepted = safe.apply({
+      type: "stamp-native-region-brush", floor, x, y: 2, width, height: 1,
+      cells: [{ x: 0, y: 0, tilePath: "Tiles/a.tkrtle" }],
+    });
+    ok(accepted.ok, JSON.stringify(accepted));
+    deepEqual(safe.getSnapshot().scene.legacy?.excessTiles, [1, 0]);
+  }
+});
+
+void test("redo uses the accepted standalone stamp after the caller mutates its command", async () => {
+  const doc = await open();
+  const command = {
+    type: "stamp-native-region-brush" as const,
+    floor: "ground",
+    x: 0,
+    y: 0,
+    width: 1,
+    height: 1,
+    cells: [{ x: 0, y: 0, tilePath: "Tiles/accepted.tkrtle" }],
+  };
+  const accepted = doc.apply(command);
+  ok(accepted.ok, JSON.stringify(accepted));
+  const stamped = doc.getSnapshot().text;
+  command.cells[0]!.x = 1;
+  command.cells[0]!.tilePath = "Tiles/mutated.tkrtle";
+  command.cells.push({ x: 1, y: 0, tilePath: "Tiles/extra.tkrtle" });
+  ok(doc.undo().ok);
+  equal(doc.getSnapshot().text, SOURCE);
+  ok(doc.redo().ok);
+  equal(doc.getSnapshot().text, stamped);
+  deepEqual(doc.getSnapshot().scene.tileOverrides?.map(({ cell, tile }) => [cell, tile]), [
+    [[0, 0], { tile: "Tiles/accepted.tkrtle" }],
+  ]);
+});
+
+void test("final-cell native stamp keeps the excess palette slot and undoes as one edit", async () => {
+  const source = `${SOURCE
+    .replace("floors: [{id: ground}, {id: upper}]", "floors: [{id: ground}, {id: upper, tiles: [[12, 1]]}]")
+    .replace("terrainRegions: []", "tilePalette: [{}, {tile: Tiles/floor.tkrtle}]\nterrainRegions: []")}legacy: {excessTiles: [1, 1]}\n`;
+  const doc = await open(source);
+  const accepted = doc.apply({
+    type: "stamp-native-region-brush",
+    floor: "upper",
+    x: 3,
+    y: 2,
+    width: 1,
+    height: 1,
+    cells: [{ x: 0, y: 0, tilePath: "Tiles/floor.tkrtle" }],
+  });
+  ok(accepted.ok, JSON.stringify(accepted));
+  deepEqual(doc.getSnapshot().scene.legacy?.excessTiles, [1, 1]);
+  ok(doc.undo().ok);
+  equal(doc.getSnapshot().text, source);
+  ok(doc.redo().ok);
+  deepEqual(doc.getSnapshot().scene.tileOverrides?.map(({ cell, tile }) => [cell, tile]), [
+    [[3, 2], { tile: "Tiles/floor.tkrtle" }],
+  ]);
+});

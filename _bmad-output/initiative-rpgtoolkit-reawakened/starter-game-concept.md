@@ -1,0 +1,466 @@
+# BASIC DEMO! — The Main MacGuffin Is Missin’!
+
+**Status:** Accepted creative direction; working names, dialogue and gameplay details below are a concept, not an implementation specification. Delivery is tracked as an unscheduled backlog epic.
+**Captured:** 2026-12-03, from Jensen’s BMad party discussion.
+**Tracking:** [Epic 33 — BASIC DEMO and the reusable starter asset library](epic-basic-demo/epic-basic-demo.md), [GitHub #4036](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4036). Story breakdown and implementation have not started.
+
+A tiny, complete, sarcastic RPG that comes ready to play when a creator chooses demo content for a new TK Reawakened project. Its entrance is outrageously flashy; its adventure is deliberately modest. New creators can play it, understand it, and turn it into their own game.
+
+## What Jensen wants
+
+- A very basic starter game, serving the role the old TK3 starter did, with useful defaults already defined. Assets come from verified CC0 sources or are generated/created ourselves, with a broad reusable library and a separate curated demo-theme set.
+- A beautiful, deliberately show-off title screen inspired by old keygen apps and the demoscene: sass, snark, exaggerated self-confidence, chiptune electronica, and an animated wavy background moving through the rainbow.
+- A short sarcastic story: “The Main Miguffin is missin!”
+- A quest, minor fighting, a big baddy, examples of special moves, and item gathering.
+- Contemporary small-town fantasy, with *Onward*-like everyday coexistence of modern life and magic as a reference—not its characters, branding or visual designs.
+- The stolen MacGuffin is the local high-school mascot; the rival town took it.
+- A hero with a software-engineering background who lettered in Computer Science and did school fencing.
+- Destiny, an old high-school contact, literally calling or texting the hero.
+- A sarcastic lead with a contrasting companion dynamic inspired by Wednesday and her roommate. The companion is not decided; the previously liked rival-school alumnus remains a candidate.
+- Mum downstairs doing yoga, announcing that she is a mighty warrior.
+- A phone interface as the game's menu, not merely a way to receive Destiny's messages.
+- The basic battle engine with visible enemies, not random encounters.
+- Art taking its cue from the editor POC, adapted to modern fantasy.
+- New-project choices: a genuinely blank project or optional demo content.
+- Our assets released as CC0, with sourcing, generation and distribution following the project's existing licence rules.
+
+Jensen endorsed the expanded adventure below and asked to preserve it. The suggested 10–15-minute length is a design target, not a measured runtime or fixed requirement.
+
+The separate feature-length JRPG homage/showcase will be its own project in a separate repository. Its creative development belongs in another session; this starter does not need to demonstrate every engine capability.
+
+## Personality
+
+**“Basic” is the content. Absolutely nothing about the entrance is humble.**
+
+Comically overconfident software introduces an extremely modest adventure. The humour targets the game’s own pretensions and familiar RPG conventions, never the beginner. Characters should be funny without making instructions hard to understand.
+
+The starter is a usable foundation, not an elaborate story a creator must spend an hour deleting. Suggested dialogue is editable copy, not sacred text.
+
+**Tone direction: PG-style, family-friendly cheek.** Keep the sass, cartoon peril and jokes adults recognise, without strong language, sexual humour, graphic violence or substance-use gags. “PG” describes the intended tone, not an official age rating. The mascot anecdote uses chewing gum, not cigarettes.
+
+The software jokes reward recognition without requiring industry knowledge. The hero is competent; the comedy comes from everyone stretching those qualifications beyond reason. A Computer Science varsity jacket and a semester of fencing do not normally qualify someone for a recovery operation.
+
+The adventure borrows the clarity and disproportionate response of a children's rescue story: a tiny local problem gets a mission briefing and an absurdly elaborate deployment. *PAW Patrol* came up as a tonal comparison, not a source of characters, branding or assets.
+
+## World and cast
+
+Fantasy grew up, got broadband, and now has a school board. Phones, magic, slimes, convenience shops and school fencing coexist without explanation. The suggested occasion is a school reunion: the hero is back home on annual leave and the rivalry has matured less than anyone involved.
+
+Recognisable small-town places carry the fantasy details. Potions sit in a drinks fridge. Enchanted fencing blades need a safety charm. Slimes wear rival-school colours. This is one world, not separate modern and fantasy zones.
+
+- **The hero:** a practical, sarcastic software engineer in an old Computer Science varsity jacket, with some school fencing experience. Name, appearance and pronouns are open.
+- **Destiny:** the hero's old schoolmate, not a mystical force. Her proposed council job makes her the quest contact, treating a desk like mission control and trying to close the recovery ticket before five.
+- **Mum:** warm, unimpressed and doing yoga downstairs. She gave Destiny the hero's number and supplies a packed lunch. Whether she really was a legendary warrior stays teasingly unexplained.
+- **The companion:** not decided. The rival-school alumnus remains a liked candidate: someone who thinks the theft is embarrassing and joins to sort it out, knowing the boss and puncturing his speeches. The desired dynamic takes a cue from Wednesday and her roommate: the sarcastic lead contrasted with a different energy. This is a relationship reference, not a decision to copy their identities, appearances, backstories or dialogue. Name, personality, abilities and joining point remain open.
+- **The boss:** working name **Darren**, a rival-school alumnus styling himself **Lord Slightly Inconvenient, Regional Manager of Darkness**. Magnificent cape, questionable grievance, stolen mascot.
+- **The Main MacGuffin:** the school's ugly mascot trophy, depicting a creature nobody can identify. Its species matters less than its place in the display case.
+
+## The unnecessarily spectacular title screen
+
+Working screen title: **BASIC DEMO!**
+Working adventure subtitle: **The Main MacGuffin Is Missin’!**
+
+- Liquid, wavy background cycling through the rainbow.
+- Huge glossy lettering with a metallic/neon finish; a little float and a self-satisfied sparkle.
+- Original chiptune electronica: arpeggios, an electronic bassline, and much more energy than this tiny adventure warrants.
+- A clear, stable menu: **New Game · Continue · Settings · Quit**. Host-appropriate exit behaviour remains to be designed.
+- A dramatic transition into the hero's modest hometown. The art direction follows the editor POC's artwork, adapted to modern fantasy; exact production dimensions and palette remain to be selected.
+
+Keep the spectacle around the controls rather than making the controls themselves a joke. Suggested usability constraints: no compulsory intro wait; readable text over the moving background; respect music volume and reduced-motion preferences.
+
+### Rotating boasts
+
+> “We spent the entire budget on this screen.”
+
+> “Several trees. One unforgettable experience.”
+
+> “Featuring doors that go places.”
+
+> “Dozens of colours. Almost as many ambitions.”
+
+> “Your next masterpiece. Some assembly required.”
+
+Suggested scrolling footer:
+
+> “GREETINGS TO THE WORLD BUILDERS, TILE PUSHERS, AND EVERYONE WHO STARTED WITH ONE ROOM…”
+
+The title screen should be part of the editable game project, not a special editor launcher. A creator should be able to replace the title, music, colours and jokes without unravelling the effects.
+
+## The game menu is a phone
+
+**Accepted direction:** opening the in-game menu opens a phone interface. It is the game's main menu presentation, not just a decorative message viewer. The extravagant title screen remains the entrance to the game.
+
+Suggested phone sections are messages from Destiny, quest objectives, party/status, items, equipment, save/load and settings. Their labels and layout are still design work; choosing a phone does not commit us to a full smartphone simulation. Keep ordinary game actions easy to find and the controls readable. The basic battle engine remains the combat interface choice; this does not require replacing battle commands with phone apps.
+
+## New-project choices
+
+**Accepted direction:** offer a genuinely **Blank** project or the option to add **Basic Demo** content.
+
+Blank means no sample story, cast, world or demo assets inserted by default—only the minimum structure needed for a valid project. The demo option supplies the playable adventure and its theme content. The wide reusable asset library remains available separately; its selection, download and installation flow is still to be designed. Neither a blank project nor the demo needs a copy of the entire library.
+
+## The adventure
+
+The rival town has stolen the local high school's Main MacGuffin before the reunion. Destiny recruits the returning hero to recover it from the rival school's old clubhouse. The theft is personal and petty; the world is not ending.
+
+Suggested places: the hero's home, the town and school, a woodland path, and the rival clubhouse. These are story locations, not a fixed map count. This version replaces the earlier generic mayor, village and ruined-watchtower premise.
+
+### 1. Mum, Destiny and unreasonable qualifications
+
+The hero comes downstairs wearing an old varsity jacket. Mum is on a yoga mat, holding a pose with terrifying concentration.
+
+> **Mum:** “Behold. A mighty warrior.”
+>
+> **Hero:** “Morning, Mum.”
+>
+> **Mum:** “Warrior Two, specifically.”
+>
+> **Hero:** “What happened to Warrior One?”
+>
+> **Mum:** “Knees.”
+
+The phone buzzes. The original “If destiny calls” joke becomes a literal message from Destiny from high school:
+
+> **Destiny:** “hey. remember me? from high school?”
+>
+> **Hero:** “How did you get this number?”
+>
+> **Destiny:** “your mum. anyway the main macguffin is missing”
+>
+> **Hero:** “Is this a prophecy?”
+>
+> **Destiny:** “no i work at the council now. we’ve put it on the website”
+
+Mum explains:
+
+> **Hero:** “Did you give Destiny my number?”
+>
+> **Mum:** “She asked what you were doing.”
+>
+> **Hero:** “And?”
+>
+> **Mum:** “I said you were between quests.”
+>
+> **Hero:** “I’m on annual leave.”
+
+The missing object turns out to be extremely familiar:
+
+> **Destiny:** “They’ve taken the MacGuffin.”
+>
+> **Hero:** “That thing from the gym?”
+>
+> **Destiny:** “Our proud school mascot.”
+>
+> **Hero:** “We used to stick chewing gum in its mouth.”
+>
+> **Destiny:** “And now we’re responsible adults. Go get it back.”
+
+Destiny assembles a specialist response team:
+
+> **Hero:** “Who’s on it?”
+>
+> **Destiny:** “You. Recruitment’s frozen.”
+
+The hero's qualifications are stretched in two directions:
+
+> **Destiny:** “You’re an engineer. We need someone technical.”
+>
+> **Hero:** “Software engineer.”
+>
+> **Destiny:** “The mascot’s missing. That’s a hardware problem. Branch out.”
+
+> **Destiny:** “You did fencing, didn’t you?”
+>
+> **Hero:** “For one semester.”
+>
+> **Destiny:** “That makes you our most experienced swordsman.”
+>
+> **Hero:** “It makes me someone who owns white trousers.”
+
+The sword comes from the fencing background, not an unexplained weapon or a drama-cupboard prop.
+
+Before departure, Mum supplies a healing item:
+
+> **Mum:** “Take something to eat.”
+>
+> **Hero:** “I can buy potions.”
+>
+> **Mum:** “You’ve got potion money now?”
+
+**Received: Packed Lunch.**
+
+This opening can introduce movement, conversation, receiving an item and opening the inventory. Mum is a character, not a tutorial sign.
+
+The main quest: recover the mascot, bring it home, and return it to the school's display case. Destiny's messages deliver the story; a simple objective list alongside them is proposed so players do not have to reread jokes to find the next step.
+
+#### Optional briefing jokes
+
+These are a dialogue bank, not a requirement to play every exchange before the player can leave.
+
+> **Hero:** “When was the MacGuffin last seen?”
+>
+> **Destiny:** “Friday.”
+>
+> **Hero:** “And what changed?”
+>
+> **Destiny:** “Someone stole it.”
+>
+> **Hero:** “Finally. A useful incident report.”
+
+Destiny has an unnecessarily elaborate briefing diagram:
+
+> **Hero:** “Where did you get a 3D model?”
+>
+> **Destiny:** “Commissioned it last year.”
+>
+> **Hero:** “What did that cost?”
+>
+> **Destiny:** “Different quest.”
+
+This is a joke concept, not a requirement to add 3D rendering to the starter.
+
+### 2. Supplies for an epic walk
+
+A shop introduces a basic purchase interaction. The shopkeeper can provide an initial potion:
+
+> **Shopkeeper:** “For your journey.”
+>
+> **Hero:** “The woods are right there.”
+>
+> **Shopkeeper:** “Then pace yourself.”
+
+The town healer offers a small optional gathering quest: collect **three herbs** along the woodland path and bring them back for healing potions.
+
+> **Healer:** “Three sprigs. They’re the plants that look collectable.”
+
+A chest off the path contains the **Pendant of Slightly More Potential**, an accessory that boosts the hero’s special-move resource. The exact resource, bonus and item balance remain open.
+
+This gives gathering, inventory, quest progress, rewards, treasure and equipment a place in the adventure rather than presenting them as a disconnected tutorial.
+
+Another accessory idea is a **Rubber Duck**: “A trusted colleague. Excellent listener.” Its gameplay effect is undecided; it does not automatically replace the pendant.
+
+### 3. An unlikely ally and minor opposition
+
+The current draft uses the rival-school alumnus joining partway through the adventure, before the boss, because Darren is embarrassing everyone—not because they have abandoned an evil town. Keep this scene provisional until the companion is chosen; it is not a settled character assignment.
+
+The two-person party can demonstrate complementary abilities, ally targeting and healing someone other than yourself. Exact roles and the joining scene remain open.
+
+A possible scene if the player brings the companion home:
+
+> **Companion:** “Wait. Your mum is *the* mighty warrior?”
+>
+> **Hero:** “Please don’t encourage her.”
+>
+> **Mum, still on the mat:** “Finally. Someone with an education.”
+
+Do not explain whether she is joking.
+
+**Accepted combat direction:** use the basic battle engine, with enemies visible in the world. No random enemy encounters. A few short encounters introduce attacking, using items and choosing between special moves. Keep the fights small and purposeful, not a grind. Exact enemy engagement behaviour and defeat/retry handling remain to be designed.
+
+Working move ideas:
+
+| Move | Purpose |
+| --- | --- |
+| Unnecessarily Dramatic Slash | A stronger single-target attack, useful against a tougher lone enemy. |
+| Budget Thunderstorm | A modest lightning attack against every enemy, useful against a pair. |
+| Hotfix | A healing-move idea: “Addresses the immediate problem.” |
+| Force Push | A knockback-move idea: “This will affect other people.” |
+
+The moves should have different uses, not merely different animations. This is a candidate pool, not a commitment to ship all four. Costs, damage, effects, progression and which character learns which move are still to be designed against the basic battle engine. No custom combat system is requested.
+
+A slime objects to its assignment:
+
+> **Slime:** “We were told this was a non-combat role.”
+
+### 4. The big baddy
+
+At the rival clubhouse: an enormous shadow, thunder, a magnificent cape, and a completely overblown introduction. Beneath the title, this is Darren from the rival school.
+
+**LORD SLIGHTLY INCONVENIENT**
+*Regional Manager of Darkness*
+
+The MacGuffin holds down his paperwork.
+
+> **Lord:** “You’ve defeated my outer defences.”
+>
+> **Hero:** “Two slimes.”
+>
+> **Lord:** “We’re a lean organisation.”
+
+More possible exchanges:
+
+> **Darren:** “At last. My oldest adversary.”
+>
+> **Hero:** “We played badminton once.”
+>
+> **Darren:** “And you know what you did.”
+
+> **Darren:** “Still wearing your little computer sports jacket?”
+>
+> **Hero:** “I lettered in Computer Science.”
+>
+> **Darren:** “That’s not a sport.”
+>
+> **Hero:** “Neither was whatever you were doing on the badminton court.”
+
+Destiny checks in before the confrontation:
+
+> **Destiny:** “just checking you’re still doing this? i need to close the ticket before 5”
+
+> **Darren:** “So. You have answered the call of destiny.”
+
+The phone buzzes:
+
+> **Destiny:** “don’t let him expense the cape”
+
+The boss gives the player a reason to use what the little adventure introduced:
+
+- Telegraph a big attack so **Defend** has a clear purpose.
+- Summon a slime so the multi-target special has another use.
+- Leave room for healing potions to help after taking a hit.
+- Make the boss feel like a finale without requiring grinding or the optional gathering quest.
+
+These are proposed encounter beats, not a settled combat-system design.
+
+### 5. The triumphant return
+
+The hero recovers the mascot and restores it to the school's display case.
+
+Nothing happens.
+
+> **Destiny:** “Magnificent. Working perfectly.”
+
+The identity of the mascot remains unresolved:
+
+> **Hero:** “So what actually is a MacGuffin?”
+>
+> **Destiny:** “School records say ‘local wildlife’.”
+>
+> **Hero:** “It has six legs.”
+>
+> **Destiny:** “Funding was different then.”
+
+The council-organised celebration may include:
+
+> **Destiny:** “Good news. The recovery operation came in under budget.”
+>
+> **Hero:** “I paid for my own potions.”
+>
+> **Destiny:** “And we appreciate your contribution.”
+
+An absurd victory fanfare and rainbow effects celebrate the achievement:
+
+**MAIN MACGUFFIN: NO LONGER MISSIN’.**
+
+> “Please enjoy this legally distinct feeling of accomplishment.”
+
+Alternative closing boast:
+
+> “Civilisation continues on a technicality.”
+
+### 6. The real final boss: scope creep
+
+A final phone exchange rewards the software-engineering background:
+
+> **Destiny:** “Great work. One tiny additional thing—”
+>
+> **Hero:** “No.”
+>
+> **Destiny:** “You haven’t heard it yet.”
+>
+> **Hero:** “I have a software engineering background.”
+
+An alternative or continuation:
+
+> **Destiny:** “While you’re here, could you also—”
+>
+> **Hero:** “That wasn’t in the quest.”
+>
+> **Destiny:** “It’s basically the same quest.”
+>
+> **Hero:** “Then it’s basically already done.”
+
+The phone buzzes:
+
+**NEW QUEST: SCOPE CREEP**
+
+**Hero:** *Decline.*
+
+> **Destiny:** “I didn’t know you could do that.”
+
+This is an ending gag, not another playable quest or permission to expand the starter.
+
+Finish with an invitation to create:
+
+> “That was our adventure. Open the editor and make a better one.”
+
+## What the starter should make easy to learn
+
+The proposed adventure provides small, understandable examples of:
+
+- Moving around a map, entering a building, and travelling between locations.
+- Talking to NPCs and accepting a quest.
+- Tracking a main objective and an optional gathering objective.
+- Collecting world items, opening a chest, and receiving a quest reward.
+- Buying and using an item, and equipping an accessory.
+- Adding a companion to the party, targeting an ally and using complementary abilities.
+- Fighting ordinary enemies, choosing special moves, defending, and defeating a boss.
+- Returning to turn in a quest and showing an ending.
+- Working title, menu and save/load setup.
+
+These are content goals, not claims that the current engine already implements every example. Check the relevant specifications and actual support before turning this concept into implementation tickets.
+
+## Default content and assets
+
+**Accepted art direction: lush modern-fantasy pixel art.** Jensen supplied the Brookvale editor screenshot as the concrete reference: “Style... but modern.” The reference is the game artwork inside the editor, not its surrounding dark UI. See the [connected editor mockup reference](../../docs/design/connected-editor/README.md).
+
+Preserve the scene's rich, closely shaded pixel-art detail, rounded leafy trees, colourful planting, textured roofs and paths, warm windows, small expressive characters and elevated top-down view. This is not a request for minimalist, coarse or deliberately low-detail pixel art.
+
+Modernise the subject matter rather than flattening the rendering style: contemporary homes, school buildings, a convenience shop, pavements, street furniture and everyday technology alongside the same lush nature and casual magic. These are suggested applications of the direction, not a fixed asset inventory. Keep the small-town warmth; “modern” does not mean a grey city or cyberpunk setting.
+
+Use the screenshot as a visual target, not as a tilesheet to extract or proof that its artwork is reusable. Produce or source the actual reusable assets under the agreed CC0/project licence policy. Exact dimensions, palette, animation conventions and an approved production sample remain open.
+
+**Accepted asset direction:** a wide variety of available assets, mostly polished and useful in other people's games, sourced from verified CC0 material or generated/created ourselves. The library is not limited to the few assets this short adventure needs.
+
+Keep two clearly distinguishable sets:
+
+- **The reusable library:** a broad selection of terrain, buildings, interiors, characters, creatures, props, icons, effects, music and sounds. Creators should be able to build games beyond this demo's setting and story. Organise it into compatible, clearly labelled packs rather than implying that every art style mixes seamlessly.
+- **“This is our theme”:** a separate curated set for BASIC DEMO!'s contemporary small-town fantasy. It establishes the demo's look and sound, including its specific cast, school mascot and extravagant title screen. It is a reusable theme set, not a restriction that its assets only belong in our story.
+
+Polish means more than an attractive preview: usable tiles and loops, consistent animation frames and scale within a pack, readable icons, sensible names, and clearly identified variants. Generated output needs selection and cleanup before being presented as finished reusable material. The exact quality checks remain to be designed.
+
+The broad library and the demo-theme selection are separate content concepts; download, installation and project-copy behaviour remain open. A wide available library does not require copying every asset into every new project.
+
+Suggested demo-theme inventory:
+
+- Reusable natural terrain, small-town buildings and interiors: grass, paths, water, trees, walls, roofs, floors, doors, school/clubhouse details and basic furniture.
+- A small set of modern/fantasy props: phones, a potion fridge, a yoga mat, fencing gear and the mascot's display case—not two separate modern and fantasy art kits.
+- The hero in a Computer Science varsity jacket, Mum, Destiny, the eventual companion, townspeople, rival-colour slimes and Darren. The rival alumnus is still a candidate, not a locked asset commission.
+- Herb, potion, packed lunch, chest, accessory and mascot/MacGuffin art, plus basic item and skill icons.
+- Clear battle effects for attacks, specials, defending and healing.
+- Title music, modest exploration and combat music, a boss cue, an excessive victory fanfare and basic sound effects.
+- Small, already-connected definitions for the hero, companion, enemies, equipment, items and skills.
+
+**Our assets are CC0.** That release decision is settled, alongside verified CC0 sourcing for externally obtained library material. Asset sourcing, AI tools and inputs, provenance, notices and distribution follow the project's existing [licence guardrail](../../docs/guardrails.md#g6--licence-gate); this concept does not introduce an exception or change the code licence.
+
+Check that source and tool terms allow the intended use and CC0 distribution, and retain the required records. “Generated/created ourselves” is not an automatic guarantee of rights. If an input or output cannot meet the chosen terms, do not include it under a misleading CC0 label. No legacy artwork or music is assumed reusable.
+
+**AI-generated assets are explicitly welcome.** “Generated/created ourselves” includes AI-assisted and AI-generated work; there is no requirement to make everything by hand. AI generation, procedural generation, manual creation and cleanup may be combined. Selection, consistency, polish and clear reuse rights matter more than the production method.
+
+The specific tools, workflow, asset dimensions and palettes remain undecided. Permission to use AI is settled; it does not imply that every raw output is ready to ship.
+
+## Open decisions
+
+- Final title and spelling: BASIC DEMO! and The Main MacGuffin Is Missin’! are working names.
+- Final dialogue selection within the agreed PG-style tone; the dialogue bank is larger than the intended short opening.
+- Hero and companion names, appearances and pronouns; companion identity, personality, role, joining scene and abilities. The sarcastic-lead/contrasting-roommate dynamic is a reference; the rival alumnus remains a candidate.
+- Production samples matching the supplied Brookvale screenshot's lush pixel-art style, adapted to modern fantasy; dimensions, palette, animation conventions and map layout. The visual reference and direction are settled.
+- Specific generation tools and workflow, consistency/cleanup process, pack compatibility and quality checks. AI-generated assets are permitted; our assets are CC0 and follow existing project licence rules.
+- Stats, special-move resource, costs, boss balance, visible-enemy engagement behaviour and defeat/retry handling. The basic battle engine and no-random-encounters direction are settled.
+- Phone-menu layout, section labels and objective presentation. The menu being a phone is settled, not merely proposed for Destiny's messages.
+- Breadth and organisation of the reusable asset library, exact demo-theme inventory, packaging and distribution location. The broad library plus separate curated theme-set direction is settled.
+- How demo content is added and how library/theme assets are selected and installed. A genuinely blank project or optional demo content is settled.
+- Implementation coverage and any engine/editor gaps; none have been audited here.
+
+## Related planning
+
+The existing [new-project starter-contents plan](epic-editor-foundation/story-create-new-projects-with-explicit-starter-contents-plan.md) covers creation and explicit starter contents. This creative concept does not replace that contract or change its status. It preserves the proposed game to develop against it.

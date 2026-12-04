@@ -19,6 +19,9 @@ type Output = { readonly path: string; readonly bytes: Uint8Array };
 type Result =
   | { readonly ok: false; readonly problems: readonly Problem[] }
   | { readonly ok: true; readonly outputs: readonly Output[]; readonly references: ReadonlyMap<string, string> };
+export type SceneTileCropResolution =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly problem: Problem };
 type Allocation = { readonly path: string; readonly tile: NativeTile; readonly sample: NativeTileSample };
 type CelAllocation = { readonly sample: NativeTileSample; slot: number };
 type TileAllocation = { readonly cels: Map<string, CelAllocation>; readonly member: Member };
@@ -26,20 +29,24 @@ type TileAllocation = { readonly cels: Map<string, CelAllocation>; readonly memb
 const fold = (path: string): string => documentId(path).replace(/[A-Z]/g, (c) => c.toLowerCase());
 const EXACT_MS = new Set([50, 100, 200, 250, 500, 1000]);
 
+export type SceneTileCropJob = {
+  readonly group: string;
+  readonly slot: number;
+  readonly sample: NativeTileSample;
+  readonly path: string;
+  resolve(crop: SceneTileCrop | null): SceneTileCropResolution;
+};
+export type SceneTileSlotPlan =
+  | { readonly ok: false; readonly problems: readonly Problem[] }
+  | { readonly ok: true; readonly jobs: readonly SceneTileCropJob[]; finish(): Promise<Result> };
+
 /**
- * Prepare the legacy images and references; the scene build owns preflight, freshness and persistence.
- * The binding target and every stored reference are project-relative; `projectFolder` only places outputs in the workspace.
+ * Plan output tile allocations without reading image sources. Callers can schedule jobs across all
+ * producer tilesets, then finish each plan after the encoded tile pixels have been retained.
  */
-export async function lowerSceneTileSlots(
-  binding: Binding,
-  members: readonly Member[],
-  resolveCrop: (sample: NativeTileSample) => Promise<SceneTileCrop | null>,
-  projectFolder = "",
-): Promise<Result> {
-  // docs/spec/formats/native-tileset.md#terrain-cutover
+export function planSceneTileSlots(binding: Binding, members: readonly Member[], projectFolder = ""): SceneTileSlotPlan {
   const target = documentId(binding.target);
   const problems: Problem[] = [];
-  // The document names its output relative to the project (`Tiles/<name>.tst`); the workspace path adds the project folder.
   const inside = linkFor({ projectFolder: "" }, "tiles", target);
   if (!inside.inside || !/\.tst$/i.test(inside.reference) || binding.target.startsWith("/") || binding.target.includes("\\") || binding.target.split("/").some((part) => part === "..")) {
     problems.push({ path: "outputBinding.target", message: "Generated tilesets must have a .tst destination under Tiles/." });
@@ -61,8 +68,6 @@ export async function lowerSceneTileSlots(
       tiles.set(id, { member, cels });
     }
   }
-
-  // A missing element is an unallocated number; null is an explicit reservation.
   const allocations: (Allocation | null | undefined)[] = Array(binding.slots.length);
   const rowIndices = new Map<number, number>();
   for (const [index, row] of binding.slots.entries()) {
@@ -104,8 +109,10 @@ export async function lowerSceneTileSlots(
   if (problems.length > 0) return { ok: false, problems };
   const pixels = detail.size * detail.size;
   let tombstone: TilesetTile | undefined;
-  const encoded: TilesetTile[] = [];
-  for (const allocation of allocations) {
+  const encoded: TilesetTile[] = Array(allocations.length);
+  const cropProblems: { readonly index: number; readonly problem: Problem }[] = [];
+  const jobs: SceneTileCropJob[] = [];
+  for (const [index, allocation] of allocations.entries()) {
     if (allocation === null) {
       if (tombstone === undefined) {
         const bytes = new Uint8Array(pixels * detail.bytesPerPixel);
@@ -113,42 +120,79 @@ export async function lowerSceneTileSlots(
         else for (let pos = 0; pos < bytes.length; pos += 3) { bytes[pos + 1] = 1; bytes[pos + 2] = 2; }
         tombstone = { pixels: bytes };
       }
-      encoded.push(tombstone);
+      encoded[index] = tombstone;
       continue;
     }
     if (allocation === undefined) throw new Error("validated tile slot table has a hole");
-    const crop = await resolveCrop(allocation.sample);
-    if (crop === null) { problems.push({ path: allocation.path, message: "Cannot resolve this tile's source pixels." }); continue; }
-    const result = encodeSceneTileCrop(detail.code, crop.image, crop.rect, allocation.tile.visual.transparent, allocation.tile.kitbash);
-    if (!result.ok) {
-      const where = result.error.x === undefined ? "" : ` (pixel ${result.error.x}, ${result.error.y})`;
-      problems.push({ path: allocation.path, message: result.error.message + where });
-    } else encoded.push(result.tile);
-  }
-  if (problems.length > 0) return { ok: false, problems };
-  const tst = writeTileset({ version: 20, detail, tiles: encoded, residue: new Uint8Array() });
-  if (!tst.ok) return { ok: false, problems: [{ path: "outputBinding", message: tst.error.message }] };
-
-  const outputs: Output[] = [{ path: outputPath, bytes: tst.value }];
-  const references = new Map<string, string>();
-  const qualified = (reference: string): string => /^tiles\\/i.test(reference) ? `Tiles\\${reference}` : reference;
-  const tstRef = qualified(inside.inside ? inside.reference : "");
-  // File order is deterministic even when display order changes. Name allocation does not depend on cel order.
-  for (const id of [...tiles.keys()].sort()) {
-    const { member, cels } = tiles.get(id)!;
-    const timeline = member.tile.visual.timeline;
-    if (timeline === undefined) { references.set(id, `${tstRef}${cels.get("")!.slot}`); continue; }
-    const hash = await sha256Hex(utf8Encode(id));
-    const relativeTan = `${relativeToTiles.slice(0, -4)}.tile-${hash}.tan`;
-    const path = `${outputPath.slice(0, -4)}.tile-${hash}.tan`;
-    const frames = timeline.frames.map(({ cel }) => `${tstRef}${cels.get(cel)!.slot}`);
-    const tan = writeTileAnimation({
-      magic: TILE_ANIMATION_MAGIC, major: TILE_ANIMATION_MAJOR, minor: TILE_ANIMATION_MINOR,
-      speed: 1000 / timeline.frames[0]!.ms, frameCount: frames.length, frames,
+    jobs.push({
+      group: "source" in allocation.sample ? `managed:${fold(allocation.sample.source)}` : `raster:${fold(allocation.sample.file)}`,
+      slot: index + 1,
+      sample: allocation.sample,
+      path: allocation.path,
+      resolve(crop) {
+        if (crop === null) {
+          const problem = { path: allocation.path, message: "Cannot resolve this tile's source pixels." };
+          cropProblems.push({ index, problem });
+          return { ok: false, problem };
+        }
+        const result = encodeSceneTileCrop(detail.code, crop.image, crop.rect, allocation.tile.visual.transparent, allocation.tile.kitbash);
+        if (!result.ok) {
+          const where = result.error.x === undefined ? "" : ` (pixel ${result.error.x}, ${result.error.y})`;
+          const problem = { path: allocation.path, message: result.error.message + where };
+          cropProblems.push({ index, problem });
+          return { ok: false, problem };
+        }
+        encoded[index] = result.tile;
+        return { ok: true };
+      },
     });
-    if (!tan.ok) return { ok: false, problems: [{ path, message: tan.error.message }] };
-    outputs.push({ path, bytes: tan.value });
-    references.set(id, qualified(relativeTan.replaceAll("/", "\\")));
   }
-  return { ok: true, outputs, references };
+  return {
+    ok: true,
+    jobs,
+    async finish(): Promise<Result> {
+      if (cropProblems.length > 0) return { ok: false, problems: cropProblems.sort((a, b) => a.index - b.index).map(({ problem }) => problem) };
+      const tst = writeTileset({ version: 20, detail, tiles: encoded, residue: new Uint8Array() });
+      if (!tst.ok) return { ok: false, problems: [{ path: "outputBinding", message: tst.error.message }] };
+      const outputs: Output[] = [{ path: outputPath, bytes: tst.value }];
+      const references = new Map<string, string>();
+      const qualified = (reference: string): string => /^tiles\\/i.test(reference) ? `Tiles\\${reference}` : reference;
+      const tstRef = qualified(inside.inside ? inside.reference : "");
+      for (const id of [...tiles.keys()].sort()) {
+        const { member, cels } = tiles.get(id)!;
+        const timeline = member.tile.visual.timeline;
+        if (timeline === undefined) { references.set(id, `${tstRef}${cels.get("")!.slot}`); continue; }
+        const hash = await sha256Hex(utf8Encode(id));
+        const relativeTan = `${relativeToTiles.slice(0, -4)}.tile-${hash}.tan`;
+        const path = `${outputPath.slice(0, -4)}.tile-${hash}.tan`;
+        const frames = timeline.frames.map(({ cel }) => `${tstRef}${cels.get(cel)!.slot}`);
+        const tan = writeTileAnimation({
+          magic: TILE_ANIMATION_MAGIC, major: TILE_ANIMATION_MAJOR, minor: TILE_ANIMATION_MINOR,
+          speed: 1000 / timeline.frames[0]!.ms, frameCount: frames.length, frames,
+        });
+        if (!tan.ok) return { ok: false, problems: [{ path, message: tan.error.message }] };
+        outputs.push({ path, bytes: tan.value });
+        references.set(id, qualified(relativeTan.replaceAll("/", "\\")));
+      }
+      return { ok: true, outputs, references };
+    },
+  };
+}
+
+/** Preserve the single-tileset lowering API for direct callers. */
+export async function lowerSceneTileSlots(
+  binding: Binding,
+  members: readonly Member[],
+  resolveCrop: (sample: NativeTileSample) => Promise<SceneTileCrop | null>,
+  projectFolder = "",
+): Promise<Result> {
+  const plan = planSceneTileSlots(binding, members, projectFolder);
+  if (!plan.ok) return plan;
+  for (const job of plan.jobs) {
+    const resolution = job.resolve(await resolveCrop(job.sample));
+    if (!resolution.ok && job.group.startsWith("managed:")) {
+      return { ok: false, problems: [resolution.problem] };
+    }
+  }
+  return plan.finish();
 }

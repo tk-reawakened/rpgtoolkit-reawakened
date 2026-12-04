@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import type { expect as playwrightExpect, Frame, Page } from "@playwright/test";
+import { artworkSourceCodec } from "@tk-reawakened/editor-model";
 import { openNativeQuickOpenFile } from "./native-quick-open.ts";
+import { drawNativeShape } from "./native-geometry-fixture.ts";
 
 type Expect = typeof playwrightExpect;
 export const NATIVE_ARTWORK_SOURCE_PROOF_PATH = "art/roof.tkrart";
@@ -248,6 +250,8 @@ export async function runVscodeNativeArtworkSourceProof(
   const crop = await cropRegion();
   const map = initialView.locator('svg[aria-label="Region map"]');
   const mappedCrop = initialView.locator('[data-artwork-map-region="still"]');
+  await expect(initialView.locator("[data-artwork-preview-status]")).toContainText("cannot safely stream artwork dependencies");
+  await expect(initialView.locator("[data-artwork-pixels]")).toHaveCount(0);
   const geometryStyles = await map.evaluate((element) => ({
     map: getComputedStyle(element).display,
     geometry: getComputedStyle(element.closest(".tkr-artwork-source-workspace")!).display,
@@ -478,12 +482,93 @@ export async function runVscodeNativeArtworkSourceProof(
   expect(baseText).toContain("art/trim.tkrart");
   await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
   expect(baseText).toContain(NATIVE_ARTWORK_SOURCE_LINK_PATH);
+  // Create through the shared view, then exercise native TextDocument Undo/Redo and actual close/reopen.
+  await reopened.getByRole("button", { name: "Create whole-canvas region", exact: true }).click();
+  const createdRegion = reopened.locator('[data-artwork-map-region^="region-"]');
+  await expect(createdRegion).toHaveCount(1);
+  const createdId = await createdRegion.getAttribute("data-artwork-map-region");
+  if (createdId === null) throw new Error("The native creation did not retain a region ID.");
+  await expect(createdRegion).toHaveAttribute("width", "6");
+  await expect(createdRegion).toHaveAttribute("height", "5");
+  await command("Undo");
+  await expect(createdRegion).toHaveCount(0);
+  await command("Redo");
+  await expect(createdRegion).toHaveAttribute("data-artwork-map-region", createdId);
+  await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
+  await save();
+  await assertSavedArtworkSaveDoesNotClaimOutputFreshness();
+  const regionSavedValue = await host.readBacking(path);
+  const originalArtwork = artworkSourceCodec.read(refusedValue, path);
+  const createdArtwork = artworkSourceCodec.read(regionSavedValue, path);
+  if (!originalArtwork.ok || !createdArtwork.ok) throw new Error("Native region creation must save a valid source.");
+  expect(createdArtwork.value.artwork.frames.find((frame) => frame.id === "still")?.regions.find((region) => region.region === createdId)?.rect)
+    .toEqual([0, 0, 6, 5]);
+  expect({
+    ...createdArtwork.value.artwork,
+    regions: createdArtwork.value.artwork.regions.filter((region) => region.id !== createdId),
+    frames: createdArtwork.value.artwork.frames.map((frame) => ({
+      ...frame, regions: frame.regions.filter((region) => region.region !== createdId),
+    })),
+  }).toEqual(originalArtwork.value.artwork);
+  await command("View: Close Editor");
+  await expect.poll(() => reopened.isDetached()).toBe(true);
+  await openNativeQuickOpenFile(page, expect, path);
+  const regionReopened = await editor();
+  await expect(regionReopened.locator(`[data-artwork-map-region="${createdId}"]`)).toHaveAttribute("width", "6");
+  await expect(regionReopened.locator(`[data-artwork-map-region="${createdId}"]`)).toHaveAttribute("height", "5");
+  await expect.poll(() => host.readBacking(path)).toEqual(regionSavedValue);
+  await expect.poll(() => host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
+
+  // This provider cannot stream bounded project reads. Its real native tile view must not invent
+  // 32x32 artwork, while geometry edits still persist through the authoritative TextDocument.
+  const tilePath = "art/managed-roof.tkrtle";
+  const managedSample = `sample: {source: ${path}, frame: still, region: ${createdId}}`;
+  const managedTile = `# Preserve this managed artwork reference.\ncontract: tile\nversion: 1.0.0-pre.1\nname: Managed roof\nprojection: 2d\nrole: wall\nvisual: {transparent: {mode: alpha}, ${managedSample}}\n`;
+  await host.writeBacking(tilePath, new TextEncoder().encode(managedTile));
+  const geometryEditor = async (): Promise<Frame> => {
+    let found: Frame | undefined;
+    await expect.poll(async () => {
+      for (const candidate of page.frames()) {
+        if (await candidate.getByRole("region", { name: "Collision and walk-behind", exact: true }).isVisible().catch(() => false)) {
+          found = candidate;
+          return true;
+        }
+      }
+      return false;
+    }, { timeout: 20_000 }).toBe(true);
+    if (found === undefined) throw new Error("The managed native tile geometry editor did not open.");
+    return found;
+  };
+  await openNativeQuickOpenFile(page, expect, tilePath);
+  const tileFrame = await geometryEditor();
+  const tileView = tileFrame.getByRole("region", { name: "Collision and walk-behind", exact: true });
+  await expect(tileView).toContainText(/preview unavailable/i);
+  await expect(tileView).toContainText(/bounded|cannot safely stream/i);
+  await expect(tileView).toContainText(/picture.*unknown/i);
+  await expect(tileView.locator("svg rect").filter({ hasText: /^Picture frame$/ })).toHaveCount(0);
+  await drawNativeShape(tileFrame, expect, "solid", "Managed rail", [[0, 1], [6, 1]]);
+  await tileView.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(async () => new TextDecoder().decode(await host.readBacking(tilePath))).toContain("Managed rail");
+  const savedManagedTile = await host.readBacking(tilePath);
+  expect(new TextDecoder().decode(savedManagedTile)).toContain(managedSample);
+  expect(new TextDecoder().decode(savedManagedTile)).toContain("# Preserve this managed artwork reference.");
+  expect(await host.readBacking(path)).toEqual(regionSavedValue);
+  expect(await host.readBacking(NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH)).toEqual(NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES);
+  await command("View: Close Editor");
+  await expect.poll(() => tileFrame.isDetached()).toBe(true);
+  await openNativeQuickOpenFile(page, expect, tilePath);
+  const tileReopened = (await geometryEditor()).getByRole("region", { name: "Collision and walk-behind", exact: true });
+  await expect(tileReopened.locator('[data-tkr-shape="solid:0"]')).toContainText("Managed rail");
+  await expect(tileReopened.locator("svg rect").filter({ hasText: /^Picture frame$/ })).toHaveCount(0);
+  expect(await host.readBacking(tilePath)).toEqual(savedManagedTile);
+  await command("View: Close Editor");
+  await openNativeQuickOpenFile(page, expect, path);
   // A linked dependency is refused before its target is read; the prior saved source stays authoritative.
   const symlinkReadStart = host.readEvents().length;
   await host.withOutsideSymlink(NATIVE_ARTWORK_SOURCE_LINK_PATH, async () => {
     await applyLayerName("Link Refused Ink");
     await save();
-    await expect.poll(() => host.readBacking(path)).toEqual(refusedValue);
+    await expect.poll(() => host.readBacking(path)).toEqual(regionSavedValue);
     await expect(await layerName()).toHaveValue("Link Refused Ink");
     await expect(page.locator(".notifications-toasts")).toContainText(/save was cancelled/i);
     expect(host.readEvents().slice(symlinkReadStart).some((event) =>

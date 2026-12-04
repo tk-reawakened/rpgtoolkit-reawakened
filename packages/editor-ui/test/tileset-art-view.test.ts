@@ -122,7 +122,7 @@ test("keep-local reports a rejected auto-save after the real conflict clears", a
   document.body.append(el);
   
   let handle: ViewHandle | undefined;
-  await act(() => { handle = mount(el, { document: decorated, services: host }); });
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: decorated, services: host }); });
   const keepLocal = [...el.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Save my version");
   ok(keepLocal, "the actual conflict control offers Save my version");
   await act(async () => {
@@ -157,7 +157,7 @@ test("real tileset view exposes the shared Save action and saves pixel edits", a
   const doc = opened.document;
   const el = document.createElement("div"); el.className = "tkr-editor-slot"; document.body.append(el);
   let handle: ViewHandle | undefined;
-  await act(() => { handle = mount(el, { document: doc, services: host }); });
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: doc, services: host }); });
   const commands = createCommandRegistry();
   const disconnect = connectEditorCommands(el, commands);
   try {
@@ -207,7 +207,7 @@ test("ISO export waits for submitted edits and uses the acknowledged document sn
   document.body.append(el);
   let handle: ViewHandle | undefined;
   try {
-    await act(() => { handle = mount(el, { document: doc, services, pendingEdits }); });
+    await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: doc, services, pendingEdits }); });
     const before = convertTilesetArtToIso(doc.getSnapshot());
     const exportButton = [...el.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Export Tileset as .iso");
     ok(exportButton);
@@ -266,7 +266,7 @@ test("a pending ISO export stops if its tileset view unmounts before settlement"
   document.body.append(el);
   let handle: ViewHandle | undefined;
   try {
-    await act(() => { handle = mount(el, { document: opened.document, services, pendingEdits }); });
+    await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: opened.document, services, pendingEdits }); });
     const exportButton = [...el.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Export Tileset as .iso");
     ok(exportButton);
     await act(async () => {
@@ -318,7 +318,7 @@ test("ISO export reports the colliding tile and leaves the destination and sourc
   document.body.append(el);
   let handle: ViewHandle | undefined;
   try {
-    await act(() => { handle = mount(el, { document: opened.document, services }); });
+    await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: opened.document, services }); });
     const button = [...el.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === "Export Tileset as .iso");
     ok(button);
     await act(async () => {
@@ -349,7 +349,7 @@ test("a source visit selects its one-based tile in the view only, leaving pixels
   const el = document.createElement("div");
   document.body.append(el);
   let handle: ViewHandle | undefined;
-  await act(() => { handle = mount(el, { document: doc, services: host }); });
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: doc, services: host }); });
   try {
     ok(paint(doc, 180).ok, "an unrelated draft pixel is already in the document");
     const edits = doc.getSnapshot().edits.length;
@@ -381,7 +381,7 @@ test("undoing an append does not select a different tile later appended to the f
   const restore = installTestCanvas();
   let handle: ViewHandle | undefined;
   try {
-    await act(() => { handle = mount(el, { document: doc, services: host }); });
+    await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: doc, services: host }); });
     const count = doc.getSnapshot().tiles.length;
     const size = doc.getSnapshot().tileSize;
     const rgba = new Array<number>(size * size * 4).fill(0);
@@ -419,7 +419,7 @@ test("the drawing and transform actions are shared with the workbench", async ()
   el.append(view);
   document.body.append(el);
   let handle: ViewHandle | undefined;
-  await act(() => { handle = mount(view, { document: doc, services: host }); });
+  await act(() => { handle = mount(view, { nativeRegionBrushAuthoring: null, document: doc, services: host }); });
   const commands = createCommandRegistry();
   const disconnect = connectEditorCommands(el, commands);
   try {
@@ -451,7 +451,7 @@ test("a tile-image preview cannot be cancelled after submission until the host r
   let handle: ViewHandle | undefined;
   try {
     await act(() => {
-      handle = mount(el, { document: decorated, services: host, pendingEdits,
+      handle = mount(el, { nativeRegionBrushAuthoring: null, document: decorated, services: host, pendingEdits,
         pickTileImage: async () => ({ ok: true, value: { name: "art.png", bytes: png } }) });
     });
     const launch = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.importImage"]');
@@ -511,7 +511,7 @@ test("another-tileset image crops require explicit destination review before sav
   let handle: ViewHandle | undefined;
   try {
     await act(() => {
-      handle = mount(el, { document: realViewDocument(doc, () => doc.save()), services: host,
+      handle = mount(el, { nativeRegionBrushAuthoring: null, document: realViewDocument(doc, () => doc.save()), services: host,
         pickTileImage: async () => ({ ok: true, value: { name: "art.png", bytes: png } }), tileDestination });
     });
     const directDestination = el.querySelector<HTMLButtonElement>('[data-command="tilesetDestination.open"]');
@@ -588,7 +588,7 @@ test("tileset transforms stay pending through acknowledgements and respect the h
   document.body.append(el);
   let handle: ViewHandle | undefined;
   const restoreCanvas = installTestCanvas();
-  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: decorated, services: host, pendingEdits }); });
   try {
     const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
     const mirror = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.mirrorHorizontal"]');
@@ -627,7 +627,7 @@ test("tileset view inherits a save lock already held by the host", async () => {
   let handle: ViewHandle | undefined;
   const restoreCanvas = installTestCanvas();
   try {
-    await act(() => { handle = mount(el, { document: opened.document, services: host, pendingEdits }); });
+    await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: opened.document, services: host, pendingEdits }); });
     const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
     ok(rotate?.disabled, "a newly mounted view receives the host's active save lock before use");
   } finally {
@@ -663,7 +663,7 @@ test("queued artwork commands refuse after an external conflict arrives", async 
   document.body.append(el);
   let handle: ViewHandle | undefined;
   const restoreCanvas = installTestCanvas();
-  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: decorated, services: host, pendingEdits }); });
   try {
     const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
     const mirror = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.mirrorHorizontal"]');
@@ -707,7 +707,7 @@ test("transform completion does not steal focus after the user moves away", asyn
   other.textContent = "Host action";
   document.body.append(other);
   const originalBodyTabIndex = document.body.getAttribute("tabindex");
-  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: decorated, services: host, pendingEdits }); });
   try {
     const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
     ok(rotate);
@@ -763,7 +763,7 @@ test("pending focus stops waiting after a document conflict disables the action"
     scheduled += 1;
     return originalRequestAnimationFrame(callback);
   };
-  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: decorated, services: host, pendingEdits }); });
   try {
     const clear = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.clear"]');
     ok(clear);
@@ -818,7 +818,7 @@ test("queued transform refuses a clean reload after an unchanged transform", asy
   document.body.append(el);
   let handle: ViewHandle | undefined;
   const restoreCanvas = installTestCanvas();
-  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: decorated, services: host, pendingEdits }); });
   try {
     const rotate = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.rotateClockwise"]');
     const mirror = el.querySelector<HTMLButtonElement>('[data-command="tilesetArt.mirrorHorizontal"]');
@@ -860,7 +860,7 @@ test("save preserves accepted pixels while an active stroke preview stays privat
   document.body.append(el);
   let handle: ViewHandle | undefined;
   const restoreCanvas = installTestCanvas();
-  await act(() => { handle = mount(el, { document: decorated, services: host, pendingEdits }); });
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: decorated, services: host, pendingEdits }); });
   try {
     const canvas = el.querySelector<HTMLCanvasElement>('canvas[aria-label="Pixel canvas"]');
     const save = el.querySelector<HTMLButtonElement>('button[data-editor-save="true"]');
@@ -922,7 +922,7 @@ test("the focused pixel canvas keeps Space and the arrows, with or without Shift
   document.body.append(el);
   let handle: ViewHandle | undefined;
   const restoreCanvas = installTestCanvas();
-  await act(() => { handle = mount(el, { document: realViewDocument(opened.document, () => opened.document.save()), services: host, pendingEdits: createPendingEdits() }); });
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: realViewDocument(opened.document, () => opened.document.save()), services: host, pendingEdits: createPendingEdits() }); });
   try {
     const canvas = el.querySelector<HTMLCanvasElement>('canvas[aria-label="Pixel canvas"]');
     ok(canvas);
@@ -952,7 +952,7 @@ test("wrap-scroll amount clamps to the reloaded tile dimensions", async () => {
   const el = document.createElement("div");
   document.body.append(el);
   let handle: ViewHandle | undefined;
-  await act(() => { handle = mount(el, { document: doc, services: host }); });
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: doc, services: host }); });
   try {
     const amount = el.querySelector<HTMLInputElement>('input[aria-label="Wrap-scroll pixels"]');
     ok(amount);
@@ -1031,7 +1031,7 @@ test("Tile Grabber selects cells in the real view and saves a reopened TST batch
   let handle: ViewHandle | undefined;
   try {
     await act(() => {
-      handle = mount(el, {
+      handle = mount(el, { nativeRegionBrushAuthoring: null,
         document: realViewDocument(doc, () => doc.save()),
         services: host,
         pickTileImage: async () => ({ ok: true, value: { name: "odd-sheet.png", bytes: png } }),

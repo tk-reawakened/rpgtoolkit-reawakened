@@ -212,6 +212,91 @@ test("a group captures every planned destination first, restores them as one act
   ok(undone.files.every((file) => file.result === "restored"));
 });
 
+test("creation publication remains pending when cancellation arrives during the workspace final checks", async () => {
+  for (const phase of ["final-read", "external-current"] as const) {
+    const path = `Tiles/cancelled-${phase}.tkrart`;
+    const host = createMemoryPlatformServices();
+    let current = true;
+    let finalReadSeen = false;
+    let reached!: () => void;
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => { reached = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const fs: FileSystemService = {
+      ...host.fs,
+      async readProject(project, readPath) {
+        if (readPath === path && phase === "final-read") { reached(); await gate; }
+        const result = await host.fs.readProject(project, readPath);
+        if (readPath === path) finalReadSeen = true;
+        return result;
+      },
+    };
+    const workspace = createDocumentWorkspace({
+      projectId: "memory-project",
+      services: { capabilities: host.capabilities, dialogs: host.dialogs, fs },
+      externalHistory: {
+        async current(readPath) {
+          if (readPath === path && phase === "external-current" && finalReadSeen) { reached(); await gate; }
+          return null;
+        },
+        async apply() { return null; },
+      },
+    });
+    const creation = workspace.checkpoints.createOnly([{ path, bytes: new TextEncoder().encode("brush") }], async () => null, () => current, null);
+    await blocked;
+    current = false;
+    release();
+    const result = await creation;
+    ok(result.ok);
+    equal(result.value.files[0]?.status, "pending");
+    equal(host.bytesOf(path), undefined);
+    workspace.dispose();
+  }
+});
+
+test("replacement retry lets an open scene save acquire its scene-build publication lock", { timeout: 2000 }, async () => {
+  const path = "Boards/pond.tkrscn";
+  const before = `contract: scene
+version: 1.0.0-pre.2
+name: Pond
+projection: 2d
+size: {width: 1, height: 1}
+floors: [{id: ground, tiles: [[1, 1]]}]
+tilePalette: [{}, {legacy: grass.tst1}]
+`;
+  const after = before.replace("name: Pond", "name: Lake");
+  const host = createMemoryPlatformServices({ files: { [path]: new TextEncoder().encode(before) } });
+  let failInitialWrite = true;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, writePath, value) {
+      if (writePath === path && failInitialWrite) {
+        failInitialWrite = false;
+        return platformError("io-error", "initial replacement write refused");
+      }
+      return host.fs.writeProject(project, writePath, value);
+    },
+  };
+  const workspace = createDocumentWorkspace({
+    projectId: "memory-project",
+    services: { capabilities: host.capabilities, dialogs: host.dialogs, fs },
+  });
+  host.answerQuestions("continue");
+
+  const created = await workspace.checkpoints.commit([{ path, bytes: new TextEncoder().encode(after) }]);
+  ok(created.ok, JSON.stringify(created));
+  equal(created.value.files[0]?.status, "failed");
+  const opened = await workspace.open(path);
+  ok(opened.ok);
+  host.answerQuestions("continue");
+  const retried = await workspace.checkpoints.retry(created.value.id);
+  ok(retried.ok);
+  equal(retried.value.files[0]?.status, "written", JSON.stringify(retried.value.files[0]));
+  equal(new TextDecoder().decode(host.bytesOf(path)), after);
+  ok(host.bytesOf("Boards/pond.brd") !== undefined, "the open scene's generated board save completed");
+  workspace.dispose();
+});
+
 test("a destination planned before it exists is recorded first; a file the operation never registered is never deleted", async () => {
   const { host, workspace } = setUp();
   const begun = await workspace.checkpoints.begin(["Main/ghost.gam", "Main/mine.gam"], "Crash between write and registration");

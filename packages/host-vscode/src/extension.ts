@@ -497,7 +497,14 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
   ));
   context.subscriptions.push(vscode.window.registerCustomEditorProvider(
     NATIVE_ARTWORK_SOURCE_VIEW_TYPE,
-    createNativeArtworkSourceTextEditorProvider(context, html, vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop), artworkSaveGate),
+    createNativeArtworkSourceTextEditorProvider(
+      context,
+      html,
+      vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop),
+      artworkSaveGate,
+      (folder) => core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() }).workspace.checkpoints,
+      (folder, mainPath) => core.browserSessionFor({ uri: folder.uri, key: folder.uri.toString() }, mainPath),
+    ),
     { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true },
   ));
   context.subscriptions.push(vscode.window.registerCustomEditorProvider(
@@ -507,7 +514,13 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
   ));
   context.subscriptions.push(vscode.window.registerCustomEditorProvider(
     "tkr.nativeScene",
-    createNativeTerrainTextEditorProvider(context, terrainHtml, (folder) => core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() }).workspace.history, runForProject),
+    createNativeTerrainTextEditorProvider(
+      context,
+      terrainHtml,
+      (folder) => core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() }).workspace.history,
+      runForProject,
+      (folder, mainPath) => core.browserSessionFor({ uri: folder.uri, key: folder.uri.toString() }, mainPath),
+    ),
     { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true },
   ));
   return () => generation;

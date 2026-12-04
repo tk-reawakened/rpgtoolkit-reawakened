@@ -244,6 +244,21 @@ export {
   type ArtworkSourceSnapshot,
 } from "./artwork-source-document.ts";
 export {
+  previewArtworkSource,
+  previewManagedArtworkSample,
+  prepareManagedArtworkSource,
+  type PrepareManagedArtworkSourceOptions,
+  type PreparedManagedArtworkSourceResult,
+  type ArtworkSourceInput,
+  type ArtworkSourceFramesResult,
+  type ArtworkSourceRegionResult,
+  type ArtworkSourcePreviewOptions,
+  type ArtworkSourcePreviewResult,
+  type ManagedArtworkSample,
+  type ManagedArtworkSamplePreviewOptions,
+  type ManagedArtworkSamplePreviewResult,
+} from "./artwork-source-preview.ts";
+export {
   createNativeSkinDocument,
   nativeSkinCodec,
   openNativeSkinDocument,
@@ -384,7 +399,7 @@ export { createFontFile, fontDestinationProblem, fontFileName, suggestFontPath, 
 export type { AssetPack, GeometryPoint, GeometrySolid, GeometryUnder, NativeTile, NativeTileSample, OwnerGeometry } from "@tk-reawakened/native-data";
 export type { Scene, SceneTerrainCellTile } from "@tk-reawakened/native-data";
 export { setSceneTerrain, readScene, setScenePackPlacements } from "@tk-reawakened/native-data";
-export type { TerrainSceneCommand, TerrainSceneDocument } from "./terrain-scene-document.ts";
+export { applyNativeRegionBrushStamp, type NativeRegionBrushStamp, type TerrainSceneCommand, type TerrainSceneDocument } from "./terrain-scene-document.ts";
 export { applyTerrainSceneEdit } from "./terrain-scene-document.ts";
 export {
   copyScenePackPlacement, findTerrainScenePack, moveScenePackPlacement,
@@ -394,7 +409,8 @@ export {
 export { inspectTerrainRoles, type TerrainRoleReport } from "./terrain-matcher.ts";
 export { loadTerrainSceneProjectInventory, prepareTerrainSceneProject, previewTerrainSceneProject, terrainSceneAssets, terrainSceneTilesets, type TerrainSceneAssetsData, type TerrainSceneProjectInventory, type TerrainSceneTileset, writePreparedTerrainSceneProject } from "./terrain-scene-project.ts";
 export { buildTerrainSceneLaunch } from "./terrain-scene-launch.ts";
-export { createSceneBuildOwnership, createSceneBuildOwnershipStorage, type SceneBuildCheck, type SceneBuildConflictKind } from "./scene-build-ownership.ts";
+export { createWorkspaceSceneInputCheck, type SceneInputStateCheck } from "./scene-input-state.ts";
+export { createSceneBuildOwnership, createSceneBuildOwnershipStorage, createSceneBuildOwnershipReader, verifySceneBuildFreshness, type SceneBuildCheck, type SceneBuildConflictKind, type SceneBuildProvenance, type SceneBuildOwnershipReader } from "./scene-build-ownership.ts";
 export { registerTerrainSceneConflictReview } from "./terrain-scene-save.ts";
 export { reviewTerrainSceneConflicts, terrainSceneBoardPath, type TerrainSceneConflictDialogs, type TerrainSceneConflictChoice, type TerrainSceneRecoveryReview } from "./terrain-scene-conflicts.ts";
 export { encodeScenePng } from "./scene-png.ts";
@@ -619,6 +635,7 @@ export {
   projectLayoutForDocumentPath,
   projectLayoutOfMain,
   projectLayoutOfMainFromBytes,
+  declaredProjectLayoutOfMainFromBytes,
   projectLayoutOwnerForDocumentPath,
   referencePath,
   resolveReservedFolderPath,
@@ -747,3 +764,9 @@ export * from "./board-shade-tools.ts";
 export * from "./board-clipboard.ts";
 export { foldPath } from "@tk-reawakened/core";
 export type { AssetRoot } from "@tk-reawakened/core";
+export {
+  prepareNativeRegionBrush,
+  type NativeRegionBrush, type NativeRegionBrushCell, type NativeRegionBrushEvidence,
+  type NativeRegionBrushPreparation, type PrepareNativeRegionBrushOptions,
+} from "./native-region-brush.ts";
+export { createNativeRegionBrush, planNativeRegionBrushLayout, revalidateNativeRegionBrushCreation, type NativeRegionBrushCreation, type NativeRegionBrushCreationOptions } from "./native-region-brush-create.ts";

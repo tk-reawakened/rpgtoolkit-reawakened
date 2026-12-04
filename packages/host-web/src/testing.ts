@@ -2,4 +2,6 @@
 // copy, the folder project over a directory handle the test supplies, and the File System Access file system.
 export { createFolderProject, createSessionCopy, createWorkbench, newWebProject, mountDocumentView, mountEditor, mountGameSettings, openEditor, openGameSettings } from "./index.ts";
 export type { NewWebProjectOptions, NewWebProjectResult, DocumentView, EditorOpenResult, EditorView, GameSettingsOpenResult, GameSettingsView, WebProject, WebProjectOptions } from "./index.ts";
+export { createWebNativeRegionBrushAuthoring } from "./native-region-brush-authoring.ts";
+export { declaredProjectLayouts } from "./workbench.ts";
 export { createWebFileSystem } from "./filesystem.ts";

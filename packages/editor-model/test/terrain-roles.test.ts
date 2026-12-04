@@ -210,7 +210,7 @@ tilePalette: [{}, {}]
     };
     if (image !== null) files["Bitmap/water.bin"] = image;
     const storage = createMemoryPlatformServices({ files });
-    return loadTerrainSceneProjectInventory(storage.fs, "Boards/pond.tkrscn", sceneText);
+    return loadTerrainSceneProjectInventory({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: storage.fs, scenePath: "Boards/pond.tkrscn", sceneText: sceneText });
   };
   const initial = await load("Water", 0);
   ok(initial.ok, JSON.stringify(initial));
@@ -278,18 +278,18 @@ size: {width: 1, height: 1}
 floors: ${floors}
 ${source}
 `;
-    const result = await loadTerrainSceneProjectInventory(storage.fs, "Boards/pond.tkrscn", text);
+    const result = await loadTerrainSceneProjectInventory({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: storage.fs, scenePath: "Boards/pond.tkrscn", sceneText: text });
     ok(!result.ok, `${route} makes the referenced tileset's missing artwork blocking`);
     if (!result.ok) ok(result.problems.some(({ path }) => path === "Bitmap/missing.bin"), `${route} failed for missing artwork`);
   }
 
   const unusedStorage = createMemoryPlatformServices({ files });
-  const unused = await loadTerrainSceneProjectInventory(unusedStorage.fs, "Boards/pond.tkrscn", `contract: scene
+  const unused = await loadTerrainSceneProjectInventory({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: unusedStorage.fs, scenePath: "Boards/pond.tkrscn", sceneText: `contract: scene
 version: 1.0.0-pre.2
 projection: 2d
 size: {width: 1, height: 1}
 floors: [{id: ground}]
-`);
+` });
   ok(unused.ok, "an unused tileset's missing artwork remains nonblocking");
   if (unused.ok) equal(unused.tilesets.size, 1, "the tileset was successfully inventoried");
 
@@ -297,24 +297,24 @@ floors: [{id: ground}]
     ...files,
     "Tiles/two.tkrtst": new TextEncoder().encode(tileset("Two")),
   } });
-  const duplicate = await loadTerrainSceneProjectInventory(duplicateStorage.fs, "Boards/pond.tkrscn", `contract: scene
+  const duplicate = await loadTerrainSceneProjectInventory({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: duplicateStorage.fs, scenePath: "Boards/pond.tkrscn", sceneText: `contract: scene
 version: 1.0.0-pre.2
 projection: 2d
 size: {width: 1, height: 1}
 floors: [{id: ground}]
 tilePalette: [{tile: Tiles/water.tkrtle}]
-`);
+` });
   ok(duplicate.ok, "a duplicated tile owner is not classified as used, matching the build's ambiguous-owner behavior");
   if (duplicate.ok) equal(duplicate.tilesets.size, 2, "both owners were successfully inventoried");
 
   const regionStorage = createMemoryPlatformServices({ files });
-  const region = await loadTerrainSceneProjectInventory(regionStorage.fs, "Boards/pond.tkrscn", `contract: scene
+  const region = await loadTerrainSceneProjectInventory({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: regionStorage.fs, scenePath: "Boards/pond.tkrscn", sceneText: `contract: scene
 version: 1.0.0-pre.2
 projection: 2d
 size: {width: 1, height: 1}
 floors: [{id: ground}]
 terrainRegions: [{id: pond, floor: ground, terrain: {tileset: Tiles/one.tkrtst, terrain: water}, coverage: {shape: tile-grid, spans: [[0, 0, 1]]}}]
-`);
+` });
   ok(!region.ok, "terrainRegions directly mark their tileset as used");
   if (!region.ok) ok(region.problems.some(({ path }) => path === "Bitmap/missing.bin"), "terrainRegions fail for missing artwork");
 });

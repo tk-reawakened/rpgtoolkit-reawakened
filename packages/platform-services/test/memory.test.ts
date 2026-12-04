@@ -27,6 +27,40 @@ test("project binding preserves prototype methods and their receiver", async () 
   ok((await fs.list("")).ok);
 });
 
+test("memory bounded project reads enforce limits, cancellation and project binding without whole-read fallback", async () => {
+  const host = createMemoryPlatformServices({ project: { id: "A", name: "A" }, files: { "data.bin": bytes(1, 2, 3), "empty.bin": bytes() } });
+  const exact = await host.fs.readProjectBounded("A", "data.bin", 3, new AbortController().signal);
+  ok(exact.ok);
+  deepEqual([...exact.value], [1, 2, 3]);
+  const zero = await host.fs.readProjectBounded("A", "empty.bin", 0, new AbortController().signal);
+  ok(zero.ok);
+  deepEqual([...zero.value], []);
+  const overflow = await host.fs.readProjectBounded("A", "data.bin", 2, new AbortController().signal);
+  ok(!overflow.ok);
+  equal(overflow.error.code, "invalid-request");
+  const cancelled = new AbortController();
+  cancelled.abort();
+  const aborted = await host.fs.readProjectBounded("A", "data.bin", 3, cancelled.signal);
+  ok(!aborted.ok);
+  const wrongProject = await host.fs.readProjectBounded("B", "data.bin", 3, new AbortController().signal);
+  ok(!wrongProject.ok);
+  equal(wrongProject.error.code, "unavailable");
+  let wholeReadCalls = 0;
+  const unsupported = bindProjectFileSystem("A", {
+    ...host.fs,
+    read(path) {
+      wholeReadCalls += 1;
+      return host.fs.read(path);
+    },
+  });
+  const unavailable = await unsupported.readProjectBounded("A", "data.bin", 3, new AbortController().signal);
+  ok(!unavailable.ok);
+  ok(unavailable.error.message.includes("safe bounded project reads"));
+  equal(unavailable.error.code, "unavailable");
+  equal(wholeReadCalls, 0);
+});
+
+
 test("write, read, stat and list agree, and the caller's arrays are copies", async () => {
   const host = createMemoryPlatformServices();
   const input = bytes(1, 2, 3);

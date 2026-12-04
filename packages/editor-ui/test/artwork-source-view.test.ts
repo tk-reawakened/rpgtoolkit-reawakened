@@ -1,8 +1,10 @@
 import { after, before, test } from "node:test";
-import { equal, ok } from "node:assert/strict";
+import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
+import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type NativeRegionBrushCreation, type PendingEdits } from "@tk-reawakened/editor-model";
+import { platformOk, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import type { NativeRegionBrushAuthoring } from "../src/native-region-brush-port.ts";
 import type { ArtworkSourceViewDocument } from "../src/artwork-source-view.tsx";
 import type { mount as mountEditor, ViewHandle } from "../src/index.ts";
 
@@ -28,6 +30,19 @@ const SOURCE = [
   "retired: {layers: [], frames: [], regions: []}",
   "",
 ].join("\n");
+const MULTIFRAME_SOURCE = SOURCE.replace("retired: {layers: [], frames: [], regions: []}", [
+  "  - id: flash",
+  "    name: Flash",
+  "    durationMs: 200",
+  "    cels: []",
+  "    regions:",
+  "      - {region: bank, rect: [0, 0, 2, 2]}",
+  "    recipe: null",
+  "    overrides: []",
+  "retired: {layers: [], frames: [], regions: []}",
+].join("\n"));
+const CREATED_UUID = "123e4567-e89b-42d3-a456-426614174000";
+const CREATED_REGION_ID = `region-${CREATED_UUID}`;
 const SHARED_ID_SOURCE = SOURCE.replace(/\b(id|layer|region): (?:ink|bank|still)\b/g, "$1: shared");
 const SCALAR_NAMES = { layers: "Ink", frames: "Still", regions: "Bank" } as const;
 const SCALAR_COLLECTIONS = ["layers", "frames", "regions"] as const;
@@ -38,6 +53,9 @@ let act: (callback: () => void | Promise<void>) => Promise<void> | void;
 before(async () => {
   // The UI reads browser globals at module initialization, so register the DOM before loading it.
   GlobalRegistrator.register();
+  Object.defineProperty(SVGSVGElement.prototype, "getScreenCTM", {
+    configurable: true, value: () => ({ a: 1, b: 0, c: 0, d: 1 }),
+  });
   ({ act } = await import("preact/test-utils"));
   ({ mount } = await import("@tk-reawakened/editor-ui"));
 });
@@ -63,7 +81,8 @@ interface Setup {
   readonly pending: PendingEdits;
 }
 
-async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict" | "saving"> | null = null, source = SOURCE): Promise<Setup> {
+async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict" | "saving"> | null = null, source = SOURCE,
+  nativeRegionBrushAuthoring: NativeRegionBrushAuthoring | null = null): Promise<Setup> {
   const host = createMemoryPlatformServices({ files: { [PATH]: new TextEncoder().encode(source) } });
   const opened = await openArtworkSourceDocument(host.fs, createDocumentIdentity("memory-project", PATH));
   ok(opened.ok);
@@ -88,7 +107,7 @@ async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict
   document.body.append(root);
   const pending = createPendingEdits();
   let handle: ViewHandle | undefined;
-  await act(() => { handle = mount(root, { document: view, services: host, pendingEdits: pending }); });
+  await act(() => { handle = mount(root, { document: view, services: host, pendingEdits: pending, nativeRegionBrushAuthoring }); });
   if (handle === undefined) throw new Error("mount returned nothing");
   const layers = root.querySelector<HTMLElement>('section[aria-label="Artwork layers"]');
   ok(layers !== null);
@@ -442,7 +461,7 @@ test("a stale crop draft survives a second view's geometry edit until registered
     await type(firstWidth, "3");
 
     s.gate.delayed = false;
-    await act(() => { secondHandle = mount(secondRoot, { document: s.view, services: s.services }); });
+    await act(() => { secondHandle = mount(secondRoot, { document: s.view, services: s.services, nativeRegionBrushAuthoring: null }); });
     ok(secondHandle !== undefined);
     const secondCrop = [...secondRoot.querySelectorAll<HTMLElement>('section[aria-label="Artwork frames"] fieldset')]
       .find((field) => field.textContent?.includes("bank crop"));
@@ -505,3 +524,427 @@ for (const [state, snapshot] of blockedStates) {
     }
   });
 }
+for (const afterApply of [false, true]) {
+  test(`registered whole-canvas creation preserves later selection around async acknowledgement (${afterApply ? "snapshot first" : "ack first"})`, async () => {
+    const s = await setup(null, MULTIFRAME_SOURCE);
+    const originalUuid = globalThis.crypto.randomUUID;
+    Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: () => CREATED_UUID });
+    try {
+      s.gate.afterApply = afterApply;
+      const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createWholeCanvasRegion"]');
+      ok(create);
+      await act(() => create.click());
+      await settleUntil(() => s.gate.release !== undefined);
+      const frameSelect = s.root.querySelector<HTMLSelectElement>('select[aria-label="Artwork frame"]');
+      ok(frameSelect);
+      await act(() => { frameSelect.value = "flash"; frameSelect.dispatchEvent(new Event("change", { bubbles: true })); });
+      await type(s.name, "newer layer draft");
+      await act(async () => {
+        s.gate.release!();
+        ok((await s.pending.settle("query")).ok);
+      });
+      const snapshot = s.model.getSnapshot();
+      ok(snapshot.artwork.regions.some(({ id, name }) => id === CREATED_REGION_ID && name === "Region 1"));
+      deepEqual(snapshot.artwork.frames.find(({ id }) => id === "still")?.regions, [
+        { region: "bank", rect: [0, 0, 4, 4] }, { region: CREATED_REGION_ID, rect: [0, 0, 4, 4] },
+      ]);
+      deepEqual(snapshot.artwork.frames.find(({ id }) => id === "flash")?.regions, [{ region: "bank", rect: [0, 0, 2, 2] }]);
+      equal(frameSelect.value, "flash");
+      equal(s.root.querySelector(`[data-artwork-map-region="${CREATED_REGION_ID}"]`), null);
+      equal(s.root.querySelector('svg[aria-label="Region map"]')?.getAttribute("viewBox"), "0 0 4 4");
+      const selectedBank = [...s.root.querySelectorAll<HTMLButtonElement>(".tkr-artwork-region-list button")]
+        .find((button) => button.getAttribute("aria-pressed") === "true");
+      ok(selectedBank?.textContent?.includes("Bank"));
+      equal(s.name.value, "newer layer draft");
+      equal(s.model.getSnapshot().artwork.layers[0]?.name, "Ink");
+      equal(s.save.disabled, true);
+    } finally {
+      await act(async () => {
+        s.gate.release?.();
+        await s.pending.settle("query");
+      });
+      Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: originalUuid });
+      s.handle.dispose();
+      s.root.remove();
+    }
+  });
+}
+for (const afterApply of [false, true]) {
+  test(`accepted region creation selects and focuses only after its authoritative snapshot (${afterApply ? "snapshot first" : "ack first"})`, async () => {
+    const s = await setup(null, MULTIFRAME_SOURCE);
+    const originalUuid = globalThis.crypto.randomUUID;
+    Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: () => CREATED_UUID });
+    try {
+      s.gate.afterApply = afterApply;
+      const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createWholeCanvasRegion"]');
+      ok(create);
+      await act(() => create.click());
+      await settleUntil(() => s.gate.release !== undefined);
+      await act(async () => {
+        s.gate.release!();
+        ok((await s.pending.settle("query")).ok);
+      });
+      const cropX = s.root.querySelector<HTMLInputElement>(`[data-artwork-frame="still"][data-artwork-region="${CREATED_REGION_ID}"] input[name="x"]`);
+      ok(cropX);
+      await settleUntil(() => s.root.querySelector(`[data-artwork-map-region="${CREATED_REGION_ID}"]`)?.getAttribute("aria-pressed") === "true"
+        && document.activeElement === cropX);
+      equal(s.model.getSnapshot().artwork.frames[0]?.regions.at(-1)?.region, CREATED_REGION_ID);
+      equal(s.model.getSnapshot().artwork.regions.at(-1)?.name, "Region 1");
+    } finally {
+      await act(async () => {
+        s.gate.release?.();
+        await s.pending.settle("query");
+      });
+      Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: originalUuid });
+      s.handle.dispose();
+      s.root.remove();
+    }
+  });
+}
+
+test("a creation after Undo uses a fresh UUID instead of reusing the retired creation's identity", async () => {
+  const s = await setup();
+  const uuids = [CREATED_UUID, "123e4567-e89b-42d3-a456-426614174001"];
+  const originalUuid = globalThis.crypto.randomUUID;
+  Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: () => {
+    const next = uuids.shift();
+    if (next === undefined) throw new Error("unexpected extra region UUID request");
+    return next;
+  } });
+  try {
+    s.gate.delayed = false;
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createWholeCanvasRegion"]');
+    ok(create);
+    await act(() => create.click());
+    await settleUntil(() => s.model.getSnapshot().artwork.regions.some(({ id }) => id === CREATED_REGION_ID));
+    const editId = s.model.getSnapshot().edits.at(-1)?.editId;
+    ok(editId);
+    equal(s.model.undo(editId).ok, true);
+    equal(s.model.getSnapshot().artwork.regions.some(({ id }) => id === CREATED_REGION_ID), false);
+    const secondId = `region-${uuids[0]}`;
+    await act(() => create.click());
+    await settleUntil(() => s.model.getSnapshot().artwork.regions.some(({ id }) => id === secondId));
+    equal(s.model.getSnapshot().artwork.regions.some(({ id }) => id === CREATED_REGION_ID), false);
+    equal(s.model.getSnapshot().artwork.frames[0]?.regions.some(({ region }) => region === secondId), true);
+  } finally {
+    Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: originalUuid });
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("region UUID generation skips active, retired, and concurrently reserved IDs", async () => {
+  const activeUuid = "123e4567-e89b-42d3-a456-426614174010";
+  const retiredUuid = "123e4567-e89b-42d3-a456-426614174011";
+  const firstUuid = "123e4567-e89b-42d3-a456-426614174012";
+  const secondUuid = "123e4567-e89b-42d3-a456-426614174013";
+  const activeId = `region-${activeUuid}`;
+  const retiredId = `region-${retiredUuid}`;
+  const source = SOURCE
+    .replace("  - {id: bank, name: Bank}", `  - {id: bank, name: Bank}\n  - {id: ${activeId}, name: Reserved}`)
+    .replace("retired: {layers: [], frames: [], regions: []}", `retired: {layers: [], frames: [], regions: [${retiredId}]}`);
+  const s = await setup(null, source);
+  const uuids = [activeUuid, retiredUuid, firstUuid, firstUuid, secondUuid];
+  const originalUuid = globalThis.crypto.randomUUID;
+  Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: () => {
+    const next = uuids.shift();
+    if (next === undefined) throw new Error("unexpected extra region UUID request");
+    return next;
+  } });
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createWholeCanvasRegion"]');
+    ok(create);
+    await act(() => create.click());
+    await settleUntil(() => s.gate.release !== undefined);
+    await act(() => create.click());
+    await act(async () => {
+      s.gate.release!();
+      ok((await s.pending.settle("query")).ok);
+    });
+    const ids = s.model.getSnapshot().artwork.regions.map(({ id }) => id);
+    ok(ids.includes(`region-${firstUuid}`));
+    ok(ids.includes(`region-${secondUuid}`));
+    equal(ids.includes(activeId), true);
+    equal(ids.includes(retiredId), false);
+    equal(uuids.length, 0);
+  } finally {
+    await act(async () => {
+      s.gate.release?.();
+      await s.pending.settle("query");
+    });
+    Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: originalUuid });
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+test("native brush creation aborts when its selected frame changes", async () => {
+  let signal: AbortSignal | undefined;
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 4,
+    create: (_request, readSignal) => {
+      signal = readSignal as AbortSignal;
+      return new Promise<never>(() => undefined);
+    },
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, MULTIFRAME_SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    ok(signal);
+    const frame = s.root.querySelector<HTMLSelectElement>('select[aria-label="Artwork frame"]');
+    ok(frame);
+    await act(() => {
+      frame.value = "flash";
+      frame.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    equal(signal.aborted, true);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("partial native brush creation reports checkpoint state and cannot be selected", async () => {
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 8,
+    create: async () => platformOk({
+      tilesetPath: "Tiles/Bank.tkrtst", artworkPath: "Art/Bank.tkrart", width: 1, height: 1,
+      checkpoint: {
+        schema: 3, writeMode: "create-only", id: "partial", reason: "named", time: "", name: "brush",
+        restores: null, uncovered: [],
+        files: [{ path: "Tiles/Bank.tkrtst", before: null, after: null, status: "writing", message: "pending receipt" }],
+      },
+    } as never),
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    await settleUntil(() => s.root.textContent?.includes("creation is incomplete") === true);
+    const use = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.useNativeBrush"]');
+    ok(use);
+    equal(use.disabled, true);
+    ok(s.root.textContent?.includes("writing"));
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("an acknowledged native brush selection stays truthful when source change aborts before its reply", async () => {
+  let selected = "";
+  let revision = 12;
+  let signal: AbortSignal | undefined;
+  let finishSelection: (() => void) | undefined;
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => revision,
+    create: async () => platformOk({
+      tilesetPath: "Tiles/Bank.tkrtst", artworkPath: "Art/Bank.tkrart", width: 1, height: 1,
+      checkpoint: {
+        schema: 3, writeMode: "create-only", id: "complete", reason: "named", time: "", name: "brush",
+        restores: null, uncovered: [],
+        files: [
+          { path: "Tiles/Bank.tkrtst", before: null, after: null, status: "written", message: null },
+          { path: "Art/Bank.tkrart", before: null, after: null, status: "written", message: null },
+        ],
+      },
+    } as never),
+    select: (path, readSignal) => {
+      selected = path;
+      revision += 1;
+      signal = readSignal as AbortSignal;
+      return new Promise((resolve) => { finishSelection = () => resolve(platformOk(undefined)); });
+    },
+  };
+  const s = await setup(null, SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    await settleUntil(() => s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.useNativeBrush"]')?.disabled === false);
+    const use = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.useNativeBrush"]');
+    ok(use);
+    await act(() => use.click());
+
+    equal(selected, "Tiles/Bank.tkrtst");
+    ok(signal);
+    await act(() => { ok(s.model.apply({ type: "grow-artwork-source-canvas", previousCanvas: [4, 4], canvas: [5, 4] }).ok); });
+    equal(signal.aborted, true, "source change requested cancellation before the selection receipt");
+    await act(() => finishSelection?.());
+    await settleUntil(() => s.root.textContent?.includes("No scene cells were stamped.") === true);
+    ok(s.root.textContent?.includes("Tiles/Bank.tkrtst selected in the shared project browser"));
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+test("native brush creation aborts when the artwork source changes", async () => {
+  let signal: AbortSignal | undefined;
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 5,
+    create: (_request, readSignal) => {
+      signal = readSignal as AbortSignal;
+      return new Promise<never>(() => undefined);
+    },
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    ok(signal);
+    await act(() => { ok(s.model.apply({ type: "grow-artwork-source-canvas", previousCanvas: [4, 4], canvas: [5, 4] }).ok); });
+    equal(signal.aborted, true);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+test("a pending crop edit in the shared edit registry blocks native brush creation", async () => {
+  let createCalls = 0;
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 5,
+    create: async () => {
+      createCalls += 1;
+      return new Promise<never>(() => undefined);
+    },
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, SOURCE, authoring);
+  let stopPendingCropEdit = s.pending.register({
+    busy: () => false,
+    holdsDraft: () => true,
+    idle: async () => undefined,
+  });
+  const name = s.root.querySelector<HTMLInputElement>('input[name="native-brush-file-name"]');
+  ok(name);
+  await type(name, "pending-crop");
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    equal(create.disabled, true, "a registered crop draft disables creation");
+    await act(() => create.click());
+    equal(createCalls, 0, "creation is not dispatched while a crop draft is held");
+    stopPendingCropEdit();
+
+    const cropX = s.root.querySelector<HTMLInputElement>('[data-artwork-frame="still"][data-artwork-region="bank"] input[name="x"]');
+    ok(cropX);
+    await type(cropX, "1");
+    equal(create.disabled, true, "an unapplied crop edit disables creation");
+    await act(() => create.click());
+    equal(createCalls, 0, "an unapplied crop edit cannot dispatch creation");
+  } finally {
+    stopPendingCropEdit();
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("native brush creation captures the accepted source revision and cancels when it advances", async () => {
+  let revision = 5;
+  let request: Parameters<NativeRegionBrushAuthoring["create"]>[0] | undefined;
+  let signal: AbortSignal | undefined;
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => revision,
+    create: (received, readSignal) => {
+      request = received;
+      signal = readSignal as AbortSignal;
+      return new Promise<never>(() => undefined);
+    },
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    equal(request?.expectedRevision, 5, "the dispatched request captures the currently accepted source revision");
+    ok(signal && !signal.aborted);
+
+    await act(() => {
+      ok(s.model.apply({ type: "grow-artwork-source-canvas", previousCanvas: [4, 4], canvas: [5, 4] }).ok);
+      revision = 6;
+    });
+    equal(revision, 6);
+    equal(request?.expectedRevision, 5, "the in-flight request remains bound to its older accepted revision");
+    equal(signal.aborted, true, "advancing the accepted source revision cancels that request");
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("a completed host receipt stays visible when source change precedes its acknowledgement", async () => {
+  let signal: AbortSignal | undefined;
+  let acknowledge!: () => void;
+  const acknowledgement = new Promise<void>((resolve) => { acknowledge = resolve; });
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 5,
+    create: async (_request, readSignal) => {
+      signal = readSignal as AbortSignal;
+      const completed = platformOk<NativeRegionBrushCreation>({
+        tilesetPath: "Tiles/region-brush.tkrtst", artworkPath: "Tiles/region-brush/source.tkrart", width: 1, height: 1,
+        checkpoint: {
+          schema: 3, writeMode: "create-only", creationPolicy: "native-region-brush", id: "late-complete", reason: "named", time: "2026-12-04T00:00:00Z", name: "brush",
+          restores: null, uncovered: [],
+          files: [
+            { path: "Tiles/region-brush/source.tkrart", before: null, after: "a".repeat(64), status: "written", message: null },
+            { path: "Tiles/region-brush/cell-1-1.tkrtle", before: null, after: "b".repeat(64), status: "written", message: null },
+            { path: "Tiles/region-brush.tkrtst", before: null, after: "c".repeat(64), status: "written", message: null },
+          ],
+        },
+      });
+      // Publication has completed; only delivery of its receipt is held.
+      await acknowledgement;
+      return completed;
+    },
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    ok(signal && !signal.aborted);
+    await act(() => { ok(s.model.apply({ type: "grow-artwork-source-canvas", previousCanvas: [4, 4], canvas: [5, 4] }).ok); });
+    equal(signal.aborted, true, "source change requests cancellation before receipt delivery");
+    await act(async () => { acknowledge(); await Promise.resolve(); });
+    await settleUntil(() => s.root.textContent?.includes("Cancellation was requested, but the creation result completed.") === true);
+    ok(s.root.textContent?.includes("Created 1 × 1 native brush at Tiles/region-brush.tkrtst."));
+    ok(s.root.textContent?.includes("All 3 native files were written"));
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("native brush plan discloses padded cells, replacement race, and separate build target", async () => {
+  const nonalignedSource = SOURCE.replace("canvas: [4, 4]", "canvas: [40, 40]").replace("rect: [0, 0, 4, 4]", "rect: [0, 0, 35, 33]");
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 1,
+    create: async () => platformOk({} as never),
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, nonalignedSource, authoring);
+  try {
+    const plan = s.root.querySelector('[aria-label="Planned native brush files"]');
+    ok(plan);
+    ok(plan.textContent?.includes("Selected crop: 35 × 33 px"));
+    ok(plan.textContent?.includes("2 × 2 cells at 32 × 32 px each (64 × 64 px)"));
+    ok(plan.textContent?.includes("transparent padding on the right or bottom"));
+    ok(s.root.querySelector(".tkr-artwork-native-brush-warning")?.textContent?.includes("A file created after the check but before its write may be replaced"));
+    const plannedFiles = [...plan.querySelectorAll("li")].map((item) => item.textContent);
+    ok(plannedFiles.includes("Tiles/region-brush.tkrtst"), "the native tileset is a planned creation");
+    ok(!plannedFiles.includes("Tiles/region-brush.tst"), "the generated target is not created with the brush");
+    const laterOutput = [...plan.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.includes("separate later scene-build output target"));
+    ok(laterOutput?.textContent?.includes("Tiles/region-brush.tst"), "the generated target is disclosed separately");
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});

@@ -1,9 +1,70 @@
-// The native/browser proof of story 11.14's history (ADR 0022 D12), as an isolated helper so the host proofs
-// (`run.mjs`, `web-proof.ts`) call it instead of reimplementing the feature. It reads only what the host produced.
-import { sha256Hex, type CheckpointGroup, type DocumentWorkspace } from "@tk-reawakened/editor-model";
+// These host proofs read the raw files their hosts produced, independently of the production checkpoint reader.
+import { sha256Hex, type CheckpointFile, type CheckpointGroup, type DocumentWorkspace } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 
 const GROUP_FOLDER = ".tkr-history/groups";
+const progressStatuses = new Set<CheckpointFile["status"]>([
+  "pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "kept-changed", "uncovered",
+]);
+
+function isValidCheckpointPath(path: string): boolean {
+  const parts = path.split("/");
+  return path.length > 0 && !/[\\\u0000-\u001f:]/.test(path)
+    && parts.every((part) => part !== "" && part !== "." && part !== "..")
+    && parts[0]!.toLowerCase() !== ".tkr-history";
+}
+
+function hasValidOptionalMetadata(file: CheckpointFile, schema: CheckpointGroup["schema"]): boolean {
+  if (schema === 1 && "dependsOn" in file) return false;
+  if (file.dependsOn !== undefined && (!Array.isArray(file.dependsOn) || file.dependsOn.some((path) => typeof path !== "string" || !isValidCheckpointPath(path)))) return false;
+  const slots = file.retainedSlots;
+  return slots === undefined || Array.isArray(slots) && slots.length === 2
+    && slots.every(Number.isSafeInteger) && slots[0]! >= 1 && slots[1]! >= slots[0]! && slots[1]! <= 32_767;
+}
+
+/** Reconstruct the effective destinations without promoting a write from its backing bytes. */
+export async function replayWizardProgress(
+  manifest: CheckpointGroup,
+  names: readonly string[],
+  read: (name: string) => Promise<string | null>,
+): Promise<readonly CheckpointFile[]> {
+  const ordered = names.filter((name) => /^\d+\.json$/.test(name))
+    .map((name) => ({ name, sequence: BigInt(name.slice(0, -5)) }))
+    .sort((a, b) => a.sequence < b.sequence ? -1 : a.sequence > b.sequence ? 1 : 0);
+  const planned = manifest.files;
+  const indices = new Map(planned.map((file, index) => [file.path, index]));
+  const mode = manifest.schema === 3 ? manifest.writeMode : "replace";
+  const policy = manifest.schema === 3 ? manifest.creationPolicy : null;
+  const matchesDestination = (file: CheckpointFile, original: CheckpointFile): boolean =>
+    file != null && file.path === original.path && file.before === original.before
+    && (file.after === null || typeof file.after === "string" && /^[a-f0-9]{64}$/.test(file.after))
+    && (mode !== "create-only" || file.after === original.after)
+    && progressStatuses.has(file.status) && (file.message === null || typeof file.message === "string")
+    && hasValidOptionalMetadata(file, manifest.schema) && hasValidOptionalMetadata(original, manifest.schema)
+    && JSON.stringify(file.dependsOn ?? []) === JSON.stringify(original.dependsOn ?? [])
+    && JSON.stringify(file.retainedSlots ?? null) === JSON.stringify(original.retainedSlots ?? null);
+
+  let files = planned.slice();
+  for (const { name } of ordered) {
+    try {
+      const text = await read(name);
+      if (text === null) continue;
+      const update = JSON.parse(text) as Partial<CheckpointGroup> & { recordType?: string; version?: number; file?: CheckpointFile };
+      if (update?.id !== manifest.id || update.schema !== manifest.schema) continue;
+      if (update.recordType === "file-progress") {
+        if (update.version !== 1 || update.writeMode !== mode || update.creationPolicy !== policy || update.file == null) continue;
+        const index = indices.get(update.file.path);
+        if (index !== undefined && matchesDestination(update.file, planned[index]!)) files[index] = update.file;
+      } else if (update.recordType === undefined && (manifest.schema !== 3 || update.writeMode === mode && update.creationPolicy === policy)
+        && Array.isArray(update.files) && update.files.length === planned.length
+        && update.files.every((file, index) => matchesDestination(file, planned[index]!))) {
+        // Older histories have full snapshots; newer receipts overlay their individual destinations.
+        files = update.files;
+      }
+    } catch { /* A torn progress record leaves preceding durable records authoritative. */ }
+  }
+  return files;
+}
 
 /** Read the one group the wizard recorded in the produced project, and check it against the files the wizard wrote. */
 export async function proveWizardGroup(
@@ -18,41 +79,27 @@ export async function proveWizardGroup(
   if (names.length !== 1) problems.push(`expected one group record, found ${names.length}`);
   const read = await fs.read(`${GROUP_FOLDER}/${names[0]?.name ?? ""}`);
   if (!read.ok) return { ok: false, problems: [...problems, `the group record could not be read: ${read.error.message}`] };
-  let group = JSON.parse(new TextDecoder().decode(read.value)) as CheckpointGroup;
+  const decoder = new TextDecoder();
+  const group = JSON.parse(decoder.decode(read.value)) as CheckpointGroup;
   const progressPath = `.tkr-history/progress/${group.id}`;
   const progress = await fs.list(progressPath);
-  if (progress.ok) {
-    const records = progress.value
-      .filter((entry) => entry.kind === "file" && /^\d+\.json$/.test(entry.name))
-      .sort((a, b) => Number(b.name.slice(0, -5)) - Number(a.name.slice(0, -5)));
-    for (const record of records) {
-      const bytes = await fs.read(`${progressPath}/${record.name}`);
-      if (!bytes.ok) continue;
-      try {
-        const update = JSON.parse(new TextDecoder().decode(bytes.value)) as CheckpointGroup;
-        if (update.schema !== 1 || update.id !== group.id || update.files.length !== group.files.length
-          || !update.files.every((file, index) => file.path === group.files[index]!.path && file.before === group.files[index]!.before
-            && (file.after === null || /^[a-f0-9]{64}$/.test(file.after))
-            && ["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "uncovered"].includes(file.status)
-            && (file.message === null || typeof file.message === "string"))) continue;
-        group = { ...group, files: update.files };
-        break;
-      } catch { /* A torn progress record leaves the preceding durable record authoritative. */ }
-    }
-  }
+  const files = await replayWizardProgress(group, progress.ok ? progress.value.filter((entry) => entry.kind === "file").map((entry) => entry.name) : [], async (name) => {
+    const bytes = await fs.read(`${progressPath}/${name}`);
+    return bytes.ok ? decoder.decode(bytes.value) : null;
+  });
   if (group.reason !== "before-wizard" || group.name !== expectedName) problems.push(`group is ${group.reason}/${group.name}, expected before-wizard/${expectedName}`);
   const planned = group.files.map((item) => item.path);
-  if (planned.join("\n") !== [...written].join("\n")) problems.push(`planned ${planned.join(", ")}, wizard wrote ${written.join(", ")}`);
+  if (planned.join("\n") !== written.join("\n")) problems.push(`planned ${planned.join(", ")}, wizard wrote ${written.join(", ")}`);
   if (group.files.some((item) => item.before !== null)) problems.push("a destination that did not exist was not recorded as absent (before null)");
-  const registered = new Map(group.files.map((item) => [item.path, item.after] as const));
+  if (group.files.some((item) => item.status !== "pending")) problems.push("the wizard manifest does not start with pending destinations");
+  const registered = new Map(files.map((item) => [item.path, item.after] as const));
   for (const path of written) {
     const bytes = await fs.read(path);
     if (!bytes.ok) { problems.push(`${path} was written but cannot be read: ${bytes.error.message}`); continue; }
     const hash = await sha256Hex(bytes.value);
     if (registered.get(path) !== hash) problems.push(`${path} was not registered with the hash of its bytes`);
   }
-  if (group.files.length !== written.length) problems.push(`registered ${group.files.length} destinations for ${written.length} files`);
-  if (group.files.some((item) => item.status !== "written")) problems.push("the wizard group contains a destination that did not finish writing");
+  if (files.some((item) => item.status !== "written")) problems.push("the wizard group contains a destination that did not finish writing");
   return { ok: problems.length === 0, problems };
 }
 

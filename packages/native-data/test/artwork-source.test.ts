@@ -1,19 +1,105 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import test from "node:test";
-import { artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, readArtworkSource, setArtworkSourceProperty, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
+import { addArtworkSourceRegion, artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, readArtworkSource, readArtworkSourceWithMetrics, setArtworkSourceProperty, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
 
 const PNG = `.tkr-artwork-pixels/${"1".repeat(64)}.png`;
 const SOURCE = `# author comment\ncontract: artwork-source\nversion: 1.0.0-pre.1\ncanvas: [4, 4]\nlayers:\n  - {id: ink, name: Ink, visible: true, opacity: 255} # layer residue\nregions:\n  - {id: bank, name: Bank}\nframes:\n  - id: still\n    name: Still\n    durationMs: 200\n    cels:\n      - {layer: ink, png: ${PNG}, offset: [0, 0]}\n    regions:\n      - {region: bank, rect: [0, 0, 4, 4]}\n    recipe: null\n    overrides: []\nretired: {layers: [], frames: [], regions: []}\n`;
 
 void test("artwork source reads a valid layered, framed document without losing its authored source", () => {
-  const result = readArtworkSource(SOURCE);
+  const result = readArtworkSourceWithMetrics(SOURCE);
   ok(result.ok);
   equal(result.artwork.layers[0]?.id, "ink");
   equal(result.artwork.frames[0]?.regions[0]?.region, "bank");
-  equal(result.source, SOURCE);
+  equal(result.metrics.utf8Bytes, new TextEncoder().encode(SOURCE).length);
+  equal(result.metrics.coreNodes, 70);
+  deepEqual(
+    [result.metrics.layers, result.metrics.regions, result.metrics.frames, result.metrics.cels, result.metrics.regionRects, result.metrics.recipeInputs, result.metrics.patches, result.metrics.frameCanvasPixels],
+    [1, 1, 1, 1, 1, 0, 0, 16],
+  );
   const written = writeArtworkSource(result.artwork, result.source);
   ok(written.ok);
   equal(written.text, SOURCE);
+});
+void test("adding a native region atomically preserves block and flow YAML, comments and CRLF", () => {
+  const flow = SOURCE.replace("regions:\n  - {id: bank, name: Bank}", "regions: [{id: bank, name: Bank}]")
+    .replace("    regions:\n      - {region: bank, rect: [0, 0, 4, 4]}", "    regions: [{region: bank, rect: [0, 0, 4, 4]}]")
+    .replaceAll("\n", "\r\n");
+  const result = addArtworkSourceRegion(flow, "still", "roof-east", "East roof", [1, 1, 2, 2]);
+  ok(result.ok);
+  ok(result.text.includes("regions: [{id: bank, name: Bank}, {\"id\":\"roof-east\",\"name\":\"East roof\"}]"));
+  ok(result.text.includes("regions: [{region: bank, rect: [0, 0, 4, 4]}, {\"region\":\"roof-east\",\"rect\":[1,1,2,2]}]"));
+  ok(result.text.includes("# author comment\r\n"));
+  ok(result.text.includes("# layer residue\r\n"));
+  equal(result.text.includes("\n") && result.text.includes("\r\n"), true);
+  const parsed = readArtworkSource(result.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.regions.at(-1), { id: "roof-east", name: "East roof" });
+  deepEqual(parsed.artwork.frames[0]?.regions.at(-1), { region: "roof-east", rect: [1, 1, 2, 2] });
+  const flowEmpty = flow.replace("regions: [{id: bank, name: Bank}]", "regions: []").replace("regions: [{region: bank, rect: [0, 0, 4, 4]}]", "regions: []");
+  const empty = addArtworkSourceRegion(flowEmpty, "still", "roof-east", "East roof", [0, 0, 1, 1]);
+  ok(empty.ok);
+  ok(readArtworkSource(empty.text).ok);
+});
+void test("region insertion handles trailing flow separators, source-derived indentation, EOF and JSON text", () => {
+  const trailing = SOURCE
+    .replace("regions:\n  - {id: bank, name: Bank}", "regions: [{id: bank, name: Bank}, # inline global comment\n  ]")
+    .replace("    regions:\n      - {region: bank, rect: [0, 0, 4, 4]}", "    regions: [{region: bank, rect: [0, 0, 4, 4]},\n      ]");
+  const flow = addArtworkSourceRegion(trailing, "still", "roof-east", "East roof", [1, 1, 2, 2]);
+  ok(flow.ok);
+  ok(flow.text.includes("{id: bank, name: Bank}, # inline global comment\n  {\"id\":\"roof-east\",\"name\":\"East roof\"}"));
+  ok(flow.text.includes("{region: bank, rect: [0, 0, 4, 4]},\n      {\"region\":\"roof-east\",\"rect\":[1,1,2,2]}"));
+  ok(readArtworkSource(flow.text).ok);
+  const wholeLine = SOURCE
+    .replace("regions:\n  - {id: bank, name: Bank}", "regions: [{id: bank, name: Bank},\n  # between global regions\n  {id: second, name: Second}]")
+    .replace("    regions:\n      - {region: bank, rect: [0, 0, 4, 4]}", "    regions: [{region: bank, rect: [0, 0, 4, 4]},\n      # between frame crops\n      {region: second, rect: [0, 0, 1, 1]}]");
+  const commented = addArtworkSourceRegion(wholeLine, "still", "roof-east", "East roof", [1, 1, 2, 2]);
+  ok(commented.ok);
+  ok(commented.text.includes("# between global regions\n"));
+  ok(commented.text.includes("# between frame crops\n"));
+  ok(readArtworkSource(commented.text).ok);
+
+  const customIndent = SOURCE
+    .replace("regions:\n  - {id: bank, name: Bank}", "regions:\n    - {id: bank, name: Bank}")
+    .replace("    regions:\n      - {region: bank, rect: [0, 0, 4, 4]}", "    regions:\n        - {region: bank, rect: [0, 0, 4, 4]}")
+  const indentless = SOURCE
+    .replace("regions:\n  - {id: bank, name: Bank}", "regions:\n- {id: bank, name: Bank}")
+    .replace("    regions:\n      - {region: bank, rect: [0, 0, 4, 4]}", "    regions:\n    - {region: bank, rect: [0, 0, 4, 4]}");
+  const indentlessEdit = addArtworkSourceRegion(indentless, "still", "roof-east", "East roof", [1, 1, 2, 2]);
+  ok(indentlessEdit.ok);
+  ok(indentlessEdit.text.includes("\n- {\"id\":\"roof-east\",\"name\":\"East roof\"}\n"));
+  ok(indentlessEdit.text.includes("\n    - {\"region\":\"roof-east\",\"rect\":[1,1,2,2]}\n"));
+  const indented = addArtworkSourceRegion(customIndent, "still", "roof-east", "East roof", [1, 1, 2, 2]);
+  ok(indented.ok);
+  ok(indented.text.includes("\n    - {\"id\":\"roof-east\",\"name\":\"East roof\"}\n"));
+  ok(indented.text.includes("\n        - {\"region\":\"roof-east\",\"rect\":[1,1,2,2]}\n"));
+  const noFinalNewline = addArtworkSourceRegion(SOURCE.slice(0, -1), "still", "roof-east", "East roof", [1, 1, 2, 2]);
+  ok(noFinalNewline.ok);
+  equal(noFinalNewline.text.endsWith("\n"), false);
+  ok(readArtworkSource(noFinalNewline.text).ok);
+
+  const parsed = readArtworkSource(SOURCE);
+  ok(parsed.ok);
+  const jsonSource = writeArtworkSource(parsed.artwork);
+  ok(jsonSource.ok);
+  const jsonEdit = addArtworkSourceRegion(jsonSource.text, "still", "roof-east", "East roof", [1, 1, 2, 2]);
+  ok(jsonEdit.ok);
+  const json = JSON.parse(jsonEdit.text) as { regions: readonly { id: string; name: string }[] };
+  deepEqual(json.regions.at(-1), { id: "roof-east", name: "East roof" });
+});
+
+void test("adding a native region refuses retired IDs, missing frames, invalid names and out-of-bounds crops atomically", () => {
+  const retired = SOURCE.replace("regions: []}", "regions: [roof-east]}");
+  for (const [frame, id, name, rect] of [
+    ["still", "bank", "Reuse active", [0, 0, 1, 1]],
+    ["still", "roof-east", "Retired", [0, 0, 1, 1]],
+    ["missing", "roof-east", "Missing frame", [0, 0, 1, 1]],
+    ["still", "roof-east", " ", [0, 0, 1, 1]],
+    ["still", "roof-east", "Outside", [3, 3, 2, 1]],
+  ] as const) {
+    const source = id === "roof-east" && name === "Retired" ? SOURCE.replace("regions: []}", "regions: [roof-east]}") : SOURCE;
+    equal(addArtworkSourceRegion(source, frame, id, name, rect).ok, false);
+  }
+  equal(retired.includes("retired: {layers: [], frames: [], regions: [roof-east]}"), true);
 });
 
 void test("property edits splice one scalar and retain comments, ordering and authored style", () => {

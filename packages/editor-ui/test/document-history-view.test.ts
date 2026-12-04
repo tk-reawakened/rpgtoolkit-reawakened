@@ -90,7 +90,7 @@ function show(fixture: Fixture & { readonly activePath?: string }): void {
       workspace: fixture.workspace,
       files: fixture.host.fs,
       activePath: fixture.activePath ?? PATH,
-      mountPreview: (element, preview: AnyDocument) => mount(element, { document: preview as unknown as ViewDocument, services: fixture.host }),
+      mountPreview: (element, preview: AnyDocument) => mount(element, { nativeRegionBrushAuthoring: null, document: preview as unknown as ViewDocument, services: fixture.host }),
     });
   });
 }

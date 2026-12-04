@@ -55,6 +55,10 @@ test("worklet meter separates one capture's first window from later PCM and reje
   assert.equal(delayed.energy, 64);
   assert.equal(delayed.startFrame, 0);
   assert.equal(delayed.endFrame, frames);
+  const progress = meter.port.messages.filter((message) => message.kind === "measurement-progress");
+  assert.ok(progress.length > 0);
+  assert.ok(progress[0].frames >= 24_000);
+  assert.equal(meter.port.messages.at(-1).kind, "measured");
 
   meter.port.onmessage({ data: { kind: "measure", frames: 24_000, firstWindowFrames: 24_000 } });
   const silent = render(meter, setCurrentFrame, 24_000);

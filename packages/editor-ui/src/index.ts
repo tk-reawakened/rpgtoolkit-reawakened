@@ -41,7 +41,7 @@ export { BattleBackgroundView, type BattleBackgroundViewDocument, type BattleBac
 export type { PreferencesViewProps } from "./preferences-view.tsx";
 export type { RunSetupOutcome, RunSetupStore, RunViewProps } from "./run-view.tsx";
 export type { RunControlProps, RunSetupMemory } from "./run-control.tsx";
-export { createBrowserSession, type BrowserSession, type BrowserState, type BrowserSelection, type BrowserStamp } from "./brush.ts";
+export { beginBrowserSelectionIntent, createBrowserSession, type BrowserSession, type BrowserState, type BrowserSelection, type BrowserStamp } from "./brush.ts";
 export type { TilesetBrowserContext } from "./tileset-browser.tsx";
 export type { SourceVisit } from "./source-visit.ts";
 export type { ShellProps } from "./shell.tsx";
@@ -56,3 +56,7 @@ export { VisualFixtureView, type BoardCoordinates, type VisualFixtureDocument, t
 export { resolveVisualFixtureBoardCoordinates } from "./visual-fixture-board.ts";
 export { appendFixtureCase, codeString, fixtureSource, projectVisualFixtureSource, replaceFixtureLine, type FixtureCaseSpec, type VisualFixtureAction, type VisualFixtureCase, type VisualFixtureDefinition, type VisualFixtureGroup, type VisualFixtureLine, type VisualFixtureProjection } from "./visual-fixture-projection.ts";
 export { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type AuditionSnapshot, type BattleBackgroundAuditionTarget, type BoardAudition } from "./board-audition.ts";
+export type {
+  NativeRegionBrushAuthoring, NativeRegionBrushCreateRequest, NativeRegionBrushSelection,
+  NativeRegionBrushStampRequest, NativeSceneBrushPort, NativeBrushStampSignal,
+} from "./native-region-brush-port.ts";
