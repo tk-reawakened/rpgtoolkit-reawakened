@@ -2,50 +2,62 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const COMPRESSED_AUDIO_FIXTURES = [
-  { format: "ogg-opus", file: "host-opus.ogg" },
-  { format: "ogg-vorbis", file: "host-vorbis.ogg" },
-  { format: "mp3", file: "host-mp3.mp3" },
-  { format: "flac", file: "host-flac.flac" },
-  { format: "wav-pcm24", file: "host-pcm24.wav" },
-  { format: "wav-pcm32", file: "host-pcm32.wav" },
-  { format: "wav-float32", file: "host-float32.wav" },
-];
+import {
+  COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS,
+  COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
+  COMPRESSED_AUDIO_FIXTURES,
+  COMPRESSED_AUDIO_LOOP_SECONDS,
+  COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT,
+  COMPRESSED_AUDIO_START_KEY,
+  INVALID_AUDIO_ASSET,
+  INVALID_AUDIO_SHA256,
+  INVALID_AUDIO_SIZE,
+} from "./compressed-audio-proof-contract.mjs";
+export {
+  COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS,
+  COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
+  COMPRESSED_AUDIO_FIXTURES,
+  COMPRESSED_AUDIO_LOOP_SECONDS,
+  COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT,
+  COMPRESSED_AUDIO_START_KEY,
+  INVALID_AUDIO_ASSET,
+  INVALID_AUDIO_SHA256,
+  INVALID_AUDIO_SIZE,
+} from "./compressed-audio-proof-contract.mjs";
 
-export const COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS = 30;
-export const COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT = 4;
-export const COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS = 2;
-export const COMPRESSED_AUDIO_LOOP_SECONDS = COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS / 60
-  * COMPRESSED_AUDIO_REQUIRED_REPEAT_COUNT + COMPRESSED_AUDIO_CUE_START_LATENCY_MARGIN_SECONDS;
-// The sequence starts only when the harness presses this key after it has snapshotted the SF3 causal capture trace.
-// A timer start raced that capture: its `mediaStop("music")` could stop the selected SF3 voice mid-window (#3673).
-export const COMPRESSED_AUDIO_START_KEY = "P";
-export const INVALID_AUDIO_ASSET = "Media/mobile-invalid-audio.ogg";
 export const INVALID_AUDIO_BYTES = Buffer.from("not-an-ogg-audio-stream\n", "utf8");
-
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 export function addCompressedAudioProofAssets(files, root) {
   const fixtureDir = join(root, "tools", "browser", "fixtures", "host-audio");
-  const fixtureRows = COMPRESSED_AUDIO_FIXTURES.map(({ format, file }) => {
+  const fixtureRows = COMPRESSED_AUDIO_FIXTURES.map((fixture) => {
+    const { format, file } = fixture;
     const asset = `Media/${file}`;
     if (files.has(asset)) throw new Error(`compressed-audio proof package already contains ${asset}`);
     const bytes = readFileSync(join(fixtureDir, file));
+    if (bytes.length !== fixture.size || sha256(bytes) !== fixture.sha256) {
+      throw new Error(`${format} fixture bytes differ from their approved size/SHA-256 identity`);
+    }
     files.set(asset, new Uint8Array(bytes));
-    // The authored MP3 is one MPEG frame plus metadata; decodeHostAudio passes only its audio span to the host.
+    // This fixture contains two MPEG frames; the production decoder passes their demuxed span unchanged.
     const decoderInput = format === "mp3" ? bytes.subarray(237, 2973) : bytes;
-    if (format === "mp3" && bytes.length !== 2973) throw new Error("compressed-audio MP3 fixture no longer has the approved decoder span [237,2973)");
+    if (decoderInput.length !== fixture.decoderInputSize || sha256(decoderInput) !== fixture.decoderInputSha256) {
+      throw new Error(`${format} decoder input differs from its approved size/SHA-256 identity`);
+    }
     return {
       format,
       asset,
-      sha256: sha256(bytes),
-      size: bytes.length,
-      decoderInputSha256: sha256(decoderInput),
-      decoderInputSize: decoderInput.length,
+      sha256: fixture.sha256,
+      size: fixture.size,
+      decoderInputSha256: fixture.decoderInputSha256,
+      decoderInputSize: fixture.decoderInputSize,
       expectedLengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
     };
   });
 
+  if (sha256(INVALID_AUDIO_BYTES) !== INVALID_AUDIO_SHA256 || INVALID_AUDIO_BYTES.length !== INVALID_AUDIO_SIZE) {
+    throw new Error("invalid-media control bytes differ from their approved size/SHA-256 identity");
+  }
   if (files.has(INVALID_AUDIO_ASSET)) throw new Error(`compressed-audio proof package already contains ${INVALID_AUDIO_ASSET}`);
   files.set(INVALID_AUDIO_ASSET, new Uint8Array(INVALID_AUDIO_BYTES));
 
@@ -73,7 +85,7 @@ export function addCompressedAudioProofAssets(files, root) {
 
   return {
     fixtures: fixtureRows,
-    invalid: { asset: INVALID_AUDIO_ASSET, sha256: sha256(INVALID_AUDIO_BYTES), size: INVALID_AUDIO_BYTES.length },
+    invalid: { asset: INVALID_AUDIO_ASSET, sha256: INVALID_AUDIO_SHA256, size: INVALID_AUDIO_SIZE },
     scriptPath,
     sequence: {
       startKey: COMPRESSED_AUDIO_START_KEY,
