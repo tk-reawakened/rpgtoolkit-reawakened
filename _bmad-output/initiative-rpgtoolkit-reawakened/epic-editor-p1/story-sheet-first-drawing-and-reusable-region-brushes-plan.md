@@ -7,10 +7,10 @@ baseline_revision: 28db4d0478de1ae6586811ef1cf30d9163f8b768
 route: full
 route_source: auto
 risk: high
-review: quick
-review_source: pinned
-slice_review_base: bf38e59f31cebc40279aa9500578874f141da536
-lenses_ran: [quick]
+review: thorough
+review_source: auto
+slice_review_base: 27af682c4bbaa5b067d15cda2cc9d58a16e511b6
+lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 ---
 
 <frozen-after-approval reason="human-owned intent">
@@ -59,7 +59,7 @@ lenses_ran: [quick]
 - A named legacy region brush saves a new `.tbm` using just the selected `.tstN` references and cell tints, with a separate file identity. Refuse stale selected references and existing filenames. This gives the brush a durable identity without using the source rectangle's current coordinates as its name.
 - The Chromium journey in `tools/browser/tests/editor-artwork.spec.ts` covers opening a sheet through the layout chooser, zoom and grid without edits, cross-cell paint and one undo/redo, exact source bytes after reopen, selected-region mirror and overlapping move, a named brush drawn on two boards, and original board references and runner pixels after growth. In the growth focused tests, reversing both target writes fails the order/partial-save assertions; removing the saved-baseline guard makes a dirty tileset get accepted instead of being refused.
 - The packaged VS Code Web journey in `tools/editor-vscode-test/art-proof.ts` covers native Undo for a cross-cell stroke, exact saved TST bytes, in-place growth, and closed-file **Project recovery** that restores the earlier bitmap without shrinking the tileset. A stale native Undo entry may still trigger a workbench save prompt even though the editor model and disk are unchanged ([#3899](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3899)).
-- Native `.tkrart` retains its separate text authority. The earlier manifest-only slices add crop geometry and canvas growth, not editor-owned pixel drafts. The native brush integration below adds reference-preserving placement, but does not complete native pixel editing or new-payload save/refusal on an edited draft. Keep #2322 open; preserve the distinct #3742 and #3858 host constraints.
+- Native `.tkrart` retains its separate text authority. The earlier manifest-only slices add crop geometry and canvas growth; the native pixel continuation below adds browser-owned accepted pixel edits and honest publication refusal. New-payload save/reopen remains #3858, and VS Code pixel editing remains #3742. Keep #2322 open until the full acceptance audit and protected merge evidence are recorded.
 
 - The retained native manifest-only crop editor edits one existing `(frame ID, region ID)` rectangle in place. Apply checks the previously displayed geometry, validates positive in-canvas bounds, preserves YAML outside the four coordinates, and participates in the existing undo/save/reopen lifecycle. It does not edit pixels, create native payloads, publish PNGs, add native placements, or change VS Code document authority.
 
@@ -383,6 +383,52 @@ Follow-up review identified seven further patch groups; none require an owner de
 - [x] [Review][Patch][medium] #4049: a valid 65536-pixel pack anchor exercises adaptive grid fallback and fails with fixed 512-pixel spacing.
 - [x] [Review][Patch][medium] #4050: null-picture assertions compare a boolean predicate rather than formatting a large DOM object on failure; the managed ABA perturbation now reports its assertion promptly.
 
+### 2026-12-04 — Native pixel implementation review
+
+Four independent lenses reviewed the docs-first contract and native implementation against `27af682c4bbaa5b067d15cda2cc9d58a16e511b6`; the final pre-PR fetch still found that exact `origin/main`. All findings below are repaired. Independent model and surface re-reviews report correct, with no remaining actionable findings; protected CI and merge remain pending. `B` names blind-review findings, `E` edge findings, `G` verification gaps, `GO` that lens's other findings, and `I` intent divergences. Duplicate reports retain their original identifiers below.
+
+- [x] [Review][Patch] Fit actual changed cel extent without charging untouched selection space — #4281 (B1, GO4).
+- [x] [Review][Patch] Compose accepted working cels in same-source recipe dependency frames — #4282 (B2, GO5).
+- [x] [Review][Patch] Validate required PNG decodability before structural layer/effect acceptance — #4283 (B3).
+- [x] [Review][Patch] Match zero-alpha pixels consistently in Fill/Replace while preserving untouched hidden RGB — #4284 (B4, E2).
+- [x] [Review][Patch] Verify and preserve exact mapped sparse scroll/skew coverage — #4285 (B5).
+- [x] [Review][Patch] Bound sparse transform work to selected coverage rather than bounding area times rectangle count — #4286 (B6).
+- [x] [Review][Patch] Show staged effects in the active Cel or Composite projection — #4287 (B7).
+- [x] [Review][Patch] Provide compatible Overlay source geometry for exact multi-cell destinations — #4288 (B8).
+- [x] [Review][Patch] Hide old picture and basis while a new frame/layer/projection loads — #4289 (B9, GO2, I4).
+- [x] [Review][Patch] Capture pointer gestures and settle outside release without abandoned strokes — #4290 (B10, E1, GO3).
+- [x] [Review][Patch] Provide explicit registered rectangular drag selection without painting — #4291 (B11).
+- [x] [Review][Patch] Honor the entered numeric endpoint and assert the next pixel remains untouched — #4292 (B12, I3).
+- [x] [Review][Patch] Require an explicit Move or Copy tool for destination application — #4293 (B13).
+- [x] [Review][Patch] Keep crop mutations in the active Named regions command scope — #4294 (B14).
+- [x] [Review][Patch] Preserve no-pixel-port crop opening and migrate existing browser/packaged callers — #4295 (B15, GO1, I2).
+- [x] [Review][Patch] Exercise actual native artwork split panes and view remounts — #4296 (G1, I3).
+- [x] [Review][Patch] Prove pending-cel opacity and transparent final-patch composition — #4297 (G2).
+- [x] [Review][Patch] Prove a nonempty hidden effect original and stable Undo/Redo identity — #4298 (G3).
+- [x] [Review][Patch] Exercise close during pixel preparation and refused Save-on-close without losing the view — #4299 (G4).
+- [x] [Review][Patch] Prove nonsquare staged quarter-turn coordinates and out-of-bounds Apply refusal — #4300 (G5).
+- [x] [Review][Patch] Exercise successful registered paint-layer creation, target selection, history and manifest-only Save — #4301 (G6).
+- [x] [Review][Patch] Preserve the selected frame/layer across modes and use the same frame for both views — #4302 (I1).
+- [x] [Review][Patch] Provide numeric/keyboard exact-cell selection — #4303 (E3).
+- [x] [Review][Patch] Use an actually selected cell for scope-origin and numeric fill seeds — #4304 (E4).
+- [x] [Review][Patch] Prove a native stroke across the 31/32 seam with one Undo — #4305 (I3).
+- [x] [Review][Patch] Finish the compact overview/collapsible selection rail and registered zoom/grid surface — #4279, #4280 (I1, I3).
+
+Earlier implementation repairs and final follow-up adjudication:
+
+- [x] #4247–#4249: effective cel bounds, rectangular transform footprints and filesystem-free paint versus structural closure were clarified before code, then exercised with tiny native fixtures.
+- [x] #4250–#4257: private restored/gesture models and mutable resource inventories stay out of public history; immutable pixel summaries, the ordinary constructor, conflict refusal and charged prefix retirement are covered by the history and lifecycle proofs.
+- [x] #4258–#4271, #4275: registered gestures, aligned canvas/overlays, exact empty scopes, current revisions, geometric previews, growth capture, effect invalidation, stable frame/layer context, source-preserving flow/JSON insertion and compact tools are implemented and reviewed.
+- [x] #4272–#4274, #4276–#4278: browser proofs use the actual Save surface, selected colors, accessible control roles and exact selected effect scope.
+- [x] #4306–#4307: bounded real-browser fast-test exceptions are recorded beside the journeys; stale-preview assertions compare a boolean rather than trying to format a large DOM graph.
+- [x] #4308–#4311, #4316: crop reopen explicitly selects Named regions; status and close controls use their actual semantic surfaces; refusal evidence matches the receiving host. Packaged VS Code retains TextDocument authority and no pixel port.
+- [x] #4312–#4313: native artwork owns its contextual inspector, without the unrelated host tileset sidebar. Browser-generated per-instance IDs remain unique across separately mounted Preact roots.
+- [x] #4314–#4315: shadow blockers are explicitly local to each selected rectangle and bounded by every selected rectangle; Select cannot submit a drawing operation at scope origin.
+- [x] #4317–#4319: effects share changed-pixel extent finalization, Overlay validates its source scope before dereferencing it, and transformed destination spans are capped at the actual allocation site. The corrected scaled allocation witness, not the withdrawn large coordinate construction, is the numeric evidence.
+- [x] #4320: the off-origin shadow preview proof samples its actual 4×4 fixture, preserving exact shade, Apply, Undo and outside-scope assertions.
+
+The intent audit distinguishes the supported legacy save/reopen/two-board journey from native accepted-but-unpublishable pixels. That is the explicit #3858 boundary, not permission to omit native editing. VS Code's #3742 limitation likewise preserves its existing manifest/crop tools. Full Epic 30.3 host navigation remains outside this ticket.
+
 ## Verification
 
 - Focused editor-model tests, browser-test typecheck, real Chromium and VS Code Web sheet journeys, and the shared runner harness with saved assets. Inspect the actual UI beside the Connected Editor mock. Use protected CI and independent exact-head review before merge.
@@ -460,12 +506,12 @@ Proof corrections are tracked in #4208–#4219 and #4242–#4244. CI/caller and 
 
 Contract-first continuation from merged PR #4220 (`27af682c4bbaa5b067d15cda2cc9d58a16e511b6`), in the isolated `feat/2322-native-pixel-editing` worktree. The [native pixel editing contract](../../../docs/editor-features.md#native-artwork-pixel-editing) specifies browser editing and honest unsupported-publication refusal without changing the [native wire format](../../../docs/spec/formats/native-artwork-source.md#stamp-path-identity-and-records). Frozen intent and the four overall acceptance items above remain unchanged.
 
-- [ ] Commit the clarified editor behavior and concrete shared interfaces before implementation (G7). Keep the #3742 TextDocument and #3858 immutable-publication boundaries.
-- [ ] Extend the existing BinaryDocument history with opt-in private resource admission and separate public history projection. Keep legacy command types and behavior. Public records must not expose private restored/gesture models or pixel buffers; old snapshots must not retain abandoned pixel storage. Admit before capture, charge the full retained redo tail and preparation overlap, and release only storage actually dropped. Refusals preserve redo; restore and prefix retirement must not lose live resource charges.
-- [ ] Implement bounded native cel operations in the ordinary artwork model, with stable target IDs, revision checks, signed offsets, preserved hidden RGB/overhang, private captured results, one-step Undo/Redo and no full-frame pointer-move copies. Reuse drawing, transforms, overlap and effect arithmetic. Add paint layers through source-preserving metadata; make effect output and a hidden editable original one atomic command.
-- [ ] Compose pending cels before layer opacity and final patches, including cels absent from YAML. Preflight the complete effective closure before structural insertion. A first input-free stroke and its preview remain filesystem-free. Metadata/growth/view changes retain accepted pixels; stale preparation and no-ops create no edit.
-- [ ] Integrate the Frame → Layer target and Pixels/Named regions modes into the shared Connected Editor artwork hierarchy. Register pointer, keyboard, numeric, selection, view and effect actions. Emit one DocumentEdited per accepted result, including delayed acknowledgement after a view switch; preserve ordinary focus, pending-edit, second-view and remount behavior.
-- [ ] Refuse serialization/save/checkpoint/conflict replacement of an unpublishable mixed revision through existing path-specific reports, including after awaited history writes. Preserve explicit Revert, dirty-close/unload behavior and the ordinary document instance. Keep VS Code manifest-only at the receiving authority.
+- [x] Commit the clarified editor behavior and concrete shared interfaces before implementation (G7). Keep the #3742 TextDocument and #3858 immutable-publication boundaries.
+- [x] Extend the existing BinaryDocument history with opt-in private resource admission and separate public history projection. Keep legacy command types and behavior. Public records must not expose private restored/gesture models or pixel buffers; old snapshots must not retain abandoned pixel storage. Admit before capture, charge the full retained redo tail and preparation overlap, and release only storage actually dropped. Refusals preserve redo; restore and prefix retirement must not lose live resource charges.
+- [x] Implement bounded native cel operations in the ordinary artwork model, with stable target IDs, revision checks, signed offsets, preserved hidden RGB/overhang, private captured results, one-step Undo/Redo and no full-frame pointer-move copies. Reuse drawing, transforms, overlap and effect arithmetic. Add paint layers through source-preserving metadata; make effect output and a hidden editable original one atomic command.
+- [x] Compose pending cels before layer opacity and final patches, including cels absent from YAML. Preflight the complete effective closure before structural insertion. A first input-free stroke and its preview remain filesystem-free. Metadata/growth/view changes retain accepted pixels; stale preparation and no-ops create no edit.
+- [x] Integrate the Frame → Layer target and Pixels/Named regions modes into the shared Connected Editor artwork hierarchy. Register pointer, keyboard, numeric, selection, view and effect actions. Emit one DocumentEdited per accepted result, including delayed acknowledgement after a view switch; preserve ordinary focus, pending-edit, second-view and remount behavior.
+- [x] Refuse serialization/save/checkpoint/conflict replacement of an unpublishable mixed revision through existing path-specific reports, including after awaited history writes. Preserve explicit Revert, dirty-close/unload behavior and the ordinary document instance. Keep VS Code manifest-only at the receiving authority.
 - [ ] Execute each frozen and clarified edge case with tiny fixtures; inspect every new unit duration and use meaningful negative controls. Run affected callers, real wide/compact browser journeys, actual Second view/remount and lifecycle refusal proofs. Obtain independent review, protected CI and merge evidence before closing #2322.
 
 Implementation resource limits initially target 64 MiB of distinct retained verified base buffers, 64 MiB of retained changed-pixel buffers, 4,096 pixel commands and 65,536 captured spans. These are editor implementation limits, not new format limits. Account for backing allocations rather than small views; preparation and effect scratch have separate bounded reservations. A single per-document preparation/effect reservation prevents two views from allocating concurrent unaccounted scratch. Captured buffers are privately owned once; public readers copy rows into caller-owned storage.
@@ -479,3 +525,14 @@ Only a buffer-free baseline may be promoted by charged artwork history retiremen
 Rectangular quarter-turns anchor at the selection's top-left, clear source-minus-transformed-destination and show the destination before Apply. Discontiguous cell selections preserve exact pixel coverage. Corner-cut and skew remain square-only rather than inventing rectangular arithmetic. Keep ordinary existing-target paint/preview filesystem-free for an input-free selected frame, while structural paint-layer/effect insertion still checks dependencies in other frames.
 
 Independent model and UI/host contract reviews approved these clarifications before implementation. The three contract defects are tracked in #4247 (effective cel bounds), #4248 (transform footprint) and #4249 (filesystem-free versus structural closure checks); their runtime proofs remain required. No production behavior or tests are claimed by the contract review.
+
+### Native pixel verification before protected CI
+
+- Scoped model/UI/web/VS Code builds, model/UI/browser/packaged-proof typechecks and changed TypeScript lint pass. The registered-control audit remains at its existing 256 controls in 41 files; no allowance was added.
+- The final focused model, native-data, shared UI and VS Code receiving-boundary join passes 244 tests. New ordinary unit cases remain below one second. The four real-native-pixel lifecycle cases cover History's final write gate, Save As/Save All refusal, explicit Revert confirmation and the awaited checkpoint gate.
+- Nineteen relevant Chromium journeys passed: twelve native pixel journeys plus the existing crop, growth, brush, preview and board-object callers. After request-isolated browser perturbations, all twelve pixel journeys passed again. The packaged VS Code native-source proof passes source/payload checkpoint recovery, exact save/reopen and refused writes, while asserting that Pixels stays unavailable.
+- Wide and 560px actual surfaces were inspected beside the Connected Editor reference. The canvas stays central, the overview/selection rail is adjacent or below it, tools stay compact, and the source inspector remains contextual without a second host tileset rail.
+- Thirteen model perturbations fail at their guarded behavior: twelve assertion failures and the expected malformed-scope `TypeError` when validation order is reversed. A separate scaled transform permits exactly four changed spans under a four-span cap, refuses before the fourth allocation under a three-span cap, and fails its allocation assertion when the guard is removed. These scale the real algorithm, not a 64 MiB test allocation.
+- Twenty UI controls produced eighteen intended assertion failures. Removing either stale-preview defense alone stays green because the other independently suffices; removing both fails. Those two surviving controls are not claimed as isolated guard coverage.
+- Sixteen real-browser perturbations fail their intended assertions: seam clipping, pending-close ordering, mode-unmount acceptance, split picker, rectangular rotation footprint, new-layer targeting, numeric endpoint, selected-cell origin, zoom, grid, stale frame picture, outside release, shadow bounds and coordinate frame, Select availability, and duplicate host inspector.
+- The full ticket remains in progress until the original acceptance clauses are audited at the merged revision. These results neither publish new managed PNGs nor enable VS Code pixel editing; #3858 and #3742 remain separate.

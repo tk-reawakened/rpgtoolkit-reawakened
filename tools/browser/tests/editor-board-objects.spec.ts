@@ -139,7 +139,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await expect(inspector().getByLabel("Item definition", { exact: true })).toHaveValue("objects-chest.itm");
 
   // Two different boards stay on screen; keyboard Undo and the header Save target the chosen split, not the tab strip.
-  await page.getByLabel("Board in second pane", { exact: true }).selectOption({ label: SECOND_BOARD });
+  await page.getByRole("combobox", { name: "Document in second pane", exact: true }).selectOption({ label: SECOND_BOARD });
   await expect(visibleBoards()).toHaveCount(2);
   await focusView(secondView, "sprites");
   await expect(inspector().locator(".tkr-board-inspector-header p")).toHaveAttribute("title", SECOND_BOARD);

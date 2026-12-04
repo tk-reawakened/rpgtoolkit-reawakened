@@ -129,3 +129,4 @@ export {
   type ArtworkLayer, type ArtworkRegion, type ArtworkFrame, type ArtworkCel, type ArtworkRegionRect,
   type ArtworkSample, type ArtworkRecipe, type ArtworkPatch,
 } from "./artwork-source.ts";
+export { insertArtworkSourceLayer } from "./artwork-source-pixel-layer.ts";

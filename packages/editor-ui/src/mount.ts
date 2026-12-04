@@ -28,6 +28,7 @@ import {
   type TilesetArtSnapshot,
   type TileDestinationService,
   projectLayoutForDocumentPath,
+  type ArtworkPixelAuthoring,
 } from "@tk-reawakened/editor-model";
 import { NativeClipView, type NativeClipViewDocument } from "./native-clip-view.tsx";
 import { BattleBackgroundView, type BattleBackgroundViewDocument } from "./battle-background-view.tsx";
@@ -145,6 +146,8 @@ export interface ViewContext {
   readonly browser?: TilesetBrowserContext;
   /** A source-bound, host-guarded route for creating/selecting native region brushes. */
   readonly nativeRegionBrushAuthoring: NativeRegionBrushAuthoring | null;
+  /** The browser host's document-bound native pixel authority; absent hosts explain pixel authoring is unavailable. */
+  readonly nativeArtworkPixelAuthoring?: ArtworkPixelAuthoring | null;
   /** Where this document's project folders are now, re-resolved by the host on a refresh (tab activation, asset change). */
   readonly resolveLayout?: () => Promise<ProjectLayout>;
   /** Workbench asset picking is available in full hosts, but not in standalone document mounts. */
@@ -340,7 +343,8 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
     const previewStorage = fs?.listProject !== undefined && fs.readProjectBounded !== undefined
       ? { listProject: fs.listProject.bind(fs), readProjectBounded: fs.readProjectBounded.bind(fs) } : null;
     view = createElement(ArtworkSourceView, { doc: document, pendingEdits, capabilities, onEdited, previewStorage,
-      nativeRegionBrushAuthoring: ctx.nativeRegionBrushAuthoring });
+      nativeRegionBrushAuthoring: ctx.nativeRegionBrushAuthoring,
+      nativeArtworkPixelAuthoring: ctx.nativeArtworkPixelAuthoring ?? null });
   } else if (isNativeSkinView(document)) {
     view = createElement(NativeSkinView, {
       doc: document,

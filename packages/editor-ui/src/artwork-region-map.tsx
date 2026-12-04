@@ -1,6 +1,6 @@
 import { defineCommands, planNativeRegionBrushLayout, unusableName, type ArtworkSourceSnapshot } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { useArtworkPixelCanvases, useArtworkPreview, type ArtworkFramePreview } from "./artwork-pixel-preview.tsx";
 
@@ -90,7 +90,7 @@ const NATIVE_BRUSH_RAIL_COMMANDS = defineCommands<NativeBrushRailProps & { reado
     enabled: (context) => context.createdPath !== null && context.enabled && !context.creating || "Create a complete native region brush first", run: (context) => context.onUse() },
 ]);
 function NativeBrushRail({ frameId, regionId, cropSize, ...props }: NativeBrushRailProps & { readonly frameId: string; readonly regionId: string | null; readonly cropSize: readonly [number, number] | null }) {
-  const nameHelpId = useId();
+  const [nameHelpId] = useState(() => `tkr-region-name-help-${globalThis.crypto.randomUUID()}`);
   const name = props.fileName.trim().replace(/\.tkrtst$/i, "");
   const nameProblem = unusableName(name);
   const plan = cropSize === null || nameProblem !== null ? null : planNativeRegionBrushLayout(cropSize, `Tiles/${name}.tkrtst`);
@@ -124,9 +124,13 @@ function NativeBrushRail({ frameId, regionId, cropSize, ...props }: NativeBrushR
 interface ArtworkRegionMapProps {
   readonly artwork: Artwork;
   readonly preview: ArtworkFramePreview;
+  /** The frame shown, owned by the artwork view so Pixels and Named regions stay on the same frame. */
+  readonly frameId: string;
+  readonly onFrameChange: (frameId: string) => void;
   readonly inspectEnabled: boolean;
   readonly mutationsEnabled: boolean;
   readonly cropDraftRegions: ReadonlySet<string>;
+  readonly regionMapVisible?: boolean;
   readonly nativeBrushRail?: NativeBrushRailProps;
   readonly onSelectionChange?: (frameId: string, regionId: string | null) => void;
   readonly children: ComponentChildren;
@@ -163,8 +167,9 @@ function mapCommandId(kind: "frame" | "region", id: string): string {
   return `artworkRegionMap.${kind}.${part}`;
 }
 
-export function ArtworkRegionMap({ artwork, preview, inspectEnabled, mutationsEnabled, cropDraftRegions, nativeBrushRail, onSelectionChange, onInspect, onCreateRegion, onEditRegion, children }: ArtworkRegionMapProps) {
-  const [frameId, setFrameId] = useState(artwork.frames[0]?.id ?? "");
+export function ArtworkRegionMap({ artwork, preview, frameId, onFrameChange, inspectEnabled, mutationsEnabled: sourceEditable, cropDraftRegions, nativeBrushRail, onSelectionChange, onInspect, onCreateRegion, onEditRegion, children, regionMapVisible = true }: ArtworkRegionMapProps) {
+  // Crop geometry is only editable while its own mode is showing; a hidden map keeps no live crop commands.
+  const mutationsEnabled = sourceEditable && regionMapVisible;
   const frame = artwork.frames.find((candidate) => candidate.id === frameId) ?? artwork.frames[0];
   const regionNames = useMemo(() => new Map(artwork.regions.map((region) => [region.id, region.name])), [artwork.regions]);
   const regions = useMemo(() => frame?.regions.map((entry) => ({
@@ -177,10 +182,12 @@ export function ArtworkRegionMap({ artwork, preview, inspectEnabled, mutationsEn
   const [focused, setFocused] = useState(false);
   const isFocused = focused && selectedRegion !== undefined;
   const selectedFrameId = frame?.id ?? "";
-  const pixels = useArtworkPreview(preview, selectedFrameId);
+  const pixels = useArtworkPreview(preview, regionMapVisible ? selectedFrameId : "");
   const canvases = useArtworkPixelCanvases(pixels.picture, pixels.fail);
   const selectedPreviewCanvas = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => { onSelectionChange?.(selectedFrameId, selectedRegion?.id ?? null); }, [selectedFrameId, selectedRegion?.id, onSelectionChange]);
+  // The frame belongs to the whole artwork view, so a change made from the pixel editor resets this map's frame-local state too.
+  useLayoutEffect(() => { setSelectedRegionId(""); setFocused(false); setDrawMode(false); }, [selectedFrameId]);
   useLayoutEffect(() => {
     const canvas = selectedPreviewCanvas.current;
     const texture = pixels.picture;
@@ -363,10 +370,10 @@ export function ArtworkRegionMap({ artwork, preview, inspectEnabled, mutationsEn
     { id: "artworkRegionMap.refreshPreview", label: "Refresh artwork preview", description: "Read the artwork's images again and show this frame without editing or saving its source.", category: "View" as const,
       run: (context: RegionMapCommandContext) => context.refresh() },
     { id: "artworkRegionMap.drawNewRegion", label: "Draw new region", description: "Draw a new named region by dragging across the authored canvas.", category: "Edit" as const,
-      enabled: (context: RegionMapCommandContext) => context.mutationsEnabled || "The artwork source cannot be edited now",
+      enabled: (context: RegionMapCommandContext) => context.mutationsEnabled || "Crop editing needs Named regions mode and an editable source",
       run: (context: RegionMapCommandContext) => context.draw() },
     { id: "artworkRegionMap.createWholeCanvasRegion", label: "Create whole-canvas region", description: "Create a named region covering the entire canvas.", category: "Edit" as const,
-      enabled: (context: RegionMapCommandContext) => context.mutationsEnabled || "The artwork source cannot be edited now",
+      enabled: (context: RegionMapCommandContext) => context.mutationsEnabled || "Crop editing needs Named regions mode and an editable source",
       run: (context: RegionMapCommandContext) => context.createWhole() },
     { id: "artworkRegionMap.gestureBegin", label: "Begin artwork region gesture", description: "Begin a pointer gesture or start keyboard drawing at the current map cursor.", category: "Edit" as const,
       enabled: (context: RegionMapCommandContext) => context.mutationsEnabled
@@ -394,7 +401,7 @@ export function ArtworkRegionMap({ artwork, preview, inspectEnabled, mutationsEn
       advanceSelectionIntent();
       if (nextFrameId !== selectedFrameId || selectedRegion?.id !== regions[0]?.id) rememberMapFocus();
       dispatchGesture({ type: "cancel", pointerId: null });
-      setFrameId(nextFrameId);
+      onFrameChange(nextFrameId);
       setSelectedRegionId("");
       setFocused(false);
       setDrawMode(false);
@@ -488,7 +495,7 @@ export function ArtworkRegionMap({ artwork, preview, inspectEnabled, mutationsEn
   }, [viewBox, selectedFrameId]);
 
   return <CommandScope class="tkr-artwork-source-workspace" commands={registry}>
-    <section class="tkr-artwork-region-map" data-preview={pixels.picture !== null ? "ready" : pixels.loading ? "loading" : "unavailable"}>
+    <section class="tkr-artwork-region-map" hidden={!regionMapVisible} data-preview={pixels.picture !== null ? "ready" : pixels.loading ? "loading" : "unavailable"}>
     <nav class="tkr-artwork-region-navigation" aria-label="Artwork regions">
       <label class="tkr-artwork-region-frame-label">Frame
         <select ref={frameControlRef} aria-label="Artwork frame" value={selectedFrameId} onChange={(event) => run(mapCommandId("frame", event.currentTarget.value))}>

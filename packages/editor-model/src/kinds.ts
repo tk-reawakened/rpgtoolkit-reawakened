@@ -28,8 +28,8 @@ import { artworkSourceCodec, createArtworkSourceDocument, openArtworkSourceDocum
 
 /** The command-data union; it keeps dynamic hosts typed without making commands `any`. */
 export type AnyCommand = MainCommand | BoardCommand | SpriteCommand | AnimationCommand | TilesetArtCommand | TileBitmapCommand | FontCommand | ProgramCommand | NativeClipCommand | ArtworkSourceCommand | NativeSkinCommand | TerrainSceneCommand | NativeGeometryCommand | SpecialMoveCommand | StatusEffectCommand | BattleBackgroundCommand;
-/** A document whose concrete kind is checked before commands are applied. */
-export type AnyDocument = EditorDocument<DocumentSnapshot<AnyCommand>, AnyCommand>;
+/** Kind-erased lifecycle access; concrete commands are checked by the receiving document. */
+export type AnyDocument = EditorDocument<DocumentSnapshot<unknown>, unknown>;
 
 /** What Toolkit 3 file the kind stands for, and which row of ADR 0022 D2 it follows. */
 export type StorageClass = "legacy-binary" | "legacy-text" | "program-text" | "native-text";

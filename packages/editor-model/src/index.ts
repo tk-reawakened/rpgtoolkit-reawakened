@@ -236,6 +236,7 @@ export {
 export {
   artworkSourceCodec,
   createArtworkSourceDocument,
+  isArtworkSourceManifestCommand,
   openArtworkSourceDocument,
   type ArtworkSourceCommand,
   type ArtworkSourceDocument,
@@ -243,6 +244,23 @@ export {
   type ArtworkSourceOpenResult,
   type ArtworkSourceSnapshot,
 } from "./artwork-source-document.ts";
+export type {
+  ArtworkPixelAuthoring,
+  ArtworkPixelBasis,
+  ArtworkPixelEffect,
+  ArtworkPixelEffectHandle,
+  ArtworkPixelEffectPreviewResult,
+  ArtworkPixelFs,
+  ArtworkPixelOperation,
+  ArtworkPixelPreviewResult,
+  ArtworkPixelRect,
+  ArtworkPixelResult,
+  ArtworkPixelScope,
+  ArtworkPixelTarget,
+  CreateArtworkPixelAuthoring,
+  CreateArtworkPixelAuthoringOptions,
+} from "./artwork-source-pixel-types.ts";
+export { createArtworkPixelAuthoring } from "./artwork-source-pixel-authoring.ts";
 export {
   previewArtworkSource,
   previewManagedArtworkSample,

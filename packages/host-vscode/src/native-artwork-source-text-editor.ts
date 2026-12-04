@@ -8,12 +8,11 @@ import { createVscodeFileSystem } from "./filesystem.ts";
 import { vscodeSceneInputCheck, vscodeSceneRead } from "./scene-input-state.ts";
 import { applyNativeTextEdit } from "./native-text-edit.ts";
 import { initializeNativeArtworkSource } from "./native-artwork-source-initialization.ts";
+import { applyNativeArtworkSourceTextCommand, type NativeArtworkSourceTextApplyResult } from "./native-artwork-source-text-command.ts";
 
 type ArtworkSourcePanel = { readonly panel: vscode.WebviewPanel; readonly disposables: vscode.Disposable[]; initialized: boolean; showingInvalidSource: boolean; disposed: boolean };
 type BackingCheck = { readonly done: Promise<void>; problem: string | null | undefined };
-type ApplyResult =
-  | { readonly ok: true; readonly editId: string }
-  | { readonly ok: false; readonly rejection: { readonly reason: "invalid" | "read-only"; readonly message: string } };
+type ApplyResult = NativeArtworkSourceTextApplyResult;
 
 /** Pre-save recovery capture owned by the extension; a non-null message means the save must not happen. */
 export interface ArtworkSourceSaveGate {
@@ -115,6 +114,7 @@ export function createNativeArtworkSourceTextEditorProvider(
     return {
       identity, dirty: document.isDirty, readOnly: null, canUndo: false, canRedo: false, edits: [],
       saving: savingDocuments.has(key), saveError: null, conflict: null, artwork: parsed.value.artwork, sourceText: parsed.value.text,
+      editRevision: document.version, pixelSaveBlocked: null,
     };
   };
   const invalidReason = (document: vscode.TextDocument): string => {
@@ -139,6 +139,8 @@ export function createNativeArtworkSourceTextEditorProvider(
       saving: savingDocuments.has(key),
       sourceText: document.getText(),
       readOnly: { code: "no-same-version-writer", message: `The source is invalid. The visual editor is read-only until it is valid. ${invalidReason(document)}` },
+      editRevision: document.version,
+      pixelSaveBlocked: null,
     };
   };
   const post = (target: ArtworkSourcePanel, message: BridgeMessage): void => { void target.panel.webview.postMessage(message); };
@@ -226,16 +228,13 @@ export function createNativeArtworkSourceTextEditorProvider(
   const applyCommand = async (document: vscode.TextDocument, command: unknown): Promise<ApplyResult> => {
     const invalid = (message: string): ApplyResult => ({ ok: false, rejection: { reason: "invalid", message } });
     if (backingChecks.get(keyFor(document))?.problem !== null) return invalid("The artwork source file could not be verified from disk.");
-    if (kindForPath(document.uri.path)?.id !== "artwork-source" || !artworkSourceCodec.isCommand(command)) return invalid("That is not an edit this native artwork source understands.");
-    const currentText = document.getText();
-    const parsed = artworkSourceCodec.read(encoder.encode(currentText), identityFor(document).path);
-    if (!parsed.ok) return invalid("The source is invalid. Correct the YAML before making a visual edit.");
-    const next = artworkSourceCodec.apply(parsed.value, command);
-    const rejection = artworkSourceCodec.refuse(next, command, parsed.value);
-    if (rejection !== null) return { ok: false, rejection };
-    if (await applyNativeTextEdit(document, currentText, next.text) !== "applied") return invalid("VS Code could not apply the edit.");
-    if (parseSnapshot(document) === null) return invalid("The edit was applied, but the document could not be read afterward.");
-    return { ok: true, editId: `native-text-${document.version}` };
+    return applyNativeArtworkSourceTextCommand(command, {
+      sourcePath: identityFor(document).path,
+      artworkSource: kindForPath(document.uri.path)?.id === "artwork-source",
+      currentText: document.getText(),
+      version: () => document.version,
+      applyTextEdit: (before, after) => applyNativeTextEdit(document, before, after),
+    });
   };
 
   return {
