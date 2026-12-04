@@ -1,7 +1,7 @@
 {
   "format": "pixel-art-studio-packed-v1",
   "image": "../../Bitmap/characters/mum/atlas.png",
-  "source": "../../reference/mum-chibi-walk-source.png",
+  "source": "../../reference/mum-chibi-walk-corrected.png",
   "tile_size": 32,
   "size": [
     128,
@@ -230,7 +230,11 @@
         64
       ],
       "facing": "north",
-      "image": "characters/mum/north-04.png"
+      "image": "characters/mum/north-04.png",
+      "source_offset": [
+        2,
+        4
+      ]
     }
   }
 }

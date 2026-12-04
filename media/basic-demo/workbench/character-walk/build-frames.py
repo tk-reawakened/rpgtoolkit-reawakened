@@ -2,7 +2,6 @@
 from argparse import ArgumentParser
 import json
 from pathlib import Path
-from shutil import copyfile
 
 from PIL import Image
 
@@ -13,6 +12,7 @@ DIRECTIONS = ("south", "west", "east", "north")
 WALK_SECONDS = 0.15
 ANCHOR = [16, 64]
 CHARACTERS = ("hero", "mum")
+FRAME_OFFSETS = {"north-04": (2, 4)}
 
 
 def write_json(dest, data):
@@ -24,16 +24,15 @@ def build(sources, archive):
     project_study.mkdir(parents=True, exist_ok=True)
     clips = []
     for character in CHARACTERS:
-        source = sources / f"{character}-chibi-walk-source.png"
+        source = sources / f"{character}-chibi-walk-corrected.png"
         bitmap_dir = archive / "Bitmap" / "characters" / character
         bitmap_dir.mkdir(parents=True, exist_ok=True)
         with Image.open(source) as image:
             sheet = image.convert("RGBA")
         assert sheet.size == (STEPS * CEL_WIDTH, len(DIRECTIONS) * CEL_HEIGHT), source.name
 
-        # The supplied sheet is already registered at native scale.
-        # Individual cels are needed for the animation's image references.
-        copyfile(source, bitmap_dir / "atlas.png")
+        # Keep native pixels and register the shifted north stride to the shared baseline.
+        atlas = sheet.copy()
         frames = {}
         for row, facing in enumerate(DIRECTIONS):
             names = []
@@ -41,6 +40,16 @@ def build(sources, archive):
                 x, y = column * CEL_WIDTH, row * CEL_HEIGHT
                 key = f"{facing}-{column + 1:02d}"
                 cel = sheet.crop((x, y, x + CEL_WIDTH, y + CEL_HEIGHT))
+                offset = FRAME_OFFSETS.get(key)
+                if offset is not None:
+                    left, top, right, bottom = cel.getchannel("A").getbbox()
+                    dx, dy = offset
+                    assert 0 <= left + dx < right + dx <= CEL_WIDTH, key
+                    assert 0 <= top + dy < bottom + dy <= CEL_HEIGHT, key
+                    aligned = Image.new("RGBA", cel.size)
+                    aligned.paste(cel.crop((left, top, right, bottom)), (left + dx, top + dy))
+                    cel = aligned
+                    atlas.paste(cel, (x, y))
                 alpha = cel.getchannel("A")
                 assert alpha.getextrema() == (0, 255), key
                 assert alpha.getbbox()[3] == 63, key
@@ -51,6 +60,8 @@ def build(sources, archive):
                     "facing": facing,
                     "image": f"characters/{character}/{key}.png",
                 }
+                if offset is not None:
+                    frames[key]["source_offset"] = list(offset)
                 names.append(frames[key]["image"])
             clips.extend([
                 {
@@ -64,6 +75,7 @@ def build(sources, archive):
                     "frames": [names[0]],
                 },
             ])
+        atlas.save(bitmap_dir / "atlas.png")
         write_json(project_study / f"{character}-atlas.json", {
             "format": "pixel-art-studio-packed-v1",
             "image": f"../../Bitmap/characters/{character}/atlas.png",
