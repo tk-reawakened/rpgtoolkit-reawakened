@@ -152,6 +152,7 @@ registerProcessor("decoder-probe-meter", class extends AudioWorkletProcessor {
     this.firstWindowEnergy = 0;
     this.lateWindowEnergy = 0;
     this.framesProcessed = 0;
+    this.nextProgressFrames = 24_000;
     this.firstWindowFrames = 0;
     this.startFrame = null;
     this.playFrame = null;
@@ -169,6 +170,7 @@ registerProcessor("decoder-probe-meter", class extends AudioWorkletProcessor {
         this.firstWindowEnergy = 0;
         this.lateWindowEnergy = 0;
         this.framesProcessed = 0;
+        this.nextProgressFrames = 24_000;
         this.firstWindowFrames = Math.min(data.frames, data.firstWindowFrames ?? data.frames);
         this.startFrame = null;
         this.playFrame = null;
@@ -186,6 +188,7 @@ registerProcessor("decoder-probe-meter", class extends AudioWorkletProcessor {
         this.firstWindowEnergy = 0;
         this.lateWindowEnergy = 0;
         this.framesProcessed = 0;
+        this.nextProgressFrames = 24_000;
         this.firstWindowFrames = Math.min(data.frames, data.firstWindowFrames ?? data.frames);
         this.startFrame = null;
         this.playFrame = null;
@@ -227,6 +230,10 @@ registerProcessor("decoder-probe-meter", class extends AudioWorkletProcessor {
       }
       this.remaining -= count;
       this.framesProcessed += count;
+      if (this.remaining > 0 && this.framesProcessed >= this.nextProgressFrames) {
+        this.port.postMessage({ kind: "measurement-progress", frames: this.framesProcessed });
+        this.nextProgressFrames += 24_000;
+      }
       if (this.remaining <= 0) {
         this.port.postMessage({
           kind: "measured",

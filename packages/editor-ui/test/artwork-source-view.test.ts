@@ -1,5 +1,5 @@
 import { after, before, test } from "node:test";
-import { equal, ok } from "node:assert/strict";
+import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
@@ -28,6 +28,19 @@ const SOURCE = [
   "retired: {layers: [], frames: [], regions: []}",
   "",
 ].join("\n");
+const MULTIFRAME_SOURCE = SOURCE.replace("retired: {layers: [], frames: [], regions: []}", [
+  "  - id: flash",
+  "    name: Flash",
+  "    durationMs: 200",
+  "    cels: []",
+  "    regions:",
+  "      - {region: bank, rect: [0, 0, 2, 2]}",
+  "    recipe: null",
+  "    overrides: []",
+  "retired: {layers: [], frames: [], regions: []}",
+].join("\n"));
+const CREATED_UUID = "123e4567-e89b-42d3-a456-426614174000";
+const CREATED_REGION_ID = `region-${CREATED_UUID}`;
 const SHARED_ID_SOURCE = SOURCE.replace(/\b(id|layer|region): (?:ink|bank|still)\b/g, "$1: shared");
 const SCALAR_NAMES = { layers: "Ink", frames: "Still", regions: "Bank" } as const;
 const SCALAR_COLLECTIONS = ["layers", "frames", "regions"] as const;
@@ -38,6 +51,9 @@ let act: (callback: () => void | Promise<void>) => Promise<void> | void;
 before(async () => {
   // The UI reads browser globals at module initialization, so register the DOM before loading it.
   GlobalRegistrator.register();
+  Object.defineProperty(SVGSVGElement.prototype, "getScreenCTM", {
+    configurable: true, value: () => ({ a: 1, b: 0, c: 0, d: 1 }),
+  });
   ({ act } = await import("preact/test-utils"));
   ({ mount } = await import("@tk-reawakened/editor-ui"));
 });
@@ -505,3 +521,156 @@ for (const [state, snapshot] of blockedStates) {
     }
   });
 }
+for (const afterApply of [false, true]) {
+  test(`registered whole-canvas creation preserves later selection around async acknowledgement (${afterApply ? "snapshot first" : "ack first"})`, async () => {
+    const s = await setup(null, MULTIFRAME_SOURCE);
+    const originalUuid = globalThis.crypto.randomUUID;
+    Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: () => CREATED_UUID });
+    try {
+      s.gate.afterApply = afterApply;
+      const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createWholeCanvasRegion"]');
+      ok(create);
+      await act(() => create.click());
+      await settleUntil(() => s.gate.release !== undefined);
+      const frameSelect = s.root.querySelector<HTMLSelectElement>('select[aria-label="Artwork frame"]');
+      ok(frameSelect);
+      await act(() => { frameSelect.value = "flash"; frameSelect.dispatchEvent(new Event("change", { bubbles: true })); });
+      await type(s.name, "newer layer draft");
+      await act(async () => {
+        s.gate.release!();
+        ok((await s.pending.settle("query")).ok);
+      });
+      const snapshot = s.model.getSnapshot();
+      ok(snapshot.artwork.regions.some(({ id, name }) => id === CREATED_REGION_ID && name === "Region 1"));
+      deepEqual(snapshot.artwork.frames.find(({ id }) => id === "still")?.regions, [
+        { region: "bank", rect: [0, 0, 4, 4] }, { region: CREATED_REGION_ID, rect: [0, 0, 4, 4] },
+      ]);
+      deepEqual(snapshot.artwork.frames.find(({ id }) => id === "flash")?.regions, [{ region: "bank", rect: [0, 0, 2, 2] }]);
+      equal(frameSelect.value, "flash");
+      equal(s.root.querySelector(`[data-artwork-map-region="${CREATED_REGION_ID}"]`), null);
+      equal(s.root.querySelector('svg[aria-label="Region map"]')?.getAttribute("viewBox"), "0 0 4 4");
+      const selectedBank = [...s.root.querySelectorAll<HTMLButtonElement>(".tkr-artwork-region-list button")]
+        .find((button) => button.getAttribute("aria-pressed") === "true");
+      ok(selectedBank?.textContent?.includes("Bank"));
+      equal(s.name.value, "newer layer draft");
+      equal(s.model.getSnapshot().artwork.layers[0]?.name, "Ink");
+      equal(s.save.disabled, true);
+    } finally {
+      await act(async () => {
+        s.gate.release?.();
+        await s.pending.settle("query");
+      });
+      Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: originalUuid });
+      s.handle.dispose();
+      s.root.remove();
+    }
+  });
+}
+for (const afterApply of [false, true]) {
+  test(`accepted region creation selects and focuses only after its authoritative snapshot (${afterApply ? "snapshot first" : "ack first"})`, async () => {
+    const s = await setup(null, MULTIFRAME_SOURCE);
+    const originalUuid = globalThis.crypto.randomUUID;
+    Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: () => CREATED_UUID });
+    try {
+      s.gate.afterApply = afterApply;
+      const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createWholeCanvasRegion"]');
+      ok(create);
+      await act(() => create.click());
+      await settleUntil(() => s.gate.release !== undefined);
+      await act(async () => {
+        s.gate.release!();
+        ok((await s.pending.settle("query")).ok);
+      });
+      const cropX = s.root.querySelector<HTMLInputElement>(`[data-artwork-frame="still"][data-artwork-region="${CREATED_REGION_ID}"] input[name="x"]`);
+      ok(cropX);
+      await settleUntil(() => s.root.querySelector(`[data-artwork-map-region="${CREATED_REGION_ID}"]`)?.getAttribute("aria-pressed") === "true"
+        && document.activeElement === cropX);
+      equal(s.model.getSnapshot().artwork.frames[0]?.regions.at(-1)?.region, CREATED_REGION_ID);
+      equal(s.model.getSnapshot().artwork.regions.at(-1)?.name, "Region 1");
+    } finally {
+      await act(async () => {
+        s.gate.release?.();
+        await s.pending.settle("query");
+      });
+      Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: originalUuid });
+      s.handle.dispose();
+      s.root.remove();
+    }
+  });
+}
+
+test("a creation after Undo uses a fresh UUID instead of reusing the retired creation's identity", async () => {
+  const s = await setup();
+  const uuids = [CREATED_UUID, "123e4567-e89b-42d3-a456-426614174001"];
+  const originalUuid = globalThis.crypto.randomUUID;
+  Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: () => {
+    const next = uuids.shift();
+    if (next === undefined) throw new Error("unexpected extra region UUID request");
+    return next;
+  } });
+  try {
+    s.gate.delayed = false;
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createWholeCanvasRegion"]');
+    ok(create);
+    await act(() => create.click());
+    await settleUntil(() => s.model.getSnapshot().artwork.regions.some(({ id }) => id === CREATED_REGION_ID));
+    const editId = s.model.getSnapshot().edits.at(-1)?.editId;
+    ok(editId);
+    equal(s.model.undo(editId).ok, true);
+    equal(s.model.getSnapshot().artwork.regions.some(({ id }) => id === CREATED_REGION_ID), false);
+    const secondId = `region-${uuids[0]}`;
+    await act(() => create.click());
+    await settleUntil(() => s.model.getSnapshot().artwork.regions.some(({ id }) => id === secondId));
+    equal(s.model.getSnapshot().artwork.regions.some(({ id }) => id === CREATED_REGION_ID), false);
+    equal(s.model.getSnapshot().artwork.frames[0]?.regions.some(({ region }) => region === secondId), true);
+  } finally {
+    Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: originalUuid });
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("region UUID generation skips active, retired, and concurrently reserved IDs", async () => {
+  const activeUuid = "123e4567-e89b-42d3-a456-426614174010";
+  const retiredUuid = "123e4567-e89b-42d3-a456-426614174011";
+  const firstUuid = "123e4567-e89b-42d3-a456-426614174012";
+  const secondUuid = "123e4567-e89b-42d3-a456-426614174013";
+  const activeId = `region-${activeUuid}`;
+  const retiredId = `region-${retiredUuid}`;
+  const source = SOURCE
+    .replace("  - {id: bank, name: Bank}", `  - {id: bank, name: Bank}\n  - {id: ${activeId}, name: Reserved}`)
+    .replace("retired: {layers: [], frames: [], regions: []}", `retired: {layers: [], frames: [], regions: [${retiredId}]}`);
+  const s = await setup(null, source);
+  const uuids = [activeUuid, retiredUuid, firstUuid, firstUuid, secondUuid];
+  const originalUuid = globalThis.crypto.randomUUID;
+  Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: () => {
+    const next = uuids.shift();
+    if (next === undefined) throw new Error("unexpected extra region UUID request");
+    return next;
+  } });
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createWholeCanvasRegion"]');
+    ok(create);
+    await act(() => create.click());
+    await settleUntil(() => s.gate.release !== undefined);
+    await act(() => create.click());
+    await act(async () => {
+      s.gate.release!();
+      ok((await s.pending.settle("query")).ok);
+    });
+    const ids = s.model.getSnapshot().artwork.regions.map(({ id }) => id);
+    ok(ids.includes(`region-${firstUuid}`));
+    ok(ids.includes(`region-${secondUuid}`));
+    equal(ids.includes(activeId), true);
+    equal(ids.includes(retiredId), false);
+    equal(uuids.length, 0);
+  } finally {
+    await act(async () => {
+      s.gate.release?.();
+      await s.pending.settle("query");
+    });
+    Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: originalUuid });
+    s.handle.dispose();
+    s.root.remove();
+  }
+});

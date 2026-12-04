@@ -711,7 +711,8 @@ class VscodeEditor implements ConformanceEditor {
       await settle(this.#act);
     }
     this.#workbench.active = this;
-    await view.click(action);
+    if (action === "Cancel") await view.click(action);
+    else await view.clickAndWait(action);
     await untilSaved(this.webview.view, this.model, this.#act);
   }
 

@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { judgeMovement } from "./probe-judge.mjs";
 import { electronBinary } from "./electron-binary.mjs";
 import { probeDesktopCsp } from "./probe-csp.mjs";
+import { probeSf3Production } from "./sf3-production.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -180,6 +181,33 @@ function packagePath() {
     { cwd: root, stdio: "inherit" },
   );
   return out;
+}
+function sf3ExpectedAudio(bankKind) {
+  const bankPath = bankKind === "sf3"
+    ? join(root, "packages", "synth", "test", "fixtures", "test-minimal.sf3")
+    : bankKind === "sf2" ? join(root, "media", "soundfonts", "TK-16.sf2") : null;
+  if (bankPath === null) throw new Error(`unknown desktop SF3 proof bank: ${bankKind}`);
+  const bankBytes = readFileSync(bankPath);
+  const midiBytes = readFileSync(join(root, "packages", "core", "test", "fixtures", "audio", "files", "midi0-480-default-tempo.mid"));
+  const proofWorkletUrl = process.env.TKR_DESKTOP_SF3_PROOF_WORKLET_URL;
+  const originalWorkletSha256 = process.env.TKR_DESKTOP_SF3_ORIGINAL_WORKLET_SHA256;
+  const servedOriginalPayloadSha256 = process.env.TKR_DESKTOP_SF3_SERVED_ORIGINAL_PAYLOAD_SHA256;
+  const proofPrefixLines = Number(process.env.TKR_DESKTOP_SF3_PROOF_PREFIX_LINES);
+  if (proofWorkletUrl === undefined || originalWorkletSha256 === undefined || servedOriginalPayloadSha256 === undefined
+    || !Number.isSafeInteger(proofPrefixLines)) {
+    throw new Error("desktop production proof requires isolated worklet identity metadata");
+  }
+  return {
+    bankAsset: "media/game.sf2",
+    bankSha256: createHash("sha256").update(bankBytes).digest("hex"),
+    midiAsset: "media/vip - title2.mid",
+    midiSha256: createHash("sha256").update(midiBytes).digest("hex"),
+    proofWorkletUrl,
+    originalWorkletSha256,
+    servedOriginalPayloadSha256,
+    proofPrefixLines,
+    missingBankControl: process.env.TKR_DESKTOP_SF3_MISSING_BANK_CONTROL === "1",
+  };
 }
 
 async function targets(port) {
@@ -467,11 +495,18 @@ async function main() {
     const opened = launched.value.opened;
     log.push(...launched.value.log);
 
-    const evaluate = async (expression) => {
-      const result = await page.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    const evaluate = async (expression, { timeoutMs } = {}) => {
+      const result = await page.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, { timeoutMs });
       if (result.exceptionDetails !== undefined) throw new Error(result.exceptionDetails.text ?? "evaluation failed");
       return result.result.value;
     };
+    if (process.argv.includes("--sf3-production")) {
+      const bankKindIndex = process.argv.indexOf("--expected-bank");
+      if (bankKindIndex < 0) throw new Error("desktop SF3 production proof requires --expected-bank sf3|sf2");
+      const proof = await probeSf3Production(page, evaluate, sleep, sf3ExpectedAudio(process.argv[bankKindIndex + 1]));
+      console.log(JSON.stringify({ package: pkg, sf3Production: proof }, null, 2));
+      return;
+    }
     const status = () => evaluate("window.__live ?? null");
     const press = async (name) => {
       const key = KEY[name];

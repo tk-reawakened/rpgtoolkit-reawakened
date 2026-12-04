@@ -34,6 +34,7 @@
     "./board-outline-proof": "./board-outline-proof.ts",
     "./connected-authoring-proof": "./connected-authoring-proof.ts",
     "./native-geometry-proof": "./native-geometry-proof.ts",
+    "./native-geometry-fixture": "./native-geometry-fixture.ts",
     "./package-playback": "./package-playback.ts",
     "./skin-proof": "./skin-proof.ts"
   }
