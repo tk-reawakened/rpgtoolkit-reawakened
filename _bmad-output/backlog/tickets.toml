@@ -19,4 +19,5 @@
 # ID 66 maps issue #3758 (browser player AudioContext probe timeouts).
 # IDs 67 and 68 map existing audio issues #3740 and #3706.
 # ID 72 maps issue #4018; ID 73 maps issue #4053 (host conformance conflict choice).
-next_id = 74
+# ID 74 maps issue #4110; ID 75 is reserved for issue #2005 pending PR #4081; ID 76 maps issue #4165.
+next_id = 77
