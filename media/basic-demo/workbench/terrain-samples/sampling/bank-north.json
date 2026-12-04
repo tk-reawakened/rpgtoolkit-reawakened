@@ -1,0 +1,26 @@
+{
+  "name": "bank-north",
+  "source": "../../../reference/landscape-and-water.png",
+  "operations": [
+    {
+      "op": "crop",
+      "rect": [
+        221,
+        437,
+        91,
+        92
+      ]
+    },
+    {
+      "op": "pixelate",
+      "size": [
+        32,
+        32
+      ]
+    },
+    {
+      "op": "reduce-colors",
+      "colors": 34
+    }
+  ]
+}

@@ -1,0 +1,2758 @@
+{
+  "format": "pixel-art-studio-packed-v1",
+  "image": "../../Bitmap/epic-33-combined-atlas.png",
+  "tile_size": 32,
+  "size": [
+    512,
+    640
+  ],
+  "frames": {
+    "brick-street-a": {
+      "rect": [
+        0,
+        0,
+        32,
+        96
+      ],
+      "pivot": [
+        16,
+        96
+      ],
+      "source": "street",
+      "source_rect": [
+        15,
+        20,
+        90,
+        277
+      ],
+      "treatment": "opaque"
+    },
+    "brick-branch": {
+      "rect": [
+        32,
+        0,
+        32,
+        96
+      ],
+      "pivot": [
+        16,
+        96
+      ],
+      "source": "street",
+      "source_rect": [
+        118,
+        20,
+        88,
+        277
+      ],
+      "treatment": "opaque"
+    },
+    "brick-street-b": {
+      "rect": [
+        64,
+        0,
+        32,
+        96
+      ],
+      "pivot": [
+        16,
+        96
+      ],
+      "source": "street",
+      "source_rect": [
+        218,
+        20,
+        91,
+        277
+      ],
+      "treatment": "opaque"
+    },
+    "brick-street-c": {
+      "rect": [
+        96,
+        0,
+        32,
+        96
+      ],
+      "pivot": [
+        16,
+        96
+      ],
+      "source": "street",
+      "source_rect": [
+        322,
+        20,
+        91,
+        277
+      ],
+      "treatment": "opaque"
+    },
+    "brick-vertical": {
+      "rect": [
+        128,
+        0,
+        32,
+        96
+      ],
+      "pivot": [
+        16,
+        96
+      ],
+      "source": "street",
+      "source_rect": [
+        433,
+        20,
+        89,
+        277
+      ],
+      "treatment": "opaque"
+    },
+    "asphalt-turn": {
+      "rect": [
+        160,
+        0,
+        32,
+        96
+      ],
+      "pivot": [
+        16,
+        96
+      ],
+      "source": "street",
+      "source_rect": [
+        537,
+        20,
+        87,
+        277
+      ],
+      "treatment": "shape"
+    },
+    "asphalt-crosswalk-a": {
+      "rect": [
+        192,
+        0,
+        32,
+        96
+      ],
+      "pivot": [
+        16,
+        96
+      ],
+      "source": "street",
+      "source_rect": [
+        638,
+        20,
+        90,
+        277
+      ],
+      "treatment": "opaque"
+    },
+    "asphalt-crosswalk-b": {
+      "rect": [
+        224,
+        0,
+        32,
+        96
+      ],
+      "pivot": [
+        16,
+        96
+      ],
+      "source": "street",
+      "source_rect": [
+        742,
+        20,
+        89,
+        277
+      ],
+      "treatment": "opaque"
+    },
+    "asphalt-crosswalk-c": {
+      "rect": [
+        256,
+        0,
+        32,
+        96
+      ],
+      "pivot": [
+        16,
+        96
+      ],
+      "source": "street",
+      "source_rect": [
+        851,
+        20,
+        90,
+        277
+      ],
+      "treatment": "opaque"
+    },
+    "asphalt-crossroads": {
+      "rect": [
+        288,
+        0,
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        96
+      ],
+      "source": "street",
+      "source_rect": [
+        960,
+        20,
+        288,
+        277
+      ],
+      "treatment": "shape"
+    },
+    "brick-crossroads": {
+      "rect": [
+        384,
+        0,
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        96
+      ],
+      "source": "street",
+      "source_rect": [
+        18,
+        549,
+        292,
+        279
+      ],
+      "treatment": "shape"
+    },
+    "sidewalk-slab-1": {
+      "rect": [
+        0,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        15,
+        320,
+        90,
+        94
+      ],
+      "treatment": "opaque"
+    },
+    "sidewalk-slab-2": {
+      "rect": [
+        32,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        118,
+        320,
+        88,
+        94
+      ],
+      "treatment": "opaque"
+    },
+    "sidewalk-slab-3": {
+      "rect": [
+        64,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        218,
+        320,
+        91,
+        94
+      ],
+      "treatment": "opaque"
+    },
+    "sidewalk-slab-4": {
+      "rect": [
+        96,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        322,
+        320,
+        91,
+        94
+      ],
+      "treatment": "opaque"
+    },
+    "sidewalk-slab-5": {
+      "rect": [
+        128,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        433,
+        320,
+        89,
+        94
+      ],
+      "treatment": "opaque"
+    },
+    "sidewalk-corner-1": {
+      "rect": [
+        160,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        537,
+        320,
+        87,
+        94
+      ],
+      "treatment": "shape"
+    },
+    "sidewalk-corner-2": {
+      "rect": [
+        192,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        638,
+        320,
+        90,
+        94
+      ],
+      "treatment": "shape"
+    },
+    "sidewalk-corner-3": {
+      "rect": [
+        224,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        742,
+        320,
+        89,
+        94
+      ],
+      "treatment": "shape"
+    },
+    "sidewalk-slab-6": {
+      "rect": [
+        256,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        15,
+        431,
+        90,
+        94
+      ],
+      "treatment": "opaque"
+    },
+    "sidewalk-slab-7": {
+      "rect": [
+        288,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        118,
+        431,
+        88,
+        94
+      ],
+      "treatment": "opaque"
+    },
+    "sidewalk-slab-8": {
+      "rect": [
+        320,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        218,
+        431,
+        91,
+        94
+      ],
+      "treatment": "opaque"
+    },
+    "sidewalk-slab-9": {
+      "rect": [
+        352,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        322,
+        431,
+        91,
+        94
+      ],
+      "treatment": "opaque"
+    },
+    "sidewalk-slab-10": {
+      "rect": [
+        384,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        433,
+        431,
+        89,
+        94
+      ],
+      "treatment": "opaque"
+    },
+    "sidewalk-diagonal-end": {
+      "rect": [
+        416,
+        96,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        537,
+        431,
+        87,
+        94
+      ],
+      "treatment": "shape"
+    },
+    "sidewalk-diagonal-wide": {
+      "rect": [
+        448,
+        96,
+        64,
+        32
+      ],
+      "pivot": [
+        32,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        638,
+        429,
+        194,
+        98
+      ],
+      "treatment": "shape"
+    },
+    "stone-wall-a": {
+      "rect": [
+        0,
+        128,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        847,
+        335,
+        99,
+        74
+      ],
+      "treatment": "prop"
+    },
+    "stone-wall-b": {
+      "rect": [
+        32,
+        128,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        950,
+        335,
+        100,
+        74
+      ],
+      "treatment": "prop"
+    },
+    "stone-wall-long": {
+      "rect": [
+        64,
+        128,
+        64,
+        32
+      ],
+      "pivot": [
+        32,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        1055,
+        332,
+        193,
+        78
+      ],
+      "treatment": "prop"
+    },
+    "brick-wall-a": {
+      "rect": [
+        128,
+        128,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        317,
+        591,
+        103,
+        77
+      ],
+      "treatment": "prop"
+    },
+    "brick-wall-b": {
+      "rect": [
+        160,
+        128,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        424,
+        591,
+        104,
+        77
+      ],
+      "treatment": "prop"
+    },
+    "brick-wall-angle": {
+      "rect": [
+        192,
+        128,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        530,
+        589,
+        105,
+        87
+      ],
+      "treatment": "prop"
+    },
+    "brick-wall-post": {
+      "rect": [
+        224,
+        128,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        636,
+        602,
+        97,
+        74
+      ],
+      "treatment": "prop"
+    },
+    "brick-wall-c": {
+      "rect": [
+        256,
+        128,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        317,
+        692,
+        105,
+        83
+      ],
+      "treatment": "prop"
+    },
+    "stone-wall-c": {
+      "rect": [
+        288,
+        128,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        424,
+        694,
+        106,
+        78
+      ],
+      "treatment": "prop"
+    },
+    "stone-wall-corner": {
+      "rect": [
+        320,
+        128,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        530,
+        694,
+        104,
+        80
+      ],
+      "treatment": "prop"
+    },
+    "wood-picket-a": {
+      "rect": [
+        0,
+        160,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        848,
+        440,
+        99,
+        79
+      ],
+      "treatment": "prop"
+    },
+    "wood-picket-b": {
+      "rect": [
+        32,
+        160,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        951,
+        440,
+        100,
+        79
+      ],
+      "treatment": "prop"
+    },
+    "iron-fence-long": {
+      "rect": [
+        64,
+        160,
+        64,
+        32
+      ],
+      "pivot": [
+        32,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        1056,
+        441,
+        191,
+        79
+      ],
+      "treatment": "prop"
+    },
+    "wood-rail-a": {
+      "rect": [
+        128,
+        160,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        848,
+        533,
+        99,
+        79
+      ],
+      "treatment": "prop"
+    },
+    "wood-rail-b": {
+      "rect": [
+        160,
+        160,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        949,
+        533,
+        103,
+        79
+      ],
+      "treatment": "prop"
+    },
+    "iron-railing-long": {
+      "rect": [
+        192,
+        160,
+        64,
+        32
+      ],
+      "pivot": [
+        32,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        1055,
+        533,
+        192,
+        79
+      ],
+      "treatment": "prop"
+    },
+    "iron-fence-short": {
+      "rect": [
+        256,
+        160,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        636,
+        704,
+        95,
+        72
+      ],
+      "treatment": "prop"
+    },
+    "rune-paver-a": {
+      "rect": [
+        0,
+        192,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        736,
+        603,
+        98,
+        103
+      ],
+      "treatment": "prop"
+    },
+    "rune-paver-b": {
+      "rect": [
+        32,
+        192,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        736,
+        707,
+        98,
+        103
+      ],
+      "treatment": "prop"
+    },
+    "manhole-cover": {
+      "rect": [
+        64,
+        192,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        853,
+        626,
+        87,
+        85
+      ],
+      "treatment": "prop"
+    },
+    "storm-drain": {
+      "rect": [
+        96,
+        192,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        956,
+        633,
+        89,
+        71
+      ],
+      "treatment": "prop"
+    },
+    "rune-marker": {
+      "rect": [
+        128,
+        192,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        1063,
+        632,
+        66,
+        73
+      ],
+      "treatment": "prop"
+    },
+    "flower-box": {
+      "rect": [
+        160,
+        192,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        1145,
+        631,
+        100,
+        68
+      ],
+      "treatment": "prop"
+    },
+    "square-tree-grate": {
+      "rect": [
+        192,
+        192,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        845,
+        714,
+        102,
+        98
+      ],
+      "treatment": "prop"
+    },
+    "small-flower-box": {
+      "rect": [
+        224,
+        192,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        947,
+        724,
+        100,
+        83
+      ],
+      "treatment": "prop"
+    },
+    "square-flower-box": {
+      "rect": [
+        256,
+        192,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        1058,
+        716,
+        87,
+        91
+      ],
+      "treatment": "prop"
+    },
+    "tree-in-grate": {
+      "rect": [
+        288,
+        192,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "street",
+      "source_rect": [
+        1148,
+        713,
+        100,
+        99
+      ],
+      "treatment": "prop"
+    },
+    "grass-a": {
+      "rect": [
+        0,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        15,
+        20,
+        94,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "grass-tufts-a": {
+      "rect": [
+        32,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        117,
+        20,
+        95,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "grass-white-flowers-a": {
+      "rect": [
+        64,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        219,
+        20,
+        94,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "grass-yellow-flowers-a": {
+      "rect": [
+        96,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        322,
+        20,
+        94,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "grass-shade-east": {
+      "rect": [
+        128,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        425,
+        20,
+        93,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "grass-shade-west": {
+      "rect": [
+        160,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        528,
+        20,
+        93,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "grass-b": {
+      "rect": [
+        192,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        15,
+        120,
+        94,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "grass-tufts-b": {
+      "rect": [
+        224,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        117,
+        120,
+        95,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "grass-tufts-c": {
+      "rect": [
+        256,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        219,
+        120,
+        94,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "grass-shaded-yellow-flowers": {
+      "rect": [
+        288,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        322,
+        120,
+        94,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "grass-shade-bend-a": {
+      "rect": [
+        320,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        425,
+        120,
+        93,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "grass-shade-bend-b": {
+      "rect": [
+        352,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        528,
+        120,
+        93,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "dirt-trail-a": {
+      "rect": [
+        384,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        15,
+        220,
+        94,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "dirt-trail-b": {
+      "rect": [
+        416,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        117,
+        220,
+        95,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "dirt-trail-gravel-a": {
+      "rect": [
+        448,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        219,
+        220,
+        94,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "dirt-trail-gravel-b": {
+      "rect": [
+        480,
+        224,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        322,
+        220,
+        94,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "dirt-trail-gravel-c": {
+      "rect": [
+        0,
+        256,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        425,
+        220,
+        93,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "dirt-trail-bend": {
+      "rect": [
+        32,
+        256,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        528,
+        220,
+        93,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "dirt-grass-a": {
+      "rect": [
+        64,
+        256,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        15,
+        320,
+        94,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "dirt-grass-b": {
+      "rect": [
+        96,
+        256,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        117,
+        320,
+        95,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "grass-white-flowers-b": {
+      "rect": [
+        128,
+        256,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        219,
+        320,
+        94,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "grass-yellow-flowers-b": {
+      "rect": [
+        160,
+        256,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        322,
+        320,
+        94,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "grass-shaded-flowers": {
+      "rect": [
+        192,
+        256,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        425,
+        320,
+        93,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "grass-shade-corner": {
+      "rect": [
+        224,
+        256,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        528,
+        320,
+        93,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "stone-paved-a": {
+      "rect": [
+        0,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        643,
+        20,
+        95,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "stone-paved-b": {
+      "rect": [
+        32,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        745,
+        20,
+        95,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "stone-paved-c": {
+      "rect": [
+        64,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        847,
+        20,
+        95,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "stone-grass-edge-east": {
+      "rect": [
+        96,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        950,
+        20,
+        95,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "stone-grass-inset-a": {
+      "rect": [
+        128,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        1053,
+        20,
+        94,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "stone-grass-inset-b": {
+      "rect": [
+        160,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        1155,
+        20,
+        93,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "stone-paved-d": {
+      "rect": [
+        192,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        643,
+        120,
+        95,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "stone-grass-inset-c": {
+      "rect": [
+        224,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        745,
+        120,
+        95,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "stone-grass-edge-a": {
+      "rect": [
+        256,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        847,
+        120,
+        95,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "stone-grass-soft-edge": {
+      "rect": [
+        288,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        950,
+        120,
+        95,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "stone-grass-edge-b": {
+      "rect": [
+        320,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        1155,
+        120,
+        93,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "stone-paved-e": {
+      "rect": [
+        352,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        643,
+        220,
+        95,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "stone-grass-corner-a": {
+      "rect": [
+        384,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        745,
+        220,
+        95,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "stone-grass-edge-c": {
+      "rect": [
+        416,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        847,
+        220,
+        95,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "stone-paved-f": {
+      "rect": [
+        448,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        643,
+        320,
+        95,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "stone-grass-corner-b": {
+      "rect": [
+        480,
+        288,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        745,
+        320,
+        95,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "stone-paved-large": {
+      "rect": [
+        0,
+        320,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "source": "landscape",
+      "source_rect": [
+        1053,
+        219,
+        195,
+        193
+      ],
+      "treatment": "opaque"
+    },
+    "stepping-stones-a": {
+      "rect": [
+        0,
+        384,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        953,
+        224,
+        83,
+        88
+      ],
+      "treatment": "prop"
+    },
+    "stepping-stones-b": {
+      "rect": [
+        32,
+        384,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        850,
+        325,
+        93,
+        85
+      ],
+      "treatment": "prop"
+    },
+    "hedge-long-a": {
+      "rect": [
+        64,
+        384,
+        64,
+        32
+      ],
+      "pivot": [
+        32,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        642,
+        439,
+        201,
+        83
+      ],
+      "treatment": "prop"
+    },
+    "hedge-short": {
+      "rect": [
+        128,
+        384,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        846,
+        439,
+        100,
+        83
+      ],
+      "treatment": "prop"
+    },
+    "hedge-long-b": {
+      "rect": [
+        160,
+        384,
+        64,
+        32
+      ],
+      "pivot": [
+        32,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        949,
+        439,
+        198,
+        83
+      ],
+      "treatment": "prop"
+    },
+    "hedge-corner": {
+      "rect": [
+        224,
+        384,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        1149,
+        433,
+        107,
+        104
+      ],
+      "treatment": "prop"
+    },
+    "shrub-a": {
+      "rect": [
+        256,
+        384,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        641,
+        534,
+        102,
+        98
+      ],
+      "treatment": "prop"
+    },
+    "shrub-b": {
+      "rect": [
+        288,
+        384,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        744,
+        533,
+        99,
+        99
+      ],
+      "treatment": "prop"
+    },
+    "flowering-shrub": {
+      "rect": [
+        320,
+        384,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        845,
+        531,
+        102,
+        101
+      ],
+      "treatment": "prop"
+    },
+    "planter-a": {
+      "rect": [
+        352,
+        384,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        640,
+        641,
+        99,
+        83
+      ],
+      "treatment": "prop"
+    },
+    "planter-b": {
+      "rect": [
+        384,
+        384,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        742,
+        641,
+        102,
+        83
+      ],
+      "treatment": "prop"
+    },
+    "planter-c": {
+      "rect": [
+        416,
+        384,
+        64,
+        32
+      ],
+      "pivot": [
+        32,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        846,
+        641,
+        131,
+        83
+      ],
+      "treatment": "prop"
+    },
+    "mossy-rock-large": {
+      "rect": [
+        480,
+        384,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        638,
+        742,
+        101,
+        90
+      ],
+      "treatment": "prop"
+    },
+    "mossy-rock-small": {
+      "rect": [
+        0,
+        416,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        742,
+        742,
+        102,
+        90
+      ],
+      "treatment": "prop"
+    },
+    "fern": {
+      "rect": [
+        32,
+        416,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        845,
+        743,
+        106,
+        90
+      ],
+      "treatment": "prop"
+    },
+    "fallen-branch": {
+      "rect": [
+        64,
+        416,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        952,
+        748,
+        89,
+        81
+      ],
+      "treatment": "prop"
+    },
+    "deciduous-tree": {
+      "rect": [
+        96,
+        416,
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        88
+      ],
+      "source": "landscape",
+      "source_rect": [
+        989,
+        537,
+        273,
+        296
+      ],
+      "treatment": "tree"
+    },
+    "water-fill-a": {
+      "rect": [
+        0,
+        512,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        15,
+        437,
+        94,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "water-lily-pads": {
+      "rect": [
+        32,
+        512,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        117,
+        437,
+        95,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "water-bank-north-a": {
+      "rect": [
+        64,
+        512,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        219,
+        437,
+        94,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "water-bank-north-b": {
+      "rect": [
+        96,
+        512,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        322,
+        437,
+        94,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "water-bank-north-neck": {
+      "rect": [
+        128,
+        512,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        425,
+        437,
+        93,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "water-bank-bend-ne": {
+      "rect": [
+        160,
+        512,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        528,
+        437,
+        93,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "water-bank-west-a": {
+      "rect": [
+        0,
+        544,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        15,
+        538,
+        94,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "water-fill-b": {
+      "rect": [
+        32,
+        544,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        117,
+        538,
+        95,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "water-near-grass": {
+      "rect": [
+        64,
+        544,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        219,
+        538,
+        94,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "water-bridge-a": {
+      "rect": [
+        96,
+        544,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        322,
+        538,
+        94,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "water-bridge-b": {
+      "rect": [
+        128,
+        544,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        425,
+        538,
+        93,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "waterfall-a": {
+      "rect": [
+        160,
+        544,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        528,
+        538,
+        93,
+        91
+      ],
+      "treatment": "opaque"
+    },
+    "water-bank-west-b": {
+      "rect": [
+        0,
+        576,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        15,
+        639,
+        94,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "water-ripple-a": {
+      "rect": [
+        32,
+        576,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        117,
+        639,
+        95,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "water-ripple-b": {
+      "rect": [
+        64,
+        576,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        219,
+        639,
+        94,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "water-bridge-c": {
+      "rect": [
+        96,
+        576,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        322,
+        639,
+        94,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "water-bridge-d": {
+      "rect": [
+        128,
+        576,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        425,
+        639,
+        93,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "water-fill-c": {
+      "rect": [
+        160,
+        576,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        528,
+        639,
+        93,
+        92
+      ],
+      "treatment": "opaque"
+    },
+    "water-bank-bend-sw": {
+      "rect": [
+        0,
+        608,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        15,
+        741,
+        94,
+        93
+      ],
+      "treatment": "opaque"
+    },
+    "water-bank-south-a": {
+      "rect": [
+        32,
+        608,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        117,
+        741,
+        95,
+        93
+      ],
+      "treatment": "opaque"
+    },
+    "water-bank-south-b": {
+      "rect": [
+        64,
+        608,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        219,
+        741,
+        94,
+        93
+      ],
+      "treatment": "opaque"
+    },
+    "waterfall-b": {
+      "rect": [
+        96,
+        608,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        322,
+        741,
+        94,
+        93
+      ],
+      "treatment": "opaque"
+    },
+    "water-fill-d": {
+      "rect": [
+        128,
+        608,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        425,
+        741,
+        93,
+        93
+      ],
+      "treatment": "opaque"
+    },
+    "water-bank-bend-se": {
+      "rect": [
+        160,
+        608,
+        32,
+        32
+      ],
+      "pivot": [
+        16,
+        32
+      ],
+      "source": "landscape",
+      "source_rect": [
+        528,
+        741,
+        93,
+        93
+      ],
+      "treatment": "opaque"
+    }
+  },
+  "sections": [
+    {
+      "name": "street",
+      "row": 0,
+      "height": 3
+    },
+    {
+      "name": "sidewalks",
+      "row": 3,
+      "height": 1
+    },
+    {
+      "name": "walls",
+      "row": 4,
+      "height": 1
+    },
+    {
+      "name": "fences",
+      "row": 5,
+      "height": 1
+    },
+    {
+      "name": "street-details",
+      "row": 6,
+      "height": 1
+    },
+    {
+      "name": "grass-and-dirt",
+      "row": 7,
+      "height": 2
+    },
+    {
+      "name": "stone-paving",
+      "row": 9,
+      "height": 3
+    },
+    {
+      "name": "garden",
+      "row": 12,
+      "height": 4
+    },
+    {
+      "name": "water",
+      "row": 16,
+      "height": 4
+    }
+  ]
+}

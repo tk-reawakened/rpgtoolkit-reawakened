@@ -411,6 +411,8 @@ These are content goals, not claims that the current engine already implements e
 
 ## Default content and assets
 
+The [project artwork archive](../../media/basic-demo/README.md) holds the atlases, source art and placement data created for Epic 33. Add new atlases there with their sources as they are made.
+
 **Accepted art direction: lush modern-fantasy pixel art.** Jensen supplied the Brookvale editor screenshot as the concrete reference: “Style... but modern.” The reference is the game artwork inside the editor, not its surrounding dark UI. See the [connected editor mockup reference](../../docs/design/connected-editor/README.md).
 
 Preserve the scene's rich, closely shaded pixel-art detail, rounded leafy trees, colourful planting, textured roofs and paths, warm windows, small expressive characters and elevated top-down view. This is not a request for minimalist, coarse or deliberately low-detail pixel art.

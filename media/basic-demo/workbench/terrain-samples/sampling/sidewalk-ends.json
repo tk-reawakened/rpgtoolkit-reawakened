@@ -1,0 +1,26 @@
+{
+  "name": "sidewalk-ends",
+  "source": "../../../reference/street-and-masonry.png",
+  "operations": [
+    {
+      "op": "crop",
+      "rect": [
+        641,
+        322,
+        86,
+        88
+      ]
+    },
+    {
+      "op": "pixelate",
+      "size": [
+        32,
+        32
+      ]
+    },
+    {
+      "op": "reduce-colors",
+      "colors": 32
+    }
+  ]
+}
