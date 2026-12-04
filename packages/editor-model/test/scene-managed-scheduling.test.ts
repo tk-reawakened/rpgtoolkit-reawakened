@@ -6,7 +6,7 @@ import { expandTileToRgba, newProjectMainFile, readTileset, utf8Encode, writeMai
 import type { AssetPack, ArtworkSource, NativeTile, NativeTileSample, Scene, Tileset } from "@tk-reawakened/native-data";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { buildTerrainSceneLaunch, createDocumentWorkspace, createSceneBuildOwnership, createSceneBuildOwnershipStorage, prepareTerrainSceneProject, writePreparedTerrainSceneProject } from "../src/index.ts";
+import { buildTerrainSceneLaunch, createDocumentWorkspace, createSceneBuildOwnership, createSceneBuildOwnershipStorage, prepareTerrainSceneProject, previewTerrainSceneProject, writePreparedTerrainSceneProject } from "../src/index.ts";
 import { buildSceneTerrain } from "../src/scene-terrain-build.ts";
 import { compileSceneProject } from "../src/terrain-scene-project.ts";
 import { exampleCharacter } from "./fixtures.ts";
@@ -428,6 +428,141 @@ void test("managed raster growth is refused for placed-pack images and mixed-cas
   ok(!growth.ok);
   ok(boundedRasterReads >= 2);
   equal(wholeRasterReads, 0);
+});
+
+function placedPackFiles(board: string, packPath: string, image: string): Record<string, Uint8Array> {
+  const scene: Scene = {
+    contract: "scene", version: "1.0.0-pre.2", projection: "2d", size: { width: 1, height: 1 },
+    floors: [{ id: "ground" }],
+    placedPacks: [{ instanceId: "prop-1", pack: packPath, asset: "prop", floor: "ground", x: 0, y: 0 }],
+  };
+  const pack: AssetPack = {
+    contract: "asset-pack", version: "1.0.0-pre.1", name: "Props", projection: "2d",
+    grid: { tileWidth: 32, tileHeight: 32 },
+    sources: [{ id: "sheet", file: image.toLowerCase() }],
+    assets: [{
+      id: "prop", name: "Prop", kind: "prop", anchor: { x: 0, y: 0, snap: "bottom-center" },
+      visuals: [{ source: "sheet", rect: [0, 0, 1, 1] }],
+    }],
+  };
+  return { [board]: json(scene), [packPath]: json(pack), [image]: png({ w: 1, h: 1, rgba: Uint8Array.of(11, 22, 33, 255) }) };
+}
+
+void test("a main-less scene alias keeps the generated pack image in the canonical Bitmap folder", async () => {
+  const root = "Game/Anthology/Chapter";
+  const canonicalScene = `${root}/Boards/start.tkrscn`;
+  const host = createMemoryPlatformServices({
+    files: placedPackFiles(canonicalScene, `${root}/Packs/props.tkrpack`, `${root}/Bitmap/prop.png`),
+  });
+  const result = await compileSceneProject({
+    fs: host.fs, projectId: "memory-project", signal: new AbortController().signal,
+    checkInputState: null, scenePath: canonicalScene.toUpperCase(),
+  });
+  if (!result.ok) throw new Error(JSON.stringify(result.problems));
+  deepEqual(result.built.outputs.map(({ path }) => path), [
+    `${root}/Bitmap/.tkr-generated/${digest(utf8Encode(canonicalScene))}/prop-1-0.png`,
+    `${root}/Boards/start.brd`,
+  ]);
+});
+
+
+void test("preview loads pack pixels from the declared game root with nested Boards folders", async () => {
+  const root = "Game/Quest";
+  const scenePath = `${root}/Boards/Region/Boards/start.tkrscn`;
+  const main = writeMainFile({ ...newProjectMainFile(), projectPath: root });
+  ok(main.ok);
+  const files = {
+    ...placedPackFiles(scenePath, `${root}/Packs/props.tkrpack`, `${root}/Bitmap/prop.png`),
+    [`${root}/Main/demo.gam`]: main.value,
+  };
+  const host = createMemoryPlatformServices({ files });
+  const preview = await previewTerrainSceneProject({
+    fs: host.fs, projectId: "memory-project", signal: new AbortController().signal,
+    checkInputState: null, scenePath,
+  });
+  ok(preview.ok, preview.ok ? "" : JSON.stringify(preview.problems));
+  const drawnPack = preview.preview.drawList.commands.find((command) =>
+    command.kind === "blit" && "asset" in command.source && command.source.asset.startsWith(`${root}/Bitmap/.tkr-generated/`.toLowerCase()));
+  ok(drawnPack, "preview must resolve generated pack image beneath the declared game Bitmap");
+  if (drawnPack?.kind !== "blit" || !("asset" in drawnPack.source)) throw new Error("missing generated image blit");
+  const [x, y] = [drawnPack.dst.x, drawnPack.dst.y];
+  deepEqual([...preview.preview.rgba.slice((y * preview.preview.width + x) * 4, (y * preview.preview.width + x) * 4 + 4)], [11, 22, 33, 255]);
+});
+
+void test("preview resolves pack pixels inside a declared non-Game project folder", async () => {
+  const root = "Quest";
+  const scenePath = `${root}/Boards/Region/Boards/start.tkrscn`;
+  const main = writeMainFile({ ...newProjectMainFile(), initBoard: "start.brd" });
+  ok(main.ok);
+  const host = createMemoryPlatformServices({
+    files: {
+      ...placedPackFiles(scenePath, `${root}/Packs/props.tkrpack`, `${root}/Bitmap/prop.png`),
+      [`${root}/Main/demo.gam`]: main.value,
+    },
+  });
+  const preview = await previewTerrainSceneProject({
+    fs: host.fs, projectId: "memory-project", signal: new AbortController().signal,
+    checkInputState: null, scenePath,
+  });
+  ok(preview.ok, preview.ok ? "" : JSON.stringify(preview.problems));
+  const drawnPack = preview.preview.drawList.commands.find((command) =>
+    command.kind === "blit" && "asset" in command.source && command.source.asset.startsWith("bitmap/.tkr-generated/"));
+  ok(drawnPack, "preview must resolve generated pack image under the declared non-Game Bitmap folder");
+  if (drawnPack?.kind !== "blit" || !("asset" in drawnPack.source)) throw new Error("missing generated image blit");
+  const [x, y] = [drawnPack.dst.x, drawnPack.dst.y];
+  deepEqual([...preview.preview.rgba.slice((y * preview.preview.width + x) * 4, (y * preview.preview.width + x) * 4 + 4)], [11, 22, 33, 255]);
+});
+
+void test("valid root Main saves with malformed Main present and rejects it becoming valid", async () => {
+  const main = writeMainFile({ ...newProjectMainFile(), initBoard: "start.brd" });
+  ok(main.ok);
+  const files = {
+    ...placedPackFiles(scenePath, "Packs/props.tkrpack", "Bitmap/prop.png"),
+    "Main/demo.gam": main.value,
+    "Main/broken.gam": utf8Encode("malformed Main"),
+    "Game/unrelated.txt": utf8Encode("not a declared game"),
+  };
+  const host = createMemoryPlatformServices({ files });
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
+  try {
+    const ownership = createSceneBuildOwnership({
+      fs: host.fs, history: workspace.history, storage: createSceneBuildOwnershipStorage(host.fs),
+    });
+    const prepared = await prepareTerrainSceneProject({
+      fs: host.fs, projectId: "memory-project", signal: new AbortController().signal,
+      checkInputState: null, scenePath, ownership,
+    });
+    ok(prepared.ok, prepared.ok ? "" : JSON.stringify(prepared.problems));
+    equal(prepared.projectFolder, "");
+    deepEqual(prepared.built.outputs.map(({ path }) => path), [
+      `Bitmap/.tkr-generated/${digest(utf8Encode(scenePath))}/prop-1-0.png`,
+      "Boards/start.brd",
+    ]);
+    const saved = await writePreparedTerrainSceneProject(prepared, ownership);
+    ok(saved.ok, JSON.stringify(saved));
+  } finally {
+    workspace.dispose();
+  }
+
+  const raceHost = createMemoryPlatformServices({ files });
+  const raceWorkspace = createDocumentWorkspace({ projectId: "memory-project", services: raceHost });
+  try {
+    const ownership = createSceneBuildOwnership({
+      fs: raceHost.fs, history: raceWorkspace.history, storage: createSceneBuildOwnershipStorage(raceHost.fs),
+    });
+    const prepared = await prepareTerrainSceneProject({
+      fs: raceHost.fs, projectId: "memory-project", signal: new AbortController().signal,
+      checkInputState: null, scenePath, ownership,
+    });
+    ok(prepared.ok, prepared.ok ? "" : JSON.stringify(prepared.problems));
+    ok((await raceHost.fs.write("Main/broken.gam", main.value)).ok);
+    const refused = await writePreparedTerrainSceneProject(prepared, ownership);
+    ok(!refused.ok, JSON.stringify(refused));
+    ok(JSON.stringify(refused).includes("Main/broken.gam changed on disk during the build"), JSON.stringify(refused));
+    equal(raceHost.bytesOf(prepared.built.outputs[0]!.path), undefined);
+  } finally {
+    raceWorkspace.dispose();
+  }
 });
 
 void test("compiler publication scope contains actual dependencies and checks live authoring synchronously", async () => {

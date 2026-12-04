@@ -2147,7 +2147,7 @@ test("browser artwork save refuses visibly when the saved-revision checkpoint ca
   await firstLayer.getByLabel("Name").fill("Unsaved revision");
   await firstLayer.getByLabel("Name").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
   await page.getByRole("button", { name: "Save active editor" }).click();
-  await expect(editor.getByRole("status")).toContainText("nothing was written");
+  await expect(editor.getByRole("status").filter({ hasText: /^Could not save / })).toContainText("nothing was written");
   await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes` })).toBeVisible();
   expect(await storedBytes(page, folder, fixture.path)).toEqual(originalBytes);
 });

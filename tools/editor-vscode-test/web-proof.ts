@@ -6,13 +6,14 @@ import { CONNECTED_BOARD, CONNECTED_ITEM, runConnectedAuthoringProof } from "./c
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { BinaryReader, decodeBoard, readAnimation, readBoard, readMainFile, readPreVectorBoard } from "@tk-reawakened/core";
-import { boardExtent, boardToScreen, cellCentre, clampViewport, pixelToCell, screenToBoard, zoomTo, type BoardShape, type Cell, type Viewport } from "@tk-reawakened/editor-model";
+import { boardExtent, boardToScreen, cellCentre, clampViewport, pixelToCell, screenToBoard, zoomTo, type BoardShape, type Cell, type CheckpointGroup, type Viewport } from "@tk-reawakened/editor-model";
 import type { expect as playwrightExpect, ElementHandle, Frame, Locator, Page } from "@playwright/test";
 import { autosaveSetting, combineProofErrors, decodePersistedBytes, openedDocumentUri } from "./lifecycle.ts";
 import { pollNoFrameMatching, pollPageFrames } from "./frame-poll.ts";
 import { runVscodeArtProof } from "./art-proof.ts";
 import { openNativeQuickOpenFile } from "./native-quick-open.ts";
 import { runVscodeContextualHelpProof } from "./contextual-help-proof.ts";
+import { replayWizardProgress } from "./history-proof.ts";
 export { runVscodeCreatorTestsProof } from "./creator-tests-proof.ts";
 
 const copyBytesCommand = "Test: Copy Main File Bytes";
@@ -673,16 +674,6 @@ export async function runVscodeGuardProof(
   await expectNoPlayerScreen(page);
 }
 
-type WizardGroupRecord = {
-  readonly id: string;
-  readonly schema: number;
-  readonly reason: string;
-  readonly name: string | null;
-  readonly restores: string | null;
-  readonly files: readonly { readonly path: string; readonly before: string | null; readonly after: string | null; readonly status: string }[];
-  readonly uncovered: readonly unknown[];
-};
-
 async function proveWizardGroupFromBacking(
   projectPath: string,
   expectedName: string,
@@ -694,45 +685,31 @@ async function proveWizardGroupFromBacking(
   const folder = `${projectPath}/.tkr-history/groups/`;
   const allPaths = await tree();
   const records = allPaths.filter((path) => path.startsWith(folder) && path.endsWith(".json"));
-  const matching: { readonly path: string; readonly record: WizardGroupRecord }[] = [];
+  const decoder = new TextDecoder();
+  const matching: { readonly path: string; readonly record: CheckpointGroup }[] = [];
   for (const path of records) {
-    const record = JSON.parse(new TextDecoder().decode(await readBacking(path))) as WizardGroupRecord;
+    const record = JSON.parse(decoder.decode(await readBacking(path))) as CheckpointGroup;
     if (record.name === expectedName) matching.push({ path, record });
   }
   expect(matching, `${expectedName} wizard wrote one durable group record`).toHaveLength(1);
-  const { path: groupPath, record: manifest } = matching[0]!;
-  let group = manifest;
+  const { path: groupPath, record: group } = matching[0]!;
   const progressFolder = `${projectPath}/.tkr-history/progress/${group.id}/`;
-  const progressPaths = allPaths.filter((path) => {
-    if (!path.startsWith(progressFolder)) return false;
-    return /^\d+\.json$/.test(path.slice(progressFolder.length));
-  }).sort((a, b) => Number(b.slice(progressFolder.length, -5)) - Number(a.slice(progressFolder.length, -5)));
-  for (const progressPath of progressPaths) {
-    try {
-      const update = JSON.parse(new TextDecoder().decode(await readBacking(progressPath))) as WizardGroupRecord;
-      if (update.schema !== 1 || update.id !== group.id || !Array.isArray(update.files) || update.files.length !== group.files.length
-        || !update.files.every((file, index) => file.path === group.files[index]!.path && file.before === group.files[index]!.before
-          && (file.after === null || /^[a-f0-9]{64}$/.test(file.after))
-          && ["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "uncovered"].includes(file.status))) continue;
-      group = { ...group, files: update.files };
-      break;
-    } catch { /* A torn progress record leaves the preceding durable record authoritative. */ }
-  }
+  const files = await replayWizardProgress(group, allPaths.filter((path) => path.startsWith(progressFolder))
+    .map((path) => path.slice(progressFolder.length)), async (name) => decoder.decode(await readBacking(`${progressFolder}${name}`)));
   expect(groupPath).toBe(`${folder}${group.id}.json`);
   expect(group.schema).toBe(1);
   expect(group.reason).toBe("before-wizard");
   expect(group.name).toBe(expectedName);
   expect(group.restores).toBeNull();
   expect(group.uncovered).toEqual([]);
-  expect(group.files.map((item) => item.path).sort()).toEqual([...writtenPaths].sort());
-  expect(group.files.every((item) => item.before === null), "new wizard destinations are recorded absent before writing").toBe(true);
-  expect(group.files.every((item) => item.status === "written"), "all planned destinations were registered as written").toBe(true);
-  for (const path of writtenPaths) {
+  expect(group.files.map((item) => item.path)).toEqual(writtenPaths);
+  expect(group.files.every((item) => item.before === null && item.status === "pending"), "new wizard destinations are recorded absent and pending before writing").toBe(true);
+  expect(files.every((item) => item.status === "written"), "all planned destinations were registered as written").toBe(true);
+  for (const written of files) {
+    const path = written.path;
     const bytes = await readBacking(`${projectPath}/${path}`);
-    const written = group.files.find((item) => item.path === path);
-    expect(written?.after, `${path} records an actual written-byte SHA-256`).toBe(createHash("sha256").update(bytes).digest("hex"));
+    expect(written.after, `${path} records an actual written-byte SHA-256`).toBe(createHash("sha256").update(bytes).digest("hex"));
   }
-  expect(group.files.length).toBe(writtenPaths.length);
 }
 
 
@@ -835,7 +812,7 @@ export async function runVscodeNewProjectProof(
     expect(titles).toContain("Native wizard quest");
   }).toPass({ timeout: 60_000, intervals: [100, 250, 500, 1_000] });
   // Destination files appear before progress is durable; automatic open follows the completed wizard.
-  await proveWizardGroupFromBacking("__tkr_new_project", "New project", ["Main/Quest.gam", "Prg/start.prg", "Boards/start.brd"], tree, readBacking, expect);
+  await proveWizardGroupFromBacking("__tkr_new_project", "New project", ["Prg/start.prg", "Boards/start.brd", "Main/Quest.gam"], tree, readBacking, expect);
   await proveNativeHistoryUi(page, expect, tree, readBacking, historyHost);
   await proveNativeNewBoard(page, expect, tree, readBacking, historyHost);
   await proveNativeBitmapHistory(page, expect, tree, readBacking, historyHost);

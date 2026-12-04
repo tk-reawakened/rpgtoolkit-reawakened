@@ -44,6 +44,7 @@ export async function revalidateVscodeNativeRegionBrushCreation(options: {
   if (!targets.every(({ path }) => projectLayoutOwnerForDocumentPath(path, owners)?.mainPath === owner.mainPath)) return null;
   return revalidateNativeRegionBrushCreation({
     fs,
+    projectFolder: owner.layout.projectFolder,
     projectId,
     ownership: options.ownership ?? createSceneBuildOwnershipReader(fs),
     targets,

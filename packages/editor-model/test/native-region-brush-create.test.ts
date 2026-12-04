@@ -52,8 +52,9 @@ function fixture(pixel: readonly number[] = [255, 0, 0, 255], projectFolder = ""
   const tilesFolderPath = `${prefix}${tilesFolder}`;
   const files: Record<string, Uint8Array> = { [source]: original(), "Images/pixel.png": pixelPng(pixel) };
   if (projectFolder !== "") {
-    const main = writeMainFile({ ...newProjectMainFile(), projectPath: projectFolder.replace(/^Game\//i, "") }); ok(main.ok);
-    files["Main/demo.gam"] = main.value;
+    const packed = projectFolder.startsWith("Game/");
+    const main = writeMainFile({ ...newProjectMainFile(), projectPath: packed ? projectFolder.slice("Game/".length) : "" }); ok(main.ok);
+    files[packed ? "Main/demo.gam" : `${projectFolder}/Main/demo.gam`] = main.value;
   }
   const host = createMemoryPlatformServices({ files });
   const writes: string[] = [];
@@ -79,7 +80,7 @@ function fixture(pixel: readonly number[] = [255, 0, 0, 255], projectFolder = ""
     fs, projectId, hash: async (bytes) => digest(bytes), newId: () => `brush-${++sequence}`, time: () => "2026-12-02T00:00:00Z",
     guard: async () => null, consent: async () => { throw new Error("Creation must not ask to overwrite."); },
     revalidateCreation: async (_policy, targets) => revalidateNativeRegionBrushCreation({
-      fs, projectId, ownership, targets, signal: controller.signal, checkInputState: null, isCurrent: () => current, checkScope: null,
+      fs, projectId, projectFolder, ownership, targets, signal: controller.signal, checkInputState: null, isCurrent: () => current, checkScope: null,
     }),
   };
   const checkpoints = createCheckpointGroups(environment);
@@ -397,6 +398,40 @@ test("restart retry refuses a newly claimed native brush output before publishin
   equal(resumed.ok, false);
   deepEqual(f.writes.filter((path) => !path.startsWith(".tkr-history/")), before);
   equal((await f.host.fs.readProject(projectId, tilesetPath)).ok, false);
+});
+
+test("restart retry guards the loose game's generated target, not the workspace root", async () => {
+  const f = fixture(undefined, "Quest");
+  const createdPaths = [
+    "Quest/Tiles/Brush/source.tkrart",
+    "Quest/Tiles/Brush/cell-1-1.tkrtle",
+    "Quest/Tiles/Brush/cell-2-1.tkrtle",
+    "Quest/Tiles/Brush.tkrtst",
+  ];
+  const target = "Quest/Tiles/Brush.tst";
+  const decoy = "Tiles/Brush.tst";
+  const externalBytes = Uint8Array.of(7, 4, 1);
+  f.refuse(createdPaths[1]!);
+  const created = await f.create(); ok(created.ok, created.ok ? "" : created.error.message);
+  deepEqual(created.value.checkpoint.files.map(({ status }) => status), ["written", "failed", "pending", "pending"]);
+  f.refuse(null);
+
+  ok((await f.host.fs.writeProject(projectId, target, externalBytes)).ok);
+  const refused = await f.restart().retry(created.value.checkpoint.id);
+  equal(refused.ok, false, "retry must refuse the occupied Quest/Tiles/Brush.tst");
+  if (!refused.ok) match(refused.error.message, /Quest\/Tiles\/Brush\.tst already exists/);
+  deepEqual(f.writes.filter((path) => !path.startsWith(".tkr-history/")), createdPaths.slice(0, 1));
+  for (const path of createdPaths.slice(1)) equal(f.host.bytesOf(path), undefined);
+  deepEqual(f.host.bytesOf(target), externalBytes);
+
+  ok((await f.host.fs.deleteProject(projectId, target)).ok);
+  ok((await f.host.fs.writeProject(projectId, decoy, externalBytes)).ok);
+  const resumed = await f.restart().retry(created.value.checkpoint.id);
+  ok(resumed.ok, resumed.ok ? "" : resumed.error.message);
+  deepEqual(resumed.value.files.map(({ status }) => status), ["written", "written", "written", "written"]);
+  deepEqual(f.writes.filter((path) => !path.startsWith(".tkr-history/")), createdPaths);
+  deepEqual(f.host.bytesOf(decoy), externalBytes);
+  equal(f.host.bytesOf(target), undefined);
 });
 
 test("restart retry refuses a missing saved source dependency before publishing more files", async () => {

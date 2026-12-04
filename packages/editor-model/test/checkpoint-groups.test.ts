@@ -963,7 +963,7 @@ test("a queued creation checkpoint refuses an ancestor whose stored spelling cha
   ok(!refused.ok);
   equal(host.bytesOf("tiles/new.tkrart"), undefined);
 });
-test("creation retry keeps tileset then scene publication locks through checkpoint verification and dependent write", async () => {
+test("creation retry keeps tileset then scene publication locks through checkpoint verification and dependent write", { timeout: 2_000 }, async (t) => {
   const { host, env } = fixture();
   const root = "Tiles/brush.tkrtst";
   const tile = "Tiles/brush.tkrtle";
@@ -974,12 +974,35 @@ test("creation retry keeps tileset then scene publication locks through checkpoi
   const blocked = new Promise<void>((resolve) => { reached = resolve; });
   const gate = new Promise<void>((resolve) => { release = resolve; });
   const writes: string[] = [];
+  let queueLegacyAfterRetryManifest = false;
+  let legacySave: Promise<{ ok: boolean }> | undefined;
+  let legacyQueued!: () => void;
+  const legacyLockQueued = new Promise<void>((resolve) => { legacyQueued = resolve; });
   let sceneReached!: () => void;
   let releaseScene!: () => void;
   const sceneLocked = new Promise<void>((resolve) => { sceneReached = resolve; });
   const sceneGate = new Promise<void>((resolve) => { releaseScene = resolve; });
+  t.after(() => { releaseScene(); release(); });
   const fs: FileSystemService = {
     ...host.fs,
+    readProject(project, path) {
+      const result = host.fs.readProject(project, path);
+      if (!queueLegacyAfterRetryManifest || !path.startsWith(".tkr-history/groups/")) return result;
+      queueLegacyAfterRetryManifest = false;
+      return new Promise((resolve, reject) => {
+        result.then((value) => {
+          resolve(value);
+          // Resolving first queues recovery's continuation; this contender queues behind its lock.
+          queueMicrotask(() => {
+            legacySave = withTilesetProjectWriteLock("memory-project", async () => {
+              writes.push("legacy-tileset");
+              return host.fs.writeProject("memory-project", "Tiles/other.tst", bytes("legacy tileset"));
+            });
+            legacyQueued();
+          });
+        }, reject);
+      });
+    },
     async readProjectBounded(project, path, maxBytes, signal) {
       if (holdRead && path === root) { holdRead = false; reached(); await gate; }
       return host.fs.readProjectBounded(project, path, maxBytes, signal);
@@ -997,6 +1020,7 @@ test("creation retry keeps tileset then scene publication locks through checkpoi
   ], async () => null, null, null);
   ok(created.ok);
   deepEqual(created.value.files.map((file) => file.status), ["written", "failed"]);
+  queueLegacyAfterRetryManifest = true;
   const scenePublication = withSceneBuildProjectWrite("memory-project", async () => {
     sceneReached();
     await sceneGate;
@@ -1004,36 +1028,24 @@ test("creation retry keeps tileset then scene publication locks through checkpoi
   await sceneLocked;
   holdRead = true;
   const retry = groups.retry(created.value.id);
-  // All filesystem and hash work in this fixture is in-memory. At the next
-  // event-loop boundary retry has either queued for the scene lock or reached
-  // the blocked prerequisite read.
-  await new Promise<void>((resolve) => setImmediate(resolve));
-  let legacyStarted = false;
-  const legacySave = withTilesetProjectWriteLock("memory-project", async () => {
-    legacyStarted = true;
-    writes.push("legacy-tileset");
-    return host.fs.writeProject("memory-project", root, bytes("legacy tileset"));
-  });
+  let nextScenePublication: Promise<void> | undefined;
   try {
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    equal(legacyStarted, false, "retry acquires the tileset lock before waiting for scene publication");
-    equal(holdRead, true, "retry cannot verify prerequisites while an existing scene publication holds the lock");
+    await legacyLockQueued;
     releaseScene();
-    await blocked;
-    const nextScenePublication = withSceneBuildProjectWrite(env.projectId, async () => { writes.push("scene-publication"); });
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    equal(legacyStarted, false, "tileset publication remains blocked during verification");
-    deepEqual(writes, [], "scene publication remains blocked during verification");
+    ok(await Promise.race([blocked.then(() => true), retry.then(() => false)]),
+      "retry reaches prerequisite verification before settling");
+    nextScenePublication = withSceneBuildProjectWrite(env.projectId, async () => { writes.push("scene-publication"); });
     release();
     ok((await retry).ok);
     await nextScenePublication;
+    ok(legacySave !== undefined, "the legacy tileset save was queued");
     ok((await legacySave).ok);
-    equal(writes[0], "dependent-tile");
+    equal(writes[0], "dependent-tile", "retry holds scene publication and tileset locks through verification and its dependent write");
     deepEqual(writes.slice(1).sort(), ["legacy-tileset", "scene-publication"]);
   } finally {
     releaseScene();
     release();
-    await Promise.allSettled([retry, scenePublication, legacySave]);
+    await Promise.allSettled([retry, scenePublication, ...(legacySave === undefined ? [] : [legacySave]), nextScenePublication ?? Promise.resolve()]);
   }
 });
 

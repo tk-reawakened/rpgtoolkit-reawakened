@@ -33,6 +33,7 @@ import { createCreatorTestFiles } from "./creator-tests-fixture.mjs";
 import { CREATOR_PROJECT, runVscodeCreatorAcceptanceProof } from "./creator-acceptance-proof.ts";
 import { runVscodeFirstBoardTutorialProof } from "./first-board-tutorial-proof.ts";
 import { NATIVE_ARTWORK_SOURCE_FIXTURE, NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES, NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH, NATIVE_ARTWORK_SOURCE_PROOF_PATH, runVscodeNativeArtworkCheckpointRefusalProof, runVscodeNativeArtworkSourceProof } from "./native-artwork-source-proof.ts";
+import { looseSceneProofFiles, runVscodeLooseSceneProof } from "./loose-scene-proof.ts";
 import { routeFetchWithRetry } from "./route-fetch-retry.mjs";
 
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -107,6 +108,7 @@ const nativeArtworkSourceProof = process.env.TKR_VSCODE_NATIVE_ARTWORK_SOURCE_PR
 const tileEffectsProof = process.env.TKR_VSCODE_TILE_EFFECTS_PROOF === "1";
 const sheetProof = process.env.TKR_VSCODE_SHEET_PROOF === "1";
 const nativeArtworkCheckpointRefusalProof = process.env.TKR_VSCODE_NATIVE_ARTWORK_CHECKPOINT_REFUSAL_PROOF === "1";
+const looseSceneProof = process.env.TKR_VSCODE_LOOSE_SCENE_PROOF === "1";
 const nativeRegionBrushProof = process.env.TKR_VSCODE_NATIVE_BRUSH_PROOF === "1";
 const nativeSceneProof = process.env.TKR_VSCODE_NATIVE_SCENE_PROOF === "1" || nativeRegionBrushProof;
 const boardPropertiesProof = process.env.TKR_VSCODE_BOARD_PROPERTIES_PROOF === "1";
@@ -131,7 +133,7 @@ const fontProof = process.env.TKR_VSCODE_FONT_PROOF === "1";
 const firstBoardTutorialProof = process.env.TKR_VSCODE_FIRST_BOARD_TUTORIAL_PROOF === "1";
 const battleDataProof = process.env.TKR_VSCODE_BATTLE_DATA_PROOF === "1";
 const skinProof = process.env.TKR_VSCODE_SKIN_PROOF === "1";
-if (designProof && (firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || connectedAuthoringProof || spriteProof || animationProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || launchProof || boardProof || programProof || guardProof || newProjectProof || autosaveCommandProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof)) {
+if (designProof && (firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || looseSceneProof || connectedAuthoringProof || spriteProof || animationProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || launchProof || boardProof || programProof || guardProof || newProjectProof || autosaveCommandProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof)) {
   throw new Error("TKR_VSCODE_DESIGN_PROOF cannot be combined with another VS Code proof mode");
 }
 if (creatorTestsProof) await access(resolve(extension, "dist/creator-tests-webview.js"));
@@ -140,11 +142,31 @@ if (visualEventsProof) {
   await access(resolve(extension, "dist/visual-events.js"));
   await access(resolve(extension, "dist/visual-events-webview.js"));
 }
-if ((firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || launchProof || boardProof || guardProof || newProjectProof || autosaveCommandProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof) && game !== "Main/example.gam") throw new Error("The focused VS Code web proof requires docs/spec/examples/game and --game Main/example.gam");
+if ((firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || looseSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || launchProof || boardProof || guardProof || newProjectProof || autosaveCommandProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof) && game !== "Main/example.gam") throw new Error("The focused VS Code web proof requires docs/spec/examples/game and --game Main/example.gam");
 const fullProofChoices = game === "Main/example.gam" && workspace === resolve(root, "docs/spec/examples/game") ? ["cancel", "keep", "connected"] : ["cancel", "keep"];
-for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || spriteProof || animationProof || historyProof || skipSpriteProof || autosaveCommandProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || skinProof ? ["cancel"] : launchProof || boardProof || programProof || guardProof || newProjectProof ? ["cancel"] : fullProofChoices) {
+for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || looseSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || spriteProof || animationProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || skinProof ? ["cancel"] : launchProof || boardProof || programProof || guardProof || newProjectProof ? ["cancel"] : fullProofChoices) {
   const connectedPass = connectedAuthoringProof || choice === "connected";
   const { workspace: proofWorkspace, profile: browserProfile } = await createProofDirectories(gameFiles[0], game, undefined, undefined, assetWorkspace);
+  if (looseSceneProof) await copyProofAssets(assetWorkspace, resolve(proofWorkspace, "Quest"));
+  if (looseSceneProof) {
+    const sourceMain = new Uint8Array(await readFile(resolve(proofWorkspace, "Main/example.gam")));
+    const parsedMain = readMainFile(new BinaryReader(sourceMain, "Main/example.gam"));
+    if (!parsedMain.ok) throw new Error(`The loose-scene proof main is invalid: ${parsedMain.error.message}`);
+    if (parsedMain.value.initChar === "" || parsedMain.value.initChar.includes("\\") || parsedMain.value.initChar.split("/").some((part) => part === "" || part === "." || part === "..")) {
+      throw new Error("The example main must name a canonical initial character for the loose-scene proof");
+    }
+    const initialCharacterPath = resolve(assetWorkspace, "Chrs", parsedMain.value.initChar);
+    const relativeCharacterPath = relative(assetWorkspace, initialCharacterPath);
+    if (relativeCharacterPath === ".." || relativeCharacterPath.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`)) {
+      throw new Error("The loose-scene proof initial character must stay inside its asset workspace");
+    }
+    const looseFiles = looseSceneProofFiles(sourceMain, new Uint8Array(await readFile(initialCharacterPath)));
+    for (const file of looseFiles) {
+      const target = resolve(proofWorkspace, file.path);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, file.bytes);
+    }
+  }
   // Scene fixtures declare one game; the full save proof's sentinel would add an ambiguous second root owner.
   if (nativeSceneProof) await rm(resolve(proofWorkspace, "__tkr_sentinel.gam"));
   if (nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof) {
@@ -675,7 +697,10 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
       await rm(resolve(proofWorkspace, "Misc/invalid-utf8.tkranm"));
       console.log("vscode.dev native clip edit, one-line save and reopen proof passed");
     };
-    if (nativeRegionBrushProof) {
+    if (looseSceneProof) {
+      await runVscodeLooseSceneProof(page, expect, workbenchUrl);
+      console.log("VS Code Web Play launched a declared Quest/Main blank game through its scene owner, with a neighboring game present");
+    } else if (nativeRegionBrushProof) {
       await runVscodeNativeRegionBrushProof(page, expect, workbenchUrl, readBacking, writeBacking, persistentFs.readEvents);
       console.log("VS Code Web native brush creation refused without mutation; scene brush controls disabled; reloaded artwork crop accepted");
     } else if (nativeSceneBytes !== undefined) {

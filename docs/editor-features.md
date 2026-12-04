@@ -417,7 +417,7 @@ This persistence slice is not a pixel-drawing or recipe editor. It does not infe
 <a id="native-region-brushes"></a>
 #### Native region brushes
 
-**Implementation planned under #2322; not a claim that these controls are available yet.** Make a saved region into a reusable board brush without copying its artwork into each placement. Keep the artwork canvas central, with a selected-region picture and **Create native region brush…** / **Use on board** beside it, following the [Connected Editor artwork workspace](design/connected-editor/README.md#boards-and-artwork). Selecting a brush never paints a board.
+Make a saved region into a reusable board brush without copying its artwork into each placement. Keep the artwork canvas central, with a selected-region picture and **Create native region brush…** / **Use on board** beside it, following the [Connected Editor artwork workspace](design/connected-editor/README.md#boards-and-artwork). Selecting a brush never paints a board.
 
 Creation captures one saved source path, frame ID and region ID. It makes a **still-frame, 2D brush with 32 × 32 pixel cells**, using output detail `1` and alpha-mode native tiles without visual transforms. It does not turn the source's timeline into an animation. Show the cell dimensions and planned files before writing. If the crop is not a whole number of cells, extend the new brush canvas at its right/bottom with transparent pixels; do not resize or alter the selected pixels. Validate every cell through the scene lowerer's actual target encoder, including refusal of partial alpha and opaque RGB `(0, 1, 2)`, before creating anything.
 

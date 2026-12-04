@@ -81,6 +81,29 @@ async function waitForDom(t: TestContext, ready: () => boolean): Promise<void> {
     await act(async () => { await new Promise<void>((resolve) => setImmediate(resolve)); });
   }
 }
+async function waitForObservedDom(t: TestContext, root: HTMLElement, ready: () => boolean): Promise<void> {
+  if (ready()) return;
+  await new Promise<void>((resolve, reject) => {
+    let observer: MutationObserver;
+    const cleanup = () => {
+      observer.disconnect();
+      t.signal.removeEventListener("abort", abort);
+    };
+    const check = () => {
+      if (!ready()) return;
+      cleanup();
+      resolve();
+    };
+    const abort = () => {
+      cleanup();
+      reject(t.signal.reason);
+    };
+    observer = new MutationObserver(check);
+    observer.observe(root, { childList: true, subtree: true });
+    t.signal.addEventListener("abort", abort, { once: true });
+    check();
+  });
+}
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((complete) => { resolve = complete; });
@@ -217,8 +240,8 @@ test("a loose web scene has no operational native brush port", { timeout: 2_000 
   equal(owner, null, "the real workbench resolver finds no declared game");
   const mounted = mountWebTerrainScene(container, project, asTerrainSceneDocument(opened.document), null, "", owner, resolveOwner);
   t.after(() => { mounted.dispose(); container.remove(); });
-  await waitForDom(t, () => container.querySelector('[data-tkr-tool="empty"]') !== null);
-  equal(container.querySelector('[aria-label="Native region brush"] select'), null);
+  await waitForObservedDom(t, container, () => container.querySelector('[aria-label="Scene terrain editor"] [data-tkr-tool="empty"]') !== null);
+  ok(container.querySelector('[aria-label="Native region brush"] select') === null, "native brush chooser is absent without an operational port");
   ok(container.querySelector('[data-tkr-tool="empty"]'), "ordinary terrain tools remain available without a game owner");
   const preview = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Preview build");
   ok(preview);

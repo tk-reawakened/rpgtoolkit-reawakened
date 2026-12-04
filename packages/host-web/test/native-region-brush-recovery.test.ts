@@ -257,7 +257,7 @@ test("the real web authoring port refuses a folderless create without writing fi
   deepEqual(after.value.map(({ name }) => name).sort(), before.value.map(({ name }) => name).sort());
   equal((await f.fs.listProject(projectId, "Tiles/Denied")).ok, false);
 });
-test("the real web authoring port cancels an in-flight create after its source becomes dirty", async (t) => {
+test("the real web authoring port cancels an in-flight create after its source becomes dirty", { timeout: 2_000 }, async (t) => {
   const f = await fixture("Tiles/Brush/cell-1-1.tkrtle");
   const container = document.createElement("div");
   document.body.append(container);
@@ -272,12 +272,13 @@ test("the real web authoring port cancels an in-flight create after its source b
     container.remove();
     f.workspace.dispose();
   });
-  const settle = async (): Promise<void> => {
-    for (let turn = 0; turn < 12; turn += 1) {
+  const flushUntil = async (condition: () => boolean, message: string): Promise<void> => {
+    while (!condition() && !t.signal.aborted) {
       await act(async () => { await new Promise<void>((resolve) => setImmediate(resolve)); });
     }
+    ok(condition(), message);
   };
-  await settle();
+  await flushUntil(() => container.querySelector('[aria-label="Select Roof (crop)"]') !== null, "the real artwork region mounted");
   const region = container.querySelector<HTMLButtonElement>('[aria-label="Select Roof (crop)"]');
   ok(region);
   await act(() => region.click());
@@ -294,22 +295,36 @@ test("the real web authoring port cancels an in-flight create after its source b
   const readGate = deferred<void>();
   let blocked = false;
   fs.readProjectBounded = async (...args) => {
-    if (!blocked) {
+    if (!blocked && args[1] === sourcePath) {
       blocked = true;
       readStarted.resolve(true);
       await readGate.promise;
     }
     return originalRead(...args);
   };
+  t.after(() => {
+    readGate.resolve();
+    fs.readProjectBounded = originalRead;
+  });
   const create = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === "Create brush");
   ok(create);
   await act(() => create.click());
   const started = await readStarted.promise;
   ok(started, "the real authoring port reached its bounded saved-input read");
-  ok(f.sourceDocument.apply({ type: "set-artwork-source-property", collection: "frames", recordId: "still", property: "name", value: "Changed during create" }).ok);
+  const editRevision = f.sourceDocument.editRevision;
+  await act(() => {
+    ok(f.sourceDocument.apply({ type: "set-artwork-source-property", collection: "frames", recordId: "still", property: "name", value: "Changed during create" }).ok);
+  });
+  ok(f.sourceDocument.editRevision > editRevision, "the in-flight edit advanced the real document revision");
+  equal(f.sourceDocument.getSnapshot().dirty, true, "the in-flight edit made the real source document dirty");
+  const status = () => container.querySelector('[aria-label="Native region brush"] [role="status"]')?.textContent ?? "";
+  ok(/artwork source changed[\s\S]*checkpoint result/i.test(status()), status());
   readGate.resolve();
-  await settle();
-  ok(/changed|pending|save/i.test(container.textContent ?? ""), container.textContent);
+  await flushUntil(() => {
+    const message = status();
+    return !/wait for its checkpoint result/i.test(message) && message !== "Creating native brush files…";
+  }, "the real create request returned and settled in the artwork view");
+  ok(status().includes("Creation was cancelled, but the host returned no checkpoint."), status());
   equal((await f.fs.readProject(projectId, "Tiles/Race.tkrtst")).ok, false);
   equal((await f.fs.listProject(projectId, "Tiles/Race")).ok, false);
   const after = await f.fs.listProject(projectId, "Tiles");
@@ -350,18 +365,37 @@ test("the real web select port lets newer explicit intent defeat stale preparati
   equal(session.getSnapshot().selection?.stamp?.width, 2);
 });
 
-test("the real web authoring port rejects a stale accepted source revision without writing", async (t) => {
+test("the real web authoring port rejects stale revisions and dirty sources without writing", async (t) => {
   const f = await fixture("Tiles/Brush/cell-1-1.tkrtle");
   t.after(() => f.workspace.dispose());
   const port = realAuthoringPort(f);
-  const baseline = await f.fs.listProject(projectId, "Tiles");
-  ok(baseline.ok);
-  const result = await port.create({ expectedRevision: port.revision() - 1, frameId: "still", regionId: "crop", fileName: "Stale" }, new AbortController().signal);
-  equal(result.ok, false);
+  const before = await f.fs.listProject(projectId, "Tiles");
+  ok(before.ok);
+  const beforeGroups = await f.fs.listProject(projectId, ".tkr-history/groups");
+  ok(beforeGroups.ok);
+  const stale = await port.create({ expectedRevision: port.revision() - 1, frameId: "still", regionId: "crop", fileName: "Stale" }, new AbortController().signal);
+  equal(stale.ok, false);
   equal((await f.fs.readProject(projectId, "Tiles/Stale.tkrtst")).ok, false);
+
+  ok(f.sourceDocument.apply({ type: "set-artwork-source-property", collection: "frames", recordId: "still", property: "name", value: "Dirty but persisted" }).ok);
+  const accepted = f.sourceDocument.getSnapshot();
+  equal(accepted.dirty, true, "the real source document has an unsaved accepted edit");
+  const revision = port.revision();
+  equal(f.sourceDocument.editRevision, revision);
+
+  const dirty = await port.create({ expectedRevision: revision, frameId: "still", regionId: "crop", fileName: "Dirty" }, new AbortController().signal);
+  equal(f.sourceDocument.getSnapshot().dirty, true);
+  equal(f.sourceDocument.editRevision, revision);
+  equal((await f.fs.readProject(projectId, "Tiles/Dirty.tkrtst")).ok, false);
+  equal((await f.fs.listProject(projectId, "Tiles/Dirty")).ok, false);
   const after = await f.fs.listProject(projectId, "Tiles");
   ok(after.ok);
-  deepEqual(after.value.map(({ name }) => name).sort(), baseline.value.map(({ name }) => name).sort());
+  deepEqual(after.value.map(({ name }) => name).sort(), before.value.map(({ name }) => name).sort());
+  const afterGroups = await f.fs.listProject(projectId, ".tkr-history/groups");
+  ok(afterGroups.ok);
+  deepEqual(afterGroups.value.map(({ name }) => name).sort(), beforeGroups.value.map(({ name }) => name).sort(), "a refused dirty request writes no checkpoint manifest");
+  equal(dirty.ok, false);
+  if (!dirty.ok) equal(dirty.error.message, "Save or resolve the artwork source's pending edits before using it to create or select a native brush.");
 });
 test("web creation refuses a removed declared owner before its first write", async (t) => {
   const f = await fixture("Tiles/Brush/cell-1-1.tkrtle");

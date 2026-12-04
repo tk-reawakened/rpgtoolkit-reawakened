@@ -6,7 +6,7 @@ import type { CheckpointCreationAuthority, CheckpointGroup, CheckpointGroups, Ch
 import { nativeBrushCreationAuthority } from "./native-region-brush-authority.ts";
 import { prepareNativeRegionBrush } from "./native-region-brush.ts";
 import { withTilesetProjectWriteLock } from "./project-path-write-lock.ts";
-import { projectLayoutForDocumentPath, reservedFolder, unusableName, type ProjectLayout } from "./reserved-folders.ts";
+import { reservedFolder, unusableName, type ProjectLayout } from "./reserved-folders.ts";
 import { withSceneBuildProjectWrite, type SceneBuildOwnershipReader } from "./scene-build-ownership.ts";
 import type { SceneInputStateCheck } from "./scene-input-state.ts";
 
@@ -251,6 +251,7 @@ export function createNativeRegionBrush(options: NativeRegionBrushCreationOption
 export async function revalidateNativeRegionBrushCreation(options: {
   readonly fs: NativeRegionBrushStorage;
   readonly projectId: string;
+  readonly projectFolder: string;
   readonly ownership: SceneBuildOwnershipReader;
   readonly targets: readonly CheckpointTarget[];
   readonly signal: ReadSignal;
@@ -258,7 +259,7 @@ export async function revalidateNativeRegionBrushCreation(options: {
   readonly isCurrent: () => boolean;
   readonly checkScope: (() => Promise<string | null>) | null;
 }): Promise<CheckpointCreationAuthority> {
-  const { fs: storage, projectId, ownership, targets, signal, checkInputState, isCurrent, checkScope } = options;
+  const { fs: storage, projectId, projectFolder: requestedProjectFolder, ownership, targets, signal, checkInputState, isCurrent, checkScope } = options;
   const files: NativeRegionBrushFile[] = targets.map(({ path, bytes, dependsOn }) => {
     if (bytes === null || !/\.(tkrart|tkrtle|tkrtst)$/i.test(path)) throw new Error("The recovery group is not a native region brush creation.");
     return { path, bytes, dependsOn: dependsOn ?? [] };
@@ -269,7 +270,7 @@ export async function revalidateNativeRegionBrushCreation(options: {
   const palette = palettes[0]!;
   const parsed = readTileset(utf8Decode(palette.bytes));
   if (!parsed.ok) throw new Error(parsed.problems.map(({ message }) => message).join("; "));
-  const projectFolder = projectLayoutForDocumentPath(palette.path).projectFolder;
+  const projectFolder = requestedProjectFolder.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
   if (files.some(({ path }) => {
     const normalized = path.replace(/\\/g, "/");
     return projectFolder === "" ? /^Game\/[^/]+\//i.test(normalized) : !identity(normalized).startsWith(`${identity(projectFolder)}/`);

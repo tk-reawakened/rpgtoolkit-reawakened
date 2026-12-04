@@ -218,6 +218,7 @@ test("late preparation for a changed brush is ignored and an unsupported project
   await turn();
   await act(async () => { first.resolve({ ok: true, value: selection() }); await new Promise<void>((resolve) => setImmediate(resolve)); });
   ok(el.querySelector('[aria-label^="Native region brush footprint"]') === null, "old brush preparation cannot appear under the new chooser value");
+  equal(el.querySelector('[aria-label="Native region brush"] [role="status"]')?.textContent, "Preparing native region brush…", "a stale success cannot replace the current brush's preparation status");
   second.resolve({ ok: false, error: { code: "invalid-request", message: "Unsupported projection: iso-stacked." } });
   await turn();
   match(el.textContent ?? "", /Unsupported projection: iso-stacked/);

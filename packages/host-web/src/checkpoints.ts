@@ -16,9 +16,13 @@ export function webCheckpointCreationRevalidator(project: WebProject): NonNullab
       output.path,
     ];
     // Retry is fresh intent. Pin current authority through this request, never in a view's mutable path cache.
-    let expectedOwner: ProjectLayoutOwner | null = null;
+    const expectedOwner = await declaredProjectOwnerForPath(project, output.path);
+    if (expectedOwner?.mainPath === null || expectedOwner?.mainPath === undefined) {
+      throw new Error("The native brush files no longer share one declared owning game. Recovery was refused.");
+    }
     return revalidateNativeRegionBrushCreation({
       fs: project.services.fs,
+      projectFolder: expectedOwner.layout.projectFolder,
       projectId: project.project.id,
       ownership: createSceneBuildOwnershipReader(project.services.fs),
       targets,
@@ -32,11 +36,10 @@ export function webCheckpointCreationRevalidator(project: WebProject): NonNullab
             || owner.layout.projectFolder !== first.layout.projectFolder)) {
           return "The native brush files no longer share one declared owning game. Recovery was refused.";
         }
-        if (expectedOwner !== null && (expectedOwner.mainPath !== first.mainPath
-          || expectedOwner.layout.projectFolder !== first.layout.projectFolder)) {
+        if (expectedOwner.mainPath !== first.mainPath
+          || expectedOwner.layout.projectFolder !== first.layout.projectFolder) {
           return "The native brush's declared game owner changed during recovery. Recovery was refused.";
         }
-        expectedOwner ??= first;
         return null;
       },
       isCurrent: project.isCurrent,
