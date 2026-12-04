@@ -256,7 +256,7 @@ async function hostIdentity(manifest) {
   const runTokens = pageUrl.searchParams.getAll("run");
   if (pageUrl.pathname !== "/" || pageUrl.hash !== "" || Array.from(pageUrl.searchParams.keys()).length !== 1
     || runTokens.length !== 1 || !/^[a-f0-9]{64}$/.test(runTokens[0])) {
-    return { kind: "unverified-host", observedHostPlatform: "macos-safari", userAgent, automationHints, capacitorPlatform,
+    return { kind: "unverified-host", observedHostPlatform: null, userAgent, automationHints, capacitorPlatform,
       webkitVersion: null, webkitVersionSource: "not-independently-observed", webkitUserAgentToken,
       identityFailure: "macOS Safari proof requires the server-issued per-run URL printed by the collector server" };
   }
@@ -281,9 +281,11 @@ async function hostIdentity(manifest) {
     && typeof browserIdentity.safariVersion === "string" && browserIdentity.safariVersion.length > 0;
   return {
     kind: "unverified-host",
-    observedHostPlatform: "macos-safari",
-    identityFailure: "Safari was only checked before the player capture; this report has no capture-bound Safari identity. The AppleWebKit user-agent token is not an independently observed engine version.",
-    browserName: "Safari",
+    observedHostPlatform: preflightVerified ? "macos-safari" : null,
+    identityFailure: preflightVerified
+      ? "Safari was observed before capture; the observation is not bound to this report."
+      : "Safari preflight did not identify the browser that ran this capture.",
+    browserName: preflightVerified ? "Safari" : null,
     browserVersion: preflightVerified ? browserIdentity.safariVersion : null,
     browserVersionSource: preflightVerified ? "same-host-osascript-safari-app-version" : "unknown",
     browserIdentity,
@@ -472,11 +474,12 @@ async function finishProof(audioEvents, manifest, identity, initialError = null)
     result.resultStatus = result.acceptanceStatus === "pass" ? "pass" : "fail";
     if (result.acceptanceStatus !== "pass") result.failureReason = "One or more Apple acceptance clauses did not pass.";
   } catch (error) {
+    failureReason ??= String(error);
     result = {
       schemaVersion: 1,
       resultStatus: "fail",
       acceptanceStatus: "fail",
-      failureReason: String(error),
+      failureReason,
       hostIdentity: identity,
       compressedAudio: manifest.compressedAudio,
       packageSha256: manifest.packageSha256,

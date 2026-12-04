@@ -46,7 +46,7 @@ For every host, the invalid Ogg control must produce `format.unsupported` and si
 
 ### Apple-host collector and operator procedure
 
-The proof-only collector can gather production-player and AudioWorklet diagnostics in macOS Safari and the Capacitor iOS app; it refuses automated browsers and standalone iOS Safari. PCM is graph-output evidence, not speaker/acoustic evidence. Current Apple diagnostics cannot pass acceptance: `webkitVersion` is `null`, and any `AppleWebKit/<version>` is only a `webkitUserAgentToken`; Safari's active-tab observation is pre-capture, not capture-bound. On iOS, no native identity plugins are used: the page sees only the runtime Capacitor platform and raw user-agent string, so actual iOS, browser, and engine versions remain unknown. Keep any operator-supplied device/OS/app inventory separately labeled and out of page-derived runtime identity. No Apple run is claimed here.
+The collector measures the production player’s AudioWorklet output, not sound from a speaker. Automated browsers can collect and export diagnostics; those runs do not certify an Apple host. Standalone iOS Safari is not the Capacitor iOS player. Even on macOS, a successful Safari preflight identifies the browser before capture, not during it; a failed preflight leaves the browser unidentified. The `AppleWebKit/<version>` user-agent token is not an independently measured WebKit version. On iOS the page observes only the Capacitor platform and user agent, not the exact OS, app, or engine version. Record operator-supplied inventory separately. No Apple run is claimed here.
 
 Build the proof package and player from the checked-out revision on the Mac that will run the host:
 

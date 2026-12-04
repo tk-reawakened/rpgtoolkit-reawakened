@@ -120,6 +120,7 @@ try {
     undefined, { timeout: 120_000 });
   const report = await page.evaluate(() => globalThis.__tkrAppleAudioProofReport);
   assert.ok(Array.isArray(report.fixtures), `host-neutral collection failed before validation: ${JSON.stringify(report)}`);
+  assert.equal(report.collectionStatus, "complete");
   assert.ok(report.fixtures.every(({ status }) => status === "played"), "host-neutral path must validate all seven actual fixture outputs");
   assert.equal(report.unsupportedControl.prepared, false);
   assert.equal(report.unsupportedControl.played, false);
@@ -184,7 +185,8 @@ try {
   await partialPage.waitForFunction(() => {
     const snapshot = globalThis.__tkrLastGoodAudioSnapshot;
     return snapshot?.events?.some(({ kind }) => kind === "load")
-      && snapshot.hostAudioLoopCaptures?.length > 0
+      && snapshot.hostAudioLoopCaptures?.some((row) => row.complete && row.periodFrames > 0
+        && row.capturedFrames === 4 * row.periodFrames && row.periodStatistics?.length === 4)
       && !snapshot.events.some((row) => row.direction === "out" && row.kind === "stop"
         && row.asset?.replaceAll("\\", "/").toLowerCase().endsWith("mobile-invalid-audio.ogg"));
   }, undefined, { timeout: 120_000 });
@@ -201,8 +203,10 @@ try {
   assert.match(partialReport.report.failureReason, /worklet audio-events response timed out/u);
   assert.ok(partialReport.report.workletAudioEvents.some(({ kind }) => kind === "load"),
     "failed poll must retain events from the last successful snapshot");
-  assert.ok(partialReport.report.loopCaptures.length > 0,
-    "failed poll must retain captured PCM periods from the last successful snapshot");
+  const completedFixture = partialReport.snapshot.hostAudioLoopCaptures.find((row) => row.complete
+    && row.periodFrames > 0 && row.capturedFrames === 4 * row.periodFrames);
+  assert.ok(completedFixture?.outputPeak > 0 && completedFixture.periodStatistics.length === 4,
+    "interruption must follow four measured, non-silent periods of a fixture");
   assert.ok(partialReport.report.hostAudioDecodeInputs.length > 0,
     "failed poll must retain decoder input identities for completed fixture observations");
   assert.ok(partialReport.report.packagedAssetIntegrity.length > 0,
@@ -222,6 +226,8 @@ try {
   assert.equal(partialExport.collectionStatus, "incomplete");
   assert.equal(partialExport.failureReason, partialReport.report.failureReason);
   assert.equal(partialExport.workletAudioEvents.length, partialReport.snapshot.events.length);
+  assert.deepEqual(partialExport.loopCaptures.find((row) => row.asset === completedFixture.asset
+    && row.startFrame === completedFixture.startFrame), completedFixture);
   assert.deepEqual(partialExport.loopCaptures, partialReport.snapshot.hostAudioLoopCaptures);
   assert.deepEqual(partialPageErrors, []);
   console.log("Chromium failure regression preserved the last successful fixture/events/PCM snapshot and labeled the report incomplete.");
