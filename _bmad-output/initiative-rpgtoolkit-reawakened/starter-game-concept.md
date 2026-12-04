@@ -57,6 +57,8 @@ Recognisable small-town places carry the fantasy details. Potions sit in a drink
 
 ## The unnecessarily spectacular title screen
 
+[Approved title animation, still and MIDI](../../docs/design/basic-demo-title/README.md). The rainbow moves against a black starfield and glints follow the arpeggios in the quieter TK-16 Classic mix.
+
 Working screen title: **BASIC DEMO!**
 Working adventure subtitle: **The Main MacGuffin Is Missin’!**
 
