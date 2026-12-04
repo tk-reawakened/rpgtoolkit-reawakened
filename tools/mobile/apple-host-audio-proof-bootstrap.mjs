@@ -176,8 +176,45 @@ page.__tkrAppleAudioProofAttach = (context, node) => {
   }
 };
 
+async function chromiumRuntimeIdentity(userAgent) {
+  const clientHints = navigator.userAgentData ?? null;
+  let highEntropy = null;
+  if (typeof clientHints?.getHighEntropyValues === "function") {
+    try {
+      highEntropy = await clientHints.getHighEntropyValues(["fullVersionList", "platformVersion", "architecture", "model"]);
+    } catch {}
+  }
+  const brands = Array.isArray(highEntropy?.fullVersionList) ? highEntropy.fullVersionList
+    : Array.isArray(clientHints?.brands) ? clientHints.brands : [];
+  const chromiumBrand = brands.find(({ brand }) => /^(?:Chromium|Google Chrome)$/u.test(brand));
+  const chromiumToken = userAgent.match(/(?:Chromium|Chrome)\/([\d.]+)/u)?.[1] ?? null;
+  const platform = highEntropy?.platform || clientHints?.platform || navigator.platform || "";
+  const osName = /^(?:macOS|MacIntel|MacPPC)$/iu.test(platform) ? "macOS"
+    : /^(?:Windows|Win32|Win64)$/iu.test(platform) ? "Windows"
+      : /^Linux/iu.test(platform) ? "Linux"
+        : /^Android/iu.test(platform) ? "Android"
+          : /^iOS/iu.test(platform) ? "iOS" : platform || null;
+  const platformVersion = typeof highEntropy?.platformVersion === "string"
+    && highEntropy.platformVersion !== "0.0.0" && highEntropy.platformVersion.length > 0
+    ? highEntropy.platformVersion : null;
+  return {
+    browserName: chromiumBrand?.brand === "Google Chrome" ? "Google Chrome"
+      : chromiumBrand?.brand === "Chromium" || chromiumToken !== null ? "Chromium" : null,
+    browserVersion: chromiumBrand?.version ?? chromiumToken,
+    browserVersionSource: chromiumBrand?.version && Array.isArray(highEntropy?.fullVersionList)
+      ? "navigator-user-agent-client-hints-full-version-list" : chromiumToken !== null ? "navigator-user-agent-token" : "unavailable",
+    osName,
+    osVersion: platformVersion,
+    osVersionSource: platformVersion === null ? "not-exposed-by-browser" : "navigator-user-agent-client-hints-platform-version",
+    architecture: typeof highEntropy?.architecture === "string" ? highEntropy.architecture : null,
+    model: typeof highEntropy?.model === "string" ? highEntropy.model : null,
+    identitySource: highEntropy === null ? "navigator-user-agent-and-platform" : "navigator-user-agent-client-hints",
+  };
+}
+
 async function hostIdentity(manifest) {
   const userAgent = navigator.userAgent;
+  const webkitUserAgentToken = userAgent.match(/AppleWebKit\/([\d.]+)/u)?.[1] ?? null;
   const automationHints = [];
   if (navigator.webdriver === true) automationHints.push("navigator.webdriver=true");
   if ("__playwright" in globalThis || "playwright" in globalThis) automationHints.push("Playwright global present");
@@ -191,19 +228,21 @@ async function hostIdentity(manifest) {
     if (appInfo.id !== manifest.buildIdentity.appId || appInfo.version.length === 0 || appInfo.build.length === 0) {
       throw new Error("Capacitor native app identity does not match the proof build or lacks its version/build");
     }
-    const webkitVersion = userAgent.match(/AppleWebKit\/([\d.]+)/u)?.[1] ?? null;
     return {
-      kind: webkitVersion === null ? "unverified-host" : "capacitor-ios",
-      ...(webkitVersion === null ? { identityFailure: "WKWebView did not expose an exact AppleWebKit version in its user agent; owner decision is required before accepting this row" } : {}),
+      kind: "unverified-host",
+      observedHostPlatform: "capacitor-ios",
+      identityFailure: "Capacitor's iOS DeviceInfo.webViewVersion is not an independently observed WKWebView engine build, and AppleWebKit in the user agent is only a UA token.",
       browserName: "WKWebView",
-      browserVersion: webkitVersion,
-      browserVersionSource: webkitVersion === null ? "unknown" : "user-agent-applewebkit",
+      browserVersion: null,
+      browserVersionSource: "not-independently-observed",
       capacitorPlatform,
       userAgent,
+      osName: "iOS",
       osVersion: deviceInfo.osVersion,
-      osVersionSource: "capacitor-device-native",
-      webkitVersion,
-      webkitVersionSource: webkitVersion === null ? "unknown" : "user-agent-applewebkit",
+      osVersionSource: "capacitor-native-device",
+      webkitVersion: null,
+      webkitVersionSource: "not-independently-observed",
+      webkitUserAgentToken,
       automationHints,
       nativeIdentity: {
         source: "capacitor-native-plugins",
@@ -212,6 +251,8 @@ async function hostIdentity(manifest) {
           operatingSystem: deviceInfo.operatingSystem,
           osVersion: deviceInfo.osVersion,
           webViewVersion: null,
+          webViewVersionFromPlugin: deviceInfo.webViewVersion ?? null,
+          webViewVersionAcceptedAsEngineIdentity: false,
           model: deviceInfo.model,
           isVirtual: deviceInfo.isVirtual,
         },
@@ -231,20 +272,37 @@ async function hostIdentity(manifest) {
       workletSha256: manifest.workletSha256,
     };
   }
-  const safariUserAgent = userAgent.match(/Version\/([\d.]+).*Safari\//) !== null && userAgent.includes("AppleWebKit/");
+  const safariUserAgent = /Version\/[\d.]+.*Safari\//u.test(userAgent) && webkitUserAgentToken !== null;
   if (!safariUserAgent) {
-    return { kind: "unsupported-host", userAgent, automationHints, capacitorPlatform };
-  }
-  const webkitVersion = userAgent.match(/AppleWebKit\/([\d.]+)/u)?.[1] ?? null;
-  if (webkitVersion === null) {
-    return { kind: "unverified-host", userAgent, automationHints, capacitorPlatform,
-      identityFailure: "Safari user agent did not expose an exact AppleWebKit engine version; owner decision is required before accepting this row" };
+    const runtime = await chromiumRuntimeIdentity(userAgent);
+    return {
+      kind: "unsupported-host",
+      observedHostPlatform: "non-Apple-browser",
+      browserName: runtime.browserName,
+      browserVersion: runtime.browserVersion,
+      browserVersionSource: runtime.browserVersionSource,
+      osName: runtime.osName,
+      osVersion: runtime.osVersion,
+      osVersionSource: runtime.osVersionSource,
+      runtimeIdentitySource: runtime.identitySource,
+      runtimeArchitecture: runtime.architecture,
+      runtimeModel: runtime.model,
+      engineName: runtime.browserName === "Chromium" || runtime.browserName === "Google Chrome" ? "Blink" : null,
+      webkitVersion: null,
+      webkitVersionSource: "not-an-engine-version",
+      webkitUserAgentToken,
+      userAgent,
+      automationHints,
+      webdriver: navigator.webdriver === true,
+      capacitorPlatform,
+    };
   }
   const pageUrl = new URL(globalThis.location.href);
   const runTokens = pageUrl.searchParams.getAll("run");
   if (pageUrl.pathname !== "/" || pageUrl.hash !== "" || Array.from(pageUrl.searchParams.keys()).length !== 1
     || runTokens.length !== 1 || !/^[a-f0-9]{64}$/.test(runTokens[0])) {
-    return { kind: "unverified-host", userAgent, automationHints, capacitorPlatform,
+    return { kind: "unverified-host", observedHostPlatform: "macos-safari", userAgent, automationHints, capacitorPlatform,
+      webkitVersion: null, webkitVersionSource: "not-independently-observed", webkitUserAgentToken,
       identityFailure: "macOS Safari proof requires the server-issued per-run URL printed by the collector server" };
   }
   const runToken = runTokens[0];
@@ -259,28 +317,29 @@ async function hostIdentity(manifest) {
     throw new Error("same-host macOS version metadata is absent");
   }
   const browserIdentity = host.browserIdentity ?? null;
-  const verifiedSafari = browserIdentity?.verified === true
-    && browserIdentity.source === "osascript-frontmost-safari-current-tab"
-    && browserIdentity.binding === "active-safari-page-runtime-nonce-challenge"
-    && browserIdentity.pageRuntimeAuthenticated === true
+  const preflightVerified = browserIdentity?.preflightVerified === true
+    && browserIdentity.binding === "preflight-only-active-safari-page-runtime-nonce-challenge"
     && browserIdentity.runToken === runToken
     && browserIdentity.frontmostBundleId === "com.apple.Safari"
     && browserIdentity.currentTabUrl === requestedPageUrl
     && browserIdentity.requestedPageUrl === requestedPageUrl
     && typeof browserIdentity.safariVersion === "string" && browserIdentity.safariVersion.length > 0;
   return {
-    kind: verifiedSafari ? "macos-safari-page-runtime-authenticated" : "unverified-host",
-    browserName: verifiedSafari ? "Safari (active page runtime challenge authenticated)" : "unverified",
-    browserVersion: verifiedSafari ? browserIdentity.safariVersion : null,
-    browserVersionSource: verifiedSafari ? "same-host-osascript" : "unknown",
+    kind: "unverified-host",
+    observedHostPlatform: "macos-safari",
+    identityFailure: "Safari was only checked before the player capture; this report has no capture-bound Safari identity. The AppleWebKit user-agent token is not an independently observed engine version.",
+    browserName: "Safari",
+    browserVersion: preflightVerified ? browserIdentity.safariVersion : null,
+    browserVersionSource: preflightVerified ? "same-host-osascript-safari-app-version" : "unknown",
     browserIdentity,
-    identityFailure: verifiedSafari ? null : browserIdentity?.failure ?? "same-host AppleScript did not authenticate this page runtime against the active Safari tab",
     capacitorPlatform: null,
     userAgent,
+    osName: "macOS",
     osVersion: host.osVersion,
     osVersionSource: "same-host-sw_vers",
-    webkitVersion,
-    webkitVersionSource: "user-agent-applewebkit",
+    webkitVersion: null,
+    webkitVersionSource: "not-independently-observed",
+    webkitUserAgentToken,
     automationHints,
     buildIdentity: {
       appId: manifest.buildIdentity.appId,

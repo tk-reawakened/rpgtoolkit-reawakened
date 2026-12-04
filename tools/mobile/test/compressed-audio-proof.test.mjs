@@ -185,19 +185,24 @@ test("compressed-audio mobile proof validates all actual-format identities and f
   assert.ok(proof.capture.includes("not Android speaker/acoustic evidence"));
 });
 
-test("Apple proof requires runtime Safari/Capacitor identity and preserves strict PCM validation", () => {
+test("Apple proof preserves strict PCM validation but fails closed on pre-capture or UA-only identity", () => {
   const proof = observedProof();
   const hostIdentity = {
-    kind: "macos-safari-page-runtime-authenticated",
-    browserName: "Safari (active page runtime challenge authenticated)",
+    kind: "unverified-host",
+    observedHostPlatform: "macos-safari",
+    identityFailure: "Safari was only checked before capture; no capture-bound identity or independently observed WebKit engine version is available.",
+    browserName: "Safari",
     browserVersion: "26.1",
-    browserVersionSource: "same-host-osascript",
+    browserVersionSource: "same-host-osascript-safari-app-version",
     browserIdentity: {
       source: "osascript-frontmost-safari-current-tab",
-      verified: true,
-      binding: "active-safari-page-runtime-nonce-challenge",
-      pageRuntimeAuthenticated: true,
-      authenticationScope: "Safari active-tab JavaScript nonce matched through Apple Events; the HTTP socket process itself is not attested.",
+      verified: false,
+      preflightVerified: true,
+      binding: "preflight-only-active-safari-page-runtime-nonce-challenge",
+      pageRuntimeAuthenticated: false,
+      preflightPageRuntimeAuthenticated: true,
+      captureBoundToReport: false,
+      authenticationScope: "Preflight only: Safari active-tab JavaScript nonce checked before capture; neither the player capture nor the final report is authenticated.",
       runToken: "a".repeat(64),
       frontmostBundleId: "com.apple.Safari",
       currentTabUrl: `http://127.0.0.1:4176/?run=${"a".repeat(64)}`,
@@ -206,10 +211,12 @@ test("Apple proof requires runtime Safari/Capacitor identity and preserves stric
     },
     capacitorPlatform: null,
     userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.1 Safari/605.1.15",
+    osName: "macOS",
     osVersion: "15.4.1",
     osVersionSource: "same-host-sw_vers",
-    webkitVersion: "605.1.15",
-    webkitVersionSource: "user-agent-applewebkit",
+    webkitVersion: null,
+    webkitVersionSource: "not-independently-observed",
+    webkitUserAgentToken: "605.1.15",
     automationHints: [],
     webdriver: false,
     buildIdentity: {
@@ -228,77 +235,92 @@ test("Apple proof requires runtime Safari/Capacitor identity and preserves stric
   assert.throws(() => validateAppleCompressedAudioProof({ ...proof, hostIdentity }), /Android proof fields cannot be relabeled/);
   const result = validateAppleCompressedAudioProof({ ...appleOnly(proof), hostIdentity });
   assert.equal(result.status, "observed");
-  assert.equal(result.platform, "macos-safari-page-runtime-authenticated");
+  assert.equal(result.platform, "unverified-host");
   assert.equal(result.hostIdentity.browserVersion, "26.1");
+  assert.equal(result.hostIdentity.webkitVersion, null);
+  assert.equal(result.hostIdentity.webkitUserAgentToken, "605.1.15");
   assert.equal(result.fixtures.length, COMPRESSED_AUDIO_FIXTURES.length);
-  assert.equal(result.acceptanceStatus, "pass");
+  assert.equal(result.acceptanceStatus, "fail");
+  assert.equal(result.hostIdentityStatus, "unverified");
+  assert.match(result.hostIdentityFailure, /no capture-bound identity/u);
+
+  const preCaptureSafari = {
+    ...hostIdentity,
+    kind: "macos-safari-capture-bound",
+    webkitVersion: "605.1.15",
+    webkitVersionSource: "independent-runtime-engine-version",
+    browserIdentity: {
+      ...hostIdentity.browserIdentity,
+      verified: true,
+      captureBoundToReport: false,
+      captureDigest: sha("e"),
+      captureId: "capture-1",
+    },
+  };
+  const rejectedPreCapture = validateAppleCompressedAudioProof({ ...appleOnly(proof), hostIdentity: preCaptureSafari });
+  assert.equal(rejectedPreCapture.acceptanceStatus, "fail");
+  assert.match(rejectedPreCapture.hostIdentityFailure, /diagnostic-only; no production capture-bound Safari/u);
 
   const iosResult = validateAppleCompressedAudioProof({
     ...appleOnly(proof),
     hostIdentity: {
       ...hostIdentity,
-      kind: "capacitor-ios",
+      kind: "unverified-host",
+      observedHostPlatform: "capacitor-ios",
+      identityFailure: "Capacitor DeviceInfo.webViewVersion is not an independently observed WKWebView engine build.",
       browserName: "WKWebView",
-      browserVersion: "605.1.15",
-      browserVersionSource: "user-agent-applewebkit",
+      browserVersion: null,
+      browserVersionSource: "not-independently-observed",
       capacitorPlatform: "ios",
       userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15",
+      osName: "iOS",
       osVersion: "18.4",
-      osVersionSource: "capacitor-device-native",
-      webkitVersion: "605.1.15",
-      webkitVersionSource: "user-agent-applewebkit",
+      osVersionSource: "capacitor-native-device",
+      browserIdentity: undefined,
+      webkitVersion: null,
+      webkitVersionSource: "not-independently-observed",
+      webkitUserAgentToken: "605.1.15",
       nativeIdentity: {
         source: "capacitor-native-plugins",
         deviceInfo: { platform: "ios", operatingSystem: "ios", osVersion: "18.4",
-          webViewVersion: null, model: "iPhone", isVirtual: false },
+          webViewVersion: null, webViewVersionFromPlugin: "18.4", webViewVersionAcceptedAsEngineIdentity: false,
+          model: "iPhone", isVirtual: false },
         appInfo: { id: "com.tkreawakened.player", name: "Player", version: "1.0", build: "1" },
       },
       buildIdentity: { ...hostIdentity.buildIdentity, appVersion: "1.0", appBuild: "1" },
     },
   });
-  assert.equal(iosResult.platform, "capacitor-ios");
+  assert.equal(iosResult.platform, "unverified-host");
   assert.equal(iosResult.hostIdentity.osVersion, "18.4");
-  assert.equal(iosResult.hostIdentity.webkitVersion, "605.1.15");
-  assert.equal(iosResult.acceptanceStatus, "pass");
-  const iosUnknownWebkit = validateAppleCompressedAudioProof({
-    ...appleOnly(proof),
-    hostIdentity: { ...iosResult.hostIdentity, browserVersion: null, browserVersionSource: "unknown",
-      webkitVersion: null, webkitVersionSource: "unknown" },
-  });
-  assert.equal(iosUnknownWebkit.acceptanceStatus, "fail");
-  assert.equal(iosUnknownWebkit.hostIdentityStatus, "unverified");
-  assert.match(iosUnknownWebkit.hostIdentityFailure, /exact runtime AppleWebKit version/u);
+  assert.equal(iosResult.hostIdentity.webkitVersion, null);
+  assert.equal(iosResult.acceptanceStatus, "fail");
+  assert.equal(iosResult.hostIdentityStatus, "unverified");
+  assert.match(iosResult.hostIdentityFailure, /not an independently observed WKWebView engine build/u);
+  const purportedIOSPass = {
+    ...iosResult.hostIdentity,
+    kind: "capacitor-ios-engine-version-observed",
+    identityFailure: undefined,
+    webkitVersion: "605.1.15",
+    webkitVersionSource: "independent-runtime-engine-version",
+    nativeIdentity: { ...iosResult.hostIdentity.nativeIdentity, webkitVersion: "605.1.15" },
+  };
+  const rejectedIOSPass = validateAppleCompressedAudioProof({ ...appleOnly(proof), hostIdentity: purportedIOSPass });
+  assert.equal(rejectedIOSPass.acceptanceStatus, "fail");
+  assert.match(rejectedIOSPass.hostIdentityFailure, /diagnostic-only; no production capture-bound Safari/u);
+
   const automated = validateAppleCompressedAudioProof({
     ...appleOnly(proof),
-    hostIdentity: { ...hostIdentity, automationHints: ["Playwright global present"] },
+    hostIdentity: { ...preCaptureSafari, automationHints: ["Playwright global present"] },
   });
   assert.equal(automated.acceptanceStatus, "fail");
-  assert.equal(automated.fixtures.length, COMPRESSED_AUDIO_FIXTURES.length);
-
-  const spoofedSafari = { ...hostIdentity };
-  delete spoofedSafari.browserIdentity;
-  const spoofed = validateAppleCompressedAudioProof({ ...appleOnly(proof), hostIdentity: spoofedSafari });
+  assert.match(automated.hostIdentityFailure, /diagnostic-only; no production capture-bound Safari/u);
+  const spoofed = validateAppleCompressedAudioProof({
+    ...appleOnly(proof),
+    hostIdentity: { ...hostIdentity, browserIdentity: undefined },
+  });
   assert.equal(spoofed.acceptanceStatus, "fail");
   assert.equal(spoofed.hostIdentityStatus, "unverified");
-  assert.match(spoofed.hostIdentityFailure, /active-page runtime challenge/u);
-  const wrongTabIdentity = {
-    ...hostIdentity,
-    browserIdentity: {
-      ...hostIdentity.browserIdentity,
-      currentTabUrl: `http://127.0.0.1:4176/?run=${"c".repeat(64)}`,
-    },
-  };
-  const wrongTab = validateAppleCompressedAudioProof({ ...appleOnly(proof), hostIdentity: wrongTabIdentity });
-  assert.equal(wrongTab.acceptanceStatus, "fail");
-  assert.equal(wrongTab.hostIdentityStatus, "unverified");
-  const mismatchedWebkitIdentity = { ...hostIdentity, webkitVersion: "606.2.1" };
-  const mismatchedWebkit = validateAppleCompressedAudioProof({
-    ...appleOnly(proof), hostIdentity: mismatchedWebkitIdentity,
-  });
-  assert.equal(mismatchedWebkit.acceptanceStatus, "fail");
-  assert.equal(mismatchedWebkit.hostIdentityStatus, "unverified");
-  assert.match(mismatchedWebkit.hostIdentityFailure, /exact runtime AppleWebKit version/u);
-
+  assert.match(spoofed.hostIdentityFailure, /no capture-bound identity/u);
   const unsupported = validateAppleCompressedAudioProof({
     ...appleOnly(proof),
     hostIdentity: { kind: "playwright-webkit", userAgent: "Playwright", automationHints: [] },
@@ -307,33 +329,30 @@ test("Apple proof requires runtime Safari/Capacitor identity and preserves stric
   assert.equal(unsupported.acceptanceStatus, "fail");
   assert.equal(unsupported.hostIdentityStatus, "unverified");
   assert.equal(unsupported.fixtures.length, COMPRESSED_AUDIO_FIXTURES.length);
-
-  const missingArtifacts = validateAppleCompressedAudioProof({
-    ...appleOnly(proof),
-    hostIdentity: { ...hostIdentity, playerSha256: null },
-  });
-  assert.equal(missingArtifacts.acceptanceStatus, "fail");
-  assert.match(missingArtifacts.hostIdentityFailure, /artifact hashes/u);
-
   const incomplete = { ...appleOnly(proof), loopCaptures: proof.loopCaptures.map((capture, index) =>
     index === 0 ? { ...capture, capturedFrames: capture.capturedFrames - 1 } : capture) };
-  assert.throws(() => validateAppleCompressedAudioProof({ ...incomplete, hostIdentity }), /full-period loop/);
+  assert.throws(() => validateAppleCompressedAudioProof({ ...incomplete, hostIdentity }), /full-period loop/u);
 });
 
 
-test("older Apple WebKit requires observed Ogg unsupported silence and fails if either Ogg plays", () => {
+test("older Safari host diagnostics preserve unsupported-format evidence but remain unaccepted", () => {
   const older = appleOnly(observedProof());
   const hostIdentity = {
-    kind: "macos-safari-page-runtime-authenticated",
-    browserName: "Safari (active page runtime challenge authenticated)",
+    kind: "unverified-host",
+    observedHostPlatform: "macos-safari",
+    identityFailure: "Safari was only checked before capture; no capture-bound identity or independently observed WebKit engine version is available.",
+    browserName: "Safari",
     browserVersion: "17.4",
-    browserVersionSource: "same-host-osascript",
+    browserVersionSource: "same-host-osascript-safari-app-version",
     browserIdentity: {
       source: "osascript-frontmost-safari-current-tab",
-      verified: true,
-      binding: "active-safari-page-runtime-nonce-challenge",
-      pageRuntimeAuthenticated: true,
-      authenticationScope: "Safari active-tab JavaScript nonce matched through Apple Events; the HTTP socket process itself is not attested.",
+      verified: false,
+      preflightVerified: true,
+      binding: "preflight-only-active-safari-page-runtime-nonce-challenge",
+      pageRuntimeAuthenticated: false,
+      preflightPageRuntimeAuthenticated: true,
+      captureBoundToReport: false,
+      authenticationScope: "Preflight only: Safari active-tab JavaScript nonce checked before capture; neither the player capture nor the final report is authenticated.",
       runToken: "b".repeat(64),
       frontmostBundleId: "com.apple.Safari",
       currentTabUrl: `http://127.0.0.1:4176/?run=${"b".repeat(64)}`,
@@ -342,10 +361,12 @@ test("older Apple WebKit requires observed Ogg unsupported silence and fails if 
     },
     capacitorPlatform: null,
     userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.4 Safari/605.1.15",
+    osName: "macOS",
     osVersion: "14.4.1",
     osVersionSource: "same-host-sw_vers",
-    webkitVersion: "605.1.15",
-    webkitVersionSource: "user-agent-applewebkit",
+    webkitVersion: null,
+    webkitVersionSource: "not-independently-observed",
+    webkitUserAgentToken: "605.1.15",
     automationHints: [],
     webdriver: false,
     buildIdentity: {
@@ -391,7 +412,8 @@ test("older Apple WebKit requires observed Ogg unsupported silence and fails if 
   }
 
   const observed = validateAppleCompressedAudioProof({ ...older, hostIdentity });
-  assert.equal(observed.acceptanceStatus, "pass");
+  assert.equal(observed.acceptanceStatus, "fail");
+  assert.equal(observed.hostIdentityStatus, "unverified");
   assert.deepEqual(observed.fixtures.filter(({ format }) => format.startsWith("ogg-")).map(({ status, code }) => [status, code]),
     [["unsupported", "format.unsupported"], ["unsupported", "format.unsupported"]]);
   const oldOggRows = observed.fixtures.filter(({ format }) => format.startsWith("ogg-"));
@@ -431,7 +453,8 @@ test("older Apple WebKit requires observed Ogg unsupported silence and fails if 
     capturedFrames: 12_000, sampleRate: 48_000, frameSequenceValid: true, complete: true, isolated: true, outputPeak: 0,
   });
   const otherFailureResult = validateAppleCompressedAudioProof({ ...otherFailure, hostIdentity });
-  assert.equal(otherFailureResult.acceptanceStatus, "pass");
+  assert.equal(otherFailureResult.acceptanceStatus, "fail");
+  assert.equal(otherFailureResult.hostIdentityStatus, "unverified");
   assert.deepEqual(
     otherFailureResult.fixtures.find(({ format }) => format === "mp3")?.status,
     "failed",

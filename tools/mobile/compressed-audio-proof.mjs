@@ -67,83 +67,10 @@ export function validateCompressedAudioFixtureManifest(compressedAudio) {
 
 export function validateAppleHostIdentity(identity) {
   requireCondition(identity !== null && typeof identity === "object", "Apple compressed-audio proof has no runtime host identity");
-  if (identity.kind !== "macos-safari-page-runtime-authenticated" && identity.kind !== "capacitor-ios") {
-    throw new Error(`Apple compressed-audio proof is not from macOS Safari or Capacitor iOS: ${String(identity.kind)}`);
+  if (identity.kind === "unverified-host" && typeof identity.identityFailure === "string" && identity.identityFailure.length > 0) {
+    throw new Error(identity.identityFailure);
   }
-  requireCondition(typeof identity.userAgent === "string" && identity.userAgent.includes("AppleWebKit/"),
-    "Apple compressed-audio proof has no raw Apple WebKit user agent");
-  requireCondition(Array.isArray(identity.automationHints) && identity.automationHints.length === 0 && identity.webdriver !== true,
-    "Apple compressed-audio proof indicates automated-browser execution");
-  requireCondition(sha256Pattern.test(identity.playerSha256 ?? "") && sha256Pattern.test(identity.workletSha256 ?? ""),
-    "Apple compressed-audio proof has no exact instrumented player/worklet artifact hashes");
-  const buildIdentity = identity.buildIdentity;
-  requireCondition(buildIdentity !== null && typeof buildIdentity === "object"
-    && typeof buildIdentity.appId === "string" && buildIdentity.appId.length > 0
-    && [buildIdentity.capacitorCoreVersion, buildIdentity.capacitorAppVersion,
-      buildIdentity.capacitorDeviceVersion, buildIdentity.capacitorIosVersion, buildIdentity.capacitorCliVersion]
-      .every((version) => typeof version === "string" && /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(version)),
-  "Apple compressed-audio proof lacks exact app and Capacitor package versions");
-  requireCondition(typeof identity.osVersion === "string" && identity.osVersion.length > 0,
-    "Apple compressed-audio proof has no exact OS version");
-  const userAgentWebkitVersion = identity.userAgent.match(/AppleWebKit\/([\d.]+)/u)?.[1] ?? null;
-  requireCondition(typeof identity.webkitVersion === "string" && /^\d+(?:\.\d+)+$/.test(identity.webkitVersion)
-    && identity.webkitVersionSource === "user-agent-applewebkit"
-    && identity.webkitVersion === userAgentWebkitVersion,
-  "Apple compressed-audio proof lacks an exact runtime AppleWebKit version from the user agent");
-  if (identity.kind === "macos-safari-page-runtime-authenticated") {
-    let pageUrl;
-    try { pageUrl = new URL(identity.browserIdentity?.requestedPageUrl); } catch { pageUrl = null; }
-    const runTokens = pageUrl?.searchParams.getAll("run") ?? [];
-    const runToken = runTokens.length === 1 ? runTokens[0] : null;
-    const userAgentSafariVersion = identity.userAgent.match(/Version\/([\d.]+).*Safari\//u)?.[1] ?? null;
-    requireCondition(identity.capacitorPlatform === null
-      && identity.browserName === "Safari (active page runtime challenge authenticated)"
-      && typeof identity.browserVersion === "string" && identity.browserVersion.length > 0
-      && identity.browserVersion === identity.browserIdentity?.safariVersion
-      && identity.browserVersion === userAgentSafariVersion
-      && identity.browserVersionSource === "same-host-osascript"
-      && identity.browserIdentity?.source === "osascript-frontmost-safari-current-tab"
-      && identity.browserIdentity.verified === true
-      && identity.browserIdentity.binding === "active-safari-page-runtime-nonce-challenge"
-      && identity.browserIdentity.pageRuntimeAuthenticated === true
-      && identity.browserIdentity.authenticationScope === "Safari active-tab JavaScript nonce matched through Apple Events; the HTTP socket process itself is not attested."
-      && identity.browserIdentity.frontmostBundleId === "com.apple.Safari"
-      && /^[a-f0-9]{64}$/.test(runToken ?? "")
-      && Array.from(pageUrl.searchParams.keys()).length === 1
-      && identity.browserIdentity.runToken === runToken
-      && typeof identity.browserIdentity.currentTabUrl === "string"
-      && identity.browserIdentity.currentTabUrl === identity.browserIdentity.requestedPageUrl
-      && pageUrl?.protocol === "http:" && pageUrl.hostname === "127.0.0.1"
-      && pageUrl.pathname === "/" && pageUrl.hash === ""
-      && identity.osVersionSource === "same-host-sw_vers"
-      && buildIdentity.appVersion === null && buildIdentity.appBuild === null,
-    "macOS Safari proof lacks an authenticated active-page runtime challenge or exact user-agent WebKit version");
-  } else {
-    const native = identity.nativeIdentity;
-    const device = native?.deviceInfo;
-    const app = native?.appInfo;
-    requireCondition(identity.capacitorPlatform === "ios" && identity.osVersionSource === "capacitor-device-native"
-      && identity.browserName === "WKWebView" && identity.browserVersion === identity.webkitVersion
-      && identity.browserVersionSource === "user-agent-applewebkit"
-      && native?.source === "capacitor-native-plugins"
-      && device?.platform === "ios" && device.operatingSystem === "ios"
-      && device.osVersion === identity.osVersion && device.webViewVersion === null
-      && app?.id === buildIdentity.appId
-      && typeof app.version === "string" && app.version.length > 0
-      && typeof app.build === "string" && app.build.length > 0
-      && buildIdentity.appVersion === app.version && buildIdentity.appBuild === app.build,
-    "Capacitor iOS proof lacks matching native OS/app/build identity or exact user-agent WebKit version");
-  }
-  return identity;
-}
-
-function appleHostBelowSupportFloor(identity) {
-  const version = identity.osVersion.match(/^(\d+)\.(\d+)(?:\.(\d+))?$/);
-  requireCondition(version !== null, `Apple host OS version is not exact: ${identity.osVersion}`);
-  const [floorMajor, floorMinor] = identity.kind === "macos-safari-page-runtime-authenticated" ? [15, 4] : [18, 4];
-  const major = Number(version[1]);
-  const minor = Number(version[2]);
-  return major < floorMajor || major === floorMajor && minor < floorMinor;
+  throw new Error(`Apple compressed-audio identity is diagnostic-only; no production capture-bound Safari and independent WebKit-version verifier is implemented (${String(identity.kind)})`);
 }
 
 export function validateAppleCompressedAudioProof(input) {
@@ -154,32 +81,18 @@ export function validateAppleCompressedAudioProof(input) {
     "Apple compressed-audio proof has no exact package size");
   const hostIdentity = input?.hostIdentity ?? { kind: "unverified-host" };
   const proof = validateCompressedAudioProofData({ ...input, hostIdentity }, true);
+  let hostIdentityFailure = "Apple host identity verifier is not implemented.";
   try {
     validateAppleHostIdentity(hostIdentity);
   } catch (error) {
-    return {
-      ...proof,
-      acceptanceStatus: "fail",
-      hostIdentity,
-      hostIdentityStatus: "unverified",
-      hostIdentityFailure: String(error),
-      packageSize: input.packageSize,
-      capture: "proof-instrumented production AudioWorklet PCM output; not speaker/acoustic evidence",
-    };
+    hostIdentityFailure = String(error);
   }
-  const belowSupportFloor = appleHostBelowSupportFloor(hostIdentity);
-  const appleFormatCount = COMPRESSED_AUDIO_FIXTURES.length;
-  const oggOutcomes = proof.fixtures.filter(({ format }) => format === "ogg-opus" || format === "ogg-vorbis");
-  const acceptanceStatus = belowSupportFloor
-    ? proof.fixtures.length === appleFormatCount && oggOutcomes.length === 2
-      && oggOutcomes.every(({ status }) => status === "unsupported") ? "pass" : "fail"
-    : proof.fixtures.length === appleFormatCount
-      && proof.fixtures.every(({ status }) => status === "played") ? "pass" : "fail";
   return {
     ...proof,
-    acceptanceStatus,
+    acceptanceStatus: "fail",
     hostIdentity,
-    hostIdentityStatus: "verified",
+    hostIdentityStatus: "unverified",
+    hostIdentityFailure,
     packageSize: input.packageSize,
     capture: "proof-instrumented production AudioWorklet PCM output; not speaker/acoustic evidence",
   };
@@ -214,8 +127,11 @@ function validateCompressedAudioProofData({
   }
   const supportFloorVersion = typeof hostIdentity?.osVersion === "string"
     ? hostIdentity.osVersion.match(/^(\d+)\.(\d+)(?:\.\d+)?$/) : null;
-  const supportFloor = hostIdentity?.kind === "macos-safari-page-runtime-authenticated" ? [15, 4]
-    : hostIdentity?.kind === "capacitor-ios" ? [18, 4] : null;
+  const isMacOS = hostIdentity?.observedHostPlatform === "macos-safari"
+    || hostIdentity?.kind === "macos-safari-capture-bound";
+  const isIOS = hostIdentity?.observedHostPlatform === "capacitor-ios"
+    || hostIdentity?.kind === "capacitor-ios-engine-version-observed";
+  const supportFloor = isMacOS ? [15, 4] : isIOS ? [18, 4] : null;
   const olderAppleHost = supportFloor !== null && supportFloorVersion !== null
     && (Number(supportFloorVersion[1]) < supportFloor[0]
       || Number(supportFloorVersion[1]) === supportFloor[0] && Number(supportFloorVersion[2]) < supportFloor[1]);

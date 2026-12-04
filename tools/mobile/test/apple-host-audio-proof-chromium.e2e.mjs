@@ -103,8 +103,18 @@ try {
   assert.equal(report.resultStatus, "fail");
   assert.equal(report.acceptanceStatus, "fail");
   assert.equal(report.hostIdentity.kind, "unsupported-host");
+  assert.ok(["Chromium", "Google Chrome"].includes(report.hostIdentity.browserName));
+  assert.match(report.hostIdentity.browserVersion, /^\d+(?:\.\d+)+$/u);
+  assert.ok(typeof report.hostIdentity.osName === "string" && report.hostIdentity.osName.length > 0);
+  assert.ok(report.hostIdentity.osVersion === null || typeof report.hostIdentity.osVersion === "string");
+  assert.ok(report.hostIdentity.osVersionSource.length > 0);
+  assert.equal(report.hostIdentity.engineName, "Blink");
+  assert.equal(report.hostIdentity.webkitVersion, null);
+  assert.match(report.hostIdentity.webkitUserAgentToken, /^\d+(?:\.\d+)+$/u);
+  assert.notEqual(report.hostIdentity.webkitVersion, report.hostIdentity.webkitUserAgentToken,
+    "Chromium's AppleWebKit compatibility token must not be presented as its engine version");
   assert.equal(report.hostIdentityStatus, "unverified");
-  assert.match(report.hostIdentityFailure, /not from macOS Safari or Capacitor iOS/u);
+  assert.match(report.hostIdentityFailure, /diagnostic-only; no production capture-bound Safari/u);
   assert.equal(report.workletAudioEvents.filter(({ kind }) => kind === "load").length >= 7, true);
   assert.deepEqual(pageErrors, []);
 

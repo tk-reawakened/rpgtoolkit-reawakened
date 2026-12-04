@@ -26,9 +26,12 @@ function observeSafariIdentity(request, runTokens, pageNonces) {
   const failure = (reason, frontmostBundleId = null, currentTabUrl = null) => ({
     source: "osascript-frontmost-safari-current-tab",
     verified: false,
-    binding: "active-safari-page-runtime-nonce-challenge",
+    preflightVerified: false,
+    binding: "preflight-only-active-safari-page-runtime-nonce-challenge",
     pageRuntimeAuthenticated: false,
-    authenticationScope: "Safari active-tab JavaScript nonce matched through Apple Events; the HTTP socket process itself is not attested.",
+    preflightPageRuntimeAuthenticated: false,
+    captureBoundToReport: false,
+    authenticationScope: "Preflight only: Safari active-tab JavaScript nonce checked before capture; neither the player capture nor the final report is authenticated.",
     frontmostBundleId,
     currentTabUrl,
     requestedPageUrl,
@@ -67,22 +70,26 @@ function observeSafariIdentity(request, runTokens, pageNonces) {
   } catch (error) {
     return failure(`Safari Apple Events could not read the active tab, runtime challenge, or version; enable Develop > Allow JavaScript from Apple Events and macOS Automation access: ${String(error)}`, frontmostBundleId);
   }
-  const pageRuntimeAuthenticated = currentTabUrl === proofPageUrl && safariPageNonce === requestedPageNonce;
-  const verified = pageRuntimeAuthenticated && /^\d+(?:\.\d+)+$/.test(safariVersion);
+  const preflightPageRuntimeAuthenticated = currentTabUrl === proofPageUrl && safariPageNonce === requestedPageNonce;
+  const preflightVerified = preflightPageRuntimeAuthenticated && /^\d+(?:\.\d+)+$/.test(safariVersion);
   return {
     source: "osascript-frontmost-safari-current-tab",
-    verified,
-    binding: "active-safari-page-runtime-nonce-challenge",
-    pageRuntimeAuthenticated,
-    authenticationScope: "Safari active-tab JavaScript nonce matched through Apple Events; the HTTP socket process itself is not attested.",
-    runToken,
+    verified: false,
+    preflightVerified,
+    binding: "preflight-only-active-safari-page-runtime-nonce-challenge",
+    pageRuntimeAuthenticated: false,
+    preflightPageRuntimeAuthenticated,
+    captureBoundToReport: false,
+    authenticationScope: "Preflight only: Safari active-tab JavaScript nonce checked before capture; neither the player capture nor the final report is authenticated.",
+    ...(preflightVerified ? { runToken } : {}),
     frontmostBundleId,
     currentTabUrl,
     requestedPageUrl,
     safariVersion,
-    ...(verified ? {} : { failure: currentTabUrl !== proofPageUrl
+    ...(!preflightVerified ? { failure: currentTabUrl !== proofPageUrl
       ? "frontmost Safari tab is not the exact local proof page for this server run"
-      : "request nonce did not match the active Safari page runtime challenge" }),
+      : "request nonce did not match the active Safari page runtime challenge or Safari version was not exact" }
+      : { failure: "pre-capture Safari observation is not bound to the final report" }),
   };
 }
 

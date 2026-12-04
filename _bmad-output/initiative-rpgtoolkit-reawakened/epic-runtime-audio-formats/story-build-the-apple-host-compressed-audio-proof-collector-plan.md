@@ -64,8 +64,12 @@ review_loop_iteration: 0
 
 ## Implementation Notes
 
+- Apple host identity is fail-closed: the Safari Apple Events check is pre-capture only, Capacitor `DeviceInfo.webViewVersion` is not treated as a WebKit engine build, and the AppleWebKit UA token is reported separately from `webkitVersion: null`. Current real-host reports are diagnostic only and cannot satisfy #3673 acceptance.
+- Chromium unsupported-host reports now carry structured browser and OS identity fields; the compatibility AppleWebKit token is never exposed as an engine version.
+- Player-lane CI prepares `fixtures/packages/demo.tpk` before running the mobile proof collector, so the proof harness has its required package input on a clean checkout.
 
 ## Plan Change Log
+- Kept Apple acceptance unverified: no owner Apple device was available, and the collector deliberately fails closed when capture-bound Safari/independent engine identity is absent.
 
 
 ## Review Triage Log
@@ -78,6 +82,11 @@ review_loop_iteration: 0
 - `pnpm mobile:proof:test` -- expected: scoped mobile proof tests pass.
 - `node tools/mobile/build.mjs` with the proof-only build inputs -- expected: only the intended instrumented player/worklet and fixture package are produced; ordinary production build remains unchanged.
 
+**Executed in this worktree:**
+- `pnpm mobile:proof:test` -- passed: 156 tests, 0 failures.
+- `pnpm mobile:apple-proof:chromium` -- passed: seven fixture outputs, invalid control, export, and structured Chromium identity; Apple eligibility correctly remained `fail`.
+- No Safari/iOS device run was performed; no Apple acceptance is claimed.
+
 **Manual checks:**
-- Inspect one emitted Apple report for runtime-derived browser/app, OS, and WebKit/Safari versions and artifact hashes; verify Android/WebKit automation reports are not accepted as Apple runs.
+- Inspect the Chromium report for structured browser/OS fields and non-Apple rejection; verify pre-capture Safari and iOS identities remain unverified, `webkitVersion` remains `null`, and the AppleWebKit UA token is separately labeled.
 - No Apple host result is expected in this environment; do not claim an Apple run from build or unit-test output.
