@@ -1,6 +1,6 @@
 ---
 title: "Desktop player probe can time out before initial live status"
-ticket: 74
+ticket: 75
 status: in-progress
 baseline_revision: "49d95682d5c9e1f82be98f88a0a7b9c4fd5b29f6"
 route: full
