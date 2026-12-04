@@ -13,6 +13,7 @@ import { createObservedHostGeometry, observeHostState, reapplyObservedGeometryBe
 import { registerPlayerWorker, type RegistrationResult } from "../src/register-worker.ts";
 import { createStallOverlay, type StallOverlay } from "../src/stall-overlay.ts";
 import { createFallbackTouchControls, isFallbackTouchControlTarget, shouldSuppressGameplayKey } from "../src/touch-controls.ts";
+import { editorLaunchAssets } from "./editor-launch-assets.ts";
 
 type LiveReport = {
   tick: number;
@@ -464,9 +465,7 @@ async function bootEditorGame(
     if (snapshotOutput !== null && snapshotDetails?.open) snapshotOutput.textContent = JSON.stringify(snapshot, null, 2);
   };
   snapshotDetails?.addEventListener("toggle", renderSnapshot);
-  const folder = payload.projectFolder.replace(/^\/+|\/+$/g, "");
-  if (folder !== "" && !folder.toLowerCase().startsWith("game/")) throw new Error("the game folder must be under Game/");
-  const assetRoot = folder === "" ? { kind: "package" as const } : { kind: "game" as const, projectPath: folder.slice(5) };
+  const editorAssets = editorLaunchAssets(files, payload.projectFolder, payload.main, scene?.board);
   const stage = document.querySelector<HTMLElement>("#stage");
   if (stage === null) throw new Error("player: the page is missing its viewport stage");
   let bundled: ReadonlyMap<string, Uint8Array>;
@@ -527,7 +526,7 @@ async function bootEditorGame(
     dispose?.();
   };
   const session = await createLiveSession({
-    interactive: true, files, mainFile: payload.main, gameIdentity: payload.project, assetRoot, seed: payload.seed,
+    interactive: true, files: editorAssets.files, mainFile: editorAssets.mainFile, gameIdentity: payload.project, assetRoot: editorAssets.assetRoot, seed: payload.seed,
     ...(scene === undefined ? {} : { scene }),
     bundled, gl: context, hostViewport, clock,
     decode: decode.create,

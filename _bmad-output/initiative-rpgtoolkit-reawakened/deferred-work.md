@@ -292,3 +292,7 @@ Every finding below was re-checked against code, tests and spec at `c8b7772f`. T
 - source_plan: `_bmad-output/backlog/bug-native-artwork-scalar-draft-isolation-plan.md`
   summary: Native-clip browser CI can encounter an open modal when reopening after its saved-byte check (#3988).
   evidence: Run 47047266356, job 144050168069, failed at editor-native-clip.spec.ts:27 from line 51; the open dialog intercepted Files clicks. The clip view and journey are unchanged by #3986, and 119 other cases passed. Root cause is unproven; preserve the byte and conflict assertions when investigating.
+
+## Deferred from: code review of story-sheet-first-drawing-and-reusable-region-brushes-plan (2026-12-04)
+
+- **#4162 — shared per-game native inventory admission:** the existing scene inventory (`packages/editor-model/src/terrain-scene-project.ts:99–153`) and new native-brush ownership scan read the complete game inventory without a common aggregate document-count/byte budget. The brush reader does enforce a 4 MiB per-document bound and separate aggregate artwork-closure limits. No exhaustion incident or oversized benchmark was run. A separate hardening change must define shared normative admission limits and fail-closed behavior before adding a new project rejection threshold; do not cap only one caller or skip owners to make a scan appear bounded.

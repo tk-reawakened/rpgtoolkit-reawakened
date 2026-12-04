@@ -32,7 +32,7 @@ test("a later scalar or colour draft survives an earlier Apply acknowledgment", 
   };
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, { document: view, services: host });
+  const handle = mount(root, { nativeRegionBrushAuthoring: null, document: view, services: host });
   const inputs = root.querySelectorAll<HTMLInputElement>("input");
   const delay = inputs[2]!;
   const red = inputs[3]!;
@@ -74,7 +74,7 @@ test("native clip UI applies a field edit without changing plugin source", async
   ok(opened.ok);
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, { document: opened.document, services: host });
+  const handle = mount(root, { nativeRegionBrushAuthoring: null, document: opened.document, services: host });
   const delay = root.querySelectorAll<HTMLInputElement>("input[type=number]")[2]!;
   const button = (label: string) => {
     const found = [...root.querySelectorAll("button")].find((candidate) => candidate.textContent === label);

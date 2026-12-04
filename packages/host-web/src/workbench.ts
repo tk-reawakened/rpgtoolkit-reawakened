@@ -1,4 +1,5 @@
 import { SCRIPT_TRANSFORM_REQUEST } from "@tk-reawakened/lsp/protocol";
+import { registerDeclaredProjectOwnerResolver } from "./project-owner-resolver.ts";
 import { webCheckpointEnvironment } from "./checkpoints.ts";
 import {
   createAnimationFile, createCheckpointGroups,
@@ -61,6 +62,7 @@ import {
   createBoardCoordinateUpgradeCommand,
   projectLayoutOfMain,
   projectLayoutOfMainFromBytes,
+  declaredProjectLayoutOfMainFromBytes,
   projectLayoutOwnerForDocumentPath,
   resolveReservedFolderPath,
   createCommandRegistry,
@@ -183,14 +185,15 @@ export interface Workbench {
   dispose(): void;
 }
 
-interface BrowserProjectLayoutOwner extends ProjectLayoutOwner {
+export interface BrowserProjectLayoutOwner extends ProjectLayoutOwner {
   readonly prospectiveLayout: ProjectLayout | null;
 }
-async function declaredProjectLayouts(
+export async function declaredProjectLayouts(
   project: WebProject,
   selectedMain: string | null,
-  requireReadable = false,
+  mode: "loose" | "readable" | "declared" = "loose",
 ): Promise<readonly BrowserProjectLayoutOwner[]> {
+  const requireReadable = mode !== "loose";
   const paths = new Set<string>();
   if (selectedMain !== null) paths.add(selectedMain);
   const visit = async (folder: string): Promise<void> => {
@@ -214,8 +217,9 @@ async function declaredProjectLayouts(
       if (requireReadable) throw new Error(`Could not read ${mainPath}: ${readable.error.message}`);
       return { mainPath, layout: { projectFolder: "" }, prospectiveLayout: null };
     }
-    const layout = await projectLayoutOfMainFromBytes(project.services.fs, readable.value, mainPath);
-    const prospective = requireReadable
+    const layout = await (mode === "declared" ? declaredProjectLayoutOfMainFromBytes : projectLayoutOfMainFromBytes)(project.services.fs, readable.value, mainPath);
+    if (layout === null) return null;
+    const prospective = mode === "readable"
       ? await projectLayoutOfMainFromBytes(project.services.fs, readable.value, mainPath, true)
       : null;
     return {
@@ -282,7 +286,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     return declaredLayouts;
   };
   const refreshLayouts = async (requireReadable = false): Promise<readonly BrowserProjectLayoutOwner[]> => {
-    const owners = await declaredProjectLayouts(project, main, requireReadable);
+    const owners = await declaredProjectLayouts(project, main, requireReadable ? "readable" : "loose");
     knownLayouts = owners;
     declaredLayouts = Promise.resolve(owners);
     return owners;
@@ -379,6 +383,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     // deliberately not restored here: a skin whose game went away must read the root folders, and the picker with it.
     return owner ?? { mainPath: null, layout: { projectFolder: "" } };
   };
+  registerDeclaredProjectOwnerResolver(project, async (path) =>
+    projectLayoutOwnerForDocumentPath(path, await declaredProjectLayouts(project, main, "declared")));
   /** The audition controls of the board tab in front, or none when the front tab is not a board. */
   const activeAudition = (): AuditionControls | null => {
     if (focusedPane === "split") return splitEntry?.document.kind === "board" ? splitEntry.view.audition?.controls ?? null : null;
@@ -535,7 +541,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }, owner.mainPath, importBoard, (operation) => {
       const command = boardUpgradeCommands.find(({ id }) => id === `board.upgrade.${operation}`);
       if (command !== undefined) void command.run();
-    }, auditionFor(document), () => freshOwnerForPath(document.identity.path).then((current) => current.layout), boardWorkspace);
+    }, auditionFor(document), () => freshOwnerForPath(document.identity.path).then((current) => current.layout), boardWorkspace, owner,
+    async (path) => projectLayoutOwnerForDocumentPath(path, await declaredProjectLayouts(project, main, "declared")));
   };
 
   /** Bring the editors in line with the tabs: the active tab's editor is in the slot, the others are hidden, a closed tab's is gone. */

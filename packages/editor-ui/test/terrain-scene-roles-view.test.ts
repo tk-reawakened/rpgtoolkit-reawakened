@@ -28,6 +28,7 @@ async function show(tilesets: readonly TerrainSceneTileset[], assets?: MutableTe
       assets: source.source,
       onRefreshAssets: () => undefined,
       onChange: () => undefined,
+      nativeBrushes: null,
       ...extra,
     } as never);
   });

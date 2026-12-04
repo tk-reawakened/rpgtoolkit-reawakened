@@ -108,6 +108,7 @@
     "@happy-dom/global-registrator": "21.0.4",
     "@playwright/test": "1.64.0",
     "@tk-reawakened/core": "workspace:*",
+    "@tk-reawakened/native-data": "workspace:*",
     "@tk-reawakened/host-vscode": "workspace:*",
     "@tk-reawakened/editor-model": "workspace:*",
     "@tk-reawakened/platform-services": "workspace:*",

@@ -439,7 +439,7 @@ test("package preflight withholds review for an unapplied settings title and res
   const settings = s.editorSlot()!;
   const mainDocument = asMainDocument(s.opened.find((candidate) => candidate.kind === "main")!);
   const pendingEdits = s.workspace.pendingEdits(mainDocument);
-  const settingsView = mount(settings, {
+  const settingsView = mount(settings, { nativeRegionBrushAuthoring: null,
     document: mainDocument,
     services: s.host,
     pendingEdits,
@@ -807,7 +807,7 @@ test("shared Save settles program text once per shortcut, including distraction-
   let saves = 0;
   const { mount } = await import("@tk-reawakened/editor-ui");
   let handle: ReturnType<typeof mount> | undefined;
-  await act(() => { handle = mount(s.editorSlot()!, {
+  await act(() => { handle = mount(s.editorSlot()!, { nativeRegionBrushAuthoring: null,
     document: { kind: doc.kind, identity: doc.identity, getSnapshot: () => doc.getSnapshot(), subscribe: (listener) => doc.subscribe(listener), apply: (command: Parameters<typeof doc.apply>[0]) => doc.apply(command), resolveConflict: (choice) => doc.resolveConflict(choice), save: () => { saves++; return doc.save(); } },
     services: s.host,
   }); });

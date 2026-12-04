@@ -93,7 +93,7 @@ async function setup(system: BoardCoordSystem, options: { undo?: boolean; layers
   const source: BoardPreferencesSource = { get: () => state.prefs, subscribe: () => () => undefined };
   let handle: ViewHandle | undefined;
   await act(() => {
-    handle = mount(el, { document: view, services: host, browser: { session, fs: host.fs, layout: { projectFolder: "" } }, boardPreferences: source });
+    handle = mount(el, { nativeRegionBrushAuthoring: null, document: view, services: host, browser: { session, fs: host.fs, layout: { projectFolder: "" } }, boardPreferences: source });
   });
   await settle();
   if (handle === undefined) throw new Error("no view");

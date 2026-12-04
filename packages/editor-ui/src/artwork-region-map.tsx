@@ -1,6 +1,6 @@
-import { defineCommands, type ArtworkSourceSnapshot } from "@tk-reawakened/editor-model";
+import { defineCommands, planNativeRegionBrushLayout, unusableName, type ArtworkSourceSnapshot } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { useArtworkPixelCanvases, useArtworkPreview, type ArtworkFramePreview } from "./artwork-pixel-preview.tsx";
 
@@ -72,12 +72,63 @@ function updateGesture(gesture: RegionGesture, point: readonly [number, number],
   return [newLeft, newTop, newRight - newLeft, newBottom - newTop];
 }
 
+interface NativeBrushRailProps {
+  readonly enabled: boolean;
+  readonly fileName: string;
+  readonly createdPath: string | null;
+  readonly creating: boolean;
+  readonly message: string;
+  readonly onFileNameChange: (value: string) => void;
+  readonly onCreate: (frameId: string, regionId: string, fileName: string) => void;
+  readonly onUse: () => void;
+}
+const NATIVE_BRUSH_RAIL_COMMANDS = defineCommands<NativeBrushRailProps & { readonly frameId: string; readonly regionId: string | null; readonly planValid: boolean }>([
+  { id: "artworkRegionMap.createNativeBrush", label: "Create native region brush", description: "Create the selected artwork crop as saved native tiles; creation writes project files and is not atomic.", category: "Edit",
+    enabled: (context) => context.enabled && context.planValid && context.regionId !== null && !context.creating || "Select an editable crop and enter a valid file name",
+    run: (context) => { if (context.regionId !== null) context.onCreate(context.frameId, context.regionId, context.fileName.trim()); } },
+  { id: "artworkRegionMap.useNativeBrush", label: "Use native region brush", description: "Select the newly created native tileset in the shared project browser; this does not paint a scene.", category: "View",
+    enabled: (context) => context.createdPath !== null && context.enabled && !context.creating || "Create a complete native region brush first", run: (context) => context.onUse() },
+]);
+function NativeBrushRail({ frameId, regionId, cropSize, ...props }: NativeBrushRailProps & { readonly frameId: string; readonly regionId: string | null; readonly cropSize: readonly [number, number] | null }) {
+  const nameHelpId = useId();
+  const name = props.fileName.trim().replace(/\.tkrtst$/i, "");
+  const nameProblem = unusableName(name);
+  const plan = cropSize === null || nameProblem !== null ? null : planNativeRegionBrushLayout(cropSize, `Tiles/${name}.tkrtst`);
+  const commands = useEditorCommands(NATIVE_BRUSH_RAIL_COMMANDS, { ...props, frameId, regionId, planValid: plan?.ok === true });
+  return <CommandScope as="section" class="tkr-artwork-native-brush" aria-label="Native region brush" commands={commands}>
+    <h3>Create native brush</h3>
+    <p class="tkr-artwork-native-brush-warning">Single-user, non-atomic file creation: choose a new name and do not edit the same project from another session while files are being written. A file created after the check but before its write may be replaced.</p>
+    <label>Tileset file name (required) <input type="text" name="native-brush-file-name" value={props.fileName} required
+      disabled={!props.enabled || props.creating} autoCapitalize="none" spellcheck={false}
+      aria-describedby={nameHelpId} onInput={(event) => props.onFileNameChange(event.currentTarget.value)} /></label>
+    <p id={nameHelpId}>A tileset and its artwork source are written as separate project files.</p>
+    {plan?.ok === true ? <div class="tkr-artwork-native-brush-plan" role="note" aria-label="Planned native brush files">
+      <p>Selected crop: {cropSize![0]} × {cropSize![1]} px. Brush: {plan.value.width} × {plan.value.height} cells at 32 × 32 px each ({plan.value.width * 32} × {plan.value.height * 32} px); any extra space is transparent padding on the right or bottom. {plan.value.width * plan.value.height + 2} native files. Paths are relative to this source's game.</p>
+      <ul>
+        <li>{plan.value.artworkPath}</li>
+        {plan.value.width * plan.value.height <= 8
+          ? Array.from({ length: plan.value.width * plan.value.height }, (_, index) => <li key={index}>Tiles/{name}/cell-{index % plan.value.width + 1}-{Math.floor(index / plan.value.width) + 1}.tkrtle</li>)
+          : <li>Tiles/{name}/cell-&#123;column&#125;-&#123;row&#125;.tkrtle: columns 1–{plan.value.width}, rows 1–{plan.value.height} ({plan.value.width * plan.value.height} files)</li>}
+        <li>{plan.value.tilesetPath}</li>
+      </ul>
+      <p>Original artwork and PNGs stay unchanged. The separate later scene-build output target is {plan.value.outputTarget}; brush creation does not write it.</p>
+    </div> : props.fileName.trim() !== "" && <p>{nameProblem ?? (plan?.ok === false ? plan.error.message : "Select a saved crop to see the planned files.")}</p>}
+    <div class="tkr-artwork-native-brush-actions">
+      <CommandButton command="artworkRegionMap.createNativeBrush">Create brush</CommandButton>
+      <CommandButton command="artworkRegionMap.useNativeBrush">Use on board</CommandButton>
+    </div>
+    <p role="status" aria-live="polite">{props.message || (!props.enabled ? "Save source changes and finish or discard pending edits before creating a native brush." : "")}</p>
+  </CommandScope>;
+}
+
 interface ArtworkRegionMapProps {
   readonly artwork: Artwork;
   readonly preview: ArtworkFramePreview;
   readonly inspectEnabled: boolean;
   readonly mutationsEnabled: boolean;
   readonly cropDraftRegions: ReadonlySet<string>;
+  readonly nativeBrushRail?: NativeBrushRailProps;
+  readonly onSelectionChange?: (frameId: string, regionId: string | null) => void;
   readonly children: ComponentChildren;
   readonly onInspect: (frameId: string, regionId: string) => void;
   readonly onCreateRegion: (frameId: string, rect: MapRect) => Promise<{ readonly frameId: string; readonly regionId: string } | null>;
@@ -112,7 +163,7 @@ function mapCommandId(kind: "frame" | "region", id: string): string {
   return `artworkRegionMap.${kind}.${part}`;
 }
 
-export function ArtworkRegionMap({ artwork, preview, inspectEnabled, mutationsEnabled, cropDraftRegions, onInspect, onCreateRegion, onEditRegion, children }: ArtworkRegionMapProps) {
+export function ArtworkRegionMap({ artwork, preview, inspectEnabled, mutationsEnabled, cropDraftRegions, nativeBrushRail, onSelectionChange, onInspect, onCreateRegion, onEditRegion, children }: ArtworkRegionMapProps) {
   const [frameId, setFrameId] = useState(artwork.frames[0]?.id ?? "");
   const frame = artwork.frames.find((candidate) => candidate.id === frameId) ?? artwork.frames[0];
   const regionNames = useMemo(() => new Map(artwork.regions.map((region) => [region.id, region.name])), [artwork.regions]);
@@ -128,6 +179,19 @@ export function ArtworkRegionMap({ artwork, preview, inspectEnabled, mutationsEn
   const selectedFrameId = frame?.id ?? "";
   const pixels = useArtworkPreview(preview, selectedFrameId);
   const canvases = useArtworkPixelCanvases(pixels.picture, pixels.fail);
+  const selectedPreviewCanvas = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => { onSelectionChange?.(selectedFrameId, selectedRegion?.id ?? null); }, [selectedFrameId, selectedRegion?.id, onSelectionChange]);
+  useLayoutEffect(() => {
+    const canvas = selectedPreviewCanvas.current;
+    const texture = pixels.picture;
+    if (canvas === null || texture === null || selectedRegion === undefined) return;
+    canvas.width = selectedRegion.rect[2];
+    canvas.height = selectedRegion.rect[3];
+    const context = canvas.getContext("2d");
+    if (context === null) return;
+    const data = new ImageData(new Uint8ClampedArray(texture.rgba.buffer as ArrayBuffer, texture.rgba.byteOffset, texture.rgba.byteLength), texture.w, texture.h);
+    context.putImageData(data, -selectedRegion.rect[0], -selectedRegion.rect[1]);
+  }, [pixels.picture, selectedRegion]);
   const mapRef = useRef<SVGSVGElement>(null);
   const frameControlRef = useRef<HTMLSelectElement>(null);
   const restoreMapFocus = useRef(false);
@@ -445,6 +509,15 @@ export function ArtworkRegionMap({ artwork, preview, inspectEnabled, mutationsEn
       {selectedRegion !== undefined && <p class="tkr-artwork-region-summary" aria-live="polite">
         {selectedRegion.name}: X {selectedRegion.rect[0]}, Y {selectedRegion.rect[1]} · {selectedRegion.rect[2]} × {selectedRegion.rect[3]} px
       </p>}
+      {selectedRegion !== undefined && <figure class="tkr-artwork-region-selected-preview">
+        {pixels.picture !== null
+          ? <canvas ref={selectedPreviewCanvas} role="img" aria-label={`Selected crop ${selectedRegion.name}, ${selectedRegion.rect[2]} by ${selectedRegion.rect[3]} pixels`} />
+          : <div class="tkr-artwork-region-preview-placeholder" role="img" aria-label="Selected crop pixels unavailable">Preview unavailable</div>}
+        <figcaption>Selected crop preview · {selectedRegion.rect[2]} × {selectedRegion.rect[3]} px</figcaption>
+      </figure>}
+      {nativeBrushRail !== undefined && <NativeBrushRail frameId={selectedFrameId} regionId={selectedRegion?.id ?? null} {...nativeBrushRail}
+        cropSize={selectedRegion === undefined ? null : [selectedRegion.rect[2], selectedRegion.rect[3]]}
+        enabled={nativeBrushRail.enabled && selectedRegion !== undefined && !cropDraftRegions.has(cropDraftKey(selectedFrameId, selectedRegion.id))} />}
       <div class="tkr-artwork-region-list" aria-label="Named regions">
         {regions.map((region) => <CommandButton key={region.id} command={region.commandId} aria-label={`Select ${region.name} (${region.id})`} aria-pressed={selectedRegion?.id === region.id}>
           <span>{region.name}</span><span class="tkr-artwork-region-id" title={region.id} aria-hidden="true">{region.id}</span>

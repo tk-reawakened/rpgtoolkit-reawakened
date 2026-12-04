@@ -5,6 +5,7 @@ import { deflateSync } from "node:zlib";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { artworkSourceCodec, boardToScreen, clampViewport, type Viewport } from "@tk-reawakened/editor-model";
 import { BinaryReader, createEmptyBoard, createEmptyCharacter, expandTileToRgba, newProjectMainFile, readBoard, readTileBitmap, readTileset, TILE_BITMAP_MAGIC, tilesetDetail, writeBoard, writeCharacter, writeMainFile, writeTileBitmap, writeTileset } from "@tk-reawakened/core";
+import { readScene as readNativeScene, readTileset as readNativeTileset, writeTileset as writeNativeTileset } from "@tk-reawakened/native-data";
 import { runTracerScene } from "@tk-reawakened/runner-harness";
 import { drawNativeShape } from "@tk-reawakened/editor-vscode-test/native-geometry-fixture";
 
@@ -1640,7 +1641,7 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   await firstLayer.getByLabel("Name").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
   const afterNormalSave = fixture.source.replace("name: Ink,", 'name: "Ink revised",');
   await page.getByRole("button", { name: "Save active editor" }).click();
-  await expect(editor.getByRole("status")).toHaveText("Artwork source saved.");
+  await expect(editor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
   await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(afterNormalSave)));
   await expect(editor).not.toContainText(/\b(?:current|fresh(?:ness)?|up[-\s]to[-\s]date)\b/i);
 
@@ -1865,7 +1866,7 @@ test("browser native artwork edits and reopens per-frame crop geometry without w
   const enclosingCrop = editor.locator('[data-artwork-frame="still"][data-artwork-region="enclosing"]');
   await enclosingCrop.getByLabel("X").focus();
   await command("Save Active Document");
-  await expect(editor.getByRole("status")).toHaveText("Artwork source saved.");
+  await expect(editor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
   await expect.poll(() => storedBytes(page, folder, fixture.path))
     .toEqual(Array.from(new TextEncoder().encode(after)));
   for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
@@ -2146,7 +2147,7 @@ test("browser artwork save refuses visibly when the saved-revision checkpoint ca
   await firstLayer.getByLabel("Name").fill("Unsaved revision");
   await firstLayer.getByLabel("Name").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
   await page.getByRole("button", { name: "Save active editor" }).click();
-  await expect(editor.getByRole("status")).toContainText("nothing was written");
+  await expect(editor.getByRole("status").filter({ hasText: /^Could not save / })).toContainText("nothing was written");
   await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes` })).toBeVisible();
   expect(await storedBytes(page, folder, fixture.path)).toEqual(originalBytes);
 });
@@ -2217,7 +2218,7 @@ test("browser native artwork keeps same-ID layer, frame and region name drafts i
   await expect(layers.getByRole("listitem").first().getByLabel("Name")).toHaveValue("Layer draft");
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   const saved = source.replace("name: Ink", 'name: "Layer draft"');
-  await expect(editor.getByRole("status")).toHaveText("Artwork source saved.");
+  await expect(editor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
   await expect.poll(() => storedBytes(page, folder, fixture.path))
     .toEqual(Array.from(new TextEncoder().encode(saved)));
   for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
@@ -2868,7 +2869,7 @@ test("browser native artwork draws moves and resizes stable regions without publ
   await expect.poll(() => geometry(whole)).toEqual([0, 0, 64, 48]);
   expect(await storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(source)));
   await page.getByRole("button", { name: "Save active editor" }).click();
-  await expect(editor.getByRole("status")).toHaveText("Artwork source saved.");
+  await expect(editor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
   const saved = await storedBytes(page, folder, fixture.path);
   const before = artworkSourceCodec.read(new TextEncoder().encode(source), fixture.path);
   const after = artworkSourceCodec.read(new Uint8Array(saved), fixture.path);
@@ -3491,5 +3492,368 @@ visual: {transparent: {mode: alpha}, sample: {source: ${sourcePath}, frame: stil
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect.poll(async () => new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, tallPath))))
     .toContain(`points: [[${first.expectedX}, ${first.expectedY}], [${second.expectedX}, ${second.expectedY}]]`);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+// Fast-test exception (#2322): real source creation, cross-editor selection, one-step Undo and reopened native
+// references cross browser filesystem and workbench boundaries. Unit tests cannot prove that wiring; bound to 30 s.
+test("browser native region brush creates references, stamps once and follows saved artwork after reopen", async ({ page }, testInfo) => {
+  test.setTimeout(30_000);
+  page.setDefaultTimeout(10_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const errors = observeErrors(page);
+  const sourcePath = "Art/roof.tkrart";
+  const scenePath = "Boards/brush.tkrscn";
+  const secondScenePath = "Boards/brush-second.tkrscn";
+  const tilesetPath = "Tiles/Roof.tkrtst";
+  const derivedPath = "Tiles/Roof/source.tkrart";
+  const pixels = proofPng(96, 32, (x) => x < 32 ? pink : x < 64 ? [0, 0, 0, 0] : blue);
+  const pngPath = `.tkr-artwork-pixels/${createHash("sha256").update(new Uint8Array(pixels)).digest("hex")}.png`;
+  const source = `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [96, 32]
+layers: [{id: ink, name: Roof pixels, visible: true, opacity: 255}]
+regions: [{id: roof, name: Roof}]
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: [{layer: ink, png: ${pngPath}, offset: [0, 0]}]
+    regions: [{region: roof, rect: [0, 0, 64, 32]}]
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`;
+  const scene = `# Keep this board note.
+contract: scene
+version: 1.0.0-pre.2
+projection: 2d
+size: {width: 4, height: 2}
+floors:
+  - id: ground
+    tiles: [[8, 0]]
+tilePalette: [{}]
+start: {x: 16, y: 31, floor: ground}
+`;
+  const text = (value: string) => Array.from(new TextEncoder().encode(value));
+  const main = writeMainFile({ ...newProjectMainFile(), gameTitle: "Native brush proof", startupPrg: "", initBoard: "brush.brd", initChar: "hero.tem" });
+  const character = writeCharacter({ ...createEmptyCharacter(), minor: 5, name: "Hero", movementAnimations: Array(8).fill(""), battleStances: Array(6).fill("") });
+  if (!main.ok || !character.ok) throw new Error("Could not encode the native brush runner fixture.");
+  const folder = await installProject(page, [
+    { path: "Main/test.gam", bytes: Array.from(main.value) },
+    { path: "Chrs/hero.tem", bytes: Array.from(character.value) },
+    { path: sourcePath, bytes: text(source) },
+    { path: pngPath, bytes: pixels },
+    { path: scenePath, bytes: text(scene) },
+    { path: secondScenePath, bytes: text(scene) },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, sourcePath);
+  const artwork = page.getByRole("main", { name: "Native artwork source" });
+  await artwork.getByRole("button", { name: "Select Roof (roof)", exact: true }).click();
+  const rail = artwork.getByRole("region", { name: "Native region brush", exact: true });
+  const cropPreview = artwork.getByRole("img", { name: "Selected crop Roof, 64 by 32 pixels" });
+  await expect(cropPreview).toBeVisible();
+  await expect.poll(() => cropPreview.evaluate((element) => {
+    const context = (element as HTMLCanvasElement).getContext("2d");
+    if (context === null) throw new Error("The selected crop has no pixel surface.");
+    return [16, 48].map((x) => Array.from(context.getImageData(x, 16, 1, 1).data));
+  })).toEqual([pink, [0, 0, 0, 0]]);
+  await expect(rail).toContainText("Single-user, non-atomic");
+  await rail.getByLabel("Tileset file name (required)").fill("Roof");
+  const plan = rail.getByRole("note", { name: "Planned native brush files", exact: true });
+  await expect(plan).toContainText("2 × 1 cells");
+  await expect(plan).toContainText("4 native files");
+  await expect(plan).toContainText("32 × 32");
+  await expect(plan).toContainText("Tiles/Roof.tst");
+  for (const path of [derivedPath, "Tiles/Roof/cell-1-1.tkrtle", "Tiles/Roof/cell-2-1.tkrtle", tilesetPath]) {
+    await expect(plan).toContainText(path);
+    await expect(storedBytes(page, folder, path)).rejects.toThrow();
+  }
+  await rail.getByRole("button", { name: "Create brush", exact: true }).press("Enter");
+  await expect(rail.getByRole("button", { name: "Use on board", exact: true })).toBeEnabled();
+  await expect(storedBytes(page, folder, "Tiles/Roof.tst")).rejects.toThrow();
+  const savedTileset = await storedBytes(page, folder, tilesetPath);
+  const savedDerived = await storedBytes(page, folder, derivedPath);
+  expect(new TextDecoder().decode(new Uint8Array(savedDerived))).toContain(sourcePath);
+  expect(await storedBytes(page, folder, sourcePath)).toEqual(text(source));
+  expect(await storedBytes(page, folder, pngPath)).toEqual(pixels);
+  for (const [name, width] of [["native-brush-source-wide", 1600], ["native-brush-source-compact", 560]] as const) {
+    if (width === 560) {
+      await page.getByRole("button", { name: "Collapse left sidebar", exact: true }).click();
+      await page.getByRole("button", { name: "Collapse right inspector", exact: true }).click();
+    }
+    await page.setViewportSize({ width, height: 1000 });
+    await rail.scrollIntoViewIfNeeded();
+    if (width === 560) {
+      const sizes = await rail.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        return {
+          rail: bounds.width, navigation: element.closest("nav")!.getBoundingClientRect().width,
+          scroll: element.scrollWidth, client: element.clientWidth,
+          left: bounds.left, right: bounds.right, viewport: window.innerWidth,
+        };
+      });
+      expect(sizes.rail).toBeGreaterThanOrEqual(sizes.navigation - 1);
+      expect(sizes.rail).toBeLessThanOrEqual(sizes.navigation + 1);
+      expect(sizes.scroll).toBeLessThanOrEqual(sizes.client + 1);
+      expect(sizes.left).toBeGreaterThanOrEqual(-1);
+      expect(sizes.right).toBeLessThanOrEqual(sizes.viewport + 1);
+      await rail.getByRole("button", { name: "Use on board", exact: true }).scrollIntoViewIfNeeded();
+      await expect(rail.getByRole("button", { name: "Use on board", exact: true })).toBeInViewport();
+      await cropPreview.scrollIntoViewIfNeeded();
+      await expect(cropPreview).toBeInViewport();
+      await rail.scrollIntoViewIfNeeded();
+    }
+    await testInfo.attach(name, { body: await page.screenshot({ path: testInfo.outputPath(`${name}.png`) }), contentType: "image/png" });
+  }
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.getByRole("button", { name: "Expand left sidebar", exact: true }).click();
+  await page.getByRole("button", { name: "Expand right inspector", exact: true }).click();
+  await rail.getByRole("button", { name: "Use on board", exact: true }).press("Enter");
+  await expect(rail).toContainText("selected in the shared project browser");
+  expect(await storedBytes(page, folder, scenePath)).toEqual(text(scene));
+  await openFile(page, scenePath);
+  const editor = page.getByRole("region", { name: "Scene terrain editor" });
+  const chooser = editor.getByRole("combobox", { name: "Saved native tileset", exact: true });
+  const assertRunnerPixels = async (nativeScene: string, target: string, anchor: readonly [number, number], colors: readonly [Rgba, Rgba]): Promise<void> => {
+    const board = nativeScene.replace(/\.tkrscn$/, ".brd");
+    const boardBytes = new Uint8Array(await storedBytes(page, folder, board));
+    const decoded = readBoard(new BinaryReader(boardBytes, board));
+    if (!decoded.ok) throw new Error(`The saved board ${board} must decode.`);
+    const firstCell = anchor[1] * decoded.value.sizeX + anchor[0];
+    const targetName = target.slice(target.lastIndexOf("/") + 1);
+    expect(decoded.value.tileMatrix.slice(firstCell, firstCell + 2).map((slot) => decoded.value.lut[slot]))
+      .toEqual([`${targetName}1`, `${targetName}2`]);
+    const frame = runTracerScene({
+      schema: 1, name: "Native brush references", boardFiles: [board, target], ambient: [0, 0, 0],
+      tick: 0, view: { viewport: [128, 64], camera: [0, 0], include: { shading: false, images: false, sprites: false } },
+    }, new Map([
+      [board, boardBytes],
+      [target, new Uint8Array(await storedBytes(page, folder, target))],
+    ]));
+    expect(frame.error).toBeNull();
+    const actual = new Uint8Array(64 * 32 * 4);
+    const expected = new Uint8Array(actual.length);
+    for (let y = 0; y < 32; y += 1) {
+      const offset = ((anchor[1] * 32 + y) * 128 + anchor[0] * 32) * 4;
+      actual.set(frame.pixels.subarray(offset, offset + 64 * 4), y * 64 * 4);
+      for (let x = 0; x < 64; x += 1) expected.set(colors[x < 32 ? 0 : 1], (y * 64 + x) * 4);
+    }
+    expect(actual, `every runner pixel in ${nativeScene}'s stamped footprint`).toEqual(expected);
+  };
+  const emptyPixel: Rgba = [0, 0, 0, 255];
+  await expect(chooser).toHaveValue(tilesetPath);
+  await editor.getByRole("button", { name: "Select brush", exact: true }).click();
+  const footprint = editor.getByRole("img", { name: "Native region brush footprint 2 by 1", exact: true });
+  await expect(footprint).toBeVisible();
+  const brushPixel = (x: number) => footprint.evaluate((element, px) => {
+    const context = (element as HTMLCanvasElement).getContext("2d");
+    if (context === null) throw new Error("Native brush preview has no context.");
+    return Array.from(context.getImageData(px, 16, 1, 1).data);
+  }, x);
+  await expect.poll(() => brushPixel(16)).toEqual(pink);
+  await expect.poll(() => brushPixel(48)).toEqual([0, 0, 0, 0]);
+  expect(await storedBytes(page, folder, scenePath)).toEqual(text(scene));
+  await editor.getByRole("radio", { name: "Native region brush", exact: true }).check();
+  await editor.getByRole("button", { name: "Cell 1, 0: base", exact: true }).click();
+  await editor.getByRole("button", { name: "Stamp brush", exact: true }).press("Enter");
+  await expect(editor.getByRole("button", { name: "Cell 1, 0: tile Tiles/Roof/cell-1-1.tkrtle", exact: true })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Cell 2, 0: tile Tiles/Roof/cell-2-1.tkrtle", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Undo(?:\b|$)/ }).click();
+  await expect(editor.getByRole("button", { name: "Cell 1, 0: base", exact: true })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Cell 2, 0: base", exact: true })).toBeVisible();
+  expect(await storedBytes(page, folder, tilesetPath)).toEqual(savedTileset);
+  expect(await storedBytes(page, folder, derivedPath)).toEqual(savedDerived);
+  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Redo(?:\b|$)/ }).click();
+  await expect(editor.getByRole("button", { name: "Cell 2, 0: tile Tiles/Roof/cell-2-1.tkrtle", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Scene saved and board built\.$/ })).toBeVisible();
+  expect(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, scenePath)))).toContain("# Keep this board note.");
+  await assertRunnerPixels(scenePath, "Tiles/Roof.tst", [1, 0], [pink, emptyPixel]);
+  const firstSavedScene = await storedBytes(page, folder, scenePath);
+  await editor.getByRole("button", { name: "Open artwork", exact: true }).click();
+  await expect(page.getByRole("tab", { name: derivedPath, exact: true })).toHaveAttribute("aria-selected", "true");
+  await openFile(page, secondScenePath);
+  await chooser.selectOption(tilesetPath);
+  await editor.getByRole("button", { name: "Select brush", exact: true }).press("Enter");
+  await expect.poll(() => brushPixel(16)).toEqual(pink);
+  await editor.getByRole("radio", { name: "Native region brush", exact: true }).check();
+  await editor.getByRole("button", { name: "Cell 0, 1: base", exact: true }).click();
+  await editor.getByRole("button", { name: "Stamp brush", exact: true }).press("Enter");
+  await expect(editor.getByRole("button", { name: "Cell 1, 1: tile Tiles/Roof/cell-2-1.tkrtle", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Scene saved and board built\.$/ })).toBeVisible();
+  await assertRunnerPixels(secondScenePath, "Tiles/Roof.tst", [0, 1], [pink, emptyPixel]);
+  const secondSavedScene = await storedBytes(page, folder, secondScenePath);
+  await openFile(page, sourcePath);
+  await artwork.getByRole("button", { name: "Select Roof (roof)", exact: true }).click();
+  await artwork.getByRole("button", { name: "Edit selected crop", exact: true }).click();
+  const crop = artwork.getByRole("group", { name: "roof crop", exact: true }).first();
+  await crop.getByLabel("X", { exact: true }).fill("32");
+  await crop.getByRole("button", { name: "Apply crop", exact: true }).click();
+  const canvasSize = artwork.getByRole("group", { name: "Canvas size", exact: true });
+  await canvasSize.getByRole("spinbutton", { name: "Canvas width", exact: true }).fill("128");
+  await canvasSize.getByRole("spinbutton", { name: "Canvas height", exact: true }).fill("64");
+  await canvasSize.getByRole("button", { name: "Grow canvas", exact: true }).press("Enter");
+  await expect(artwork.locator('svg[aria-label="Region map"]')).toHaveAttribute("viewBox", "0 0 128 64");
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(page.getByRole("tab", { name: sourcePath, exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(artwork.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  const grownSource = await storedBytes(page, folder, sourcePath);
+  const grown = artworkSourceCodec.read(new Uint8Array(grownSource), sourcePath);
+  if (!grown.ok) throw new Error("The saved grown artwork source must decode.");
+  expect(grown.value.artwork.canvas).toEqual([128, 64]);
+  expect(grown.value.artwork.frames.find((frame) => frame.id === "still")?.regions.find((region) => region.region === "roof")?.rect).toEqual([32, 0, 64, 32]);
+  const originalPalette = readNativeTileset(new TextDecoder().decode(new Uint8Array(savedTileset)));
+  if (!originalPalette.ok) throw new Error("Created native brush palette did not decode.");
+  const reboundPalette = writeNativeTileset({
+    ...originalPalette.tileset,
+    tiles: [...originalPalette.tileset.tiles].reverse(),
+    outputBinding: { ...originalPalette.tileset.outputBinding, target: "Tiles/Roof-remapped.tst" },
+  });
+  if (!reboundPalette.ok) throw new Error("Could not encode the reordered native brush palette.");
+  await writeProjectFile(page, folder, tilesetPath, text(reboundPalette.text));
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, sourcePath);
+  await artwork.getByRole("button", { name: "Select Roof (roof)", exact: true }).click();
+  await expect(artwork.locator('svg[aria-label="Region map"]')).toHaveAttribute("viewBox", "0 0 128 64");
+  expect(await storedBytes(page, folder, sourcePath)).toEqual(grownSource);
+  await expect.poll(() => cropPreview.evaluate((element) => {
+    const context = (element as HTMLCanvasElement).getContext("2d");
+    if (context === null) throw new Error("The reopened crop has no pixel surface.");
+    return [16, 48].map((x) => Array.from(context.getImageData(x, 16, 1, 1).data));
+  })).toEqual([[0, 0, 0, 0], blue]);
+  await openFile(page, scenePath);
+  await chooser.selectOption(tilesetPath);
+  await editor.getByRole("button", { name: "Select brush", exact: true }).click();
+  await expect.poll(() => brushPixel(16)).toEqual([0, 0, 0, 0]);
+  await expect.poll(() => brushPixel(48)).toEqual(blue);
+  await expect(editor.getByRole("button", { name: "Cell 2, 0: tile Tiles/Roof/cell-2-1.tkrtle", exact: true })).toBeVisible();
+  await editor.getByRole("button", { name: "Preview build", exact: true }).click();
+  const compiled = editor.getByRole("img", { name: "Compiled scene preview", exact: true });
+  await expect.poll(() => compiled.evaluate((element) => {
+    const context = (element as HTMLCanvasElement).getContext("2d", { willReadFrequently: true });
+    if (context === null) throw new Error("The stamped scene preview has no context.");
+    return Array.from(context.getImageData(80, 16, 1, 1).data);
+  })).toEqual(blue);
+  expect(await storedBytes(page, folder, tilesetPath)).toEqual(text(reboundPalette.text));
+  expect(await storedBytes(page, folder, derivedPath)).toEqual(savedDerived);
+  expect(await storedBytes(page, folder, pngPath)).toEqual(pixels);
+  await testInfo.attach("native-brush-scene-reopened", { body: await page.screenshot({ path: testInfo.outputPath("native-brush-scene-reopened.png") }), contentType: "image/png" });
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Scene saved and board built\.$/ })).toBeVisible();
+  await assertRunnerPixels(scenePath, "Tiles/Roof-remapped.tst", [1, 0], [emptyPixel, blue]);
+  expect(await storedBytes(page, folder, scenePath)).toEqual(firstSavedScene);
+  const beforeNewStamp = await storedBytes(page, folder, "Boards/brush.brd");
+  await editor.getByRole("radio", { name: "Native region brush", exact: true }).check();
+  await editor.getByRole("button", { name: "Cell 0, 1: base", exact: true }).click();
+  await editor.getByRole("button", { name: "Stamp brush", exact: true }).press("Enter");
+  await expect(editor.getByRole("button", { name: "Cell 0, 1: tile Tiles/Roof/cell-1-1.tkrtle", exact: true })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Cell 1, 1: tile Tiles/Roof/cell-2-1.tkrtle", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect.poll(() => storedBytes(page, folder, "Boards/brush.brd")).not.toEqual(beforeNewStamp);
+  const newlyStamped = readNativeScene(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, scenePath))));
+  if (!newlyStamped.ok) throw new Error("The freshly stamped native scene must decode.");
+  expect(newlyStamped.scene.tileOverrides?.filter(({ cell }) => cell[1] === 1).map(({ cell, tile }) => ({ cell, tile: tile.tile }))).toEqual([
+    { cell: [0, 1], tile: "Tiles/Roof/cell-1-1.tkrtle" }, { cell: [1, 1], tile: "Tiles/Roof/cell-2-1.tkrtle" },
+  ]);
+  await assertRunnerPixels(scenePath, "Tiles/Roof-remapped.tst", [0, 1], [emptyPixel, blue]);
+  await openFile(page, secondScenePath);
+  await chooser.selectOption(tilesetPath);
+  await editor.getByRole("button", { name: "Select brush", exact: true }).press("Enter");
+  await expect.poll(() => brushPixel(48)).toEqual(blue);
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Scene saved and board built\.$/ })).toBeVisible();
+  await assertRunnerPixels(secondScenePath, "Tiles/Roof-remapped.tst", [0, 1], [emptyPixel, blue]);
+  expect(await storedBytes(page, folder, secondScenePath)).toEqual(secondSavedScene);
+  await editor.getByRole("button", { name: "Play", exact: true }).press("Enter");
+  const player = page.frameLocator('iframe[title="Running game"]');
+  await expect(player.locator("#screen")).toBeVisible();
+  await expect.poll(() => player.locator("#screen").evaluate(() => {
+    const session = Reflect.get(window, "__session") as { boardKey(): string | null; engine?: { drawList(): { commands: readonly { kind: string; source?: { asset?: string; tile?: number } }[] } } } | undefined;
+    return {
+      board: session?.boardKey(),
+      slots: session?.engine?.drawList().commands.flatMap(({ kind, source: sample }) =>
+        kind === "blit" && sample?.asset?.endsWith("/roof-remapped.tst") && typeof sample.tile === "number" ? [sample.tile] : []),
+    };
+  }), { timeout: 10_000 }).toEqual({ board: "boards/brush-second.brd", slots: expect.arrayContaining([1, 2]) });
+  await page.getByLabel("Current run").getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+  await openFile(page, sourcePath);
+  await artwork.getByRole("button", { name: "Select Roof (roof)", exact: true }).click();
+  // A failure before getFileHandle creates the target is safely retryable through the real recovery UI.
+  await page.evaluate(() => {
+    const original = FileSystemDirectoryHandle.prototype.getFileHandle;
+    FileSystemDirectoryHandle.prototype.getFileHandle = function (name, options) {
+      if (this.name === "RetryRoof" && name === "cell-1-1.tkrtle" && options?.create) {
+        FileSystemDirectoryHandle.prototype.getFileHandle = original;
+        throw new DOMException("Injected absent native brush target", "NotAllowedError");
+      }
+      return original.call(this, name, options);
+    };
+  });
+  await rail.getByLabel("Tileset file name (required)").fill("RetryRoof");
+  await rail.getByRole("button", { name: "Create brush", exact: true }).press("Enter");
+  await expect(rail).toContainText("Tiles/RetryRoof/cell-1-1.tkrtle: failed");
+  const retryDerived = await storedBytes(page, folder, "Tiles/RetryRoof/source.tkrart");
+  for (const path of ["Tiles/RetryRoof/cell-1-1.tkrtle", "Tiles/RetryRoof/cell-2-1.tkrtle", "Tiles/RetryRoof.tkrtst"]) {
+    await expect(storedBytes(page, folder, path)).rejects.toThrow();
+  }
+  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("menuitem", { name: "Project Recovery…", exact: true }).click();
+  const recovery = page.getByRole("dialog");
+  const retryGroup = recovery.getByRole("article").filter({ hasText: "Tiles/RetryRoof/source.tkrart" });
+  await retryGroup.getByRole("button", { name: "Retry remaining", exact: true }).press("Enter");
+  await expect(retryGroup.getByRole("button", { name: "Retry remaining", exact: true })).toBeDisabled();
+  for (const path of ["Tiles/RetryRoof/source.tkrart", "Tiles/RetryRoof/cell-1-1.tkrtle", "Tiles/RetryRoof/cell-2-1.tkrtle", "Tiles/RetryRoof.tkrtst"]) {
+    await expect(retryGroup).toContainText(`${path}: written`);
+    expect((await storedBytes(page, folder, path)).length).toBeGreaterThan(0);
+  }
+  expect(await storedBytes(page, folder, "Tiles/RetryRoof/source.tkrart")).toEqual(retryDerived);
+  expect(await storedBytes(page, folder, sourcePath)).toEqual(grownSource);
+  expect(await storedBytes(page, folder, pngPath)).toEqual(pixels);
+  await recovery.getByRole("button", { name: "Close recovery", exact: true }).click();
+  // A provider can create an empty destination before its write fails. The real host must pass the
+  // durable partial receipt through, rather than hiding the written/uncertain/unattempted outcomes.
+  await page.evaluate(() => {
+    const original = FileSystemFileHandle.prototype.createWritable;
+    FileSystemFileHandle.prototype.createWritable = function (options) {
+      if (this.name === "cell-1-1.tkrtle") {
+        FileSystemFileHandle.prototype.createWritable = original;
+        throw new DOMException("Injected native brush write refusal", "NotAllowedError");
+      }
+      return original.call(this, options);
+    };
+  });
+  await rail.getByLabel("Tileset file name (required)").fill("PartialRoof");
+  await rail.getByRole("button", { name: "Create brush", exact: true }).click();
+  await expect(rail).toContainText("Tiles/PartialRoof/source.tkrart: written");
+  await expect(rail).toContainText("Tiles/PartialRoof/cell-1-1.tkrtle: writing (uncertain)");
+  await expect(rail).toContainText("Tiles/PartialRoof/cell-2-1.tkrtle: pending (unattempted)");
+  await expect(rail.getByRole("button", { name: "Use on board", exact: true })).toBeDisabled();
+  expect(await storedBytes(page, folder, "Tiles/PartialRoof/cell-1-1.tkrtle")).toEqual([]);
+  const partialDerived = await storedBytes(page, folder, "Tiles/PartialRoof/source.tkrart");
+  expect(partialDerived.length).toBeGreaterThan(0);
+  await expect(storedBytes(page, folder, "Tiles/PartialRoof/cell-2-1.tkrtle")).rejects.toThrow();
+  await expect(storedBytes(page, folder, "Tiles/PartialRoof.tkrtst")).rejects.toThrow();
+  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("menuitem", { name: "Project Recovery…", exact: true }).click();
+  const uncertainGroup = recovery.getByRole("article").filter({ hasText: "Tiles/PartialRoof/source.tkrart" });
+  await uncertainGroup.getByRole("button", { name: "Retry remaining", exact: true }).click();
+  await expect(uncertainGroup).toContainText("Creation-only destination already exists: Tiles/PartialRoof/cell-1-1.tkrtle");
+  await expect(uncertainGroup).toContainText("Tiles/PartialRoof/cell-1-1.tkrtle: writing");
+  expect(await storedBytes(page, folder, "Tiles/PartialRoof/cell-1-1.tkrtle")).toEqual([]);
+  expect(await storedBytes(page, folder, "Tiles/PartialRoof/source.tkrart")).toEqual(partialDerived);
+  for (const path of ["Tiles/PartialRoof/cell-2-1.tkrtle", "Tiles/PartialRoof.tkrtst"]) await expect(storedBytes(page, folder, path)).rejects.toThrow();
+  await recovery.getByRole("button", { name: "Close recovery", exact: true }).click();
   await assertCleanSurface(page, errors, testInfo);
 });

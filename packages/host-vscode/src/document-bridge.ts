@@ -1,8 +1,10 @@
-import type { AnimationAuthoring, AnimationCommand, AnimationBitmap, CheckpointEntry, CheckpointGroup } from "@tk-reawakened/editor-model";
-import { ASSET_FOLDERS, DEFAULT_EDITOR_PREFERENCES, createPendingEdits, kindById, kindForPath, type AnyDocument, type AssetKind, type ApplyOptions, type ApplyResult, type BoardPicture, type BoardPreviewRequest, type EditorPreferences, type PendingEdits, type SettleFailureKind, type SettleReason, type ConflictChoice, type ConflictResult, type DocumentSnapshot, type HistoryResult, type PickOutcome, type SaveResult, type SpriteDocumentSnapshot } from "@tk-reawakened/editor-model";
+import type { NativeRegionBrushCreation } from "@tk-reawakened/editor-model";
+import { ASSET_FOLDERS, DEFAULT_EDITOR_PREFERENCES, createPendingEdits, kindById, kindForPath, type AnyDocument, type AssetKind, type ApplyOptions, type ApplyResult, type BoardPicture, type BoardPreviewRequest, type EditorPreferences, type PendingEdits, type SettleFailureKind, type SettleReason, type ConflictChoice, type ConflictResult, type DocumentSnapshot, type PickOutcome, type SaveResult, type SpriteDocumentSnapshot } from "@tk-reawakened/editor-model";
 import { isTileDestinationRequest, type SavedTilesetSheetBrush, type TileDestinationRequest, type TileDestinationReview, type TileDestinationService, type TilesetSheetBrushAction, type TilesetSheetGrowthAction, type TilesetSheetSelection } from "@tk-reawakened/editor-model";
-import { platformError, type Capability, type DirectoryEntry, type OutsideFile, type PlatformResult } from "@tk-reawakened/platform-services";
+import { platformError, type Capability, type DirectoryEntry, type OutsideFile, type PlatformResult, type ReadSignal } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserSession, type BrowserState, type BrowserStatePatch } from "@tk-reawakened/editor-ui/browser-session";
+import type { NativeRegionBrushAuthoring, NativeRegionBrushCreateRequest } from "@tk-reawakened/editor-ui";
+import type { AnimationAuthoring, AnimationBitmap, AnimationCommand, CheckpointEntry, CheckpointGroup } from "@tk-reawakened/editor-model";
 
 /** What a view asks to choose: an asset of `kind` for a field, accepting `extensions` (lower-case with the dot; empty accepts any). */
 export interface AssetPickRequest {
@@ -95,10 +97,11 @@ export type AnimationActionResult = PlatformResult<CheckpointGroup | readonly Ch
 type HistoryDirection = "undo" | "redo";
 type WorkbenchHistoryResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
 export type BridgeMessage =
-  | { readonly type: "initialize"; readonly kind: string; readonly snapshot: BridgedSnapshot; readonly capabilities: readonly Capability[]; readonly browserState: BrowserState; readonly boardPreferences: EditorPreferences; readonly initialBoardPath?: string; readonly sourceTile?: number; readonly readOnly?: boolean; readonly saveLocks?: readonly number[]; readonly tileDestinationAvailable?: boolean }
+  | { readonly type: "initialize"; readonly kind: string; readonly revision?: number; readonly snapshot: BridgedSnapshot; readonly capabilities: readonly Capability[]; readonly browserState: BrowserState; readonly boardPreferences: EditorPreferences; readonly initialBoardPath?: string; readonly sourceTile?: number; readonly readOnly?: boolean; readonly saveLocks?: readonly number[]; readonly tileDestinationAvailable?: boolean }
   /** A source visit asked for a one-based tile: every live view of this document selects it without changing the document. */
   | { readonly type: "source-target"; readonly tile: number }
   | { readonly type: "board-preferences"; readonly preferences: EditorPreferences }
+  | { readonly type: "document-revision"; readonly revision: number }
   | { readonly type: "snapshot"; readonly snapshot: BridgedSnapshot }
   | { readonly type: "browser-state"; readonly changes: BrowserStatePatch }
   | { readonly type: "edit-result"; readonly requestId: string; readonly result: ApplyResult; readonly snapshot: BridgedSnapshot }
@@ -122,6 +125,8 @@ export type BridgeMessage =
   | { readonly type: "tile-destination-result"; readonly requestId: string; readonly result: PlatformResult<TileDestinationReview> }
   | { readonly type: "tileset-sheet-grow-result"; readonly requestId: string; readonly result: PlatformResult<CheckpointGroup> }
   | { readonly type: "tileset-sheet-brush-result"; readonly requestId: string; readonly result: PlatformResult<SavedTilesetSheetBrush> }
+  | { readonly type: "native-region-brush-create-result"; readonly requestId: string; readonly result: PlatformResult<NativeRegionBrushCreation> }
+  | { readonly type: "native-region-brush-select-result"; readonly requestId: string; readonly result: PlatformResult<void> }
   /** The extension host is about to save, back up, revert or move the document: the webview answers `settled` once every edit it accepted has reached it (#2613). */
   | { readonly type: "settle"; readonly requestId: string; readonly reason?: SettleReason; readonly saveLock?: number }
   /** The save the host locked this view for is over: text entry is allowed again. */
@@ -154,6 +159,9 @@ export type EditorHostRequest =
   | { readonly type: "tile-destination"; readonly requestId: string; readonly request: TileDestinationRequest }
   | { readonly type: "tileset-sheet-grow"; readonly requestId: string; readonly bitmapPath: string; readonly width: number; readonly height: number }
   | { readonly type: "tileset-sheet-brush"; readonly requestId: string; readonly bitmapPath: string; readonly fileName: string; readonly selection: TilesetSheetSelection; readonly references: readonly string[] }
+  | { readonly type: "native-region-brush-create"; readonly requestId: string; readonly request: NativeRegionBrushCreateRequest }
+  | { readonly type: "native-region-brush-select"; readonly requestId: string; readonly tilesetPath: string }
+  | { readonly type: "native-region-brush-cancel"; readonly requestId: string }
   /** The answer to `settle`. It is sent after every edit the webview accepted, so the channel's order puts those edits before it. */
   | { readonly type: "settled"; readonly requestId: string; readonly ok?: boolean; readonly message?: string; readonly kind?: SettleFailureKind };
 
@@ -218,6 +226,7 @@ export async function handleEditorHostRequest(
     const saveLocks = document.activeSaveLocks?.();
     await postMessage({
       type: "initialize",
+      revision: document.model.editRevision,
       kind: document.model.kind,
       snapshot: document.model.getSnapshot(),
       capabilities: document.capabilities,
@@ -333,6 +342,18 @@ export async function handleEditorHostRequest(
     await postMessage({ type: "return-result", requestId: request.requestId, outcome: await document.returnFromVisit() });
   } else if (request.type === "pick-asset") {
     await postMessage({ type: "pick-result", requestId: request.requestId, outcome: await document.pickAsset(request.request) });
+  } else if (request.type === "native-region-brush-cancel") {
+    return;
+  } else if (request.type === "native-region-brush-create") {
+    await postMessage({
+      type: "native-region-brush-create-result", requestId: request.requestId,
+      result: platformError("unavailable", "Native brush creation is only available in the native artwork source editor."),
+    });
+  } else if (request.type === "native-region-brush-select") {
+    await postMessage({
+      type: "native-region-brush-select-result", requestId: request.requestId,
+      result: platformError("unavailable", "Native brush selection is only available in the native artwork source editor."),
+    });
   } else {
     const result = await document.resolveConflict(request.choice);
     await postMessage({ type: "conflict-result", requestId: request.requestId, result, snapshot: document.model.getSnapshot() });
@@ -513,7 +534,7 @@ function isAutotileMarks(value: unknown): value is readonly string[] {
   return Array.isArray(value) && value.every((path) => isProjectPath(path) && /\.(?:tst|iso)$/i.test(path));
 }
 
-function isBrowserStatePatch(value: unknown): value is BrowserStatePatch {
+export function isBrowserStatePatch(value: unknown): value is BrowserStatePatch {
   if (!Array.isArray(value)) return false;
   return value.every((change) => {
     if (typeof change !== "object" || change === null || !("field" in change) || !("value" in change)) return false;
@@ -524,7 +545,7 @@ function isBrowserStatePatch(value: unknown): value is BrowserStatePatch {
   });
 }
 
-function applyBrowserStatePatch(session: BrowserSession, changes: BrowserStatePatch): void {
+export function applyBrowserStatePatch(session: BrowserSession, changes: BrowserStatePatch): void {
   const update: { -readonly [Key in keyof BrowserState]?: BrowserState[Key] } = {};
   for (const change of changes) {
     if (change.field === "selection") update.selection = change.value;
@@ -541,6 +562,18 @@ export function isEditorHostRequest(value: unknown): value is EditorHostRequest 
   if (value.type === "ready") return true;
   if (value.type === "browser-context") return "changes" in value && isBrowserStatePatch(value.changes);
   if (!("requestId" in value) || typeof value.requestId !== "string") return false;
+  if (value.type === "native-region-brush-cancel") return true;
+  if (value.type === "native-region-brush-create") {
+    if (!("request" in value) || typeof value.request !== "object" || value.request === null) return false;
+    const request = value.request;
+    return "frameId" in request && typeof request.frameId === "string" && request.frameId !== ""
+      && "regionId" in request && typeof request.regionId === "string" && request.regionId !== ""
+      && "fileName" in request && typeof request.fileName === "string" && request.fileName !== ""
+      && "expectedRevision" in request && typeof request.expectedRevision === "number"
+      && Number.isSafeInteger(request.expectedRevision) && request.expectedRevision >= 0;
+  }
+  if (value.type === "native-region-brush-select") return "tilesetPath" in value && isProjectPath(value.tilesetPath)
+    && /\.tkrtst$/i.test(value.tilesetPath);
   if (value.type === "browser-list" || value.type === "browser-read" || value.type === "read-project") return "path" in value && isProjectPath(value.path);
   if (value.type === "save" || value.type === "return-visit" || value.type === "settled") return true;
   if (value.type === "workbench-history") return "direction" in value && (value.direction === "undo" || value.direction === "redo");
@@ -604,12 +637,15 @@ export class RemoteDocument {
   private readonly pendingTileDestinations = new Map<string, (result: PlatformResult<TileDestinationReview>) => void>();
   private readonly pendingSheetGrowth = new Map<string, (result: PlatformResult<CheckpointGroup>) => void>();
   private readonly pendingSheetBrushes = new Map<string, (result: PlatformResult<SavedTilesetSheetBrush>) => void>();
+  private readonly pendingNativeBrushCreates = new Map<string, (result: PlatformResult<NativeRegionBrushCreation>) => void>();
+  private readonly pendingNativeBrushSelects = new Map<string, (result: PlatformResult<void>) => void>();
+  private readonly nativeBrushCancellations = new Map<string, (abandon?: boolean) => void>();
+  private revisionValue: number;
+  private readonly requestScope = globalThis.crypto.randomUUID();
   private nextRequest = 0;
   private readonly vscode: VscodeApi;
-  /**
-   * The reviewed board import (ADR 0019 native-scene authoring), present only on a live document. A read-only history
-   * preview leaves it out, so its board view offers no import button.
-   */
+  readonly nativeRegionBrushAuthoring?: NativeRegionBrushAuthoring;
+  /** The reviewed board import (ADR 0019 native-scene authoring), present only on a live document. */
   readonly importAsScene?: () => Promise<PlatformResult<void>>;
   readonly runUpgradeCommand?: (operation: "stacked-to-rotated" | "tile-to-pixel" | "pre-vector") => void;
   readonly pickTileImage?: () => Promise<PlatformResult<OutsideFile | null>>;
@@ -631,7 +667,7 @@ export class RemoteDocument {
   private preferences: EditorPreferences;
   private readonly preferenceListeners = new Set<() => void>();
 
-  constructor(kind: string, snapshot: BridgedSnapshot, browserState: BrowserState, vscode: VscodeApi, preferences: EditorPreferences = DEFAULT_EDITOR_PREFERENCES, initialBoardPath?: string, live = true, saveLocks: readonly number[] = [], tileDestinationAvailable = false) {
+  constructor(kind: string, snapshot: BridgedSnapshot, browserState: BrowserState, vscode: VscodeApi, preferences: EditorPreferences = DEFAULT_EDITOR_PREFERENCES, initialBoardPath?: string, live = true, saveLocks: readonly number[] = [], tileDestinationAvailable = false, revision = 0) {
     for (const saveLock of saveLocks) this.saveLocks.add(saveLock);
     if (this.saveLocks.size > 0) this.pendingEdits.lock(true);
     this.preferences = preferences;
@@ -645,6 +681,22 @@ export class RemoteDocument {
     this.vscode = vscode;
     this.browserSession = createBrowserSession(browserState);
     this.initialBoardPath = initialBoardPath;
+    this.revisionValue = revision;
+    if (live && kind === "artwork-source") {
+      this.nativeRegionBrushAuthoring = {
+        revision: () => this.revisionValue,
+        create: (request, signal) => this.requestNativeBrush(
+          signal,
+          this.pendingNativeBrushCreates,
+          (requestId) => this.vscode.postMessage({ type: "native-region-brush-create", requestId, request }),
+        ),
+        select: (tilesetPath, signal) => this.requestNativeBrush(
+          signal,
+          this.pendingNativeBrushSelects,
+          (requestId) => this.vscode.postMessage({ type: "native-region-brush-select", requestId, tilesetPath }),
+        ),
+      };
+    }
     this.browserSession.subscribe((changes) => {
       if (!this.applyingBrowserState) this.vscode.postMessage({ type: "browser-context", changes });
     });
@@ -681,8 +733,59 @@ export class RemoteDocument {
       this.redo = () => this.requestHistory("redo");
     }
   }
+  private requestNativeBrush<T>(
+    signal: ReadSignal,
+    pending: Map<string, (result: PlatformResult<T>) => void>,
+    send: (requestId: string) => void,
+  ): Promise<PlatformResult<T>> {
+    if (signal.aborted) return Promise.resolve(platformError("unavailable", "Native brush request was cancelled."));
+    const requestId = `native-region-brush-${this.requestScope}-${++this.nextRequest}`;
+    let resolvePromise!: (result: PlatformResult<T>) => void;
+    const promise = new Promise<PlatformResult<T>>((resolve) => { resolvePromise = resolve; });
+    const finish = (result: PlatformResult<T>): void => {
+      signal.removeEventListener("abort", onAbort);
+      pending.delete(requestId);
+      this.nativeBrushCancellations.delete(requestId);
+      resolvePromise(result);
+    };
+    pending.set(requestId, finish);
+    let cancellationSent = false;
+    const cancel = (abandon = false): void => {
+      if (!cancellationSent) {
+        cancellationSent = true;
+        this.vscode.postMessage({ type: "native-region-brush-cancel", requestId });
+      }
+      if (abandon) finish(platformError("unavailable", "Native brush request was cancelled because its view was disposed."));
+    };
+    const onAbort = (): void => cancel();
+    signal.addEventListener("abort", onAbort);
+    this.nativeBrushCancellations.set(requestId, cancel);
+    if (signal.aborted) finish(platformError("unavailable", "Native brush request was cancelled."));
+    else send(requestId);
+    return promise;
+  }
+
+  cancelNativeRegionBrushRequests(): void {
+    for (const cancel of [...this.nativeBrushCancellations.values()]) cancel(true);
+  }
+
+  private cancelNativeBrushRequests(): void {
+    for (const cancel of [...this.nativeBrushCancellations.values()]) cancel();
+  }
+
+  private acceptRevision(revision: number): void {
+    if (revision <= this.revisionValue) return;
+    this.revisionValue = revision;
+    this.cancelNativeBrushRequests();
+    this.notify();
+  }
+
+  private settleNativeBrush<T>(pending: Map<string, (result: PlatformResult<T>) => void>, requestId: string, result: PlatformResult<T>): void {
+    pending.get(requestId)?.(result);
+  }
 
   getSnapshot(): BridgedSnapshot { return this.snapshot; }
+  revision(): number { return this.revisionValue; }
   subscribe(listener: () => void): () => void { this.listeners.add(listener); return () => this.listeners.delete(listener); }
 
   apply(command: unknown, options?: ApplyOptions): Promise<ApplyResult> {
@@ -869,6 +972,18 @@ export class RemoteDocument {
       } finally {
         this.applyingBrowserState = false;
       }
+      return;
+    }
+    if (message.type === "document-revision") {
+      this.acceptRevision(message.revision);
+      return;
+    }
+    if (message.type === "native-region-brush-create-result") {
+      this.settleNativeBrush(this.pendingNativeBrushCreates, message.requestId, message.result);
+      return;
+    }
+    if (message.type === "native-region-brush-select-result") {
+      this.settleNativeBrush(this.pendingNativeBrushSelects, message.requestId, message.result);
       return;
     }
     if (message.type === "browser-list-result") {

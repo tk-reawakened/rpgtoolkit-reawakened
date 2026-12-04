@@ -287,6 +287,79 @@
   color: var(--tkr-fg-muted);
   font-size: var(--tkr-text-sm);
 }
+.tkr-artwork-region-selected-preview {
+  display: grid;
+  gap: var(--tkr-space-1);
+  min-inline-size: 0;
+  margin: 0;
+}
+.tkr-artwork-region-selected-preview canvas,
+.tkr-artwork-region-preview-placeholder {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 10rem;
+  border: 1px solid var(--tkr-border-subtle);
+  background: var(--tkr-bg-stage);
+  image-rendering: pixelated;
+}
+.tkr-artwork-region-preview-placeholder {
+  display: grid;
+  min-block-size: 4rem;
+  place-items: center;
+}
+.tkr-artwork-region-selected-preview figcaption {
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-xs);
+}
+.tkr-artwork-native-brush {
+  display: grid;
+  gap: var(--tkr-space-1);
+  min-inline-size: 0;
+  padding-block-start: var(--tkr-space-2);
+  border-block-start: 1px solid var(--tkr-border-subtle);
+}
+.tkr-artwork-native-brush h3 {
+  margin: 0;
+  font-size: var(--tkr-text-sm);
+}
+.tkr-artwork-native-brush p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-xs);
+}
+.tkr-artwork-native-brush-warning {
+  padding: var(--tkr-space-1);
+  border-inline-start: 3px solid var(--tkr-border-strong);
+  color: var(--tkr-fg-primary) !important;
+}
+.tkr-artwork-native-brush label {
+  display: grid;
+  gap: var(--tkr-space-1);
+  min-inline-size: 0;
+  font-size: var(--tkr-text-sm);
+}
+.tkr-artwork-native-brush input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.5rem;
+  font: inherit;
+}
+.tkr-artwork-native-brush-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--tkr-space-1);
+}
+.tkr-artwork-native-brush-actions button {
+  min-block-size: 2.5rem;
+}
+.tkr-artwork-native-brush-plan {
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-xs);
+  overflow-wrap: anywhere;
+}
+.tkr-artwork-native-brush-plan ul { margin-block: var(--tkr-space-1); padding-inline-start: 1rem; }
 
 @container tkr-artwork-source (inline-size < 56rem) {
   .tkr-artwork-source-workspace {
@@ -301,6 +374,7 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
     align-items: start;
   }
+  .tkr-artwork-native-brush { grid-column: 1 / -1; }
   .tkr-artwork-region-list {
     grid-column: 1 / -1;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));

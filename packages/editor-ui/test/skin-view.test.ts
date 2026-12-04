@@ -42,7 +42,7 @@ test("skin view gives each image role an independent picker, labels its editor-o
   const requests: string[] = [];
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, {
+  const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: host,
     navigation: { pickAsset: async (request) => {
@@ -92,7 +92,7 @@ test("the preview reads the project's asset folders from the host, not the docum
   const reads: string[] = [];
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, {
+  const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: { ...host, fs: { readProject: async (projectId, readPath) => { reads.push(readPath); return host.fs.readProject(projectId, readPath); }, list: host.fs.list } },
     // The host says this document belongs to Game/Stone, which the path alone cannot say.
@@ -232,7 +232,7 @@ test("a refresh re-resolves the project folders, so a moved game needs no pick (
   document.body.append(root);
   let handle!: ViewHandle;
   await act(() => {
-    handle = mount(root, {
+    handle = mount(root, { nativeRegionBrushAuthoring: null,
       document: opened.document,
       services: { ...host, fs: recordingReader(host, reads) },
       browser: { session: createBrowserSession(), fs: host.fs, layout: owner },
@@ -270,7 +270,7 @@ test("a cancelled pick still re-resolves the folders (#3536)", async () => {
   let owner = { projectFolder: "Game/Old" };
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, {
+  const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: { ...host, fs: recordingReader(host, reads) },
     browser: { session: createBrowserSession(), fs: host.fs, layout: owner },
@@ -303,7 +303,7 @@ test("choosing the picture already named is a successful no-edit that adopts the
   document.body.append(root);
   let handle!: ViewHandle;
   await act(() => {
-    handle = mount(root, {
+    handle = mount(root, { nativeRegionBrushAuthoring: null,
       document: opened.document,
       services: { ...host, fs: recordingReader(host, reads) },
       browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/Old" } },
@@ -340,7 +340,7 @@ test("a late refresh answer cannot overwrite the folders a newer pick confirmed 
   const slowRefresh = new Promise<{ projectFolder: string }>((resolve) => { releaseRefresh = resolve; });
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, {
+  const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: { ...host, fs: recordingReader(host, reads) },
     browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/First" } },
@@ -379,7 +379,7 @@ test("the unchanged check asks the document at completion, not the render that o
   const picked = new Promise<{ chosen: true; reference: string }>((resolve) => { answer = resolve; });
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, {
+  const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: host,
     browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" } },
@@ -434,7 +434,7 @@ test("a refresh during the picker refuses a pick naming its older folders, whate
     const picked = new Promise<{ chosen: true; reference: string; layout: { projectFolder: string } }>((resolve) => { answer = resolve; });
     const root = document.createElement("div");
     document.body.append(root);
-    const handle = mount(root, {
+    const handle = mount(root, { nativeRegionBrushAuthoring: null,
       document: opened.document,
       services: { ...host, fs: recordingReader(host, reads) },
       browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/Start" } },
@@ -478,7 +478,7 @@ test("an unrelated refresh does not block a valid pick (#3536)", async () => {
   const picked = new Promise<{ chosen: true; reference: string; layout: { projectFolder: string } }>((resolve) => { answer = resolve; });
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, {
+  const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: host,
     browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" } },
@@ -516,7 +516,7 @@ test("an ownership change with no refresh refuses the pick at confirmation (#353
   const picked = new Promise<{ chosen: true; reference: string; layout: { projectFolder: string } }>((resolve) => { answer = resolve; });
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, {
+  const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: { ...host, fs: recordingReader(host, reads) },
     browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/Old" } },
@@ -560,7 +560,7 @@ test("a confirmation's read that finishes after a newer refresh is discarded, no
   let calls = 0;
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, {
+  const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: { ...host, fs: recordingReader(host, reads) },
     browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/Start" } },
@@ -610,7 +610,7 @@ test("two owner reads in flight together settle instead of chasing each other (#
   const waiting: ((value: { projectFolder: string }) => void)[] = [];
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, {
+  const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: host,
     browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" } },

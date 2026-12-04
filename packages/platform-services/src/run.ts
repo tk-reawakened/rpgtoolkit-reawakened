@@ -39,8 +39,9 @@ interface LaunchBase {
   /** The project-relative path of the game's main file (`.gam`). */
   readonly main: string;
   /**
-   * The folder that holds the type folders (`Boards`, `Prg`, …), project-relative: `""` for a package layout, or
-   * `Game/<projectPath>` for a legacy game folder (`editor-model`'s `ProjectLayout.projectFolder`).
+   * The folder that holds the type folders (`Boards`, `Prg`, …), project-relative: `""` for a package layout,
+   * `Game/<projectPath>` for a legacy game folder, or the containing folder of a valid blank `[folder/]Main/*.gam`
+   * for an editor-discovered loose game (`editor-model`'s `ProjectLayout.projectFolder`).
    */
   readonly projectFolder: string;
   /** The seed the run's random source starts from; `0` when absent. Recorded in the snapshot. */

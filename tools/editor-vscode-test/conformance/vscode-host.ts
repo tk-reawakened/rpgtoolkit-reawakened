@@ -408,6 +408,7 @@ class Webview {
         if (view === null) throw new Error(`the ${message.kind} editor received an invalid sprite snapshot`);
         page.handle = mount(page.element, {
           document: view,
+          nativeRegionBrushAuthoring: null,
           services: {
             document: { edited: () => undefined },
             capabilities: new Set(message.capabilities),
@@ -420,6 +421,7 @@ class Webview {
       }
       page.handle = mount(page.element, {
         document: remote as unknown as ViewContext["document"],
+        nativeRegionBrushAuthoring: null,
         services: { document: { edited: () => undefined }, capabilities: new Set(message.capabilities), fs: { readProject: (projectId, path) => remote.readProject(projectId, path), list: (path) => remote.browserList(path) } },
         browser: {
           session: remote.browserSession,
