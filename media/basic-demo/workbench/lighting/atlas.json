@@ -1,0 +1,429 @@
+{
+  "format": "pixel-art-studio-packed-v1",
+  "image": "../../Bitmap/epic-33-lighting-atlas.png",
+  "tile_size": 32,
+  "size": [
+    512,
+    384
+  ],
+  "frames": {
+    "wall-cyan-crystal": {
+      "rect": [
+        0,
+        0,
+        64,
+        96
+      ],
+      "pivot": [
+        32,
+        95
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        40,
+        26,
+        161,
+        201
+      ]
+    },
+    "wall-amber-crystal": {
+      "rect": [
+        64,
+        0,
+        64,
+        96
+      ],
+      "pivot": [
+        32,
+        95
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        209,
+        32,
+        167,
+        195
+      ]
+    },
+    "wall-hanging-lantern": {
+      "rect": [
+        128,
+        0,
+        64,
+        96
+      ],
+      "pivot": [
+        32,
+        95
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        407,
+        22,
+        159,
+        225
+      ]
+    },
+    "wall-double-floodlight": {
+      "rect": [
+        192,
+        0,
+        96,
+        64
+      ],
+      "pivot": [
+        48,
+        63
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        598,
+        62,
+        230,
+        145
+      ]
+    },
+    "marker-violet": {
+      "rect": [
+        288,
+        0,
+        32,
+        64
+      ],
+      "pivot": [
+        16,
+        63
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        850,
+        96,
+        78,
+        110
+      ]
+    },
+    "marker-green": {
+      "rect": [
+        320,
+        0,
+        32,
+        64
+      ],
+      "pivot": [
+        16,
+        63
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        937,
+        84,
+        77,
+        122
+      ]
+    },
+    "crystal-address-plaque": {
+      "rect": [
+        352,
+        0,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        63
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        1047,
+        61,
+        187,
+        136
+      ]
+    },
+    "rune-lamp-single": {
+      "rect": [
+        416,
+        0,
+        64,
+        128
+      ],
+      "pivot": [
+        32,
+        127
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        51,
+        234,
+        144,
+        322
+      ]
+    },
+    "rune-lamp-twin": {
+      "rect": [
+        192,
+        64,
+        96,
+        128
+      ],
+      "pivot": [
+        48,
+        127
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        277,
+        243,
+        293,
+        313
+      ]
+    },
+    "hook-crystal-lamp": {
+      "rect": [
+        288,
+        64,
+        96,
+        128
+      ],
+      "pivot": [
+        48,
+        127
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        612,
+        244,
+        240,
+        312
+      ]
+    },
+    "traffic-rune-side": {
+      "rect": [
+        0,
+        96,
+        64,
+        96
+      ],
+      "pivot": [
+        32,
+        95
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        886,
+        329,
+        101,
+        227
+      ]
+    },
+    "traffic-rune-front": {
+      "rect": [
+        64,
+        96,
+        64,
+        128
+      ],
+      "pivot": [
+        32,
+        127
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        1097,
+        236,
+        115,
+        321
+      ]
+    },
+    "string-lights-long": {
+      "rect": [
+        384,
+        128,
+        128,
+        96
+      ],
+      "pivot": [
+        64,
+        95
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        44,
+        572,
+        401,
+        246
+      ]
+    },
+    "string-lights-short": {
+      "rect": [
+        128,
+        192,
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        95
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        499,
+        593,
+        293,
+        225
+      ]
+    },
+    "lantern-post-ornate": {
+      "rect": [
+        128,
+        96,
+        64,
+        96
+      ],
+      "pivot": [
+        32,
+        95
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        808,
+        589,
+        125,
+        230
+      ]
+    },
+    "orb-pedestal": {
+      "rect": [
+        0,
+        192,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        63
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        932,
+        635,
+        116,
+        183
+      ]
+    },
+    "illuminated-shop-sign": {
+      "rect": [
+        224,
+        192,
+        96,
+        64
+      ],
+      "pivot": [
+        48,
+        63
+      ],
+      "source": "../../reference/town-lighting.png",
+      "source_rect": [
+        1053,
+        611,
+        183,
+        176
+      ]
+    },
+    "compact-rune-lamp": {
+      "rect": [
+        320,
+        192,
+        64,
+        128
+      ],
+      "pivot": [
+        32,
+        127
+      ],
+      "source": "../../reference/street-props-a.png",
+      "source_rect": [
+        459,
+        457,
+        118,
+        361
+      ]
+    },
+    "utility-single-lamp": {
+      "rect": [
+        64,
+        224,
+        64,
+        128
+      ],
+      "pivot": [
+        32,
+        127
+      ],
+      "source": "../../reference/street-props-a.png",
+      "source_rect": [
+        577,
+        466,
+        108,
+        352
+      ]
+    },
+    "garden-lantern": {
+      "rect": [
+        480,
+        0,
+        32,
+        64
+      ],
+      "pivot": [
+        16,
+        63
+      ],
+      "source": "../../reference/street-props-a.png",
+      "source_rect": [
+        704,
+        480,
+        85,
+        175
+      ]
+    },
+    "utility-twin-lamp": {
+      "rect": [
+        384,
+        224,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        63
+      ],
+      "source": "../../reference/street-props-a.png",
+      "source_rect": [
+        788,
+        468,
+        168,
+        188
+      ]
+    },
+    "compact-twin-rune-lamp": {
+      "rect": [
+        224,
+        256,
+        96,
+        128
+      ],
+      "pivot": [
+        48,
+        127
+      ],
+      "source": "../../reference/street-props-b.png",
+      "source_rect": [
+        575,
+        442,
+        208,
+        376
+      ]
+    }
+  }
+}

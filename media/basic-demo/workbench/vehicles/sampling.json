@@ -1,0 +1,1320 @@
+{
+  "sheets": {
+    "cars": {
+      "file": "../../reference/cars-and-suv.png",
+      "matte": [
+        64,
+        75,
+        93
+      ]
+    },
+    "transport": {
+      "file": "../../reference/shuttle-moped-bike.png",
+      "matte": [
+        64,
+        75,
+        93
+      ]
+    }
+  },
+  "palettes": {
+    "plum": [
+      301,
+      0.83,
+      0.0
+    ],
+    "terracotta": [
+      16,
+      1.18,
+      0.02
+    ],
+    "forest": [
+      133,
+      0.88,
+      -0.045
+    ],
+    "navy": [
+      220,
+      0.92,
+      -0.065
+    ],
+    "blue": [
+      207,
+      0.86,
+      -0.045
+    ],
+    "mint": [
+      155,
+      0.68,
+      0.075
+    ]
+  },
+  "hatchback_window_masks": {
+    "south": [
+      [
+        [
+          58,
+          101
+        ],
+        [
+          63,
+          85
+        ],
+        [
+          77,
+          74
+        ],
+        [
+          91,
+          69
+        ],
+        [
+          161,
+          69
+        ],
+        [
+          174,
+          77
+        ],
+        [
+          181,
+          87
+        ],
+        [
+          184,
+          107
+        ],
+        [
+          181,
+          127
+        ],
+        [
+          170,
+          133
+        ],
+        [
+          67,
+          134
+        ],
+        [
+          58,
+          121
+        ]
+      ]
+    ],
+    "north": [
+      [
+        [
+          339,
+          120
+        ],
+        [
+          342,
+          108
+        ],
+        [
+          351,
+          93
+        ],
+        [
+          366,
+          87
+        ],
+        [
+          423,
+          87
+        ],
+        [
+          435,
+          93
+        ],
+        [
+          445,
+          111
+        ],
+        [
+          447,
+          123
+        ],
+        [
+          435,
+          131
+        ],
+        [
+          352,
+          132
+        ]
+      ]
+    ],
+    "west": [
+      [
+        [
+          659,
+          91
+        ],
+        [
+          689,
+          52
+        ],
+        [
+          697,
+          61
+        ],
+        [
+          689,
+          89
+        ],
+        [
+          676,
+          122
+        ],
+        [
+          662,
+          120
+        ]
+      ],
+      [
+        [
+          691,
+          127
+        ],
+        [
+          723,
+          95
+        ],
+        [
+          800,
+          94
+        ],
+        [
+          815,
+          107
+        ],
+        [
+          827,
+          133
+        ],
+        [
+          698,
+          133
+        ]
+      ],
+      [
+        [
+          823,
+          59
+        ],
+        [
+          842,
+          81
+        ],
+        [
+          852,
+          111
+        ],
+        [
+          846,
+          128
+        ],
+        [
+          832,
+          128
+        ],
+        [
+          822,
+          106
+        ]
+      ]
+    ],
+    "east": [
+      [
+        [
+          1164,
+          91
+        ],
+        [
+          1134,
+          52
+        ],
+        [
+          1126,
+          61
+        ],
+        [
+          1134,
+          89
+        ],
+        [
+          1147,
+          122
+        ],
+        [
+          1161,
+          120
+        ]
+      ],
+      [
+        [
+          1132,
+          127
+        ],
+        [
+          1100,
+          95
+        ],
+        [
+          1023,
+          94
+        ],
+        [
+          1008,
+          107
+        ],
+        [
+          996,
+          133
+        ],
+        [
+          1125,
+          133
+        ]
+      ],
+      [
+        [
+          1000,
+          59
+        ],
+        [
+          981,
+          81
+        ],
+        [
+          971,
+          111
+        ],
+        [
+          977,
+          128
+        ],
+        [
+          991,
+          128
+        ],
+        [
+          1001,
+          106
+        ]
+      ]
+    ]
+  },
+  "assets": [
+    {
+      "id": "mums-hatchback-south",
+      "label": "Mum’s teal hatchback south",
+      "group": "Mum’s teal hatchback",
+      "sheet": "cars",
+      "bounds": [
+        21,
+        20,
+        218,
+        220
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "south",
+      "palette": null,
+      "finish": "hatch"
+    },
+    {
+      "id": "mums-hatchback-north",
+      "label": "Mum’s teal hatchback north",
+      "group": "Mum’s teal hatchback",
+      "sheet": "cars",
+      "bounds": [
+        296,
+        20,
+        489,
+        220
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "north",
+      "palette": null,
+      "finish": "hatch"
+    },
+    {
+      "id": "mums-hatchback-west",
+      "label": "Mum’s teal hatchback west",
+      "group": "Mum’s teal hatchback",
+      "sheet": "cars",
+      "bounds": [
+        581,
+        20,
+        877,
+        220
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "west",
+      "palette": null,
+      "finish": "hatch"
+    },
+    {
+      "id": "mums-hatchback-east",
+      "label": "Mum’s teal hatchback east",
+      "group": "Mum’s teal hatchback",
+      "sheet": "cars",
+      "bounds": [
+        946,
+        20,
+        1242,
+        220
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "east",
+      "palette": null,
+      "finish": "hatch"
+    },
+    {
+      "id": "plum-hatchback-south",
+      "label": "Plum hatchback south",
+      "group": "Plum hatchback",
+      "sheet": "cars",
+      "bounds": [
+        21,
+        20,
+        218,
+        220
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "south",
+      "palette": "plum",
+      "finish": "hatch"
+    },
+    {
+      "id": "plum-hatchback-north",
+      "label": "Plum hatchback north",
+      "group": "Plum hatchback",
+      "sheet": "cars",
+      "bounds": [
+        296,
+        20,
+        489,
+        220
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "north",
+      "palette": "plum",
+      "finish": "hatch"
+    },
+    {
+      "id": "plum-hatchback-west",
+      "label": "Plum hatchback west",
+      "group": "Plum hatchback",
+      "sheet": "cars",
+      "bounds": [
+        581,
+        20,
+        877,
+        220
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "west",
+      "palette": "plum",
+      "finish": "hatch"
+    },
+    {
+      "id": "plum-hatchback-east",
+      "label": "Plum hatchback east",
+      "group": "Plum hatchback",
+      "sheet": "cars",
+      "bounds": [
+        946,
+        20,
+        1242,
+        220
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "east",
+      "palette": "plum",
+      "finish": "hatch"
+    },
+    {
+      "id": "terracotta-hatchback-south",
+      "label": "Terracotta hatchback south",
+      "group": "Terracotta hatchback",
+      "sheet": "cars",
+      "bounds": [
+        21,
+        20,
+        218,
+        220
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "south",
+      "palette": "terracotta",
+      "finish": "hatch"
+    },
+    {
+      "id": "terracotta-hatchback-north",
+      "label": "Terracotta hatchback north",
+      "group": "Terracotta hatchback",
+      "sheet": "cars",
+      "bounds": [
+        296,
+        20,
+        489,
+        220
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "north",
+      "palette": "terracotta",
+      "finish": "hatch"
+    },
+    {
+      "id": "terracotta-hatchback-west",
+      "label": "Terracotta hatchback west",
+      "group": "Terracotta hatchback",
+      "sheet": "cars",
+      "bounds": [
+        581,
+        20,
+        877,
+        220
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "west",
+      "palette": "terracotta",
+      "finish": "hatch"
+    },
+    {
+      "id": "terracotta-hatchback-east",
+      "label": "Terracotta hatchback east",
+      "group": "Terracotta hatchback",
+      "sheet": "cars",
+      "bounds": [
+        946,
+        20,
+        1242,
+        220
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "east",
+      "palette": "terracotta",
+      "finish": "hatch"
+    },
+    {
+      "id": "touring-suv-south",
+      "label": "Teal touring SUV south",
+      "group": "Teal touring SUV",
+      "sheet": "cars",
+      "bounds": [
+        21,
+        444,
+        218,
+        674
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "south",
+      "palette": null,
+      "finish": "suv"
+    },
+    {
+      "id": "touring-suv-north",
+      "label": "Teal touring SUV north",
+      "group": "Teal touring SUV",
+      "sheet": "cars",
+      "bounds": [
+        296,
+        444,
+        489,
+        674
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "north",
+      "palette": null,
+      "finish": "suv"
+    },
+    {
+      "id": "touring-suv-east",
+      "label": "Teal touring SUV east",
+      "group": "Teal touring SUV",
+      "sheet": "cars",
+      "bounds": [
+        581,
+        444,
+        877,
+        674
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "east",
+      "palette": null,
+      "finish": "suv"
+    },
+    {
+      "id": "touring-suv-west",
+      "label": "Teal touring SUV west",
+      "group": "Teal touring SUV",
+      "sheet": "cars",
+      "bounds": [
+        946,
+        444,
+        1242,
+        674
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "west",
+      "palette": null,
+      "finish": "suv"
+    },
+    {
+      "id": "forest-touring-suv-south",
+      "label": "Forest touring SUV south",
+      "group": "Forest touring SUV",
+      "sheet": "cars",
+      "bounds": [
+        21,
+        444,
+        218,
+        674
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "south",
+      "palette": "forest",
+      "finish": "suv"
+    },
+    {
+      "id": "forest-touring-suv-north",
+      "label": "Forest touring SUV north",
+      "group": "Forest touring SUV",
+      "sheet": "cars",
+      "bounds": [
+        296,
+        444,
+        489,
+        674
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "north",
+      "palette": "forest",
+      "finish": "suv"
+    },
+    {
+      "id": "forest-touring-suv-east",
+      "label": "Forest touring SUV east",
+      "group": "Forest touring SUV",
+      "sheet": "cars",
+      "bounds": [
+        581,
+        444,
+        877,
+        674
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "east",
+      "palette": "forest",
+      "finish": "suv"
+    },
+    {
+      "id": "forest-touring-suv-west",
+      "label": "Forest touring SUV west",
+      "group": "Forest touring SUV",
+      "sheet": "cars",
+      "bounds": [
+        946,
+        444,
+        1242,
+        674
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "west",
+      "palette": "forest",
+      "finish": "suv"
+    },
+    {
+      "id": "navy-touring-suv-south",
+      "label": "Navy touring SUV south",
+      "group": "Navy touring SUV",
+      "sheet": "cars",
+      "bounds": [
+        21,
+        444,
+        218,
+        674
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "south",
+      "palette": "navy",
+      "finish": "suv"
+    },
+    {
+      "id": "navy-touring-suv-north",
+      "label": "Navy touring SUV north",
+      "group": "Navy touring SUV",
+      "sheet": "cars",
+      "bounds": [
+        296,
+        444,
+        489,
+        674
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "north",
+      "palette": "navy",
+      "finish": "suv"
+    },
+    {
+      "id": "navy-touring-suv-east",
+      "label": "Navy touring SUV east",
+      "group": "Navy touring SUV",
+      "sheet": "cars",
+      "bounds": [
+        581,
+        444,
+        877,
+        674
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "east",
+      "palette": "navy",
+      "finish": "suv"
+    },
+    {
+      "id": "navy-touring-suv-west",
+      "label": "Navy touring SUV west",
+      "group": "Navy touring SUV",
+      "sheet": "cars",
+      "bounds": [
+        946,
+        444,
+        1242,
+        674
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "west",
+      "palette": "navy",
+      "finish": "suv"
+    },
+    {
+      "id": "school-shuttle-south",
+      "label": "Yellow school shuttle south",
+      "group": "Yellow school shuttle",
+      "sheet": "transport",
+      "bounds": [
+        29,
+        20,
+        224,
+        253
+      ],
+      "cells": [
+        4,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "south",
+      "palette": null,
+      "finish": "bus"
+    },
+    {
+      "id": "school-shuttle-north",
+      "label": "Yellow school shuttle north",
+      "group": "Yellow school shuttle",
+      "sheet": "transport",
+      "bounds": [
+        274,
+        20,
+        469,
+        253
+      ],
+      "cells": [
+        4,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "north",
+      "palette": null,
+      "finish": "bus"
+    },
+    {
+      "id": "school-shuttle-west",
+      "label": "Yellow school shuttle west",
+      "group": "Yellow school shuttle",
+      "sheet": "transport",
+      "bounds": [
+        525,
+        20,
+        855,
+        253
+      ],
+      "cells": [
+        4,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "west",
+      "palette": null,
+      "finish": "bus"
+    },
+    {
+      "id": "school-shuttle-east",
+      "label": "Yellow school shuttle east",
+      "group": "Yellow school shuttle",
+      "sheet": "transport",
+      "bounds": [
+        904,
+        20,
+        1237,
+        253
+      ],
+      "cells": [
+        4,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "east",
+      "palette": null,
+      "finish": "bus"
+    },
+    {
+      "id": "blue-town-shuttle-south",
+      "label": "Blue town shuttle south",
+      "group": "Blue town shuttle",
+      "sheet": "transport",
+      "bounds": [
+        29,
+        20,
+        224,
+        253
+      ],
+      "cells": [
+        4,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "south",
+      "palette": "blue",
+      "finish": "bus"
+    },
+    {
+      "id": "blue-town-shuttle-north",
+      "label": "Blue town shuttle north",
+      "group": "Blue town shuttle",
+      "sheet": "transport",
+      "bounds": [
+        274,
+        20,
+        469,
+        253
+      ],
+      "cells": [
+        4,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "north",
+      "palette": "blue",
+      "finish": "bus"
+    },
+    {
+      "id": "blue-town-shuttle-west",
+      "label": "Blue town shuttle west",
+      "group": "Blue town shuttle",
+      "sheet": "transport",
+      "bounds": [
+        525,
+        20,
+        855,
+        253
+      ],
+      "cells": [
+        4,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "west",
+      "palette": "blue",
+      "finish": "bus"
+    },
+    {
+      "id": "blue-town-shuttle-east",
+      "label": "Blue town shuttle east",
+      "group": "Blue town shuttle",
+      "sheet": "transport",
+      "bounds": [
+        904,
+        20,
+        1237,
+        253
+      ],
+      "cells": [
+        4,
+        3
+      ],
+      "scale": 0.327,
+      "mode": "opaque-art",
+      "facing": "east",
+      "palette": "blue",
+      "finish": "bus"
+    },
+    {
+      "id": "red-moped-south",
+      "label": "Red moped south",
+      "group": "Red moped",
+      "sheet": "transport",
+      "bounds": [
+        56,
+        292,
+        195,
+        509
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.28,
+      "mode": "opaque-art",
+      "facing": "south",
+      "palette": null,
+      "finish": "moped"
+    },
+    {
+      "id": "red-moped-north",
+      "label": "Red moped north",
+      "group": "Red moped",
+      "sheet": "transport",
+      "bounds": [
+        300,
+        292,
+        441,
+        509
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.28,
+      "mode": "opaque-art",
+      "facing": "north",
+      "palette": null,
+      "finish": "moped"
+    },
+    {
+      "id": "red-moped-east",
+      "label": "Red moped east",
+      "group": "Red moped",
+      "sheet": "transport",
+      "bounds": [
+        552,
+        292,
+        814,
+        509
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.28,
+      "mode": "opaque-art",
+      "facing": "east",
+      "palette": null,
+      "finish": "moped"
+    },
+    {
+      "id": "red-moped-west",
+      "label": "Red moped west",
+      "group": "Red moped",
+      "sheet": "transport",
+      "bounds": [
+        943,
+        292,
+        1209,
+        509
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.28,
+      "mode": "opaque-art",
+      "facing": "west",
+      "palette": null,
+      "finish": "moped"
+    },
+    {
+      "id": "mint-moped-south",
+      "label": "Mint moped south",
+      "group": "Mint moped",
+      "sheet": "transport",
+      "bounds": [
+        56,
+        292,
+        195,
+        509
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.28,
+      "mode": "opaque-art",
+      "facing": "south",
+      "palette": "mint",
+      "finish": "moped"
+    },
+    {
+      "id": "mint-moped-north",
+      "label": "Mint moped north",
+      "group": "Mint moped",
+      "sheet": "transport",
+      "bounds": [
+        300,
+        292,
+        441,
+        509
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.28,
+      "mode": "opaque-art",
+      "facing": "north",
+      "palette": "mint",
+      "finish": "moped"
+    },
+    {
+      "id": "mint-moped-east",
+      "label": "Mint moped east",
+      "group": "Mint moped",
+      "sheet": "transport",
+      "bounds": [
+        552,
+        292,
+        814,
+        509
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.28,
+      "mode": "opaque-art",
+      "facing": "east",
+      "palette": "mint",
+      "finish": "moped"
+    },
+    {
+      "id": "mint-moped-west",
+      "label": "Mint moped west",
+      "group": "Mint moped",
+      "sheet": "transport",
+      "bounds": [
+        943,
+        292,
+        1209,
+        509
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.28,
+      "mode": "opaque-art",
+      "facing": "west",
+      "palette": "mint",
+      "finish": "moped"
+    },
+    {
+      "id": "rune-bicycle-south",
+      "label": "Green rune bicycle south",
+      "group": "Green rune bicycle",
+      "sheet": "transport",
+      "bounds": [
+        53,
+        565,
+        201,
+        823
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.25,
+      "mode": "open-art",
+      "facing": "south",
+      "palette": null,
+      "finish": "bike"
+    },
+    {
+      "id": "rune-bicycle-north",
+      "label": "Green rune bicycle north",
+      "group": "Green rune bicycle",
+      "sheet": "transport",
+      "bounds": [
+        293,
+        565,
+        447,
+        823
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.25,
+      "mode": "open-art",
+      "facing": "north",
+      "palette": null,
+      "finish": "bike"
+    },
+    {
+      "id": "rune-bicycle-east",
+      "label": "Green rune bicycle east",
+      "group": "Green rune bicycle",
+      "sheet": "transport",
+      "bounds": [
+        522,
+        565,
+        854,
+        823
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.25,
+      "mode": "open-art",
+      "facing": "east",
+      "palette": null,
+      "finish": "bike"
+    },
+    {
+      "id": "rune-bicycle-west",
+      "label": "Green rune bicycle west",
+      "group": "Green rune bicycle",
+      "sheet": "transport",
+      "bounds": [
+        902,
+        565,
+        1236,
+        823
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.25,
+      "mode": "open-art",
+      "facing": "west",
+      "palette": null,
+      "finish": "bike"
+    },
+    {
+      "id": "plum-rune-bicycle-south",
+      "label": "Plum rune bicycle south",
+      "group": "Plum rune bicycle",
+      "sheet": "transport",
+      "bounds": [
+        53,
+        565,
+        201,
+        823
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.25,
+      "mode": "open-art",
+      "facing": "south",
+      "palette": "plum",
+      "finish": "bike"
+    },
+    {
+      "id": "plum-rune-bicycle-north",
+      "label": "Plum rune bicycle north",
+      "group": "Plum rune bicycle",
+      "sheet": "transport",
+      "bounds": [
+        293,
+        565,
+        447,
+        823
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.25,
+      "mode": "open-art",
+      "facing": "north",
+      "palette": "plum",
+      "finish": "bike"
+    },
+    {
+      "id": "plum-rune-bicycle-east",
+      "label": "Plum rune bicycle east",
+      "group": "Plum rune bicycle",
+      "sheet": "transport",
+      "bounds": [
+        522,
+        565,
+        854,
+        823
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.25,
+      "mode": "open-art",
+      "facing": "east",
+      "palette": "plum",
+      "finish": "bike"
+    },
+    {
+      "id": "plum-rune-bicycle-west",
+      "label": "Plum rune bicycle west",
+      "group": "Plum rune bicycle",
+      "sheet": "transport",
+      "bounds": [
+        902,
+        565,
+        1236,
+        823
+      ],
+      "cells": [
+        3,
+        2
+      ],
+      "scale": 0.25,
+      "mode": "open-art",
+      "facing": "west",
+      "palette": "plum",
+      "finish": "bike"
+    }
+  ]
+}
