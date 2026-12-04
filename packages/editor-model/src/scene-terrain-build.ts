@@ -211,7 +211,10 @@ export async function buildSceneTerrain(inputs: SceneTerrainBuildInputs): Promis
     if (aManaged && a.job.group !== b.job.group) return a.job.group < b.job.group ? -1 : 1;
     return a.producerOrder - b.producerOrder || a.job.slot - b.job.slot;
   });
+  let managedFailure = false;
   for (const { job, plan, path } of jobs) {
+    const isManaged = job.group.startsWith("managed:");
+    if (managedFailure && isManaged) break;
     try {
       const { tileset } = used.get(fold(path))!;
       const crop = await inputs.resolveCrop(job.sample);
@@ -222,6 +225,10 @@ export async function buildSceneTerrain(inputs: SceneTerrainBuildInputs): Promis
     } catch (error) {
       const previous = planErrors.get(plan);
       if (previous === undefined || job.slot < previous.slot) planErrors.set(plan, { slot: job.slot, message: String(error) });
+      if (isManaged) {
+        managedFailure = true;
+        break;
+      }
     }
   }
   for (const [, { path }] of producerEntries) {

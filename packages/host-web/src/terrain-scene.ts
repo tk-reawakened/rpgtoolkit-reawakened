@@ -124,7 +124,10 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
           placements: scene.placedPacks ?? [],
         });
         if (!result.ok) report(result.rejection.message);
-        else report("Unsaved scene changes.");
+        else {
+          project.services.document.edited({ document: document.identity.key, editId: result.editId, label: "Edit scene" });
+          report("Unsaved scene changes.");
+        }
       },
       onSave: () => { void save(); },
       onPreview: async (): Promise<BoardPicture> => {
@@ -152,10 +155,12 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
       ...(main === null || run === undefined ? {} : { onRun: () => {
         void (async () => {
           if (!await save() || disposed) return;
-          const source = document.getSnapshot().text;
+          const acceptedRevision = document.editRevision;
           const controller = new AbortController();
-          const stop = document.subscribe(() => { if (document.getSnapshot().text !== source) controller.abort(); });
           const signal = AbortSignal.any([lifetime.signal, controller.signal]);
+          const stop = document.subscribe(() => {
+            if (document.editRevision !== acceptedRevision) controller.abort();
+          });
           const check = createWorkspaceSceneInputCheck(project.workspace, null);
           try {
           const launch = await buildTerrainSceneLaunch({
@@ -167,7 +172,7 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
           const started = await run.startGame(launch.value.launch, {
             signal,
             check: () => {
-              if (disposed || signal.aborted || document.getSnapshot().text !== source) return platformError("unavailable", "The scene changed while Play was preparing. Play again.");
+              if (disposed || signal.aborted || document.editRevision !== acceptedRevision) return platformError("unavailable", "The scene changed while Play was preparing. Play again.");
               const state = check(launch.value.authoringInputs);
               return state.ok ? platformOk(undefined) : platformError("unavailable", state.message);
             },

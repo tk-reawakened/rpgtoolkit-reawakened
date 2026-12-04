@@ -23,7 +23,22 @@ export async function buildTerrainSceneLaunch(options: {
   readonly scenePath: string;
 }): Promise<PlatformResult<{ readonly launch: BoardLaunch; readonly authoringInputs: ReadonlySet<string> }>> {
   const { fs, projectId, signal, checkInputState, main, projectFolder, scenePath } = options;
-  if (signal.aborted) return platformError("unavailable", "Scene Play was cancelled.");
+  const active = (): boolean => !signal.aborted;
+  const cancelled = (): PlatformResult<never> => platformError("unavailable", "Scene Play was cancelled.");
+  const guarded = async <T>(operation: () => Promise<PlatformResult<T>>): Promise<PlatformResult<T>> => {
+    if (!active()) return cancelled();
+    const result = await operation();
+    return active() ? result : cancelled();
+  };
+  const guardedFs = {
+    ...fs,
+    list: (path: string) => guarded(() => fs.list(path)),
+    read: (path: string) => guarded(() => fs.read(path)),
+    listProject: (project: string, path: string) => guarded(() => fs.listProject(project, path)),
+    readProjectBounded: (project: string, path: string, maxBytes: number, readSignal: ReadSignal) =>
+      guarded(() => fs.readProjectBounded(project, path, maxBytes, readSignal)),
+  };
+  if (signal.aborted) return cancelled();
   if (!safePath(main) || (projectFolder !== "" && !safePath(projectFolder)) || !safePath(scenePath) || !/\.tkrscn$/i.test(scenePath)) {
     return platformError("invalid-path", "The main, project folder and scene must use project-relative paths.");
   }
@@ -34,13 +49,13 @@ export async function buildTerrainSceneLaunch(options: {
   }
   const resolve = async (path: string): Promise<PlatformResult<string>> => {
     if (!safePath(path)) return platformError("invalid-path", `Invalid project path ${path}.`);
-    const result = await resolveDocumentPath(fs, path);
+    const result = await resolveDocumentPath(guardedFs, path);
     if (!result.ok) return result.kind === "read" ? { ok: false, error: result.error } : platformError("invalid-path", result.message);
     return result.exists ? platformOk(result.path) : platformError("not-found", `File ${path} was not found in the project.`);
   };
   const mainPath = await resolve(main);
   if (!mainPath.ok) return mainPath;
-  const mainBytes = await fs.read(mainPath.value);
+  const mainBytes = await guardedFs.read(mainPath.value);
   if (!mainBytes.ok) return mainBytes;
   const parsedMain = readMainFile(new BinaryReader(mainBytes.value, mainPath.value));
   if (!parsedMain.ok) return platformError("invalid-request", `Cannot read ${mainPath.value}: ${parsedMain.error.message}`);
@@ -51,9 +66,9 @@ export async function buildTerrainSceneLaunch(options: {
   const prefix = projectFolder === "" ? "" : `${projectFolder}/`;
   const party = await resolve(`${prefix}Chrs/${character}`);
   if (!party.ok) return party;
-  const build = await compileSceneProject({ fs, projectId, signal, checkInputState, scenePath });
+  const build = await compileSceneProject({ fs: guardedFs, projectId, signal, checkInputState, scenePath });
   if (!build.ok) return platformError("invalid-request", build.problems.map(({ path, message }) => `${path}: ${message}`).join("; "));
-  const fresh = await verifySceneBuildFreshness({ fs, projectId, signal, storage: createSceneBuildOwnershipReader(fs) }, build.scenePath, build.built.outputs);
+  const fresh = await verifySceneBuildFreshness({ fs: guardedFs, projectId, signal, storage: createSceneBuildOwnershipReader(guardedFs) }, build.scenePath, build.built.outputs);
   if (!fresh.ok) return platformError("invalid-request", fresh.message);
 
   // Use the computed board for start coordinates and bind the host's entire frozen copy to these exact bytes.
@@ -65,8 +80,9 @@ export async function buildTerrainSceneLaunch(options: {
       const actual = build.files.get(foldPath(path));
       const stale = () => platformError("invalid-request", `${path} is not current. Save the scene and try Play again.`);
       if (actual === undefined) return stale();
-      const read = await fs.read(actual);
-      if (!read.ok || !sameSceneBuildBytes(bytes, read.value)) return stale();
+      const read = await guardedFs.read(actual);
+      if (!read.ok) return read;
+      if (!sameSceneBuildBytes(bytes, read.value)) return stale();
       expected.set(foldPath(actual), { path: actual, sha256: await sha256Hex(bytes), readLimit: provenance === null ? null : bytes.byteLength });
       if (foldPath(path) === foldPath(boardPath)) savedBoard = actual;
     }

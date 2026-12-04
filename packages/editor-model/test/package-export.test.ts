@@ -238,6 +238,58 @@ test("a changed tileset declaration makes a reviewed scene build stale before an
   workspace.dispose();
 });
 
+test("package preflight refuses a case-aliased managed pending marker", async () => {
+  const scenePath = "Boards/start.tkrscn";
+  const tilesetPath = "Tiles/bank.tkrtst";
+  const tilePath = "Tiles/bank.tkrtle";
+  const sourcePath = "Art/managed.tkrart";
+  const png = encodeScenePng({ w: 32, h: 32, rgba: new Uint8Array(32 * 32 * 4).fill(255) });
+  const imagePath = "Bitmap/managed.png";
+  const artwork = {
+    contract: "artwork-source", version: "1.0.0-pre.1", canvas: [32, 32],
+    layers: [{ id: "ink", name: "Ink", visible: true, opacity: 255 }],
+    regions: [{ id: "cell", name: "Cell" }],
+    frames: [{ id: "still", name: "Still", durationMs: 100, cels: [], regions: [{ region: "cell", rect: [0, 0, 32, 32] }], recipe: { inputs: [{ sample: { file: imagePath, rect: [0, 0, 32, 32] }, offset: [0, 0] }] }, overrides: [] }],
+    retired: { layers: [], frames: [], regions: [] },
+  };
+  const tileset = {
+    contract: "tileset", version: "1.0.0-pre.2", name: "Bank",
+    expects: { projection: "2d", cellSize: [32, 32] },
+    tiles: [{ tile: tilePath }],
+    outputBinding: { target: "Tiles/bank.tst", detail: 1, slots: [{ slot: 1, tile: tilePath }] },
+  };
+  const tile = {
+    contract: "tile", version: "1.0.0-pre.1", name: "Bank", projection: "2d", role: "floor",
+    visual: { transparent: { mode: "alpha" }, sample: { source: sourcePath, frame: "still", region: "cell" } },
+  };
+  const scene = utf8Decode(nativeScene(1)).replace(
+    "floors: [{id: ground}]",
+    `floors: [{id: ground, tiles: [[1, 1]]}]\ntilePalette: [{}, {tile: ${tilePath}}]`,
+  );
+  const { host, workspace, services } = packageHost({
+    "Main/demo.gam": authoredMain(""),
+    [scenePath]: utf8Encode(scene),
+    [tilesetPath]: utf8Encode(JSON.stringify(tileset)),
+    [tilePath]: utf8Encode(JSON.stringify(tile)),
+    [sourcePath]: utf8Encode(JSON.stringify(artwork)),
+    [imagePath]: png,
+  });
+  const ownership = createSceneBuildOwnership({ fs: host.fs, history: workspace.history, storage: createSceneBuildOwnershipStorage(host.fs) });
+  const prepared = await prepareTerrainSceneProject({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: host.fs, scenePath, ownership });
+  ok(prepared.ok, prepared.ok ? "" : JSON.stringify(prepared.problems));
+  ok((await writePreparedTerrainSceneProject(prepared, ownership)).ok);
+  const beforeMarker = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace, services, mainPath: "Main/demo.gam", version: "1" });
+  ok(beforeMarker.ok, beforeMarker.ok ? "" : beforeMarker.message);
+  const managedOutput = prepared.built.outputs.find(({ provenance }) => provenance !== null);
+  ok(managedOutput !== undefined);
+  const marker = `.tkr-history/scene-build/${createHash("sha256").update(managedOutput.path.toLowerCase()).digest("hex")}.pending`;
+  await host.fs.write(marker.toUpperCase(), utf8Encode("pending\n"));
+  const outcome = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace, services, mainPath: "Main/demo.gam", version: "1" });
+  ok(!outcome.ok);
+  ok(outcome.message.includes("pending write"));
+  workspace.dispose();
+});
+
 test("file-only suffix exclusions do not discard folders whose names use editor-only extensions", async () => {
   const { workspace, services } = packageHost({
     ...authoredFiles(),

@@ -203,13 +203,17 @@ void test("unsupported project-bound reads never fall back to unbounded artwork 
 });
 
 void test("cancellation during the first managed read stops before image reads", async (t) => {
-  const f = fixture(); const h = harness(t, f.files); const reads: string[] = [];
-  const fs: FileSystemService = { ...h.host.fs, readProjectBounded: async (project, path, limit, signal) => {
-    reads.push(path); const result = await h.host.fs.readProjectBounded(project, path, limit, signal); h.controller.abort(); return result;
-  } };
+  const f = fixture(); const h = harness(t, f.files); const reads: string[] = []; const imageReads: string[] = [];
+  const fs: FileSystemService = { ...h.host.fs,
+    read: async (path) => { if (path.endsWith(".png")) imageReads.push(path); return h.host.fs.read(path); },
+    readProjectBounded: async (project, path, limit, signal) => {
+      reads.push(path); const result = await h.host.fs.readProjectBounded(project, path, limit, signal); h.controller.abort(); return result;
+    },
+  };
   const result = await compileSceneProject({ ...h.options, fs }); ok(!result.ok);
   match(JSON.stringify(result.problems), /cancel/i);
-  deepEqual(reads, [atlasPath]);
+  equal(reads.length, 1);
+  equal(imageReads.length, 0);
 });
 
 for (const [name, sample] of [
@@ -378,4 +382,42 @@ for (const stage of ["list", "read"] as const) void test(`package cancellation d
   match(result.message, /cancel/i);
   equal(h.controller.signal.aborted, true);
   deepEqual(late, []);
+});
+for (const stage of ["path-list", "main-read", "generated-output-read"] as const) void test(`scene Play cancellation during ${stage} stops the next filesystem operation`, async (t) => {
+  const f = fixture();
+  const h = harness(t, f.files);
+  if (stage === "generated-output-read") await h.save();
+  const operations: string[] = [];
+  const late: string[] = [];
+  const record = (operation: string): void => {
+    if (h.controller.signal.aborted) late.push(operation);
+    operations.push(operation);
+  };
+  const fs: FileSystemService = {
+    ...h.host.fs,
+    list: async (path) => {
+      record(`list:${path}`);
+      const result = await h.host.fs.list(path);
+      if (stage === "path-list") h.controller.abort();
+      return result;
+    },
+    read: async (path) => {
+      record(`read:${path}`);
+      const result = await h.host.fs.read(path);
+      if (stage === "main-read" && path === "Main/demo.gam") h.controller.abort();
+      if (stage === "generated-output-read" && path === "Tiles/managed.tst") h.controller.abort();
+      return result;
+    },
+    listProject: async (project, path) => { record(`listProject:${path}`); return h.host.fs.listProject(project, path); },
+    readProjectBounded: async (project, path, limit, signal) => { record(`bounded:${path}`); return h.host.fs.readProjectBounded(project, path, limit, signal); },
+  };
+  const result = await buildTerrainSceneLaunch({ ...h.options, fs, main: "Main/demo.gam", projectFolder: "" });
+  ok(!result.ok);
+  equal(h.controller.signal.aborted, true);
+  deepEqual(late, []);
+  const cancelledAt = operations.findIndex((operation) => stage === "path-list"
+    ? operation === "list:"
+    : stage === "main-read" ? operation === "read:Main/demo.gam" : operation === "read:Tiles/managed.tst");
+  ok(cancelledAt >= 0);
+  equal(operations.length, cancelledAt + 1);
 });

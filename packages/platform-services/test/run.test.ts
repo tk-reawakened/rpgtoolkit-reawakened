@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import { createHash } from "node:crypto";
 import { deepEqual, equal, notDeepEqual, notEqual, ok } from "node:assert/strict";
-import { platformOk, prepareBoardLaunch, prepareRun, prepareSceneLaunch, type BoardLaunch, type GameLaunch, type ProgramLaunch, type ReadSignal, type RunStatus } from "../src/index.ts";
+import { platformError, platformOk, prepareBoardLaunch, prepareRun, prepareSceneLaunch, type BoardLaunch, type GameLaunch, type ProgramLaunch, type ReadSignal, type RunStatus } from "../src/index.ts";
 import { createMemoryPlatformServices } from "../src/testing.ts";
 
 const text = (value: string): Uint8Array => new Uint8Array([...value].map((character) => character.charCodeAt(0)));
@@ -236,7 +236,7 @@ test("the manifest is SHA-256 over sorted, length-prefixed (path, hash) records"
   equal(prepared.value.snapshot.manifest, sha(text(records.map(field).join(""))));
 });
 
-test("board Play refuses a changed or removed generated artifact in the frozen run copy", async () => {
+test("board Play refuses a changed, removed, or case-renamed generated artifact in the frozen run copy", async () => {
   const path = "Tiles/pond.tst";
   const original = text("tiles from the verified build");
   const host = createMemoryPlatformServices({ files: { ...FILES, [path]: original }, capabilities: ALL_RUNS });
@@ -251,6 +251,12 @@ test("board Play refuses a changed or removed generated artifact in the frozen r
   equal(stale.error.message, `${path} changed after the scene build. Save the scene and try Play again.`);
   await host.fs.delete(path);
   ok(!(await host.run!.startGame(launch)).ok);
+  const alias = "Tiles/POND.tst";
+  await host.fs.write(alias, original);
+  const renamed = await host.run!.startGame(launch);
+  ok(!renamed.ok);
+  equal(renamed.error.message, `${path} changed after the scene build. Save the scene and try Play again.`);
+  await host.fs.delete(alias);
   await host.fs.write(path, original);
   await host.fs.write("Boards/start.brd", text("different but readable board"));
   const changedBoard = await host.run!.startGame(launch);
@@ -384,6 +390,74 @@ test("invalid receipt shapes and collisions refuse before project capture; zero-
 });
 
 
+
+test("expected absence is rechecked after body capture", async () => {
+  const host = createMemoryPlatformServices({ files: FILES });
+  const path = "Generated/Pending";
+  const launch: BoardLaunch = {
+    kind: "board", main: "Main/game.gam", projectFolder: "", start: { board: "Boards/start.brd", x: 1, y: 1, layer: 1 }, party: ["Chrs/hero.tem"],
+    expectedFiles: [{ path, sha256: null, readLimit: null }],
+  };
+  const fs = {
+    list: (folder: string) => host.fs.list(folder),
+    async readProject(projectId: string, filePath: string) {
+      const read = await host.fs.readProject(projectId, filePath);
+      if (filePath === "Main/game.gam") {
+        await host.fs.createFolder("Generated");
+        await host.fs.write(path, text("late"));
+      }
+      return read;
+    },
+    readProjectBounded: host.fs.readProjectBounded,
+  };
+  const result = await prepareRun(fs, launch, { projectId: "memory-project", runner: "test", startUnit: () => "tile", guard: null });
+  ok(!result.ok);
+  equal(result.error.code, "invalid-request");
+});
+
+for (const invalidation of ["list", "read", "hash"] as const) test(`a null-signal guard stops after ${invalidation}`, async () => {
+  const host = createMemoryPlatformServices({ files: FILES });
+  let valid = true;
+  let lists = 0;
+  let reads = 0;
+  let hashes = 0;
+  const fs = {
+    async list(folder: string) {
+      lists += 1;
+      const result = await host.fs.list(folder);
+      if (invalidation === "list") valid = false;
+      return result;
+    },
+    async readProject(projectId: string, path: string) {
+      reads += 1;
+      const result = await host.fs.readProject(projectId, path);
+      if (invalidation === "read") valid = false;
+      return result;
+    },
+    readProjectBounded: host.fs.readProjectBounded,
+  };
+  const result = await prepareRun(fs, game, {
+    projectId: "memory-project", runner: "test", startUnit: () => "tile",
+    sha256: async (bytes) => {
+      hashes += 1;
+      if (invalidation === "hash") valid = false;
+      return sha(bytes);
+    },
+    guard: { signal: null, check: () => valid ? platformOk(undefined) : platformError("unavailable", "invalidated") },
+  });
+  ok(!result.ok);
+  equal(result.error.message, "invalidated");
+  if (invalidation === "list") {
+    equal(lists, 1);
+    equal(reads, 0);
+    equal(hashes, 0);
+  } else if (invalidation === "read") {
+    equal(reads, 1);
+    equal(hashes, 0);
+  } else {
+    equal(hashes, 1);
+  }
+});
 
 test("a handle reports status changes until the run finishes, and stopping it ends it once", async () => {
   const host = createMemoryPlatformServices({ files: FILES, capabilities: ALL_RUNS });

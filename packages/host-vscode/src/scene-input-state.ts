@@ -1,6 +1,5 @@
 import * as vscode from "vscode";
-import { foldPath } from "@tk-reawakened/core";
-import type { SceneInputStateCheck } from "@tk-reawakened/editor-model";
+import { foldPath, type SceneInputStateCheck } from "@tk-reawakened/editor-model";
 import { relativeToWorkspace } from "./launch-prompts.ts";
 
 export function vscodeSceneInputCheck(root: vscode.Uri, acceptedScenePath: string | null): SceneInputStateCheck {

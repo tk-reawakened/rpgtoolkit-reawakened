@@ -143,22 +143,37 @@ async function inventory(fs: ProjectFs, gameFolder: string, readFile: (path: str
 }
 async function tilesetContentRevisions(options: ProjectBuildInputs, project: InventoryWithFiles, usedTilesets: ReadonlySet<string>): Promise<{ readonly ok: true; readonly revisions: ReadonlyMap<string, string> } | InventoryFailure> {
   const { fs, projectId, signal } = options;
-  type Prepared = Extract<PreparedManagedArtworkSourceResult, { readonly ok: true }>;
-  type ManagedRevision = { readonly ok: true; readonly path: string; readonly digest: string; readonly resolveRegion: Prepared["resolveRegion"] } | { readonly ok: false; readonly message: string };
+  type RegionCheck = { readonly ok: true } | { readonly ok: false; readonly message: string };
+  type ManagedRevision = { readonly ok: true; readonly path: string; readonly digest: string; readonly regions: ReadonlyMap<string, RegionCheck> } | { readonly ok: false; readonly message: string };
   const managedRevisions = new Map<string, ManagedRevision>();
   const sampleHashes = new Map<string, string>();
+  const managedFiles = new Map<string, { readonly path: string; readonly sha256: string; readonly byteLength: number }>();
   const revisions = new Map<string, string>();
-  for (const [tilesetPath, tileset] of project.tilesets) {
+  const containsManagedSample = (tileset: Tileset): boolean => tileset.tiles.some(({ tile }) => {
+    const path = project.files.get(identity(tile));
+    const nativeTile = path === undefined ? null : project.nativeTiles.get(path) ?? null;
+    return nativeTile !== null && (nativeTile.visual.sample !== undefined ? [nativeTile.visual.sample] : nativeTile.visual.cels.map(({ sample }) => sample)).some((sample) => "source" in sample);
+  });
+  const orderedTilesets = [...project.tilesets].sort(([, left], [, right]) => Number(containsManagedSample(right)) - Number(containsManagedSample(left)));
+  for (const [tilesetPath, tileset] of orderedTilesets) {
     const usedByScene = usedTilesets.has(identity(tilesetPath));
     const tileInputs: unknown[] = [];
-    for (const { tile: reference } of tileset.tiles) {
+    const hasManagedSample = (reference: string): boolean => {
+      const path = project.files.get(identity(reference));
+      const tile = path === undefined ? null : project.nativeTiles.get(path) ?? null;
+      const samples = tile === null ? [] : tile.visual.sample !== undefined ? [tile.visual.sample] : tile.visual.cels.map(({ sample }) => sample);
+      return samples.some((sample) => "source" in sample);
+    };
+    const orderedMembers = [...tileset.tiles].sort((left, right) => Number(hasManagedSample(right.tile)) - Number(hasManagedSample(left.tile)));
+    for (const { tile: reference } of orderedMembers) {
       const tilePath = project.files.get(identity(reference));
       const nativeTile = tilePath === undefined ? null : project.nativeTiles.get(tilePath) ?? null;
       const samples: readonly NativeTileSample[] = nativeTile === null ? []
         : nativeTile.visual.sample !== undefined ? [nativeTile.visual.sample]
           : nativeTile.visual.cels.map(({ sample }) => sample);
+      const orderedSamples = [...samples].sort((left, right) => Number("source" in right) - Number("source" in left));
       const sampleFiles: [string, string][] = [];
-      for (const sample of samples) {
+      for (const sample of orderedSamples) {
         assertActive(signal);
         if ("source" in sample) {
           const key = identity(sample.source);
@@ -166,13 +181,27 @@ async function tilesetContentRevisions(options: ProjectBuildInputs, project: Inv
           if (revision === undefined) {
             const prepared = await prepareManagedArtworkSource({ fs, projectId, signal, sourcePath: sample.source });
             assertActive(signal);
-            revision = prepared.ok ? {
-              ok: true, path: prepared.sourcePath, resolveRegion: prepared.resolveRegion,
-              digest: await sha256Hex(utf8Encode(JSON.stringify([...prepared.inputs].map(([path, input]) => [path, input.sha256]).sort(([a], [b]) => a! < b! ? -1 : a! > b! ? 1 : 0)))),
-            } : prepared;
+            if (prepared.ok) {
+              const regions = new Map<string, RegionCheck>();
+              for (const tile of project.nativeTiles.values()) {
+                const tileSamples = tile.visual.sample !== undefined ? [tile.visual.sample] : tile.visual.cels.map(({ sample }) => sample);
+                for (const candidate of tileSamples) {
+                  if (!("source" in candidate) || identity(candidate.source) !== key) continue;
+                  const region = prepared.resolveRegion(candidate.frame, candidate.region);
+                  regions.set(`${candidate.frame}\0${candidate.region}`, region.ok ? { ok: true } : { ok: false, message: region.message });
+                }
+              }
+              revision = {
+                ok: true, path: prepared.sourcePath, regions,
+                digest: await sha256Hex(utf8Encode(JSON.stringify([...prepared.inputs].map(([path, input]) => [path, input.sha256]).sort(([a], [b]) => a! < b! ? -1 : a! > b! ? 1 : 0)))),
+              };
+            } else revision = prepared;
             managedRevisions.set(key, revision);
+            if (prepared.ok) for (const [path, input] of prepared.inputs) {
+              managedFiles.set(identity(path), { path, sha256: input.sha256, byteLength: input.byteLength });
+            }
           }
-          const selected = revision.ok ? revision.resolveRegion(sample.frame, sample.region) : revision;
+          const selected = revision.ok ? revision.regions.get(`${sample.frame}\0${sample.region}`) ?? { ok: false as const, message: "Artwork region is unavailable." } : revision;
           if (!selected.ok) {
             if (usedByScene) return inventoryFailure(sample.source, selected.message);
             sampleFiles.push([sample.source, `unreadable:${selected.message}`]);
@@ -191,7 +220,19 @@ async function tilesetContentRevisions(options: ProjectBuildInputs, project: Inv
           return { ok: false, problems: [{ path: samplePath, message: `Cannot read tile sample source: ${digest.slice("unreadable:".length)}` }] };
         }
         if (digest === undefined) {
-          try { digest = await sha256Hex(await readProjectFile(fs, samplePath)); }
+          try {
+            const managed = managedFiles.get(identity(samplePath));
+            if (managed === undefined) digest = await sha256Hex(await readProjectFile(fs, samplePath));
+            else {
+              const read = await fs.readProjectBounded(projectId, managed.path, managed.byteLength, signal);
+              assertActive(signal);
+              if (!read.ok) throw new Error(read.error.message);
+              if (read.value.byteLength !== managed.byteLength || await sha256Hex(read.value) !== managed.sha256) {
+                throw new Error(`${managed.path} changed while reading managed artwork.`);
+              }
+              digest = managed.sha256;
+            }
+          }
           catch (error) {
             if (usedByScene) return { ok: false, problems: [{ path: samplePath, message: `Cannot read tile sample source: ${message(error)}` }] };
             digest = `unreadable:${message(error)}`;
@@ -362,8 +403,20 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
   if (!safePath(scenePath)) return inventoryFailure(scenePath, "Scene path must be project-relative.");
   const inputs = new Map<string, SceneBuildInput>();
   const readCache = new Map<string, Uint8Array>();
+  const managedBounds = new Map<string, { readonly path: string; readonly sha256: string; readonly byteLength: number }>();
   const observe = async (path: string): Promise<Uint8Array> => {
     assertActive(signal);
+    const managed = managedBounds.get(identity(path));
+    if (managed !== undefined) {
+      const read = await fs.readProjectBounded(projectId, managed.path, managed.byteLength, signal);
+      assertActive(signal);
+      if (!read.ok) throw new Error(read.error.message);
+      if (read.value.byteLength !== managed.byteLength || await sha256Hex(read.value) !== managed.sha256) {
+        throw new Error(`${managed.path} changed while resolving managed artwork. Build again.`);
+      }
+      inputs.set(managed.path, { sha256: managed.sha256, byteLength: managed.byteLength, readLimit: managed.byteLength });
+      return read.value;
+    }
     const present = readCache.get(path);
     if (present !== undefined) return present;
     const bytes = await readProjectFile(fs, path);
@@ -374,10 +427,11 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
     readCache.set(path, bytes);
     return bytes;
   };
-  const { projectFolder } = projectLayoutForDocumentPath(scenePath);
-  const project = await inventory(fs, projectFolder, observe, signal);
+  const { projectFolder: requestedProjectFolder } = projectLayoutForDocumentPath(scenePath);
+  const project = await inventory(fs, requestedProjectFolder, observe, signal);
   if (!project.ok) return project;
   const actualScenePath = project.files.get(identity(scenePath)) ?? scenePath;
+  const { projectFolder } = projectLayoutForDocumentPath(actualScenePath);
   const text = sceneText ?? utf8Decode(await observe(actualScenePath));
   if (sceneText !== undefined) {
     const bytes = utf8Encode(sceneText);
@@ -386,6 +440,26 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
   assertActive(signal);
   const parsed = readScene(text);
   if (!parsed.ok) return { ok: false, problems: parsed.problems.map((problem) => ({ path: scenePath, message: `${problem.path}: ${problem.message}` })) };
+  if ((parsed.scene.placedPacks?.length ?? 0) > 0) {
+    const discoveredManaged = new Set<string>();
+    for (const tile of project.nativeTiles.values()) {
+      const samples: readonly NativeTileSample[] = tile.visual.sample === undefined
+        ? tile.visual.cels.map(({ sample }) => sample)
+        : [tile.visual.sample];
+      for (const sample of samples) {
+        if (!("source" in sample)) continue;
+        const key = identity(sample.source);
+        if (discoveredManaged.has(key)) continue;
+        discoveredManaged.add(key);
+        const prepared = await prepareManagedArtworkSource({ fs, projectId, signal, sourcePath: sample.source });
+        assertActive(signal);
+        if (!prepared.ok) continue;
+        for (const [path, input] of prepared.inputs) {
+          managedBounds.set(identity(path), { path, sha256: input.sha256, byteLength: input.byteLength });
+        }
+      }
+    }
+  }
   const images = new Map<string, DecodedTexture>();
   const managed = createSceneManagedArtwork({ fs, projectId, signal, checkInputState });
   const sceneDependencies = new Set<string>([actualScenePath]);
@@ -416,25 +490,19 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
       loadTile: async (path) => project.nativeTiles.get(project.files.get(identity(path)) ?? "") ?? null,
       async resolveCrop(sample) {
         assertActive(signal);
-        if ("source" in sample) return managed.crop(sample);
+        if ("source" in sample) {
+          const crop = await managed.crop(sample);
+          for (const [path, input] of managed.inputs) {
+            managedBounds.set(identity(path), { path, sha256: input.sha256, byteLength: input.byteLength });
+          }
+          return crop;
+        }
         const key = identity(sample.file);
         let image = images.get(key);
         if (image === undefined) {
           const actual = project.files.get(key);
           if (actual === undefined) throw new Error(`File ${sample.file} was not found in the project.`);
-          const managedInput = [...managed.inputs].find(([path]) => identity(path) === key);
-          let bytes: Uint8Array;
-          if (managedInput === undefined) bytes = await readFile(sample.file);
-          else {
-            const [path, expected] = managedInput;
-            const read = await fs.readProjectBounded(projectId, path, expected.byteLength, signal);
-            assertActive(signal);
-            if (!read.ok) throw new Error(read.error.message);
-            if (read.value.byteLength !== expected.byteLength || await sha256Hex(read.value) !== expected.sha256) {
-              throw new Error(`${path} changed while resolving managed artwork. Build again.`);
-            }
-            bytes = read.value;
-          }
+          const bytes = await readFile(sample.file);
           if (bytes.length >= 4 && bytes[0] === 71 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 56) throw new Error(`GIF frame selection is not specified for ${sample.file}.`);
           const decoded = decodeTexture(bytes, sample.file);
           if (!decoded.ok) throw new Error(`Cannot decode ${sample.file}: ${decoded.error.message}`);
@@ -451,6 +519,10 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
   readCache.clear();
   if (!built.ok) return built;
   for (const [path, input] of managed.inputs) {
+    const discovered = managedBounds.get(identity(path));
+    if (discovered !== undefined && (discovered.sha256 !== input.sha256 || discovered.byteLength !== input.byteLength)) {
+      return inventoryFailure(path, "Input changed while resolving managed artwork. Build again.");
+    }
     const previous = inputs.get(path);
     if (previous !== undefined && previous.sha256 !== input.sha256) return inventoryFailure(path, "Input changed while resolving scene artwork. Build again.");
     inputs.set(path, { sha256: input.sha256, byteLength: input.byteLength, readLimit: input.byteLength });

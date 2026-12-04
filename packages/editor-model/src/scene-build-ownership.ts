@@ -1,5 +1,5 @@
 import { utf8Decode, utf8Encode } from "@tk-reawakened/core";
-import { platformError, type FileSystemService, type PlatformResult, type ReadSignal } from "@tk-reawakened/platform-services";
+import { platformError, type DirectoryEntry, type FileSystemService, type PlatformResult, type ReadSignal } from "@tk-reawakened/platform-services";
 import { sha256Hex, type DocumentHistoryStore, type HistoryLocation } from "./document-history.ts";
 
 /** Ownership and recovery: docs/spec/formats/native-scene.md, build rules 6–7. */
@@ -43,16 +43,16 @@ export interface SceneBuildOwnershipReader {
  * Storage is separate from the scene. Pending markers must be durable and independently stored from records: a
  * successful marker makes an old record untrusted until clearPending succeeds, including after a restart.
  */
+type Verification = { readonly ok: true } | { readonly ok: false; readonly message: string };
 export interface SceneBuildOwnershipStorage extends SceneBuildOwnershipReader {
-  markPending(output: string): Promise<PlatformResult<void>>;
-  writeRecord(output: string, record: Uint8Array): Promise<PlatformResult<void>>;
-  writeManifest(hash: string, manifest: Uint8Array): Promise<PlatformResult<void>>;
-  clearPending(output: string): Promise<PlatformResult<void>>;
+  markPending(output: string, guard: (() => Verification) | null): Promise<PlatformResult<void>>;
+  writeRecord(output: string, record: Uint8Array, guard: (() => Verification) | null): Promise<PlatformResult<void>>;
+  writeManifest(hash: string, manifest: Uint8Array, guard: (() => Verification) | null): Promise<PlatformResult<void>>;
+  clearPending(output: string, guard: (() => Verification) | null): Promise<PlatformResult<void>>;
 }
 
 type ReaderFs = Pick<FileSystemService, "read">;
 type StorageFs = Pick<FileSystemService, "read" | "write" | "delete">;
-
 const foldedHash = async (path: string): Promise<string> =>
   sha256Hex(utf8Encode(path.replace(/[A-Z]/g, (c) => c.toLowerCase())));
 
@@ -90,13 +90,27 @@ export function createSceneBuildOwnershipStorage(fs: StorageFs, location: Histor
   const manifestPath = (hash: string): string => `.tkr-history/scene-build/inputs/${hash}.json`;
   return {
     ...reader,
-    async markPending(output) { return fs.write(await pendingPath(output), utf8Encode("pending\n")); },
-    async writeRecord(output, record) { return fs.write(await recordPath(output), record); },
-    async writeManifest(hash, manifest) {
-      if (!validDigest(hash)) return platformError("invalid-path", "Managed input manifest hash must be lowercase SHA-256.");
-      return fs.write(manifestPath(hash), manifest);
+    async markPending(output, guard) {
+      const path = await pendingPath(output);
+      const verified = verifyStoragePublication(guard);
+      return verified.ok ? fs.write(path, utf8Encode("pending\n")) : verified;
     },
-    async clearPending(output) { return fs.delete(await pendingPath(output)); },
+    async writeRecord(output, record, guard) {
+      const path = await recordPath(output);
+      const verified = verifyStoragePublication(guard);
+      return verified.ok ? fs.write(path, record) : verified;
+    },
+    async writeManifest(hash, manifest, guard) {
+      if (!validDigest(hash)) return platformError("invalid-path", "Managed input manifest hash must be lowercase SHA-256.");
+      const path = manifestPath(hash);
+      const verified = verifyStoragePublication(guard);
+      return verified.ok ? fs.write(path, manifest) : verified;
+    },
+    async clearPending(output, guard) {
+      const path = await pendingPath(output);
+      const verified = verifyStoragePublication(guard);
+      return verified.ok ? fs.delete(path) : verified;
+    },
   };
 }
 
@@ -143,7 +157,6 @@ export interface SceneBuildWriteOutcome {
 export type SceneBuildWriteResult =
   | { readonly ok: true; readonly outcomes: readonly SceneBuildWriteOutcome[] }
   | { readonly ok: false; readonly message: string; readonly outcomes: readonly SceneBuildWriteOutcome[] };
-type Verification = { readonly ok: true } | { readonly ok: false; readonly message: string };
 
 
 const fold = (path: string): string => path.replace(/[A-Z]/g, (c) => c.toLowerCase());
@@ -151,6 +164,15 @@ const validPath = (path: string): boolean => path.length > 0 && !path.startsWith
 const validDigest = (digest: unknown): digest is string => typeof digest === "string" && /^[0-9a-f]{64}$/.test(digest);
 const sameBytes = (left: Uint8Array, right: Uint8Array): boolean =>
   left.byteLength === right.byteLength && left.every((byte, index) => byte === right[index]);
+function verifyStoragePublication(guard: (() => Verification) | null): PlatformResult<void> {
+  if (guard === null) return { ok: true, value: undefined };
+  try {
+    const result = guard();
+    return result.ok ? { ok: true, value: undefined } : platformError("io-error", result.message);
+  } catch (error) {
+    return platformError("io-error", `Could not verify scene publication state: ${String(error)}`);
+  }
+}
 
 function canonicalManifest(provenance: SceneBuildProvenance, producer: string): SceneBuildInputManifest | null {
   if (typeof provenance !== "object" || provenance === null ||
@@ -255,6 +277,38 @@ async function resolvePath(
     parent = parent ? `${parent}/${match.name}` : match.name;
   }
   return { ok: true, path: parent };
+}
+async function resolveProjectPresence(
+  fs: Pick<FileSystemService, "listProject">,
+  projectId: string,
+  path: string,
+  signal: ReadSignal | null,
+): Promise<
+  | { readonly ok: true; readonly present: false; readonly path: null; readonly kind: null }
+  | { readonly ok: true; readonly present: true; readonly path: string; readonly kind: DirectoryEntry["kind"] }
+  | { readonly ok: false; readonly message: string }
+> {
+  const parts = path.split("/");
+  let parent = "";
+  for (let index = 0; index < parts.length; index += 1) {
+    if (signal?.aborted) return { ok: false, message: "Managed freshness verification was cancelled." };
+    const listing = await fs.listProject(projectId, parent);
+    if (signal?.aborted) return { ok: false, message: "Managed freshness verification was cancelled." };
+    if (!listing.ok) {
+      if (listing.error.code === "not-found") return { ok: true, present: false, path: null, kind: null };
+      return { ok: false, message: `Cannot list ${parent || "project root"}: ${listing.error.message}` };
+    }
+    const matches = listing.value.filter((entry) => fold(entry.name) === fold(parts[index]!));
+    if (matches.length > 1) return { ok: false, message: `Case-insensitive path is ambiguous: ${path}` };
+    const match = matches[0];
+    if (match === undefined) return { ok: true, present: false, path: null, kind: null };
+    if (index === parts.length - 1) {
+      return { ok: true, present: true, path: parent ? `${parent}/${match.name}` : match.name, kind: match.kind };
+    }
+    if (match.kind !== "directory") return { ok: true, present: false, path: null, kind: null };
+    parent = parent ? `${parent}/${match.name}` : match.name;
+  }
+  return { ok: true, present: false, path: null, kind: null };
 }
 
 async function cancellable<T>(signal: ReadSignal, operation: () => Promise<T>): Promise<{ readonly cancelled: true } | { readonly cancelled: false; readonly value: T }> {
@@ -377,6 +431,11 @@ export async function verifySceneBuildFreshness(options: {
     if (!addExpectedFile({ path: pendingPath, sha256: null, readLimit: null })) {
       return { ok: false, message: `Conflicting pending-marker evidence for ${output.path}.` };
     }
+    const pendingPresence = await cancellable(signal, () =>
+      resolveProjectPresence(fs, projectId, pendingPath, signal));
+    if (pendingPresence.cancelled) return cancelled();
+    if (!pendingPresence.value.ok) return pendingPresence.value;
+    if (pendingPresence.value.present) return { ok: false, message: `Build output has a pending write: ${output.path}` };
     const pending = await cancellable(signal, () => storage.isPending(resolvedPath));
     if (pending.cancelled) return cancelled();
     if (!pending.value.ok || pending.value.value) return { ok: false, message: `Build output has a pending write: ${output.path}` };
@@ -422,6 +481,43 @@ export function createSceneBuildOwnership(options: {
   readonly history: Pick<DocumentHistoryStore, "keep">;
   readonly projectId?: string;
 }) {
+  async function ownershipPending(output: string): Promise<PlatformResult<boolean>> {
+    const exact = await options.storage.isPending(output);
+    if (!exact.ok || exact.value || options.storage.location.kind !== "project-folder") return exact;
+    if (options.fs.list === undefined) {
+      return platformError("io-error", "Cannot verify project pending-marker absence without project listing.");
+    }
+    const hash = await foldedHash(output);
+    const markerPath = `.tkr-history/scene-build/${hash}.pending`;
+    const presence = await resolveProjectPresence(
+      { listProject: async (_projectId, path) => options.fs.list!(path) },
+      "project",
+      markerPath,
+      null,
+    );
+    return presence.ok
+      ? { ok: true, value: presence.present }
+      : platformError("io-error", presence.message);
+  }
+  async function hasAliasedPending(output: string): Promise<PlatformResult<boolean>> {
+    if (options.storage.location.kind !== "project-folder") return { ok: true, value: false };
+    if (options.fs.list === undefined) {
+      return platformError("io-error", "Cannot verify project pending-marker spelling without project listing.");
+    }
+    const hash = await foldedHash(output);
+    const markerPath = `.tkr-history/scene-build/${hash}.pending`;
+    const presence = await resolveProjectPresence(
+      { listProject: async (_projectId, path) => options.fs.list!(path) },
+      "project",
+      markerPath,
+      null,
+    );
+    if (!presence.ok) return platformError("io-error", presence.message);
+    return {
+      ok: true,
+      value: presence.present && (presence.path !== markerPath || presence.kind !== "file"),
+    };
+  }
   async function check(scene: string, borrowedOutputs: readonly SceneBuildOutput[]): Promise<SceneBuildCheckResult> {
     if (!validPath(scene)) return { ok: false, message: "The scene path must be project-relative." };
     const provenanceCache = new WeakMap<object, Map<string, SceneBuildInputManifest | null>>();
@@ -460,7 +556,7 @@ export function createSceneBuildOwnership(options: {
       if (!file.ok && file.error.code !== "not-found") return { ok: false, message: `Cannot read ${output.path}: ${file.error.message}` };
       const recordBytes = await options.storage.readRecord(resolved.path);
       if (!recordBytes.ok) return { ok: false, message: `Cannot read ownership of ${output.path}: ${recordBytes.error.message}` };
-      const pending = await options.storage.isPending(resolved.path);
+      const pending = await ownershipPending(resolved.path);
       if (!pending.ok) return { ok: false, message: `Cannot check ownership of ${output.path}: ${pending.error.message}` };
       const raw = recordBytes.value;
       const record = parseRecord(raw);
@@ -570,6 +666,32 @@ export function createSceneBuildOwnership(options: {
       try { return checkPublication(); }
       catch (error) { return { ok: false, message: `Could not verify scene publication state: ${String(error)}` }; }
     };
+    for (let index = 0; index < safeOutputs.length; index += 1) {
+      const output = safeOutputs[index]!;
+      const observation = fresh.check.observations[index]!;
+      if (observation.skipReason === null) continue;
+      const receipt = await options.storage.readRecord(observation.resolvedPath);
+      const pending = await ownershipPending(observation.resolvedPath);
+      if (!receipt.ok || receipt.value === null || !pending.ok || pending.value ||
+          await sha256Hex(receipt.value) !== observation.recordHash) {
+        return {
+          ok: false,
+          message: `Ownership evidence changed after input verification for ${output.path}.`,
+          outcomes: safeOutputs.map(({ path }) => ({ path, status: "not-written" as const, message: "Ownership evidence changed after input verification." })),
+        };
+      }
+      if (output.provenance !== null) {
+        const manifest = await manifestBytesAndHash(output.provenance);
+        const stored = await options.storage.readManifest(manifest.hash);
+        if (!stored.ok || stored.value === null || !sameBytes(stored.value, manifest.bytes)) {
+          return {
+            ok: false,
+            message: `Managed input manifest changed after input verification for ${output.path}.`,
+            outcomes: safeOutputs.map(({ path }) => ({ path, status: "not-written" as const, message: "Managed input manifest changed after input verification." })),
+          };
+        }
+      }
+    }
 
     const manifestCache = new WeakMap<object, { readonly bytes: Uint8Array; readonly hash: string }>();
     const publishedManifests = new Set<string>();
@@ -592,6 +714,11 @@ export function createSceneBuildOwnership(options: {
           stop(index, "not-written", "Output changed after review; it was left untouched.");
           break;
         }
+        const pendingEvidence = await ownershipPending(resolved.path);
+        if (!pendingEvidence.ok || pendingEvidence.value) {
+          stop(index, "not-written", pendingEvidence.ok ? "Output acquired a pending write after review." : pendingEvidence.error.message);
+          break;
+        }
         const verified = publicationCheck();
         if (!verified.ok) {
           stop(index, "not-written", verified.message);
@@ -604,12 +731,29 @@ export function createSceneBuildOwnership(options: {
         });
         continue;
       }
+      const existingPending = await ownershipPending(resolved.path);
       const initialPublication = publicationCheck();
       if (!initialPublication.ok) {
         stop(index, "not-written", initialPublication.message);
         break;
       }
-      const pending = await options.storage.markPending(resolved.path);
+      if (!existingPending.ok || (existingPending.value &&
+          !(observation.pending && authorized.has(fold(output.path))))) {
+        stop(index, "not-written", existingPending.ok
+          ? "Output acquired a pending write after review."
+          : existingPending.error.message);
+        break;
+      }
+      if (existingPending.value) {
+        const aliasedPending = await hasAliasedPending(resolved.path);
+        if (!aliasedPending.ok || aliasedPending.value) {
+          stop(index, "not-written", aliasedPending.ok
+            ? "A case-aliased pending marker cannot be safely recovered; remove it and review again."
+            : aliasedPending.error.message);
+          break;
+        }
+      }
+      const pending = await options.storage.markPending(resolved.path, publicationCheck);
       if (!pending.ok) {
         stop(index, "not-written", `Could not mark ownership pending: ${pending.error.message}`);
         break;
@@ -649,7 +793,7 @@ export function createSceneBuildOwnership(options: {
               stop(index, "not-written", verified.message);
               break;
             }
-            const savedManifest = await options.storage.writeManifest(manifestHash, encoded.bytes);
+            const savedManifest = await options.storage.writeManifest(manifestHash, encoded.bytes, publicationCheck);
             if (!savedManifest.ok) {
               stop(index, "record-failed", `Could not publish managed input manifest: ${savedManifest.error.message}`);
               break;
@@ -699,7 +843,7 @@ export function createSceneBuildOwnership(options: {
         stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains pending: ${verified.message}`);
         break;
       }
-      const saved = await options.storage.writeRecord(latestPath.path, utf8Encode(`${JSON.stringify(record)}\n`));
+      const saved = await options.storage.writeRecord(latestPath.path, utf8Encode(`${JSON.stringify(record)}\n`), publicationCheck);
       if (!saved.ok) {
         stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership could not be recorded: ${saved.error.message}`);
         break;
@@ -709,9 +853,14 @@ export function createSceneBuildOwnership(options: {
         stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, ownership was recorded but remains pending: ${clearVerified.message}`);
         break;
       }
-      const cleared = await options.storage.clearPending(latestPath.path);
+      const cleared = await options.storage.clearPending(latestPath.path, publicationCheck);
       if (!cleared.ok) {
         stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains untrusted: ${cleared.error.message}`);
+        break;
+      }
+      const remainingPending = await ownershipPending(latestPath.path);
+      if (!remainingPending.ok || remainingPending.value) {
+        stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but a pending marker remains${remainingPending.ok ? "." : `: ${remainingPending.error.message}`}`);
         break;
       }
       outcomes.push({

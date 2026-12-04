@@ -3312,32 +3312,45 @@ start: {x: 16, y: 31, floor: ground}
   }), { timeout: 10_000 }).toEqual(expect.arrayContaining([1, 3, 5]));
   await page.getByLabel("Current run").getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
-  let observed!: () => void;
-  let release!: () => void;
-  const requested = new Promise<void>((resolve) => { observed = resolve; });
-  const gate = new Promise<void>((resolve) => { release = resolve; });
-  const playerRoute = "**/packages/runner-web/app/index.html?editor=1";
-  await page.route(playerRoute, async (route) => {
-    observed();
-    await gate;
-    await route.continue();
-  });
-  try {
-    await page.getByRole("tab", { name: scenePath, exact: true }).click();
-    await editor.getByRole("button", { name: "Play", exact: true }).click();
-    await requested;
-    await page.getByRole("tab", { name: scenePath, exact: true }).click();
-    await editor.getByRole("combobox", { name: "Manual tile", exact: true }).selectOption({ label: rightPath });
-    await editor.getByRole("radio", { name: "Manual tile", exact: true }).check();
-    await editor.getByRole("button", { name: "Cell 0, 0: base", exact: true }).click();
-    await expect(editor.getByRole("button", { name: `Cell 0, 0: tile ${rightPath}`, exact: true })).toHaveText("T");
-    release();
-    await expect(page.getByLabel("Current run")).toContainText("The scene changed while Play was preparing. Play again.");
-    await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
-    expect(await storedBytes(page, folder, scenePath)).toEqual(originalScene);
-  } finally {
-    release();
-    await page.unroute(playerRoute);
+  for (const undoEdit of [true, false]) {
+    await test.step(undoEdit ? "Reject an edit then undo during player readiness" : "Reject a late scene edit", async () => {
+      let observed!: () => void;
+      let release!: () => void;
+      let pendingRoute: Promise<void> | null = null;
+      const requested = new Promise<void>((resolve) => { observed = resolve; });
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      const playerRoute = "**/packages/runner-web/app/index.html?editor=1";
+      await page.route(playerRoute, (route) => {
+        pendingRoute = gate.then(() => route.continue());
+        observed();
+        return pendingRoute;
+      });
+      try {
+        await page.getByRole("tab", { name: scenePath, exact: true }).click();
+        await editor.getByRole("button", { name: "Play", exact: true }).click();
+        await requested;
+        await page.getByRole("tab", { name: scenePath, exact: true }).click();
+        await editor.getByRole("combobox", { name: "Manual tile", exact: true }).selectOption({ label: rightPath });
+        await editor.getByRole("radio", { name: "Manual tile", exact: true }).check();
+        await editor.getByRole("button", { name: "Cell 0, 0: base", exact: true }).click();
+        await expect(editor.getByRole("button", { name: `Cell 0, 0: tile ${rightPath}`, exact: true })).toHaveText("T");
+        if (undoEdit) {
+          await page.getByRole("button", { name: "Application menu", exact: true }).click();
+          await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+          await page.getByRole("menuitem", { name: /^Undo(?:\b|$)/ }).click();
+          await expect(editor.getByRole("button", { name: "Cell 0, 0: base", exact: true })).toBeVisible();
+          await expect(page.getByRole("tab", { name: scenePath, exact: true })).toHaveAttribute("aria-selected", "true");
+        }
+        release();
+        await expect(page.getByLabel("Current run")).toContainText("The scene changed while Play was preparing. Play again.");
+        await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+        expect(await storedBytes(page, folder, scenePath)).toEqual(originalScene);
+      } finally {
+        release();
+        if (pendingRoute !== null) await pendingRoute;
+        await page.unroute(playerRoute);
+      }
+    });
   }
   await assertCleanSurface(page, errors, testInfo);
 });

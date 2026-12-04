@@ -242,6 +242,7 @@ test("disposing the view removes its listener and its DOM and leaves the documen
   const counted: MainDocument = {
     identity: s.doc.identity,
     kind: s.doc.kind,
+    get editRevision() { return s.doc.editRevision; },
     getSnapshot: () => s.doc.getSnapshot(),
     serialize: () => s.doc.serialize(),
     restoreVersion: (bytes, label) => s.doc.restoreVersion(bytes, label),
@@ -568,6 +569,7 @@ test("a failure that replaces another with the same words, with no clean state b
   const stub: MainDocument = {
     identity: s.doc.identity,
     kind: s.doc.kind,
+    get editRevision() { return s.doc.editRevision; },
     getSnapshot: () => snapshot,
     serialize: () => s.doc.serialize(),
     restoreVersion: (bytes, label) => s.doc.restoreVersion(bytes, label),
@@ -672,6 +674,7 @@ test("a save that is rejected rather than answered leaves no unhandled rejection
   const rejecting: MainDocument = {
     identity: s.doc.identity,
     kind: s.doc.kind,
+    get editRevision() { return s.doc.editRevision; },
     getSnapshot: () => ({ ...s.doc.getSnapshot(), dirty: true }),
     serialize: () => s.doc.serialize(),
     restoreVersion: (bytes, label) => s.doc.restoreVersion(bytes, label),

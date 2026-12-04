@@ -490,10 +490,10 @@ export async function prepareRun(
   let fileCount = 0;
   while (pending.length > 0) {
     const folder = pending.shift()!;
-    const beforeList = checkCancellation();
+    const beforeList = checkGuard();
     if (!beforeList.ok) return beforeList;
     const listed = await fs.list(folder);
-    const afterList = checkCancellation();
+    const afterList = checkGuard();
     if (!afterList.ok) return afterList;
     if (!listed.ok) return listed;
     for (const entry of [...listed.value].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
@@ -509,14 +509,34 @@ export async function prepareRun(
     }
   }
   const stale = (path: string): PlatformResult<never> => platformError("invalid-request", `${path} changed after the scene build. Save the scene and try Play again.`);
-  if (expected !== null) {
-    for (const [key, receipt] of expected) {
-      const found = observed.get(key);
-      if (receipt.sha256 === null) {
-        if (found !== undefined) return stale(receipt.path);
-      } else if (found === undefined || found.kind === "directory" || found.path !== receipt.path) {
-        return stale(receipt.path);
+  const absentStillAbsent = async (path: string): Promise<PlatformResult<void>> => {
+    const parts = path.split("/");
+    let folder = "";
+    for (let index = 0; index < parts.length; index += 1) {
+      const before = checkGuard();
+      if (!before.ok) return before;
+      const listed = await fs.list(folder);
+      const after = checkGuard();
+      if (!after.ok) return after;
+      if (!listed.ok) {
+        if (listed.error.code === "not-found") return platformOk(undefined);
+        return listed;
       }
+      const matches = listed.value.filter((entry) => fold(entry.name) === fold(parts[index]!));
+      if (matches.length > 1) return stale(path);
+      const match = matches[0];
+      if (match === undefined) return platformOk(undefined);
+      if (index === parts.length - 1) return stale(path);
+      if (match.kind !== "directory") return platformOk(undefined);
+      folder = folder === "" ? match.name : `${folder}/${match.name}`;
+    }
+    return platformOk(undefined);
+  };
+
+  if (expected !== null) {
+    for (const receipt of expected.values()) {
+      const entry = observed.get(fold(receipt.path));
+      if (receipt.sha256 === null ? entry !== undefined : entry?.kind !== "file" || entry.path !== receipt.path) return stale(receipt.path);
     }
   }
 
@@ -526,18 +546,24 @@ export async function prepareRun(
   for (const { path, kind } of observed.values()) {
     if (kind === "directory") continue;
     const receipt = expected?.get(fold(path));
-    const beforeRead = checkCancellation();
+    const beforeRead = checkGuard();
     if (!beforeRead.ok) return beforeRead;
     const read = receipt !== undefined && receipt.readLimit !== null
       ? await fs.readProjectBounded(options.projectId, path, receipt.readLimit, options.guard?.signal ?? noSignal)
       : await fs.readProject(options.projectId, path);
-    const afterRead = checkCancellation();
+    const afterRead = checkGuard();
     if (!afterRead.ok) return afterRead;
     if (!read.ok) return read;
     if (receipt !== undefined && receipt.readLimit !== null && read.value.byteLength !== receipt.readLimit) return stale(path);
     files.set(path, read.value);
   }
-
+  if (expected !== null) {
+    for (const receipt of expected.values()) {
+      if (receipt.sha256 !== null) continue;
+      const absence = await absentStillAbsent(receipt.path);
+      if (!absence.ok) return absence;
+    }
+  }
   const targets: RunDocument[] = [];
   const targeted = new Set<string>();
   const named = targetsOf(launch);
@@ -571,7 +597,7 @@ export async function prepareRun(
     for (let index = 0; index < targets.length; index += 1) {
       const target = targets[index]!;
       const digest = await sha256(files.get(target.path)!);
-      const checked = checkCancellation();
+      const checked = checkGuard();
       if (!checked.ok) return checked;
       if (changed(target.path, digest)) return stale(target.path);
       targets[index] = { path: target.path, sha256: digest };
@@ -579,14 +605,14 @@ export async function prepareRun(
     for (const [path, bytes] of files) {
       if (targeted.has(path)) continue;
       const digest = await sha256(bytes);
-      const checked = checkCancellation();
+      const checked = checkGuard();
       if (!checked.ok) return checked;
       if (changed(path, digest)) return stale(path);
       records.push(`${field(path)}${field(digest)}`);
     }
     records.sort();
     manifest = await sha256(utf8(records.map(field).join("")));
-    const checked = checkCancellation();
+    const checked = checkGuard();
     if (!checked.ok) return checked;
   } catch (error) {
     return platformError("unavailable", `The run's files could not be hashed: ${error instanceof Error ? error.message : String(error)}`);

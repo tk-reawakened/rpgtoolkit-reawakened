@@ -2,12 +2,14 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 import { test } from "node:test";
-import { expandTileToRgba, readTileset, utf8Encode } from "@tk-reawakened/core";
-import type { ArtworkSource, NativeTile, NativeTileSample, Tileset } from "@tk-reawakened/native-data";
+import { expandTileToRgba, newProjectMainFile, readTileset, utf8Encode, writeMainFile } from "@tk-reawakened/core";
+import type { AssetPack, ArtworkSource, NativeTile, NativeTileSample, Scene, Tileset } from "@tk-reawakened/native-data";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import { buildTerrainSceneLaunch, createDocumentWorkspace, createSceneBuildOwnership, createSceneBuildOwnershipStorage, prepareTerrainSceneProject, writePreparedTerrainSceneProject } from "../src/index.ts";
 import { buildSceneTerrain } from "../src/scene-terrain-build.ts";
 import { compileSceneProject } from "../src/terrain-scene-project.ts";
+import { exampleCharacter } from "./fixtures.ts";
 
 const scenePath = "Boards/start.tkrscn";
 const sourceA = "Art/A.tkrart";
@@ -86,6 +88,44 @@ void test("managed crops schedule globally by source while preserving producer s
   deepEqual([...reserved.value.subarray(0, 4)], [0, 1, 2, 0]);
   equal(sourceOrder.filter((source) => source.toLowerCase().includes("a.tkrart")).length, 2);
 });
+void test("managed crop failure stops same-source retries and ordinary raster reads", async () => {
+  const first = "Tiles/First.tkrtle";
+  const second = "Tiles/Second.tkrtle";
+  const ordinary = "Tiles/Ordinary.tkrtle";
+  const producer = tileset("Tiles/failed.tst", [first, second, ordinary], [
+    { slot: 1, tile: first }, { slot: 2, tile: second }, { slot: 3, tile: ordinary },
+  ]);
+  const tiles = new Map([
+    [first, tile(managedSample(sourceA))],
+    [second, tile(managedSample(sourceA))],
+    [ordinary, tile({ file: "Bitmap/shared.png", rect: [0, 0, 32, 32] })],
+  ]);
+  const scene = {
+    projection: "2d", size: { width: 1, height: 1 },
+    floors: [{ id: "ground", tiles: [[1, 1]] }],
+    tilePalette: [{}, { tile: first }, { tile: second }, { tile: ordinary }],
+  } as const;
+  let managedAttempts = 0;
+  let ordinaryReads = 0;
+  const built = await buildSceneTerrain({
+    scene,
+    tilesets: new Map([["Tiles/failed.tkrtst", producer]]),
+    async loadTile(path) { return tiles.get(path) ?? null; },
+    async resolveCrop(sample) {
+      if ("source" in sample) {
+        managedAttempts += 1;
+        throw new Error("Managed source preparation failed.");
+      }
+      ordinaryReads += 1;
+      throw new Error("Ordinary raster should not be read.");
+    },
+  });
+  ok(!built.ok);
+  equal(managedAttempts, 1);
+  equal(ordinaryReads, 0);
+  if (built.ok) throw new Error("A failed managed source must not produce outputs.");
+  equal(built.problems.some(({ code }) => code === "terrain-crop-unavailable"), true);
+});
 
 function artworkSource(pngPath: string, rasterInput?: string): ArtworkSource & { contract: "artwork-source"; version: "1.0.0-pre.1" } {
   return {
@@ -103,7 +143,7 @@ function artworkSource(pngPath: string, rasterInput?: string): ArtworkSource & {
   };
 }
 
-function compilerFixture(options: { readonly overlap?: boolean } = {}) {
+function compilerFixture(options: { readonly overlap?: boolean; readonly ordinaryFirst?: boolean } = {}) {
   const pixels = png({ w: 32, h: 32, rgba: rgbaFor([90, 40, 10, 255]) });
   const pngPath = options.overlap ? "Tiles/OUT.TST" : `.tkr-artwork-pixels/${digest(pixels)}.png`;
   const rasterPath = `.tkr-artwork-pixels/${digest(pixels)}.png`;
@@ -111,7 +151,8 @@ function compilerFixture(options: { readonly overlap?: boolean } = {}) {
     contract: "scene", version: "1.0.0-pre.2", projection: "2d", size: { width: 1, height: 1 },
     floors: [{ id: "ground", tiles: [[1, 1]] }], tilePalette: [{}, { tile: "Tiles/used.tkrtle" }, { tile: "Tiles/raster.tkrtle" }],
   };
-  const usedTileset = tileset("Tiles/out.tst", ["Tiles/used.tkrtle", "Tiles/raster.tkrtle"], [
+  const members = options.ordinaryFirst ? ["Tiles/raster.tkrtle", "Tiles/used.tkrtle"] : ["Tiles/used.tkrtle", "Tiles/raster.tkrtle"];
+  const usedTileset = tileset("Tiles/out.tst", members, [
     { slot: 1, reserved: true }, { slot: 2, tile: "Tiles/used.tkrtle" }, { slot: 3, tile: "Tiles/raster.tkrtle" },
   ]);
   const unrelatedTileset = tileset("Tiles/unrelated.tst", ["Tiles/unrelated.tkrtle"], [{ slot: 1, tile: "Tiles/unrelated.tkrtle" }]);
@@ -132,6 +173,154 @@ function compilerFixture(options: { readonly overlap?: boolean } = {}) {
   };
   return { files, pngPath };
 }
+
+void test("managed inputs are discovered before ordinary raster reads in reversed member order", async () => {
+  const fixture = compilerFixture({ ordinaryFirst: true });
+  const host = createMemoryPlatformServices({ files: fixture.files });
+  let wholeRasterReads = 0;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async read(path) {
+      if (path === fixture.pngPath) wholeRasterReads += 1;
+      return host.fs.read(path);
+    },
+  };
+  const compiled = await compileSceneProject({
+    fs, projectId: "memory-project", signal: new AbortController().signal, scenePath, checkInputState: null,
+  });
+  if (!compiled.ok) throw new Error(JSON.stringify(compiled.problems));
+  equal(wholeRasterReads, 0);
+});
+void test("managed raster growth after discovery is refused without a whole-file read", async () => {
+  const fixture = compilerFixture({ ordinaryFirst: true });
+  const host = createMemoryPlatformServices({ files: fixture.files });
+  let boundedRasterReads = 0;
+  let wholeRasterReads = 0;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async read(path) {
+      if (path === fixture.pngPath) wholeRasterReads += 1;
+      return host.fs.read(path);
+    },
+    async readProjectBounded(projectId, path, maxBytes, signal) {
+      const read = await host.fs.readProjectBounded(projectId, path, maxBytes, signal);
+      if (path !== fixture.pngPath || !read.ok) return read;
+      boundedRasterReads += 1;
+      return boundedRasterReads === 2
+        ? { ok: true, value: new Uint8Array([...read.value, 1]) }
+        : read;
+    },
+  };
+  const compiled = await compileSceneProject({
+    fs, projectId: "memory-project", signal: new AbortController().signal, scenePath, checkInputState: null,
+  });
+  ok(!compiled.ok);
+  ok(boundedRasterReads >= 2);
+  equal(wholeRasterReads, 0);
+});
+void test("managed raster growth is refused for placed-pack images and mixed-case Play preserves nested provenance", async () => {
+  const root = "Game/Quest";
+  const canonicalScenePath = `${root}/Boards/start.tkrscn`;
+  const packPath = `${root}/Packs/props.tkrpack`;
+  const managedPath = `${root}/Art/managed.tkrart`;
+  const sharedPng = `${root}/Bitmap/shared.png`;
+  const tilePath = `${root}/Tiles/used.tkrtle`;
+  const tilesetPath = `${root}/Tiles/out.tkrtst`;
+  const builtTilesetPath = "Tiles/out.tst";
+  const scene: Scene = {
+    contract: "scene", version: "1.0.0-pre.2", projection: "2d", size: { width: 1, height: 1 },
+    floors: [{ id: "ground", tiles: [[1, 1]] }],
+    tilePalette: [{}, { tile: tilePath }],
+    placedPacks: [{ instanceId: "lantern-1", pack: packPath, asset: "lantern", floor: "ground", x: 16, y: 24 }],
+  };
+  const sourceImage = png({ w: 32, h: 32, rgba: rgbaFor([90, 40, 10, 255]) });
+  const managedSource = artworkSource(sharedPng, sharedPng);
+  const producer = tileset(builtTilesetPath, [tilePath], [{ slot: 1, tile: tilePath }]);
+  const pack: AssetPack = {
+    contract: "asset-pack", version: "1.0.0-pre.1", name: "Props", projection: "2d",
+    grid: { tileWidth: 32, tileHeight: 32 },
+    sources: [{ id: "sheet", file: sharedPng, transparent: { mode: "alpha" } }],
+    assets: [{
+      id: "lantern", name: "Lantern", kind: "prop",
+      anchor: { x: 0, y: 0, snap: "bottom-center" },
+      visuals: [{ source: "sheet", rect: [0, 0, 32, 32] }],
+    }],
+  };
+  const main = writeMainFile({
+    ...newProjectMainFile(), gameTitle: "Managed scene", startupPrg: "",
+    initBoard: "start.brd", initChar: "hero.tem",
+  });
+  ok(main.ok);
+  const files: Record<string, Uint8Array> = {
+    [canonicalScenePath]: json(scene),
+    [`${root}/Tiles/out.tkrtst`]: json(producer),
+    [tilePath]: json(tile(managedSample(managedPath))),
+    [managedPath]: json(managedSource),
+    [sharedPng]: sourceImage,
+    [packPath]: json(pack),
+    [`${root}/Main/demo.gam`]: main.value,
+    [`${root}/Chrs/hero.tem`]: exampleCharacter(),
+  };
+  const host = createMemoryPlatformServices({ files });
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
+  try {
+    const ownership = createSceneBuildOwnership({
+      fs: host.fs, history: workspace.history, storage: createSceneBuildOwnershipStorage(host.fs),
+    });
+    const canonical = await prepareTerrainSceneProject({
+      fs: host.fs, projectId: "memory-project", signal: new AbortController().signal,
+      checkInputState: null, scenePath: canonicalScenePath, ownership,
+    });
+    if (!canonical.ok) throw new Error(JSON.stringify(canonical.problems));
+    const saved = await writePreparedTerrainSceneProject(canonical, ownership);
+    ok(saved.ok, JSON.stringify(saved));
+    const canonicalImage = canonical.built.outputs.find(({ path }) => path.startsWith(`${root}/Bitmap/.tkr-generated/`));
+    ok(canonicalImage?.provenance);
+    const launch = await buildTerrainSceneLaunch({
+      fs: host.fs, projectId: "memory-project", signal: new AbortController().signal, checkInputState: null,
+      main: `${root}/Main/demo.gam`, projectFolder: root, scenePath: "game/quest/boards/START.tkrscn",
+    });
+    ok(launch.ok, JSON.stringify(launch));
+    equal(launch.value.launch.start.board, `${root}/Boards/start.brd`);
+
+    const alias = await compileSceneProject({
+      fs: host.fs, projectId: "memory-project", signal: new AbortController().signal, checkInputState: null,
+      scenePath: "game/quest/boards/START.tkrscn",
+    });
+    if (!alias.ok) throw new Error(JSON.stringify(alias.problems));
+    equal(alias.scenePath, canonicalScenePath);
+    const aliasImage = alias.built.outputs.find(({ path }) => path.startsWith(`${root}/Bitmap/.tkr-generated/`));
+    equal(aliasImage?.path, canonicalImage.path);
+    deepEqual(aliasImage?.provenance, canonicalImage.provenance);
+  } finally {
+    workspace.dispose();
+  }
+
+  let boundedRasterReads = 0;
+  let wholeRasterReads = 0;
+  const growingFs: FileSystemService = {
+    ...host.fs,
+    async read(path) {
+      if (path === sharedPng) wholeRasterReads += 1;
+      return host.fs.read(path);
+    },
+    async readProjectBounded(projectId, path, maxBytes, signal) {
+      const read = await host.fs.readProjectBounded(projectId, path, maxBytes, signal);
+      if (path !== sharedPng || !read.ok) return read;
+      boundedRasterReads += 1;
+      return boundedRasterReads === 2
+        ? { ok: true, value: new Uint8Array([...read.value, 1]) }
+        : read;
+    },
+  };
+  const growth = await compileSceneProject({
+    fs: growingFs, projectId: "memory-project", signal: new AbortController().signal,
+    checkInputState: null, scenePath: canonicalScenePath,
+  });
+  ok(!growth.ok);
+  ok(boundedRasterReads >= 2);
+  equal(wholeRasterReads, 0);
+});
 
 void test("compiler publication scope contains actual dependencies and checks live authoring synchronously", async () => {
   const fixture = compilerFixture();
