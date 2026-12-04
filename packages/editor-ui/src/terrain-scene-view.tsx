@@ -165,7 +165,7 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
       <figcaption>Current scene as it would appear in the game. Previewing does not save it.</figcaption>
       {picture.warnings.length > 0 && <ul aria-label="Preview warnings">{picture.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
     </figure>}
-    <div role="status">{picture?.ok === false ? picture.message : ""}</div>
+    <div role="status" aria-label="Scene preview status">{picture?.ok === false ? picture.message : ""}</div>
     <label>Floor <select value={activeFloor} disabled={disabled} onChange={(event) => { setFloorId(event.currentTarget.value); setSelectedId(""); setAnchor(null); }}>
       {scene.floors.map((entry) => <option key={entry.id} value={entry.id}>{entry.id}</option>)}
     </select></label>

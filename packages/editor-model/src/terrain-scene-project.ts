@@ -1,6 +1,6 @@
 import { decodeTexture, utf8Decode, utf8Encode, type DecodedTexture } from "@tk-reawakened/core";
 import { documentId, foldId, readAssetPack, readScene, readTile, readTileset, type NativeTile, type NativeTileSample, type Scene, type Tileset } from "@tk-reawakened/native-data";
-import type { FileSystemService, ReadSignal } from "@tk-reawakened/platform-services";
+import { platformError, type FileSystemService, type ReadSignal } from "@tk-reawakened/platform-services";
 import { buildScene, type SceneBuildResult } from "./scene-build.ts";
 import { previewBuiltScene, type SceneBuildPreview } from "./scene-build-preview.ts";
 import type { BoardPreviewOptions, PreviewStorage } from "./board-preview.ts";
@@ -9,7 +9,7 @@ import { projectLayoutForDocumentPath } from "./reserved-folders.ts";
 import type { TerrainScenePack } from "./scene-pack-placements.ts";
 import { sha256Hex } from "./document-history.ts";
 import { inspectTerrainRoles, type TerrainRoleReport } from "./terrain-matcher.ts";
-import { prepareManagedArtworkSource, type PreparedManagedArtworkSourceResult } from "./artwork-source-preview.ts";
+import { prepareManagedArtworkSource } from "./artwork-source-preview.ts";
 import { createSceneManagedArtwork } from "./scene-managed-artwork.ts";
 import type { SceneInputStateCheck } from "./scene-input-state.ts";
 
@@ -27,6 +27,16 @@ type InventoryWithFiles = {
   readonly nativeTiles: ReadonlyMap<string, NativeTile>;
 };
 type InventoryFailure = Extract<TerrainSceneProjectInventory, { readonly ok: false }>;
+type ManagedTileSample = Extract<NativeTileSample, { readonly source: string }>;
+type ManagedFileFingerprint = { readonly path: string; readonly sha256: string; readonly byteLength: number };
+type ManagedRegionCheck = { readonly ok: true } | { readonly ok: false; readonly message: string };
+type ManagedEvidence =
+  | { readonly ok: true; readonly path: string; readonly digest: string; readonly regions: ReadonlyMap<string, ManagedRegionCheck> }
+  | { readonly ok: false; readonly message: string };
+type ManagedDiscovery =
+  | { readonly ok: true; readonly sources: ReadonlyMap<string, ManagedEvidence>; readonly files: ReadonlyMap<string, ManagedFileFingerprint> }
+  | { readonly ok: false; readonly path: string; readonly message: string };
+type ManagedDiscoveryFailure = Extract<ManagedDiscovery, { readonly ok: false }>;
 
 /** The tilesets the scene view offers: each native terrain with the rule coverage its own matcher reports. */
 export type TerrainSceneTileset = {
@@ -141,100 +151,145 @@ async function inventory(fs: ProjectFs, gameFolder: string, readFile: (path: str
   }
   return problems.length > 0 ? { ok: false, problems } : { ok: true, tilesets, files, nativeTiles };
 }
-async function tilesetContentRevisions(options: ProjectBuildInputs, project: InventoryWithFiles, usedTilesets: ReadonlySet<string>): Promise<{ readonly ok: true; readonly revisions: ReadonlyMap<string, string> } | InventoryFailure> {
+function fingerprintedManagedFs(fs: ProjectFs, fingerprints: ReadonlyMap<string, ManagedFileFingerprint>, onFailure: ((failure: ManagedDiscoveryFailure) => void) | null): Pick<ProjectFs, "listProject" | "readProjectBounded"> {
+  return {
+    listProject: (projectId, path) => fs.listProject(projectId, path),
+    async readProjectBounded(projectId, path, requestedLimit, signal) {
+      const fingerprint = fingerprints.get(identity(path));
+      if (fingerprint !== undefined && requestedLimit < fingerprint.byteLength) return platformError("unavailable", `${fingerprint.path} exceeds the remaining managed artwork read limit.`);
+      const limit = fingerprint === undefined ? requestedLimit : fingerprint.byteLength;
+      const read = await fs.readProjectBounded(projectId, path, limit, signal);
+      if (fingerprint === undefined) return read;
+      if (!read.ok) {
+        onFailure?.({ ok: false, path: fingerprint.path, message: read.error.message });
+        return read;
+      }
+      if (read.value.byteLength !== fingerprint.byteLength || await sha256Hex(read.value) !== fingerprint.sha256) {
+        const message = `${fingerprint.path} changed while preparing managed artwork. Build again.`;
+        onFailure?.({ ok: false, path: fingerprint.path, message });
+        return platformError("unavailable", message);
+      }
+      return read;
+    },
+  };
+}
+
+async function discoverManagedEvidence(options: ProjectBuildInputs, project: InventoryWithFiles, requiredSources: ReadonlyMap<string, ReadonlySet<string>>): Promise<ManagedDiscovery> {
   const { fs, projectId, signal } = options;
-  type RegionCheck = { readonly ok: true } | { readonly ok: false; readonly message: string };
-  type ManagedRevision = { readonly ok: true; readonly path: string; readonly digest: string; readonly regions: ReadonlyMap<string, RegionCheck> } | { readonly ok: false; readonly message: string };
-  const managedRevisions = new Map<string, ManagedRevision>();
-  const sampleHashes = new Map<string, string>();
-  const managedFiles = new Map<string, { readonly path: string; readonly sha256: string; readonly byteLength: number }>();
-  const revisions = new Map<string, string>();
-  const containsManagedSample = (tileset: Tileset): boolean => tileset.tiles.some(({ tile }) => {
-    const path = project.files.get(identity(tile));
-    const nativeTile = path === undefined ? null : project.nativeTiles.get(path) ?? null;
-    return nativeTile !== null && (nativeTile.visual.sample !== undefined ? [nativeTile.visual.sample] : nativeTile.visual.cels.map(({ sample }) => sample)).some((sample) => "source" in sample);
+  const samplesBySource = new Map<string, { path: string; samples: ManagedTileSample[] }>();
+  for (const tile of project.nativeTiles.values()) {
+    const samples: readonly NativeTileSample[] = tile.visual.sample === undefined ? tile.visual.cels.map(({ sample }) => sample) : [tile.visual.sample];
+    for (const sample of samples) {
+      if (!("source" in sample)) continue;
+      const key = identity(sample.source);
+      const record = samplesBySource.get(key) ?? { path: sample.source, samples: [] };
+      record.samples.push(sample);
+      samplesBySource.set(key, record);
+    }
+  }
+  const sources = new Map<string, ManagedEvidence>();
+  const files = new Map<string, ManagedFileFingerprint>();
+  const requiredInputs = new Set<string>();
+  const requiredState: { failure: ManagedDiscoveryFailure | null } = { failure: null };
+  const managedFs = fingerprintedManagedFs(fs, files, (failure) => {
+    if (requiredInputs.has(identity(failure.path))) requiredState.failure ??= failure;
   });
-  const orderedTilesets = [...project.tilesets].sort(([, left], [, right]) => Number(containsManagedSample(right)) - Number(containsManagedSample(left)));
-  for (const [tilesetPath, tileset] of orderedTilesets) {
+  for (const [key, entry] of [...samplesBySource].sort(([left], [right]) => Number(requiredSources.has(right)) - Number(requiredSources.has(left)) || (left < right ? -1 : left > right ? 1 : 0))) {
+    assertActive(signal);
+    const prepared = await prepareManagedArtworkSource({ fs: managedFs, projectId, signal, sourcePath: entry.path });
+    assertActive(signal);
+    if (requiredState.failure !== null) return requiredState.failure;
+    if (!prepared.ok) {
+      sources.set(key, prepared);
+      if (requiredSources.has(key)) return { ok: false, path: entry.path, message: prepared.message };
+      continue;
+    }
+    let conflict: string | null = null;
+    for (const [path, input] of prepared.inputs) {
+      const fileKey = identity(path);
+      const previous = files.get(fileKey);
+      if (previous !== undefined && (previous.sha256 !== input.sha256 || previous.byteLength !== input.byteLength)) {
+        conflict = `${path} changed while discovering managed artwork. Build again.`;
+        break;
+      }
+      if (previous === undefined) files.set(fileKey, { path, sha256: input.sha256, byteLength: input.byteLength });
+      if (requiredSources.has(key)) requiredInputs.add(fileKey);
+    }
+    if (conflict !== null) {
+      sources.set(key, { ok: false, message: conflict });
+      if (requiredSources.has(key)) return { ok: false, path: entry.path, message: conflict };
+      continue;
+    }
+    const regions = new Map<string, ManagedRegionCheck>();
+    for (const sample of entry.samples) {
+      const regionKey = `${sample.frame}\0${sample.region}`;
+      const resolved = prepared.resolveRegion(sample.frame, sample.region);
+      if (!resolved.ok && requiredSources.get(key)?.has(regionKey)) return { ok: false, path: entry.path, message: resolved.message };
+      regions.set(regionKey, resolved.ok ? { ok: true } : { ok: false, message: resolved.message });
+    }
+    sources.set(key, {
+      ok: true,
+      path: prepared.sourcePath,
+      digest: await sha256Hex(utf8Encode(JSON.stringify([...prepared.inputs].map(([path, input]) => [path, input.sha256]).sort(([left], [right]) => left! < right! ? -1 : left! > right! ? 1 : 0)))),
+      regions,
+    });
+  }
+  return { ok: true, sources, files };
+}
+
+async function tilesetContentRevisions(options: ProjectBuildInputs, project: InventoryWithFiles, usedTilesets: ReadonlySet<string>, discovery: Extract<ManagedDiscovery, { readonly ok: true }>): Promise<{ readonly ok: true; readonly revisions: ReadonlyMap<string, string> } | InventoryFailure> {
+  const { fs, signal } = options;
+  const { sources: managedRevisions, files: managedFiles } = discovery;
+  const sampleHashes = new Map<string, string>();
+  const revisions = new Map<string, string>();
+  for (const [tilesetPath, tileset] of project.tilesets) {
     const usedByScene = usedTilesets.has(identity(tilesetPath));
     const tileInputs: unknown[] = [];
-    const hasManagedSample = (reference: string): boolean => {
-      const path = project.files.get(identity(reference));
-      const tile = path === undefined ? null : project.nativeTiles.get(path) ?? null;
-      const samples = tile === null ? [] : tile.visual.sample !== undefined ? [tile.visual.sample] : tile.visual.cels.map(({ sample }) => sample);
-      return samples.some((sample) => "source" in sample);
-    };
-    const orderedMembers = [...tileset.tiles].sort((left, right) => Number(hasManagedSample(right.tile)) - Number(hasManagedSample(left.tile)));
-    for (const { tile: reference } of orderedMembers) {
+    for (const { tile: reference } of tileset.tiles) {
       const tilePath = project.files.get(identity(reference));
       const nativeTile = tilePath === undefined ? null : project.nativeTiles.get(tilePath) ?? null;
       const samples: readonly NativeTileSample[] = nativeTile === null ? []
         : nativeTile.visual.sample !== undefined ? [nativeTile.visual.sample]
           : nativeTile.visual.cels.map(({ sample }) => sample);
-      const orderedSamples = [...samples].sort((left, right) => Number("source" in right) - Number("source" in left));
       const sampleFiles: [string, string][] = [];
-      for (const sample of orderedSamples) {
+      for (const sample of samples) {
         assertActive(signal);
         if ("source" in sample) {
-          const key = identity(sample.source);
-          let revision = managedRevisions.get(key);
-          if (revision === undefined) {
-            const prepared = await prepareManagedArtworkSource({ fs, projectId, signal, sourcePath: sample.source });
-            assertActive(signal);
-            if (prepared.ok) {
-              const regions = new Map<string, RegionCheck>();
-              for (const tile of project.nativeTiles.values()) {
-                const tileSamples = tile.visual.sample !== undefined ? [tile.visual.sample] : tile.visual.cels.map(({ sample }) => sample);
-                for (const candidate of tileSamples) {
-                  if (!("source" in candidate) || identity(candidate.source) !== key) continue;
-                  const region = prepared.resolveRegion(candidate.frame, candidate.region);
-                  regions.set(`${candidate.frame}\0${candidate.region}`, region.ok ? { ok: true } : { ok: false, message: region.message });
-                }
-              }
-              revision = {
-                ok: true, path: prepared.sourcePath, regions,
-                digest: await sha256Hex(utf8Encode(JSON.stringify([...prepared.inputs].map(([path, input]) => [path, input.sha256]).sort(([a], [b]) => a! < b! ? -1 : a! > b! ? 1 : 0)))),
-              };
-            } else revision = prepared;
-            managedRevisions.set(key, revision);
-            if (prepared.ok) for (const [path, input] of prepared.inputs) {
-              managedFiles.set(identity(path), { path, sha256: input.sha256, byteLength: input.byteLength });
-            }
+          const revision = managedRevisions.get(identity(sample.source)) ?? { ok: false as const, message: "Managed artwork was not discovered." };
+          if (!revision.ok) {
+            if (usedByScene) return inventoryFailure(sample.source, revision.message);
+            sampleFiles.push([sample.source, `unreadable:${revision.message}`]);
+            continue;
           }
-          const selected = revision.ok ? revision.regions.get(`${sample.frame}\0${sample.region}`) ?? { ok: false as const, message: "Artwork region is unavailable." } : revision;
+          const selected = revision.regions.get(`${sample.frame}\0${sample.region}`) ?? { ok: false as const, message: "Artwork region is unavailable." };
           if (!selected.ok) {
             if (usedByScene) return inventoryFailure(sample.source, selected.message);
             sampleFiles.push([sample.source, `unreadable:${selected.message}`]);
-          } else if (revision.ok) sampleFiles.push([revision.path, revision.digest]);
+          } else sampleFiles.push([revision.path, revision.digest]);
           continue;
         }
         const referencePath = sample.file;
         const samplePath = project.files.get(identity(referencePath));
         if (samplePath === undefined) {
-          if (usedByScene) return { ok: false, problems: [{ path: referencePath, message: "Tile sample source does not exist in the project." }] };
+          if (usedByScene) return inventoryFailure(referencePath, "Tile sample source does not exist in the project.");
           sampleFiles.push([referencePath, "missing"]);
           continue;
         }
         let digest = sampleHashes.get(samplePath);
-        if (digest?.startsWith("unreadable:") && usedByScene) {
-          return { ok: false, problems: [{ path: samplePath, message: `Cannot read tile sample source: ${digest.slice("unreadable:".length)}` }] };
-        }
+        if (digest?.startsWith("unreadable:") && usedByScene) return inventoryFailure(samplePath, `Cannot read tile sample source: ${digest.slice("unreadable:".length)}`);
         if (digest === undefined) {
           try {
             const managed = managedFiles.get(identity(samplePath));
             if (managed === undefined) digest = await sha256Hex(await readProjectFile(fs, samplePath));
             else {
-              const read = await fs.readProjectBounded(projectId, managed.path, managed.byteLength, signal);
+              const read = await fs.readProjectBounded(options.projectId, managed.path, managed.byteLength, signal);
               assertActive(signal);
               if (!read.ok) throw new Error(read.error.message);
-              if (read.value.byteLength !== managed.byteLength || await sha256Hex(read.value) !== managed.sha256) {
-                throw new Error(`${managed.path} changed while reading managed artwork.`);
-              }
+              if (read.value.byteLength !== managed.byteLength || await sha256Hex(read.value) !== managed.sha256) throw new Error(`${managed.path} changed while reading managed artwork.`);
               digest = managed.sha256;
             }
-          }
-          catch (error) {
-            if (usedByScene) return { ok: false, problems: [{ path: samplePath, message: `Cannot read tile sample source: ${message(error)}` }] };
+          } catch (error) {
+            if (usedByScene) return inventoryFailure(samplePath, `Cannot read tile sample source: ${message(error)}`);
             digest = `unreadable:${message(error)}`;
           }
           sampleHashes.set(samplePath, digest);
@@ -265,23 +320,12 @@ export async function loadTerrainSceneProjectInventory(options: ProjectBuildInpu
   } catch (error) { return inventoryFailure(request.scenePath, error); }
 }
 
-async function inventoryForScene(options: ProjectBuildInputs): Promise<TerrainSceneProjectInventory> {
-  const { fs, signal, scenePath, sceneText } = options;
-  const { projectFolder } = projectLayoutForDocumentPath(scenePath);
-  const result = await inventory(fs, projectFolder, (path) => readProjectFile(fs, path), signal);
-  if (!result.ok) return result;
-  let text = sceneText;
-  if (text === undefined) {
-    const saved = result.files.get(identity(scenePath)) ?? scenePath;
-    try { text = utf8Decode(await readProjectFile(fs, saved)); }
-    catch { text = undefined; }
-  }
-  assertActive(signal);
-  const parsedScene = text === undefined ? null : readScene(text);
+function sceneUsedTilesets(scene: Scene | null, project: InventoryWithFiles): Set<string> {
   const usedTilesets = new Set<string>();
+  if (scene === null) return usedTilesets;
   const owners = new Map<string, string[]>();
   const tilesetsByIdentity = new Map<string, Tileset>();
-  for (const [path, tileset] of result.tilesets) {
+  for (const [path, tileset] of project.tilesets) {
     const pathKey = identity(path);
     if (!tilesetsByIdentity.has(pathKey)) tilesetsByIdentity.set(pathKey, tileset);
     for (const member of tileset.tiles) {
@@ -296,19 +340,53 @@ async function inventoryForScene(options: ProjectBuildInputs): Promise<TerrainSc
     const matches = owners.get(identity(reference.tile)) ?? [];
     if (matches.length === 1) usedTilesets.add(identity(matches[0]!));
   };
-  if (parsedScene?.ok) {
-    const scene = parsedScene.scene;
-    for (const entry of scene.tilePalette ?? []) useOwnedTile(entry);
-    for (const override of scene.tileOverrides ?? []) useOwnedTile(override.tile);
-    for (const floor of scene.floors) for (const reference of floor.boundarySources?.walkableTiles ?? []) useOwnedTile(reference);
-    for (const region of scene.terrainRegions ?? []) {
-      const key = identity(region.terrain.tileset);
-      const entry = tilesetsByIdentity.get(key);
-      const recipe = entry?.terrains?.find((candidate) => candidate.id === region.terrain.terrain);
-      if (recipe?.resolver.provider === "builtin" && recipe.resolver.id === "neighbour-match" && recipe.resolver.version === "1.0.0") usedTilesets.add(key);
+  for (const entry of scene.tilePalette ?? []) useOwnedTile(entry);
+  for (const override of scene.tileOverrides ?? []) useOwnedTile(override.tile);
+  for (const floor of scene.floors) for (const reference of floor.boundarySources?.walkableTiles ?? []) useOwnedTile(reference);
+  for (const region of scene.terrainRegions ?? []) {
+    const key = identity(region.terrain.tileset);
+    const recipe = tilesetsByIdentity.get(key)?.terrains?.find((candidate) => candidate.id === region.terrain.terrain);
+    if (recipe?.resolver.provider === "builtin" && recipe.resolver.id === "neighbour-match" && recipe.resolver.version === "1.0.0") usedTilesets.add(key);
+  }
+  return usedTilesets;
+}
+function managedSourcesInTilesets(project: InventoryWithFiles, usedTilesets: ReadonlySet<string>): Map<string, Set<string>> {
+  const sources = new Map<string, Set<string>>();
+  for (const [path, tileset] of project.tilesets) {
+    if (!usedTilesets.has(identity(path))) continue;
+    for (const member of tileset.tiles) {
+      const tilePath = project.files.get(identity(member.tile));
+      const tile = tilePath === undefined ? null : project.nativeTiles.get(tilePath) ?? null;
+      const samples: readonly NativeTileSample[] = tile === null ? [] : tile.visual.sample === undefined ? tile.visual.cels.map(({ sample }) => sample) : [tile.visual.sample];
+      for (const sample of samples) {
+        if (!("source" in sample)) continue;
+        const key = identity(sample.source);
+        let regions = sources.get(key);
+        if (regions === undefined) { regions = new Set(); sources.set(key, regions); }
+        regions.add(`${sample.frame}\0${sample.region}`);
+      }
     }
   }
-  const content = await tilesetContentRevisions(options, result, usedTilesets);
+  return sources;
+}
+
+async function inventoryForScene(options: ProjectBuildInputs): Promise<TerrainSceneProjectInventory> {
+  const { fs, signal, scenePath, sceneText } = options;
+  const { projectFolder } = projectLayoutForDocumentPath(scenePath);
+  const result = await inventory(fs, projectFolder, (path) => readProjectFile(fs, path), signal);
+  if (!result.ok) return result;
+  let text = sceneText;
+  if (text === undefined) {
+    const saved = result.files.get(identity(scenePath)) ?? scenePath;
+    try { text = utf8Decode(await readProjectFile(fs, saved)); }
+    catch { text = undefined; }
+  }
+  assertActive(signal);
+  const parsedScene = text === undefined ? null : readScene(text);
+  const usedTilesets = sceneUsedTilesets(parsedScene?.ok ? parsedScene.scene : null, result);
+  const discovery = await discoverManagedEvidence(options, result, managedSourcesInTilesets(result, usedTilesets));
+  if (!discovery.ok) return inventoryFailure(discovery.path, discovery.message);
+  const content = await tilesetContentRevisions(options, result, usedTilesets, discovery);
   if (!content.ok) return content;
   const members = new Set([...result.tilesets.values()].flatMap(({ tiles }) => tiles.map(({ tile }) => identity(tile))));
   const references = new Set<string>();
@@ -336,8 +414,17 @@ async function inventoryForScene(options: ProjectBuildInputs): Promise<TerrainSc
           }
           let digest = sourceHashes.get(sourcePath);
           if (digest === undefined) {
-            try { digest = await sha256Hex(await readProjectFile(fs, sourcePath)); }
-            catch (error) { digest = `unreadable:${message(error)}`; }
+            try {
+              const managed = discovery.files.get(identity(sourcePath));
+              if (managed === undefined) digest = await sha256Hex(await readProjectFile(fs, sourcePath));
+              else {
+                const read = await fs.readProjectBounded(options.projectId, managed.path, managed.byteLength, signal);
+                assertActive(signal);
+                if (!read.ok) throw new Error(read.error.message);
+                if (read.value.byteLength !== managed.byteLength || await sha256Hex(read.value) !== managed.sha256) throw new Error(`${managed.path} changed while reading managed artwork.`);
+                digest = managed.sha256;
+              }
+            } catch (error) { assertActive(signal); digest = `unreadable:${message(error)}`; }
             sourceHashes.set(sourcePath, digest);
           }
           sourceRevisions.push([sourcePath, digest]);
@@ -441,27 +528,16 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
   const parsed = readScene(text);
   if (!parsed.ok) return { ok: false, problems: parsed.problems.map((problem) => ({ path: scenePath, message: `${problem.path}: ${problem.message}` })) };
   if ((parsed.scene.placedPacks?.length ?? 0) > 0) {
-    const discoveredManaged = new Set<string>();
-    for (const tile of project.nativeTiles.values()) {
-      const samples: readonly NativeTileSample[] = tile.visual.sample === undefined
-        ? tile.visual.cels.map(({ sample }) => sample)
-        : [tile.visual.sample];
-      for (const sample of samples) {
-        if (!("source" in sample)) continue;
-        const key = identity(sample.source);
-        if (discoveredManaged.has(key)) continue;
-        discoveredManaged.add(key);
-        const prepared = await prepareManagedArtworkSource({ fs, projectId, signal, sourcePath: sample.source });
-        assertActive(signal);
-        if (!prepared.ok) continue;
-        for (const [path, input] of prepared.inputs) {
-          managedBounds.set(identity(path), { path, sha256: input.sha256, byteLength: input.byteLength });
-        }
-      }
+    const usedTilesets = sceneUsedTilesets(parsed.scene, project);
+    const discovery = await discoverManagedEvidence(options, project, managedSourcesInTilesets(project, usedTilesets));
+    assertActive(signal);
+    if (!discovery.ok) return inventoryFailure(discovery.path, discovery.message);
+    for (const [key, input] of discovery.files) {
+      if (!managedBounds.has(key)) managedBounds.set(key, input);
     }
   }
   const images = new Map<string, DecodedTexture>();
-  const managed = createSceneManagedArtwork({ fs, projectId, signal, checkInputState });
+  const managed = createSceneManagedArtwork({ fs: fingerprintedManagedFs(fs, managedBounds, null), projectId, signal, checkInputState });
   const sceneDependencies = new Set<string>([actualScenePath]);
   const readFile = async (path: string): Promise<Uint8Array> => {
     const canonical = documentId(path);
@@ -493,7 +569,12 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
         if ("source" in sample) {
           const crop = await managed.crop(sample);
           for (const [path, input] of managed.inputs) {
-            managedBounds.set(identity(path), { path, sha256: input.sha256, byteLength: input.byteLength });
+            const key = identity(path);
+            const discovered = managedBounds.get(key);
+            if (discovered !== undefined && (discovered.sha256 !== input.sha256 || discovered.byteLength !== input.byteLength)) {
+              throw new Error(`${path} changed while resolving managed artwork. Build again.`);
+            }
+            if (discovered === undefined) managedBounds.set(key, { path, sha256: input.sha256, byteLength: input.byteLength });
           }
           return crop;
         }

@@ -127,6 +127,114 @@ void test("managed crop failure stops same-source retries and ordinary raster re
   equal(built.problems.some(({ code }) => code === "terrain-crop-unavailable"), true);
 });
 
+void test("managed encoding refusal stops later producer and ordinary reads with a located failure", async () => {
+  const first = "Tiles/First.tkrtle";
+  const second = "Tiles/Second.tkrtle";
+  const ordinary = "Tiles/Ordinary.tkrtle";
+  const producerA = tileset("Tiles/one.tst", [first], [{ slot: 1, tile: first }]);
+  const producerB = tileset("Tiles/two.tst", [second, ordinary], [{ slot: 1, tile: second }, { slot: 2, tile: ordinary }]);
+  const tiles = new Map([
+    [first, tile(managedSample(sourceA))],
+    [second, tile(managedSample(sourceB))],
+    [ordinary, tile({ file: "Bitmap/ordinary.png", rect: [0, 0, 32, 32] })],
+  ]);
+  const scene = {
+    projection: "2d", size: { width: 1, height: 1 },
+    floors: [{ id: "ground", tiles: [[1, 1]] }],
+    tilePalette: [{}, { tile: first }, { tile: second }, { tile: ordinary }],
+  } as const;
+  const reads: string[] = [];
+  const partial = rgbaFor([20, 40, 60, 255]);
+  partial[3] = 128;
+  const built = await buildSceneTerrain({
+    scene,
+    tilesets: new Map([["Tiles/one.tkrtst", producerA], ["Tiles/two.tkrtst", producerB]]),
+    async loadTile(path) { return tiles.get(path) ?? null; },
+    async resolveCrop(sample) {
+      reads.push("source" in sample ? sample.source : sample.file);
+      if ("file" in sample) throw new Error("Ordinary raster must not be read.");
+      return {
+        image: { rgba: sample.source === sourceA ? partial : rgbaFor([20, 40, 60, 255]), w: 32, h: 32 },
+        rect: [0, 0, 32, 32],
+      };
+    },
+  });
+  ok(!built.ok);
+  deepEqual(reads, [sourceA]);
+  if (built.ok) throw new Error("A rejected managed crop must not produce outputs.");
+  ok(built.problems.some(({ code, path, message }) =>
+    code === "terrain-crop-unavailable" && path.includes(first) && message.toLowerCase().includes("partial alpha")), JSON.stringify(built.problems));
+});
+
+void test("ordinary encoding errors still accumulate in slot order rather than entering managed early stop", async () => {
+  const first = "Tiles/OrdinaryFirst.tkrtle";
+  const second = "Tiles/OrdinarySecond.tkrtle";
+  const producerPath = "Tiles/ordinary.tkrtst";
+  const producer = tileset("Tiles/ordinary.tst", [second, first], [{ slot: 1, tile: first }, { slot: 2, tile: second }]);
+  const tiles = new Map([
+    [first, tile({ file: "Bitmap/first.png", rect: [0, 0, 32, 32] })],
+    [second, tile({ file: "Bitmap/second.png", rect: [0, 0, 32, 32] })],
+  ]);
+  const scene = {
+    projection: "2d", size: { width: 1, height: 1 },
+    floors: [{ id: "ground", tiles: [[1, 1]] }],
+    tilePalette: [{}, { tile: first }, { tile: second }],
+  } as const;
+  const reads: string[] = [];
+  const rgba = rgbaFor([20, 40, 60, 128]);
+  const built = await buildSceneTerrain({
+    scene, tilesets: new Map([[producerPath, producer]]),
+    async loadTile(path) { return tiles.get(path) ?? null; },
+    async resolveCrop(sample) {
+      ok("file" in sample);
+      reads.push(sample.file);
+      return { image: { rgba, w: 32, h: 32 }, rect: [0, 0, 32, 32] };
+    },
+  });
+  ok(!built.ok);
+  deepEqual(reads, ["Bitmap/first.png", "Bitmap/second.png"]);
+  deepEqual(built.problems.map(({ code, path }) => ({ code, path })), [
+    { code: "terrain-tile-lowering", path: `${producerPath}:${first}.visual.sample` },
+    { code: "terrain-tile-lowering", path: `${producerPath}:${second}.visual.sample` },
+  ]);
+});
+
+void test("managed thrown and null crops stop all later producers without finishing incomplete plans", async () => {
+  const first = "Tiles/First.tkrtle";
+  const later = "Tiles/Later.tkrtle";
+  const producers = new Map([
+    ["Tiles/one.tkrtst", tileset("Tiles/one.tst", [first], [{ slot: 1, tile: first }])],
+    ["Tiles/two.tkrtst", tileset("Tiles/two.tst", [later], [{ slot: 1, tile: later }])],
+  ]);
+  const tiles = new Map([[first, tile(managedSample(sourceA))], [later, tile(managedSample(sourceB))]]);
+  const scene = {
+    projection: "2d", size: { width: 1, height: 1 },
+    floors: [{ id: "ground", tiles: [[1, 1]] }],
+    tilePalette: [{}, { tile: first }, { tile: later }],
+  } as const;
+  for (const mode of ["throw", "null"] as const) {
+    const reads: string[] = [];
+    const built = await buildSceneTerrain({
+      scene, tilesets: producers,
+      async loadTile(path) { return tiles.get(path) ?? null; },
+      async resolveCrop(sample) {
+        if (!("source" in sample)) throw new Error("Expected managed artwork input.");
+        reads.push(sample.source);
+        if (sample.source === sourceA) {
+          if (mode === "throw") throw new Error("Managed source preparation failed.");
+          return null;
+        }
+        return { image: { rgba: rgbaFor([20, 40, 60, 255]), w: 32, h: 32 }, rect: [0, 0, 32, 32] };
+      },
+    });
+    ok(!built.ok);
+    deepEqual(reads, [sourceA]);
+    if (built.ok) throw new Error("A failed managed crop must not produce outputs.");
+    ok(built.problems.some(({ code, path }) => code === "terrain-crop-unavailable" && path.includes(first)), JSON.stringify(built.problems));
+    ok(!built.problems.some(({ message }) => message.includes("TypeError")));
+  }
+});
+
 function artworkSource(pngPath: string, rasterInput?: string): ArtworkSource & { contract: "artwork-source"; version: "1.0.0-pre.1" } {
   return {
     contract: "artwork-source", version: "1.0.0-pre.1", canvas: [32, 32],

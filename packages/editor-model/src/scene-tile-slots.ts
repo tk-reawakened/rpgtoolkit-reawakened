@@ -19,6 +19,9 @@ type Output = { readonly path: string; readonly bytes: Uint8Array };
 type Result =
   | { readonly ok: false; readonly problems: readonly Problem[] }
   | { readonly ok: true; readonly outputs: readonly Output[]; readonly references: ReadonlyMap<string, string> };
+export type SceneTileCropResolution =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly problem: Problem };
 type Allocation = { readonly path: string; readonly tile: NativeTile; readonly sample: NativeTileSample };
 type CelAllocation = { readonly sample: NativeTileSample; slot: number };
 type TileAllocation = { readonly cels: Map<string, CelAllocation>; readonly member: Member };
@@ -30,7 +33,8 @@ export type SceneTileCropJob = {
   readonly group: string;
   readonly slot: number;
   readonly sample: NativeTileSample;
-  resolve(crop: SceneTileCrop | null): void;
+  readonly path: string;
+  resolve(crop: SceneTileCrop | null): SceneTileCropResolution;
 };
 export type SceneTileSlotPlan =
   | { readonly ok: false; readonly problems: readonly Problem[] }
@@ -124,13 +128,22 @@ export function planSceneTileSlots(binding: Binding, members: readonly Member[],
       group: "source" in allocation.sample ? `managed:${fold(allocation.sample.source)}` : `raster:${fold(allocation.sample.file)}`,
       slot: index + 1,
       sample: allocation.sample,
+      path: allocation.path,
       resolve(crop) {
-        if (crop === null) { cropProblems.push({ index, problem: { path: allocation.path, message: "Cannot resolve this tile's source pixels." } }); return; }
+        if (crop === null) {
+          const problem = { path: allocation.path, message: "Cannot resolve this tile's source pixels." };
+          cropProblems.push({ index, problem });
+          return { ok: false, problem };
+        }
         const result = encodeSceneTileCrop(detail.code, crop.image, crop.rect, allocation.tile.visual.transparent, allocation.tile.kitbash);
         if (!result.ok) {
           const where = result.error.x === undefined ? "" : ` (pixel ${result.error.x}, ${result.error.y})`;
-          cropProblems.push({ index, problem: { path: allocation.path, message: result.error.message + where } });
-        } else encoded[index] = result.tile;
+          const problem = { path: allocation.path, message: result.error.message + where };
+          cropProblems.push({ index, problem });
+          return { ok: false, problem };
+        }
+        encoded[index] = result.tile;
+        return { ok: true };
       },
     });
   }
@@ -175,6 +188,11 @@ export async function lowerSceneTileSlots(
 ): Promise<Result> {
   const plan = planSceneTileSlots(binding, members, projectFolder);
   if (!plan.ok) return plan;
-  for (const job of plan.jobs) job.resolve(await resolveCrop(job.sample));
+  for (const job of plan.jobs) {
+    const resolution = job.resolve(await resolveCrop(job.sample));
+    if (!resolution.ok && job.group.startsWith("managed:")) {
+      return { ok: false, problems: [resolution.problem] };
+    }
+  }
   return plan.finish();
 }

@@ -482,3 +482,37 @@ test("a handle reports status changes until the run finishes, and stopping it en
   equal(recorded.stateHash, "f98144eaae49f086", "the exported snapshot retains the last live result after stop");
   equal(started.value.snapshot.manifest, manifest, "runtime observations do not alter saved-input identity");
 });
+
+for (const during of ["file", "manifest"] as const) {
+  for (const marker of ["file", "case-aliased-directory"] as const) {
+    test(`expected absence is rechecked when a ${marker} appears during ${during} hashing`, async () => {
+      const host = createMemoryPlatformServices({ files: FILES });
+      const path = "Generated/Pending";
+      const launch: BoardLaunch = {
+        kind: "board", main: "Main/game.gam", projectFolder: "", start: { board: "Boards/start.brd", x: 1, y: 1, layer: 1 }, party: ["Chrs/hero.tem"],
+        expectedFiles: [{ path, sha256: null, readLimit: null }],
+      };
+      let hashes = 0;
+      const finalHash = Object.keys(FILES).length + 1;
+      const result = await prepareRun(host.fs, launch, {
+        projectId: "memory-project", runner: "test", startUnit: () => "tile", guard: null,
+        sha256: async (bytes) => {
+          hashes += 1;
+          if (hashes === (during === "file" ? 1 : finalHash)) {
+            if (marker === "file") {
+              ok((await host.fs.createFolder("Generated")).ok);
+              ok((await host.fs.write(path, text("pending"))).ok);
+            } else {
+              ok((await host.fs.createFolder("generated")).ok);
+              ok((await host.fs.createFolder("generated/pending")).ok);
+            }
+          }
+          return sha(bytes);
+        },
+      });
+      equal(hashes, finalHash);
+      ok(!result.ok);
+      equal(result.error.message, `${path} changed after the scene build. Save the scene and try Play again.`);
+    });
+  }
+}

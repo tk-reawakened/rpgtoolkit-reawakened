@@ -1031,3 +1031,56 @@ test("explicitly authorized recovery clears pending state that was present in th
   equal(state.pending.has(OUTPUT), false);
   deepEqual(state.files.get(OUTPUT), replacement);
 });
+
+for (const reuse of ["unchanged", "shared"] as const) {
+  for (const invalidation of ["none", "receipt-missing", "receipt-changed", "manifest-missing", "manifest-changed"] as const) {
+    test(`${reuse} output rechecks ${invalidation} evidence after an earlier output is published`, async () => {
+      const inputPath = "Art/reused.tkrart";
+      const input = utf8Encode("managed source");
+      const state = setup({ [inputPath]: input });
+      const first = "Tiles/first.tst";
+      const middle = "Tiles/reused.tst";
+      const last = "Tiles/last.tst";
+      const provenance = {
+        generator: "tile-build", version: "1", binding: "reuse",
+        inputs: [{ path: inputPath, sha256: await sha256Hex(input), byteLength: input.byteLength }],
+      };
+      const original: readonly SceneBuildOutput[] = [
+        { path: first, bytes: utf8Encode("first before"), producer: "Tiles/owner.tkrtst", provenance: null },
+        { path: middle, bytes: utf8Encode("reused"), producer: "Tiles/owner.tkrtst", provenance },
+        { path: last, bytes: utf8Encode("last before"), producer: "Tiles/owner.tkrtst", provenance: null },
+      ];
+      const ownership = state.ownership();
+      const initial = await ownership.check(SCENE, original);
+      ok(initial.ok);
+      ok((await ownership.write(initial.check, original)).ok);
+      const receipt = JSON.parse(utf8Decode(state.records.get(middle)!)) as SceneBuildRecord;
+      ok(receipt.provenanceHash !== null);
+      if (reuse === "shared") state.records.set(middle, utf8Encode(JSON.stringify({ ...receipt, scene: "Boards/other.tkrscn" })));
+      const outputs = original.map((output) => output.path === middle ? output : { ...output, bytes: utf8Encode(`${output.path} after`) });
+      const review = await ownership.check(SCENE, outputs);
+      ok(review.ok);
+      equal(review.check.observations[1]!.skipReason, reuse);
+      const writesBefore = state.writes.length;
+      const writeRecord = state.storage.writeRecord;
+      state.storage.writeRecord = async (path, bytes, guard) => {
+        const result = await writeRecord(path, bytes, guard);
+        if (result.ok && path === first) {
+          if (invalidation === "receipt-missing") state.records.delete(middle);
+          if (invalidation === "receipt-changed") state.records.set(middle, utf8Encode(JSON.stringify({ ...receipt, scene: "Boards/replaced.tkrscn" })));
+          if (invalidation === "manifest-missing") state.manifests.delete(receipt.provenanceHash!);
+          if (invalidation === "manifest-changed") state.manifests.set(receipt.provenanceHash!, utf8Encode("contradictory manifest"));
+        }
+        return result;
+      };
+      const result = await ownership.write(review.check, outputs);
+      equal(result.ok, invalidation === "none");
+      deepEqual(result.outcomes.map(({ status }) => status), invalidation === "none"
+        ? ["written", reuse, "written"]
+        : ["written", "not-written", "not-written"]);
+      deepEqual(state.writes.slice(writesBefore), invalidation === "none" ? [first, last] : [first]);
+      deepEqual(state.files.get(middle), original[1]!.bytes);
+      deepEqual(state.files.get(last), invalidation === "none" ? outputs[2]!.bytes : original[2]!.bytes);
+    });
+  }
+}

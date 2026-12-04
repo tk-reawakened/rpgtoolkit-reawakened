@@ -666,34 +666,40 @@ export function createSceneBuildOwnership(options: {
       try { return checkPublication(); }
       catch (error) { return { ok: false, message: `Could not verify scene publication state: ${String(error)}` }; }
     };
-    for (let index = 0; index < safeOutputs.length; index += 1) {
+    const manifestCache = new WeakMap<object, { readonly bytes: Uint8Array; readonly hash: string }>();
+    const verifyReusedEvidence = async (index: number): Promise<string | null> => {
       const output = safeOutputs[index]!;
       const observation = fresh.check.observations[index]!;
-      if (observation.skipReason === null) continue;
       const receipt = await options.storage.readRecord(observation.resolvedPath);
-      const pending = await ownershipPending(observation.resolvedPath);
-      if (!receipt.ok || receipt.value === null || !pending.ok || pending.value ||
-          await sha256Hex(receipt.value) !== observation.recordHash) {
-        return {
-          ok: false,
-          message: `Ownership evidence changed after input verification for ${output.path}.`,
-          outcomes: safeOutputs.map(({ path }) => ({ path, status: "not-written" as const, message: "Ownership evidence changed after input verification." })),
-        };
+      if (!receipt.ok || receipt.value === null || await sha256Hex(receipt.value) !== observation.recordHash) {
+        return `Ownership evidence changed after input verification for ${output.path}.`;
       }
       if (output.provenance !== null) {
-        const manifest = await manifestBytesAndHash(output.provenance);
+        let manifest = manifestCache.get(output.provenance);
+        if (manifest === undefined) {
+          manifest = await manifestBytesAndHash(output.provenance);
+          manifestCache.set(output.provenance, manifest);
+        }
         const stored = await options.storage.readManifest(manifest.hash);
         if (!stored.ok || stored.value === null || !sameBytes(stored.value, manifest.bytes)) {
-          return {
-            ok: false,
-            message: `Managed input manifest changed after input verification for ${output.path}.`,
-            outcomes: safeOutputs.map(({ path }) => ({ path, status: "not-written" as const, message: "Managed input manifest changed after input verification." })),
-          };
+          return `Managed input manifest changed after input verification for ${output.path}.`;
         }
+      }
+      const pending = await ownershipPending(observation.resolvedPath);
+      return !pending.ok || pending.value ? `Ownership evidence changed after input verification for ${output.path}.` : null;
+    };
+    for (let index = 0; index < safeOutputs.length; index += 1) {
+      if (fresh.check.observations[index]!.skipReason === null) continue;
+      const message = await verifyReusedEvidence(index);
+      if (message !== null) {
+        return {
+          ok: false,
+          message,
+          outcomes: safeOutputs.map(({ path }) => ({ path, status: "not-written" as const, message })),
+        };
       }
     }
 
-    const manifestCache = new WeakMap<object, { readonly bytes: Uint8Array; readonly hash: string }>();
     const publishedManifests = new Set<string>();
     for (let index = 0; index < safeOutputs.length; index += 1) {
       const output = safeOutputs[index]!;
@@ -714,9 +720,9 @@ export function createSceneBuildOwnership(options: {
           stop(index, "not-written", "Output changed after review; it was left untouched.");
           break;
         }
-        const pendingEvidence = await ownershipPending(resolved.path);
-        if (!pendingEvidence.ok || pendingEvidence.value) {
-          stop(index, "not-written", pendingEvidence.ok ? "Output acquired a pending write after review." : pendingEvidence.error.message);
+        const evidenceFailure = await verifyReusedEvidence(index);
+        if (evidenceFailure !== null) {
+          stop(index, "not-written", evidenceFailure);
           break;
         }
         const verified = publicationCheck();

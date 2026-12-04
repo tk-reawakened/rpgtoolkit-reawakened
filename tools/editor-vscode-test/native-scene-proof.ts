@@ -229,14 +229,18 @@ export async function runVscodeNativeSceneProof(page: Page, expect: Expect, work
   await expect(managedTab).toBeVisible();
   await expect(managedTab).toHaveAttribute("aria-selected", "true");
   const managedView = await editor();
-  await expect(managedView.getByRole("grid", { name: "Scene cells" })).toBeVisible();
-  await managedView.getByRole("button", { name: "Preview build", exact: true }).click();
-  await expect(managedView.getByText(/bounded|safely stream|unavailable/i).first()).toBeVisible();
+  const managedEditor = managedView.getByRole("region", { name: "Scene terrain editor", exact: true });
+  const previewStatus = managedEditor.getByRole("status", { name: "Scene preview status", exact: true });
+  await expect(managedEditor.getByRole("grid", { name: "Scene cells" })).toBeVisible();
+  await expect(previewStatus).toHaveText("");
+  await managedEditor.getByRole("button", { name: "Preview build", exact: true }).click();
+  await expect(previewStatus).toHaveText(/does not support safe bounded project reads/);
+  await expect(managedEditor.getByRole("img", { name: "Compiled scene preview", exact: true })).toHaveCount(0);
   for (const action of ["Save", "Play"]) {
     const refusal = managedView.evaluate(() => new Promise<string>((resolve, reject) => {
       const onStatus = (event: MessageEvent) => {
         if (event.data?.type !== "status" || typeof event.data.message !== "string") return;
-        if (!/bounded|safely stream|unavailable/i.test(event.data.message)) return;
+        if (!event.data.message.includes("does not support safe bounded project reads")) return;
         clearTimeout(timer);
         window.removeEventListener("message", onStatus);
         resolve(event.data.message);
@@ -248,7 +252,7 @@ export async function runVscodeNativeSceneProof(page: Page, expect: Expect, work
       window.addEventListener("message", onStatus);
     }));
     await managedView.getByRole("button", { name: action, exact: true }).click();
-    expect(await refusal).toMatch(/bounded|safely stream|unavailable/i);
+    expect(await refusal).toContain("does not support safe bounded project reads");
   }
   await expect(readBacking(MANAGED_BOARD_PATH)).rejects.toMatchObject({ code: "ENOENT" });
   await expect(readBacking(MANAGED_TILESET_OUTPUT_PATH)).rejects.toMatchObject({ code: "ENOENT" });

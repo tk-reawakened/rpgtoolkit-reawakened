@@ -557,13 +557,6 @@ export async function prepareRun(
     if (receipt !== undefined && receipt.readLimit !== null && read.value.byteLength !== receipt.readLimit) return stale(path);
     files.set(path, read.value);
   }
-  if (expected !== null) {
-    for (const receipt of expected.values()) {
-      if (receipt.sha256 !== null) continue;
-      const absence = await absentStillAbsent(receipt.path);
-      if (!absence.ok) return absence;
-    }
-  }
   const targets: RunDocument[] = [];
   const targeted = new Set<string>();
   const named = targetsOf(launch);
@@ -616,6 +609,13 @@ export async function prepareRun(
     if (!checked.ok) return checked;
   } catch (error) {
     return platformError("unavailable", `The run's files could not be hashed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (expected !== null) {
+    for (const receipt of expected.values()) {
+      if (receipt.sha256 !== null) continue;
+      const absence = await absentStillAbsent(receipt.path);
+      if (!absence.ok) return absence;
+    }
   }
   const party = launch.kind === "board" ? launch.party : launch.kind === "program" ? launch.fixture.party : [];
   const finalGuard = checkGuard();

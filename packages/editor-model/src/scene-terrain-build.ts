@@ -200,7 +200,7 @@ export async function buildSceneTerrain(inputs: SceneTerrainBuildInputs): Promis
   }
   const plansByProducer = new Map(plans.map(({ path, plan }) => [path, plan] as const));
   const producerOrderByPath = new Map(producerEntries.map(([, entry], index) => [entry.path, index] as const));
-  const planErrors = new Map<object, { readonly slot: number; readonly message: string }>();
+  const planErrors = new Map<object, { readonly slot: number; readonly path?: string; readonly message: string }>();
   const jobs = plans.flatMap(({ path, plan }) =>
     plan.jobs.map((job) => ({ job, plan, producerOrder: producerOrderByPath.get(path)!, path })),
   );
@@ -214,17 +214,25 @@ export async function buildSceneTerrain(inputs: SceneTerrainBuildInputs): Promis
   let managedFailure = false;
   for (const { job, plan, path } of jobs) {
     const isManaged = job.group.startsWith("managed:");
-    if (managedFailure && isManaged) break;
     try {
       const { tileset } = used.get(fold(path))!;
       const crop = await inputs.resolveCrop(job.sample);
       if (crop !== null && (crop.rect[2] !== tileset.expects.cellSize[0] || crop.rect[3] !== tileset.expects.cellSize[1])) {
         throw new Error("Tile crop dimensions differ from the tileset cell size.");
       }
-      job.resolve(crop);
+      const resolution = job.resolve(crop);
+      if (!resolution.ok && isManaged) {
+        planErrors.set(plan, { slot: job.slot, path: resolution.problem.path, message: resolution.problem.message });
+        managedFailure = true;
+        break;
+      }
     } catch (error) {
       const previous = planErrors.get(plan);
-      if (previous === undefined || job.slot < previous.slot) planErrors.set(plan, { slot: job.slot, message: String(error) });
+      if (previous === undefined || job.slot < previous.slot) {
+        planErrors.set(plan, {
+          slot: job.slot, ...(isManaged ? { path: job.path } : {}), message: String(error),
+        });
+      }
       if (isManaged) {
         managedFailure = true;
         break;
@@ -239,7 +247,8 @@ export async function buildSceneTerrain(inputs: SceneTerrainBuildInputs): Promis
     }
     const plan = plansByProducer.get(path)!;
     const error = planErrors.get(plan);
-    if (error !== undefined) { fail("terrain-crop-unavailable", path, error.message); continue; }
+    if (error !== undefined) { fail("terrain-crop-unavailable", error.path === undefined ? path : `${path}:${error.path}`, error.message); continue; }
+    if (managedFailure) continue;
     const result = await plan.finish();
     if (!result.ok) { for (const problem of result.problems) fail("terrain-tile-lowering", `${path}:${problem.path}`, problem.message); continue; }
     outputs.push(...result.outputs.map((output) => ({ ...output, producer: path })));
