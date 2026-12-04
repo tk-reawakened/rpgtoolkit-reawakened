@@ -180,8 +180,6 @@ if (appleProof) {
   const buildIdentity = {
     appId: capacitorConfig.appId,
     capacitorCoreVersion: mobilePackage.dependencies["@capacitor/core"],
-    capacitorAppVersion: mobilePackage.dependencies["@capacitor/app"],
-    capacitorDeviceVersion: mobilePackage.dependencies["@capacitor/device"],
     capacitorIosVersion: rootPackage.devDependencies["@capacitor/ios"],
     capacitorCliVersion: rootPackage.devDependencies["@capacitor/cli"],
   };

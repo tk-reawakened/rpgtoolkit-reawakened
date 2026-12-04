@@ -9,9 +9,7 @@
     "typecheck:tests": "tsc -p tsconfig.test.json"
   },
   "dependencies": {
-    "@capacitor/app": "8.0.1",
     "@capacitor/core": "8.5.3",
-    "@capacitor/device": "8.0.1",
     "@capacitor/filesystem": "8.1.1",
     "@tk-reawakened/core": "workspace:*",
     "@tk-reawakened/runner-web": "workspace:*"

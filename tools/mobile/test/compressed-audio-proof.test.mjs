@@ -22,6 +22,7 @@ import {
   IR_VERSION, startProgram,
 } from "@tk-reawakened/core";
 import { validateAppleCompressedAudioProof, validateCompressedAudioFixtureManifest, validateCompressedAudioProof } from "../compressed-audio-proof.mjs";
+import { observedCapacitorIosIdentity } from "../apple-host-audio-runtime-identity.mjs";
 
 import { instrumentDistHostAudioSinkSource, instrumentDistHostAudioSource, instrumentHostAudioSinkSource, instrumentHostAudioSource }
   from "../host-audio-proof-instrumentation.mjs";
@@ -224,8 +225,6 @@ test("Apple proof preserves strict PCM validation but fails closed on pre-captur
       appVersion: null,
       appBuild: null,
       capacitorCoreVersion: "8.5.3",
-      capacitorAppVersion: "8.0.1",
-      capacitorDeviceVersion: "8.0.1",
       capacitorIosVersion: "8.4.3",
       capacitorCliVersion: "8.6.2",
     },
@@ -261,48 +260,37 @@ test("Apple proof preserves strict PCM validation but fails closed on pre-captur
   assert.equal(rejectedPreCapture.acceptanceStatus, "fail");
   assert.match(rejectedPreCapture.hostIdentityFailure, /diagnostic-only; no production capture-bound Safari/u);
 
-  const iosResult = validateAppleCompressedAudioProof({
-    ...appleOnly(proof),
-    hostIdentity: {
-      ...hostIdentity,
-      kind: "unverified-host",
-      observedHostPlatform: "capacitor-ios",
-      identityFailure: "Capacitor DeviceInfo.webViewVersion is not an independently observed WKWebView engine build.",
-      browserName: "WKWebView",
-      browserVersion: null,
-      browserVersionSource: "not-independently-observed",
-      capacitorPlatform: "ios",
-      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15",
-      osName: "iOS",
-      osVersion: "18.4",
-      osVersionSource: "capacitor-native-device",
-      browserIdentity: undefined,
-      webkitVersion: null,
-      webkitVersionSource: "not-independently-observed",
-      webkitUserAgentToken: "605.1.15",
-      nativeIdentity: {
-        source: "capacitor-native-plugins",
-        deviceInfo: { platform: "ios", operatingSystem: "ios", osVersion: "18.4",
-          webViewVersion: null, webViewVersionFromPlugin: "18.4", webViewVersionAcceptedAsEngineIdentity: false,
-          model: "iPhone", isVirtual: false },
-        appInfo: { id: "com.tkreawakened.player", name: "Player", version: "1.0", build: "1" },
-      },
-      buildIdentity: { ...hostIdentity.buildIdentity, appVersion: "1.0", appBuild: "1" },
+  const iosIdentity = observedCapacitorIosIdentity(
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15",
+    [],
+    {
+      buildIdentity: { capacitorCoreVersion: "8.5.3", capacitorIosVersion: "8.4.3", capacitorCliVersion: "8.6.2" },
+      playerSha256: sha("c"),
+      workletSha256: sha("d"),
     },
-  });
+  );
+  const iosResult = validateAppleCompressedAudioProof({ ...appleOnly(proof), hostIdentity: iosIdentity });
   assert.equal(iosResult.platform, "unverified-host");
-  assert.equal(iosResult.hostIdentity.osVersion, "18.4");
+  assert.equal(iosResult.hostIdentity.osName, null);
+  assert.equal(iosResult.hostIdentity.osVersion, null);
+  assert.equal(iosResult.hostIdentity.browserName, null);
   assert.equal(iosResult.hostIdentity.webkitVersion, null);
+  assert.equal(iosResult.hostIdentity.webkitUserAgentToken, "605.1.15");
+  assert.ok(iosResult.fixtures.every(({ requiredBySupportFloor }) => requiredBySupportFloor === null));
+  assert.deepEqual(iosResult.hostIdentity.buildIdentity, {
+    capacitorCoreVersion: "8.5.3",
+    capacitorIosVersion: "8.4.3",
+    capacitorCliVersion: "8.6.2",
+  });
   assert.equal(iosResult.acceptanceStatus, "fail");
   assert.equal(iosResult.hostIdentityStatus, "unverified");
-  assert.match(iosResult.hostIdentityFailure, /not an independently observed WKWebView engine build/u);
+  assert.match(iosResult.hostIdentityFailure, /exact iOS version.*not independently observed/u);
   const purportedIOSPass = {
     ...iosResult.hostIdentity,
     kind: "capacitor-ios-engine-version-observed",
     identityFailure: undefined,
     webkitVersion: "605.1.15",
     webkitVersionSource: "independent-runtime-engine-version",
-    nativeIdentity: { ...iosResult.hostIdentity.nativeIdentity, webkitVersion: "605.1.15" },
   };
   const rejectedIOSPass = validateAppleCompressedAudioProof({ ...appleOnly(proof), hostIdentity: purportedIOSPass });
   assert.equal(rejectedIOSPass.acceptanceStatus, "fail");
@@ -374,8 +362,6 @@ test("older Safari host diagnostics preserve unsupported-format evidence but rem
       appVersion: null,
       appBuild: null,
       capacitorCoreVersion: "8.5.3",
-      capacitorAppVersion: "8.0.1",
-      capacitorDeviceVersion: "8.0.1",
       capacitorIosVersion: "8.4.3",
       capacitorCliVersion: "8.6.2",
     },

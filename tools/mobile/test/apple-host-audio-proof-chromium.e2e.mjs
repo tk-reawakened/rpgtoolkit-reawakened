@@ -6,8 +6,10 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { once } from "node:events";
 import { chromium } from "@playwright/test";
+import { readAppleProofAssetSnapshot, serveAppleProofSnapshotAsset } from "../apple-host-audio-proof-assets.mjs";
 
 const root = resolve(fileURLToPath(new URL("../../../packages/runner-mobile/dist/", import.meta.url)));
+const assetSnapshot = readAppleProofAssetSnapshot(root);
 const mime = new Map([
   [".html", "text/html; charset=utf-8"], [".js", "text/javascript; charset=utf-8"],
   [".mjs", "text/javascript; charset=utf-8"], [".json", "application/json; charset=utf-8"],
@@ -20,6 +22,7 @@ const server = createServer((request, response) => {
   const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
   const path = resolve(root, relative);
   if (path !== root && !path.startsWith(`${root}${sep}`)) { response.writeHead(404); response.end("not found"); return; }
+  if (serveAppleProofSnapshotAsset(response, relative, assetSnapshot)) return;
   try {
     if (!statSync(path).isFile()) { response.writeHead(404); response.end("not found"); return; }
   } catch { response.writeHead(404); response.end("not found"); return; }
@@ -81,6 +84,28 @@ try {
   });
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ acceptDownloads: true });
+  await context.addInitScript(() => {
+    const NativeAudioWorkletNode = globalThis.AudioWorkletNode;
+    globalThis.AudioWorkletNode = class extends NativeAudioWorkletNode {
+      constructor(audioContext, processorName, options) {
+        super(audioContext, processorName, options);
+        if (processorName !== "tkr-wasm-source-probe") return;
+        const port = this.port;
+        const postMessage = port.postMessage.bind(port);
+        port.addEventListener("message", (event) => {
+          if (event.data?.kind === "audio-events") globalThis.__tkrLastGoodAudioSnapshot = event.data;
+        });
+        port.postMessage = (message, ...transfer) => {
+          if (message === "audio-events" && globalThis.__tkrFailNextAudioPoll === true) {
+            globalThis.__tkrFailNextAudioPoll = false;
+            globalThis.__tkrAudioPollFailed = true;
+            return;
+          }
+          postMessage(message, ...transfer);
+        };
+      }
+    };
+  });
   const page = await context.newPage();
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -116,6 +141,8 @@ try {
   assert.equal(report.hostIdentityStatus, "unverified");
   assert.match(report.hostIdentityFailure, /diagnostic-only; no production capture-bound Safari/u);
   assert.equal(report.workletAudioEvents.filter(({ kind }) => kind === "load").length >= 7, true);
+  assert.equal(report.collectionStatus, "complete");
+  assert.match(await page.locator("#apple-audio-proof-status").textContent(), /Browser: (?:Chromium|Google Chrome) \d+(?:\.\d+)+; engine: Blink version unknown/u);
   assert.deepEqual(pageErrors, []);
 
   const [download] = await Promise.all([
@@ -130,9 +157,74 @@ try {
   const manifestResponse = await page.request.get(new URL("/apps/mobile/apple-host-audio-proof.json", page.url()).href);
   assert.equal(manifestResponse.status(), 200);
   const manifest = await manifestResponse.json();
-  assert.equal(report.playerSha256, manifest.playerSha256, "unsupported-host reports must preserve the verified player hash");
-  assert.equal(report.workletSha256, manifest.workletSha256, "unsupported-host reports must preserve the verified worklet hash");
+  assert.equal(report.assetDeliveryStatus, "controlled-loopback-fixture-snapshot");
+  assert.match(report.assetDeliveryDescription, /marker is a delivery declaration, not authentication for arbitrary origins/u);
+  assert.equal(report.executableIdentityStatus, "verified");
+  assert.equal(report.hostIdentity.playerSha256, undefined);
+  assert.equal(report.hostIdentity.workletSha256, undefined);
+  assert.deepEqual(report.resourceObservations.player, {
+    sha256: manifest.playerSha256, size: report.resourceObservations.player.size,
+  });
+  assert.deepEqual(report.resourceObservations.worklet, {
+    sha256: manifest.workletSha256, size: report.resourceObservations.worklet.size,
+  });
+  assert.equal(report.playerSha256, manifest.playerSha256, "controlled executed reports bind the player hash at top level");
+  assert.equal(report.workletSha256, manifest.workletSha256, "controlled executed reports bind the worklet hash at top level");
   console.log(`Chromium proof collector completed ${report.fixtures.length} formats, invalid control and export; Apple eligibility correctly failed closed (${report.hostIdentity.kind}).`);
+  const partialPage = await context.newPage();
+  const partialPageErrors = [];
+  partialPage.on("pageerror", (error) => partialPageErrors.push(error.message));
+  await partialPage.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "domcontentloaded" });
+  await partialPage.locator("#apple-audio-proof-start").click();
+  for (let index = 0; index < 10; index += 1) {
+    await partialPage.keyboard.press("Enter");
+    await partialPage.waitForTimeout(500);
+  }
+  await partialPage.keyboard.press("p");
+  await partialPage.waitForFunction(() => {
+    const snapshot = globalThis.__tkrLastGoodAudioSnapshot;
+    return snapshot?.events?.some(({ kind }) => kind === "load")
+      && snapshot.hostAudioLoopCaptures?.length > 0
+      && !snapshot.events.some((row) => row.direction === "out" && row.kind === "stop"
+        && row.asset?.replaceAll("\\", "/").toLowerCase().endsWith("mobile-invalid-audio.ogg"));
+  }, undefined, { timeout: 120_000 });
+  await partialPage.evaluate(() => { globalThis.__tkrFailNextAudioPoll = true; });
+  await partialPage.waitForFunction(() => globalThis.__tkrAppleAudioProofReport?.collectionStatus !== undefined,
+    undefined, { timeout: 15_000 });
+  const partialReport = await partialPage.evaluate(() => ({
+    report: globalThis.__tkrAppleAudioProofReport,
+    snapshot: globalThis.__tkrLastGoodAudioSnapshot,
+  }));
+  assert.equal(partialReport.report.collectionStatus, "incomplete");
+  assert.equal(partialReport.report.resultStatus, "fail");
+  assert.equal(partialReport.report.acceptanceStatus, "fail");
+  assert.match(partialReport.report.failureReason, /worklet audio-events response timed out/u);
+  assert.ok(partialReport.report.workletAudioEvents.some(({ kind }) => kind === "load"),
+    "failed poll must retain events from the last successful snapshot");
+  assert.ok(partialReport.report.loopCaptures.length > 0,
+    "failed poll must retain captured PCM periods from the last successful snapshot");
+  assert.ok(partialReport.report.hostAudioDecodeInputs.length > 0,
+    "failed poll must retain decoder input identities for completed fixture observations");
+  assert.ok(partialReport.report.packagedAssetIntegrity.length > 0,
+    "failed poll must retain verified packaged fixture identity rows");
+  assert.equal(partialReport.report.workletAudioEvents.length, partialReport.snapshot.events.length);
+  assert.deepEqual(partialReport.report.loopCaptures, partialReport.snapshot.hostAudioLoopCaptures);
+  const partialStatus = await partialPage.locator("#apple-audio-proof-status").textContent();
+  assert.match(partialStatus, /Collection incomplete; acceptance fail/u);
+  assert.match(partialStatus, /Browser: (?:Chromium|Google Chrome) \d+(?:\.\d+)+; engine: Blink version unknown/u);
+  const [partialDownload] = await Promise.all([
+    partialPage.waitForEvent("download"),
+    partialPage.locator("#apple-audio-proof-download").click(),
+  ]);
+  const partialPath = await partialDownload.path();
+  assert.ok(partialPath);
+  const partialExport = JSON.parse(readFileSync(partialPath, "utf8"));
+  assert.equal(partialExport.collectionStatus, "incomplete");
+  assert.equal(partialExport.failureReason, partialReport.report.failureReason);
+  assert.equal(partialExport.workletAudioEvents.length, partialReport.snapshot.events.length);
+  assert.deepEqual(partialExport.loopCaptures, partialReport.snapshot.hostAudioLoopCaptures);
+  assert.deepEqual(partialPageErrors, []);
+  console.log("Chromium failure regression preserved the last successful fixture/events/PCM snapshot and labeled the report incomplete.");
 } finally {
   await browser?.close();
   await new Promise((resolveClose, reject) => server.close((error) => error ? reject(error) : resolveClose()));

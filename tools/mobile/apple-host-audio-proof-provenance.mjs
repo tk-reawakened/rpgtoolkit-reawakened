@@ -37,3 +37,22 @@ export async function verifyAppleProofArtifactProvenance(manifest, originalPlaye
   }
   return { playerOriginalSha256: playerHash, workletOriginalSha256: recoveredWorkletHash, workletPrefixBytes: prefixBytes };
 }
+
+/** Keep observed bytes distinct from identity claims; a snapshot declaration needs execution evidence too. */
+export function projectAppleProofAssetIdentity(assetDelivery, { playerExecuted, workletExecuted }) {
+  const observations = assetDelivery?.resourceObservations ?? null;
+  const snapshot = assetDelivery?.status === "controlled-loopback-fixture-snapshot";
+  const player = snapshot && playerExecuted ? observations?.player ?? null : null;
+  const worklet = snapshot && workletExecuted ? observations?.worklet ?? null : null;
+  return {
+    assetDeliveryStatus: assetDelivery?.status ?? "resource-observation-only",
+    assetDeliveryDescription: assetDelivery?.description
+      ?? "Only resource observations are available; delivery did not establish executable byte identity.",
+    executableIdentityStatus: player !== null && worklet !== null ? "verified" : "unverified",
+    playerSha256: player?.sha256 ?? null,
+    playerSize: player?.size ?? null,
+    workletSha256: worklet?.sha256 ?? null,
+    workletSize: worklet?.size ?? null,
+    resourceObservations: observations,
+  };
+}

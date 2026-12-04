@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readAppleProofAssetSnapshot, serveAppleProofSnapshotAsset } from "./apple-host-audio-proof-assets.mjs";
 
 const root = resolve(fileURLToPath(new URL("../../packages/runner-mobile/dist/", import.meta.url)));
 if (process.platform !== "darwin") throw new Error("macOS Safari proof server must run on the same macOS host as Safari");
@@ -14,6 +15,7 @@ const port = Number(portArg < 0 ? process.env.PORT ?? 4176 : process.argv[portAr
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`invalid proof server port: ${port}`);
 const runToken = randomBytes(32).toString("hex");
 const proofPageUrl = `http://127.0.0.1:${port}/?run=${runToken}`;
+const proofAssets = readAppleProofAssetSnapshot(root);
 const contentTypes = new Map([
   [".html", "text/html; charset=utf-8"], [".js", "text/javascript; charset=utf-8"],
   [".mjs", "text/javascript; charset=utf-8"], [".json", "application/json; charset=utf-8"],
@@ -109,6 +111,7 @@ const server = createServer((request, response) => {
   const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
   const path = resolve(root, relative);
   if (path !== root && !path.startsWith(`${root}${sep}`)) { response.writeHead(404); response.end("not found"); return; }
+  if (serveAppleProofSnapshotAsset(response, relative, proofAssets)) return;
   try {
     if (!statSync(path).isFile()) { response.writeHead(404); response.end("not found"); return; }
   } catch { response.writeHead(404); response.end("not found"); return; }

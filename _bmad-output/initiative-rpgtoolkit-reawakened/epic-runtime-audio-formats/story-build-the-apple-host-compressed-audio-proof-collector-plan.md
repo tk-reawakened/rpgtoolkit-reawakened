@@ -64,7 +64,7 @@ review_loop_iteration: 0
 
 ## Implementation Notes
 
-- Apple host identity is fail-closed: the Safari Apple Events check is pre-capture only, Capacitor `DeviceInfo.webViewVersion` is not treated as a WebKit engine build, and the AppleWebKit UA token is reported separately from `webkitVersion: null`. Current real-host reports are diagnostic only and cannot satisfy #3673 acceptance.
+- The frozen `Always` and acceptance clauses describe the target, not a guarantee that each diagnostic export contains every hash or exact runtime version. Apple host identity is fail-closed: Safari's Apple Events check is pre-capture only and the AppleWebKit UA token is not an engine version. On iOS, the page reports only the runtime Capacitor platform and raw user-agent string; no native identity plugins provide OS, app, browser, or engine versions. Keep operator inventory separate from page-derived identity. Current diagnostic reports cannot satisfy #3673 acceptance.
 - Chromium unsupported-host reports now carry structured browser and OS identity fields; the compatibility AppleWebKit token is never exposed as an engine version.
 - Player-lane CI prepares `fixtures/packages/demo.tpk` before running the mobile proof collector, so the proof harness has its required package input on a clean checkout.
 
@@ -88,5 +88,5 @@ review_loop_iteration: 0
 - No Safari/iOS device run was performed; no Apple acceptance is claimed.
 
 **Manual checks:**
-- Inspect the Chromium report for structured browser/OS fields and non-Apple rejection; verify pre-capture Safari and iOS identities remain unverified, `webkitVersion` remains `null`, and the AppleWebKit UA token is separately labeled.
+- Inspect the Chromium report for structured browser/OS fields and non-Apple rejection; verify controlled snapshot delivery plus observed player/worklet load events produces verified executable identity, hashes remain outside `hostIdentity`, and unverified modes report resource observations without claiming executed bytes. On iOS, page identity remains only Capacitor platform and raw user-agent; keep operator inventory separate.
 - No Apple host result is expected in this environment; do not claim an Apple run from build or unit-test output.

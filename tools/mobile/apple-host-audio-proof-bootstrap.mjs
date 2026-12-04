@@ -1,9 +1,8 @@
-import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
-import { Device } from "@capacitor/device";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { validateAppleCompressedAudioProof } from "./compressed-audio-proof.mjs";
-import { verifyAppleProofArtifactProvenance } from "./apple-host-audio-proof-provenance.mjs";
+import { projectAppleProofAssetIdentity, verifyAppleProofArtifactProvenance } from "./apple-host-audio-proof-provenance.mjs";
+import { observedCapacitorIosIdentity } from "./apple-host-audio-runtime-identity.mjs";
 
 const page = globalThis.window;
 const hex = (bytes) => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -22,15 +21,17 @@ const requestsByLoad = new Map();
 const preparedIds = new WeakMap();
 const audioNodes = new Map();
 let proofManifest = null;
+let playerExecutionObserved = false;
 let requestSequence = 0;
 let recordSequence = 0;
 let contextSequence = 0;
 let nodeSequence = 0;
 let probe = null;
 let started = false;
-let pollTimer = null;
 let inFlight = false;
 let finalized = false;
+let lastAudioEvents = null;
+let pollTimer = null;
 
 const status = document.createElement("pre");
 status.id = "apple-audio-proof-status";
@@ -58,6 +59,11 @@ downloadButton.textContent = "Download proof JSON";
 downloadButton.disabled = true;
 downloadButton.style.cssText = "position:fixed;z-index:1002;top:64px;right:12px;padding:12px;font:600 16px system-ui";
 document.body.append(status, startButton, downloadButton, startInput);
+const runtimeLabel = (identity) => {
+  const browser = `${identity.browserName ?? "unknown browser"} ${identity.browserVersion ?? "version unknown"}`;
+  const engine = `${identity.engineName ?? "unknown engine"} ${identity.engineVersion ?? "version unknown"}`;
+  return `Browser: ${browser}; engine: ${engine}`;
+};
 const setStatus = (message) => { status.textContent = message; };
 function waitForTrustedKey(key) {
   return new Promise((resolve, reject) => {
@@ -219,59 +225,8 @@ async function hostIdentity(manifest) {
   if (navigator.webdriver === true) automationHints.push("navigator.webdriver=true");
   if ("__playwright" in globalThis || "playwright" in globalThis) automationHints.push("Playwright global present");
   const capacitorPlatform = typeof Capacitor.getPlatform === "function" ? Capacitor.getPlatform() : "web";
-  if (capacitorPlatform === "ios") {
-    const [deviceInfo, appInfo] = await Promise.all([Device.getInfo(), App.getInfo()]);
-    if (deviceInfo.platform !== "ios" || deviceInfo.operatingSystem !== "ios"
-      || typeof deviceInfo.osVersion !== "string" || deviceInfo.osVersion.length === 0) {
-      throw new Error("Capacitor native device plugin did not report an exact iOS OS version");
-    }
-    if (appInfo.id !== manifest.buildIdentity.appId || appInfo.version.length === 0 || appInfo.build.length === 0) {
-      throw new Error("Capacitor native app identity does not match the proof build or lacks its version/build");
-    }
-    return {
-      kind: "unverified-host",
-      observedHostPlatform: "capacitor-ios",
-      identityFailure: "Capacitor's iOS DeviceInfo.webViewVersion is not an independently observed WKWebView engine build, and AppleWebKit in the user agent is only a UA token.",
-      browserName: "WKWebView",
-      browserVersion: null,
-      browserVersionSource: "not-independently-observed",
-      capacitorPlatform,
-      userAgent,
-      osName: "iOS",
-      osVersion: deviceInfo.osVersion,
-      osVersionSource: "capacitor-native-device",
-      webkitVersion: null,
-      webkitVersionSource: "not-independently-observed",
-      webkitUserAgentToken,
-      automationHints,
-      nativeIdentity: {
-        source: "capacitor-native-plugins",
-        deviceInfo: {
-          platform: deviceInfo.platform,
-          operatingSystem: deviceInfo.operatingSystem,
-          osVersion: deviceInfo.osVersion,
-          webViewVersion: null,
-          webViewVersionFromPlugin: deviceInfo.webViewVersion ?? null,
-          webViewVersionAcceptedAsEngineIdentity: false,
-          model: deviceInfo.model,
-          isVirtual: deviceInfo.isVirtual,
-        },
-        appInfo: { id: appInfo.id, name: appInfo.name, version: appInfo.version, build: appInfo.build },
-      },
-      buildIdentity: {
-        appId: appInfo.id,
-        appVersion: appInfo.version,
-        appBuild: appInfo.build,
-        capacitorCoreVersion: manifest.buildIdentity.capacitorCoreVersion,
-        capacitorAppVersion: manifest.buildIdentity.capacitorAppVersion,
-        capacitorDeviceVersion: manifest.buildIdentity.capacitorDeviceVersion,
-        capacitorIosVersion: manifest.buildIdentity.capacitorIosVersion,
-        capacitorCliVersion: manifest.buildIdentity.capacitorCliVersion,
-      },
-      playerSha256: manifest.playerSha256,
-      workletSha256: manifest.workletSha256,
-    };
-  }
+  if (capacitorPlatform === "ios") return observedCapacitorIosIdentity(userAgent, automationHints, manifest);
+
   const safariUserAgent = /Version\/[\d.]+.*Safari\//u.test(userAgent) && webkitUserAgentToken !== null;
   if (!safariUserAgent) {
     const runtime = await chromiumRuntimeIdentity(userAgent);
@@ -346,43 +301,57 @@ async function hostIdentity(manifest) {
       appVersion: null,
       appBuild: null,
       capacitorCoreVersion: manifest.buildIdentity.capacitorCoreVersion,
-      capacitorAppVersion: manifest.buildIdentity.capacitorAppVersion,
-      capacitorDeviceVersion: manifest.buildIdentity.capacitorDeviceVersion,
       capacitorIosVersion: manifest.buildIdentity.capacitorIosVersion,
       capacitorCliVersion: manifest.buildIdentity.capacitorCliVersion,
     },
-    playerSha256: manifest.playerSha256,
-    workletSha256: manifest.workletSha256,
   };
 }
 
-async function resourceBytes(path) {
+const proofSnapshotHeader = "X-TKR-Proof-Delivery";
+async function proofResource(path) {
   const response = await fetch(path, { cache: "no-store" });
   if (!response.ok) throw new Error(`${path} returned HTTP ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
-}
-async function resourceSha256(path) {
-  return digest(await resourceBytes(path));
+  return {
+    bytes: new Uint8Array(await response.arrayBuffer()),
+    runSnapshot: response.headers.get(proofSnapshotHeader) === "run-snapshot",
+  };
 }
 async function readManifest() {
-  const response = await fetch("/apps/mobile/apple-host-audio-proof.json", { cache: "no-store" });
-  if (!response.ok) throw new Error(`Apple proof manifest returned HTTP ${response.status}`);
-  const manifest = await response.json();
-  const packageResponse = await fetch("/public/demo.tpk", { cache: "no-store" });
-  if (!packageResponse.ok) throw new Error(`/public/demo.tpk returned HTTP ${packageResponse.status}`);
-  const packageBytes = await packageResponse.arrayBuffer();
+  const manifestResource = await proofResource("/apps/mobile/apple-host-audio-proof.json");
+  const manifest = JSON.parse(new TextDecoder().decode(manifestResource.bytes));
+  const [pageResource, bootstrapResource, packageResource, originalPlayer, instrumentedPlayer, instrumentedWorklet, provenanceResource] = await Promise.all([
+    proofResource("/"),
+    proofResource("/apps/mobile/apple-host-audio-proof-bootstrap.js"),
+    proofResource("/public/demo.tpk"),
+    proofResource("/apps/mobile/player-mobile.original.js"),
+    proofResource("/apps/mobile/player-mobile.js"),
+    proofResource("/apps/mobile/audio-worklet.js"),
+    proofResource("/apps/mobile/audio-worklet.provenance.json"),
+  ]);
+  const packageBytes = packageResource.bytes;
   if (packageBytes.byteLength !== manifest.packageSize || await digest(packageBytes) !== manifest.packageSha256) {
     throw new Error("fetched proof TPK size/SHA-256 does not match its build-time identity");
   }
-  const workletProvenanceResponse = await fetch("/apps/mobile/audio-worklet.provenance.json", { cache: "no-store" });
-  if (!workletProvenanceResponse.ok) throw new Error("worklet provenance manifest is missing from the proof build");
-  const [originalPlayerBytes, instrumentedWorkletBytes, workletProvenance] = await Promise.all([
-    resourceBytes("/apps/mobile/player-mobile.original.js"),
-    resourceBytes("/apps/mobile/audio-worklet.js"),
-    workletProvenanceResponse.json(),
-  ]);
-  await verifyAppleProofArtifactProvenance(manifest, originalPlayerBytes, instrumentedWorkletBytes, workletProvenance);
-  if (await resourceSha256("/apps/mobile/player-mobile.js") !== manifest.playerSha256) throw new Error("running player artifact differs from the proof manifest");
+  if (await digest(instrumentedPlayer.bytes) !== manifest.playerSha256) {
+    throw new Error("player bytes delivered for this proof run differ from the manifest SHA-256");
+  }
+  const workletProvenance = JSON.parse(new TextDecoder().decode(provenanceResource.bytes));
+  await verifyAppleProofArtifactProvenance(manifest, originalPlayer.bytes, instrumentedWorklet.bytes, workletProvenance);
+  const controlledFixtureSnapshot = location.protocol === "http:" && location.hostname === "127.0.0.1"
+    && Capacitor.getPlatform() === "web"
+    && [manifestResource, pageResource, bootstrapResource, packageResource, originalPlayer, instrumentedPlayer,
+      instrumentedWorklet, provenanceResource].every(({ runSnapshot }) => runSnapshot);
+  manifest.assetDelivery = {
+    status: controlledFixtureSnapshot ? "controlled-loopback-fixture-snapshot" : "resource-observation-only",
+    description: controlledFixtureSnapshot
+      ? "The supported loopback fixture server served proof-critical resources from its immutable per-run startup snapshot; its marker is a delivery declaration, not authentication for arbitrary origins."
+      : "Hashes describe fetched resources only. Native, remote, file, and uncontrolled server deliveries do not establish executable byte identity.",
+    resourceObservations: {
+      player: { sha256: await digest(instrumentedPlayer.bytes), size: instrumentedPlayer.bytes.byteLength },
+      worklet: { sha256: await digest(instrumentedWorklet.bytes), size: instrumentedWorklet.bytes.byteLength },
+      package: { sha256: await digest(packageBytes), size: packageBytes.byteLength },
+    },
+  };
   return manifest;
 }
 
@@ -521,17 +490,22 @@ async function finishProof(audioEvents, manifest, identity, initialError = null)
       observerOverflow: audioEvents?.overflow === true,
       audioQuantumOverwrites: audioEvents?.audioQuantumOverwrites ?? null,
       captureErrors: [...captureErrors],
-      sourceProvenance: manifest.provenance,
+      buildManifestProvenance: manifest.provenance,
       package: { file: "demo.tpk", sha256: manifest.packageSha256, size: manifest.packageSize },
     };
   }
   result.workletAudioEvents ??= records;
-  result.playerSha256 ??= manifest.playerSha256;
-  result.workletSha256 ??= manifest.workletSha256;
-  result.sourceProvenance = manifest.provenance;
+  const artifactIdentity = projectAppleProofAssetIdentity(manifest.assetDelivery, {
+    playerExecuted: playerExecutionObserved,
+    workletExecuted: records.some((row) => row.direction === "out" && row.kind === "load"),
+  });
+  Object.assign(result, artifactIdentity);
+  result.buildManifestProvenance = manifest.provenance;
+  delete result.sourceProvenance;
   result.package = { file: "demo.tpk", sha256: manifest.packageSha256, size: manifest.packageSize };
+  result.collectionStatus = failureReason === null ? "complete" : "incomplete";
   enableDownload(result, identity);
-  setStatus(`Collection captured; acceptance ${result.acceptanceStatus}.\nReason: ${result.failureReason ?? "No validation failure."}\nHost: ${identity.kind ?? "unknown"} ${identity.osVersion ?? "OS unknown"}; Safari ${identity.browserVersion ?? "n/a"}; WebKit ${identity.webkitVersion ?? "unknown"}\nDownload the report JSON for full events, identity provenance, hashes, and counters.`);
+  setStatus(`Collection ${result.collectionStatus}; acceptance ${result.acceptanceStatus}.\n${failureReason === null ? "Reason" : "Failure"}: ${result.failureReason ?? "No validation failure."}\nHost: ${identity.kind ?? "unknown"} ${identity.osVersion ?? "OS unknown"}\n${runtimeLabel(identity)}\nDownload the report JSON for full events, identity provenance, hashes, and counters.`);
 }
 
 async function pollForCompletion(manifest, identity) {
@@ -539,11 +513,12 @@ async function pollForCompletion(manifest, identity) {
   inFlight = true;
   try {
     const audioEvents = await requestAudioEvents();
+    lastAudioEvents = audioEvents;
     const invalidStop = audioEvents.events?.some((row) => row.direction === "out" && row.kind === "stop"
       && normalizeAsset(row.asset) === "media/mobile-invalid-audio.ogg");
     if (invalidStop) await finishProof(audioEvents, manifest, identity);
   } catch (error) {
-    await finishProof({ events: [], overflow: false, hostAudioLoopCaptures: [],
+    await finishProof(lastAudioEvents ?? { events: [], overflow: false, hostAudioLoopCaptures: [],
       invalidAudioSilenceCaptures: [], hostAudioSilenceCaptures: [] }, manifest, identity, error);
   } finally {
     inFlight = false;
@@ -564,7 +539,7 @@ startButton.addEventListener("click", async (event) => {
       kind: "unsupported-host", userAgent: navigator.userAgent, automationHints: [],
       capacitorPlatform: Capacitor.getPlatform(), identityError: String(error),
     }));
-    setStatus(`Collector armed. On iOS use an external keyboard. If needed, press Enter until the demo board appears, then press ${manifest.compressedAudio.sequence.startKey} on a real keyboard. The game receives that trusted key through its production input path.\nHost: ${identity.kind} ${identity.osVersion ?? "OS unknown"}; WebKit ${identity.webkitVersion ?? "unknown"}`);
+    setStatus(`Collector armed. On iOS use an external keyboard. If needed, press Enter until the demo board appears, then press ${manifest.compressedAudio.sequence.startKey} on a real keyboard. The game receives that trusted key through its production input path.\nHost: ${identity.kind} ${identity.osVersion ?? "OS unknown"}\n${runtimeLabel(identity)}`);
     await waitForTrustedKey(manifest.compressedAudio.sequence.startKey);
     const graphWaitDeadline = Date.now() + 10_000;
     let context;
@@ -576,10 +551,10 @@ startButton.addEventListener("click", async (event) => {
     if (!(context instanceof AudioContext) || context.state === "closed") throw new Error("no live production AudioContext is available after the operator's start key");
     if (probe === null) throw new Error("production AudioWorklet observer is absent; proof instrumentation was not loaded");
     await context.resume();
-    setStatus(`Started through the production P-key input handler. Waiting for fixture events and the invalid-media control.\nHost: ${identity.kind} ${identity.osVersion ?? "OS unknown"}; WebKit ${identity.webkitVersion ?? "unknown"}`);
+    setStatus(`Started through the production P-key input handler. Waiting for fixture events and the invalid-media control.\nHost: ${identity.kind} ${identity.osVersion ?? "OS unknown"}\n${runtimeLabel(identity)}`);
     pollTimer = globalThis.setInterval(() => { void pollForCompletion(manifest, identity); }, 1000);
     globalThis.setTimeout(() => {
-      void finishProof({ events: [], overflow: false, hostAudioLoopCaptures: [],
+      void finishProof(lastAudioEvents ?? { events: [], overflow: false, hostAudioLoopCaptures: [],
         invalidAudioSilenceCaptures: [], hostAudioSilenceCaptures: [] }, manifest, identity,
       "proof sequence did not reach its invalid-media stopping event within 180 seconds");
     }, 180_000);
@@ -588,16 +563,20 @@ startButton.addEventListener("click", async (event) => {
       schemaVersion: 1,
       resultStatus: "fail",
       acceptanceStatus: "fail",
+      collectionStatus: "incomplete",
+      failureReason: String(error),
       hostIdentity: identity,
       packageSha256: manifest?.packageSha256 ?? null,
       packageSize: manifest?.packageSize ?? null,
-      playerSha256: manifest?.playerSha256 ?? null,
-      workletSha256: manifest?.workletSha256 ?? null,
+      ...projectAppleProofAssetIdentity(manifest?.assetDelivery, {
+        playerExecuted: playerExecutionObserved,
+        workletExecuted: false,
+      }),
       packagedAssetIntegrity: [...integrityRows.values()],
       hostAudioDecodeInputs: decodeInputs,
       workletAudioEvents: [],
       captureErrors: [...captureErrors],
-      sourceProvenance: manifest?.provenance ?? null,
+      buildManifestProvenance: manifest?.provenance ?? null,
     };
     enableDownload(failure, identity);
     setStatus(`Unable to start proof; acceptance fail: ${String(error)}\nDownload the failure report JSON.`);
@@ -609,5 +588,6 @@ Capacitor.Plugins ??= {};
 Capacitor.Plugins.Filesystem ??= Filesystem;
 const player = document.createElement("script");
 player.src = "/apps/mobile/player-mobile.js";
+player.onload = () => { playerExecutionObserved = true; };
 player.onerror = () => setStatus("The production mobile player bundle failed to load.");
 document.body.appendChild(player);

@@ -132,9 +132,9 @@ function validateCompressedAudioProofData({
   const isIOS = hostIdentity?.observedHostPlatform === "capacitor-ios"
     || hostIdentity?.kind === "capacitor-ios-engine-version-observed";
   const supportFloor = isMacOS ? [15, 4] : isIOS ? [18, 4] : null;
-  const olderAppleHost = supportFloor !== null && supportFloorVersion !== null
-    && (Number(supportFloorVersion[1]) < supportFloor[0]
-      || Number(supportFloorVersion[1]) === supportFloor[0] && Number(supportFloorVersion[2]) < supportFloor[1]);
+  const olderAppleHost = supportFloor === null || supportFloorVersion === null ? null
+    : Number(supportFloorVersion[1]) < supportFloor[0]
+      || Number(supportFloorVersion[1]) === supportFloor[0] && Number(supportFloorVersion[2]) < supportFloor[1];
   requireCondition(Array.isArray(records), "mobile worklet event trace is missing");
   requireCondition(Array.isArray(loopCaptures), "mobile worklet loop-capture trace is missing");
   requireCondition(Array.isArray(invalidAudioSilenceCaptures), "invalid-media isolated-silence trace is missing");
@@ -216,7 +216,8 @@ function validateCompressedAudioProofData({
         headerLengthTicks: expected.expectedLengthTicks, readyLengthTicks: null,
         status: error.code === "format.unsupported" && silence.outputPeak === 0 ? "unsupported" : "failed",
         code: error.code,
-        requiredBySupportFloor: olderAppleHost && (expected.format === "ogg-opus" || expected.format === "ogg-vorbis"),
+        requiredBySupportFloor: olderAppleHost === null ? null
+          : olderAppleHost && (expected.format === "ogg-opus" || expected.format === "ogg-vorbis"),
         sampleRateHz: silence.sampleRate,
         loop: false, observedSilenceFrames: silence.capturedFrames, outputPeak: silence.outputPeak,
       });
@@ -296,7 +297,8 @@ function validateCompressedAudioProofData({
       fixtureSha256: integrity.sha256,
       fixtureSize: integrity.size,
       headerLengthTicks: expected.expectedLengthTicks,
-      requiredBySupportFloor: olderAppleHost && (expected.format === "ogg-opus" || expected.format === "ogg-vorbis"),
+      requiredBySupportFloor: olderAppleHost === null ? null
+        : olderAppleHost && (expected.format === "ogg-opus" || expected.format === "ogg-vorbis"),
       readyLengthTicks: ready.lengthTicks,
       sampleRateHz: preparation.outputRateHz,
       periodFrames: preparation.periodFrames,
@@ -367,8 +369,6 @@ function validateCompressedAudioProofData({
       capture: "proof-instrumented production AudioWorklet PCM output; not Android speaker/acoustic evidence",
     } : {
       hostIdentity,
-      playerSha256: hostIdentity.playerSha256,
-      workletSha256: hostIdentity.workletSha256,
       capture: "proof-instrumented production AudioWorklet PCM output; not speaker/acoustic evidence",
     }),
     packageSha256,
