@@ -338,7 +338,11 @@ function currentPage(): string {
 }
 function playerPageUrl(page: string): string {
   const url = new URL(`${APP_SCHEME}://player/${page}`);
-  if (process.argv.includes("--tkr-test-startup-trace")) url.searchParams.set("__tkrStartupTrace", "1");
+  if (process.argv.includes("--tkr-test-startup-trace")) {
+    url.searchParams.set("__tkrStartupTrace", "1");
+    const expectedPackageSha256 = argumentValue(process.argv, "--tkr-test-expected-package-sha256");
+    if (expectedPackageSha256 !== null) url.searchParams.set("__tkrExpectedPackageSha256", expectedPackageSha256);
+  }
   return url.toString();
 }
 

@@ -1,71 +1,160 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { desktopStartupFailure, hasAdvancingLiveStatus } from "../startup-diagnostics.mjs";
+import {
+  desktopStartupFailure,
+  hasAdvancingLiveStatus,
+  hasCompleteStartupTrace,
+  hasReadyDesktopStatus,
+  observedDesktopTarget,
+  REQUIRED_STARTUP_STAGES,
+  selectExpectedDesktopTarget,
+  STARTUP_SNAPSHOT_EXPRESSION,
+} from "../startup-diagnostics.mjs";
 
+const HASH = "a".repeat(64);
+const OTHER_HASH = "b".repeat(64);
 const target = {
   id: "page-1",
   type: "page",
-  url: "app://player/packages/runner-desktop/app/player.html?__tkrStartupTrace=1",
+  url: `app://player/packages/runner-desktop/app/player.html?__tkrStartupTrace=1&__tkrExpectedPackageSha256=${HASH}`,
   title: "TK Reawakened player",
   webSocketDebuggerUrl: "ws://must-not-leak",
 };
 
-const page = {
-  href: target.url,
-  readyState: "complete",
-  title: target.title,
-  status: { text: "opening game…", hidden: false },
-  bridge: { launchInfo: "function", openPackage: "function", debug: "function" },
-  live: null,
-  startupTrace: {
-    current: "package-open.pending",
-    events: [
-      { stage: "renderer.started", elapsedMs: 0 },
-      { stage: "launch-info.resolved", elapsedMs: 12 },
-      { stage: "package-open.pending", elapsedMs: 13 },
-    ],
-  },
-};
+function startupTrace(hash = HASH) {
+  return {
+    current: "live-status.published",
+    expectedPackageSha256: hash,
+    packageSha256: hash,
+    events: REQUIRED_STARTUP_STAGES.map((stage, elapsedMs) => ({ stage, elapsedMs })),
+  };
+}
 
-test("startup timeout preserves target and exact pending startup stage without claiming audio", async () => {
-  let request;
+test("target selection requires the exact app page and preserves safe metadata", () => {
+  const wrongType = { ...target, id: "worker", type: "worker" };
+  const wrongUrl = { ...target, id: "other-page", url: "app://player/packages/other.html" };
+
+  assert.deepEqual(selectExpectedDesktopTarget([wrongType, wrongUrl, target], target.url), target);
+  assert.equal(selectExpectedDesktopTarget([wrongType, wrongUrl], target.url), null);
+  assert.deepEqual(observedDesktopTarget([wrongUrl]), {
+    id: "other-page",
+    type: "page",
+    url: "app://player<path>",
+    title: "TK Reawakened player",
+  });
+});
+
+test("readiness requires positive error-free status bound to the complete requested-package trace", () => {
+  assert.equal(hasAdvancingLiveStatus(null), false);
+  assert.equal(hasAdvancingLiveStatus({ tick: 0 }), false);
+  assert.equal(hasAdvancingLiveStatus({ tick: 1, error: "failed" }), false);
+  assert.equal(hasAdvancingLiveStatus({ tick: 1 }), true);
+
+  assert.equal(hasCompleteStartupTrace(startupTrace(), HASH), true);
+  assert.equal(hasCompleteStartupTrace(startupTrace(OTHER_HASH), HASH), false);
+  assert.equal(hasCompleteStartupTrace({ ...startupTrace(), events: startupTrace().events.slice(0, -1) }, HASH), false);
+  assert.equal(hasCompleteStartupTrace(startupTrace(), "short"), false);
+  assert.equal(hasReadyDesktopStatus({ tick: 1 }, startupTrace(), HASH, true), true);
+  assert.equal(hasReadyDesktopStatus({ tick: 1 }, startupTrace(OTHER_HASH), HASH, true), false);
+  assert.equal(hasReadyDesktopStatus({ tick: 1 }, null, HASH, false), true);
+});
+
+test("startup timeout preserves target metadata and pending stages without audio claims", async () => {
   const failure = await desktopStartupFailure({
     reason: "the live page published no status",
     target,
-    evaluatePage: async (expression, options) => {
-      request = { expression, options };
-      return page;
-    },
+    expectedUrl: target.url,
+    evaluatePage: async () => ({
+      href: target.url,
+      readyState: "complete",
+      title: target.title,
+      status: { text: "opening game…", hidden: false },
+      bridge: { launchInfo: "function", openPackage: "function", debug: "function" },
+      live: null,
+      startupTrace: {
+        current: "package-open.pending",
+        expectedPackageSha256: HASH,
+        packageSha256: null,
+        events: [
+          { stage: "renderer.started", elapsedMs: 0 },
+          { stage: "launch-info.resolved", elapsedMs: 12 },
+          { stage: "package-open.pending", elapsedMs: 13 },
+        ],
+      },
+    }),
   });
 
   assert.equal(failure.name, "DesktopStartupError");
   assert.match(failure.message, /the live page published no status/);
   assert.match(failure.message, /package-open\.pending/);
   assert.match(failure.message, /launch-info\.resolved/);
-  assert.match(failure.message, /app:\/\/player/);
   assert.match(failure.message, /"type":"page"/);
+  assert.match(failure.message, /"id":"page-1"/);
   assert.doesNotMatch(failure.message, /ws:\/\/must-not-leak|audio success/i);
-  assert.equal(request.options.timeoutMs, 1_500);
-  assert.match(request.expression, /document\.readyState/);
-  assert.match(request.expression, /window\.__tkrStartupTrace/);
+  assert.match(STARTUP_SNAPSHOT_EXPRESSION, /slice\(-32\)/);
+  assert.match(STARTUP_SNAPSHOT_EXPRESSION, /slice\(0, limit\)/);
 });
 
-test("snapshot capture errors preserve the readiness failure and report the capture problem", async () => {
+test("readiness and snapshot errors retain bounded redacted evidence", async () => {
+  const privatePath = "/Users/jensen/private/descriptor-path";
+  const events = Array.from({ length: 40 }, (_, elapsedMs) => ({
+    stage: `stage-${elapsedMs}`,
+    elapsedMs,
+    error: `${privatePath} ${"x".repeat(1_000)}`,
+  }));
   const failure = await desktopStartupFailure({
-    reason: "the live page published no status",
+    reason: `poll rejected at ${privatePath}`,
+    originalError: new Error(`descriptor read failed: C:\\Users\\jensen\\private\\install.json ${privatePath}`),
     target,
-    evaluatePage: async () => { throw new Error("renderer stopped responding"); },
+    expectedUrl: target.url,
+    evaluatePage: async () => ({
+      href: target.url,
+      title: "player",
+      status: { text: `${privatePath} ${"s".repeat(1_000)}`, hidden: false },
+      live: { tick: 0, error: `decode failed at ${privatePath}` },
+      visibilityState: "visible",
+      hasFocus: false,
+      startupProgress: {
+        frameCallbacks: 1_000,
+        advanceResolutions: 999,
+        advanceErrors: 1,
+        submittedTicks: 0,
+        lastSubmittedTicks: 0,
+        lastTick: 0,
+        lastFrameElapsedMs: 30_000,
+        lastAdvanceElapsedMs: 29_900,
+        lastAdvanceError: `${privatePath} ${"e".repeat(1_000)}`,
+      },
+      startupTrace: { current: "startup.error", expectedPackageSha256: HASH, packageSha256: HASH, events },
+    }),
   });
 
-  assert.match(failure.message, /the live page published no status/);
-  assert.match(failure.message, /renderer stopped responding/);
-  assert.match(failure.message, /"page":null/);
-  assert.doesNotMatch(failure.message, /audio success/i);
+  assert.match(failure.message, /poll rejected/);
+  assert.match(failure.message, /descriptor read failed/);
+  assert.match(failure.message, /decode failed/);
+  assert.doesNotMatch(failure.message, /\/Users\/jensen\/private|C:\\Users\\jensen\\private|ws:\/\/must-not-leak/);
+  assert.match(failure.message, /"hasFocus":false/);
+  assert.match(failure.message, /"frameCallbacks":1000/);
+  assert.ok(failure.message.includes("<path>"));
+  assert.ok(failure.message.length < 15_000);
+  assert.match(failure.message, /"events":\[\{"stage":"stage-8"/);
+  assert.match(STARTUP_SNAPSHOT_EXPRESSION, /startupProgress/);
 });
-test("readiness requires a positive live tick", () => {
-  assert.equal(hasAdvancingLiveStatus(null), false);
-  assert.equal(hasAdvancingLiveStatus({ tick: 0 }), false);
-  assert.equal(hasAdvancingLiveStatus({}), false);
-  assert.equal(hasAdvancingLiveStatus({ tick: 1 }), true);
+
+test("snapshot failure retains the original polling error and selected target", async () => {
+  const failure = await desktopStartupFailure({
+    reason: "the live page polling evaluation failed",
+    originalError: new Error("renderer stopped responding"),
+    target,
+    expectedUrl: target.url,
+    evaluatePage: async () => { throw new Error("snapshot request failed at /private/cache/package"); },
+  });
+
+  assert.match(failure.message, /the live page polling evaluation failed/);
+  assert.match(failure.message, /renderer stopped responding/);
+  assert.match(failure.message, /snapshot request failed/);
+  assert.match(failure.message, /"id":"page-1"/);
+  assert.match(failure.message, /"page":null/);
+  assert.doesNotMatch(failure.message, /\/private\/cache|ws:\/\/must-not-leak/);
 });

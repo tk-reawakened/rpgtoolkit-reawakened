@@ -8,14 +8,71 @@ import { createLiveSession, type LiveSession } from "@tk-reawakened/runner-web/l
 import { createDiagnosticsMode, exposeDiagnosticsMode, isDiagnosticsToggle, type DiagnosticsHook, type DiagnosticsMode } from "@tk-reawakened/runner-web/diagnostics-mode";
 import { createObservedHostGeometry, observeHostState, reapplyObservedGeometryBeforePointer, reconcileObservedGeometryAfterAdvance, reconcileObservedHostFeaturesAfterAdvance, stampPendingInputs, type HostViewport, type PendingInput } from "@tk-reawakened/runner-web/host-state";
 
-type DesktopStartupTrace = { readonly current: string; readonly events: readonly { readonly stage: string; readonly elapsedMs: number; readonly error?: string }[] };
-declare global { interface Window { desktop?: DesktopHost; __live?: { tick: number; readonly stateHash: string; drawHash: string; board: string | null; player: { x: number; y: number } | null; error?: string }; __session?: LiveSession; __tkrDiagnostics?: DiagnosticsHook; __tkrAudioCueObserver?: (cue: AudioCue) => void; __tkrStartupTrace?: DesktopStartupTrace } }
+type DesktopStartupTrace = {
+  readonly current: string;
+  readonly expectedPackageSha256: string | null;
+  readonly packageSha256: string | null;
+  readonly events: readonly { readonly stage: string; readonly elapsedMs: number; readonly error?: string }[];
+};
+type DesktopStartupProgress = {
+  frameCallbacks: number;
+  advanceResolutions: number;
+  advanceErrors: number;
+  submittedTicks: number;
+  lastSubmittedTicks: number;
+  lastTick: number;
+  lastFrameElapsedMs: number;
+  lastAdvanceElapsedMs: number;
+  lastAdvanceError: string | null;
+};
+declare global { interface Window { desktop?: DesktopHost; __live?: { tick: number; readonly stateHash: string; drawHash: string; board: string | null; player: { x: number; y: number } | null; error?: string }; __session?: LiveSession; __tkrDiagnostics?: DiagnosticsHook; __tkrAudioCueObserver?: (cue: AudioCue) => void; __tkrStartupTrace?: DesktopStartupTrace; __tkrStartupProgress?: DesktopStartupProgress } }
 const startupTraceEnabled = new URLSearchParams(window.location.search).get("__tkrStartupTrace") === "1";
 const startupTraceStartedAt = startupTraceEnabled ? performance.now() : 0;
-function markStartup(stage: string, error?: unknown): void {
+const expectedPackageSha256Candidate = startupTraceEnabled
+  ? new URLSearchParams(window.location.search).get("__tkrExpectedPackageSha256")
+  : null;
+const startupTraceExpectedPackageSha256 = expectedPackageSha256Candidate !== null && /^[a-f0-9]{64}$/.test(expectedPackageSha256Candidate)
+  ? expectedPackageSha256Candidate
+  : null;
+const startupProgress: DesktopStartupProgress | undefined = startupTraceEnabled ? {
+  frameCallbacks: 0,
+  advanceResolutions: 0,
+  advanceErrors: 0,
+  submittedTicks: 0,
+  lastSubmittedTicks: 0,
+  lastTick: 0,
+  lastFrameElapsedMs: 0,
+  lastAdvanceElapsedMs: 0,
+  lastAdvanceError: null,
+} : undefined;
+if (startupProgress !== undefined) window.__tkrStartupProgress = startupProgress;
+function startupTraceText(value: unknown): string {
+  return String(value)
+    .replace(/\bfile:\/\/\/[^\s"'<>]*/gi, "file://<path>")
+    .replace(/(?<![:/])\/[^\s"'<>]*/g, "<path>")
+    .replace(/\b[A-Za-z]:[\\/][^\s"'<>]*/g, "<path>")
+    .slice(0, 240);
+}
+function markStartup(stage: string, error?: unknown, packageSha256?: string): void {
   if (!startupTraceEnabled) return;
-  const event = { stage, elapsedMs: Math.round(performance.now() - startupTraceStartedAt), ...(error === undefined ? {} : { error: String(error) }) };
-  window.__tkrStartupTrace = { current: stage, events: [...(window.__tkrStartupTrace?.events ?? []), event] };
+  const previous = window.__tkrStartupTrace;
+  const event = {
+    stage,
+    elapsedMs: Math.round(performance.now() - startupTraceStartedAt),
+    ...(error === undefined ? {} : { error: startupTraceText(error instanceof Error ? error.message : error) }),
+  };
+  window.__tkrStartupTrace = {
+    current: stage,
+    expectedPackageSha256: startupTraceExpectedPackageSha256,
+    packageSha256: packageSha256 ?? previous?.packageSha256 ?? null,
+    events: [...(previous?.events ?? []).slice(-31), event],
+  };
+}
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer);
+  let hex = "";
+  for (const byte of new Uint8Array(digest)) hex += byte.toString(16).padStart(2, "0");
+  return hex;
 }
 
 markStartup("renderer.started");
@@ -138,8 +195,17 @@ function offerLibrary(host: DesktopHost, info: LaunchInfo, stage: Stage): void {
 async function play(host: DesktopHost, opened: { readonly name: string; readonly bytes: Uint8Array; readonly descriptor: unknown }, stage: Stage): Promise<void> {
   const { canvas, status, viewport } = stage;
   markStartup("game-package.decode.pending");
+  let packageSha256: string | undefined;
+  if (startupTraceEnabled) {
+    if (startupTraceExpectedPackageSha256 === null) throw new Error("test startup trace is missing the requested package digest");
+    packageSha256 = await sha256Hex(opened.bytes);
+    markStartup("game-package.identity.checked", undefined, packageSha256);
+    if (packageSha256 !== startupTraceExpectedPackageSha256) {
+      throw new Error("loaded package bytes did not match the requested package digest");
+    }
+  }
   const pkg = await interactivePackage(opened.name, new Uint8Array(opened.bytes), opened.descriptor);
-  markStartup("game-package.decode.resolved");
+  markStartup("game-package.decode.resolved", undefined, packageSha256);
   const files = pkg.files;
   markStartup("bundled-manifest.pending");
   const listed = (await (await fetch("/apps/desktop/bundled.json")).json()) as { readonly files: readonly string[] };
@@ -214,6 +280,20 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
   const fallbackControlKeys = new Set<string>();
   let fallbackActionSequence = 0;
   let disposed = false;
+  let markStartupAdvancePending: (() => void) | null = startupTraceEnabled
+    ? () => {
+      markStartup("first-advance.pending");
+      markStartupAdvancePending = null;
+    }
+    : null;
+  let markStartupPositiveTick: ((tick: number) => void) | null = startupTraceEnabled
+    ? (tick) => {
+      if (tick > 0) {
+        markStartup("live-status.published");
+        markStartupPositiveTick = null;
+      }
+    }
+    : null;
   // Set when the mode turns on, so the next frame fills the overlays at once rather than waiting for the strip's second.
   let refreshDiagnostics = true;
   const showDiagnostics = (on: boolean): void => {
@@ -327,6 +407,12 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
     previous = now;
     const ticks = Math.floor(accumulator / stepMs);
     accumulator -= ticks * stepMs;
+    if (startupProgress !== undefined) {
+      startupProgress.frameCallbacks += 1;
+      startupProgress.lastFrameElapsedMs = Math.round(performance.now() - startupTraceStartedAt);
+      startupProgress.lastSubmittedTicks = ticks;
+      startupProgress.submittedTicks += ticks;
+    }
     const geometryNeedsTick = reapplyObservedGeometryBeforePointer(session.displayGeometry(), observedGeometry, pending);
     if (ticks === 0 && geometryNeedsTick) {
       requestAnimationFrame(draw);
@@ -336,9 +422,13 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
     const submittedActionSequence = fallbackActionSequence;
     pending = [];
     const tickBeforeAdvance = session.tick();
-    const firstAdvance = window.__live === undefined;
-    if (firstAdvance) markStartup("first-advance.pending");
+    markStartupAdvancePending?.();
     void session.advance(ticks, inputs).then(() => {
+      if (startupProgress !== undefined) {
+        startupProgress.advanceResolutions += 1;
+        startupProgress.lastAdvanceElapsedMs = Math.round(performance.now() - startupTraceStartedAt);
+        startupProgress.lastTick = session.tick();
+      }
       if (disposed) return;
       if (session.tick() !== tickBeforeAdvance) touchControls.acknowledgeSubmittedBatch(submittedActionSequence);
       reconcileObservedHostFeaturesAfterAdvance(session.engine.hostFeatures(), hostObserver, pending);
@@ -357,7 +447,8 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
         ? { tick: session.tick(), stateHash: readStateHash(), drawHash: frame.drawHash, board: session.boardKey(), player }
         : { tick: session.tick(), get stateHash(): string { return readStateHash(); }, drawHash: frame.drawHash, board: session.boardKey(), player };
       window.__live = result;
-      if (firstAdvance) markStartup("live-status.published");
+      if (startupProgress !== undefined) startupProgress.lastTick = result.tick;
+      markStartupPositiveTick?.(result.tick);
       const audioError = session.audioError();
       // The project's title (main-file row 56): the game's own title, its board-vector count and the measured frame rate.
       titleFrames += 1;
@@ -388,6 +479,11 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
       refreshDiagnostics = false;
       requestAnimationFrame(draw);
     }).catch((error: unknown) => {
+      if (startupProgress !== undefined) {
+        startupProgress.advanceErrors += 1;
+        startupProgress.lastAdvanceElapsedMs = Math.round(performance.now() - startupTraceStartedAt);
+        startupProgress.lastAdvanceError = startupTraceText(error instanceof Error ? error.message : error);
+      }
       markStartup("runtime.error", error);
       console.error(`player stopped at tick ${session.tick()}`, error);
       window.__live = { tick: session.tick(), stateHash: session.stateHash(), drawHash: "", board: session.boardKey(), player: session.playerPosition(), error: String(error) };

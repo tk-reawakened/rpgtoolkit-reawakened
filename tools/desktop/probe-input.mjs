@@ -14,21 +14,27 @@
 
 import { spawn } from "node:child_process";
 import { execFileSync } from "node:child_process";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { judgeMovement } from "./probe-judge.mjs";
 import { electronBinary } from "./electron-binary.mjs";
 import { probeDesktopCsp } from "./probe-csp.mjs";
 import { probeSf3Production } from "./sf3-production.mjs";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { browserDebuggingPort, parseDebuggerPort, waitForDebuggerPort } from "./debugger-ports.mjs";
 import { stopChild } from "./child-process.mjs";
 import { connect } from "./cdp-client.mjs";
 import { gpuFallbackArgs, InfrastructureError, launchWithRecovery } from "./gpu-retry.mjs";
 import { BinaryReader, deriveGameId, derivePackageIdentity, loadPackage, readDistributionManifest, readMainFile, writeDistributionPackage, writeMainFile } from "@tk-reawakened/core";
-import { desktopStartupFailure, hasAdvancingLiveStatus } from "./startup-diagnostics.mjs";
+import {
+  desktopStartupFailure,
+  hasAdvancingLiveStatus,
+  hasReadyDesktopStatus,
+  observedDesktopTarget,
+  selectExpectedDesktopTarget,
+} from "./startup-diagnostics.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
@@ -37,6 +43,13 @@ const dist = join(root, "packages", "runner-desktop", "dist");
 function argument(name, fallback) {
   const at = process.argv.indexOf(name);
   return at >= 0 ? resolve(process.argv[at + 1] ?? "") : fallback;
+}
+function rawArgument(name) {
+  let found = null;
+  for (let index = 0; index < process.argv.length; index += 1) {
+    if (process.argv[index] === name) found = process.argv[index + 1] ?? "";
+  }
+  return found;
 }
 
 
@@ -183,6 +196,23 @@ function packagePath() {
   );
   return out;
 }
+function sha256PackageFile(file) {
+  try {
+    if (!statSync(file).isFile()) throw new Error();
+    return createHash("sha256").update(readFileSync(file)).digest("hex");
+  } catch {
+    throw new Error("the requested --game package is unavailable or is not a readable regular file");
+  }
+}
+
+function desktopPlayerUrl(traceEnabled, expectedPackageSha256) {
+  const url = new URL("app://player/packages/runner-desktop/app/player.html");
+  if (traceEnabled) {
+    url.searchParams.set("__tkrStartupTrace", "1");
+    url.searchParams.set("__tkrExpectedPackageSha256", expectedPackageSha256);
+  }
+  return url.toString();
+}
 function sf3ExpectedAudio(bankKind) {
   const bankPath = bankKind === "sf3"
     ? join(root, "packages", "synth", "test", "fixtures", "test-minimal.sf3")
@@ -211,21 +241,23 @@ function sf3ExpectedAudio(bankKind) {
   };
 }
 
-async function targets(port) {
+async function targets(port, expectedUrl) {
+  let observed = null;
   for (let attempt = 0; attempt < 200; attempt += 1) {
     try {
       const response = await fetch(`http://127.0.0.1:${port}/json/list`);
       if (response.ok) {
         const list = await response.json();
-        const page = list.find((entry) => typeof entry.url === "string" && entry.url.startsWith("app://"));
-        if (page !== undefined && page.webSocketDebuggerUrl !== undefined) return { targetId: page.id, webSocketDebuggerUrl: page.webSocketDebuggerUrl };
+        observed = observedDesktopTarget(list) ?? observed;
+        const page = selectExpectedDesktopTarget(list, expectedUrl);
+        if (page !== null) return { page, observed: page };
       }
     } catch {
       // The port is not listening yet.
     }
     await new Promise((wait) => setTimeout(wait, 100));
   }
-  throw new Error("the desktop page never appeared on the debugging port");
+  return { page: null, observed };
 }
 async function nodeDebuggerTarget(port) {
   for (let attempt = 0; attempt < 200; attempt += 1) {
@@ -398,12 +430,17 @@ function removeTemporaryDirectory(directory) {
 
 async function main() {
   let pkg = null;
+  let startupTrace = null;
+  let pageMetadata = null;
   let userDataDirectory = null;
   let child = null;
   let page = null;
   let mainDebugger = null;
   const log = [];
   const sleep = (ms) => new Promise((wait) => setTimeout(wait, ms));
+  const traceEnabled = !process.argv.includes("--verify-startup-trace-disabled");
+  let expectedPackageSha256 = null;
+  let expectedPageUrl = null;
 
   /**
    * Launch Electron, attach both debuggers, and wait until the live page publishes its first status. This is the only
@@ -424,22 +461,23 @@ async function main() {
         if (match !== null) inspectorPort = parseDebuggerPort(match[1]);
       }
     };
+    const args = [
+      "--remote-debugging-port=0",
+      "--remote-debugging-address=127.0.0.1",
+      "--inspect=127.0.0.1:0",
+      `--user-data-dir=${directory}`,
+      // Attempt 0 keeps the platform's normal setup; a retry forces ANGLE's SwiftShader on a machine whose GPU died.
+      ...gpuFallbackArgs(process.platform, attempt),
+      dist,
+      "--user-data-dir", directory,
+      "--serve", root,
+      "--game", pkg,
+      "--page", "packages/runner-desktop/app/player.html",
+      ...(traceEnabled ? ["--tkr-test-startup-trace", "--tkr-test-expected-package-sha256", expectedPackageSha256] : []),
+    ];
     const spawned = spawn(
       electronBinary(),
-      [
-        "--remote-debugging-port=0",
-        "--remote-debugging-address=127.0.0.1",
-        "--inspect=127.0.0.1:0",
-        `--user-data-dir=${directory}`,
-        // Attempt 0 keeps the platform's normal setup; a retry forces ANGLE's SwiftShader on a machine whose GPU died.
-        ...gpuFallbackArgs(process.platform, attempt),
-        dist,
-        "--user-data-dir", directory,
-        "--serve", root,
-        "--game", pkg,
-        "--page", "packages/runner-desktop/app/player.html",
-        "--tkr-test-startup-trace",
-      ],
+      args,
       {
         cwd: root,
         stdio: ["ignore", "pipe", "pipe"],
@@ -461,7 +499,16 @@ async function main() {
         waitForDebuggerPort("Chromium remote-debugging port", () => browserDebuggingPort(directory), closed),
         waitForDebuggerPort("Node inspector port", () => inspectorPort, closed),
       ]);
-      const pageTarget = await targets(browserPort);
+      const discovery = await targets(browserPort, expectedPageUrl);
+      const pageTarget = discovery.page;
+      if (pageTarget === null) {
+        throw await desktopStartupFailure({
+          reason: "the exact live player page did not appear on the debugging port",
+          target: discovery.observed,
+          expectedUrl: expectedPageUrl,
+          evaluatePage: async () => { throw new Error("no exact live page target was attached"); },
+        });
+      }
       attachedPage = connect(pageTarget.webSocketDebuggerUrl);
       attachedDebugger = connect(await nodeDebuggerTarget(nodePort));
       const evaluateOnPage = async (expression, { timeoutMs } = {}) => {
@@ -469,23 +516,61 @@ async function main() {
         if (result.exceptionDetails !== undefined) throw new Error(result.exceptionDetails.text ?? "evaluation failed");
         return result.result.value;
       };
-      // The page pauses on blur; a headless launch may start unfocused, so take focus the way a click would.
-      await evaluateOnPage("document.querySelector('#screen')?.focus(); window.dispatchEvent(new Event('focus'));");
-      let live = null;
-      for (let poll = 0; poll < 80; poll += 1) {
-        live = await evaluateOnPage("window.__live ?? null");
-        if (hasAdvancingLiveStatus(live)) break;
-        await sleep(100);
-      }
-      const startupFailure = async (reason) => desktopStartupFailure({
+      const startupFailure = async (reason, originalError) => desktopStartupFailure({
         reason,
+        originalError,
         target: pageTarget,
+        expectedUrl: expectedPageUrl,
         evaluatePage: evaluateOnPage,
       });
-      if (live?.error !== undefined) throw await startupFailure(`the live player reported an error: ${String(live.error)}`);
-      if (!hasAdvancingLiveStatus(live)) throw await startupFailure("the live page did not publish an advancing status");
-      const startupTrace = await evaluateOnPage("window.__tkrStartupTrace ?? null");
-      return { child: spawned, page: attachedPage, mainDebugger: attachedDebugger, userDataDirectory: directory, opened: live, startupTrace, log: chunks };
+      let pageState = null;
+      try {
+        let exactPageUrl = false;
+        for (let poll = 0; poll < 40; poll += 1) {
+          const observedPage = await evaluateOnPage("({ href: window.location.href, readyState: document.readyState })", { timeoutMs: 1_500 });
+          if (observedPage?.href === expectedPageUrl) {
+            exactPageUrl = true;
+            break;
+          }
+          if (observedPage?.readyState !== "loading") {
+            throw new Error("the attached page settled at a URL other than the exact live player URL");
+          }
+          await sleep(50);
+        }
+        if (!exactPageUrl) throw new Error("the attached page did not settle at the exact live player URL");
+        await evaluateOnPage("document.querySelector('#screen')?.focus(); window.dispatchEvent(new Event('focus'));", { timeoutMs: 1_500 });
+        for (let poll = 0; poll < 80; poll += 1) {
+          pageState = await evaluateOnPage("({ href: window.location.href, live: window.__live ?? null, startupTrace: window.__tkrStartupTrace ?? null })", { timeoutMs: 1_500 });
+          if (pageState?.href !== expectedPageUrl) throw new Error("the attached page navigated away from the exact live player URL");
+          if (pageState?.live?.error !== undefined && pageState.live.error !== null) {
+            throw new Error(`the live player reported an error: ${String(pageState.live.error)}`);
+          }
+          if (hasReadyDesktopStatus(pageState?.live, pageState?.startupTrace, expectedPackageSha256, traceEnabled)) break;
+          await sleep(100);
+        }
+      } catch (error) {
+        throw await startupFailure("the live page focus/readiness evaluation failed", error);
+      }
+      if (!hasAdvancingLiveStatus(pageState?.live)) {
+        throw await startupFailure("the live page did not publish an advancing status bound to the requested package");
+      }
+      if (traceEnabled && !hasReadyDesktopStatus(pageState.live, pageState.startupTrace, expectedPackageSha256, true)) {
+        throw await startupFailure("the positive live tick did not carry the complete requested-package startup trace");
+      }
+      if (!traceEnabled && pageState.startupTrace !== null) {
+        throw await startupFailure("the player published a startup trace without the test-only trace flag");
+      }
+      const startupTrace = traceEnabled ? pageState.startupTrace : null;
+      return {
+        child: spawned,
+        page: attachedPage,
+        mainDebugger: attachedDebugger,
+        userDataDirectory: directory,
+        opened: pageState.live,
+        startupTrace,
+        target: observedDesktopTarget([pageTarget]),
+        log: chunks,
+      };
     } catch (error) {
       await cleanupProbe(spawned, attachedDebugger, attachedPage, directory);
       if (error instanceof Error) error.log = `${chunks.join("")}${error.log ?? ""}`;
@@ -495,13 +580,18 @@ async function main() {
 
   try {
     pkg = packagePath();
+    const requestedPackageSha256 = sha256PackageFile(pkg);
+    expectedPackageSha256 = rawArgument("--tkr-test-expected-package-sha256") ?? requestedPackageSha256;
+    if (!/^[a-f0-9]{64}$/.test(expectedPackageSha256)) throw new Error("the requested desktop package digest must be a lowercase SHA-256");
+    expectedPageUrl = desktopPlayerUrl(traceEnabled, expectedPackageSha256);
     const launched = await launchWithRecovery({ attempt: (attempt) => launch(attempt) });
     child = launched.value.child;
+    pageMetadata = launched.value.target;
     page = launched.value.page;
     mainDebugger = launched.value.mainDebugger;
     userDataDirectory = launched.value.userDataDirectory;
     const opened = launched.value.opened;
-    const startupTrace = launched.value.startupTrace;
+    startupTrace = launched.value.startupTrace;
     log.push(...launched.value.log);
 
     const evaluate = async (expression, { timeoutMs } = {}) => {
@@ -509,11 +599,21 @@ async function main() {
       if (result.exceptionDetails !== undefined) throw new Error(result.exceptionDetails.text ?? "evaluation failed");
       return result.result.value;
     };
+    if (!traceEnabled) {
+      console.log(JSON.stringify({
+        package: basename(pkg),
+        traceEnabled: false,
+        target: pageMetadata,
+        opened: { tick: opened.tick, error: opened.error ?? null },
+        startupTrace,
+      }, null, 2));
+      return;
+    }
     if (process.argv.includes("--sf3-production")) {
       const bankKindIndex = process.argv.indexOf("--expected-bank");
       if (bankKindIndex < 0) throw new Error("desktop SF3 production proof requires --expected-bank sf3|sf2");
       const proof = await probeSf3Production(page, evaluate, sleep, sf3ExpectedAudio(process.argv[bankKindIndex + 1]));
-      console.log(JSON.stringify({ package: pkg, startupTrace, sf3Production: proof }, null, 2));
+      console.log(JSON.stringify({ package: basename(pkg), target: pageMetadata, startupTrace, sf3Production: proof }, null, 2));
       return;
     }
     const status = () => evaluate("window.__live ?? null");
@@ -865,7 +965,7 @@ async function main() {
     }
 
     const report = {
-      package: pkg,
+      package: basename(pkg),
       error: authoredBoardProof === null && moved === null
         ? "no direction proved a one-tile tap (exactly 32 px on the tapped axis, no perpendicular drift) plus a continued hold (>= 64 px on that axis, perpendicular delta < 16 px)"
         : null,
@@ -883,7 +983,9 @@ async function main() {
     if (report.error !== null) process.exitCode = 1;
   } catch (error) {
     console.log(JSON.stringify({
-      package: pkg,
+      package: pkg === null ? null : basename(pkg),
+      target: pageMetadata,
+      startupTrace,
       error: String(error),
       infrastructure: error instanceof InfrastructureError,
       log: `${log.join("")}${error?.log ?? ""}`,

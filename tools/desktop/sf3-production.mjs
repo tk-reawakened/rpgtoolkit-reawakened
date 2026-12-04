@@ -121,6 +121,12 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
         bank: cues.find(cue => cue.kind === 'soundfont.set' && cue.asset === ${JSON.stringify(expected.bankAsset)}) ?? null,
         play: cues.find(cue => cue.kind === 'media.play' && cue.track === 'music'
           && cue.asset === ${JSON.stringify(expected.midiAsset)}) ?? null,
+        page: {
+          visibilityState: document.visibilityState,
+          hasFocus: document.hasFocus(),
+          startupTrace: window.__tkrStartupTrace ?? null,
+          startupProgress: window.__tkrStartupProgress ?? null,
+        },
       };
     })()`);
     if (live.live?.tick > 0 && live.graph !== null && (expected.missingBankControl || live.bank !== null) && live.play !== null) break;
@@ -558,6 +564,7 @@ export async function probeSf3Production(page, evaluate, sleep, expected) {
     gameBank: live.bank.asset,
     midiAsset: live.play.asset,
     tick: live.live.tick,
+    runtimePage: live.page,
     workletUrl: live.workletUrl,
     workletIdentity: {
       requestedUrl: live.workletUrl,
