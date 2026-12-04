@@ -130,7 +130,7 @@ test("desktop URL evidence preserves only app routes and redacts other payloads"
   assert.equal(safeDesktopUrl("not a URL with private-payload"), "<malformed-url>");
 
   const failure = await desktopStartupFailure({
-    reason: "bootstrap failed at data:text/plain,one two",
+    reason: "bootstrap failed at data:text/plain,first-secret SECOND_SECRET\nTHIRD_SECRET",
     originalError: new Error("CDP command rejected"),
     target: { ...target, url: "data:text/html,private-payload" },
     expectedUrl: "app://player/path?secret",
@@ -139,7 +139,7 @@ test("desktop URL evidence preserves only app routes and redacts other payloads"
   assert.match(failure.message, /CDP command rejected/);
   assert.match(failure.message, /snapshot rejected/);
   assert.match(failure.message, /app:\/\/player\/path/);
-  assert.doesNotMatch(failure.message, /private-payload|data:text|one two/);
+  assert.doesNotMatch(failure.message, /private-payload|data:text|first-secret|SECOND_SECRET|THIRD_SECRET/);
   assert.equal((failure.message.match(/snapshot rejected/g) ?? []).length, 1);
 });
 

@@ -28,17 +28,8 @@ import { stopChild } from "./child-process.mjs";
 import { connect } from "./cdp-client.mjs";
 import { gpuFallbackArgs, InfrastructureError, launchWithRecovery } from "./gpu-retry.mjs";
 import { BinaryReader, deriveGameId, derivePackageIdentity, loadPackage, readDistributionManifest, readMainFile, writeDistributionPackage, writeMainFile } from "@tk-reawakened/core";
-import {
-  desktopStartupFailure,
-  hasAdvancingLiveStatus,
-  hasReadyDesktopStatus,
-  isOwnedDesktopBootstrapDocument,
-  observedDesktopTarget,
-  safeDesktopUrl,
-  selectExpectedDesktopTarget,
-  selectDesktopBootstrapTarget,
-  waitForExpectedPageUrl,
-} from "./startup-diagnostics.mjs";
+import { desktopStartupFailure, hasAdvancingLiveStatus, hasReadyDesktopStatus, observedDesktopTarget, selectExpectedDesktopTarget, selectDesktopBootstrapTarget, waitForExpectedPageUrl } from "./startup-diagnostics.mjs";
+import { runDeferredDesktopStartup } from "./deferred-startup.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
@@ -532,79 +523,21 @@ async function main() {
       });
       let evaluatePlayer = evaluateOnPage;
       if (deferredNavigation) {
-        try {
-          if (sf3Audio === null) throw new Error("desktop SF3 proof did not prepare its observer before the player’s first navigation");
-          const ownerResult = await attachedDebugger.send("Runtime.evaluate", {
-            expression: `(() => {
-              const electron = process.mainModule.require("electron");
-              return {
-                pid: process.pid,
-                userDataDirectory: electron.app.getPath("userData"),
-                webContentsIds: electron.BrowserWindow.getAllWindows().map(window => window.webContents.id),
-              };
-            })()`,
-            returnByValue: true,
-          });
-          const owner = ownerResult.result.value;
-          const ownerIdentity = {
-            pidMatches: owner?.pid === spawned.pid,
-            profileMatches: owner?.userDataDirectory === directory,
-            webContentsIds: owner?.webContentsIds ?? null,
-          };
-          if (!ownerIdentity.pidMatches || !ownerIdentity.profileMatches
-            || !Array.isArray(owner.webContentsIds) || owner.webContentsIds.length !== 1
-            || !Number.isSafeInteger(owner.webContentsIds[0])) {
-            throw new Error(`deferred player ownership mismatch: ${JSON.stringify(ownerIdentity)}`);
-          }
-          let bootstrapPage = null;
-          for (let poll = 0; poll < 80; poll += 1) {
-            bootstrapPage = await evaluateOnPage(`({
-              href: location.href,
-              readyState: document.readyState,
-              bootstrap: window.__tkrDesktopBootstrap ?? null,
-            })`);
-            if (isOwnedDesktopBootstrapDocument(bootstrapPage, owner.pid, owner.webContentsIds[0])) break;
-            await sleep(50);
-          }
-          if (!isOwnedDesktopBootstrapDocument(bootstrapPage, owner.pid, owner.webContentsIds[0])) {
-            throw new Error(`deferred bootstrap mismatch: ${JSON.stringify({
-              href: safeDesktopUrl(bootstrapPage?.href),
-              readyState: bootstrapPage?.readyState ?? null,
-              bootstrapPresent: bootstrapPage?.bootstrap !== null && bootstrapPage?.bootstrap !== undefined,
-              processMatches: bootstrapPage?.bootstrap?.processId === owner.pid,
-              webContentsMatches: bootstrapPage?.bootstrap?.webContentsId === owner.webContentsIds[0],
-            })}`);
-          }
-          sf3Audio.proofDocumentToken = await installSf3ProofInstrumentation(attachedPage, sf3Audio);
-          const deferredNavigationAcknowledgement = await attachedPage.send("Page.navigate", { url: expectedPageUrl });
-          if (deferredNavigationAcknowledgement.errorText !== undefined || typeof deferredNavigationAcknowledgement.frameId !== "string") {
-            throw new Error(`CDP navigation acknowledgement rejected: ${JSON.stringify({
-              ...ownerIdentity,
-              frameId: deferredNavigationAcknowledgement.frameId ?? null,
-              errorText: deferredNavigationAcknowledgement.errorText ?? null,
-            })}`);
-          }
-          sf3Audio.proofDocumentContext = await bindSf3ProofDocument(
-            attachedPage, deferredNavigationAcknowledgement, sf3Audio, evaluateOnPage, sleep,
-          );
-          evaluatePlayer = sf3Audio.proofDocumentContext.evaluate;
-          // Present the game, not the blank bootstrap, as a user opening this player would.
-          // A DOM focus event cannot make an occluded native window visible to the frame scheduler.
-          const presentation = await attachedDebugger.send("Runtime.evaluate", {
-            expression: `(() => {
-              const { BrowserWindow } = process.mainModule.require("electron");
-              const window = BrowserWindow.getAllWindows().find(w => w.webContents.id === ${owner.webContentsIds[0]});
-              if (!window || window.webContents.getURL() !== ${JSON.stringify(expectedPageUrl)}) return false;
-              window.show();
-              return window.isVisible();
-            })()`,
-            returnByValue: true,
-          });
-          if (presentation.result?.value !== true) throw new Error("the owned game window could not be presented");
-        } catch (error) {
-          if (error?.name === "DesktopStartupError") throw error;
-          throw await startupFailure("deferred navigation ownership/bootstrap/instrumentation failed", error);
-        }
+        const deferred = await runDeferredDesktopStartup({
+          debuggerTransport: attachedDebugger,
+          pageTransport: attachedPage,
+          launchPid: spawned.pid,
+          userDataDirectory: directory,
+          expectedUrl: expectedPageUrl,
+          audio: sf3Audio,
+          evaluatePage: evaluateOnPage,
+          sleep,
+          installObserver: installSf3ProofInstrumentation,
+          bindDocument: bindSf3ProofDocument,
+          startupFailure,
+        });
+        sf3Audio.proofDocumentContext = deferred.documentContext;
+        evaluatePlayer = sf3Audio.proofDocumentContext.evaluate;
       }
       let pageState = null;
       try {

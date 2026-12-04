@@ -296,7 +296,9 @@ function serveAppProtocol(): void {
 }
 
 function createWindow(): BrowserWindow {
+  const deferNavigation = process.argv.includes("--tkr-test-defer-navigation");
   const window = new BrowserWindow({
+    show: !deferNavigation,
     width: 960,
     height: 720,
     backgroundColor: "#000000",
@@ -322,7 +324,7 @@ function createWindow(): BrowserWindow {
   });
   window.webContents.on("did-fail-load", (_event, code, description, url) => console.error(`load failed ${code} ${description} ${url}`));
   window.webContents.on("preload-error", (_event, path, error) => console.error(`preload error ${path}: ${error.message}`));
-  if (process.argv.includes("--tkr-test-defer-navigation")) {
+  if (deferNavigation) {
     const bootstrap = { processId: process.pid, webContentsId: window.webContents.id };
     Object.assign(globalThis, { __tkrDesktopProofOwner: bootstrap });
     window.loadURL("about:blank")

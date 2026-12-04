@@ -26,8 +26,9 @@ export const REQUIRED_STARTUP_STAGES = [
 function safeText(value) {
   if (value === null || value === undefined) return null;
   return String(value)
+    // An opaque URL can contain spaces, quotes and newlines. There is no safe end delimiter in free text.
+    .replace(/\b((?:data|javascript|mailto|blob|about):|[a-z][a-z0-9+.-]+:(?!\/\/)(?=\S))[\s\S]*/i, "$1<redacted>")
     .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s"'<>]*/gi, (match) => safeDesktopUrl(match))
-    .replace(/\bdata:[^\s"'<>]*/gi, "data:<redacted>")
     .replace(/\bfile:\/\/\/[^\s"'<>]*/gi, "file://<path>")
     .replace(/(?<![:/])\/[^\s"'<>]*/g, "<path>")
     .replace(/\b[A-Za-z]:[\\/][^\s"'<>]*/g, "<path>")
