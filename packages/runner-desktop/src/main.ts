@@ -296,7 +296,9 @@ function serveAppProtocol(): void {
 }
 
 function createWindow(): BrowserWindow {
+  const deferNavigation = process.argv.includes("--tkr-test-defer-navigation");
   const window = new BrowserWindow({
+    show: !deferNavigation,
     width: 960,
     height: 720,
     backgroundColor: "#000000",
@@ -322,7 +324,16 @@ function createWindow(): BrowserWindow {
   });
   window.webContents.on("did-fail-load", (_event, code, description, url) => console.error(`load failed ${code} ${description} ${url}`));
   window.webContents.on("preload-error", (_event, path, error) => console.error(`preload error ${path}: ${error.message}`));
-  window.loadURL(`${APP_SCHEME}://player/${page}`).catch((error: unknown) => console.error(`loadURL: ${String(error)}`));
+  if (deferNavigation) {
+    const bootstrap = { processId: process.pid, webContentsId: window.webContents.id };
+    Object.assign(globalThis, { __tkrDesktopProofOwner: bootstrap });
+    window.loadURL("about:blank")
+      .then(() => window.isDestroyed() ? undefined
+        : window.webContents.executeJavaScript(`window.__tkrDesktopBootstrap = ${JSON.stringify(bootstrap)};`))
+      .catch((error: unknown) => console.error(`test bootstrap loadURL: ${String(error)}`));
+  } else {
+    window.loadURL(playerPageUrl(page)).catch((error: unknown) => console.error(`loadURL: ${String(error)}`));
+  }
   playerWindow = window;
   window.on("closed", () => {
     if (playerWindow === window) playerWindow = null;
@@ -335,6 +346,15 @@ function currentPage(): string {
   const named = argumentValue(process.argv, "--page");
   if (named !== null) return named;
   return argumentValue(process.argv, "--report") === null ? "player.html" : "player-measure.html";
+}
+function playerPageUrl(page: string): string {
+  const url = new URL(`${APP_SCHEME}://player/${page}`);
+  if (process.argv.includes("--tkr-test-startup-trace")) {
+    url.searchParams.set("__tkrStartupTrace", "1");
+    const expectedPackageSha256 = argumentValue(process.argv, "--tkr-test-expected-package-sha256");
+    if (expectedPackageSha256 !== null) url.searchParams.set("__tkrExpectedPackageSha256", expectedPackageSha256);
+  }
+  return url.toString();
 }
 
 /**
@@ -349,7 +369,7 @@ function acceptDeepLink(url: string): void {
   pendingDeepLink = url;
   const window = playerWindow;
   if (window === null || window.isDestroyed()) return;
-  window.loadURL(`${APP_SCHEME}://player/${currentPage()}`).catch((error: unknown) => console.error(`loadURL: ${String(error)}`));
+  window.loadURL(playerPageUrl(currentPage())).catch((error: unknown) => console.error(`loadURL: ${String(error)}`));
 }
 
 // A packaged player is the default handler for its own scheme; an unpackaged harness takes the link as an argument.
