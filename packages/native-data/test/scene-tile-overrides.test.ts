@@ -1,4 +1,4 @@
-import { deepEqual, equal, ok } from "node:assert/strict";
+import { deepEqual, equal, match, ok } from "node:assert/strict";
 import test from "node:test";
 import { readScene, setSceneTileOverrides } from "../src/scene.ts";
 
@@ -31,7 +31,7 @@ test("flow override maps replace and append in one edit while keeping trailing c
   ]);
   equal(after.pluginSource, before.pluginSource);
   ok(result.text.includes("# keep this comment"));
-  ok(result.text.includes("\r\n"));
+  ok(result.text.includes("# keep this comment\r\n"), "the trailing comment keeps its CRLF line ending");
 });
 
 test("flow insertion preserves the old trailing comment with a comma before, after, or absent", () => {
@@ -95,14 +95,16 @@ test("a native final-cell stamp retains the legacy excess palette index without 
 
 test("anchored tile values and enclosing override containers are refused", () => {
   const anchored = [
-    `${ROOT}tileOverrides:\n  - floor: ground\n    cell: [0, 0]\n    tile: {tile: &shared Tiles/old.tkrtle}\npluginData:\n  com.example.weather:\n    version: 0.1.0\n    data: {ref: *shared}\n`,
-    `${ROOT}tileOverrides:\n  - floor: ground\n    cell: [0, 0]\n    tile: &shared {tile: Tiles/old.tkrtle}\npluginData:\n  com.example.weather:\n    version: 0.1.0\n    data: {ref: *shared}\n`,
-    `${ROOT}tileOverrides: &shared\n  - floor: ground\n    cell: [0, 0]\n    tile: {tile: Tiles/old.tkrtle}\npluginData:\n  com.example.weather:\n    version: 0.1.0\n    data: {ref: *shared}\n`,
-    `${ROOT}tileOverrides:\n  - &shared\n    floor: ground\n    cell: [0, 0]\n    tile: {tile: Tiles/old.tkrtle}\npluginData:\n  com.example.weather:\n    version: 0.1.0\n    data: {ref: *shared}\n`,
-  ];
-  for (const source of anchored) {
+    ["scalar", `${ROOT}tileOverrides:\n  - floor: ground\n    cell: [0, 0]\n    tile: {tile: &shared Tiles/old.tkrtle}\n`],
+    ["tile mapping", `${ROOT}tileOverrides:\n  - floor: ground\n    cell: [0, 0]\n    tile: &shared {tile: Tiles/old.tkrtle}\n`],
+    ["sequence", `${ROOT}tileOverrides: &shared\n  - floor: ground\n    cell: [0, 0]\n    tile: {tile: Tiles/old.tkrtle}\n`],
+    ["entry", `${ROOT}tileOverrides:\n  - &shared\n    floor: ground\n    cell: [0, 0]\n    tile: {tile: Tiles/old.tkrtle}\n`],
+  ] as const;
+  for (const [kind, source] of anchored) {
+    scene(source);
     const result = setSceneTileOverrides(source, "ground", [{ cell: [0, 0], tilePath: "Tiles/new.tkrtle" }]);
-    ok(!result.ok);
+    ok(!result.ok, `a valid scene with an anchored ${kind} cannot be stamped`);
+    match(result.problems[0]!.message, /anchored/);
   }
 });
 

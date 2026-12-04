@@ -4,10 +4,12 @@ import { deflateSync } from "node:zlib";
 import { equal, match, ok } from "node:assert/strict";
 import { after, before, test, type TestContext } from "node:test";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { utf8Encode } from "@tk-reawakened/core";
 import { asTerrainSceneDocument, createDocumentIdentity, DOCUMENT_KINDS, projectLayoutOwnerForDocumentPath, type TerrainSceneDocument } from "@tk-reawakened/editor-model";
 import { createBrowserSession } from "@tk-reawakened/editor-ui/browser-session";
 import type { WebProject } from "../src/index.ts";
+
+const textEncoder = new TextEncoder();
+const utf8Encode = (value: string): Uint8Array => textEncoder.encode(value);
 
 let mountWebTerrainScene: typeof import("../src/terrain-scene.ts").mountWebTerrainScene;
 let act: (callback: () => void | Promise<void>) => Promise<void> | void;

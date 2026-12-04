@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { after, before, test } from "node:test";
-import { utf8Encode } from "@tk-reawakened/core";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createBrowserSession } from "@tk-reawakened/editor-ui";
 import { platformError, platformOk, type FileSystemService } from "@tk-reawakened/platform-services";
@@ -23,6 +22,9 @@ import type * as HostModule from "../src/index.ts";
 import type { WebProject } from "../src/index.ts";
 import type * as TestHostModule from "../src/testing.ts";
 import { registerDeclaredProjectOwnerResolver } from "../src/project-owner-resolver.ts";
+
+const textEncoder = new TextEncoder();
+const utf8Encode = (value: string): Uint8Array => textEncoder.encode(value);
 
 let host: typeof HostModule;
 let testHost: typeof TestHostModule;

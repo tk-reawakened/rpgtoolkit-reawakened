@@ -1,8 +1,8 @@
 import { after, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
-import { platformOk } from "@tk-reawakened/platform-services";
+import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type NativeRegionBrushCreation, type PendingEdits } from "@tk-reawakened/editor-model";
+import { platformOk, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { NativeRegionBrushAuthoring } from "../src/native-region-brush-port.ts";
 import type { ArtworkSourceViewDocument } from "../src/artwork-source-view.tsx";
@@ -805,6 +805,124 @@ test("native brush creation aborts when the artwork source changes", async () =>
     s.root.remove();
   }
 });
+test("a pending crop edit in the shared edit registry blocks native brush creation", async () => {
+  let createCalls = 0;
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 5,
+    create: async () => {
+      createCalls += 1;
+      return new Promise<never>(() => undefined);
+    },
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, SOURCE, authoring);
+  let stopPendingCropEdit = s.pending.register({
+    busy: () => false,
+    holdsDraft: () => true,
+    idle: async () => undefined,
+  });
+  const name = s.root.querySelector<HTMLInputElement>('input[name="native-brush-file-name"]');
+  ok(name);
+  await type(name, "pending-crop");
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    equal(create.disabled, true, "a registered crop draft disables creation");
+    await act(() => create.click());
+    equal(createCalls, 0, "creation is not dispatched while a crop draft is held");
+    stopPendingCropEdit();
+
+    const cropX = s.root.querySelector<HTMLInputElement>('[data-artwork-frame="still"][data-artwork-region="bank"] input[name="x"]');
+    ok(cropX);
+    await type(cropX, "1");
+    equal(create.disabled, true, "an unapplied crop edit disables creation");
+    await act(() => create.click());
+    equal(createCalls, 0, "an unapplied crop edit cannot dispatch creation");
+  } finally {
+    stopPendingCropEdit();
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("native brush creation captures the accepted source revision and cancels when it advances", async () => {
+  let revision = 5;
+  let request: Parameters<NativeRegionBrushAuthoring["create"]>[0] | undefined;
+  let signal: AbortSignal | undefined;
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => revision,
+    create: (received, readSignal) => {
+      request = received;
+      signal = readSignal as AbortSignal;
+      return new Promise<never>(() => undefined);
+    },
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    equal(request?.expectedRevision, 5, "the dispatched request captures the currently accepted source revision");
+    ok(signal && !signal.aborted);
+
+    await act(() => {
+      ok(s.model.apply({ type: "grow-artwork-source-canvas", previousCanvas: [4, 4], canvas: [5, 4] }).ok);
+      revision = 6;
+    });
+    equal(revision, 6);
+    equal(request?.expectedRevision, 5, "the in-flight request remains bound to its older accepted revision");
+    equal(signal.aborted, true, "advancing the accepted source revision cancels that request");
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("a completed host receipt stays visible when source change precedes its acknowledgement", async () => {
+  let signal: AbortSignal | undefined;
+  let acknowledge!: () => void;
+  const acknowledgement = new Promise<void>((resolve) => { acknowledge = resolve; });
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 5,
+    create: async (_request, readSignal) => {
+      signal = readSignal as AbortSignal;
+      const completed = platformOk<NativeRegionBrushCreation>({
+        tilesetPath: "Tiles/region-brush.tkrtst", artworkPath: "Tiles/region-brush/source.tkrart", width: 1, height: 1,
+        checkpoint: {
+          schema: 3, writeMode: "create-only", creationPolicy: "native-region-brush", id: "late-complete", reason: "named", time: "2026-12-04T00:00:00Z", name: "brush",
+          restores: null, uncovered: [],
+          files: [
+            { path: "Tiles/region-brush/source.tkrart", before: null, after: "a".repeat(64), status: "written", message: null },
+            { path: "Tiles/region-brush/cell-1-1.tkrtle", before: null, after: "b".repeat(64), status: "written", message: null },
+            { path: "Tiles/region-brush.tkrtst", before: null, after: "c".repeat(64), status: "written", message: null },
+          ],
+        },
+      });
+      // Publication has completed; only delivery of its receipt is held.
+      await acknowledgement;
+      return completed;
+    },
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    ok(signal && !signal.aborted);
+    await act(() => { ok(s.model.apply({ type: "grow-artwork-source-canvas", previousCanvas: [4, 4], canvas: [5, 4] }).ok); });
+    equal(signal.aborted, true, "source change requests cancellation before receipt delivery");
+    await act(async () => { acknowledge(); await Promise.resolve(); });
+    await settleUntil(() => s.root.textContent?.includes("Cancellation was requested, but the creation result completed.") === true);
+    ok(s.root.textContent?.includes("Created 1 × 1 native brush at Tiles/region-brush.tkrtst."));
+    ok(s.root.textContent?.includes("All 3 native files were written"));
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
 test("native brush plan discloses padded cells, replacement race, and separate build target", async () => {
   const nonalignedSource = SOURCE.replace("canvas: [4, 4]", "canvas: [40, 40]").replace("rect: [0, 0, 4, 4]", "rect: [0, 0, 35, 33]");
   const authoring: NativeRegionBrushAuthoring = {
@@ -820,8 +938,11 @@ test("native brush plan discloses padded cells, replacement race, and separate b
     ok(plan.textContent?.includes("2 × 2 cells at 32 × 32 px each (64 × 64 px)"));
     ok(plan.textContent?.includes("transparent padding on the right or bottom"));
     ok(s.root.querySelector(".tkr-artwork-native-brush-warning")?.textContent?.includes("A file created after the check but before its write may be replaced"));
-    ok(plan.textContent?.includes("separate later scene-build output target"));
-    ok(plan.textContent?.includes("Tiles/region-brush.tst"));
+    const plannedFiles = [...plan.querySelectorAll("li")].map((item) => item.textContent);
+    ok(plannedFiles.includes("Tiles/region-brush.tkrtst"), "the native tileset is a planned creation");
+    ok(!plannedFiles.includes("Tiles/region-brush.tst"), "the generated target is not created with the brush");
+    const laterOutput = [...plan.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.includes("separate later scene-build output target"));
+    ok(laterOutput?.textContent?.includes("Tiles/region-brush.tst"), "the generated target is disclosed separately");
   } finally {
     s.handle.dispose();
     s.root.remove();

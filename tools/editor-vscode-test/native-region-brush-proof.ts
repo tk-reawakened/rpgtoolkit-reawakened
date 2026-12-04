@@ -56,6 +56,14 @@ export async function runVscodeNativeRegionBrushProof(
   await artworkView.getByRole("button", { name: "Select Pixel (pixel)", exact: true }).click();
   const creation = artworkView.getByRole("region", { name: "Native region brush", exact: true });
   await creation.getByLabel("Tileset file name (required)").fill("refused-brush");
+  const readMainPaths = [...new Set(readEvents().filter(({ kind, path }) => kind === "readFile" && /\.gam$/i.test(path)).map(({ path }) => path.replace(/^\//, "")))];
+  expect(readMainPaths).toHaveLength(1);
+  const mainPath = readMainPaths[0]!;
+  const validMainBytes = await readBacking(mainPath);
+  await writeBacking(mainPath, new Uint8Array([0]));
+  await creation.getByRole("button", { name: "Create brush", exact: true }).click();
+  await expect(creation.getByRole("status")).toContainText("not inside a declared game project");
+  await writeBacking(mainPath, validMainBytes);
   const sourceReads = (): number => readEvents().filter(({ kind, path }) => kind === "readFile" && path === `/${fixture.sourcePath}`).length;
   const sourceReadsBeforeRefusal = sourceReads();
   await creation.getByRole("button", { name: "Create brush", exact: true }).click();

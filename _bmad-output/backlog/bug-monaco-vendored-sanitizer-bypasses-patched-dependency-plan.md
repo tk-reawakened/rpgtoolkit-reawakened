@@ -4,7 +4,7 @@ type: bugfix
 ticket: 76
 tracker_id: "#4165"
 created: 2026-12-04
-status: built
+status: done
 baseline_revision: 04d681265b5463148ca83dd2d691d22dcef31854
 route: oneshot
 route_source: auto
@@ -49,4 +49,4 @@ Pass 1 (`Sanitizer4165Review`, `openai-codex/gpt-6.2-sol:high`): approved frozen
 - Negative browser artifact control restored the old relative import through a temporary esbuild load override; the check rejected the artifact because it had no resolved DOMPurify 3.5.0 input and included the vendored sanitizer. The patched browser artifact passed.
 - Existing Monaco strict-CSP/browser interaction proof passed: `TKR_BROWSER_SUITE=editor-web PLAYWRIGHT_PORT=4198 pnpm exec playwright test tools/browser/tests/editor-program.spec.ts -g 'a program edits and saves in Monaco'` (1 passed, 8.1 s). No dedicated sanitizer interaction test was found.
 - `tkr-issue-preflight` `--check-stock` and `--validate-store` passed; issue #4165 maps uniquely to ticket 76 and its plan.
-- Independent review and the unchanged protected CI gate are required before merge. Commands and artifact identities are recorded above.
+- PR [#4198](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4198) merged at `d528d1e18d4c47aaec701c9e95b98bb9268944b6` on 2026-12-04 after independent approval of head `ccdded59904a80accc04bdb6c992ebd1b9c40d68` and the unchanged protected aggregate gate passed ([run 47293185327](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/47293185327/job/144911676221)). Issue #4165 is closed. The clean merged `/tmp/tkr-4165-monaco-sanitizer` worktree was removed; its branch and proof artifacts were retained.

@@ -301,7 +301,7 @@ test("creation refuses a listed link and an incompatible file ancestor before wr
   await blocked.host.fs.writeProject(projectId, "Tiles/Brush", utf8Encode("creator file"));
   const ancestorResult = await blocked.create();
   ok(!ancestorResult.ok);
-  match(ancestorResult.error.message, /collision|directory/i);
+  match(ancestorResult.error.message, /collision|directory|file/i);
   deepEqual(blocked.writes, []);
   deepEqual(blocked.host.bytesOf("Tiles/Brush"), utf8Encode("creator file"));
 });

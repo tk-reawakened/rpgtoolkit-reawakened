@@ -78,3 +78,44 @@ test("a newer actual document revision cancels an in-flight native brush create 
   deepEqual(await result, failure);
 });
 
+test("unloading a native brush view settles creation and keeps its late reply out of the next view", async () => {
+  const sent: EditorHostRequest[] = [];
+  const oldDocument = remoteAt(17, sent);
+  const oldAuthoring = oldDocument.nativeRegionBrushAuthoring;
+  ok(oldAuthoring);
+  const controller = new AbortController();
+  const request = { frameId: "frame", regionId: "roof", fileName: "roof-brush", expectedRevision: 17 };
+  const oldResult = oldAuthoring.create(request, controller.signal);
+  const create = sent[0];
+  if (create?.type !== "native-region-brush-create") throw new Error("Native brush create request was not sent.");
+
+  oldDocument.cancelNativeRegionBrushRequests();
+  const pending = Symbol("pending creation");
+  deepEqual(await Promise.race([oldResult, pending]), {
+    ok: false,
+    error: { code: "unavailable", message: "Native brush request was cancelled because its view was disposed." },
+  }, "disposal settles creation before any host reply arrives");
+  controller.abort();
+  oldDocument.cancelNativeRegionBrushRequests();
+
+  const nextSent: EditorHostRequest[] = [];
+  const nextDocument = remoteAt(17, nextSent);
+  const nextAuthoring = nextDocument.nativeRegionBrushAuthoring;
+  ok(nextAuthoring);
+  const nextResult = nextAuthoring.create(request, new AbortController().signal);
+  const nextCreate = nextSent[0];
+  if (nextCreate?.type !== "native-region-brush-create") throw new Error("Replacement view did not send its create request.");
+  const lateReply = {
+    type: "native-region-brush-create-result",
+    requestId: create.requestId,
+    result: { ok: false, error: { code: "io-error", message: "Old view's checkpoint is uncertain." } },
+  } as const;
+  oldDocument.receive(lateReply);
+  nextDocument.receive(lateReply);
+  equal(await Promise.race([nextResult, pending]), pending, "a disposed view's late result cannot settle the new creation");
+  deepEqual(sent.slice(1), [{ type: "native-region-brush-cancel", requestId: create.requestId }], "dispose, abort and a late reply send no additional host requests");
+
+  const nextFailure = { ok: false, error: { code: "permission-denied", message: "New view cannot create the brush." } } as const;
+  nextDocument.receive({ type: "native-region-brush-create-result", requestId: nextCreate.requestId, result: nextFailure });
+  deepEqual(await Promise.race([nextResult, pending]), nextFailure);
+});

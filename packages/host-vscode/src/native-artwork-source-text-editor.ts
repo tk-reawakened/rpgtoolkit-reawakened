@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { artworkSourceCodec, createDocumentIdentity, createNativeRegionBrush, createSceneBuildOwnershipReader, DEFAULT_EDITOR_PREFERENCES, kindForPath, prepareNativeRegionBrush, projectLayoutOfMain, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ArtworkSourceSnapshot, type CheckpointGroups, type NativeRegionBrushCreation } from "@tk-reawakened/editor-model";
+import { artworkSourceCodec, createDocumentIdentity, createNativeRegionBrush, createSceneBuildOwnershipReader, declaredProjectLayoutOfMainFromBytes, DEFAULT_EDITOR_PREFERENCES, kindForPath, prepareNativeRegionBrush, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ArtworkSourceSnapshot, type CheckpointGroups, type NativeRegionBrushCreation } from "@tk-reawakened/editor-model";
 import { createBrowserSession, type BrowserSession } from "@tk-reawakened/editor-ui/browser-session";
 import { isEditorHostRequest, applyBrowserStatePatch, type BridgeMessage } from "./document-bridge.ts";
 import { relativeToWorkspace } from "./launch-prompts.ts";
@@ -58,9 +58,12 @@ export function createNativeArtworkSourceTextEditorProvider(
     if (!listing.ok) return null;
     const owners = await Promise.all(listing.value.filter((entry) => entry.kind === "file" && /\.gam$/i.test(entry.name)).map(async (entry) => {
       const mainPath = `${main.path}/${entry.name}`;
-      return { mainPath, layout: await projectLayoutOfMain(fs, folder.uri.toString(), mainPath) };
+      const bytes = await fs.readProject(folder.uri.toString(), mainPath);
+      if (!bytes.ok) return null;
+      const layout = await declaredProjectLayoutOfMainFromBytes(fs, bytes.value, mainPath);
+      return layout === null ? null : { mainPath, layout };
     }));
-    const owner = projectLayoutOwnerForDocumentPath(path, owners);
+    const owner = projectLayoutOwnerForDocumentPath(path, owners.filter((candidate) => candidate !== null));
     return owner === null || owner.mainPath === null || owner.layout.projectFolder === null
       ? null : { folder, fs, mainPath: owner.mainPath, layout: owner.layout, path };
   };

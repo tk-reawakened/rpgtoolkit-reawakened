@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { deepEqual, equal, ok } from "node:assert/strict";
+import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { test } from "node:test";
 import { newProjectMainFile, utf8Encode, writeMainFile } from "@tk-reawakened/core";
+import { readTile, readTileset } from "@tk-reawakened/native-data";
 import type { ReadSignal } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { compileSceneProject, loadTerrainSceneProjectInventory, terrainSceneAssets } from "../src/terrain-scene-project.ts";
@@ -203,20 +204,26 @@ floors: [{id: ground}]
 
 test("native brush preparation rejects unsupported profiles, member projections, and incomplete slot allocations", async () => {
   const profile = fixture();
-  profile.files[profile.brushPath] = utf8Encode(JSON.stringify({
+  const profileText = JSON.stringify({
     ...profile.tileset,
-    expects: { ...profile.tileset.expects, projection: "iso" },
-  }));
+    expects: { ...profile.tileset.expects, projection: "iso-stacked" },
+  });
+  ok(readTileset(profileText).ok, "the unsupported brush profile is a valid native tileset");
+  profile.files[profile.brushPath] = utf8Encode(profileText);
   const badProfile = await prepareNativeRegionBrush({ projectId, projectFolder: profile.gameFolder, tilesetPath: profile.brushPath, fs: profile.fs, signal: profile.signal, checkInputState: null });
-  ok(!badProfile.ok);
+  ok(!badProfile.ok, "brush preparation refuses a valid non-2D tileset");
+  match(badProfile.message, /brush requires a 2D/);
 
   const member = fixture();
   const memberPath = member.tiles[0]!;
   const memberDocument = JSON.parse(Buffer.from(member.files[memberPath]!).toString("utf8")) as Record<string, unknown>;
-  memberDocument.projection = "iso";
-  member.files[memberPath] = utf8Encode(JSON.stringify(memberDocument));
+  memberDocument.projection = "iso-rotated";
+  const memberText = JSON.stringify(memberDocument);
+  ok(readTile(memberText).ok, "the incompatible member is a valid native tile");
+  member.files[memberPath] = utf8Encode(memberText);
   const badMember = await prepareNativeRegionBrush({ projectId, projectFolder: member.gameFolder, tilesetPath: member.brushPath, fs: member.fs, signal: member.signal, checkInputState: null });
-  ok(!badMember.ok);
+  ok(!badMember.ok, "brush preparation refuses a valid non-2D member");
+  match(badMember.message, /must be a still 2D alpha tile/);
 
   const allocation = fixture();
   allocation.files[allocation.brushPath] = utf8Encode(JSON.stringify({
@@ -225,6 +232,7 @@ test("native brush preparation rejects unsupported profiles, member projections,
   }));
   const badAllocation = await prepareNativeRegionBrush({ projectId, projectFolder: allocation.gameFolder, tilesetPath: allocation.brushPath, fs: allocation.fs, signal: allocation.signal, checkInputState: null });
   ok(!badAllocation.ok);
+  match(badAllocation.message, /Still tile has no output slot/);
 });
 
 test("native brush inventory resolves root and arbitrary-depth game layouts without inspecting other scopes", async () => {

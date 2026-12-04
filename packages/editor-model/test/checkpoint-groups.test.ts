@@ -1004,24 +1004,37 @@ test("creation retry keeps tileset then scene publication locks through checkpoi
   await sceneLocked;
   holdRead = true;
   const retry = groups.retry(created.value.id);
-  await Promise.resolve();
+  // All filesystem and hash work in this fixture is in-memory. At the next
+  // event-loop boundary retry has either queued for the scene lock or reached
+  // the blocked prerequisite read.
+  await new Promise<void>((resolve) => setImmediate(resolve));
   let legacyStarted = false;
   const legacySave = withTilesetProjectWriteLock("memory-project", async () => {
     legacyStarted = true;
     writes.push("legacy-tileset");
     return host.fs.writeProject("memory-project", root, bytes("legacy tileset"));
   });
-  await Promise.resolve();
-  equal(legacyStarted, false);
-  releaseScene();
-  await blocked;
-  equal(legacyStarted, false);
-  release();
-  const retried = await retry;
-  ok(retried.ok);
-  await scenePublication;
-  ok((await legacySave).ok);
-  deepEqual(writes, ["dependent-tile", "legacy-tileset"]);
+  try {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    equal(legacyStarted, false, "retry acquires the tileset lock before waiting for scene publication");
+    equal(holdRead, true, "retry cannot verify prerequisites while an existing scene publication holds the lock");
+    releaseScene();
+    await blocked;
+    const nextScenePublication = withSceneBuildProjectWrite(env.projectId, async () => { writes.push("scene-publication"); });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    equal(legacyStarted, false, "tileset publication remains blocked during verification");
+    deepEqual(writes, [], "scene publication remains blocked during verification");
+    release();
+    ok((await retry).ok);
+    await nextScenePublication;
+    ok((await legacySave).ok);
+    equal(writes[0], "dependent-tile");
+    deepEqual(writes.slice(1).sort(), ["legacy-tileset", "scene-publication"]);
+  } finally {
+    releaseScene();
+    release();
+    await Promise.allSettled([retry, scenePublication, legacySave]);
+  }
 });
 
 test("apply routes recovered creation through the tileset publication lock", async () => {
