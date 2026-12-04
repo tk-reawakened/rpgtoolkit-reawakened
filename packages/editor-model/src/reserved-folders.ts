@@ -70,8 +70,19 @@ export async function projectLayoutOfMainFromBytes(
   mainPath: string,
   retainMissingDeclaredFolder = false,
 ): Promise<ProjectLayout> {
+  return await declaredProjectLayoutOfMainFromBytes(fs, bytes, mainPath, retainMissingDeclaredFolder) ?? { projectFolder: "" };
+}
+
+/** Invalid main bytes are not a declared game; valid games retain the ordinary folder resolution rules. */
+export async function declaredProjectLayoutOfMainFromBytes(
+  fs: Pick<FileSystemService, "list">,
+  bytes: Uint8Array,
+  mainPath: string,
+  retainMissingDeclaredFolder = false,
+): Promise<ProjectLayout | null> {
   const main = readMainFile(new BinaryReader(bytes, mainPath));
-  const candidate = main.ok ? projectFolder("", main.value).replace(/\/$/, "") : "";
+  if (!main.ok) return null;
+  const candidate = projectFolder("", main.value).replace(/\/$/, "");
   if (candidate === "") return { projectFolder: "" };
   const resolved = await resolveReservedFolderPath(fs, candidate);
   if (resolved.failure !== null) {

@@ -1,6 +1,8 @@
 import * as vscode from "vscode";
 import { animationDestination, createAnimationFile, createCheckpointGroups, type CheckpointEnvironment } from "@tk-reawakened/editor-model";
+import { vscodeSceneInputCheck } from "./scene-input-state.ts";
 import { createVscodeServices } from "./services.ts";
+import { revalidateVscodeNativeRegionBrushCreation } from "./native-region-brush-recovery.ts";
 
 export function registerAnimationCommands(context: vscode.ExtensionContext, generation: () => number): void {
   const environment = async (): Promise<{ env: CheckpointEnvironment; root: vscode.Uri } | null> => {
@@ -21,6 +23,15 @@ export function registerAnimationCommands(context: vscode.ExtensionContext, gene
         return open ? `Save or resolve your work and close ${path} before replacing or removing it.` : null;
       },
       consent: async (paths) => await services.dialogs.ask({ message: "Replace these files?", detail: `${paths.join(", ")}. Original contents remain in project recovery history.`, choices: [{ id: "replace", label: "Replace" }, { id: "cancel", label: "Cancel" }], cancel: "cancel" }) === "replace",
+      revalidateCreation: async (policy, targets) => policy === "native-region-brush"
+        ? await revalidateVscodeNativeRegionBrushCreation({
+          fs: services.fs,
+          projectId: folder.uri.toString(),
+          targets,
+          checkInputState: vscodeSceneInputCheck(folder.uri, null),
+          isCurrent: () => vscode.workspace.workspaceFolders?.some(({ uri }) => uri.toString() === folder.uri.toString()) === true,
+        })
+        : null,
     };
     return { env, root: folder.uri };
   };

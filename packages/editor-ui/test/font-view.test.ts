@@ -89,7 +89,7 @@ async function setup(bytes: Uint8Array = ORIGINAL): Promise<Setup> {
 async function show(s: Setup): Promise<ViewHandle> {
   let handle: ViewHandle | undefined;
   await act(() => {
-    handle = mount(s.el, { document: s.view, services: s.host, pendingEdits: s.pending });
+    handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.view, services: s.host, pendingEdits: s.pending });
   });
   await settle();
   if (handle === undefined) throw new Error("mount returned nothing");
@@ -535,7 +535,7 @@ test("two views of one font edit different pixels of the same glyph, and neither
   await show(s);
   const other = document.createElement("div");
   document.body.append(other);
-  await act(() => { mount(other, { document: s.view, services: s.host, pendingEdits: s.pending }); });
+  await act(() => { mount(other, { nativeRegionBrushAuthoring: null, document: s.view, services: s.host, pendingEdits: s.pending }); });
   await settle();
 
   // Each view paints one pixel of A: a whole-glyph command from a stale copy would have erased the other's pixel.

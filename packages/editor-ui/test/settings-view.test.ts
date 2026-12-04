@@ -55,7 +55,7 @@ async function setup(bytes: Uint8Array = exampleMain(9), capabilities?: readonly
 function show(s: Setup) {
   let handle: ReturnType<Mount> | undefined;
   void act(() => {
-    handle = mount(s.el, { document: s.doc, services: s.host });
+    handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.doc, services: s.host });
   });
   if (handle === undefined) throw new Error("mount returned nothing");
   return handle;
@@ -105,7 +105,7 @@ test("the view shows the title, a labelled field, a clean state and a disabled S
 
 test("typing immediately after mount stays staged, can be applied, and then saved", async () => {
   const s = await setup();
-  const view = mount(s.el, { document: s.doc, services: s.host });
+  const view = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.doc, services: s.host });
   const field = input(s.el);
   field.value = "First draft";
   field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -267,7 +267,7 @@ test("disposing the view removes its listener and its DOM and leaves the documen
   };
   let handle: ReturnType<Mount> | undefined;
   await act(() => {
-    handle = mount(s.el, { document: counted, services: s.host });
+    handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: counted, services: s.host });
   });
   equal(live, 1, "the view subscribed once");
   await type(s.el, "Edited in the view");
@@ -425,7 +425,7 @@ test("a pending asynchronous Apply locks the title and Cancel, and reports exact
     save: () => s.doc.save(),
     resolveConflict: (choice) => s.doc.resolveConflict(choice),
   };
-  await act(() => { mount(s.el, { document: delayed, services: s.host }); });
+  await act(() => { mount(s.el, { nativeRegionBrushAuthoring: null, document: delayed, services: s.host }); });
   await type(s.el, "First title");
   equal(s.doc.getSnapshot().gameTitle, "Example Game");
   equal(input(s.el).disabled, true);
@@ -459,7 +459,7 @@ test("Save is disabled and the state says Saving while a save is in flight", asy
   );
   ok(slow.ok);
   await act(() => {
-    mount(s.el, { document: slow.document, services: s.host });
+    mount(s.el, { nativeRegionBrushAuthoring: null, document: slow.document, services: s.host });
   });
   await type(s.el, "Slow");
   equal(button(s.el).disabled, false);
@@ -513,7 +513,7 @@ test("an external title change does not erase an invalid staged draft; Cancel re
 test("a change made between the first render and the subscription is not missed", async () => {
   const s = await setup();
   await act(() => {
-    mount(s.el, { document: s.doc, services: s.host });
+    mount(s.el, { nativeRegionBrushAuthoring: null, document: s.doc, services: s.host });
     // The view has rendered but its effects have not run, so it is not listening yet.
     s.doc.apply({ type: "set-game-title", title: "Slipped in" });
   });
@@ -587,7 +587,7 @@ test("a failure that replaces another with the same words, with no clean state b
     saveAs: (storage, target) => s.doc.saveAs(storage, target),
   };
   await act(() => {
-    mount(s.el, { document: stub, services: s.host });
+    mount(s.el, { nativeRegionBrushAuthoring: null, document: stub, services: s.host });
   });
   const before = s.el.querySelector('[role="alert"]');
   ok(before !== null);
@@ -695,7 +695,7 @@ test("a save that is rejected rather than answered leaves no unhandled rejection
   process.on("unhandledRejection", onUnhandled);
   try {
     await act(() => {
-      mount(s.el, { document: rejecting, services: s.host });
+      mount(s.el, { nativeRegionBrushAuthoring: null, document: rejecting, services: s.host });
     });
     await act(async () => {
       button(s.el).click();

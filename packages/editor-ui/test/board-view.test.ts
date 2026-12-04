@@ -78,7 +78,7 @@ async function show(
 ): Promise<ViewHandle> {
   let handle: ViewHandle | undefined;
   await act(() => {
-    handle = mount(s.el, { document: s.view, services: s.host, browser, ...(navigation === undefined ? {} : { navigation }) });
+    handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.view, services: s.host, browser, ...(navigation === undefined ? {} : { navigation }) });
   });
   // Flush the in-memory reads and effect updates without depending on elapsed wall-clock time.
   for (let turn = 0; turn < 8; turn += 1) {
@@ -1044,7 +1044,7 @@ test("canceling an export ignores its late preview result", async () => {
   let handle: ViewHandle | undefined;
   try {
     await act(() => {
-      handle = mount(s.el, {
+      handle = mount(s.el, { nativeRegionBrushAuthoring: null,
         document: view,
         services: {
           ...s.host,
@@ -1089,7 +1089,7 @@ test("board surface invokes each host-registered upgrade action", async () => {
   let handle: ViewHandle | undefined;
   try {
     await act(() => {
-      handle = mount(s.el, { document: view, services: s.host, browser: s.browser });
+      handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: view, services: s.host, browser: s.browser });
     });
     const button = (label: string): HTMLButtonElement => {
       const found = [...s.el.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === label);

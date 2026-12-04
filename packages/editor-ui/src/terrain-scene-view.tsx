@@ -1,6 +1,10 @@
-import { placeScenePackAsset, placementPointForCell, type BoardPicture, type Scene, type SceneTerrainCellTile, type TerrainScenePack, type TerrainSceneTileset } from "@tk-reawakened/editor-model";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { placeScenePackAsset, placementPointForCell, type BoardPicture, type Scene, type SceneTerrainCellTile } from "@tk-reawakened/editor-model";
+import { defineCommands } from "@tk-reawakened/editor-model";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { beginBrowserSelectionIntent, type BrowserSelectionIntent } from "./brush.ts";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { ScenePackPlacementEditor } from "./scene-pack-placement.tsx";
+import type { NativeSceneBrushPort, NativeRegionBrushSelection } from "./native-region-brush-port.ts";
 import type { TerrainSceneAssets, TerrainSceneAssetSource } from "./terrain-assets.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 type SceneTerrainRegion = NonNullable<Scene["terrainRegions"]>[number];
@@ -13,6 +17,8 @@ export interface TerrainSceneViewProps {
   readonly onRefreshAssets?: () => void;
   /** Open a native owner document by its canonical inventory path; the picker never invents a path. */
   readonly onOpenAsset?: (path: string) => void;
+  /** Native region brush preparation/stamping authority; null preserves the legacy terrain tools. */
+  readonly nativeBrushes: NativeSceneBrushPort | null;
   readonly onChange: (scene: Scene) => void;
   readonly onSave?: () => void;
   readonly onPreview?: () => Promise<BoardPicture>;
@@ -21,7 +27,7 @@ export interface TerrainSceneViewProps {
 }
 
 type Point = readonly [number, number];
-type Tool = "select" | "paint" | "reshape" | "tile" | "empty" | "clear" | "pack";
+type Tool = "select" | "paint" | "reshape" | "tile" | "empty" | "clear" | "pack" | "native-brush";
 
 /** Native terrain coverage is stored as horizontal spans; the base floor runs remain untouched.
  * See docs/spec/formats/native-scene.md#resolving-painted-terrain. */
@@ -45,8 +51,28 @@ function newRegionId(regions: readonly SceneTerrainRegion[]): string {
   while (used.has(`region-${n}`)) n += 1;
   return `region-${n}`;
 }
+interface NativeBrushCommandContext {
+  readonly canSelect: boolean;
+  readonly canOpen: boolean;
+  readonly canStamp: boolean;
+  readonly canChooseAnchor: boolean;
+  readonly select: () => void;
+  readonly open: () => void;
+  readonly chooseAnchor: () => void;
+  readonly stamp: () => void;
+}
+const NATIVE_BRUSH_COMMANDS = defineCommands<NativeBrushCommandContext>([
+  { id: "terrain.nativeBrushSelect", label: "Select native region brush", description: "Prepare the saved project tileset as a region brush; selection does not stamp cells.", category: "View",
+    enabled: (context) => context.canSelect || "Choose a saved native tileset first", run: (context) => context.select() },
+  { id: "terrain.nativeBrushOpen", label: "Open native brush artwork", description: "Open the artwork source associated with the prepared native region brush.", category: "View",
+    enabled: (context) => context.canOpen || "Choose a saved native tileset first", run: (context) => context.open() },
+  { id: "terrain.nativeBrushChooseAnchor", label: "Choose native brush stamp anchor", description: "Set the focused scene cell as the stamp anchor without changing the scene.", category: "View",
+    enabled: (context) => context.canChooseAnchor || "Focus a scene cell with the native brush tool and prepare a brush first", run: (context) => context.chooseAnchor() },
+  { id: "terrain.nativeBrushStamp", label: "Stamp native region brush", description: "Stamp the prepared region brush at the chosen cell on the active floor.", category: "Edit",
+    enabled: (context) => context.canStamp || "Choose and prepare a native region brush, then choose a scene cell", run: (context) => context.stamp() },
+]);
 
-export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, onChange, onSave, onPreview, onRun, disabled = false }: TerrainSceneViewProps) {
+export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, nativeBrushes, onChange, onSave, onPreview, onRun, disabled = false }: TerrainSceneViewProps) {
   const snapshot = useDocumentSnapshot(assets);
   const { tilesets, assetTiles, packs, problems = [] } = snapshot;
   const compatiblePacks = packs.filter((entry) => entry.external !== true && entry.projection === scene.projection);
@@ -55,8 +81,22 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
   const [terrainId, setTerrainId] = useState(tilesets[0]?.terrains[0]?.id ?? "");
   const [selectedId, setSelectedId] = useState("");
   const [tileReference, setTileReference] = useState<string | null>(assetTiles[0] === undefined ? null : tileReferenceOf(assetTiles[0].tile));
-  const [tool, setTool] = useState<Tool>("select");
   const [anchor, setAnchor] = useState<Point | null>(null);
+  const [tool, setTool] = useState<Tool>("select");
+  const [nativeBrushPath, setNativeBrushPath] = useState("");
+  const [nativeSelection, setNativeSelection] = useState<NativeRegionBrushSelection | null>(null);
+  const displayedNativeSelection = nativeSelection?.brush.tilesetPath === nativeBrushPath ? nativeSelection : null;
+  const [nativeMessage, setNativeMessage] = useState("");
+  const [nativeBusy, setNativeBusy] = useState(false);
+  const [nativeStampBusy, setNativeStampBusy] = useState(false);
+  const [nativePrepEpoch, setNativePrepEpoch] = useState(0);
+  const nativeController = useRef<AbortController | null>(null);
+  const nativeRequest = useRef(0);
+  const nativeStampController = useRef<AbortController | null>(null);
+  const nativeBrushCanvas = useRef<HTMLCanvasElement>(null);
+  const [nativeCellFocused, setNativeCellFocused] = useState(false);
+  const nativeGrid = useRef<HTMLTableElement>(null);
+  const nativeSelectionIntent = useRef<BrowserSelectionIntent | null>(null);
   const [placementId, setPlacementId] = useState("");
   const [packPath, setPackPath] = useState(compatiblePacks[0]?.path ?? "");
   const [packAsset, setPackAsset] = useState(compatiblePacks[0]?.assets[0]?.id ?? "");
@@ -70,6 +110,14 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
     const context = previewCanvas.current?.getContext("2d");
     context?.putImageData(new ImageData(new Uint8ClampedArray(picture.rgba), picture.width, picture.height), 0, 0);
   }, [picture]);
+  useEffect(() => {
+    const canvas = nativeBrushCanvas.current;
+    const texture = displayedNativeSelection?.brush.picture;
+    if (canvas === null || texture === undefined || typeof ImageData === "undefined") return;
+    canvas.width = texture.w;
+    canvas.height = texture.h;
+    canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(texture.rgba.buffer as ArrayBuffer, texture.rgba.byteOffset, texture.rgba.byteLength), texture.w, texture.h), 0, 0);
+  }, [displayedNativeSelection]);
   const showPreview = async (): Promise<void> => {
     if (previewBusy || onPreview === undefined) return;
     setPreviewBusy(true);
@@ -105,8 +153,150 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
   const rotated = scene.projection === "iso-rotated";
   const width = rotated ? scene.size.width + scene.size.height : scene.size.width;
   const height = rotated ? width : scene.size.height;
+  const nativeCandidates = useMemo(() => tilesets.filter((entry) => /\.tkrtst$/i.test(entry.path)), [tilesets]);
+  useEffect(() => {
+    const candidate = nativeCandidates.find((entry) => entry.path === nativeBrushPath);
+    if (candidate === undefined || nativeBrushes === null) {
+      nativeController.current?.abort();
+      nativeController.current = null;
+      setNativeSelection(null);
+      setAnchor(null);
+      setNativeBusy(false);
+      setNativeMessage(candidate === undefined && nativeBrushPath !== "" ? "The selected native tileset is no longer in this project's inventory." : "");
+      return;
+    }
+    const controller = new AbortController();
+    nativeController.current?.abort();
+    nativeController.current = controller;
+    const request = ++nativeRequest.current;
+    const preparedForRevision = nativeBrushes.revision();
+    setNativeSelection(null);
+    setNativeBusy(true);
+    void nativeBrushes.prepare(candidate.path, controller.signal).then((result) => {
+      if (controller.signal.aborted || request !== nativeRequest.current) return;
+      if (preparedForRevision !== nativeBrushes.revision()) {
+        setNativeMessage("The scene changed while the native brush was being prepared. Select brush to prepare again.");
+        return;
+      }
+      if (!result.ok) { setNativeMessage(result.error.message); return; }
+      setNativeSelection(result.value);
+      if (nativeSelectionIntent.current?.isCurrent()) {
+        nativeSelectionIntent.current.publish({
+          kind: "tiles", path: result.value.brush.tilesetPath, reference: result.value.brush.tilesetPath,
+          label: result.value.brush.tilesetPath, boardTile: null,
+          stamp: { width: result.value.brush.width, height: result.value.brush.height },
+        });
+      }
+      setNativeMessage(`Prepared ${result.value.brush.width} × ${result.value.brush.height} native region brush.`);
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted && request === nativeRequest.current && preparedForRevision === nativeBrushes.revision()) {
+        setNativeMessage(error instanceof Error ? error.message : String(error));
+      }
+    }).finally(() => {
+      if (request === nativeRequest.current) setNativeBusy(false);
+    });
+    return () => controller.abort();
+  }, [nativeBrushPath, nativePrepEpoch, nativeBrushes, nativeCandidates]);
+  useEffect(() => () => {
+    nativeController.current?.abort();
+    nativeStampController.current?.abort();
+    nativeStampController.current = null;
+  }, []);
+  useLayoutEffect(() => {
+    if (nativeBrushes === null) return;
+    const synchronizeSelection = (): void => {
+      const selection = nativeBrushes.session.getSnapshot().selection;
+      setNativeBrushPath(selection?.kind === "tiles" && /\.tkrtst$/i.test(selection.path) ? selection.path : "");
+    };
+    synchronizeSelection();
+    const stopSelection = nativeBrushes.session.subscribe((changes, origin) => {
+      if (origin === "selection-metadata" || !changes.some((change) => change.field === "selection")) return;
+      invalidateStamp("Stamp cancelled because the brush changed.");
+      synchronizeSelection();
+    });
+    let observedRevision = nativeBrushes.revision();
+    const stopRevision = nativeBrushes.subscribeRevision?.((stampSignal) => {
+      const revision = nativeBrushes.revision();
+      if (revision === observedRevision) return;
+      observedRevision = revision;
+      if (nativeStampController.current?.signal !== stampSignal) invalidateStamp("Stamp cancelled because the scene changed.");
+    });
+    return () => { stopSelection(); stopRevision?.(); };
+  }, [nativeBrushes]);
+  useLayoutEffect(() => {
+    invalidateStamp("Stamp cancelled because the stamp target changed.");
+  }, [activeFloor, anchor, nativeBrushPath, nativeSelection]);
+  const invalidateStamp = (message: string): void => {
+    const controller = nativeStampController.current;
+    if (controller === null) return;
+    nativeStampController.current = null;
+    controller.abort();
+    setNativeStampBusy(false);
+    setNativeMessage(message);
+  };
 
-  const chooseTool = (next: Tool): void => { setTool(next); setAnchor(null); };
+  const stampNative = (): void => {
+    if (nativeBrushes === null || displayedNativeSelection === null || anchor === null || floor === undefined || disabled || nativeStampBusy) return;
+    const controller = new AbortController();
+    nativeStampController.current?.abort();
+    nativeStampController.current = controller;
+    const expectedRevision = nativeBrushes.revision();
+    const request = {
+      token: displayedNativeSelection.token, tilesetPath: displayedNativeSelection.brush.tilesetPath, floor: activeFloor,
+      x: anchor[0], y: anchor[1], expectedRevision,
+    };
+    setNativeStampBusy(true);
+    setNativeMessage(`Stamping at ${request.x}, ${request.y} on ${request.floor}…`);
+    void nativeBrushes.stamp(request, controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
+      setNativeMessage(result.ok ? "Native region brush stamped." : result.rejection.message);
+      if (result.ok) setAnchor(null);
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) setNativeMessage(error instanceof Error ? error.message : String(error));
+    }).finally(() => {
+      if (nativeStampController.current === controller) nativeStampController.current = null;
+      if (!controller.signal.aborted) setNativeStampBusy(false);
+    });
+  };
+  const chooseNativeAnchor = (point: Point): void => {
+    if (displayedNativeSelection === null) return;
+    invalidateStamp("Stamp cancelled because the anchor changed.");
+    setAnchor(point);
+    setNativeMessage(`Stamp anchor selected at ${point[0]}, ${point[1]}; use Stamp brush to apply.`);
+  };
+  const nativeCommandContext: NativeBrushCommandContext = {
+    canSelect: nativeBrushes !== null && nativeBrushPath !== "" && nativeCandidates.some((entry) => entry.path === nativeBrushPath) && !nativeBusy && !nativeStampBusy,
+    canOpen: displayedNativeSelection !== null && onOpenAsset !== undefined,
+    canStamp: nativeBrushes !== null && displayedNativeSelection !== null && anchor !== null && tool === "native-brush" && !nativeBusy && !nativeStampBusy && !disabled,
+    canChooseAnchor: nativeBrushes !== null && displayedNativeSelection !== null && tool === "native-brush" && nativeCellFocused && !disabled,
+    select: () => {
+      const candidate = nativeCandidates.find((entry) => entry.path === nativeBrushPath);
+      if (candidate === undefined) return;
+      nativeSelectionIntent.current = beginBrowserSelectionIntent(nativeBrushes!.session);
+      setNativeMessage(`Preparing ${candidate.path}…`);
+      setNativeSelection(null);
+      setAnchor(null);
+      setNativePrepEpoch((epoch) => epoch + 1);
+    },
+    open: () => { if (displayedNativeSelection !== null) onOpenAsset?.(displayedNativeSelection.brush.sourcePath); },
+    chooseAnchor: () => {
+      // The palette restores its invoker before running a command; text inside the palette is not a cell.
+      const grid = nativeGrid.current;
+      const cell = grid?.ownerDocument.activeElement;
+      if (grid === null || !(cell instanceof HTMLButtonElement) || !grid.contains(cell)) return;
+      const x = Number(cell.dataset.sceneCellX);
+      const y = Number(cell.dataset.sceneCellY);
+      if (Number.isSafeInteger(x) && Number.isSafeInteger(y)) chooseNativeAnchor([x, y]);
+    },
+    stamp: stampNative,
+  };
+  const nativeCommands = useEditorCommands(NATIVE_BRUSH_COMMANDS, nativeCommandContext);
+
+  const chooseTool = (next: Tool): void => {
+    if (next !== tool) invalidateStamp("Stamp cancelled because the terrain tool changed.");
+    setTool(next);
+    setAnchor(null);
+  };
   const choosePack = (path: string): void => {
     setPackPath(path);
     setPackAsset(packs.find((entry) => entry.path === path)?.assets[0]?.id ?? "");
@@ -137,6 +327,10 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
       onChange({ ...scene, tileOverrides: tool === "clear" || tile === undefined ? rest : [...rest, { ...existing, floor: activeFloor, cell: [x, y], tile }] });
       return;
     }
+    if (tool === "native-brush") {
+      chooseNativeAnchor([x, y]);
+      return;
+    }
     if (tool === "paint" && terrain === undefined) return;
     if (tool === "reshape" && selected === undefined) return;
     if (anchor === null) { setAnchor([x, y]); return; }
@@ -152,7 +346,7 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
     }
   };
 
-  return <section class="tkr-board-properties" aria-label="Scene terrain editor" data-tkr-editor="Scene terrain">
+  return <CommandScope as="section" class="tkr-board-properties" aria-label="Scene terrain editor" data-tkr-editor="Scene terrain" commands={nativeCommands}>
     <h2>Scene terrain</h2>
     <div>
       {onSave !== undefined && <button type="button" data-editor-save="true" disabled={disabled} onClick={onSave}>Save</button>}
@@ -166,7 +360,38 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
       {picture.warnings.length > 0 && <ul aria-label="Preview warnings">{picture.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
     </figure>}
     <div role="status" aria-label="Scene preview status">{picture?.ok === false ? picture.message : ""}</div>
-    <label>Floor <select value={activeFloor} disabled={disabled} onChange={(event) => { setFloorId(event.currentTarget.value); setSelectedId(""); setAnchor(null); }}>
+    {nativeBrushes !== null && <section aria-label="Native region brush">
+      <h3>Native region brush</h3>
+      <p>Choose a saved .tkrtst tileset from this project's inventory. Selecting a brush does not stamp it.</p>
+      <label>Saved native tileset <select value={nativeBrushPath} disabled={disabled || nativeBusy || nativeStampBusy} onChange={(event) => {
+        const path = event.currentTarget.value;
+        nativeSelectionIntent.current = nativeBrushes === null ? null : beginBrowserSelectionIntent(nativeBrushes.session);
+        setNativeBrushPath(path);
+        setNativeSelection(null);
+        setAnchor(null);
+        invalidateStamp("Stamp cancelled because the brush changed.");
+      }}>
+        <option value="">Choose native tileset</option>
+        {nativeCandidates.map((entry) => <option key={entry.path} value={entry.path}>{entry.path}</option>)}
+      </select></label>
+      <div class="tkr-native-brush-actions">
+        <CommandButton command="terrain.nativeBrushSelect">Select brush</CommandButton>
+        <CommandButton command="terrain.nativeBrushOpen">Open artwork</CommandButton>
+        <CommandButton command="terrain.nativeBrushStamp">Stamp brush</CommandButton>
+      </div>
+      {displayedNativeSelection !== null && <figure class="tkr-native-brush-preview">
+        <canvas ref={nativeBrushCanvas} width={displayedNativeSelection.brush.picture.w} height={displayedNativeSelection.brush.picture.h}
+          role="img" aria-label={`Native region brush footprint ${displayedNativeSelection.brush.width} by ${displayedNativeSelection.brush.height}`} />
+        <figcaption>{displayedNativeSelection.brush.width} × {displayedNativeSelection.brush.height} cells · {displayedNativeSelection.brush.tilesetPath}</figcaption>
+      </figure>}
+      <p role="status" aria-live="polite">{nativeMessage || (nativeBusy ? "Preparing native region brush…" : "")}</p>
+    </section>}
+    <label>Floor <select value={activeFloor} disabled={disabled} onChange={(event) => {
+      invalidateStamp("Stamp cancelled because the floor changed.");
+      setFloorId(event.currentTarget.value);
+      setSelectedId("");
+      setAnchor(null);
+    }}>
       {scene.floors.map((entry) => <option key={entry.id} value={entry.id}>{entry.id}</option>)}
     </select></label>
     <label>Tileset <select value={tilesetPath} disabled={disabled} onChange={(event) => {
@@ -214,6 +439,7 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
       {([
         ["select", "Select region"], ["paint", "Paint rectangle"], ["reshape", "Reshape region"],
         ["tile", "Manual tile"], ["empty", "Manual empty"], ["clear", "Clear override"], ["pack", "Place pack asset"],
+        ...(nativeBrushes === null ? [] : [["native-brush", "Native region brush"] as const]),
       ] as const).map(([value, label]) => <label key={value}><input type="radio" name="scene-terrain-tool" data-tkr-tool={value} checked={tool === value} onChange={() => chooseTool(value)} />{label}</label>)}
     </fieldset>
     <ScenePackPlacementEditor
@@ -231,21 +457,27 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
       {...(onOpenAsset === undefined ? {} : { onOpenAsset })}
     />
     <p role="status">{anchor === null
-      ? (tool === "paint" || tool === "reshape" ? "Choose the first corner of a rectangle." : tool === "pack" ? "Choose a cell to place the chosen pack asset." : "Choose a cell.")
-      : `First corner: ${anchor[0]}, ${anchor[1]}. Choose the opposite corner.`}</p>
+      ? (tool === "paint" || tool === "reshape" ? "Choose the first corner of a rectangle." : tool === "pack" ? "Choose a cell to place the chosen pack asset." : tool === "native-brush" ? "Choose a cell for the prepared native brush, then stamp it using the command." : "Choose a cell.")
+      : (tool === "native-brush" ? `Stamp anchor: ${anchor[0]}, ${anchor[1]}.` : `First corner: ${anchor[0]}, ${anchor[1]}. Choose the opposite corner.`)}</p>
     <div class="tkr-terrain-grid">
-      <table role="grid" aria-label="Scene cells"><tbody>
+      <table ref={nativeGrid} role="grid" aria-label="Scene cells"><tbody>
         {Array.from({ length: height }, (_, y) => <tr key={y}>
           {Array.from({ length: width }, (_, x) => {
             const owner = [...regions].reverse().find((region) => region.floor === activeFloor && contains(region, x, y));
             const override = overrides.find((entry) => entry.floor === activeFloor && entry.cell[0] === x && entry.cell[1] === y);
             const description = override !== undefined ? ("tile" in override.tile ? `tile ${override.tile.tile}` : "legacy" in override.tile ? `tile ${override.tile.legacy}` : "empty override") : owner === undefined ? "base" : `terrain ${owner.terrain.terrain}, region ${owner.id}`;
-            return <td key={x} role="gridcell"><button type="button" disabled={disabled} aria-label={`Cell ${x}, ${y}: ${description}`} aria-pressed={selected !== undefined && owner?.id === selected.id} title={description} onClick={() => clickCell(x, y)}>{override !== undefined ? ("tile" in override.tile || "legacy" in override.tile ? "T" : "∅") : owner === undefined ? "·" : owner.id === selected?.id ? "■" : "▧"}</button></td>;
+            return <td key={x} role="gridcell"><button type="button" disabled={disabled} aria-label={`Cell ${x}, ${y}: ${description}`} aria-pressed={selected !== undefined && owner?.id === selected.id} title={description} data-scene-cell-x={x} data-scene-cell-y={y}
+              onFocus={() => setNativeCellFocused(true)}
+              onBlur={(event) => {
+                // Keep the command listed while the palette owns focus; all other exits clear cell availability.
+                if (!(event.relatedTarget instanceof Element) || event.relatedTarget.closest(".tkr-command-palette-overlay") === null) setNativeCellFocused(false);
+              }}
+              onClick={() => clickCell(x, y)}>{override !== undefined ? ("tile" in override.tile || "legacy" in override.tile ? "T" : "∅") : owner === undefined ? "·" : owner.id === selected?.id ? "■" : "▧"}</button></td>;
           })}
         </tr>)}
       </tbody></table>
     </div>
-  </section>;
+  </CommandScope>;
 }
 
 /** What identifies a manual tile across a re-read: the reference it names, not where it sits in the list. */

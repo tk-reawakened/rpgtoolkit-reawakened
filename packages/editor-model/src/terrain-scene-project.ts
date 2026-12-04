@@ -5,7 +5,7 @@ import { buildScene, type SceneBuildResult } from "./scene-build.ts";
 import { previewBuiltScene, type SceneBuildPreview } from "./scene-build-preview.ts";
 import type { BoardPreviewOptions, PreviewStorage } from "./board-preview.ts";
 import type { SceneBuildCheck, SceneBuildOutput, SceneBuildProvenance, SceneBuildWriteResult } from "./scene-build-ownership.ts";
-import { projectLayoutForDocumentPath } from "./reserved-folders.ts";
+import { projectLayoutForDocumentPath, projectLayoutOfMainFromBytes, projectLayoutOwnerForDocumentPath, type ProjectLayoutOwner } from "./reserved-folders.ts";
 import type { TerrainScenePack } from "./scene-pack-placements.ts";
 import { sha256Hex } from "./document-history.ts";
 import { inspectTerrainRoles, type TerrainRoleReport } from "./terrain-matcher.ts";
@@ -25,6 +25,9 @@ type InventoryWithFiles = {
   readonly tilesets: ReadonlyMap<string, Tileset>;
   readonly files: ReadonlyMap<string, string>;
   readonly nativeTiles: ReadonlyMap<string, NativeTile>;
+  readonly ownsGame: (path: string) => boolean;
+  readonly projectFolder: string;
+  readonly declaredMainPaths: ReadonlySet<string>;
 };
 type InventoryFailure = Extract<TerrainSceneProjectInventory, { readonly ok: false }>;
 type ManagedTileSample = Extract<NativeTileSample, { readonly source: string }>;
@@ -92,7 +95,6 @@ const safePath = (path: string): boolean => path.length > 0 && !path.startsWith(
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
 const assertActive = (signal: ReadSignal): void => { if (signal.aborted) throw new Error("Scene build was cancelled."); };
 const inventoryFailure = (path: string, error: unknown): InventoryFailure => ({ ok: false, problems: [{ path, message: message(error) }] });
-const tilesetGame = (path: string): string => identity(/^Game\/[^/]+(?=\/)/i.exec(path)?.[0] ?? "");
 
 type InventoryPaths = { readonly ok: true; readonly files: ReadonlyMap<string, string> };
 
@@ -122,19 +124,38 @@ async function projectFiles(fs: ProjectFs, signal: ReadSignal): Promise<Inventor
 }
 
 /** Inventory the build's tileset and standalone tile inputs. Packs are read only when a scene uses them. */
-async function inventory(fs: ProjectFs, gameFolder: string, readFile: (path: string) => Promise<Uint8Array>, signal: ReadSignal): Promise<InventoryWithFiles | InventoryFailure> {
+async function inventory(fs: ProjectFs, scenePath: string, readFile: (path: string) => Promise<Uint8Array>, signal: ReadSignal): Promise<InventoryWithFiles | InventoryFailure> {
   const project = await projectFiles(fs, signal);
   if (!project.ok) return project;
   const { files } = project;
+  const gameFolder = projectLayoutForDocumentPath(scenePath).projectFolder;
+  const owners: ProjectLayoutOwner[] = [];
+  try {
+    for (const path of files.values()) {
+      if (!/\.gam$/i.test(path)) continue;
+      assertActive(signal);
+      const layout = await projectLayoutOfMainFromBytes(fs, await readFile(path), path);
+      assertActive(signal);
+      owners.push({ mainPath: path, layout });
+    }
+  } catch (error) { return inventoryFailure(scenePath, `Cannot resolve declared game ownership: ${message(error)}`); }
+  const sceneOwner = owners.length === 0 ? null : projectLayoutOwnerForDocumentPath(scenePath, owners);
+  if (owners.length > 0 && sceneOwner === null) return inventoryFailure(scenePath, "Cannot resolve one declared game owner for this scene.");
+  const ownsGame = (path: string): boolean => {
+    if (owners.length > 0) return projectLayoutOwnerForDocumentPath(path, owners)?.mainPath === sceneOwner?.mainPath;
+    const nativeLayout = projectLayoutForDocumentPath(path).projectFolder;
+    if (nativeLayout !== "") return identity(nativeLayout) === identity(gameFolder);
+    if (gameFolder !== "") return identity(path).startsWith(`${identity(gameFolder)}/`);
+    return !/^Game\/[^/]+(?:\/|$)/i.test(path);
+  };
   const tilesets = new Map<string, Tileset>();
   const nativeTiles = new Map<string, NativeTile>();
   const problems: Problem[] = [];
-  const game = identity(gameFolder);
   for (const path of [...files.values()].sort()) {
     assertActive(signal);
     const key = identity(path);
     if (!key.endsWith(".tkrtle") && !key.endsWith(".tkrtst")) continue;
-    if (key.endsWith(".tkrtst") && tilesetGame(path) !== game) continue;
+    if (key.endsWith(".tkrtst") && !ownsGame(path)) continue;
     try {
       const text = utf8Decode(await readFile(path));
       assertActive(signal);
@@ -149,7 +170,11 @@ async function inventory(fs: ProjectFs, gameFolder: string, readFile: (path: str
       else for (const problem of parsed.problems) problems.push({ path, message: `${problem.path}: ${problem.message}` });
     } catch (error) { problems.push({ path, message: `Cannot read native document: ${message(error)}` }); }
   }
-  return problems.length > 0 ? { ok: false, problems } : { ok: true, tilesets, files, nativeTiles };
+  return problems.length > 0 ? { ok: false, problems } : {
+    ok: true, tilesets, files, nativeTiles, ownsGame,
+    projectFolder: sceneOwner?.layout.projectFolder ?? gameFolder,
+    declaredMainPaths: new Set(owners.flatMap(({ mainPath }) => mainPath === null ? [] : [identity(mainPath)])),
+  };
 }
 function fingerprintedManagedFs(fs: ProjectFs, fingerprints: ReadonlyMap<string, ManagedFileFingerprint>, onFailure: ((failure: ManagedDiscoveryFailure) => void) | null): Pick<ProjectFs, "listProject" | "readProjectBounded"> {
   return {
@@ -372,8 +397,7 @@ function managedSourcesInTilesets(project: InventoryWithFiles, usedTilesets: Rea
 
 async function inventoryForScene(options: ProjectBuildInputs): Promise<TerrainSceneProjectInventory> {
   const { fs, signal, scenePath, sceneText } = options;
-  const { projectFolder } = projectLayoutForDocumentPath(scenePath);
-  const result = await inventory(fs, projectFolder, (path) => readProjectFile(fs, path), signal);
+  const result = await inventory(fs, scenePath, (path) => readProjectFile(fs, path), signal);
   if (!result.ok) return result;
   let text = sceneText;
   if (text === undefined) {
@@ -394,11 +418,10 @@ async function inventoryForScene(options: ProjectBuildInputs): Promise<TerrainSc
   const packs: TerrainScenePack[] = [];
   const packProblems: Problem[] = [];
   const sourceHashes = new Map<string, string>();
-  const game = identity(projectFolder);
   for (const path of [...result.files.values()].sort()) {
     const key = identity(path);
     if (!key.endsWith(".tkrpack")) continue;
-    const ownGame = tilesetGame(path) === game;
+    const ownGame = result.ownsGame(path);
     if (!ownGame && !references.has(key)) continue;
     try {
       const bytes = await readProjectFile(fs, path);
@@ -514,11 +537,10 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
     readCache.set(path, bytes);
     return bytes;
   };
-  const { projectFolder: requestedProjectFolder } = projectLayoutForDocumentPath(scenePath);
-  const project = await inventory(fs, requestedProjectFolder, observe, signal);
+  const project = await inventory(fs, scenePath, observe, signal);
   if (!project.ok) return project;
   const actualScenePath = project.files.get(identity(scenePath)) ?? scenePath;
-  const { projectFolder } = projectLayoutForDocumentPath(actualScenePath);
+  const projectFolder = project.projectFolder;
   const text = sceneText ?? utf8Decode(await observe(actualScenePath));
   if (sceneText !== undefined) {
     const bytes = utf8Encode(sceneText);
@@ -665,9 +687,13 @@ async function compileSceneRequest(options: ProjectBuildInputs): Promise<Compile
       if (!authoring.ok) return authoring;
       const current = await projectFiles(fs, signal);
       if (!current.ok) return { ok: false, message: current.problems.map((problem) => `${problem.path}: ${problem.message}`).join("; ") };
-      const game = identity(projectFolder);
+      const currentMainPaths = new Set([...current.files.keys()].filter((key) => key.endsWith(".gam")));
+      if (currentMainPaths.size !== project.declaredMainPaths.size ||
+          [...currentMainPaths].some((path) => !project.declaredMainPaths.has(path))) {
+        return { ok: false, message: "Game declarations changed during the build. Save again." };
+      }
       for (const [key, path] of current.files) {
-        if (key.endsWith(".tkrtst") && tilesetGame(path) === game && !project.tilesets.has(path)) {
+        if (key.endsWith(".tkrtst") && project.ownsGame(path) && !project.tilesets.has(path)) {
           return { ok: false, message: `Tileset ${path} was added or renamed during the build. Save again.` };
         }
       }

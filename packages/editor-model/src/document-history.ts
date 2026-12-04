@@ -94,6 +94,10 @@ export interface GroupRestoreReport {
 export interface HistoryWriteContext {
   readonly groupId: string;
   readonly expected: Uint8Array | null;
+  /** Cancellation authority for creation-only writes; null for unrelated history operations. */
+  readonly isCurrent: (() => boolean) | null;
+  /** Marks the exact point a restorer begins mutating the target; runtime-only, null for unrelated history operations. */
+  readonly onTargetWriteStart: (() => void) | null;
   /** Ordered structural writes establish a new saved baseline, not an independent Undo entry. */
   readonly discardHistory?: boolean;
 }

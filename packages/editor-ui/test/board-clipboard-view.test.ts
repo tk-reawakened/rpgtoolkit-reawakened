@@ -76,7 +76,7 @@ async function setup(withClipboard = true): Promise<Setup> {
   document.body.append(el);
   let handle: ViewHandle | undefined;
   await act(() => {
-    handle = mount(el, { document: view, services: host, browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" } } });
+    handle = mount(el, { nativeRegionBrushAuthoring: null, document: view, services: host, browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" } } });
   });
   await settle();
   return { host, doc, el, dispose: () => handle?.dispose() };

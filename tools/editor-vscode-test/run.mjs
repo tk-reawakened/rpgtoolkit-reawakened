@@ -18,6 +18,7 @@ import { runCommandMatching, runVscodeBoardPropertiesProof, runVscodeBoardObject
 import { runVscodeDesignProof } from "./design-proof.ts";
 import { NATIVE_CLIP_PROOF_PATH, runVscodeNativeClipProof } from "./native-clip-proof.ts";
 import { NATIVE_ROLES_SCENE, NATIVE_ROLES_SCENE_PATH, NATIVE_SCENE_PROOF_PATH, NATIVE_SCENE_RECIPE, runVscodeNativeSceneProof, runVscodeTerrainRoleRefreshProof } from "./native-scene-proof.ts";
+import { runVscodeNativeRegionBrushProof } from "./native-region-brush-proof.ts";
 import { runVscodeSkinProof } from "./skin-vscode-proof.ts";
 import { skinProofFiles } from "./skin-proof.ts";
 import { runVscodeBoardImportProof } from "./board-import-proof.ts";
@@ -106,7 +107,8 @@ const nativeArtworkSourceProof = process.env.TKR_VSCODE_NATIVE_ARTWORK_SOURCE_PR
 const tileEffectsProof = process.env.TKR_VSCODE_TILE_EFFECTS_PROOF === "1";
 const sheetProof = process.env.TKR_VSCODE_SHEET_PROOF === "1";
 const nativeArtworkCheckpointRefusalProof = process.env.TKR_VSCODE_NATIVE_ARTWORK_CHECKPOINT_REFUSAL_PROOF === "1";
-const nativeSceneProof = process.env.TKR_VSCODE_NATIVE_SCENE_PROOF === "1";
+const nativeRegionBrushProof = process.env.TKR_VSCODE_NATIVE_BRUSH_PROOF === "1";
+const nativeSceneProof = process.env.TKR_VSCODE_NATIVE_SCENE_PROOF === "1" || nativeRegionBrushProof;
 const boardPropertiesProof = process.env.TKR_VSCODE_BOARD_PROPERTIES_PROOF === "1";
 const boardObjectsProof = process.env.TKR_VSCODE_BOARD_OBJECTS_PROOF === "1";
 const boardOutlineProof = process.env.TKR_VSCODE_BOARD_OUTLINE_PROOF === "1";
@@ -143,6 +145,8 @@ const fullProofChoices = game === "Main/example.gam" && workspace === resolve(ro
 for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || spriteProof || animationProof || historyProof || skipSpriteProof || autosaveCommandProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || skinProof ? ["cancel"] : launchProof || boardProof || programProof || guardProof || newProjectProof ? ["cancel"] : fullProofChoices) {
   const connectedPass = connectedAuthoringProof || choice === "connected";
   const { workspace: proofWorkspace, profile: browserProfile } = await createProofDirectories(gameFiles[0], game, undefined, undefined, assetWorkspace);
+  // Scene fixtures declare one game; the full save proof's sentinel would add an ambiguous second root owner.
+  if (nativeSceneProof) await rm(resolve(proofWorkspace, "__tkr_sentinel.gam"));
   if (nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof) {
     const target = resolve(proofWorkspace, NATIVE_ARTWORK_SOURCE_PROOF_PATH);
     await mkdir(dirname(target), { recursive: true });
@@ -671,7 +675,10 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
       await rm(resolve(proofWorkspace, "Misc/invalid-utf8.tkranm"));
       console.log("vscode.dev native clip edit, one-line save and reopen proof passed");
     };
-    if (nativeSceneBytes !== undefined) {
+    if (nativeRegionBrushProof) {
+      await runVscodeNativeRegionBrushProof(page, expect, workbenchUrl, readBacking, writeBacking, persistentFs.readEvents);
+      console.log("VS Code Web native brush creation refused without mutation; scene brush controls disabled; reloaded artwork crop accepted");
+    } else if (nativeSceneBytes !== undefined) {
       const readSceneInputManifests = async () => await persistentFs.observe(async () => {
         try {
           return (await readdir(resolve(proofWorkspace, ".tkr-history/scene-build/inputs"))).sort();

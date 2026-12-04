@@ -1,15 +1,14 @@
-import { buildTerrainSceneLaunch, createWorkspaceSceneInputCheck, loadTerrainSceneProjectInventory, previewTerrainSceneProject, registerTerrainSceneConflictReview, reviewTerrainSceneConflicts, terrainSceneAssets, type BoardPicture, type TerrainSceneDocument, type TerrainSceneConflictDialogs } from "@tk-reawakened/editor-model";
-import { createTerrainSceneAssets, mountTerrainScene, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { buildTerrainSceneLaunch, createWorkspaceSceneInputCheck, loadTerrainSceneProjectInventory, prepareNativeRegionBrush, previewTerrainSceneProject, registerTerrainSceneConflictReview, reviewTerrainSceneConflicts, terrainSceneAssets, type ApplyResult, type BoardPicture, type NativeRegionBrushPreparation, type ProjectLayoutOwner, type TerrainSceneDocument, type TerrainSceneConflictDialogs } from "@tk-reawakened/editor-model";
+import { createTerrainSceneAssets, mountTerrainScene, type NativeBrushStampSignal, type NativeSceneBrushPort, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createTerrainSceneMount } from "./terrain-scene-mount.ts";
 import type { WebProject } from "./index.ts";
 
 /**
- * Mount the native scene editor. The fifth argument is the game's asset folder; the sixth is the
- * browser's ordinary source opener, which opens a project-relative path in a tab and returns a
- * message when it could not. Owner links use only the paths the scene inventory supplied.
+ * Mount the native scene editor. The fifth argument is the game's asset folder; the native brush
+ * port is present only when a declared game owns this scene. Owner links use inventory paths.
  */
-export function mountWebTerrainScene(container: HTMLElement, project: WebProject, document: TerrainSceneDocument, main: string | null, projectFolder: string, openSource?: (path: string) => Promise<string | null>): ViewHandle {
+export function mountWebTerrainScene(container: HTMLElement, project: WebProject, document: TerrainSceneDocument, main: string | null, projectFolder: string, projectOwner: ProjectLayoutOwner | null, resolveOwner: ((path: string) => Promise<ProjectLayoutOwner | null>) | undefined, openSource?: (path: string) => Promise<string | null>): ViewHandle {
   const status = container.ownerDocument.createElement("p");
   status.setAttribute("role", "status");
   status.textContent = "Loading terrain assets…";
@@ -105,13 +104,91 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
     owners = new Set([...inventory.tiles, ...inventory.packs.map((pack) => pack.path)]);
     return true;
   };
+  let preparedBrush: {
+    readonly token: string;
+    readonly tilesetPath: string;
+    readonly preparation: Extract<NativeRegionBrushPreparation, { readonly ok: true }>;
+  } | null = null;
+  const browserSession = project.browserSessionForGame(main);
+  const scopeCurrent = async (): Promise<boolean> => {
+    if (projectOwner === null || projectOwner.mainPath === null || resolveOwner === undefined) return false;
+    const current = await resolveOwner(document.identity.path);
+    return current?.mainPath === projectOwner.mainPath && current.layout.projectFolder === projectFolder;
+  };
+  let stampCommit: { readonly revision: number; readonly signal: NativeBrushStampSignal } | null = null;
+  const nativeBrushes: NativeSceneBrushPort | null = projectOwner === null || projectOwner.mainPath === null || resolveOwner === undefined ? null : {
+    session: browserSession,
+    revision: () => document.editRevision,
+    subscribeRevision: (listener) => document.subscribe(() => {
+      listener(stampCommit?.revision === document.editRevision ? stampCommit.signal : null);
+    }),
+    async prepare(tilesetPath, signal) {
+      if (disposed || signal.aborted || !(await scopeCurrent())) return platformError("unavailable", "No current game owns this scene's native brush.");
+      const revision = document.editRevision;
+      const preparation = await prepareNativeRegionBrush({
+        projectId: project.project.id,
+        projectFolder,
+        tilesetPath,
+        fs,
+        signal,
+        checkInputState,
+      });
+      if (!preparation.ok) return platformError("invalid-request", preparation.message);
+      if (disposed || signal.aborted || document.editRevision !== revision || !(await scopeCurrent())) return platformError("unavailable", "The scene or owning game changed while the native brush was loading. Prepare it again.");
+      const token = globalThis.crypto.randomUUID();
+      preparedBrush = { token, tilesetPath, preparation };
+      return platformOk({ token, brush: preparation.brush });
+    },
+    async stamp(request, signal) {
+      const prepared = preparedBrush;
+      const refuse = (message: string) => ({ ok: false as const, rejection: { reason: "invalid" as const, message } });
+      if (disposed || signal.aborted) return refuse("The native brush stamp was cancelled.");
+      if (prepared === null || prepared.token !== request.token || prepared.tilesetPath !== request.tilesetPath) return refuse("Prepare this native brush again before stamping.");
+      if (request.expectedRevision !== document.editRevision) return refuse("The scene changed before the brush stamp. Try again.");
+      const selection = browserSession.getSnapshot().selection;
+      if (selection === null || selection.kind !== "tiles" || selection.path !== prepared.tilesetPath || selection.boardTile !== null
+        || selection.stamp?.width !== prepared.preparation.brush.width || selection.stamp?.height !== prepared.preparation.brush.height) {
+        return refuse("The selected native brush changed. Select it again before stamping.");
+      }
+      if (!document.getSnapshot().scene.floors.some((floor) => floor.id === request.floor)) return refuse(`Floor ${request.floor} does not exist in this scene.`);
+      if (!(await scopeCurrent())) return refuse("No current game owns this scene's native brush.");
+      const fresh = await prepared.preparation.revalidate(signal);
+      if (!fresh.ok) return refuse(fresh.message);
+      if (disposed || signal.aborted || document.editRevision !== request.expectedRevision
+        || browserSession.getSnapshot().selection?.path !== prepared.tilesetPath || !(await scopeCurrent())) return refuse("The scene, brush selection or owning game changed while validating. Try again.");
+      const inputs = checkInputState(prepared.preparation.evidence.map(({ path }) => path));
+      if (!inputs.ok) return refuse(inputs.message);
+      if (disposed || signal.aborted || document.editRevision !== request.expectedRevision) return refuse("The scene changed while validating. Try again.");
+      stampCommit = { revision: request.expectedRevision + 1, signal };
+      let result: ApplyResult;
+      try {
+        result = document.apply({
+          type: "stamp-native-region-brush",
+          floor: request.floor,
+          x: request.x,
+          y: request.y,
+          width: prepared.preparation.brush.width,
+          height: prepared.preparation.brush.height,
+          cells: prepared.preparation.brush.cells,
+        }, { expectedRevision: request.expectedRevision });
+      } finally {
+        stampCommit = null;
+      }
+      if (result.ok) {
+        project.services.document.edited({ document: document.identity.key, editId: result.editId, label: "Stamp native region brush" });
+        report("Unsaved scene changes.");
+      }
+      return result;
+    },
+  };
   const mount = (): void => {
     mounted = mountTerrainScene(content, {
       document,
       assets: assets.source,
+      nativeBrushes,
       onRefreshAssets: () => { void load(); },
       ...(openSource === undefined ? {} : { onOpenAsset: (path: string) => {
-        if (!owners.has(path)) { report(`${path} is not a native tile or pack in this project's scene inventory.`); return; }
+        if (!owners.has(path) && preparedBrush?.preparation.brush.sourcePath !== path) { report(`${path} is not a native tile, pack or prepared artwork source in this project.`); return; }
         void openSource(path).then((message) => { if (message !== null) report(message); }).catch((error: unknown) => report(String(error)));
       } }),
       onChange: (scene) => {

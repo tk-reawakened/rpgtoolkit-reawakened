@@ -88,7 +88,7 @@ export {
 } from "./native-asset-geometry.ts";
 export {
   SCENE_CONTRACT, SCENE_VERSION,
-  readScene, writeScene, checkScene, setSceneProperty, setSceneTerrain, sceneFindings,
+  readScene, writeScene, checkScene, setSceneProperty, setSceneTerrain, setSceneTileOverrides, sceneFindings,
   sceneNativeReferences, sceneCellCount, formatScenePath, formatSceneProblems,
   type Scene, type SceneProblem, type SceneReadResult, type SceneWriteResult,
   type SceneEditResult, type SceneEditValue, type ScenePath, type ScenePlacedPack, type SceneProjection,

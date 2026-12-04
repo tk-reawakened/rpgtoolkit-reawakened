@@ -36,6 +36,7 @@ else {
 const boardWorkspace = surface === "board-canvas" ? boardCanvasPort(api) : undefined;
 let remoteDocument: RemoteDocument | undefined;
 let mountedView: ViewHandle | undefined;
+window.addEventListener("beforeunload", () => remoteDocument?.cancelNativeRegionBrushRequests());
 window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
   if (event.data.type === "board-inspector-action") return; // The originating canvas port owns these messages.
   // A fresh custom editor can be asked to settle before its `initialize` message has created a
@@ -54,9 +55,10 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
     return;
   }
   if (event.data.type === "initialize") {
+    remoteDocument?.cancelNativeRegionBrushRequests();
     mountedView?.dispose();
     const readOnly = event.data.readOnly === true;
-    const remote = new RemoteDocument(event.data.kind, event.data.snapshot, event.data.browserState, api, event.data.boardPreferences, event.data.initialBoardPath, !readOnly, event.data.saveLocks, event.data.tileDestinationAvailable);
+    const remote = new RemoteDocument(event.data.kind, event.data.snapshot, event.data.browserState, api, event.data.boardPreferences, event.data.initialBoardPath, !readOnly, event.data.saveLocks, event.data.tileDestinationAvailable, event.data.revision);
     remoteDocument = remote;
     const fs = {
       readProject: (projectId: string, path: string) => remote.readProject(projectId, path),
@@ -81,6 +83,7 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
       if (doc === null) throw new Error(`The ${event.data.kind} editor received an invalid sprite snapshot.`);
       mountedView = mount(documentRoot(), {
         document: doc,
+        nativeRegionBrushAuthoring: null,
         services,
         // The extension host's `settle` request waits for the edits these views have accepted but not yet sent (#2613).
         pendingEdits: remote.pendingEdits,
@@ -116,6 +119,7 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
         pendingEdits: remote.pendingEdits,
         ...(remote.pickTileImage === undefined ? {} : { pickTileImage: remote.pickTileImage }),
         ...(remote.tileDestination === undefined ? {} : { tileDestination: remote.tileDestination }),
+        nativeRegionBrushAuthoring: remote.nativeRegionBrushAuthoring ?? null,
         ...(boardWorkspace === undefined ? {} : { boardWorkspace }),
         // A refresh (the editor becoming active, the assets changing) re-resolves the document's owning game folders.
         resolveLayout: () => layoutForDocument(remote),

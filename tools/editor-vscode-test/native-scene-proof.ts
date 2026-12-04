@@ -91,6 +91,8 @@ start: {x: 16, y: 31, floor: ground}
 `;
 export const NATIVE_MANAGED_SCENE_PROOF_FIXTURE = {
   scenePath: MANAGED_SCENE_PATH,
+  sourcePath: MANAGED_SOURCE_PATH,
+  tilesetPath: MANAGED_TILESET_PATH,
   files: {
     [MANAGED_SCENE_PATH]: new TextEncoder().encode(MANAGED_SCENE),
     [MANAGED_SOURCE_PATH]: new TextEncoder().encode(MANAGED_SOURCE),

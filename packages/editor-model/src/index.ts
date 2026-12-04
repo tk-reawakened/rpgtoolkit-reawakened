@@ -399,7 +399,7 @@ export { createFontFile, fontDestinationProblem, fontFileName, suggestFontPath, 
 export type { AssetPack, GeometryPoint, GeometrySolid, GeometryUnder, NativeTile, NativeTileSample, OwnerGeometry } from "@tk-reawakened/native-data";
 export type { Scene, SceneTerrainCellTile } from "@tk-reawakened/native-data";
 export { setSceneTerrain, readScene, setScenePackPlacements } from "@tk-reawakened/native-data";
-export type { TerrainSceneCommand, TerrainSceneDocument } from "./terrain-scene-document.ts";
+export { applyNativeRegionBrushStamp, type NativeRegionBrushStamp, type TerrainSceneCommand, type TerrainSceneDocument } from "./terrain-scene-document.ts";
 export { applyTerrainSceneEdit } from "./terrain-scene-document.ts";
 export {
   copyScenePackPlacement, findTerrainScenePack, moveScenePackPlacement,
@@ -635,6 +635,7 @@ export {
   projectLayoutForDocumentPath,
   projectLayoutOfMain,
   projectLayoutOfMainFromBytes,
+  declaredProjectLayoutOfMainFromBytes,
   projectLayoutOwnerForDocumentPath,
   referencePath,
   resolveReservedFolderPath,
@@ -763,3 +764,9 @@ export * from "./board-shade-tools.ts";
 export * from "./board-clipboard.ts";
 export { foldPath } from "@tk-reawakened/core";
 export type { AssetRoot } from "@tk-reawakened/core";
+export {
+  prepareNativeRegionBrush,
+  type NativeRegionBrush, type NativeRegionBrushCell, type NativeRegionBrushEvidence,
+  type NativeRegionBrushPreparation, type PrepareNativeRegionBrushOptions,
+} from "./native-region-brush.ts";
+export { createNativeRegionBrush, planNativeRegionBrushLayout, revalidateNativeRegionBrushCreation, type NativeRegionBrushCreation, type NativeRegionBrushCreationOptions } from "./native-region-brush-create.ts";

@@ -1,17 +1,68 @@
 import * as vscode from "vscode";
-import { applyTerrainSceneEdit, createSceneBuildOwnership, createSceneBuildOwnershipStorage, loadTerrainSceneProjectInventory, prepareTerrainSceneProject, previewTerrainSceneProject, readScene, reviewTerrainSceneConflicts, terrainSceneAssets, writePreparedTerrainSceneProject, type BoardPicture, type Scene, type TerrainSceneConflictDialogs, type DocumentHistoryStore, type TerrainSceneProjectInventory } from "@tk-reawakened/editor-model";
-import type { RunService } from "@tk-reawakened/platform-services";
+import { applyNativeRegionBrushStamp, applyTerrainSceneEdit, createSceneBuildOwnership, createSceneBuildOwnershipStorage, loadTerrainSceneProjectInventory, prepareNativeRegionBrush, prepareTerrainSceneProject, previewTerrainSceneProject, projectLayoutOfMain, projectLayoutOwnerForDocumentPath, readScene, resolveReservedFolderPath, reviewTerrainSceneConflicts, terrainSceneAssets, writePreparedTerrainSceneProject, type BoardPicture, type Scene, type TerrainSceneConflictDialogs, type DocumentHistoryStore, type NativeRegionBrushPreparation, type TerrainSceneProjectInventory } from "@tk-reawakened/editor-model";
+import { createBrowserSession, type BrowserSession } from "@tk-reawakened/editor-ui/browser-session";
+import type { NativeRegionBrushSelection, NativeRegionBrushStampRequest } from "@tk-reawakened/editor-ui";
+import { platformError, platformOk, type PlatformResult, type RunService } from "@tk-reawakened/platform-services";
 import { createVscodeFileSystem } from "./filesystem.ts";
 import { playVscodeTerrainScene } from "./terrain-scene-host.ts";
 import { relativeToWorkspace } from "./launch-prompts.ts";
 import { applyNativeTextEdit } from "./native-text-edit.ts";
 import { createLatestRead, createTerrainAssetRefreshTrigger } from "./terrain-assets-trigger.ts";
 import { vscodeSceneInputCheck, vscodeSceneRead } from "./scene-input-state.ts";
+import { applyBrowserStatePatch, isBrowserStatePatch } from "./document-bridge.ts";
 
-type Panel = { readonly panel: vscode.WebviewPanel; initialized: boolean; status: string | null; assetStatus: string | null };
+type Panel = { readonly panel: vscode.WebviewPanel; initialized: boolean; status: string | null; assetStatus: string | null; cancelBrushRequests?: () => void };
 
+async function owningSceneLayout(folder: vscode.WorkspaceFolder, scenePath: string): Promise<{ readonly mainPath: string; readonly projectFolder: string } | null> {
+  const fs = createVscodeFileSystem(folder.uri);
+  const mainFolder = await resolveReservedFolderPath(fs, "Main");
+  if (mainFolder.failure !== null) return null;
+  const listing = await fs.list(mainFolder.path);
+  if (!listing.ok) return null;
+  const owners = await Promise.all(listing.value.filter((entry) => entry.kind === "file" && /\.gam$/i.test(entry.name)).map(async (entry) => {
+    const mainPath = `${mainFolder.path}/${entry.name}`;
+    return { mainPath, layout: await projectLayoutOfMain(fs, folder.uri.toString(), mainPath) };
+  }));
+  const owner = projectLayoutOwnerForDocumentPath(scenePath, owners);
+  return owner === null || owner.mainPath === null || owner.layout.projectFolder === null ? null : { mainPath: owner.mainPath, projectFolder: owner.layout.projectFolder };
+}
+
+type NativeBrushHostRequest =
+  | { readonly type: "native-brush-prepare"; readonly requestId: string; readonly tilesetPath: string }
+  | { readonly type: "native-brush-stamp"; readonly requestId: string; readonly request: NativeRegionBrushStampRequest }
+  | { readonly type: "native-brush-cancel"; readonly requestId: string };
+
+function parseNativeBrushRequest(value: unknown): NativeBrushHostRequest | null {
+  if (typeof value !== "object" || value === null || !("type" in value) || !("requestId" in value)
+    || typeof value.requestId !== "string" || value.requestId === "") return null;
+  if (value.type === "native-brush-cancel") return { type: value.type, requestId: value.requestId };
+  const projectPath = (path: unknown): path is string => typeof path === "string" && path !== ""
+    && !path.startsWith("/") && !path.includes("\\") && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
+  if (value.type === "native-brush-prepare" && "tilesetPath" in value && projectPath(value.tilesetPath)
+    && /\.tkrtst$/i.test(value.tilesetPath)) {
+    return { type: value.type, requestId: value.requestId, tilesetPath: value.tilesetPath };
+  }
+  if (value.type !== "native-brush-stamp" || !("request" in value) || typeof value.request !== "object" || value.request === null) return null;
+  const request = value.request;
+  if (!("token" in request) || typeof request.token !== "string" || request.token === ""
+    || !("tilesetPath" in request) || !projectPath(request.tilesetPath) || !/\.tkrtst$/i.test(request.tilesetPath)
+    || !("floor" in request) || typeof request.floor !== "string" || request.floor === ""
+    || !("x" in request) || typeof request.x !== "number" || !Number.isSafeInteger(request.x)
+    || !("y" in request) || typeof request.y !== "number" || !Number.isSafeInteger(request.y)
+    || !("expectedRevision" in request) || typeof request.expectedRevision !== "number" || !Number.isSafeInteger(request.expectedRevision) || request.expectedRevision < 0) return null;
+  return { type: value.type, requestId: value.requestId, request: {
+    token: request.token, tilesetPath: request.tilesetPath, floor: request.floor,
+    x: request.x, y: request.y, expectedRevision: request.expectedRevision,
+  } };
+}
 /** A scene's TextDocument is authoritative; every save builds derived board outputs through ownership review. */
-export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionContext, html: (webview: vscode.Webview, context: vscode.ExtensionContext) => string, historyFor: (folder: vscode.WorkspaceFolder) => DocumentHistoryStore, runForProject: (root: vscode.Uri) => RunService): vscode.CustomTextEditorProvider {
+export function createNativeTerrainTextEditorProvider(
+  context: vscode.ExtensionContext,
+  html: (webview: vscode.Webview, context: vscode.ExtensionContext) => string,
+  historyFor: (folder: vscode.WorkspaceFolder) => DocumentHistoryStore,
+  runForProject: (root: vscode.Uri) => RunService,
+  browserSessionFor: (folder: vscode.WorkspaceFolder, mainPath: string) => BrowserSession,
+): vscode.CustomTextEditorProvider {
   const panels = new Map<string, Set<Panel>>();
   /** Each open scene's asset re-read, called when a tileset document changes; a scene's own edits are not asset changes. */
   const assetReloads = new Set<() => Promise<void>>();
@@ -92,8 +143,10 @@ export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionC
     const targets = panels.get(document.uri.toString());
     if (targets === undefined) return;
     const parsed = readScene(document.getText());
-    for (const target of targets) if (target.initialized) {
-      if (parsed.ok) void target.panel.webview.postMessage({ type: "snapshot", scene: parsed.scene });
+    for (const target of targets) {
+      target.cancelBrushRequests?.();
+      if (!target.initialized) continue;
+      if (parsed.ok) void target.panel.webview.postMessage({ type: "snapshot", scene: parsed.scene, revision: document.version });
       else sendStatus(target, `The native scene is invalid; repair it in the text editor before terrain editing. ${parsed.problems.map(({ message }) => message).join("; ")}`);
     }
   };
@@ -113,22 +166,51 @@ export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionC
       const folder = vscode.workspace.getWorkspaceFolder(document.uri);
       const key = document.uri.toString();
       const target: Panel = { panel, initialized: false, status: null, assetStatus: null };
+      const projectPath = folder === undefined ? null : relativeToWorkspace(folder.uri, document.uri) ?? null;
       let disposed = false;
+      const sceneOwner = folder === undefined || projectPath === null ? null : await owningSceneLayout(folder, projectPath);
+      const browserSession = folder !== undefined && sceneOwner !== null ? browserSessionFor(folder, sceneOwner.mainPath) : createBrowserSession();
+      let applyingBrowserState = false;
+      let preparedBrush: {
+        readonly token: string;
+        readonly tilesetPath: string;
+        readonly preparation: Extract<NativeRegionBrushPreparation, { readonly ok: true }>;
+      } | null = null;
+      let prepareGeneration = 0;
+      const brushRequests = new Map<string, () => void>();
+      const cancelBrushRequests = (): void => {
+        prepareGeneration += 1;
+        preparedBrush = null;
+        for (const cancel of [...brushRequests.values()]) cancel();
+        brushRequests.clear();
+      };
+      target.cancelBrushRequests = cancelBrushRequests;
+      const browserSubscription = browserSession.subscribe((changes) => {
+        if (!applyingBrowserState && target.initialized) void panel.webview.postMessage({ type: "browser-state", changes });
+        if (changes.some((change) => change.field === "selection")) {
+          const selection = browserSession.getSnapshot().selection;
+          if (preparedBrush === null || selection?.kind !== "tiles" || selection.path !== preparedBrush.tilesetPath
+            || selection.boardTile !== null || selection.stamp?.width !== preparedBrush.preparation.brush.width
+            || selection.stamp.height !== preparedBrush.preparation.brush.height) cancelBrushRequests();
+        }
+      });
       const set = panels.get(key) ?? new Set<Panel>(); set.add(target); panels.set(key, set);
       panel.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, "dist")] };
-      const projectPath = folder === undefined ? undefined : relativeToWorkspace(folder.uri, document.uri);
+      const fs = folder === undefined ? null : createVscodeFileSystem(folder.uri);
+      const checkInputState = projectPath === null || folder === undefined ? null : vscodeSceneInputCheck(folder.uri, projectPath);
       let inventory: TerrainSceneProjectInventory | null = null;
       let assets = terrainSceneAssets({ ok: false, problems: [] });
       let ownerPaths = new Set<string>();
       let inventoryRead: ReturnType<typeof vscodeSceneRead> | null = null;
       let previewRead: ReturnType<typeof vscodeSceneRead> | null = null;
-      const assetReader = folder === undefined || projectPath === undefined ? null : createLatestRead(
+      const assetReader = folder === undefined || projectPath === null ? null : createLatestRead(
         async () => {
           inventoryRead?.dispose();
           const read = vscodeSceneRead(folder.uri, () => !disposed);
           inventoryRead = read;
           try { return await loadTerrainSceneProjectInventory({
-            fs: createVscodeFileSystem(folder.uri), projectId: folder.uri.toString(), scenePath: projectPath, sceneText: document.getText(),
+            fs: fs!,
+            projectId: folder.uri.toString(), scenePath: projectPath, sceneText: document.getText(),
             signal: read.signal, checkInputState: vscodeSceneInputCheck(folder.uri, projectPath),
           }); }
           catch (error) {
@@ -152,9 +234,150 @@ export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionC
         await assetReader.read();
       };
       assetReloads.add(postAssets);
+      const beginBrushRead = (requestId: string, revision: number) => {
+        if (folder === undefined) return null;
+        const controller = new AbortController();
+        const read = vscodeSceneRead(folder.uri, () => !disposed && document.version === revision);
+        const cancel = (): void => {
+          controller.abort();
+          read.dispose();
+          if (brushRequests.get(requestId) === cancel) brushRequests.delete(requestId);
+        };
+        const finish = (): void => {
+          if (brushRequests.get(requestId) === cancel) brushRequests.delete(requestId);
+          read.dispose();
+        };
+        brushRequests.get(requestId)?.();
+        brushRequests.set(requestId, cancel);
+        return { signal: AbortSignal.any([controller.signal, read.signal]), cancel, finish };
+      };
+      const handleNativeBrushRequest = async (message: NativeBrushHostRequest): Promise<void> => {
+        if (message.type === "native-brush-cancel") {
+          brushRequests.get(message.requestId)?.();
+          return;
+        }
+        const request = message.type === "native-brush-stamp" ? message.request : null;
+        if (message.type === "native-brush-prepare") {
+          const generation = ++prepareGeneration;
+          preparedBrush = null;
+          if (folder === undefined || projectPath === null || sceneOwner === null || fs === null || checkInputState === null
+            || inventory?.ok !== true || !inventory.tilesets.has(message.tilesetPath)) {
+            await panel.webview.postMessage({
+              type: "native-brush-prepare-result", requestId: message.requestId,
+              result: platformError("invalid-request", "Choose a saved native tileset belonging to this scene's project."),
+            });
+            return;
+          }
+          const revision = document.version;
+          const active = beginBrushRead(message.requestId, revision);
+          if (active === null) return;
+          try {
+            const preparation = await prepareNativeRegionBrush({
+              projectId: folder.uri.toString(),
+              projectFolder: sceneOwner.projectFolder,
+              tilesetPath: message.tilesetPath,
+              fs,
+              signal: active.signal,
+              checkInputState,
+            });
+            if (!preparation.ok) {
+              await panel.webview.postMessage({ type: "native-brush-prepare-result", requestId: message.requestId, result: platformError("invalid-request", preparation.message) });
+              return;
+            }
+            const fresh = await preparation.revalidate(active.signal);
+            const inputs = checkInputState(preparation.evidence.map(({ path }) => path));
+            if (!fresh.ok || !inputs.ok || disposed || active.signal.aborted || document.version !== revision
+              || generation !== prepareGeneration) {
+              await panel.webview.postMessage({
+                type: "native-brush-prepare-result", requestId: message.requestId,
+                result: platformError("unavailable", !fresh.ok ? fresh.message : !inputs.ok ? inputs.message : "The scene or selected brush changed while it was being prepared."),
+              });
+              return;
+            }
+            const token = globalThis.crypto.randomUUID();
+            const result: PlatformResult<NativeRegionBrushSelection> = platformOk({ token, brush: preparation.brush });
+            preparedBrush = { token, tilesetPath: message.tilesetPath, preparation };
+            await panel.webview.postMessage({ type: "native-brush-prepare-result", requestId: message.requestId, result });
+          } catch (error) {
+            await panel.webview.postMessage({
+              type: "native-brush-prepare-result", requestId: message.requestId,
+              result: platformError("unavailable", error instanceof Error ? error.message : String(error)),
+            });
+          } finally { active.finish(); }
+          return;
+        }
+        const refuse = (messageText: string) => ({ ok: false as const, rejection: { reason: "invalid" as const, message: messageText } });
+        const prepared = preparedBrush;
+        if (prepared === null || request === null || request.token !== prepared.token || request.tilesetPath !== prepared.tilesetPath
+          || request.expectedRevision !== document.version) {
+          return;
+        }
+        const selection = browserSession.getSnapshot().selection;
+        if (selection === null || selection.kind !== "tiles" || selection.path !== prepared.tilesetPath || selection.boardTile !== null
+          || selection.stamp?.width !== prepared.preparation.brush.width || selection.stamp?.height !== prepared.preparation.brush.height) {
+          await panel.webview.postMessage({ type: "native-brush-stamp-result", requestId: message.requestId, result: refuse("The selected native brush changed. Select it again before stamping.") });
+          return;
+        }
+        if (folder === undefined || projectPath === null || checkInputState === null) {
+          await panel.webview.postMessage({ type: "native-brush-stamp-result", requestId: message.requestId, result: refuse("Open this scene inside a workspace folder to stamp a native brush.") });
+          return;
+        }
+        const active = beginBrushRead(message.requestId, request.expectedRevision);
+        if (active === null) return;
+        try {
+          const fresh = await prepared.preparation.revalidate(active.signal);
+          const inputs = checkInputState(prepared.preparation.evidence.map(({ path }) => path));
+          if (!fresh.ok || !inputs.ok || disposed || active.signal.aborted || document.version !== request.expectedRevision
+            || browserSession.getSnapshot().selection?.path !== prepared.tilesetPath) {
+            await panel.webview.postMessage({
+              type: "native-brush-stamp-result", requestId: message.requestId,
+              result: refuse(!fresh.ok ? fresh.message : !inputs.ok ? inputs.message : "The scene, brush selection or request changed while validating. Prepare it again."),
+            });
+            return;
+          }
+          const currentText = document.getText();
+          const scene = readScene(currentText);
+          if (!scene.ok || !scene.scene.floors.some((floor) => floor.id === request.floor)) {
+            await panel.webview.postMessage({ type: "native-brush-stamp-result", requestId: message.requestId, result: refuse(`Floor ${request.floor} does not exist in this scene.`) });
+            return;
+          }
+          const edited = applyNativeRegionBrushStamp(currentText, {
+            type: "stamp-native-region-brush",
+            floor: request.floor,
+            x: request.x,
+            y: request.y,
+            width: prepared.preparation.brush.width,
+            height: prepared.preparation.brush.height,
+            cells: prepared.preparation.brush.cells,
+          });
+          if (!edited.ok) {
+            await panel.webview.postMessage({
+              type: "native-brush-stamp-result", requestId: message.requestId,
+              result: refuse(edited.problems.map(({ message: issue }) => issue).join("; ")),
+            });
+            return;
+          }
+          const applied = await applyNativeTextEdit(document, currentText, edited.text);
+          const result = applied === "applied"
+            ? { ok: true as const, editId: `${document.uri.toString()}@${document.version}` }
+            : refuse(applied === "unchanged" ? "This native brush stamp makes no scene changes." : "VS Code could not apply the native brush stamp.");
+          await panel.webview.postMessage({ type: "native-brush-stamp-result", requestId: message.requestId, result });
+        } catch (error) {
+          await panel.webview.postMessage({ type: "native-brush-stamp-result", requestId: message.requestId, result: refuse(error instanceof Error ? error.message : String(error)) });
+        } finally { active.finish(); }
+      };
       panel.webview.onDidReceiveMessage(async (value: unknown) => {
         if (typeof value !== "object" || value === null || !("type" in value)) return;
+        const nativeBrushRequest = parseNativeBrushRequest(value);
+        if (nativeBrushRequest !== null) { await handleNativeBrushRequest(nativeBrushRequest); return; }
+        if (value.type === "browser-context" && "changes" in value && isBrowserStatePatch(value.changes)) {
+          applyingBrowserState = true;
+          try { applyBrowserStatePatch(browserSession, value.changes); }
+          finally { applyingBrowserState = false; }
+          return;
+        }
         if (value.type === "ready") {
+          cancelBrushRequests();
           target.initialized = false;
           if (assetReader !== null) {
             void assetReader.read();
@@ -166,7 +389,10 @@ export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionC
           else reportAssetStatus(target, inventory.packProblems.map(({ path, message }) => `${path}: ${message}`));
           const current = readScene(document.getText());
           if (!current.ok) { sendStatus(target, `The native scene is invalid; repair it in the text editor before terrain editing. ${current.problems.map(({ message }) => message).join("; ")}`); return; }
-          const initialize = panel.webview.postMessage({ type: "initialize", snapshot: { scene: current.scene }, assets });
+          const initialize = panel.webview.postMessage({
+            type: "initialize", snapshot: { scene: current.scene }, revision: document.version,
+            nativeBrushAvailable: sceneOwner !== null, browserState: browserSession.getSnapshot(), assets,
+          });
           target.initialized = true;
           await initialize;
         } else if (value.type === "reload-assets") {
@@ -181,7 +407,7 @@ export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionC
           if (await applyNativeTextEdit(document, currentText, result.text) === "refused") sendStatus(target, "VS Code could not apply the scene edit.");
         } else if (value.type === "open-owner" && "path" in value && typeof value.path === "string") {
           if (folder === undefined) { sendStatus(target, "Open this scene inside a workspace folder to open its native sources."); return; }
-          if (!ownerPaths.has(value.path)) { sendStatus(target, `${value.path} is not a native tile or pack in this project's scene inventory.`); return; }
+          if (!ownerPaths.has(value.path) && preparedBrush?.preparation.brush.sourcePath !== value.path) { sendStatus(target, `${value.path} is not a native tile, pack or prepared artwork source in this project.`); return; }
           try { await vscode.commands.executeCommand("vscode.open", vscode.Uri.joinPath(folder.uri, value.path)); }
           catch (error) { sendStatus(target, `Could not open ${value.path}: ${error instanceof Error ? error.message : String(error)}`); }
         } else if (value.type === "preview" && "requestId" in value && typeof value.requestId === "string") {
@@ -230,7 +456,16 @@ export function createNativeTerrainTextEditorProvider(context: vscode.ExtensionC
         }
       });
       void postAssets();
-      panel.onDidDispose(() => { disposed = true; inventoryRead?.dispose(); previewRead?.dispose(); assetReloads.delete(postAssets); set.delete(target); if (set.size === 0) panels.delete(key); });
+      panel.onDidDispose(() => {
+        disposed = true;
+        cancelBrushRequests();
+        browserSubscription();
+        inventoryRead?.dispose();
+        previewRead?.dispose();
+        assetReloads.delete(postAssets);
+        set.delete(target);
+        if (set.size === 0) panels.delete(key);
+      });
       panel.webview.html = html(panel.webview, context);
     },
   };
