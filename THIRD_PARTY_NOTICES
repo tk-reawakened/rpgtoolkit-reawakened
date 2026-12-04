@@ -361,11 +361,13 @@ This software is provided by the copyright holders and contributors “as is” 
 
 ### dompurify 3.4.15 (vendored) and 3.5.0 (dependency) — (MPL-2.0 OR Apache-2.0), used under Apache-2.0
 
-`monaco-editor` bundles DOMPurify 3.4.15 to sanitise the Markdown of its widgets and separately declares a dependency
-that resolves to 3.5.0 (Copyright Cure53 and other contributors, <https://github.com/cure53/DOMPurify>).
-The project uses both under the **Apache-2.0** option; the MPL-2.0 option is not
-taken. The complete Apache-2.0 text is reproduced below and is also distributed in the dependency's `LICENSE`.
-DOMPurify is not modified.
+`monaco-editor` contains a vendored DOMPurify 3.4.15 copy, but the project's package patch redirects Monaco's sanitizer
+import to its declared `dompurify` dependency, resolved to 3.5.0 (Copyright Cure53 and other contributors,
+<https://github.com/cure53/DOMPurify>). The production browser editor bundle uses that patched dependency; the VS Code
+editor bundles do not bundle Monaco's vendored sanitizer. The patched Monaco file changes only its import; the vendored
+DOMPurify source itself is unmodified. The project uses the dependency under the **Apache-2.0** option; the MPL-2.0
+option is not taken. The complete Apache-2.0 text is reproduced below and is also distributed in the dependency's
+`LICENSE`.
 
 ```text
 

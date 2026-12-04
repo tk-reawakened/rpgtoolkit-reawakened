@@ -24,3 +24,5 @@ allowBuilds:
   '@playwright/browser-chromium': true
   # The Open VSX CLI uses an environment token, not keytar's native credential store.
   keytar: false
+patchedDependencies:
+  monaco-editor@0.57.0: patches/monaco-editor@0.57.0.patch
