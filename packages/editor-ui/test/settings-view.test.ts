@@ -318,7 +318,7 @@ function cspViolations(dir: string): { readonly files: number; readonly problems
   const problems: string[] = [];
   for (const name of names) {
     const text = readFileSync(join(dir, name), "utf8");
-    if (/dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|setAttribute\(\s*["']style/.test(text)) problems.push(`${name} writes raw markup`);
+    if (/dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|setAttribute\(\s*["']style/.test(text)) problems.push(`${name} writes raw markup`);
     if (/<style[\s>]/.test(text)) problems.push(`${name} injects a <style> element`);
   }
   return { files: names.length, problems };
@@ -331,18 +331,23 @@ test("no source file of the package injects raw markup or style elements (ADR 00
   deepEqual(found.problems, []);
 });
 
-test("the source scan permits CSSOM style props but finds forbidden markup inside subfolders", () => {
+test("the source scan permits CSSOM style props but finds each forbidden sink, also inside subfolders", () => {
   const dir = mkdtempSync(join(tmpdir(), "csp-scan-"));
   try {
     mkdirSync(join(dir, "deep", "deeper"), { recursive: true });
+    // Permitted: a Preact `style` prop is applied through the CSSOM, not as an attribute.
     writeFileSync(join(dir, "top.tsx"), 'export const V = () => <p style={{ color: "red" }}>x</p>;\n');
-    writeFileSync(join(dir, "deep", "deeper", "view.tsx"), 'node.setAttribute("style", "color:red"); node.innerHTML = "<p>x</p>";\n');
+    writeFileSync(join(dir, "deep", "deeper", "attribute.ts"), 'node.setAttribute("style", "color:red");\n');
+    writeFileSync(join(dir, "deep", "deeper", "inner.ts"), 'node.innerHTML = "<p>x</p>";\n');
+    writeFileSync(join(dir, "deep", "deeper", "outer.ts"), 'node.outerHTML = \'<p style="color:red">x</p>\';\n');
     writeFileSync(join(dir, "deep", "deeper", "styles.tsx"), 'export const V = () => <style>p { color: red; }</style>;\n');
     const found = cspViolations(dir);
-    equal(found.files, 3);
+    equal(found.files, 5);
     deepEqual(found.problems.sort(), [
+      join("deep", "deeper", "attribute.ts") + " writes raw markup",
+      join("deep", "deeper", "inner.ts") + " writes raw markup",
+      join("deep", "deeper", "outer.ts") + " writes raw markup",
       join("deep", "deeper", "styles.tsx") + " injects a <style> element",
-      join("deep", "deeper", "view.tsx") + " writes raw markup",
     ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
