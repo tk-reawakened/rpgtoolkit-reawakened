@@ -118,7 +118,8 @@ class WebEditor implements ConformanceEditor {
   }
 
   async choose(button: "Save my version" | "Use the version on disk" | "Cancel"): Promise<void> {
-    await this.#view.click(button);
+    if (button === "Cancel") await this.#view.click(button);
+    else await this.#view.clickAndWait(button);
     await untilSaved(this.#view, this.model, this.#act);
   }
 
@@ -145,7 +146,7 @@ class WebEditor implements ConformanceEditor {
 
 /** A browser host over a fresh project holding the fixture as `GAME` and a retitled copy as `SECOND`. */
 export function createWebConformanceHost(fixture: Uint8Array, act: Act): ConformanceHost {
-  const control: WriteControl = { refuse: false, refuseNames: undefined, hold: null, tick: 0 };
+  const control: WriteControl = { refuse: false, refuseNames: undefined, hold: null, historyHold: null, tick: 0 };
   const root = new MemoryDirectory("project", control);
   root.put(GAME, fixture);
   root.put(SECOND, retitled(fixture, "Second game"));
@@ -192,6 +193,20 @@ export function createWebConformanceHost(fixture: Uint8Array, act: Act): Conform
         started,
         release: () => {
           if (control.hold === hold) control.hold = null;
+          finish();
+        },
+      };
+    },
+    holdNextHistoryWrite() {
+      let start!: () => void;
+      let finish!: () => void;
+      const started = new Promise<void>((resolve) => { start = resolve; });
+      const hold = { wait: new Promise<void>((resolve) => { finish = resolve; }), start };
+      control.historyHold = hold;
+      return {
+        started,
+        release: () => {
+          if (control.historyHold === hold) control.historyHold = null;
           finish();
         },
       };

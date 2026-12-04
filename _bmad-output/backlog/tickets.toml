@@ -18,4 +18,5 @@
 # ID 65 maps issue #3637 (collapsed lighting review Escape).
 # ID 66 maps issue #3758 (browser player AudioContext probe timeouts).
 # IDs 67 and 68 map existing audio issues #3740 and #3706.
-next_id = 73
+# ID 72 maps issue #4018; ID 73 maps issue #4053 (host conformance conflict choice).
+next_id = 74
