@@ -123,3 +123,7 @@ Destiny east C and D and west C were regenerated as clean full silhouettes with 
 ## Alternate support legs
 
 Destiny east C is rear-planted with the front knee raised and east D is front-planted with the rear knee raised; both are palette-mapped to the A/B colours. See `plate-walk-east-1x.png` for the 1x alternation check.
+
+## Same-boot tracking
+
+`proof/gait-boot-track.json` follows the front and rear boots across A/C/B/D. East planted same-boot centres move at most 1.5 px between planted frames at the assumed 12 px advance; the earlier leading-pixel figure mixed different boots. West shows larger residuals and stays open.

@@ -1,6 +1,13 @@
 {
-  "pack": "/tmp/tkr-people-creatures-pack/packs/people-creatures",
+  "pack": "content/library/people-creatures",
   "ticks": 21,
+  "capture": {
+    "png": "world-playback.png",
+    "tick": 2,
+    "width": 320,
+    "height": 240
+  },
+  "coverage": "LIMITED: a pinned staged walk-south clip is drawn and raster-captured; this is visible clip playback, not actor movement. Atlases are drawn.",
   "requested": [
     "bitmap/characters/townsperson-villager/atlas.png",
     "bitmap/battle/golem/atlas.png",

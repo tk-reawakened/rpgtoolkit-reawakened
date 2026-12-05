@@ -36,6 +36,8 @@ for (const [id, family, folder] of roles) {
     const expected = sourceImages ?? [join(source, standing)];
     if (stagedImages.length !== expected.length) report.failures.push(`${id}/idle-${dir}: count ${stagedImages.length} vs ${expected.length}`);
     else for (let i = 0; i < expected.length; i += 1) if (!same(expected[i], stagedImages[i])) { report.failures.push(`${id}/idle-${dir}: pixel ${i + 1}`); break; }
+    const expectedDelay = sourceImages ? readFileSync(idleSourcePath) && readAnimation(new BinaryReader(readFileSync(idleSourcePath), "idle")).value.delay : 0.15;
+    if (staged.value.delay !== expectedDelay) report.failures.push(`${id}/idle-${dir}: delay ${staged.value.delay} vs ${expectedDelay}`);
     report.idles.push({ role: id, dir, frames: stagedImages.length, delay: staged.value.delay, source: sourceImages ? "idle-anm" : "standing" });
   }
   for (const stance of stances) {
@@ -44,6 +46,8 @@ for (const [id, family, folder] of roles) {
     if (!src.ok || !staged.ok) { report.failures.push(`${id}/${stance}: unreadable`); continue; }
     const sourcePng = join(source, src.value.frames[0].image);
     for (const frame of staged.value.frames) if (!same(sourcePng, stagedImage(frame.image))) { report.failures.push(`${id}/${stance}: battle pixel`); break; }
+    if (staged.value.frames.length !== 3) report.failures.push(`${id}/${stance}: expected 3 held frames, got ${staged.value.frames.length}`);
+    if (staged.value.delay !== src.value.delay) report.failures.push(`${id}/${stance}: battle delay ${staged.value.delay} vs ${src.value.delay}`);
     report.battles.push({ role: id, stance, frames: staged.value.frames.length, delay: staged.value.delay, sourceFrames: src.value.frames.length });
   }
 }

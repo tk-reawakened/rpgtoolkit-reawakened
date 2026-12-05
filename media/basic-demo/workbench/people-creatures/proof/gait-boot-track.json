@@ -1,0 +1,162 @@
+{
+  "method": "Same-side boot tracking at the lowest painted row. Each frame is segmented into boot clusters; side is front (toward facing) or rear. Only frames where that side is on the ground constrain world planting. Center = (left+right)/2.",
+  "directions": {
+    "east": {
+      "frames": {
+        "a": {
+          "row": 62,
+          "boots": {
+            "front": {
+              "left": 20,
+              "right": 22,
+              "center": 21.0
+            },
+            "rear": null
+          }
+        },
+        "c": {
+          "row": 62,
+          "boots": {
+            "front": null,
+            "rear": {
+              "left": 3,
+              "right": 10,
+              "center": 6.5
+            }
+          }
+        },
+        "b": {
+          "row": 62,
+          "boots": {
+            "front": {
+              "left": 20,
+              "right": 28,
+              "center": 24.0
+            },
+            "rear": {
+              "left": 6,
+              "right": 8,
+              "center": 7.0
+            }
+          }
+        },
+        "d": {
+          "row": 62,
+          "boots": {
+            "front": {
+              "left": 19,
+              "right": 26,
+              "center": 22.5
+            },
+            "rear": null
+          }
+        }
+      },
+      "plantedTransitions": [
+        {
+          "from": "c",
+          "to": "b",
+          "boot": "rear",
+          "dx": 0.5
+        },
+        {
+          "from": "b",
+          "to": "d",
+          "boot": "front",
+          "dx": -1.5
+        },
+        {
+          "from": "d",
+          "to": "a",
+          "boot": "front",
+          "dx": -1.5
+        }
+      ],
+      "maxAbsDx": 1.5
+    },
+    "west": {
+      "frames": {
+        "a": {
+          "row": 62,
+          "boots": {
+            "front": {
+              "left": 2,
+              "right": 10,
+              "center": 6.0
+            },
+            "rear": {
+              "left": 21,
+              "right": 25,
+              "center": 23.0
+            }
+          }
+        },
+        "c": {
+          "row": 62,
+          "boots": {
+            "front": null,
+            "rear": {
+              "left": 13,
+              "right": 21,
+              "center": 17.0
+            }
+          }
+        },
+        "b": {
+          "row": 62,
+          "boots": {
+            "front": {
+              "left": 2,
+              "right": 10,
+              "center": 6.0
+            },
+            "rear": {
+              "left": 22,
+              "right": 26,
+              "center": 24.0
+            }
+          }
+        },
+        "d": {
+          "row": 62,
+          "boots": {
+            "front": null,
+            "rear": {
+              "left": 14,
+              "right": 21,
+              "center": 17.5
+            }
+          }
+        }
+      },
+      "plantedTransitions": [
+        {
+          "from": "a",
+          "to": "c",
+          "boot": "rear",
+          "dx": -6.0
+        },
+        {
+          "from": "c",
+          "to": "b",
+          "boot": "rear",
+          "dx": 7.0
+        },
+        {
+          "from": "b",
+          "to": "d",
+          "boot": "rear",
+          "dx": -6.5
+        },
+        {
+          "from": "d",
+          "to": "a",
+          "boot": "rear",
+          "dx": 5.5
+        }
+      ],
+      "maxAbsDx": 7.0
+    }
+  },
+  "assumption": "12 px advance per frame, so a planted boot should keep the same screen x across consecutive planted frames."
+}
