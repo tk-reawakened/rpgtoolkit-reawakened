@@ -59,6 +59,8 @@ export const HOME_ENTER = lines(
   "    wait()",
   "    mwincls()",
   "",
+  "    demo_lunch_given = 0",
+  "    demo_mum_chats = 0",
   "    demo_opening_done = 1",
   "}",
 );

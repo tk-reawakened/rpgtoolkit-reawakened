@@ -50,5 +50,7 @@ if (demo_opening_done == 0)
     wait()
     mwincls()
 
+    demo_lunch_given = 0
+    demo_mum_chats = 0
     demo_opening_done = 1
 }

@@ -12,7 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { platformOk } from "@tk-reawakened/platform-services";
-import { BinaryReader, loadPackage, readMainFile, utf8Decode } from "@tk-reawakened/core";
+import { BinaryReader, loadPackage, readDistributionManifest, readMainFile, utf8Decode } from "@tk-reawakened/core";
 import {
   STARTER_DEFINITIONS,
   createDocumentWorkspace,
@@ -228,11 +228,16 @@ test("the wizard's Demo plays with real gear and a saved message; an edited line
   const archive = loadPackage({ kind: "tpk", name: outcome.value.package.fileName, bytes: outcome.value.package.bytes });
   ok(archive.ok, archive.ok ? "" : archive.error.message);
   if (!archive.ok) return;
+  // Boot from the package's own manifest, as the player does, not from the source project's main path (#4605).
+  const distribution = readDistributionManifest(archive.value);
+  ok(distribution.ok, distribution.ok ? "" : distribution.error.message);
+  if (!distribution.ok) return;
+  equal(distribution.value.main, mainPath, "the package manifest names the exported main file");
   const exported = new Map(archive.value.files.map((file) => [file.path, file.bytes]));
   ok(![...exported.keys()].some((path) => path.endsWith(".tkrpack") || path.endsWith(".tkrscn")), "the archive holds only game files");
   ok(exported.has("Notices/basic-demo-opening.md"), "the required notice travels in the package");
   match(utf8Decode(exported.get("Prg/home-enter.prg") ?? new Uint8Array()), /Namaste/, "the exported bytes are the edited, reviewed bytes");
-  const isolated = await startGameSession({ files: exported, mainFile: mainPath, bundled: BUNDLED });
+  const isolated = await startGameSession({ files: exported, mainFile: distribution.value.main, bundled: BUNDLED });
   await isolated.advance(30);
   await beat(isolated, "Namaste");
   await beat(isolated, "Destiny: hey. remember me?");
@@ -274,6 +279,10 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
   // A second session over the same game files and save storage restores instead of starting over.
   const second = await boot(host, mainPath, first.blobs);
   await skipOpening(second);
+  // Pre-load state is observably different from the save: the lunch has not been given in a fresh opening (#4577).
+  const preLoad = openingRecords(second);
+  equal(second.globals()["demo_lunch_given"], 0, "the fresh session has no lunch before loading");
+  equal(preLoad["demo_opening_done"], 1);
   await loadAtTheMenu(second);
   equal(second.globals()["demo_lunch_given"], 1, `the load restored the lunch: ${JSON.stringify(second.drawnText())} ${JSON.stringify(second.diagnostics())}`);
   deepEqual(openingRecords(second), before, "the message and objective are restored exactly");

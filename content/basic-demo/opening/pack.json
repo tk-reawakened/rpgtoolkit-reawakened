@@ -343,8 +343,8 @@
     },
     {
       "path": "Prg/home-enter.prg",
-      "bytes": 1943,
-      "sha256": "4176f4794a1358d6a218c9b90de1f29abcd8856fcebd6556f0cdd2f2997ac76a",
+      "bytes": 1993,
+      "sha256": "4b9f54838e5d5cb2f63b1d929ed550aacda3dc9b1b0f2dadedf1b5cd18bc9b64",
       "purpose": "The opening: starting gear, Destiny's message and the main objective.",
       "source": "authored-programs"
     },
