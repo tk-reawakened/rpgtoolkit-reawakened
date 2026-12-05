@@ -5,6 +5,7 @@ import type { AssetKey } from "../ports/keys.ts";
 import type { DrawCommand, DrawList, Rect, Rgb, Tint } from "../ports/draw.ts";
 import { addTint, ambientTint, cellTint } from "./shade.ts";
 import { coordLayout, ISO_TILE_HEIGHT, ISO_TILE_WIDTH, isIsometric, pixelToTile, tileToPixel, type CoordLayout } from "../world/coords.ts";
+import { createRectIndex, type RectIndex, type RectIndexStats } from "./rect-index.ts";
 import type {
   WorldBoard,
   WorldImage,
@@ -101,6 +102,8 @@ export type BoardView = {
   readonly globalAmbient?: Tint;
   /** `spriteTranslucency(percent)`: how visible a sprite stays under higher-layer tiles (E-31). Absent means the original default, 50. */
   readonly spriteTranslucency?: number;
+  /** Diagnostics sink: counts E-31 image candidates tested, so budgets can be asserted without timing. */
+  readonly stats?: RectIndexStats;
 };
 
 function visible(rect: Rect, viewport: { readonly width: number; readonly height: number }): boolean {
@@ -693,7 +696,9 @@ function addRectCoverage(
 type FallbackTileCoverage = ReadonlyMap<SpriteDraw, ReadonlyMap<BlitCommand, ReadonlyMap<number, readonly Rect[]>>>;
 type FallbackTileLayer = {
   readonly reach: { readonly x: number; readonly y: number };
-  readonly imageCoverage: readonly CoveredBlit[] | undefined;
+  readonly imageIndex: RectIndex<CoveredBlit> | undefined;
+  /** Some emitted tile-bitmap cell lacks a decoded texture, so overlapping sprites need the shared fallback. */
+  readonly missingImageTile: boolean;
 };
 type FallbackTileCoverageResult = {
   readonly coverage: FallbackTileCoverage | undefined;
@@ -750,10 +755,7 @@ function fallbackTileCoverage(
         const firstY = Math.max(0, Math.floor((top + view.camera.y - data.reach.y) / TILE_SIZE));
         const lastY = Math.min(board.sizeY - 1, Math.floor((bottom - 1 + view.camera.y) / TILE_SIZE));
         const layerNumber = layerIndex + 1;
-        if (data.imageCoverage?.some(({ blit, texture }) =>
-          texture === null && "asset" in blit.source && blit.source.tile !== null
-          && blit.dst.x < right && blit.dst.x + blit.dst.w > left
-          && blit.dst.y < bottom && blit.dst.y + blit.dst.h > top)) hasMissingTexture = true;
+        if (data.missingImageTile && data.imageIndex?.some(left, top, right, bottom, isMissingImageTile)) hasMissingTexture = true;
         for (let y = firstY; y <= lastY; y += 1) {
           for (let x = firstX; x <= lastX; x += 1) {
             const tile = layer.tiles[y * board.sizeX + x];
@@ -823,9 +825,9 @@ function fallbackTileCoverage(
             }
           }
         }
-        const imageCoverage = layerData[layerIndex]?.imageCoverage;
-        if (imageCoverage === undefined) continue;
-        for (const cover of imageCoverage) {
+        const imageIndex = layerData[layerIndex]?.imageIndex;
+        if (imageIndex === undefined) continue;
+        for (const cover of imageIndex.query(left, top, right, bottom)) {
           const { blit, texture } = cover;
           const imageLeft = Math.max(left, blit.dst.x);
           const imageTop = Math.max(top, blit.dst.y);
@@ -933,21 +935,26 @@ function addScaledImageCoverage(
   }
 }
 
+function isMissingImageTile({ blit, texture }: CoveredBlit): boolean {
+  return texture === null && "asset" in blit.source && blit.source.tile !== null;
+}
+
 function imageCoverageForLayer(
   commands: readonly DrawCommand[],
   start: number,
   end: number,
-  assets: ReadonlyMap<AssetKey, DecodedTexture> | undefined,
-): CoveredBlit[] | undefined {
+  view: BoardView,
+): RectIndex<CoveredBlit> | undefined {
   let coverage: CoveredBlit[] | undefined;
   for (let index = start; index < end; index += 1) {
     const command = commands[index];
     if (command?.kind !== "blit" || !("asset" in command.source)) continue;
-    const texture = assets?.get(command.source.asset);
+    const texture = view.assets?.get(command.source.asset);
     coverage ??= [];
     coverage.push({ blit: command, texture: texture ?? null, sourceOffset: sourceOffset(command) });
   }
-  return coverage;
+  return coverage === undefined ? undefined
+    : createRectIndex(coverage, (cover) => cover.blit.dst, view.viewport.width, view.viewport.height, view.stats);
 }
 
 /** E-31: redraw only the upper-layer pixels actually painted over this sprite. */
@@ -960,7 +967,7 @@ function emitCoveredSprite(
   coveringLayer: number,
   tileReachX: number,
   tileReachY: number,
-  imageCoverage: readonly CoveredBlit[] | undefined,
+  imageIndex: RectIndex<CoveredBlit> | undefined,
   frameCache: Map<SpriteDraw, readonly BlitCommand[]>,
   tileCoverageCache: TileCoverageCache | undefined,
   fallbackCoverage: ReadonlyMap<BlitCommand, ReadonlyMap<number, readonly Rect[]>> | undefined,
@@ -982,18 +989,16 @@ function emitCoveredSprite(
     const frameBottom = frameTop + frame.dst.h;
     const fallbackRects = fallbackCoverage?.get(frame)?.get(coveringLayer);
     let covering: CoveredBlit[] | undefined;
-    if (imageCoverage !== undefined) {
-      for (const candidate of imageCoverage) {
+    if (imageIndex !== undefined) {
+      for (const candidate of imageIndex.query(frameLeft, frameTop, frameRight, frameBottom)) {
         const { blit } = candidate;
-        if (blit.dst.x >= frameRight || blit.dst.x + blit.dst.w <= frameLeft
-          || blit.dst.y >= frameBottom || blit.dst.y + blit.dst.h <= frameTop) continue;
         if (candidate.texture !== null && "asset" in blit.source && blit.source.tile === null && blit.src.w > 0 && blit.src.h > 0
           && blit.src.w * blit.src.h <= frame.dst.w * frame.dst.h * 4) {
           candidate.coverage ??= imageCoverageRows(blit, candidate.texture);
         }
         covering ??= [];
         covering.push(candidate);
-    }
+      }
     }
     if (tileLayer !== undefined) {
       const firstX = Math.max(0, Math.floor((frameLeft + view.camera.x - tileReachX) / TILE_SIZE));
@@ -1339,7 +1344,7 @@ function composeBoardView(view: BoardView): DrawList {
     readonly layerNumber: number;
     readonly tileReachX: number;
     readonly tileReachY: number;
-    readonly imageCoverage: readonly CoveredBlit[] | undefined;
+    readonly imageIndex: RectIndex<CoveredBlit> | undefined;
     commands: DrawCommand[];
   }> = [];
   for (let layerIndex = 0; layerIndex < layers.length; layerIndex += 1) {
@@ -1373,17 +1378,21 @@ function composeBoardView(view: BoardView): DrawList {
       for (const image of board.images ?? []) emitImage(commands, image, board, view, layerNumber);
     }
     const layerCommandEnd = commands.length;
-    const imageCoverage = sortedSprites.some((sprite) => sprite.layer < layerNumber)
-      ? imageCoverageForLayer(commands, imageCommandStart, layerCommandEnd, view.assets)
+    const imageIndex = sortedSprites.some((sprite) => sprite.layer < layerNumber)
+      ? imageCoverageForLayer(commands, imageCommandStart, layerCommandEnd, view)
       : undefined;
-    layerData[layerIndex] = { reach: { x: tileReachX, y: tileReachY }, imageCoverage };
+    layerData[layerIndex] = {
+      reach: { x: tileReachX, y: tileReachY },
+      imageIndex,
+      missingImageTile: imageIndex?.items.some(isMissingImageTile) ?? false,
+    };
     layerInsertions.push({
       index: commands.length,
       layer,
       layerNumber,
       tileReachX,
       tileReachY,
-      imageCoverage,
+      imageIndex,
       commands: [],
     });
   }
@@ -1400,7 +1409,7 @@ function composeBoardView(view: BoardView): DrawList {
         const spriteFallback = fallbackCoverage?.get(sprite);
         tileCoverageCache = emitCoveredSprite(
           additions, sprite, board, view, layers, layer.layerNumber, layer.tileReachX, layer.tileReachY,
-          spriteFallback === undefined ? layer.imageCoverage : undefined, coveredFrameCache!, tileCoverageCache, spriteFallback,
+          spriteFallback === undefined ? layer.imageIndex : undefined, coveredFrameCache!, tileCoverageCache, spriteFallback,
         );
       }
     }

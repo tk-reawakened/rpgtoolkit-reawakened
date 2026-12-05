@@ -701,6 +701,101 @@ test("E-31 assigns missing tile-bitmap coverage across decoded tile layers", () 
     "the missing-texture upper canopy cell owns opaque pixels with one actor blend");
 });
 
+/** A 48x32-cell canopy as one tile-bitmap image (or, as the oracle, as the same cells in a board-grid layer). */
+function tileBitmapScene(options: {
+  readonly sprites: readonly { readonly x: number; readonly y: number; readonly size?: number }[];
+  readonly cellColumns?: number;
+  readonly cellRows?: number;
+}) {
+  const heroAsset = assetKey("tiles/hero.tst");
+  const canopyAsset = assetKey("tiles/canopy.tst");
+  const columns = options.cellColumns ?? 48;
+  const rows = options.cellRows ?? 32;
+  const heroPixels = new Uint8Array(96 * 96 * 4);
+  const canopyPixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 96 * 96; i += 1) heroPixels.set([200, 100, 50, 255], i * 4);
+  for (let i = 0; i < 32 * 32; i += 1) canopyPixels.set([80, 120, 160, 255], i * 4);
+  canopyPixels.set([0, 1, 2, 255], (24 * 32 + 8) * 4);
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [heroAsset, { w: 96, h: 96, rgba: heroPixels }],
+    [canopyAsset, { w: 32, h: 32, rgba: canopyPixels }],
+  ]);
+  const tile = { asset: canopyAsset, tile: 1 };
+  const cells = Array.from({ length: columns * rows }, (_, i) => ({ x: i % columns, y: Math.floor(i / columns), tile }));
+  const sizeX = 48;
+  const sizeY = 32;
+  const emptyLayer = () => Array.from({ length: sizeX * sizeY }, () => null) as (WorldBoard["layers"][number]["tiles"][number])[];
+  const gridLayer = emptyLayer();
+  for (const cell of cells) gridLayer[cell.y * sizeX + cell.x] = tile;
+  const base: WorldBoard = { ...baseBoard, sizeX, sizeY, sizeL: 2, width: sizeX * 32, height: sizeY * 32 };
+  const imageBoard: WorldBoard = {
+    ...base,
+    layers: [{ tiles: emptyLayer() }, { tiles: emptyLayer() }],
+    images: [{ file: "canopy.tbm", left: 0, top: 0, layer: 2, drawType: 0, transparent: { r: 0, g: 1, b: 2 }, reserved: 0, cells }],
+  };
+  const gridBoard: WorldBoard = { ...base, layers: [{ tiles: emptyLayer() }, { tiles: gridLayer }] };
+  const sprites: SpriteDraw[] = options.sprites.map((at, i) => {
+    const size = at.size ?? 32;
+    return {
+      id: `s${i}`, key: "player", layer: 1, x: at.x, y: at.y, drawId: i + 1, width: size, height: size,
+      frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+    };
+  });
+  const view = (board: WorldBoard, loaded: ReadonlyMap<AssetKey, DecodedTexture>, stats?: { imageCandidateVisits: number }) => ({
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: sizeX * 32, height: sizeY * 32 }, alpha: 0,
+    include: { shading: false, images: true, sprites: true }, sprites, assets: loaded,
+    ...(stats === undefined ? {} : { stats }),
+  }) as const;
+  const decoded = assets;
+  const replayOnly = new Map<AssetKey, DecodedTexture>([[heroAsset, assets.get(heroAsset)!]]);
+  return { assets, decoded, replayOnly, imageBoard, gridBoard, view };
+}
+
+const SPREAD_SPRITES = Array.from({ length: 16 }, (_, i) => ({ x: 48 + (i % 4) * 300, y: 80 + Math.floor(i / 4) * 200 }));
+
+test("E-31 tile-bitmap canopy pixels equal the same cells in a board-grid layer, with and without decoded textures", () => {
+  const scene = tileBitmapScene({ sprites: SPREAD_SPRITES });
+  for (const [label, loaded] of [["decoded", scene.decoded], ["replay-only", scene.replayOnly]] as const) {
+    const image = rasterize(composeBoard(scene.view(scene.imageBoard, loaded)), scene.assets);
+    const grid = rasterize(composeBoard(scene.view(scene.gridBoard, loaded)), scene.assets);
+    equal(image.error, null);
+    equal(grid.error, null);
+    let differing = 0;
+    for (let i = 0; i < image.rgba.length; i += 1) if (image.rgba[i] !== grid.rgba[i]) differing += 1;
+    equal(image.rgba.length, grid.rgba.length);
+    equal(differing, 0, `${label}: the tile-bitmap redraw matches the board-grid redraw pixel for pixel`);
+    const at = (x: number, y: number) => Array.from(image.rgba.subarray((y * 1536 + x) * 4, (y * 1536 + x) * 4 + 4));
+    deepEqual(at(40, 56), [200, 100, 50, 255], `${label}: the keyed canopy hole leaves the Hero visible`);
+    deepEqual(at(42, 56), [140, 110, 105, 255], `${label}: an opaque canopy pixel receives one E-31 blend`);
+  }
+});
+
+test("E-31 tests only nearby tile-bitmap cells for each lower sprite", () => {
+  const sprites = 16;
+  const wholeLayerScan = 48 * 32 * sprites;
+  const visits = (specs: Parameters<typeof tileBitmapScene>[0], loaded: "decoded" | "replayOnly") => {
+    const scene = tileBitmapScene(specs);
+    const stats = { imageCandidateVisits: 0 };
+    composeBoard(scene.view(scene.imageBoard, scene[loaded], stats));
+    return stats.imageCandidateVisits;
+  };
+  // A 32x32 frame touches at most 4 aligned 32x32 cells: one candidate pass per sprite when textures
+  // are decoded, and the fallback trigger plus its coverage pass per sprite when they are replay-only.
+  const sparse = visits({ sprites: SPREAD_SPRITES }, "decoded");
+  equal(sparse >= sprites && sparse <= sprites * 4, true, `decoded sparse scene tests ${sparse} candidates, not ${wholeLayerScan}`);
+  const sparseReplay = visits({ sprites: SPREAD_SPRITES }, "replayOnly");
+  equal(sparseReplay >= sprites * 2 && sparseReplay <= sprites * 4 * 2, true, `replay-only sparse scene tests ${sparseReplay} candidates`);
+  // Sprites beyond the occupied 12x8 cells touch none of them.
+  const away = Array.from({ length: sprites }, (_, i) => ({ x: 640 + (i % 4) * 200, y: 640 + Math.floor(i / 4) * 100 }));
+  equal(visits({ sprites: away, cellColumns: 12, cellRows: 8 }, "decoded"), 0, "no overlap visits no candidates");
+  equal(visits({ sprites: away, cellColumns: 12, cellRows: 8 }, "replayOnly"), 0, "no overlap visits no candidates when replay-only");
+  // Dense: 96x96 frames overlap up to 4x4 cells each.
+  const dense = Array.from({ length: sprites }, (_, i) => ({ x: 64 + (i % 4) * 340, y: 130 + Math.floor(i / 4) * 230, size: 96 }));
+  const denseVisits = visits({ sprites: dense }, "decoded");
+  equal(denseVisits <= sprites * 16, true, `dense scene tests ${denseVisits} candidates`);
+  equal(denseVisits >= sprites * 9, true, "the dense scene really does overlap several cells per sprite");
+});
+
 test("E-31 assembles large keyed coverage without overflowing layer insertion", () => {
   const heroAsset = assetKey("tiles/large-hero.tst");
   const canopyAsset = assetKey("tiles/large-canopy.tst");
