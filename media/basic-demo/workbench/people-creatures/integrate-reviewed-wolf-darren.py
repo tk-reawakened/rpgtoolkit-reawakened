@@ -38,33 +38,34 @@ for folder, family in [("creatures", "wolf")]:
     src = PACK / "Bitmap" / folder / family
     dst = ARCHIVE / "Bitmap" / folder / family
     for path in src.glob("*.png"):
-        copyfile(path, dst / path.name)
-for path in (PACK / "Bitmap/battle/wolf").glob("*.png"):
-    copyfile(path, ARCHIVE / "Bitmap/battle/wolf" / path.name)
+        if path.name == "atlas.png" or any(path.name.startswith(f"{d}-0") for d in ("south", "west", "east", "north")):
+            copyfile(path, dst / path.name)
 
 # Darren world: reviewed front/side/turnaround and walk-east/west art.
-front = Image.open(CAND / "darren-front-32x64.png").convert("RGBA")
-north = Image.open(CAND / "darren-north-32x64.png").convert("RGBA")
-east = [Image.open(CAND / f"darren-walk-east-{l}-32x64.png").convert("RGBA") for l in "abcd"]
+front = None
+north = None
+east = [Image.open(CAND / f"darren-walk-east-{l}-32x64.png").convert("RGBA") for l in "acbd"]
 west = [ImageOps.mirror(frame) for frame in east]
-rows = {"south": [front] * 4, "west": west, "east": east, "north": [north] * 4}
-for row, direction in enumerate(DIRS):
+rows = {"west": west, "east": east}
+for direction in ("east", "west"):
     for index, frame in enumerate(rows[direction], start=1):
         frame.save(ARCHIVE / f"Bitmap/characters/darren/{direction}-0{index}.png")
-compose([rows[d] for d in DIRS], (32, 64), 4, ARCHIVE / "Bitmap/characters/darren/atlas.png")
+all_rows = [Image.open(ARCHIVE / f"Bitmap/characters/darren/{d}-0{i}.png").convert("RGBA") for d in DIRS for i in range(1,5)]
+# keep existing south/north atlas rows, replace east/west
+compose([all_rows[0:4], rows["west"], rows["east"], all_rows[12:16]], (32, 64), 4, ARCHIVE / "Bitmap/characters/darren/atlas.png")
 
 # Darren battle: reviewed five candidate cels, with the cape-bearing defend/special.
 battle = {}
 for stance in STANCES:
     frame = Image.open(CAND / f"darren-{stance}-64x64.png").convert("RGBA")
     battle[stance] = frame
+    party = ImageOps.mirror(frame)
     for index in range(1, 4):
-        frame.save(ARCHIVE / f"Bitmap/battle/darren/{stance}-0{index}.png")
-    mirrored = ImageOps.mirror(frame)
+        party.save(ARCHIVE / f"Bitmap/battle/darren/{stance}-0{index}.png")
     for index in range(1, 4):
-        mirrored.save(ARCHIVE / f"Bitmap/battle/darren-enemy/{stance}-0{index}.png")
-compose([[battle[s]] * 3 for s in STANCES], (64, 64), 3, ARCHIVE / "Bitmap/battle/darren/atlas.png")
-compose([[ImageOps.mirror(battle[s])] * 3 for s in STANCES], (64, 64), 3, ARCHIVE / "Bitmap/battle/darren-enemy/atlas.png")
+        frame.save(ARCHIVE / f"Bitmap/battle/darren-enemy/{stance}-0{index}.png")
+compose([[ImageOps.mirror(battle[s])] * 3 for s in STANCES], (64, 64), 3, ARCHIVE / "Bitmap/battle/darren/atlas.png")
+compose([[battle[s]] * 3 for s in STANCES], (64, 64), 3, ARCHIVE / "Bitmap/battle/darren-enemy/atlas.png")
 
 # Maps for wolf and Darren.
 def maps(role, folder, facing, world=True):
@@ -76,7 +77,8 @@ def maps(role, folder, facing, world=True):
         (ARCHIVE / f"workbench/people-creatures/atlases/{role}-world.json").write_text(json.dumps(world, indent=2) + "\n")
     battle_map = {"format": "pixel-art-studio-packed-v1", "image": f"../../../Bitmap/battle/{role}/atlas.png", "tile_size": 64, "size": [192, 320], "frames": {}}
     for row, stance in enumerate(STANCES):
-        for col in range(3):
+        count = 2 if role == "wolf" and stance in ("rest", "defend") else 3
+        for col in range(count):
             battle_map["frames"][f"{stance}-0{col+1}"] = {"rect": [col*64, row*64, 64, 64], "pivot": [32, 64], "stance": stance, "facing": facing, "image": f"battle/{role}/{stance}-0{col+1}.png"}
     (ARCHIVE / f"workbench/people-creatures/atlases/{role}-battle.json").write_text(json.dumps(battle_map, indent=2) + "\n")
 

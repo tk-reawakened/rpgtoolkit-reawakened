@@ -60,6 +60,18 @@ SOURCES = [
      "inputs": ["Bitmap/characters/<id>/west-01.png of each new person (itself procedural)"],
      "modifications": "Whole-pixel shifts, row removal for crouching, a stepped lean, a 90 degree turn for the fall, and drawn arms, weapons and effects.",
      "licence": "cc0-project", "provenanceComplete": True},
+    {"id": "reviewed-darren-candidate", "method": "imported",
+     "tool": "Reviewed candidate art already in the family workbench.",
+     "terms": "Repository code/content licence; no new generation.",
+     "inputs": ["workbench/people-creatures/proof/candidate-darren/darren-walk-east-a-32x64.png", "workbench/people-creatures/proof/candidate-darren/darren-fight-64x64.png"],
+     "modifications": "Copied into the starter archive; party battle cells are mirrored to face left, boss cells keep the reviewed source facing right; east/west world order follows the reviewed A/C/B/D clip order. South/north motion cels are preserved from the previous archive sequence, not replaced by a single repeated standing frame.",
+     "licence": "cc0-project", "provenanceComplete": True},
+    {"id": "reviewed-wolf-pack", "method": "imported",
+     "tool": "Reviewed six-role pack already in content/library/people-creatures.",
+     "terms": "Repository code/content licence; no new generation.",
+     "inputs": ["Bitmap/creatures/wolf/south-01.png"],
+     "modifications": "The reviewed quadruped world PNGs replace the old archive wolf world cels; archive wolf animation clips remain byte-identical to the approved set.",
+     "licence": "cc0-project", "provenanceComplete": True},
     {"id": "supplied-hero-mum", "method": "imported", "tool": None, "terms": None,
      "inputs": ["reference/hero-chibi-walk-corrected.png", "reference/mum-chibi-walk-corrected.png",
                 "reference/hero-chibi-reference.png", "reference/mum-chibi-study.png"],
@@ -105,8 +117,8 @@ def main():
     files = []
     assets = []
     for ident, name, role, existing, note in HUMANS:
-        src_world = "supplied-hero-mum" if existing else "procedural-people"
-        src_battle = "derived-hero-mum-battle" if existing else "procedural-battle-poses-new-people"
+        src_world = "supplied-hero-mum" if existing else ("reviewed-darren-candidate" if ident == "darren" else "procedural-people")
+        src_battle = "derived-hero-mum-battle" if existing else ("reviewed-darren-candidate" if ident == "darren" else "procedural-battle-poses-new-people")
         for p in files_of([f"Bitmap/characters/{ident}/*.png"]):
             files.append(entry(p, f"{name} walking and standing frames and atlas (32x64 cells)", src_world))
         for p in files_of([f"Misc/characters/{ident}/*.anm"]):
@@ -145,11 +157,11 @@ def main():
         })
     for ident, name, note in CREATURES:
         for p in files_of([f"Bitmap/creatures/{ident}/*.png"]):
-            files.append(entry(p, f"{name} movement and standing frames and atlas (32x64 cells)", "procedural-creatures"))
+            files.append(entry(p, f"{name} movement and standing frames and atlas (32x64 cells)", "reviewed-wolf-pack" if ident == "wolf" else "procedural-creatures"))
         for p in files_of([f"Misc/creatures/{ident}/*.anm"]):
             files.append(entry(p, f"{name} walk or idle clip", "clip-and-actor-writers"))
         for p in files_of([f"Bitmap/battle/{ident}/*.png"]):
-            files.append(entry(p, f"{name} battle frames and atlas (64x64 cells)", "procedural-creatures"))
+            files.append(entry(p, f"{name} battle frames and atlas (64x64 cells)", "reviewed-wolf-pack" if ident == "wolf" else "procedural-creatures"))
         for p in files_of([f"Misc/battle/{ident}/*.anm"]):
             files.append(entry(p, f"{name} battle stance clip", "clip-and-actor-writers"))
         files.append(entry(ARCHIVE / f"Enemy/creatures/{ident}.ene", f"{name} starter opponent definition", "clip-and-actor-writers"))
@@ -158,7 +170,7 @@ def main():
         assets.append({
             "id": ident, "name": name, "kind": "creature", "role": "opponent", "existingArt": False, "purpose": note,
             "designAuthority": "generic library creature type; the release manifest names the type, not a specific appearance",
-            "source": {"world": "procedural-creatures", "battle": "procedural-creatures"},
+            "source": ({"world": "reviewed-wolf-pack", "battle": "reviewed-wolf-pack"} if ident == "wolf" else {"world": "procedural-creatures", "battle": "procedural-creatures"}),
             "world": {"cell": [32, 64], "anchor": [16, 64], "directions": DIRS, "walkFrames": 4,
                       "clips": {f"{k}-{d}": f"Misc/creatures/{ident}/{k}-{d}.anm" for k in ("walk", "idle") for d in DIRS}},
             "battle": {"cell": [64, 64], "facing": "east", "stances": {s: f"Misc/battle/{ident}/{s}.anm" for s in STANCES}},
