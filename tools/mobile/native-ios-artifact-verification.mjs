@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { verifyAppleProofRetainedBuildProvenance } from "./apple-host-audio-retained-build-provenance.mjs";
 
@@ -32,15 +31,11 @@ function readZipMember(archivePath, member) {
 }
 
 function parsePlist(bytes) {
-  const directory = mkdtempSync(join(tmpdir(), "native-ios-artifact-"));
-  const plistPath = join(directory, "Info.plist");
   try {
-    writeFileSync(plistPath, bytes);
-    return JSON.parse(execFileSync("plutil", ["-convert", "json", "-o", "-", plistPath], { encoding: "utf8" }));
+    const code = "import json, plistlib, sys\np = plistlib.loads(sys.stdin.buffer.read())\nkeys = ('CFBundleIdentifier', 'CFBundleShortVersionString', 'CFBundleVersion', 'CFBundleSupportedPlatforms')\njson.dump({k: p.get(k) for k in keys}, sys.stdout)";
+    return JSON.parse(execFileSync("python3", ["-c", code], { input: bytes, encoding: "utf8" }));
   } catch (error) {
     throw new Error(`native artifact Info.plist is invalid: ${error.message}`, { cause: error });
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
   }
 }
 

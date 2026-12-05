@@ -71,6 +71,7 @@ pnpm mobile:apple-proof:serve
 Open that URL in real Safari, click **Start compressed audio proof**, press Enter until the board appears, then press **P**. Download the report. Record the report's SHA-256, successful preflight, and operator confirmation that the capture was made in that same Safari session. The `AppleWebKit` user-agent token is not an independently measured engine build.
 
 Review the saved, **unaltered private report** offline from the repository root with:
+For an iOS artifact, this command requires `python3` (standard-library `plistlib`) and `unzip` to inspect XML or binary app metadata and IPA contents.
 
 ```sh
 node tools/mobile/review-apple-audio-attestation.mjs <report.json> <operator-attestation.json>

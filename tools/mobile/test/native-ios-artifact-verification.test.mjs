@@ -88,6 +88,15 @@ test("inspects app bundles and xcarchives directly", () => {
   });
 });
 
+test("reads binary Info.plist in a native app", () => {
+  withTempDirectory((directory) => {
+    const appPath = makeApp(join(directory, "Example.app"));
+    const binary = execFileSync("python3", ["-c", "import plistlib,sys; sys.stdout.buffer.write(plistlib.dumps(plistlib.loads(sys.stdin.buffer.read()),fmt=plistlib.FMT_BINARY))"], { input: infoPlist() });
+    writeFileSync(join(appPath, "Info.plist"), binary);
+    deepEqual(verifyNativeIosArtifact(appPath, operatorBuild, expectedResources, "device").observedBuild, operatorBuild);
+  });
+});
+
 test("rejects an altered resource digest and a missing IPA resource", () => {
   withTempDirectory((directory) => {
     const { ipaPath } = makeIpa(directory);
