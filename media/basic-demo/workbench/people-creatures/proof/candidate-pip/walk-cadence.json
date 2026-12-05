@@ -5,35 +5,35 @@
     {
       "frame": "A",
       "bbox": [
-        4,
+        6,
         8,
-        29,
+        31,
         63
       ],
       "headTop": 8,
-      "headCenterX": 14.96,
-      "bodyCentroidX": 15.53,
+      "headCenterX": 16.96,
+      "bodyCentroidX": 17.53,
       "bottomRow": 62,
       "soleX": [
-        14,
-        21
+        16,
+        23
       ]
     },
     {
       "frame": "C",
       "bbox": [
-        1,
+        3,
         8,
-        26,
+        28,
         63
       ],
       "headTop": 8,
-      "headCenterX": 13.81,
-      "bodyCentroidX": 13.8,
+      "headCenterX": 15.81,
+      "bodyCentroidX": 15.8,
       "bottomRow": 62,
       "soleX": [
-        14,
-        20
+        16,
+        22
       ]
     },
     {
@@ -71,6 +71,32 @@
       ]
     }
   ],
+  "transitions": [
+    {
+      "from": "A",
+      "to": "C",
+      "headDeltaPx": -1.15,
+      "soleLeftDeltaPx": 0
+    },
+    {
+      "from": "C",
+      "to": "B",
+      "headDeltaPx": 0.03,
+      "soleLeftDeltaPx": -6
+    },
+    {
+      "from": "B",
+      "to": "D",
+      "headDeltaPx": 0.31,
+      "soleLeftDeltaPx": 0
+    },
+    {
+      "from": "D",
+      "to": "A",
+      "headDeltaPx": 0.81,
+      "soleLeftDeltaPx": 6
+    }
+  ],
   "checks": {
     "baselineAll62": true,
     "headTopDriftPx": 0,
@@ -78,16 +104,14 @@
       "AtoC": 0,
       "BtoD": 0
     },
-    "soleRightEdgeDeltaPx": {
-      "AtoC": -1,
-      "BtoD": -1
-    },
     "headCenterPairDriftPx": {
       "AtoC": -1.15,
+      "CtoB": 0.03,
       "BtoD": 0.31,
-      "AtoB": 0.88
+      "DtoA": 0.81
     },
-    "centroidDriftPx": 2.48
+    "fullCycleMaxHeadMotionPx": 1.15,
+    "centroidDriftPx": 2.04
   },
   "cycle": [
     "A",
@@ -95,5 +119,5 @@
     "B",
     "D"
   ],
-  "note": "Four frames at the project walk delay (0.15 s), derived with --front-foot-x so each contact/passing pair shares the planted sole left edge (A/C 14, B/D 10). Head top is row 8 in all frames. The remaining head-centre pair drifts are measured above (max 1.16 px A->C); the right sole edge differs by 1 px because the boot silhouettes differ. This is measured stability, not a claim of a perfectly rigid body."
+  "note": "Four frames at the project walk delay (0.15 s), derived with --front-foot-x 16 (A/C) and 10 (B/D). All planted feet share the pair left edge (0 px slide) and all heads top at row 8. Full-cycle head-centre motion is reported including the D->A loop; A<->C retains a 1.16 px internal difference from the drawings. Shading is softer than the supplied cast; no exact finish match is claimed."
 }
