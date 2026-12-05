@@ -166,5 +166,73 @@
     },
     "frames": null,
     "note": "The wisp has no legs; its two-frame hover bob (0.15 s/frame) is its movement animation, reused as the walk-south clip and read back."
+  },
+  "battle": {
+    "session": "01a24741-9964-7cd1-851e-a79ec11e39b8",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "sha256": "b1f4a3676de45bbbccadca9c221d16d0c0308f6e7af28c1c8c9569412ce2c0ea",
+      "bytes": 647
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/source-battle.png",
+      "sha256": "dc79c99b9666a77048d044781a4b3967390d30e34e1c39cbe1c4ffaa062f8f33",
+      "bytes": 1340287
+    },
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-rest-64x64.png",
+        "sha256": "643ca1a5cecd04f57f1b00a8ed9aa21a4eded0f8db1cf6a5d5a96481d9b6013e",
+        "bytes": 972
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-fight-64x64.png",
+        "sha256": "72f62db39544dd3b9e25c12309c1fe0800e921bf03376e826ffe0fc8123476e5",
+        "bytes": 1251
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-defend-64x64.png",
+        "sha256": "ed70ff76d610922fdb58473bb16e8e8879e265361fbe9e3fbe624757a9a58bd1",
+        "bytes": 659
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-special-64x64.png",
+        "sha256": "4ed821a007bd90045e6652019fd3d58f71c8fe18f0cb95ada87543175c942dad",
+        "bytes": 1657
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-die-64x64.png",
+        "sha256": "e6b40158bd4df3d620f33f56e9ff71664041ac12e494f83be61b31c35fc96a20",
+        "bytes": 576
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-battle-rest.anm",
+        "sha256": "19ffad5e495f4a41b597259fb2273a68d79f9ffc0f6a04871bc44dd28b11ad79",
+        "bytes": 70
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-battle-fight.anm",
+        "sha256": "a387c859fabf920d98d3474a71e01309b7f11330db1aa1c92503db37fd72900c",
+        "bytes": 71
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-battle-defend.anm",
+        "sha256": "47c07315731a22c031d3c449f16cef2591c826cc27c121afc99f5a3b2139071f",
+        "bytes": 72
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-battle-special.anm",
+        "sha256": "f88ac13a68735f339e5f2c06f57928305f877bcceae7e7fc88698e4ae12cc855",
+        "bytes": 73
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-battle-die.anm",
+        "sha256": "4f8be2950f093fc51dbef5bc3fda0623a07c3250c140933404dd098d9d515ba6",
+        "bytes": 69
+      }
+    ],
+    "note": "Five battle poses at 30 px in 64x64 cells with margins >=17."
   }
 }

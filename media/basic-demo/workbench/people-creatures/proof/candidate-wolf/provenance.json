@@ -201,5 +201,73 @@
       "bytes": 166
     },
     "note": "Four generated side-view trot poses facing right at the 26 px design scale; west frames mirrored (recorded). Pose diffs 16-116 px; sides >=1 px."
+  },
+  "battle": {
+    "session": "01a24741-2973-71a3-9981-c0f894c22949",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "sha256": "127488886908527ddd1ce02e082cedee91265017bcc02a7d662c2b437c264808",
+      "bytes": 641
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/source-battle.png",
+      "sha256": "5714ad9457bfad8dd2dac04a4eda3bfe67284987e196d48b6abe96fcaca06ffd",
+      "bytes": 1419451
+    },
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-rest-64x64.png",
+        "sha256": "98cd4eff466fe796b2208dae7a6f3a08271f57ffdb39c6861a99e9c4d1b7dc4e",
+        "bytes": 2257
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-fight-64x64.png",
+        "sha256": "7407eedc97da73867ee028d34385b978f036df508fbd16c1eaec2bb04e02cf36",
+        "bytes": 2118
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-defend-64x64.png",
+        "sha256": "be58ea585009cd48c8643264fdacf3fee5e36cbc786a11643f9877908ba7b716",
+        "bytes": 2269
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-special-64x64.png",
+        "sha256": "272f8ab588fe5519624f89c8ed64356df8afa154eb3e1d07ee6f2af145fe182b",
+        "bytes": 2339
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-die-64x64.png",
+        "sha256": "dfdc3195c6ef5a26bf9905db98ccc3f6d71791fcf9113e27b0892f2a538f8b61",
+        "bytes": 1736
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-battle-rest.anm",
+        "sha256": "4f4ad0daad9327597626fa8b487ab722b2979ef77d21c74e4a680cacd8ccd131",
+        "bytes": 70
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-battle-fight.anm",
+        "sha256": "fecbd123e64fccc8311678d2965bd8ccbc825dc3d9b38e38450ab1aab032c5cc",
+        "bytes": 71
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-battle-defend.anm",
+        "sha256": "f5bb661af7ec50b752815149c691e1234de2944b069bdb987ad6452236812df0",
+        "bytes": 72
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-battle-special.anm",
+        "sha256": "315a6129e8c302c6aa6cb2e870249d7579cdc271b56cf20724caa4ed456c05d1",
+        "bytes": 73
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-battle-die.anm",
+        "sha256": "ca690dfa00b3c7e8f0cf7e8a14010f3331c5cb4372ecec7c59fc1a5681529d6b",
+        "bytes": 69
+      }
+    ],
+    "note": "Five facing-right battle poses at 30 px in 64x64 cells with margins >=13."
   }
 }

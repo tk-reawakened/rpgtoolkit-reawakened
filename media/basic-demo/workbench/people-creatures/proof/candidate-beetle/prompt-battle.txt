@@ -1,0 +1,4 @@
+Use your image generation tool to create ONE image with FIVE side-by-side battle poses of the SAME armoured beetle, in profile FACING RIGHT, consistent with the reference design. Plain flat light-gray background, no labels, no grid, equal scale, left to right:
+1 REST standing relaxed; 2 FIGHT braced with head lowered and mandibles ready; 3 DEFEND tucked down with shell raised; 4 SPECIAL rearing up with antennae glowing; 5 DIE flipped on its back with legs curled.
+
+Shaded cartoon style with hard crisp pixel edges, same palette and black round eyes as the references, no blood, no text. Each figure inside its fifth with margins; no weapons, no shadows.

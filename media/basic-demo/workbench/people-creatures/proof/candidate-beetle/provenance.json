@@ -195,5 +195,73 @@
       "bytes": 174
     },
     "note": "Four generated side-view walk poses facing right at 17 px; west frames are the mirrored derivation (recorded). Pose diffs 13-60 px; sides >=1 px."
+  },
+  "battle": {
+    "session": "01a24740-a844-7f60-838d-fb2e41e3c861",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "sha256": "b8c1885538c752955c675d4f5c95486682c5d13a66b1ee6be6e2f8509104b94c",
+      "bytes": 658
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/source-battle.png",
+      "sha256": "31f3c4c61b2ace2d87211b1b58a8f815f88efad945f048758be0d000f5038a66",
+      "bytes": 1364575
+    },
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-rest-64x64.png",
+        "sha256": "3e1fc0db4ab852dd86905743e8a7cc3b7e722722825608b5ade5ddee165ff42c",
+        "bytes": 1616
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-fight-64x64.png",
+        "sha256": "3d269c3cd40be516885f74ec11399394d15b60cdb2633f46c2b8fa871eb84bac",
+        "bytes": 1663
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-defend-64x64.png",
+        "sha256": "ac3ffdcfee3138ac11a50dc88e09e018bc3cee1be24394ca2a5cd035108b3fe6",
+        "bytes": 1425
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-special-64x64.png",
+        "sha256": "276e9bc46be83aa9477f763ad90362f9fdb57abe922719877489cefdf170083c",
+        "bytes": 1830
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-die-64x64.png",
+        "sha256": "7570dde4ec05c895b4799dfd7e75fcbbdba7ce844ffb9a0cf2991b58d916062d",
+        "bytes": 1406
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-rest.anm",
+        "sha256": "88017eaa3fffe653165e923ce0c03ed48f7f4ae60d3be6beff50ecf9fa82681a",
+        "bytes": 72
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-fight.anm",
+        "sha256": "7a3e88eb61f8211aabbaba0905cf92c0c70cac3c5432aac9aad8e086e8658222",
+        "bytes": 73
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-defend.anm",
+        "sha256": "2232720a4c337c6692a0efd312dbf6228ee67c5f618d1195b6f80847dcb6bca0",
+        "bytes": 74
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-special.anm",
+        "sha256": "81422c078b5a37cbd90e37cc033cacf81d7df328f472ea47eeca67f26885b2ab",
+        "bytes": 75
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-die.anm",
+        "sha256": "cce5ae9bcccfbeac7a2d66694d0529b0b0bc8a60c1c52c35ec943d87856386f3",
+        "bytes": 71
+      }
+    ],
+    "note": "Five facing-right battle poses at 26 px in 64x64 cells with margins >=13."
   }
 }

@@ -184,5 +184,73 @@
       }
     ],
     "note": "Four generated side-view walk poses facing right at 30 px; contacts differ 148+ px, passing poses 8 px apart. West frames mirrored (recorded); sides >=1 px."
+  },
+  "battle": {
+    "session": "01a24742-1d86-7072-857e-417c2c69e2b3",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "sha256": "5262c707a516e6be16d454a168f5793e72bc04144a6f71bb880c1de617b1e85e",
+      "bytes": 638
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/source-battle.png",
+      "sha256": "e6210f204f33e254e7aaf10c37ab0c689aaaef9119bbc60641226b4134736185",
+      "bytes": 1344662
+    },
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-rest-64x64.png",
+        "sha256": "be3188c0d22b8c36244f3df9f1234a01c697f4a738ae2ca39eea45c96555f828",
+        "bytes": 1293
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-fight-64x64.png",
+        "sha256": "4bcbaaaa1771a2c7ba89056585da01f9e886b03257b8ebf3849c958da8d41940",
+        "bytes": 1517
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-defend-64x64.png",
+        "sha256": "217aa0a3c8a746f7effd208e8e27d025fa31531c7e37bc857d2c8330a441f24b",
+        "bytes": 1566
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-special-64x64.png",
+        "sha256": "04b8013f2be5e0eb0b44c6382afc7bc81493d1b681a550978c287be7304cc531",
+        "bytes": 1871
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-die-64x64.png",
+        "sha256": "6cd57dbfcb4e8f60b9d446e8d3a48b2a18e81b218e1af63ce832ec5e3c30f365",
+        "bytes": 1241
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-battle-rest.anm",
+        "sha256": "4812e81981a0b170605932efcd11a3b830df29f469784c765e60d9b2282f0ea3",
+        "bytes": 71
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-battle-fight.anm",
+        "sha256": "d0b8f23d97db06bb837e90dc7fa7c5e218a56f1a76aacf42cc896fc5ff88fc5c",
+        "bytes": 72
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-battle-defend.anm",
+        "sha256": "6ff868e52387da08eb5dd4101dd711c30ef2b326f1e33912023689e31f14a329",
+        "bytes": 73
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-battle-special.anm",
+        "sha256": "b60f9375d0977d58c30f77bd356f338eca73be49ba20d44a41727f814ee50485",
+        "bytes": 74
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-battle-die.anm",
+        "sha256": "765fc2483f307316ab64fe5d02ce5b7acf893ee54d52c7e155d9dcbc237d1bf1",
+        "bytes": 70
+      }
+    ],
+    "note": "Five battle poses at 30 px in 64x64 cells with margins >=17."
   }
 }

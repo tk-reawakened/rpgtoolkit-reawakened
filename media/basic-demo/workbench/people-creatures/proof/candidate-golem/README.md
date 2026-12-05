@@ -18,3 +18,7 @@ Design for the **small golem** creature. Additive proposal; existing art untouch
 ## Walk clip
 
 Four generated side-view poses facing right at 30 px (contacts differ 148+ px); west frames are the mirrored derivation. ANMs read back; plates `plate-walk-east.png`/`plate-walk-west.png`.
+
+## Battle stances
+
+Five generated battle poses at 30 px in 64×64 cells (margins ≥17), written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.
