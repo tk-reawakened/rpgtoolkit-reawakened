@@ -1,0 +1,12 @@
+{
+  "schema": "tkr.content-catalog",
+  "schemaVersion": 1,
+  "release": "basic-demo-0.1.0",
+  "packs": [
+    {
+      "id": "basic-demo-opening",
+      "version": "1.0.0",
+      "manifestSha256": "70130c388a5b44272782e7b4bd4e3bda57fdb76333cff00fe2aea9d50914a9e9"
+    }
+  ]
+}

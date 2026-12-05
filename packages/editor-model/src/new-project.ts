@@ -17,6 +17,8 @@ import {
 } from "@tk-reawakened/core";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 import type { WizardHistory } from "./wizard-history.ts";
+import { packStarter } from "./content-pack.ts";
+import { BUNDLED_CATALOG } from "./bundled-content.ts";
 import { reservedFolder, unusableName } from "./reserved-folders.ts";
 
 /**
@@ -47,6 +49,8 @@ export interface StarterItem {
   readonly provenance: string;
   /** Why the item cannot be chosen, or `null` when it can. An unavailable item writes nothing and is never replaced. */
   readonly unavailable: string | null;
+  /** Ids of items that set the same main-file fields; this item cannot be chosen together with any of them. */
+  readonly excludes?: readonly string[];
 }
 
 /** What choosing a starter item adds to the project. */
@@ -54,12 +58,17 @@ export interface StarterContribution {
   /** Files below the project root, by project-relative path with `/`. */
   readonly files: readonly { readonly path: string; readonly bytes: Uint8Array }[];
   /** Main-file fields the item sets. */
-  readonly main: Partial<Pick<MainFile, "startupPrg" | "initBoard" | "initChar" | "menuPlugin" | "fightPlugin">>;
+  readonly main: Partial<Pick<MainFile, "startupPrg" | "initBoard" | "initChar" | "menuPlugin" | "fightPlugin" | "fightingDisabled">>;
 }
 
 /** An item and, when it is available, how it contributes. */
 export interface StarterDefinition extends StarterItem {
   readonly contribute: (() => StarterContribution) | null;
+  /**
+   * An async check run once, before anything is planned or written, for an item whose bytes must be verified first (a
+   * content pack's recorded sizes and hashes). It answers a problem to report, or `null`; a problem writes nothing.
+   */
+  readonly verify?: () => Promise<string | null>;
 }
 
 /** Plain ASCII, so each character is its own byte in the Windows-1252 text a program is stored as. */
@@ -197,10 +206,12 @@ export const STARTER_DEFINITIONS: readonly StarterDefinition[] = [
     unavailable: NO_MUSIC,
     contribute: null,
   },
+  // The Demo sets the first board, first character and start-up program itself, so it replaces the three plain items.
+  packStarter(BUNDLED_CATALOG, "basic-demo-opening", { id: "basic-demo", excludes: ["start-program", "start-board", "start-character"] }),
 ];
 
 /** The catalogue as data for a wizard: availability and provenance without the means to build. */
-export const STARTER_ITEMS: readonly StarterItem[] = STARTER_DEFINITIONS.map(({ contribute: _contribute, ...item }) => item);
+export const STARTER_ITEMS: readonly StarterItem[] = STARTER_DEFINITIONS.map(({ contribute: _contribute, verify: _verify, ...item }) => item);
 
 export interface NewProjectSettings {
   /** The game's title, stored in the main file. */
@@ -259,6 +270,10 @@ export function validateNewProject(settings: NewProjectSettings, definitions: re
     if (item === undefined) problems.push({ field: "starters", message: `"${id}" is not a starter item.` });
     else if (item.unavailable !== null || item.contribute === null) problems.push({ field: "starters", message: `${item.label} is not available: ${item.unavailable ?? "it has no material to copy."}` });
     else if (seen.has(id)) problems.push({ field: "starters", message: `${item.label} is chosen twice.` });
+    else {
+      const clash = item.excludes?.find((other) => settings.starters.includes(other));
+      if (clash !== undefined) problems.push({ field: "starters", message: `${item.label} sets the game's start itself, so it cannot be chosen together with ${definitions.find((candidate) => candidate.id === clash)?.label ?? clash}. Untick one of them.` });
+    }
     seen.add(id);
   }
   return problems;
@@ -411,6 +426,14 @@ interface Listing {
  * references use their canonical spelling, which may not resolve on case-sensitive storage.
  */
 export async function createNewProject(storage: NewProjectStorage, settings: NewProjectSettings, definitions: readonly StarterDefinition[] = STARTER_DEFINITIONS, history?: WizardHistory): Promise<CreateProjectResult> {
+  const problems = validateNewProject(settings, definitions);
+  if (problems.length > 0) return { ok: false, reason: "invalid", problems, message: problems[0]!.message };
+  // A pack-backed item is verified against its recorded hashes before anything is planned, so a bad bundle writes nothing.
+  for (const definition of definitions) {
+    if (!settings.starters.includes(definition.id) || definition.verify === undefined) continue;
+    const refusal = await definition.verify();
+    if (refusal !== null) return { ok: false, reason: "failed", message: `${definition.label} was not copied because its content failed verification: ${refusal.replace(/\.$/, "")}. Nothing was written.`, written: [], pending: [] };
+  }
   const planned = planNewProject(settings, definitions);
   if (!planned.ok) return { ok: false, reason: "invalid", problems: planned.problems, message: planned.problems[0]!.message };
   const { plan } = planned;

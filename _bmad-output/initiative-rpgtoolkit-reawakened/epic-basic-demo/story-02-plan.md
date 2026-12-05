@@ -2,7 +2,7 @@
 type: feature
 title: "Open and export the first portable demo scene"
 ticket: 2
-status: draft
+status: in-review
 risk: high
 ---
 
@@ -33,3 +33,14 @@ Use focused tests of the changed behaviour and callers, authored data from the c
 ## Design authority
 
 Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
+
+## Implementation record
+
+- Worktree `/private/tmp/tkr-4380-starter-opening`, branch `feat/4380-starter-opening`, based on origin/main `14fd5f8cc`.
+- Docs first (commit `0570390e`): `docs/design/basic-demo/release-manifest.md`, `opening-contract.md`, the link from `starter-contract.md`, and the pack-backed row and rule in `docs/spec/formats/packaging-and-paths.md`.
+- Content: `content/basic-demo/opening/` (`pack.json` and 42 files: home board, interior tileset, Rowan, foil/jacket/lunch/Mum items, two programs, Hero/Mum clips and frames, notice) authored by `tools/content/basic-demo-opening/author.mjs` and embedded by `tools/content/generate.mjs`.
+- Installer: `packages/editor-model/src/content-pack.ts` (strict manifest, dependency closure, collision refusal, hash verification, contribution, plain-language summary), `bundled-content.ts` and its generated module, the `basic-demo` wizard item with mutual exclusion (`new-project.ts`, `new-project-view.tsx`).
+- Proof harness: `packages/runner-harness/src/game-session.ts` (real interactive engine profile; keys, saves, drawn text, screen, menu screens).
+- Tests run 2026-12-05: `content-pack.test.ts` 8/8; `starter-opening.test.ts` 3/3 (the wizard's Demo plays with foil and jacket equipped; an edited line survives save, reopen and the exact exported archive played with no source project; gear, Packed Lunch and objective survive the stock Save to Load flow in a second session; Blank writes only its main file); `new-project.test.ts`, `new-project-view.test.ts`, `new-project-hosts.test.ts`, `new-project-vscode-command.test.ts` 57/57.
+- Defect found and filed: #4546 — `equip`/`remove` silently do nothing for a bare character filename; the opening uses the character handle `Rowan` until that is ruled.
+- Not done / open: a paced real-browser walkthrough of the wizard and a screenshot of the played opening were not run, so the installed-host visual proof is not claimed; the archived Hero/Mum art's generation details are unrecorded in `media/basic-demo`, so its provenance is reported, not marked verified. Draft PR left for review; not merged.

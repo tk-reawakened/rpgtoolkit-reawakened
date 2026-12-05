@@ -89,6 +89,30 @@ export {
   type StarterItem,
 } from "./new-project.ts";
 export {
+  contentContribution,
+  decodeBase64,
+  describeContentInstall,
+  packPathProblem,
+  packStarter,
+  parsePackManifest,
+  planContentInstall,
+  verifyContentInstall,
+  type ContentCatalog,
+  type ContentInstallPlan,
+  type ContentInstallResult,
+  type ContentPack,
+  type InstallFile,
+  type ManifestResult,
+  type PackFile,
+  type PackKind,
+  type PackLicence,
+  type PackManifest,
+  type PackSource,
+  type PackStart,
+  type PackStateKey,
+} from "./content-pack.ts";
+export { BUNDLED_CATALOG } from "./bundled-content.ts";
+export {
   BOARD_COORD_SYSTEMS,
   DEFAULT_NEW_BOARD,
   NEW_BOARD_MAX_LAYERS,

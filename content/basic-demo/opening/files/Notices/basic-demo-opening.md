@@ -1,0 +1,19 @@
+# BASIC DEMO opening: licences and sources
+
+This notice travels with the files of the `basic-demo-opening` pack. It is copied into your project so your game keeps it when you package it.
+
+## Licences
+
+- **CC0-1.0** (cc0-art): Artwork made for BASIC DEMO and dedicated to the public domain under CC0 1.0 to the extent the project holds rights in it (media/basic-demo/README.md).
+- **MIT** (mit-content): Game data and programs written for this project, under the repository's MIT licence.
+
+## Sources
+
+- **interior-recipe** (procedural, licence cc0-art): Drawn by integer rules with fixed hashed texture and sliced into unique 32 by 32 tiles; no third-party image is used.
+  - Tool: tools/content/basic-demo-opening/home-scene.mjs (this repository)
+- **hero-mum-archive** (imported, licence cc0-art): None. Only the clips and frames this scene uses are included.
+  - Terms: Copied unchanged from media/basic-demo. That folder records Jensen's corrected Hero and Mum directional sheets and an OpenAI image-generation study for Mum (OpenAI Terms of Use); generation details for the corrected sheets are not recorded there, so tool terms are not verified here.
+  - Inputs: media/basic-demo/Misc/characters/hero, media/basic-demo/Misc/characters/mum, media/basic-demo/Bitmap/characters
+- **authored-data** (procedural, licence mit-content): Layout, stats, collision and item data written from the opening contract.
+  - Tool: tools/content/basic-demo-opening/author.mjs with the repository's board, character, item and tileset writers
+- **authored-programs** (manual, licence mit-content): RPGCode programs and dialogue written for this project; working copy, expected to be edited.
