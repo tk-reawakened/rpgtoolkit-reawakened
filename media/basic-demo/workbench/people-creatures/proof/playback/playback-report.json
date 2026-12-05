@@ -155,10 +155,24 @@
       }
     },
     {
+      "label": "battle-action-fight-2",
+      "png": "battle-action-fight-2.png",
       "tick": 39,
       "stateHash": "23ac327ccba34eba",
       "width": 320,
       "height": 240,
+      "note": "engine surface while a pinned stock battle fight stance animation was active",
+      "stanceFile": "battle/golem/fight.anm"
+    },
+    {
+      "label": "battle-action-fight-3",
+      "png": "battle-action-fight-3.png",
+      "tick": 44,
+      "stateHash": "32fe2c5c7d4c3cf5",
+      "width": 320,
+      "height": 240,
+      "note": "engine surface while a pinned stock battle fight stance animation was active",
+      "stanceFile": "battle/golem/fight.anm"
     }
   ],
   "diagnostics": []
