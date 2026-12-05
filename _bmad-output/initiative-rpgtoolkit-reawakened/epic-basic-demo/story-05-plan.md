@@ -410,3 +410,10 @@ inactive hook rejection (0.51 s); begin reset probe (0.62 s, seeds pending befor
 review); stale slot 0.57 s. Core test typecheck passes; action-effect suite 9/9. Note: the begin test
 still seeds the pending request before finish, so it does not yet prove reset of a request queued
 after finish; that stricter case remains a known gap.
+
+Final action-effect proof pass (9/9, typecheck clean): AI uses the real player target menu, performs
+its special, and the effect matches the exact damaged actor's slot; begin reset is seeded after
+finish and waits for the post-begin marker; inactive rejection asserts the return and pending field;
+same-tick dual captures, stance-once, exact coords, final-frame hold, replacement and cleanup all
+pass. Durations: attack 1.88 s, heal 1.60 s, support 1.67 s, stance 0.78 s, replacement 1.54 s;
+stale/inactive/begin/AI probes 0.51–0.75 s. No known action-effect proof gaps remain.

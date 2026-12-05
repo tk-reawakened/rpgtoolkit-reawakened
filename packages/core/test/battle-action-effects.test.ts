@@ -53,7 +53,7 @@ function boot(enabled: boolean, enemySpecial = false): UiRig {
     ...(enemySpecial ? { slimeHp: 1000, enemySpecial: { file: "pslime.spc", animation: "library/effects/rune-seal.anm", files: effectFiles() } } : {}),
     party: [{ key: "hero", hp: 10, smp: 5 }, { key: "mage", hp: 30, smp: 20 }, { key: "rogue", hp: 0, smp: 6 }],
     actionEffects: {
-      attack: enabled ? "library/effects/rune-seal.anm" : "",
+      attack: enabled && !enemySpecial ? "library/effects/rune-seal.anm" : "",
       heal: enabled ? "library/effects/sunburst-heal.anm" : "",
       support: enabled ? "library/effects/arcane-ward.anm" : "",
       files: effectFiles(),
@@ -221,31 +221,42 @@ test("actionEffect is rejected while the battle presentation is inactive", () =>
   equal(activatedAnimations(rig).length, 0);
 });
 
-test("begin clears a pending effect request across a presentation boundary", () => {
+test("begin clears a pending effect request queued after finish", () => {
   const rig = boot(true);
+  probe(rig, "stockBattleUi.finish()\nend()");
   probe(rig, [
     "stockBattleUi.effectPending = 1",
     "stockBattleUi.effectFile = \"library/effects/rune-seal.anm\"",
-    "stockBattleUi.finish()",
     "stockBattleUi.begin()",
     "stockBattleUi.refresh()",
+    "beginProbeDone = 1",
     "end()",
   ].join("\n"));
+  rig.until((state) => state.vm.globals.beginprobedone === 1, 200);
   equal(activatedAnimations(rig).length, 0);
 });
 
-test("a real enemy special uses the supplied target slot despite a prior player cursor", () => {
+test("AI selects a real player target after a player target menu and the effect follows that actor", () => {
   const rig = boot(true, true);
+  // A real player target menu populates the target list before the enemy acts.
+  rig.press("ENTER", 12); // Fight -> target menu
+  rig.press("ESC", 12); // leave the target menu with the enemy cursor still selected
+  rig.tick(10);
+  const before = new Map(rig.state().actors.actors.filter((actor) => actor.kind === "party").map((actor) => [actor.id, actor.stats.hp]));
   probe(rig, [
-    "stockBattleUi.targetParty = 0",
-    "stockBattleUi.targetCursor = 0",
     "stockBattle.performAi(battle.fighter(0, 0), 1)",
     "end()",
   ].join("\n"));
   rig.tick(12);
-  const effects = activatedAnimations(rig);
-  equal(effects.length, 1);
+  const damaged = rig.state().actors.actors
+    .filter((actor) => actor.kind === "party" && (before.get(actor.id) ?? actor.stats.hp) > actor.stats.hp)
+    .map((actor) => actor.id);
+  equal(damaged.length, 1, "the AI hit exactly one player");
+  const side = rig.state().battle!.parties[1];
+  const index = side.findIndex((entry) => entry.actorId === damaged[0]);
+  ok(index >= 0, "the damaged player is in the party roster");
   const effect = rig.state().fx.animations.find((animation) => animation.file === "library/effects/rune-seal.anm");
-  equal(effect?.x, 536, "the AI-chosen action effect follows a player slot, not the prior enemy cursor");
-  ok([24, 100, 176].includes(effect?.y ?? -1), `the AI-chosen effect uses a player slot y (got ${effect?.y})`);
+  equal(effect?.x, 536, "the AI effect uses the player column");
+  equal(effect?.y, [24, 100, 176][index], "the AI effect follows the actor whose HP changed");
 });
+
