@@ -387,3 +387,10 @@ tick is used. Individual durations after this change: attack 1.83 s, heal 1.56 s
 stance-only 0.77 s, replacement+finish 1.53 s; all >1 s cases fit the #4667 2.5 s exception.
 Still missing: focused enemy-AI/prior-target and inactive/stale-request tests; implementation guards
 are present, but those two cases are not claimed as proven.
+
+Fast-test exception is now logged in `docs/guardrails.md` Current logged exceptions (not only the
+test/story/issue): fast-test, battle-action-effects screen cases, bound 2.5 s, enhancement #4667.
+Measured same-tick dual-battle durations: attack 1.97 s, heal 1.92 s, support 1.94 s; stance-only
+0.98 s; replacement/finish 1.76 s. Tests now assert equal state ticks before pixel comparison, the
+caster stance is present exactly once at its slot, and the first one-shot still holds its last frame
+before replacement.

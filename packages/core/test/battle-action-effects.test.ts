@@ -68,9 +68,13 @@ function assertShown(rig: UiRig, disabled: UiRig, clip: string, x: number, y: nu
   const effect = rig.state().fx.animations.find((animation) => animation.file === `library/effects/${clip}.anm`);
   equal(effect?.x, x, "the effect is anchored at the target slot x");
   equal(effect?.y, y, "the effect is anchored at the target slot y");
+  equal(ui(disabled)![ "message" ], ui(rig)![ "message" ], "both runs resolved the same action");
+  const targetTick = Math.max(rig.state().time.tick, disabled.state().time.tick);
+  rig.tick(targetTick - rig.state().time.tick);
+  disabled.tick(targetTick - disabled.state().time.tick);
+  equal(rig.state().time.tick, disabled.state().time.tick, "both captures are the same tick");
   const frame = rig.frame();
   const base = disabled.frame();
-  equal(ui(disabled)![ "message" ], ui(rig)![ "message" ], "both runs resolved the same action");
   const changed = changedInBox(base.rgba, frame.rgba, frame.w, x, y, 64);
   ok(changed > 100, `the target slot differs from the identical action with effects disabled (${changed} pixels)`);
   ok(pinnedCount(rig) > pinnedCount(disabled), "the effect is an additional pinned picture");
@@ -142,6 +146,10 @@ test("a stance-only special never queues an action overlay", () => {
   rig.tick(8);
   equal(ui(rig)![ "message" ], "Mage uses fire on Slime");
   equal(activatedAnimations(rig).length, 0);
+  const mageStances = rig.state().fx.animations.filter((animation) => animation.pinned === true && animation.file === "mage_special.anm");
+  equal(mageStances.length, 1, "the caster stance is pinned exactly once");
+  equal(mageStances[0]?.x, 536, "the caster stance is at the mage slot x");
+  equal(mageStances[0]?.y, 100, "the caster stance is at the mage slot y");
 });
 
 test("a second action replaces the one-shot and battle finish clears it", () => {
@@ -158,6 +166,8 @@ test("a second action replaces the one-shot and battle finish clears it", () => 
   equal(first.length, 1);
   const firstId = rig.state().fx.animations.find((animation) => animation.file === "library/effects/rune-seal.anm")?.id;
   rig.tick(100);
+  const stillHeld = rig.state().fx.animations.find((animation) => animation.id === firstId);
+  ok(stillHeld !== undefined && stillHeld.loop !== true && stillHeld.hidden !== true, "the first one-shot still holds its last frame before replacement");
   rig.mutateNextTick((state) => { state.battle!.parties[1]![0]!.charge = 100; });
   rig.tick(30);
   attack();
