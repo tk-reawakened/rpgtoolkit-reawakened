@@ -11,7 +11,7 @@
   },
   "frames": [
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-south-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-south-a-32x64.png",
       "sha256": "687c7a2e685f5217641bfbf958d5847ee0e791bd83692ce68a810cd3ed3869b4",
       "cell": [
         32,
@@ -21,7 +21,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-south-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-south-b-32x64.png",
       "sha256": "7a83d8c5e51c513e23811adf78414a8546fd2be9be43cc9a0fb93de5419aa18a",
       "cell": [
         32,
@@ -31,7 +31,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-south-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-south-c-32x64.png",
       "sha256": "349d22282b7aec2ba44a551eff452fb6aafcc5dba4fdd602716f353f8c0d1f8e",
       "cell": [
         32,
@@ -41,7 +41,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-south-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-south-d-32x64.png",
       "sha256": "181234a528ce9aa77e49c3ce4227fb1350996bec4960ce8b640dda304c7d4003",
       "cell": [
         32,
@@ -51,7 +51,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-east-a-32x64.png",
       "sha256": "08520774f6654010f7cb4b17b6c36f7a72005d033ed64d961d350eda7f64ecc1",
       "cell": [
         32,
@@ -61,7 +61,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-east-b-32x64.png",
       "sha256": "62cdd9256b4de159589af9f98fd125dae020d7fb4cccff34d75074b69aaa8005",
       "cell": [
         32,
@@ -71,7 +71,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-east-c-32x64.png",
       "sha256": "3aba083efb21be1196a08caa77ffab599f5e4fff5f6e967761a39c2a8f44352a",
       "cell": [
         32,
@@ -81,7 +81,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-east-d-32x64.png",
       "sha256": "36185625937ce396b0b096f801e7b38ddfe64cc8460cdf92a2f1f5123074e34d",
       "cell": [
         32,
@@ -91,7 +91,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-north-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-north-a-32x64.png",
       "sha256": "040034bb1436b65426c25b97eea561d81abb945f0ea73453caeb8d8835c23b12",
       "cell": [
         32,
@@ -101,7 +101,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-north-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-north-b-32x64.png",
       "sha256": "ac5d2a2a6f557286ee8b3ac4a3e44b69e5422f6d9f80a19d2bb08919ec493200",
       "cell": [
         32,
@@ -111,7 +111,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-north-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-north-c-32x64.png",
       "sha256": "b4ae17c74c84b653096c9f287722730f964d38914056af6e723b54f99fac2a09",
       "cell": [
         32,
@@ -121,7 +121,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-north-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-north-d-32x64.png",
       "sha256": "52fdf1b78abb3cb3065b8124cc0d31787320e1a8ce552d1b7431ddabcae569df",
       "cell": [
         32,
@@ -131,7 +131,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-west-a-32x64.png",
       "sha256": "27a0145282e1b98b5f5045781ad1603348831ca8b44662fae4becb77d6db48a6",
       "cell": [
         32,
@@ -141,7 +141,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-west-b-32x64.png",
       "sha256": "421a44ea84deb4d91473ff56caf7283a68b9f42a1a66449fa2f17adf84900ac4",
       "cell": [
         32,
@@ -151,7 +151,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-west-c-32x64.png",
       "sha256": "97b41de4089b4aef6b34ec20c300f8038ac34dd78c5bce4b0194be3890fa214d",
       "cell": [
         32,
@@ -161,7 +161,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-west-d-32x64.png",
       "sha256": "81cba533f6bd34e5b7423f4bfddc9417f72fd4bf7f0ea5fbcc7d7a8ad3721564",
       "cell": [
         32,
@@ -171,7 +171,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-battle-rest-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-battle-rest-64x64.png",
       "sha256": "9ae7a31a2ad2601db02affdf50f19760ee3e89543d08eaaa78b69c0d1f100828",
       "cell": [
         64,
@@ -180,7 +180,7 @@
       "stance": "rest"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-battle-fight-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-battle-fight-64x64.png",
       "sha256": "24dbe340e54dfedc583c734034fecce74686383976b0632011804fd52b4db055",
       "cell": [
         64,
@@ -189,7 +189,7 @@
       "stance": "fight"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-battle-defend-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-battle-defend-64x64.png",
       "sha256": "c3d51a4ec27ea5cf38954dbb838cb48ab23b2bf643a182e74951fd1ffd4dad0d",
       "cell": [
         64,
@@ -198,7 +198,7 @@
       "stance": "defend"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-battle-special-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-battle-special-64x64.png",
       "sha256": "d013d4136ab26c33d3ba9dc1ede20d4d8b770df5fe05df2db31d8b93e7859870",
       "cell": [
         64,
@@ -207,7 +207,7 @@
       "stance": "special"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-battle-die-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-battle-die-64x64.png",
       "sha256": "fd9855eca39a718b5d7390c5ecd02bc21ec58042a0a374464cdc7afa439985f4",
       "cell": [
         64,

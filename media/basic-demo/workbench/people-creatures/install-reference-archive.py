@@ -5,10 +5,13 @@ Hero and Mum are never touched. Animation clips are written by write-reference-a
 """
 from hashlib import sha256
 from pathlib import Path
+import os
 import json
 
 from PIL import Image, ImageOps
 
+if os.environ.get("TKR_PROMOTE_PROPOSALS") != "1":
+    raise SystemExit("proposal tooling only: set TKR_PROMOTE_PROPOSALS=1 after independent identity review to write the archive")
 ARCHIVE = Path("media/basic-demo")
 PROOF = ARCHIVE / "workbench/people-creatures/proof"
 DIR_ROWS = ["south", "west", "east", "north"]

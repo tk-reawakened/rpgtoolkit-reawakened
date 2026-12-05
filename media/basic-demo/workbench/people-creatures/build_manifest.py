@@ -42,23 +42,23 @@ LICENCES = [
      "statement": "The supplied Hero and Mum sheets are covered by the repository's CC0 statement only to the extent the project holds rights. Which tools produced them was not recorded, so release rights are NOT established. This is a gap to close, not a clearance."},
 ]
 SOURCES = [
-    {"id": "reference-people", "method": "ai-assisted",
-     "tool": "OpenAI image generation through the Codex CLI (model gpt-6.1-terra), then Python/Pillow derivation in derive-reference.py.",
-     "terms": "OpenAI Terms of Use, Ownership of content (outputs assigned to the user; outputs may not be unique), https://openai.com/policies/terms-of-use/",
-     "inputs": ["Bitmap/characters/hero/atlas.png", "Bitmap/characters/mum/atlas.png"],
-     "modifications": "Reference-conditioned generation using the supplied Hero/Mum sheets only to carry the painted chibi rendering style. The new roles are original library designs. Generated sheets were keyed, cropped into equal cells, scaled with one shared factor, planted on row 62, alpha-binarised and edge-cleaned; east is mirrored to make west. Prompts, sessions and source/output digests are under workbench/people-creatures/proof/reference/.",
+    {"id": "procedural-people", "method": "procedural",
+     "tool": "Python 3 and Pillow, driven by the drawing code in workbench/people-creatures/ (people.py, cast.py, pixel.py). The code was written with Claude Code (Anthropic).",
+     "terms": "Pillow: MIT-CMU (HPND). Output ownership under Anthropic's Commercial Terms, https://www.anthropic.com/legal/commercial-terms",
+     "inputs": [],
+     "modifications": "Drawn from shape primitives and fixed palettes in code. No reference image, photograph, model image output or existing character art was an input.",
      "licence": "cc0-project", "provenanceComplete": True},
-    {"id": "reference-creatures", "method": "ai-assisted",
-     "tool": "OpenAI image generation through the Codex CLI (model gpt-6.1-terra), then Python/Pillow derivation in derive-reference.py.",
-     "terms": "OpenAI Terms of Use, Ownership of content (outputs assigned to the user; outputs may not be unique), https://openai.com/policies/terms-of-use/",
-     "inputs": ["Bitmap/characters/hero/atlas.png", "Bitmap/characters/mum/atlas.png"],
-     "modifications": "Reference-conditioned generation using the supplied Hero/Mum sheets only to carry the painted chibi rendering style. Six original creature designs. Generated sheets were keyed, cropped into equal cells, scaled with one shared factor, planted on the 32x64 baseline and edge-cleaned; east is mirrored to make west. Prompts, sessions and source/output digests are under workbench/people-creatures/proof/reference/.",
+    {"id": "procedural-creatures", "method": "procedural",
+     "tool": "Python 3 and Pillow, driven by the drawing code in workbench/people-creatures/ (creatures.py, rig.py, pixel.py). The code was written with Claude Code (Anthropic).",
+     "terms": "Pillow: MIT-CMU (HPND). Output ownership under Anthropic's Commercial Terms, https://www.anthropic.com/legal/commercial-terms",
+     "inputs": [],
+     "modifications": "Six original designs drawn from shape primitives and fixed palettes. No reference image or existing creature art was an input; the designs are generic fantasy staples, not copies of any franchise's monsters.",
      "licence": "cc0-project", "provenanceComplete": True},
-    {"id": "reference-battle", "method": "ai-assisted",
-     "tool": "OpenAI image generation through the Codex CLI (model gpt-6.1-terra), then Python/Pillow derivation in derive-reference.py.",
-     "terms": "OpenAI Terms of Use, Ownership of content (outputs assigned to the user; outputs may not be unique), https://openai.com/policies/terms-of-use/",
-     "inputs": ["Bitmap/characters/hero/atlas.png", "Bitmap/characters/mum/atlas.png"],
-     "modifications": "One reference-conditioned five-pose sheet per new fighter: rest, fight, defend, special and die, each drawn as a distinct body pose. The generated cells were keyed, cropped, scaled with one shared factor, planted on the 64x64 baseline and cleaned. The clips hold three identical frames of each reviewed pose; no cel-shift pose is claimed. Prompts, sessions and digests are under workbench/people-creatures/proof/reference/.",
+    {"id": "procedural-battle-poses-new-people", "method": "procedural",
+     "tool": "Python 3 and Pillow (battle.py, fighters.py). Code written with Claude Code (Anthropic).",
+     "terms": "As procedural-people.",
+     "inputs": ["Bitmap/characters/<id>/west-01.png of each new person (itself procedural)"],
+     "modifications": "Whole-pixel shifts, row removal for crouching, a stepped lean, a 90 degree turn for the fall, and drawn arms, weapons and effects.",
      "licence": "cc0-project", "provenanceComplete": True},
     {"id": "supplied-hero-mum", "method": "imported", "tool": None, "terms": None,
      "inputs": ["reference/hero-chibi-walk-corrected.png", "reference/mum-chibi-walk-corrected.png",
@@ -67,14 +67,13 @@ SOURCES = [
      "licence": "supplied-art-unrecorded", "provenanceComplete": False,
      "gap": "Jensen supplied the sheets. The README records that OpenAI image generation produced the Mum study from supplied references, but the generation details of the corrected walk sheets are not recorded.",
      "record": "workbench/people-creatures/provenance/supplied-hero-mum.json"},
-    {"id": "derived-hero-mum-battle", "method": "ai-assisted",
-     "tool": "OpenAI image generation through the Codex CLI (gpt-6.1-terra), then Python/Pillow derivation in derive-reference.py.",
-     "terms": "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/",
-     "inputs": ["Bitmap/characters/hero/atlas.png", "Bitmap/characters/mum/atlas.png"],
-     "modifications": "Reference-conditioned five-pose battle sheets for the supplied Hero and Mum designs: rest, fight, defend, special and die, using the supplied atlases as the design authority. The generated cells are keyed, cropped, shared-scale placed on the 64x64 baseline and cleaned. The supplied world sheets are not edited.",
+    {"id": "derived-hero-mum-battle", "method": "procedural",
+     "tool": "Python 3 and Pillow (battle.py, fighters.py). Code written with Claude Code (Anthropic).",
+     "inputs": ["Bitmap/characters/hero/west-01.png", "Bitmap/characters/mum/west-01.png"],
+     "modifications": "Shifts, row removal, a stepped lean and a 90 degree turn of the supplied standing frame, plus drawn arms, a foil and effects. The supplied frames are not edited; they are reused as the base of every pose.",
      "licence": "supplied-art-unrecorded", "provenanceComplete": False,
-     "gap": "The generated battle poses inherit the supplied Hero and Mum design, whose generation record is incomplete, so they cannot be cleared before that art is.",
-     "record": "workbench/people-creatures/proof/reference/hero/battle-call.json, workbench/people-creatures/proof/reference/mum/battle-call.json"},
+     "gap": "Inherits the supplied Hero and Mum art, so it cannot be cleared before that art is.",
+     "record": "workbench/people-creatures/provenance/supplied-hero-mum.json"},
     {"id": "clip-and-actor-writers", "method": "procedural",
      "tool": "Node scripts write-animations.mjs and write-actors.mjs, using the repository's own animation, character and enemy writers.",
      "terms": "Repository code licence.",
@@ -105,8 +104,8 @@ def main():
     files = []
     assets = []
     for ident, name, role, existing, note in HUMANS:
-        src_world = "supplied-hero-mum" if existing else "reference-people"
-        src_battle = "derived-hero-mum-battle" if existing else "reference-battle"
+        src_world = "supplied-hero-mum" if existing else "procedural-people"
+        src_battle = "derived-hero-mum-battle" if existing else "procedural-battle-poses-new-people"
         for p in files_of([f"Bitmap/characters/{ident}/*.png"]):
             files.append(entry(p, f"{name} walking and standing frames and atlas (32x64 cells)", src_world))
         for p in files_of([f"Misc/characters/{ident}/*.anm"]):
@@ -145,11 +144,11 @@ def main():
         })
     for ident, name, note in CREATURES:
         for p in files_of([f"Bitmap/creatures/{ident}/*.png"]):
-            files.append(entry(p, f"{name} movement and standing frames and atlas (32x64 cells)", "reference-creatures"))
+            files.append(entry(p, f"{name} movement and standing frames and atlas (32x64 cells)", "procedural-creatures"))
         for p in files_of([f"Misc/creatures/{ident}/*.anm"]):
             files.append(entry(p, f"{name} walk or idle clip", "clip-and-actor-writers"))
         for p in files_of([f"Bitmap/battle/{ident}/*.png"]):
-            files.append(entry(p, f"{name} battle frames and atlas (64x64 cells)", "reference-battle"))
+            files.append(entry(p, f"{name} battle frames and atlas (64x64 cells)", "procedural-creatures"))
         for p in files_of([f"Misc/battle/{ident}/*.anm"]):
             files.append(entry(p, f"{name} battle stance clip", "clip-and-actor-writers"))
         files.append(entry(ARCHIVE / f"Enemy/creatures/{ident}.ene", f"{name} starter opponent definition", "clip-and-actor-writers"))
@@ -158,7 +157,7 @@ def main():
         assets.append({
             "id": ident, "name": name, "kind": "creature", "role": "opponent", "existingArt": False, "purpose": note,
             "designAuthority": "generic library creature type; the release manifest names the type, not a specific appearance",
-            "source": {"world": "reference-creatures", "battle": "reference-battle"},
+            "source": {"world": "procedural-creatures", "battle": "procedural-creatures"},
             "world": {"cell": [32, 64], "anchor": [16, 64], "directions": DIRS, "walkFrames": 4,
                       "clips": {f"{k}-{d}": f"Misc/creatures/{ident}/{k}-{d}.anm" for k in ("walk", "idle") for d in DIRS}},
             "battle": {"cell": [64, 64], "facing": "east", "stances": {s: f"Misc/battle/{ident}/{s}.anm" for s in STANCES}},
@@ -173,7 +172,7 @@ def main():
         [(f"workbench/people-creatures/atlases/{a['id']}-world.json", a["source"]["world"]) for a in assets]
         + [(f"workbench/people-creatures/atlases/{a['id']}-battle.json", a["source"]["battle"]) for a in assets]
         + [("workbench/character-walk/hero-atlas.json", "supplied-hero-mum"), ("workbench/character-walk/mum-atlas.json", "supplied-hero-mum"),
-           ("workbench/people-creatures/atlases/darren-enemy-battle.json", "reference-battle")]
+           ("workbench/people-creatures/atlases/darren-enemy-battle.json", "procedural-battle-poses-new-people")]
     ):
         target = ARCHIVE / map_path
         if target.exists():
@@ -189,13 +188,13 @@ def main():
         "summary": "Eight human roles and six creatures with four-direction world clips and five-stance battle clips, plus starter character and opponent files.",
         "releaseStatus": {
             "state": "provisional",
-            "reason": "Provisional because the supplied Hero and Mum art has no complete provenance record, and the named cast's appearances were not established by the supplied material. The new art is reference-guided generated work in the supplied painted chibi style; it is labelled by its design authority, is not a depiction of an unrecorded appearance, and remains subject to independent visual review.",
+            "reason": "Provisional for two reasons: the supplied Hero and Mum art has no complete provenance record, and the new art is flat procedural library art whose visual quality does not meet the established painted reference. The supplied reference remains authoritative for Hero and Mum; the new characters are labelled by their design authority, and the named cast's undepicted appearances stay unknown.",
             "blockers": [s["id"] for s in SOURCES if not s["provenanceComplete"]],
         },
         "compatibility": {
-            "visualQuality": "reference-guided generated art in the supplied painted chibi style; see workbench/people-creatures/proof/candidate-cast-alignment-1x.png and the reviewed source sheets. Not claimed as release-approved until independent review; the supplied Hero and Mum art remains authoritative and is not replaced.",
+            "visualQuality": "not release quality: the new people and creatures are flat-shaded procedural art; see workbench/people-creatures/proof/style-side-by-side.png. The supplied Hero and Mum art is the visual reference and is not matched.",
             "tileSize": 32, "actorCell": "32x64", "battleCell": "64x64", "view": "640x480",
-            "notes": "World actors share the Hero/Mum cell, bottom-centre anchor (16,64), south-west-east-north row order and a baseline on row 62. Battle pictures are 64x64 to fit the stock battle slots: party members face west, opponents face east. New people and creatures are reference-guided generated art; east is the exact mirror of west for the new actors.",
+            "notes": "World actors share the Hero/Mum cell, bottom-centre anchor (16,64), south-west-east-north row order and a baseline on row 62. Battle pictures are 64x64 to fit the stock battle slots: party members face west, opponents face east. The six new humans and the creatures are flat-shaded procedural art, so beside the supplied painted chibi Hero and Mum they read as a related but not identical style.",
         },
         "licences": LICENCES, "sources": SOURCES, "assets": assets, "files": files,
     }
@@ -212,7 +211,7 @@ def notice():
         "",
         "## Licence",
         "",
-        "The new artwork (Destiny, Pip, Darren, the three townspeople, all six creatures and every battle pose of the new people and creatures) was generated with reference-conditioned image tools and then derived in code. It is dedicated under CC0 1.0 by the project, to the extent it holds rights. The supplied Hero and Mum sheets were inputs only to carry their painted chibi rendering style; no third-party picture or sound was supplied.",
+        "The new artwork (Destiny, Pip, Darren, the three townspeople, all six creatures and every battle pose of the new people and creatures) was drawn by code and is dedicated under CC0 1.0 by the project, to the extent it holds rights. No third-party picture or sound went into it.",
         "",
         "## Not yet cleared",
         "",

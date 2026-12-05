@@ -166,7 +166,7 @@ def main():
             continue
         world, world_source = world_frames(role)
         battle, battle_source = battle_frames(role)
-        out = ROOT / f"candidate-{role}"
+        out = ROOT / "reference" / role / "derived"
         out.mkdir(parents=True, exist_ok=True)
         record = {"role": role, "kind": kind, "worldSource": {"path": world_source.as_posix(), "sha256": digest(world_source)},
                   "battleSource": {"path": battle_source.as_posix(), "sha256": digest(battle_source)}, "frames": []}

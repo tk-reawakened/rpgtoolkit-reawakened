@@ -13,7 +13,7 @@
       },
       "frames": [
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-south-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-south-a-32x64.png",
           "sha256": "62b6ad2f6c7d76522c8777ddf9d0c858ff693ae501073ff322b593625e4307e4",
           "cell": [
             32,
@@ -23,7 +23,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-south-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-south-b-32x64.png",
           "sha256": "64a9dcc1b5096c6b1fde39768d6d2f3c99f40a4983300e599b619f6a383c8bd4",
           "cell": [
             32,
@@ -33,7 +33,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-south-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-south-c-32x64.png",
           "sha256": "f78b64abe7947a3bbf10c5af2803156ac73083e15f2b2b7f48413abc163a4090",
           "cell": [
             32,
@@ -43,7 +43,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-south-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-south-d-32x64.png",
           "sha256": "027fbc292729deb2d44db2e06f9b82108e4f3b5702def92d053421b0c0614998",
           "cell": [
             32,
@@ -53,7 +53,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-east-a-32x64.png",
           "sha256": "64777a8254be50e90bbda27e3bd82f335c2a383ba2b45a67d55a623a9d46ed38",
           "cell": [
             32,
@@ -63,7 +63,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-east-b-32x64.png",
           "sha256": "a73acc7ca9cac84e2aa226bcba08705a5ba4d0db2cf7d73d2698af34e10fddb7",
           "cell": [
             32,
@@ -73,7 +73,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-east-c-32x64.png",
           "sha256": "b02366a296c275fd22e1b7272d1690ef891601513251a3a194f6496984075352",
           "cell": [
             32,
@@ -83,7 +83,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-east-d-32x64.png",
           "sha256": "db7de95f2cd529901db3968baf03b6ad0bbafa1628c75314db5830069b123e80",
           "cell": [
             32,
@@ -93,7 +93,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-north-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-north-a-32x64.png",
           "sha256": "0ba713b89e3c991fd77d60e84cde4e7d18041eadb1553379888cfe7ca4729fab",
           "cell": [
             32,
@@ -103,7 +103,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-north-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-north-b-32x64.png",
           "sha256": "65e9312eb83952fd071ec28f9c25bc4c6e21b9fc0fdf55f61ded691633422bd0",
           "cell": [
             32,
@@ -113,7 +113,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-north-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-north-c-32x64.png",
           "sha256": "0906e0770fb9f21508a35dd4c1d04ef6e090a34de43d40dbb25f42a83eff3962",
           "cell": [
             32,
@@ -123,7 +123,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-north-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-north-d-32x64.png",
           "sha256": "2ab8d0242787f1293787a13627754ef3a6f16f92143324431241f8e6d378fc66",
           "cell": [
             32,
@@ -133,7 +133,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-west-a-32x64.png",
           "sha256": "16b3ddeb7696b6206bd49b0efa9ccfe1ccb4706471761567abd2928027ab803d",
           "cell": [
             32,
@@ -143,7 +143,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-west-b-32x64.png",
           "sha256": "5178ac5f5f5573fa2b4ce6b24a6df483d2ee2c7c1b3fefa32cd040e39f7b01f9",
           "cell": [
             32,
@@ -153,7 +153,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-west-c-32x64.png",
           "sha256": "07dabe062f89d5eb7428d06840660c03b1e3f6b1cbc76a4beb49d41396e908ea",
           "cell": [
             32,
@@ -163,7 +163,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-west-d-32x64.png",
           "sha256": "cd28c9487e592c97393c6c812bb185d55925c111c8f4ea0fd8555b049313dea8",
           "cell": [
             32,
@@ -173,7 +173,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-battle-rest-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-battle-rest-64x64.png",
           "sha256": "b07c898ecf0eb8d433c2965d2e8f79afc3ac2ac081f9ed94c0a62668395b6693",
           "cell": [
             64,
@@ -182,7 +182,7 @@
           "stance": "rest"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-battle-fight-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-battle-fight-64x64.png",
           "sha256": "60c432e381e40269c88c72d813ab30c76d70654e8552fde490c7039b3b190a31",
           "cell": [
             64,
@@ -191,7 +191,7 @@
           "stance": "fight"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-battle-defend-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-battle-defend-64x64.png",
           "sha256": "e052276080d9649f41061a1ac4695f428101e64359ef71f5ecfa04bdc303d466",
           "cell": [
             64,
@@ -200,7 +200,7 @@
           "stance": "defend"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-battle-special-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-battle-special-64x64.png",
           "sha256": "0409eae03b75f8075d0d47e8893af46cfba2a85135f648d2045f94905bf89a3a",
           "cell": [
             64,
@@ -209,7 +209,7 @@
           "stance": "special"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-battle-die-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-battle-die-64x64.png",
           "sha256": "029556e3dfb5cbf6556aca4f186ff8fc44d38f48a6a77183a598acb12eea5c48",
           "cell": [
             64,
@@ -232,7 +232,7 @@
       },
       "frames": [
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-south-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-south-a-32x64.png",
           "sha256": "c41a7b8d95c2286aad2a1ba6c3e1f6f47630fb7f38920eea521af4b17133e53e",
           "cell": [
             32,
@@ -242,7 +242,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-south-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-south-b-32x64.png",
           "sha256": "e67cdfa646d8da656c812dc38a64f17da6ff4ea5769c014fe7c5044027610fe8",
           "cell": [
             32,
@@ -252,7 +252,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-south-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-south-c-32x64.png",
           "sha256": "b0ebb548e84dc5ed5e8931fbb567410216ff165e53d6f50dc1af2dd8f221aeb6",
           "cell": [
             32,
@@ -262,7 +262,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-south-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-south-d-32x64.png",
           "sha256": "5573665ce9d67a509fa597645f13b7a507ea5260feddb403a75e66a7a8438a1a",
           "cell": [
             32,
@@ -272,7 +272,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-east-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-east-a-32x64.png",
           "sha256": "6ead56268a832bbbb5ab364774145b9c13b6e75c35ed80829dc5b842dee2f151",
           "cell": [
             32,
@@ -282,7 +282,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-east-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-east-b-32x64.png",
           "sha256": "07a6e5d5c79acb5e6cacf007bd64ba45e92f916401f628a9d725e7ceaa0d59e7",
           "cell": [
             32,
@@ -292,7 +292,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-east-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-east-c-32x64.png",
           "sha256": "ccbe9042478d9c810009c89f48da01a1ddc0c0594eda20cf7bac64848b2f1d5b",
           "cell": [
             32,
@@ -302,7 +302,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-east-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-east-d-32x64.png",
           "sha256": "6162101621cdb06a7c9b260af506875378b534fad8a97c6a1498d8fe38ee93ae",
           "cell": [
             32,
@@ -312,7 +312,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-north-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-north-a-32x64.png",
           "sha256": "bfce95f20fbf3a6d919fec79f89f28b5e27e05f8648a3aefa922de5cbfb48242",
           "cell": [
             32,
@@ -322,7 +322,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-north-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-north-b-32x64.png",
           "sha256": "358f1758199fda2eb467d1eb46b36a2aba376a73d52979fdb63cf856a2210bab",
           "cell": [
             32,
@@ -332,7 +332,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-north-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-north-c-32x64.png",
           "sha256": "7854aa907b9934b70d04e82cd5fabd3d475e4da630510df1d4bc576f4fcbaec1",
           "cell": [
             32,
@@ -342,7 +342,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-north-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-north-d-32x64.png",
           "sha256": "15e0d40d6625c05a589dcc356f20bc62295e7cf6eccd7034276a66a494291115",
           "cell": [
             32,
@@ -352,7 +352,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-west-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-west-a-32x64.png",
           "sha256": "f3110641a24f37262f829246ede88785cb09c36fa2fd0db3b25189fbcf273204",
           "cell": [
             32,
@@ -362,7 +362,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-west-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-west-b-32x64.png",
           "sha256": "6dd150af11d1059fa0db7dc57ba3e01f7e7676f178e1ec605159d4f6f344f599",
           "cell": [
             32,
@@ -372,7 +372,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-west-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-west-c-32x64.png",
           "sha256": "a2b8a1a256e4e4c9b2cfd19223abb3030449c602cb7d99cf29796e3481ebf53f",
           "cell": [
             32,
@@ -382,7 +382,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-west-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-west-d-32x64.png",
           "sha256": "ed23b6bc5f6db6fbe48aa57a4897b2e4f04f6a9180a5c193d281095381bfe38e",
           "cell": [
             32,
@@ -392,7 +392,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-battle-rest-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-battle-rest-64x64.png",
           "sha256": "e4a10e3b6d232b743f1b1459768c2afad93ba5c6e98e5a8ecb67140ae68de1e5",
           "cell": [
             64,
@@ -401,7 +401,7 @@
           "stance": "rest"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-battle-fight-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-battle-fight-64x64.png",
           "sha256": "02f965919bfaa562f34f387b01b474a74509802f4b45ce90c35acab155f6f358",
           "cell": [
             64,
@@ -410,7 +410,7 @@
           "stance": "fight"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-battle-defend-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-battle-defend-64x64.png",
           "sha256": "644ad68941d71bed0ee37a5a99103e926d332e166c7f69ff8767c43f1d56b260",
           "cell": [
             64,
@@ -419,7 +419,7 @@
           "stance": "defend"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-battle-special-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-battle-special-64x64.png",
           "sha256": "6aabf6e6df6b8f6ffc85d99f5ef2edc320c614a16fcd700f528e963aa93c9bab",
           "cell": [
             64,
@@ -428,7 +428,7 @@
           "stance": "special"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-battle-die-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-battle-die-64x64.png",
           "sha256": "e9e4e431feac2ae44e8e56036fc1c3912847f3b53a4cdc648f9f9d108c9a67f5",
           "cell": [
             64,
@@ -451,7 +451,7 @@
       },
       "frames": [
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-south-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-south-a-32x64.png",
           "sha256": "687c7a2e685f5217641bfbf958d5847ee0e791bd83692ce68a810cd3ed3869b4",
           "cell": [
             32,
@@ -461,7 +461,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-south-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-south-b-32x64.png",
           "sha256": "7a83d8c5e51c513e23811adf78414a8546fd2be9be43cc9a0fb93de5419aa18a",
           "cell": [
             32,
@@ -471,7 +471,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-south-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-south-c-32x64.png",
           "sha256": "349d22282b7aec2ba44a551eff452fb6aafcc5dba4fdd602716f353f8c0d1f8e",
           "cell": [
             32,
@@ -481,7 +481,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-south-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-south-d-32x64.png",
           "sha256": "181234a528ce9aa77e49c3ce4227fb1350996bec4960ce8b640dda304c7d4003",
           "cell": [
             32,
@@ -491,7 +491,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-east-a-32x64.png",
           "sha256": "08520774f6654010f7cb4b17b6c36f7a72005d033ed64d961d350eda7f64ecc1",
           "cell": [
             32,
@@ -501,7 +501,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-east-b-32x64.png",
           "sha256": "62cdd9256b4de159589af9f98fd125dae020d7fb4cccff34d75074b69aaa8005",
           "cell": [
             32,
@@ -511,7 +511,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-east-c-32x64.png",
           "sha256": "3aba083efb21be1196a08caa77ffab599f5e4fff5f6e967761a39c2a8f44352a",
           "cell": [
             32,
@@ -521,7 +521,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-east-d-32x64.png",
           "sha256": "36185625937ce396b0b096f801e7b38ddfe64cc8460cdf92a2f1f5123074e34d",
           "cell": [
             32,
@@ -531,7 +531,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-north-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-north-a-32x64.png",
           "sha256": "040034bb1436b65426c25b97eea561d81abb945f0ea73453caeb8d8835c23b12",
           "cell": [
             32,
@@ -541,7 +541,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-north-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-north-b-32x64.png",
           "sha256": "ac5d2a2a6f557286ee8b3ac4a3e44b69e5422f6d9f80a19d2bb08919ec493200",
           "cell": [
             32,
@@ -551,7 +551,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-north-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-north-c-32x64.png",
           "sha256": "b4ae17c74c84b653096c9f287722730f964d38914056af6e723b54f99fac2a09",
           "cell": [
             32,
@@ -561,7 +561,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-north-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-north-d-32x64.png",
           "sha256": "52fdf1b78abb3cb3065b8124cc0d31787320e1a8ce552d1b7431ddabcae569df",
           "cell": [
             32,
@@ -571,7 +571,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-west-a-32x64.png",
           "sha256": "27a0145282e1b98b5f5045781ad1603348831ca8b44662fae4becb77d6db48a6",
           "cell": [
             32,
@@ -581,7 +581,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-west-b-32x64.png",
           "sha256": "421a44ea84deb4d91473ff56caf7283a68b9f42a1a66449fa2f17adf84900ac4",
           "cell": [
             32,
@@ -591,7 +591,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-west-c-32x64.png",
           "sha256": "97b41de4089b4aef6b34ec20c300f8038ac34dd78c5bce4b0194be3890fa214d",
           "cell": [
             32,
@@ -601,7 +601,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-walk-west-d-32x64.png",
           "sha256": "81cba533f6bd34e5b7423f4bfddc9417f72fd4bf7f0ea5fbcc7d7a8ad3721564",
           "cell": [
             32,
@@ -611,7 +611,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-battle-rest-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-battle-rest-64x64.png",
           "sha256": "9ae7a31a2ad2601db02affdf50f19760ee3e89543d08eaaa78b69c0d1f100828",
           "cell": [
             64,
@@ -620,7 +620,7 @@
           "stance": "rest"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-battle-fight-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-battle-fight-64x64.png",
           "sha256": "24dbe340e54dfedc583c734034fecce74686383976b0632011804fd52b4db055",
           "cell": [
             64,
@@ -629,7 +629,7 @@
           "stance": "fight"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-battle-defend-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-battle-defend-64x64.png",
           "sha256": "c3d51a4ec27ea5cf38954dbb838cb48ab23b2bf643a182e74951fd1ffd4dad0d",
           "cell": [
             64,
@@ -638,7 +638,7 @@
           "stance": "defend"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-battle-special-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-battle-special-64x64.png",
           "sha256": "d013d4136ab26c33d3ba9dc1ede20d4d8b770df5fe05df2db31d8b93e7859870",
           "cell": [
             64,
@@ -647,7 +647,7 @@
           "stance": "special"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-battle-die-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren/derived/darren-battle-die-64x64.png",
           "sha256": "fd9855eca39a718b5d7390c5ecd02bc21ec58042a0a374464cdc7afa439985f4",
           "cell": [
             64,
@@ -670,7 +670,7 @@
       },
       "frames": [
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-south-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-south-a-32x64.png",
           "sha256": "04a2c440143eb0a88de3261a42c9cb1d9f45f76b4a2cd4459f57c96f927fb4c0",
           "cell": [
             32,
@@ -680,7 +680,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-south-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-south-b-32x64.png",
           "sha256": "33a73bd2f360001ce8a54eabfdfa79737836b6176c4452851d3c0ee3ac9dfe78",
           "cell": [
             32,
@@ -690,7 +690,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-south-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-south-c-32x64.png",
           "sha256": "44b69dc10409d1624d2ee1e9b0ce72bc839407a3d7928e8e2d1eb7bf82f7122e",
           "cell": [
             32,
@@ -700,7 +700,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-south-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-south-d-32x64.png",
           "sha256": "7d20ef5fe3c1d85436c5a16c75ee231fcf859b0080e6d5ea823877ae1d58fbc0",
           "cell": [
             32,
@@ -710,7 +710,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-east-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-east-a-32x64.png",
           "sha256": "30ed5084a9f2310235f86967100812ef589d4cfaa328f356c38643164ce03d46",
           "cell": [
             32,
@@ -720,7 +720,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-east-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-east-b-32x64.png",
           "sha256": "716399f1fe0ddc3cf2b78f1f1e35788fbc8b1821e3d4f8ab7117979fc06da941",
           "cell": [
             32,
@@ -730,7 +730,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-east-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-east-c-32x64.png",
           "sha256": "46b6e620b5692b10835b4ad7ca272338f1b646f5a00b7723d5ddddb508c98990",
           "cell": [
             32,
@@ -740,7 +740,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-east-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-east-d-32x64.png",
           "sha256": "2e73ac79caaee79e5e75cfafcc905233a8d0b561ab8b9adc6a774cc93c10cc54",
           "cell": [
             32,
@@ -750,7 +750,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-north-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-north-a-32x64.png",
           "sha256": "ce0f619ee21947b791523e9f10be5395d3db97b797c33e7b8043ba6d47e27223",
           "cell": [
             32,
@@ -760,7 +760,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-north-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-north-b-32x64.png",
           "sha256": "ad02e544aee5cbe430366b4da71c8d06770c9a000563e18e23f1e85fc1928d83",
           "cell": [
             32,
@@ -770,7 +770,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-north-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-north-c-32x64.png",
           "sha256": "9fef51d858a0d17b4f5eeef9db12de73fb50f4eadf868a1dac66f75e71636e1f",
           "cell": [
             32,
@@ -780,7 +780,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-north-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-north-d-32x64.png",
           "sha256": "f2c749c853ff2a415622dc4f5d838d60092a12b1f5e93554222d867899c94fed",
           "cell": [
             32,
@@ -790,7 +790,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-west-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-west-a-32x64.png",
           "sha256": "ab37b2d221926a58cd33c15159630cc7c01ff6b3680d717f95bbfa69548c2a46",
           "cell": [
             32,
@@ -800,7 +800,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-west-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-west-b-32x64.png",
           "sha256": "dfb95ec2176b2a930a426d6866ec14251f17c1972e9afccd08a54c7e3a15fdf9",
           "cell": [
             32,
@@ -810,7 +810,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-west-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-west-c-32x64.png",
           "sha256": "68e3bb046d3b31e0e1be2fa968f33417054976c61cf27fd6f98bf856e6d3786c",
           "cell": [
             32,
@@ -820,7 +820,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-walk-west-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-west-d-32x64.png",
           "sha256": "ea6338a66c77412c9f202d04c10a544576c12f927b40b5fa124c8e454918f5e6",
           "cell": [
             32,
@@ -830,7 +830,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-battle-rest-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-battle-rest-64x64.png",
           "sha256": "915f948c135bd9b81b559fa4a9b0a2a89b0ceac58ed750022b6dfd06a15d0861",
           "cell": [
             64,
@@ -839,7 +839,7 @@
           "stance": "rest"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-battle-fight-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-battle-fight-64x64.png",
           "sha256": "30dec663519f9040fbbb3a8df0cec49e0d21dc788ac701846be3b7d5b057dc86",
           "cell": [
             64,
@@ -848,7 +848,7 @@
           "stance": "fight"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-battle-defend-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-battle-defend-64x64.png",
           "sha256": "aeb99f4373e877de4637fb6cbf05aed579bd7d9fc534c364c927a89ed90d5d1f",
           "cell": [
             64,
@@ -857,7 +857,7 @@
           "stance": "defend"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-battle-special-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-battle-special-64x64.png",
           "sha256": "cc662bc383c5c84e794faf2a67f668b801c1328ef6e21df85ab4d893377eb57c",
           "cell": [
             64,
@@ -866,7 +866,7 @@
           "stance": "special"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-shopkeeper/townsperson-shopkeeper-battle-die-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-battle-die-64x64.png",
           "sha256": "5611a2a0fa4bd6990ba4df24652d3140af3a2a3c7b4c42aa27aa3c914a8d7f88",
           "cell": [
             64,
@@ -889,7 +889,7 @@
       },
       "frames": [
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-south-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-south-a-32x64.png",
           "sha256": "7664812ba732073f9113c82610e13a742ebe075c38c693ee9627322384294f74",
           "cell": [
             32,
@@ -899,7 +899,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-south-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-south-b-32x64.png",
           "sha256": "f13121f1dacd8e7a5d5b5a3659731107039c8c4d9020ca356b080ca4c26e5e90",
           "cell": [
             32,
@@ -909,7 +909,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-south-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-south-c-32x64.png",
           "sha256": "c5dda131c3847799c31d65f3c39009a6242cf72a966ffa17c2c6fe4d57fbec2a",
           "cell": [
             32,
@@ -919,7 +919,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-south-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-south-d-32x64.png",
           "sha256": "bd4e814d6f8665c186b44840a0f3fde1c24487a11bc0f9f538f39df5429fc7f7",
           "cell": [
             32,
@@ -929,7 +929,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-east-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-east-a-32x64.png",
           "sha256": "c9a2ba929e2d84d10b82c099185d45d1cb3f2e5aff7309cc2ccf7de5fb7a1c2b",
           "cell": [
             32,
@@ -939,7 +939,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-east-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-east-b-32x64.png",
           "sha256": "fd7a611de6147d5b2725fa44c749d21cb36db51a53a4339a98d46b070a5054e2",
           "cell": [
             32,
@@ -949,7 +949,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-east-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-east-c-32x64.png",
           "sha256": "18fef4c36a493024b2f9efca6d46a8675309616a50c4de628427adf4d96faba6",
           "cell": [
             32,
@@ -959,7 +959,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-east-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-east-d-32x64.png",
           "sha256": "e07504b0b9196fbb46e8cc23bf4bf99c5b4958e6f30f5fee3e219edfb19d4571",
           "cell": [
             32,
@@ -969,7 +969,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-north-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-north-a-32x64.png",
           "sha256": "4d8678a64eb7c2a1589d5bd77d5052f2da290f54cfb628269056f9dd2aad49e2",
           "cell": [
             32,
@@ -979,7 +979,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-north-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-north-b-32x64.png",
           "sha256": "27dbe532e685b63c870d2079d99d0fec404cab83e1a54e6124cc7f43416e8059",
           "cell": [
             32,
@@ -989,7 +989,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-north-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-north-c-32x64.png",
           "sha256": "102abecf8e8361d525f84eb644c78210bf50e991e576ee034d42de46ca524097",
           "cell": [
             32,
@@ -999,7 +999,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-north-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-north-d-32x64.png",
           "sha256": "6b5231e691bdfda466019b6992c408a719e73eaf83ef10436c6e01b58ee256f7",
           "cell": [
             32,
@@ -1009,7 +1009,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-west-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-west-a-32x64.png",
           "sha256": "17f2a44454b197978da9cc6c2c84237c627c0db3f9d17ad12ae21c15dbe64d07",
           "cell": [
             32,
@@ -1019,7 +1019,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-west-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-west-b-32x64.png",
           "sha256": "a839b65a38980c2b6255c4b8dcfdd31c0cede4e53548cd6279e2d674664a19a7",
           "cell": [
             32,
@@ -1029,7 +1029,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-west-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-west-c-32x64.png",
           "sha256": "8e105b113a748d8c28258327990dbd2b3990d2e5c57d356b484c8b4bbdaafe1e",
           "cell": [
             32,
@@ -1039,7 +1039,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-walk-west-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-west-d-32x64.png",
           "sha256": "051829ca900d9d5a687c8a85f1b0ef800eee1e55985e9fbbe9ffd04d4420b551",
           "cell": [
             32,
@@ -1049,7 +1049,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-battle-rest-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-battle-rest-64x64.png",
           "sha256": "bbfb4c03df11fba7b20bf017313d62ad87c2e972964810d4b7a41d48dff51936",
           "cell": [
             64,
@@ -1058,7 +1058,7 @@
           "stance": "rest"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-battle-fight-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-battle-fight-64x64.png",
           "sha256": "9ab586d6fc7da5d7b790a019dc91899ad49444f97e993fb13f4c8c014d5e130a",
           "cell": [
             64,
@@ -1067,7 +1067,7 @@
           "stance": "fight"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-battle-defend-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-battle-defend-64x64.png",
           "sha256": "bd94345b85ee860677cc4c6cea26d31d42742f549622f3d81699abb089b357ca",
           "cell": [
             64,
@@ -1076,7 +1076,7 @@
           "stance": "defend"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-battle-special-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-battle-special-64x64.png",
           "sha256": "bea6b0625c68ced98d9f3c8480a9af9d5829aa642a1e14f2f5a060db4c432505",
           "cell": [
             64,
@@ -1085,7 +1085,7 @@
           "stance": "special"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-villager/townsperson-villager-battle-die-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-battle-die-64x64.png",
           "sha256": "cc9e5e3dbdfd07d668142bc3eb3277f42728a39d3e0a3d583ddee3ab245ba2ba",
           "cell": [
             64,
@@ -1108,7 +1108,7 @@
       },
       "frames": [
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-south-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-south-a-32x64.png",
           "sha256": "230adb456bf3b742522d1b2db05cc7fb81f492788bffed5c61103ade02f89668",
           "cell": [
             32,
@@ -1118,7 +1118,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-south-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-south-b-32x64.png",
           "sha256": "8fdcb0262a9cf83ed0f96971dd093241160afff707c12dc49f33f51c8c2a03f7",
           "cell": [
             32,
@@ -1128,7 +1128,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-south-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-south-c-32x64.png",
           "sha256": "f27221c6f9fd37b78601b0112313c3e7c4177e509f99368816cdee33b10bba04",
           "cell": [
             32,
@@ -1138,7 +1138,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-south-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-south-d-32x64.png",
           "sha256": "aab5f6406a9a5f80fc666a4f01b9a49d951673a79e199e984b696f420c71c7f1",
           "cell": [
             32,
@@ -1148,7 +1148,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-east-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-east-a-32x64.png",
           "sha256": "a8b07a31a1672259aed22d9ef7279eb3803b5261c59e0316a1d51abd91787381",
           "cell": [
             32,
@@ -1158,7 +1158,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-east-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-east-b-32x64.png",
           "sha256": "af75e4eb0ac921316bbcb6b5e5d7d117845e2ec4dcebace26d3a4541694c48e1",
           "cell": [
             32,
@@ -1168,7 +1168,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-east-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-east-c-32x64.png",
           "sha256": "f6c5ddfc4cb77d191178a95faa267b7428e2592a8389ad5ca91d6070b5a8f93d",
           "cell": [
             32,
@@ -1178,7 +1178,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-east-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-east-d-32x64.png",
           "sha256": "58694b39d68fcb3f93f6e3f7637cfcf783052164c7a2f838a2f583bff5153e3c",
           "cell": [
             32,
@@ -1188,7 +1188,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-north-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-north-a-32x64.png",
           "sha256": "0c5b51596e2f39c7026f96391246f850e67bc2136fccfd5362372310c81cd9d6",
           "cell": [
             32,
@@ -1198,7 +1198,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-north-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-north-b-32x64.png",
           "sha256": "def7d7f0aef841acd848408894be0229c35ae384aa9b880a5856ff3f98425e4b",
           "cell": [
             32,
@@ -1208,7 +1208,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-north-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-north-c-32x64.png",
           "sha256": "fe832e0049a2c87b426366a3b88923015f2c3ae7bc9c76f652e1c631c6dda305",
           "cell": [
             32,
@@ -1218,7 +1218,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-north-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-north-d-32x64.png",
           "sha256": "55af34026302f17238ed91ca075b13e69179bb46c4fd8abd35ddce94937532da",
           "cell": [
             32,
@@ -1228,7 +1228,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-west-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-west-a-32x64.png",
           "sha256": "34d2417a8606584b18a2bd13e2d279a42d997d7762dd17fd22fbfeefbbbb1e51",
           "cell": [
             32,
@@ -1238,7 +1238,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-west-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-west-b-32x64.png",
           "sha256": "9135b07c55ba4536e418a435d6110dc0d7c66f111b63a66aeebe33b96044a157",
           "cell": [
             32,
@@ -1248,7 +1248,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-west-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-west-c-32x64.png",
           "sha256": "d64cd46c7d57003d66f9e8c060943208948fa7cbdacdaa7c1ab6ec6b19b54906",
           "cell": [
             32,
@@ -1258,7 +1258,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-west-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-west-d-32x64.png",
           "sha256": "ff381df348fe4d434d1f652725e6f51a6f6bd5dcafdedf9aa1dfafd58e38a48b",
           "cell": [
             32,
@@ -1268,7 +1268,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-battle-rest-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-battle-rest-64x64.png",
           "sha256": "dda784ba639fb47cbab94f92bcce928fe33dc55d0f84bfb68338ffaffdbc063b",
           "cell": [
             64,
@@ -1277,7 +1277,7 @@
           "stance": "rest"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-battle-fight-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-battle-fight-64x64.png",
           "sha256": "2ad5a31e28bfcebc1365541857a4151ff82a5e150b24cffb127ba3685cac9d62",
           "cell": [
             64,
@@ -1286,7 +1286,7 @@
           "stance": "fight"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-battle-defend-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-battle-defend-64x64.png",
           "sha256": "64ee13b3500daf0c46e817c86707e4b936de31ac535765011bc3b86d7f0a9695",
           "cell": [
             64,
@@ -1295,7 +1295,7 @@
           "stance": "defend"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-battle-special-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-battle-special-64x64.png",
           "sha256": "6736ec9b6cba6d77854c29f77c24a7a0a6bda99157c4a65515627d10ed25c25d",
           "cell": [
             64,
@@ -1304,7 +1304,7 @@
           "stance": "special"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-battle-die-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-battle-die-64x64.png",
           "sha256": "14b5c0a37f3f6c078b978b2a2561e92a6a80ca1b9b09ab86f06d107356d98926",
           "cell": [
             64,
@@ -1327,7 +1327,7 @@
       },
       "frames": [
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-south-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-south-a-32x64.png",
           "sha256": "cd07e5c3edbee26e27181759a12490fb770fd8c09a2ce536fbd598a0a5a9e2df",
           "cell": [
             32,
@@ -1337,7 +1337,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-south-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-south-b-32x64.png",
           "sha256": "91dd5b87f2f4085637e298e610a6982b8399c574b383ca44318a32557fdc0e04",
           "cell": [
             32,
@@ -1347,7 +1347,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-south-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-south-c-32x64.png",
           "sha256": "d402a14dc8296eab3749f3602bbef37f177ed075aea8e9fef603537f0141bafb",
           "cell": [
             32,
@@ -1357,7 +1357,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-south-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-south-d-32x64.png",
           "sha256": "f254f645214aaa3dd861bb2fcdadebca38f9f79e9fc4cef51e5907f88538db0b",
           "cell": [
             32,
@@ -1367,7 +1367,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-east-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-east-a-32x64.png",
           "sha256": "5c945ec489fd4eb4e0f19766d9af594d2bced44cdc2961e6c15aae94a5f86826",
           "cell": [
             32,
@@ -1377,7 +1377,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-east-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-east-b-32x64.png",
           "sha256": "ddb9b0d4f38d4b2cbeb410c35ff6f2f2f9f94b8060ebd320ad4b7270144d9065",
           "cell": [
             32,
@@ -1387,7 +1387,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-east-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-east-c-32x64.png",
           "sha256": "ad0be7e56c24e1960c680ebf9d0e187d983e7c3952aeb8722a349921160accd2",
           "cell": [
             32,
@@ -1397,7 +1397,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-east-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-east-d-32x64.png",
           "sha256": "3e4ac21725e1310a00e6a566a5634f21d14e90e70d0c54fd173e56f3ede6d9de",
           "cell": [
             32,
@@ -1407,7 +1407,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-north-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-north-a-32x64.png",
           "sha256": "b63011f624f1050727f06260904157de48874a3c22eab32148320859dcd86960",
           "cell": [
             32,
@@ -1417,7 +1417,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-north-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-north-b-32x64.png",
           "sha256": "93e23a81fbc4ede331413f6a1fa5c920a0da96880b83a5c9dc366e149067fdac",
           "cell": [
             32,
@@ -1427,7 +1427,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-north-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-north-c-32x64.png",
           "sha256": "b98ac5e1cd7f83c10bc797aa560bf04e57fdc05611293850611822c8960f5bec",
           "cell": [
             32,
@@ -1437,7 +1437,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-north-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-north-d-32x64.png",
           "sha256": "0d44b703763f41f85cba198a91c9100aa48b213b9d4d9b8a93ad601e23bdeda5",
           "cell": [
             32,
@@ -1447,7 +1447,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-west-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-west-a-32x64.png",
           "sha256": "f6ab64231d1eda9051a14d59e82306f018c0bf48e90bf3394d8c880550b67579",
           "cell": [
             32,
@@ -1457,7 +1457,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-west-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-west-b-32x64.png",
           "sha256": "1b3d1ffe97487e7d7189995d1af20370a0e44d493e4865bca9e75bb86496d854",
           "cell": [
             32,
@@ -1467,7 +1467,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-west-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-west-c-32x64.png",
           "sha256": "2d7d4a984612319b0673b4b7c252115d5ebadf7faeb4b68094902303d55020bf",
           "cell": [
             32,
@@ -1477,7 +1477,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-walk-west-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-walk-west-d-32x64.png",
           "sha256": "6b49003095ec029ba11e7a5f6a0ecaa21df8561446160ac06526b4cf84225c17",
           "cell": [
             32,
@@ -1487,7 +1487,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-battle-rest-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-battle-rest-64x64.png",
           "sha256": "5572701edd2d3a97b4739d35ea50fcd929e73b0d1dad64737f37856b2e216b8e",
           "cell": [
             64,
@@ -1496,7 +1496,7 @@
           "stance": "rest"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-battle-fight-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-battle-fight-64x64.png",
           "sha256": "5925e2af9cf76a0cb194d02791142c4a84df73003decfb46005d78a7db1c9201",
           "cell": [
             64,
@@ -1505,7 +1505,7 @@
           "stance": "fight"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-battle-defend-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-battle-defend-64x64.png",
           "sha256": "966099daf5ebdaaafc90a903dd05433ab28c0ad2d317863ec27d3bf6917f2899",
           "cell": [
             64,
@@ -1514,7 +1514,7 @@
           "stance": "defend"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-battle-special-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-battle-special-64x64.png",
           "sha256": "95d5319739a275b65278450aa46306432df6f93d3ed49694440c0b31c07a491d",
           "cell": [
             64,
@@ -1523,7 +1523,7 @@
           "stance": "special"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-battle-die-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/slime/derived/slime-battle-die-64x64.png",
           "sha256": "a2c47b32fe365241d303ac2fa283e210e11c4947fd3ee81bc8c040ac9abb8b6e",
           "cell": [
             64,
@@ -1546,7 +1546,7 @@
       },
       "frames": [
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-south-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-south-a-32x64.png",
           "sha256": "47866ebc0191585cc63fe16c439c0c8e44191da3b89f915beae9b962def22448",
           "cell": [
             32,
@@ -1556,7 +1556,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-south-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-south-b-32x64.png",
           "sha256": "b80f915d5fd1d687bbb681e3f6f2a6987e3ca83ae2daa92ad314a896beb6ac4d",
           "cell": [
             32,
@@ -1566,7 +1566,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-south-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-south-c-32x64.png",
           "sha256": "bc9d62aaec95e2a9ce19c984956eb12441540afc1975bd389712fc1bed74d3b6",
           "cell": [
             32,
@@ -1576,7 +1576,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-south-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-south-d-32x64.png",
           "sha256": "59f395b423c1f882239f0e2f822dbd922ca59fc6edbe4506482a47c2b2b8a7b3",
           "cell": [
             32,
@@ -1586,7 +1586,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-east-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-east-a-32x64.png",
           "sha256": "0c722d400abc334dd29db0182c41e00df6e9df127a64f72308b73c18b61b5268",
           "cell": [
             32,
@@ -1596,7 +1596,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-east-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-east-b-32x64.png",
           "sha256": "0043bb1e0a646119d276ae6c04b2d47192cabbb4858bde65df7905b8ea1f40f3",
           "cell": [
             32,
@@ -1606,7 +1606,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-east-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-east-c-32x64.png",
           "sha256": "58263cb3697b34c1bb21507575920f5f7d0ab2230a137a154dc4a5a9346d674c",
           "cell": [
             32,
@@ -1616,7 +1616,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-east-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-east-d-32x64.png",
           "sha256": "19d03a7aa21a559036e687037891f07793ef01ec39f326be1e1bfd41b2f75704",
           "cell": [
             32,
@@ -1626,7 +1626,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-north-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-north-a-32x64.png",
           "sha256": "22f0914d9a25c2ad61800e5d5bf983a1647e804f9802491b47c17f2d45043c9b",
           "cell": [
             32,
@@ -1636,7 +1636,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-north-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-north-b-32x64.png",
           "sha256": "734789c581feb97145d7992d624127fd90495be14f7a793e3fc7d97621ea6421",
           "cell": [
             32,
@@ -1646,7 +1646,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-north-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-north-c-32x64.png",
           "sha256": "1a4211cd7e25ae752c71412874a3426b28e644b4330545acf4282f890cb18f34",
           "cell": [
             32,
@@ -1656,7 +1656,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-north-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-north-d-32x64.png",
           "sha256": "dd619e093d1dc01ff342deb502fa2b3030c1f66cb625fc8025a4a28f8554f89c",
           "cell": [
             32,
@@ -1666,7 +1666,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-west-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-west-a-32x64.png",
           "sha256": "11c13edc8ac4e5e2f5c5b7d4187884cb8616a2f92822356a18b0f7d507b682c7",
           "cell": [
             32,
@@ -1676,7 +1676,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-west-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-west-b-32x64.png",
           "sha256": "46b568d0d5ba92689807da99febce90b484c6b1be54b1dcce1c72df13bdcf6ae",
           "cell": [
             32,
@@ -1686,7 +1686,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-west-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-west-c-32x64.png",
           "sha256": "d332f3036c57d01b98c0e0e0e788dd196fef0043af286f59a4bb5977b61978c3",
           "cell": [
             32,
@@ -1696,7 +1696,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-walk-west-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-west-d-32x64.png",
           "sha256": "59aef696a74359dedd59918fd9e84731e033c58060feab812751c340b2a96b72",
           "cell": [
             32,
@@ -1706,7 +1706,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-battle-rest-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-battle-rest-64x64.png",
           "sha256": "6611e6899542d95854a16ede0f4a8d68e7ba5e9666d6830257ea517fe86d0a97",
           "cell": [
             64,
@@ -1715,7 +1715,7 @@
           "stance": "rest"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-battle-fight-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-battle-fight-64x64.png",
           "sha256": "41b3e0bce5049d340e4bdc834ce178d21d71c4c96eae196b17efd860b7daac19",
           "cell": [
             64,
@@ -1724,7 +1724,7 @@
           "stance": "fight"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-battle-defend-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-battle-defend-64x64.png",
           "sha256": "b565c9a1e4badecc6d4270f353f8219d245153569409298d572f07dc2eac79ac",
           "cell": [
             64,
@@ -1733,7 +1733,7 @@
           "stance": "defend"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-battle-special-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-battle-special-64x64.png",
           "sha256": "fec6497037a0338b0a74f76213154a22578a7002ecc3fbc93fce0a6dac8c6c95",
           "cell": [
             64,
@@ -1742,7 +1742,7 @@
           "stance": "special"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-battle-die-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-battle-die-64x64.png",
           "sha256": "5c695f080ab86d5afdb8630f58f47670bd6cd951cb53bbe577ca6e53e0de5486",
           "cell": [
             64,
@@ -1765,7 +1765,7 @@
       },
       "frames": [
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-south-a-32x64.png",
           "sha256": "03c981d6c64962343a574ca11354b2be6c1d232a52e43b4fc218f73361196157",
           "cell": [
             32,
@@ -1775,7 +1775,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-south-b-32x64.png",
           "sha256": "e78eac5b09fe1bd9fe0866d0b15c11783a217e3ff8ef74a1101dab0248045ed3",
           "cell": [
             32,
@@ -1785,7 +1785,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-south-c-32x64.png",
           "sha256": "d89ca3355b81f2ae93a50dba96644beffebe91a9195e0531d16f7990e9785c13",
           "cell": [
             32,
@@ -1795,7 +1795,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-south-d-32x64.png",
           "sha256": "0eaf70ab8f663e5af6f41e6414b1a94181736da1e6836abfb4228ff15755a0d3",
           "cell": [
             32,
@@ -1805,7 +1805,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-east-a-32x64.png",
           "sha256": "0308dc3bb9091335d97df2899187f98c5bd25b0a7f59d9a7978fe3a292cdb25d",
           "cell": [
             32,
@@ -1815,7 +1815,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-east-b-32x64.png",
           "sha256": "4b0cc4a2007449d10532f9052d8ddf7bc35565c7842f35864de9b82deeee795f",
           "cell": [
             32,
@@ -1825,7 +1825,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-east-c-32x64.png",
           "sha256": "323e9453cbb9d17be4ace447128bb9af55893a15153ab1f4572ad1282e7bcb0b",
           "cell": [
             32,
@@ -1835,7 +1835,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-east-d-32x64.png",
           "sha256": "173da03c46ff3e4c0523f91074ddf1a5be969bf8adc399337b7d1be16157728c",
           "cell": [
             32,
@@ -1845,7 +1845,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-north-a-32x64.png",
           "sha256": "e13df9e369fe8366dde0d4b49b9cc6c25bac1111a1ef96bc5646478a8a625a86",
           "cell": [
             32,
@@ -1855,7 +1855,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-north-b-32x64.png",
           "sha256": "afeb3cb2eaff50b64f383e5a9fd3ad0d986c3100bf65d7215a22c03043b98073",
           "cell": [
             32,
@@ -1865,7 +1865,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-north-c-32x64.png",
           "sha256": "8bdddd0a457890235f7fa0d58ace9577afe687a9d5be6849fa4c8d261af46b30",
           "cell": [
             32,
@@ -1875,7 +1875,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-north-d-32x64.png",
           "sha256": "903a848b87dde6e573347246c6e6baf56aa43a46fe6aec3f521354ced7fa2d3a",
           "cell": [
             32,
@@ -1885,7 +1885,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-west-a-32x64.png",
           "sha256": "e99b43692d8327ff73b331e7c9f701106961c5c846d2914fb66dbc70725c1a41",
           "cell": [
             32,
@@ -1895,7 +1895,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-west-b-32x64.png",
           "sha256": "8bbb8eb6643c92244380801fd492bd26dc2aeaf0e9397f478e5f9496baff631b",
           "cell": [
             32,
@@ -1905,7 +1905,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-west-c-32x64.png",
           "sha256": "177ee7c73683cc63d7cf5dd35e921dc42ebaaff76b0e831f3a872b1e02f66e43",
           "cell": [
             32,
@@ -1915,7 +1915,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-west-d-32x64.png",
           "sha256": "43dad690513cfcaae650bdd10bdba1285b0dae5d1004768988a9005ceedf6eee",
           "cell": [
             32,
@@ -1925,7 +1925,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-rest-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-battle-rest-64x64.png",
           "sha256": "25e82758d0eda75605fe9a033d5fd14ba585d3d3bb87e2c814da9085c18bc4c3",
           "cell": [
             64,
@@ -1934,7 +1934,7 @@
           "stance": "rest"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-fight-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-battle-fight-64x64.png",
           "sha256": "25107fff35385f1b5d08e35aa77b69cd617b1597269a0709976c8f493afcd897",
           "cell": [
             64,
@@ -1943,7 +1943,7 @@
           "stance": "fight"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-defend-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-battle-defend-64x64.png",
           "sha256": "2aa5f80a7ffba3341315abbca1e0e61b7f0307a67d3abf780d93941a698edd54",
           "cell": [
             64,
@@ -1952,7 +1952,7 @@
           "stance": "defend"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-special-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-battle-special-64x64.png",
           "sha256": "ffb647a8050c67abb511b08318cd91c8baf71e197e4ab27eac2304fb1655638c",
           "cell": [
             64,
@@ -1961,7 +1961,7 @@
           "stance": "special"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-die-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-battle-die-64x64.png",
           "sha256": "3e88f9b22a0d08c8897fcaa66cb05a7cac98eb53c698942f77f51a6d06ae4129",
           "cell": [
             64,
@@ -1984,7 +1984,7 @@
       },
       "frames": [
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-south-a-32x64.png",
           "sha256": "e30f354dd5d523777e36bcc30c6517d114559467f53c955869618817fa4ea2ab",
           "cell": [
             32,
@@ -1994,7 +1994,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-south-b-32x64.png",
           "sha256": "6310de43d3aeab7ee76ac86002b62ec81f05061e04774f7865771726f0c5ff64",
           "cell": [
             32,
@@ -2004,7 +2004,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-south-c-32x64.png",
           "sha256": "a0da28014976989b18b1ee33ffc30d6a0ea5931688ff10058d68617ef7ca7784",
           "cell": [
             32,
@@ -2014,7 +2014,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-south-d-32x64.png",
           "sha256": "e0f5036435357825ca8461a4d1d785f7de5dcd5aa90847e437d0efc715611b84",
           "cell": [
             32,
@@ -2024,7 +2024,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-east-a-32x64.png",
           "sha256": "45f03c83bffde7b564d864afbee07f928d501dd6531d2ddd9484ab007431383f",
           "cell": [
             32,
@@ -2034,7 +2034,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-east-b-32x64.png",
           "sha256": "5bc115a8a216019163b39b0c295a9f4a8de35b125bab650dd1459def8e38d4da",
           "cell": [
             32,
@@ -2044,7 +2044,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-east-c-32x64.png",
           "sha256": "0dfc53ef94a0b1dcf7bac1397355df098fe4d2bd4146ad4f8d9d1ac2a781ccef",
           "cell": [
             32,
@@ -2054,7 +2054,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-east-d-32x64.png",
           "sha256": "5172d3968c59243968d744ff1593864bb92466d6f875ef8b6da36391438d7e5a",
           "cell": [
             32,
@@ -2064,7 +2064,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-north-a-32x64.png",
           "sha256": "b7adf5879c71a654e36d59466ca6ba33db36e9fa716ab8819657aca874f871e3",
           "cell": [
             32,
@@ -2074,7 +2074,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-north-b-32x64.png",
           "sha256": "73142bd421d41c95a7cef71c169386d5676183336223b8f2c06af235ec0a94b4",
           "cell": [
             32,
@@ -2084,7 +2084,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-north-c-32x64.png",
           "sha256": "5113dd33eef6c6fa778d4d099a2a9f1ea87b585d0a89684a2ff3aea8cbd5bca8",
           "cell": [
             32,
@@ -2094,7 +2094,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-north-d-32x64.png",
           "sha256": "8c629df8befcac256ee60c7c3f9c77fcb5ceb2129c614acb8ba1ac47b3fe5d9b",
           "cell": [
             32,
@@ -2104,7 +2104,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-west-a-32x64.png",
           "sha256": "f898dc8654ca4a7e48ca905203c0fe65e52090f211987904cab0b13744064698",
           "cell": [
             32,
@@ -2114,7 +2114,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-west-b-32x64.png",
           "sha256": "d13d4773c99b74357dc7e5102707816960d2687c75a542799e6db4bf89768547",
           "cell": [
             32,
@@ -2124,7 +2124,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-west-c-32x64.png",
           "sha256": "c14ed199bd73cea04eac79b52feb559e7071f4d5ba83f7c741787247517d9375",
           "cell": [
             32,
@@ -2134,7 +2134,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-walk-west-d-32x64.png",
           "sha256": "961dd0303aea64a055e395829b9cba20afc2b37d245511b123baf8b50b7f59f7",
           "cell": [
             32,
@@ -2144,7 +2144,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-rest-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-battle-rest-64x64.png",
           "sha256": "f69b3ff6d1c914e5784d16f54aa83ed39af07aca119c2d1262932da3640e9a16",
           "cell": [
             64,
@@ -2153,7 +2153,7 @@
           "stance": "rest"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-fight-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-battle-fight-64x64.png",
           "sha256": "e41896fedf5e8c814d74b8d3e87e77134a6dbd5e556d7d91b2e56fad3888dccb",
           "cell": [
             64,
@@ -2162,7 +2162,7 @@
           "stance": "fight"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-defend-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-battle-defend-64x64.png",
           "sha256": "7eda0fb8d61efea67e612b97b292956b1485e160cedad75886e4dd155d44ce1e",
           "cell": [
             64,
@@ -2171,7 +2171,7 @@
           "stance": "defend"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-special-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-battle-special-64x64.png",
           "sha256": "4b683ed3e09b5b7c33f6385d63f4494ffef29a8e9aac00848eefd4f6f38e77e7",
           "cell": [
             64,
@@ -2180,7 +2180,7 @@
           "stance": "special"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-die-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wolf/derived/wolf-battle-die-64x64.png",
           "sha256": "793f468a178b6dbeb15107c69ee1cd62af55cf4a3578d6ab03fb78438c904941",
           "cell": [
             64,
@@ -2203,7 +2203,7 @@
       },
       "frames": [
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-south-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-south-a-32x64.png",
           "sha256": "29b4aadde332b5dfc28bb0f8b9bf02643b60c743594deeb37d2f1422fb41ab9b",
           "cell": [
             32,
@@ -2213,7 +2213,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-south-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-south-b-32x64.png",
           "sha256": "21cce61fd8de733d6efb4c847032ed978067d3695f5fc0699e0e177237690080",
           "cell": [
             32,
@@ -2223,7 +2223,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-south-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-south-c-32x64.png",
           "sha256": "fb2a9782aed801d2fdcf107a77c85a40634679b0e33ffef826fc205b9f21610d",
           "cell": [
             32,
@@ -2233,7 +2233,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-south-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-south-d-32x64.png",
           "sha256": "5e898aa81ca41737e7c59e3ca273ef3af4a5586b696eb5977b9a1113caacb61f",
           "cell": [
             32,
@@ -2243,7 +2243,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-east-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-east-a-32x64.png",
           "sha256": "a130c8bae4792d7fec40dc9cd2d8a731087b85836a3f7efd9e33b26a7b51b2e7",
           "cell": [
             32,
@@ -2253,7 +2253,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-east-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-east-b-32x64.png",
           "sha256": "f010ec3fe489cf8a7651d0f93e5d969b3aaef065bb094802af4294215291b4e1",
           "cell": [
             32,
@@ -2263,7 +2263,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-east-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-east-c-32x64.png",
           "sha256": "ada8538ed571263bfb19e515bfed7fd6444ba7d4291a8077d0170df5f1cd3193",
           "cell": [
             32,
@@ -2273,7 +2273,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-east-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-east-d-32x64.png",
           "sha256": "582701ddfd6bef68d9df76ff3ce24b65b28b4a19e32ef44b4ccda01649575a2d",
           "cell": [
             32,
@@ -2283,7 +2283,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-north-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-north-a-32x64.png",
           "sha256": "aeffb9800a62b523b71cd842f0bfa24b38523afc4ed0a9ac1ec5cf39e8f69fc3",
           "cell": [
             32,
@@ -2293,7 +2293,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-north-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-north-b-32x64.png",
           "sha256": "0da06ca7fceeb5540e08d1fe4e5402580df79295fa0ce14054bdf509a9f30139",
           "cell": [
             32,
@@ -2303,7 +2303,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-north-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-north-c-32x64.png",
           "sha256": "396de9918642ea89ffe2806fa294db3436d7d899d446dc9dd9cd237fc97ba497",
           "cell": [
             32,
@@ -2313,7 +2313,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-north-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-north-d-32x64.png",
           "sha256": "aa2c6eb7e931a593e1ba929f8ae20542606432fa9b7a0b504cb7c1dbb36af35f",
           "cell": [
             32,
@@ -2323,7 +2323,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-west-a-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-west-a-32x64.png",
           "sha256": "894cc1880763fea6bd1e43bd27b794ad11edd29153ae7dc072a48ef606106c05",
           "cell": [
             32,
@@ -2333,7 +2333,7 @@
           "frame": 1
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-west-b-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-west-b-32x64.png",
           "sha256": "ded5d3f8a7fd5ce714bd50a174ea1fcb79daabb4fb66af44f03b867d442b3fc3",
           "cell": [
             32,
@@ -2343,7 +2343,7 @@
           "frame": 2
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-west-c-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-west-c-32x64.png",
           "sha256": "7c3d3b8dca47adb55f0ef2c533c7494c6fc2a4fe628720fe9f9a5254f67841cc",
           "cell": [
             32,
@@ -2353,7 +2353,7 @@
           "frame": 3
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-walk-west-d-32x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-walk-west-d-32x64.png",
           "sha256": "9e04a1d211465c54a75666914566b8a8725558490c2ceb2664fb726152b20cb9",
           "cell": [
             32,
@@ -2363,7 +2363,7 @@
           "frame": 4
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-rest-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-battle-rest-64x64.png",
           "sha256": "b87a29877ff3297f0d546aa8c9a9ad7613a39fc7f6df50fd1e94b1726b096c6d",
           "cell": [
             64,
@@ -2372,7 +2372,7 @@
           "stance": "rest"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-fight-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-battle-fight-64x64.png",
           "sha256": "c99d1081cf5dd700c5de14ab72c74fc45e1ba8e0e8c73a7c850d4d2a575f9dd6",
           "cell": [
             64,
@@ -2381,7 +2381,7 @@
           "stance": "fight"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-defend-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-battle-defend-64x64.png",
           "sha256": "16ab326d0d8faac9af5f31ecb764634572445652a3e1ede32023b6f50683e107",
           "cell": [
             64,
@@ -2390,7 +2390,7 @@
           "stance": "defend"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-special-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-battle-special-64x64.png",
           "sha256": "de602bd0add687d8c3d2395af81a1642459125593c7b9fd58d4551a68149d9c5",
           "cell": [
             64,
@@ -2399,8 +2399,227 @@
           "stance": "special"
         },
         {
-          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-die-64x64.png",
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/derived/wisp-battle-die-64x64.png",
           "sha256": "a1ba072306e8272297e1c3b7e02f28ea66a2ae63f5c741d9bc7f774b654b5319",
+          "cell": [
+            64,
+            64
+          ],
+          "stance": "die"
+        }
+      ]
+    },
+    {
+      "role": "golem",
+      "kind": "creature",
+      "worldSource": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/world-source.png",
+        "sha256": "f6bac9005896e85017fa065d80d829189e01565c4c6c1a19bc591544842a7b63"
+      },
+      "battleSource": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/battle-source.png",
+        "sha256": "735b24176c5139c543f14cc9ebf5183d8a77d01faa1f11447a251fddd82d6c2b"
+      },
+      "frames": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-south-a-32x64.png",
+          "sha256": "ea7dc41842df7c8e4ee2d215714ee5d7967b40151476086de11682d988810acf",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "south",
+          "frame": 1
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-south-b-32x64.png",
+          "sha256": "6dad942ca652748b659336908e7285240d14b3883b7d67117e5aff8012987c15",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "south",
+          "frame": 2
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-south-c-32x64.png",
+          "sha256": "11b76404b2c772379c822ac074cd3ea30f554b36b9209284b38a3b3004bf55c3",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "south",
+          "frame": 3
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-south-d-32x64.png",
+          "sha256": "edd62d549073084720dbb2c311bae0c51d8ff0434c5ce1838ca5e3a4bdb96a93",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "south",
+          "frame": 4
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-east-a-32x64.png",
+          "sha256": "732204cf2e3da15bc90a70a4fff24c32c4182d5b24fcc7fe75173c23b2360fca",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "east",
+          "frame": 1
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-east-b-32x64.png",
+          "sha256": "312cd4a2b5ec5640546027a32a046a9d138c1d2afe770f6d668ab5f9226370b9",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "east",
+          "frame": 2
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-east-c-32x64.png",
+          "sha256": "b1f3fd062f0a2173c8bc18c26359252c73fc9213254cbdae643f6e983de7ce0a",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "east",
+          "frame": 3
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-east-d-32x64.png",
+          "sha256": "fddb2f2d7dfe0b6f534338430e49e6445be6a0eb954debb8b54603fdded9d498",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "east",
+          "frame": 4
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-north-a-32x64.png",
+          "sha256": "dde15df0398bd60e1aca34626ec3e208944c68d6952722198931cf9709f5e431",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "north",
+          "frame": 1
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-north-b-32x64.png",
+          "sha256": "e2b5da01f53f6e5117a46afa62c77c0b1a1be2c658eba43d140224c255eb2c25",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "north",
+          "frame": 2
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-north-c-32x64.png",
+          "sha256": "d586cd00a80da458cb886f114645a9023bcbe80c3bd09183d932ebfe037221cb",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "north",
+          "frame": 3
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-north-d-32x64.png",
+          "sha256": "ed254de425b90d94d779251bbde3c1e101d5d36781eb5a7a67527285fa954942",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "north",
+          "frame": 4
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-west-a-32x64.png",
+          "sha256": "1b09b6d8dc76097e826b8062688b22b59f43a15ff1e03f7cb87cd333b499bc55",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "west",
+          "frame": 1
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-west-b-32x64.png",
+          "sha256": "a316bf35c758b0c43c4741aaa84a7b33a3f2189514f071c53accca35ae980992",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "west",
+          "frame": 2
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-west-c-32x64.png",
+          "sha256": "a5f3734db41428ae220f11d22c7ee37572258705c6127be84c3806db7fd9ca65",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "west",
+          "frame": 3
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-walk-west-d-32x64.png",
+          "sha256": "bf04790717e5a89bb08bcbc6ab87c5157c23d90e2166ba5600c055ce8582a7e3",
+          "cell": [
+            32,
+            64
+          ],
+          "direction": "west",
+          "frame": 4
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-battle-rest-64x64.png",
+          "sha256": "26391063659d7501ba5a9117321fdd784c1664ed3b9c0e6456ad3ac1c79a6eda",
+          "cell": [
+            64,
+            64
+          ],
+          "stance": "rest"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-battle-fight-64x64.png",
+          "sha256": "872c6618c09e35fdbb6b689c675ac0d323dd2850b38fbb14320a1971a1d5518b",
+          "cell": [
+            64,
+            64
+          ],
+          "stance": "fight"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-battle-defend-64x64.png",
+          "sha256": "aed56c1ab54a7b2bf56cf37dfe2dbdca91358b8016b792391c97a5f2d27c0edb",
+          "cell": [
+            64,
+            64
+          ],
+          "stance": "defend"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-battle-special-64x64.png",
+          "sha256": "9eb55b9ad4d2ec86cad4443ab3aff38cc43233a1593f54dfeb26ee4df5861331",
+          "cell": [
+            64,
+            64
+          ],
+          "stance": "special"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/golem/derived/golem-battle-die-64x64.png",
+          "sha256": "6ec5d0c36e030414851bc6d87b536f1066ab0170ea1d02928b30665b36264588",
           "cell": [
             64,
             64

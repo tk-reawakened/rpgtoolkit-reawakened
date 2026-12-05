@@ -11,7 +11,7 @@
   },
   "frames": [
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-south-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-south-a-32x64.png",
       "sha256": "230adb456bf3b742522d1b2db05cc7fb81f492788bffed5c61103ade02f89668",
       "cell": [
         32,
@@ -21,7 +21,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-south-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-south-b-32x64.png",
       "sha256": "8fdcb0262a9cf83ed0f96971dd093241160afff707c12dc49f33f51c8c2a03f7",
       "cell": [
         32,
@@ -31,7 +31,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-south-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-south-c-32x64.png",
       "sha256": "f27221c6f9fd37b78601b0112313c3e7c4177e509f99368816cdee33b10bba04",
       "cell": [
         32,
@@ -41,7 +41,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-south-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-south-d-32x64.png",
       "sha256": "aab5f6406a9a5f80fc666a4f01b9a49d951673a79e199e984b696f420c71c7f1",
       "cell": [
         32,
@@ -51,7 +51,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-east-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-east-a-32x64.png",
       "sha256": "a8b07a31a1672259aed22d9ef7279eb3803b5261c59e0316a1d51abd91787381",
       "cell": [
         32,
@@ -61,7 +61,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-east-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-east-b-32x64.png",
       "sha256": "af75e4eb0ac921316bbcb6b5e5d7d117845e2ec4dcebace26d3a4541694c48e1",
       "cell": [
         32,
@@ -71,7 +71,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-east-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-east-c-32x64.png",
       "sha256": "f6c5ddfc4cb77d191178a95faa267b7428e2592a8389ad5ca91d6070b5a8f93d",
       "cell": [
         32,
@@ -81,7 +81,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-east-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-east-d-32x64.png",
       "sha256": "58694b39d68fcb3f93f6e3f7637cfcf783052164c7a2f838a2f583bff5153e3c",
       "cell": [
         32,
@@ -91,7 +91,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-north-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-north-a-32x64.png",
       "sha256": "0c5b51596e2f39c7026f96391246f850e67bc2136fccfd5362372310c81cd9d6",
       "cell": [
         32,
@@ -101,7 +101,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-north-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-north-b-32x64.png",
       "sha256": "def7d7f0aef841acd848408894be0229c35ae384aa9b880a5856ff3f98425e4b",
       "cell": [
         32,
@@ -111,7 +111,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-north-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-north-c-32x64.png",
       "sha256": "fe832e0049a2c87b426366a3b88923015f2c3ae7bc9c76f652e1c631c6dda305",
       "cell": [
         32,
@@ -121,7 +121,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-north-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-north-d-32x64.png",
       "sha256": "55af34026302f17238ed91ca075b13e69179bb46c4fd8abd35ddce94937532da",
       "cell": [
         32,
@@ -131,7 +131,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-west-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-west-a-32x64.png",
       "sha256": "34d2417a8606584b18a2bd13e2d279a42d997d7762dd17fd22fbfeefbbbb1e51",
       "cell": [
         32,
@@ -141,7 +141,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-west-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-west-b-32x64.png",
       "sha256": "9135b07c55ba4536e418a435d6110dc0d7c66f111b63a66aeebe33b96044a157",
       "cell": [
         32,
@@ -151,7 +151,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-west-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-west-c-32x64.png",
       "sha256": "d64cd46c7d57003d66f9e8c060943208948fa7cbdacdaa7c1ab6ec6b19b54906",
       "cell": [
         32,
@@ -161,7 +161,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-walk-west-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-walk-west-d-32x64.png",
       "sha256": "ff381df348fe4d434d1f652725e6f51a6f6bd5dcafdedf9aa1dfafd58e38a48b",
       "cell": [
         32,
@@ -171,7 +171,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-battle-rest-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-battle-rest-64x64.png",
       "sha256": "dda784ba639fb47cbab94f92bcce928fe33dc55d0f84bfb68338ffaffdbc063b",
       "cell": [
         64,
@@ -180,7 +180,7 @@
       "stance": "rest"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-battle-fight-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-battle-fight-64x64.png",
       "sha256": "2ad5a31e28bfcebc1365541857a4151ff82a5e150b24cffb127ba3685cac9d62",
       "cell": [
         64,
@@ -189,7 +189,7 @@
       "stance": "fight"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-battle-defend-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-battle-defend-64x64.png",
       "sha256": "64ee13b3500daf0c46e817c86707e4b936de31ac535765011bc3b86d7f0a9695",
       "cell": [
         64,
@@ -198,7 +198,7 @@
       "stance": "defend"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-battle-special-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-battle-special-64x64.png",
       "sha256": "6736ec9b6cba6d77854c29f77c24a7a0a6bda99157c4a65515627d10ed25c25d",
       "cell": [
         64,
@@ -207,7 +207,7 @@
       "stance": "special"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-townsperson-courier/townsperson-courier-battle-die-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-courier/derived/townsperson-courier-battle-die-64x64.png",
       "sha256": "14b5c0a37f3f6c078b978b2a2561e92a6a80ca1b9b09ab86f06d107356d98926",
       "cell": [
         64,

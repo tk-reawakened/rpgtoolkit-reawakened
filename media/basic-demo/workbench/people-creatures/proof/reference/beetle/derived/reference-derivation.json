@@ -11,7 +11,7 @@
   },
   "frames": [
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-south-a-32x64.png",
       "sha256": "03c981d6c64962343a574ca11354b2be6c1d232a52e43b4fc218f73361196157",
       "cell": [
         32,
@@ -21,7 +21,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-south-b-32x64.png",
       "sha256": "e78eac5b09fe1bd9fe0866d0b15c11783a217e3ff8ef74a1101dab0248045ed3",
       "cell": [
         32,
@@ -31,7 +31,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-south-c-32x64.png",
       "sha256": "d89ca3355b81f2ae93a50dba96644beffebe91a9195e0531d16f7990e9785c13",
       "cell": [
         32,
@@ -41,7 +41,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-south-d-32x64.png",
       "sha256": "0eaf70ab8f663e5af6f41e6414b1a94181736da1e6836abfb4228ff15755a0d3",
       "cell": [
         32,
@@ -51,7 +51,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-east-a-32x64.png",
       "sha256": "0308dc3bb9091335d97df2899187f98c5bd25b0a7f59d9a7978fe3a292cdb25d",
       "cell": [
         32,
@@ -61,7 +61,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-east-b-32x64.png",
       "sha256": "4b0cc4a2007449d10532f9052d8ddf7bc35565c7842f35864de9b82deeee795f",
       "cell": [
         32,
@@ -71,7 +71,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-east-c-32x64.png",
       "sha256": "323e9453cbb9d17be4ace447128bb9af55893a15153ab1f4572ad1282e7bcb0b",
       "cell": [
         32,
@@ -81,7 +81,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-east-d-32x64.png",
       "sha256": "173da03c46ff3e4c0523f91074ddf1a5be969bf8adc399337b7d1be16157728c",
       "cell": [
         32,
@@ -91,7 +91,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-north-a-32x64.png",
       "sha256": "e13df9e369fe8366dde0d4b49b9cc6c25bac1111a1ef96bc5646478a8a625a86",
       "cell": [
         32,
@@ -101,7 +101,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-north-b-32x64.png",
       "sha256": "afeb3cb2eaff50b64f383e5a9fd3ad0d986c3100bf65d7215a22c03043b98073",
       "cell": [
         32,
@@ -111,7 +111,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-north-c-32x64.png",
       "sha256": "8bdddd0a457890235f7fa0d58ace9577afe687a9d5be6849fa4c8d261af46b30",
       "cell": [
         32,
@@ -121,7 +121,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-north-d-32x64.png",
       "sha256": "903a848b87dde6e573347246c6e6baf56aa43a46fe6aec3f521354ced7fa2d3a",
       "cell": [
         32,
@@ -131,7 +131,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-west-a-32x64.png",
       "sha256": "e99b43692d8327ff73b331e7c9f701106961c5c846d2914fb66dbc70725c1a41",
       "cell": [
         32,
@@ -141,7 +141,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-west-b-32x64.png",
       "sha256": "8bbb8eb6643c92244380801fd492bd26dc2aeaf0e9397f478e5f9496baff631b",
       "cell": [
         32,
@@ -151,7 +151,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-west-c-32x64.png",
       "sha256": "177ee7c73683cc63d7cf5dd35e921dc42ebaaff76b0e831f3a872b1e02f66e43",
       "cell": [
         32,
@@ -161,7 +161,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-walk-west-d-32x64.png",
       "sha256": "43dad690513cfcaae650bdd10bdba1285b0dae5d1004768988a9005ceedf6eee",
       "cell": [
         32,
@@ -171,7 +171,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-rest-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-battle-rest-64x64.png",
       "sha256": "25e82758d0eda75605fe9a033d5fd14ba585d3d3bb87e2c814da9085c18bc4c3",
       "cell": [
         64,
@@ -180,7 +180,7 @@
       "stance": "rest"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-fight-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-battle-fight-64x64.png",
       "sha256": "25107fff35385f1b5d08e35aa77b69cd617b1597269a0709976c8f493afcd897",
       "cell": [
         64,
@@ -189,7 +189,7 @@
       "stance": "fight"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-defend-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-battle-defend-64x64.png",
       "sha256": "2aa5f80a7ffba3341315abbca1e0e61b7f0307a67d3abf780d93941a698edd54",
       "cell": [
         64,
@@ -198,7 +198,7 @@
       "stance": "defend"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-special-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-battle-special-64x64.png",
       "sha256": "ffb647a8050c67abb511b08318cd91c8baf71e197e4ab27eac2304fb1655638c",
       "cell": [
         64,
@@ -207,7 +207,7 @@
       "stance": "special"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-die-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/beetle/derived/beetle-battle-die-64x64.png",
       "sha256": "3e88f9b22a0d08c8897fcaa66cb05a7cac98eb53c698942f77f51a6d06ae4129",
       "cell": [
         64,

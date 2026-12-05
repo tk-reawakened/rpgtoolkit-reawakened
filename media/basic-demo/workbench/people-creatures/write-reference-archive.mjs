@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { writeAnimation } from "../../../../packages/core/src/index.ts";
 
+if (process.env.TKR_PROMOTE_PROPOSALS !== "1") throw new Error("proposal tooling only: set TKR_PROMOTE_PROPOSALS=1 after independent identity review to write the archive");
 const archive = "media/basic-demo";
 const roles = [["destiny", "characters"], ["pip", "characters"], ["darren", "characters"], ["townsperson-shopkeeper", "characters"], ["townsperson-villager", "characters"], ["townsperson-courier", "characters"], ["slime", "creatures"], ["bat", "creatures"], ["beetle", "creatures"], ["wolf", "creatures"], ["wisp", "creatures"], ["golem", "creatures"]];
 const dirs = ["south", "east", "north", "west"];

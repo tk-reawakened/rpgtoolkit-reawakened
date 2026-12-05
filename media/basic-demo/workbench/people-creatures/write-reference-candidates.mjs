@@ -16,7 +16,7 @@ const clip = (path, images, delay) => {
   writeFileSync(path, written.value);
 };
 for (const role of roles) {
-  const folder = join(proof, `candidate-${role}`);
+  const folder = join(proof, "reference", role, "derived");
   mkdirSync(folder, { recursive: true });
   for (const direction of dirs) {
     const images = "abcd".split("").map((letter) => `${role}-walk-${direction}-${letter}-32x64.png`);

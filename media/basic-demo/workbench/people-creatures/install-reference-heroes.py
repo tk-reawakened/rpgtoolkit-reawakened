@@ -1,10 +1,13 @@
 """Install the generated Hero/Mum battle cels without touching their supplied world sheets."""
 from hashlib import sha256
 from pathlib import Path
+import os
 import json
 
 from PIL import Image
 
+if os.environ.get("TKR_PROMOTE_PROPOSALS") != "1":
+    raise SystemExit("proposal tooling only: set TKR_PROMOTE_PROPOSALS=1 after independent identity review to write the archive")
 ARCHIVE = Path("media/basic-demo")
 PROOF = ARCHIVE / "workbench/people-creatures/proof"
 STANCES = ["rest", "fight", "defend", "special", "die"]

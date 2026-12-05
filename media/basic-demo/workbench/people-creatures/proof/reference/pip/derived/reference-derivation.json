@@ -11,7 +11,7 @@
   },
   "frames": [
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-south-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-south-a-32x64.png",
       "sha256": "c41a7b8d95c2286aad2a1ba6c3e1f6f47630fb7f38920eea521af4b17133e53e",
       "cell": [
         32,
@@ -21,7 +21,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-south-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-south-b-32x64.png",
       "sha256": "e67cdfa646d8da656c812dc38a64f17da6ff4ea5769c014fe7c5044027610fe8",
       "cell": [
         32,
@@ -31,7 +31,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-south-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-south-c-32x64.png",
       "sha256": "b0ebb548e84dc5ed5e8931fbb567410216ff165e53d6f50dc1af2dd8f221aeb6",
       "cell": [
         32,
@@ -41,7 +41,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-south-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-south-d-32x64.png",
       "sha256": "5573665ce9d67a509fa597645f13b7a507ea5260feddb403a75e66a7a8438a1a",
       "cell": [
         32,
@@ -51,7 +51,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-east-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-east-a-32x64.png",
       "sha256": "6ead56268a832bbbb5ab364774145b9c13b6e75c35ed80829dc5b842dee2f151",
       "cell": [
         32,
@@ -61,7 +61,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-east-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-east-b-32x64.png",
       "sha256": "07a6e5d5c79acb5e6cacf007bd64ba45e92f916401f628a9d725e7ceaa0d59e7",
       "cell": [
         32,
@@ -71,7 +71,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-east-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-east-c-32x64.png",
       "sha256": "ccbe9042478d9c810009c89f48da01a1ddc0c0594eda20cf7bac64848b2f1d5b",
       "cell": [
         32,
@@ -81,7 +81,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-east-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-east-d-32x64.png",
       "sha256": "6162101621cdb06a7c9b260af506875378b534fad8a97c6a1498d8fe38ee93ae",
       "cell": [
         32,
@@ -91,7 +91,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-north-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-north-a-32x64.png",
       "sha256": "bfce95f20fbf3a6d919fec79f89f28b5e27e05f8648a3aefa922de5cbfb48242",
       "cell": [
         32,
@@ -101,7 +101,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-north-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-north-b-32x64.png",
       "sha256": "358f1758199fda2eb467d1eb46b36a2aba376a73d52979fdb63cf856a2210bab",
       "cell": [
         32,
@@ -111,7 +111,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-north-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-north-c-32x64.png",
       "sha256": "7854aa907b9934b70d04e82cd5fabd3d475e4da630510df1d4bc576f4fcbaec1",
       "cell": [
         32,
@@ -121,7 +121,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-north-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-north-d-32x64.png",
       "sha256": "15e0d40d6625c05a589dcc356f20bc62295e7cf6eccd7034276a66a494291115",
       "cell": [
         32,
@@ -131,7 +131,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-west-a-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-west-a-32x64.png",
       "sha256": "f3110641a24f37262f829246ede88785cb09c36fa2fd0db3b25189fbcf273204",
       "cell": [
         32,
@@ -141,7 +141,7 @@
       "frame": 1
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-west-b-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-west-b-32x64.png",
       "sha256": "6dd150af11d1059fa0db7dc57ba3e01f7e7676f178e1ec605159d4f6f344f599",
       "cell": [
         32,
@@ -151,7 +151,7 @@
       "frame": 2
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-west-c-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-west-c-32x64.png",
       "sha256": "a2b8a1a256e4e4c9b2cfd19223abb3030449c602cb7d99cf29796e3481ebf53f",
       "cell": [
         32,
@@ -161,7 +161,7 @@
       "frame": 3
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-west-d-32x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-walk-west-d-32x64.png",
       "sha256": "ed23b6bc5f6db6fbe48aa57a4897b2e4f04f6a9180a5c193d281095381bfe38e",
       "cell": [
         32,
@@ -171,7 +171,7 @@
       "frame": 4
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-battle-rest-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-battle-rest-64x64.png",
       "sha256": "e4a10e3b6d232b743f1b1459768c2afad93ba5c6e98e5a8ecb67140ae68de1e5",
       "cell": [
         64,
@@ -180,7 +180,7 @@
       "stance": "rest"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-battle-fight-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-battle-fight-64x64.png",
       "sha256": "02f965919bfaa562f34f387b01b474a74509802f4b45ce90c35acab155f6f358",
       "cell": [
         64,
@@ -189,7 +189,7 @@
       "stance": "fight"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-battle-defend-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-battle-defend-64x64.png",
       "sha256": "644ad68941d71bed0ee37a5a99103e926d332e166c7f69ff8767c43f1d56b260",
       "cell": [
         64,
@@ -198,7 +198,7 @@
       "stance": "defend"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-battle-special-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-battle-special-64x64.png",
       "sha256": "6aabf6e6df6b8f6ffc85d99f5ef2edc320c614a16fcd700f528e963aa93c9bab",
       "cell": [
         64,
@@ -207,7 +207,7 @@
       "stance": "special"
     },
     {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-battle-die-64x64.png",
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/pip/derived/pip-battle-die-64x64.png",
       "sha256": "e9e4e431feac2ae44e8e56036fc1c3912847f3b53a4cdc648f9f9d108c9a67f5",
       "cell": [
         64,
