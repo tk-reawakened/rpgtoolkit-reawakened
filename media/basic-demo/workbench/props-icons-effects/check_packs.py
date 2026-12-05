@@ -97,7 +97,7 @@ else:
         if manifest is not None and (entry["version"] != manifest["version"] or entry["files"] != len(manifest["files"])):
             fail(f"family manifest disagrees with {entry['id']} pack.json")
     provenance = family.get("suppliedArtProvenance", {})
-    for key in ("tool", "session", "terms", "licence", "openLegalQuestion"):
+    for key in ("handoff", "upstream", "licence", "openLegalQuestion"):
         if not provenance.get(key):
             fail(f"family manifest provenance lacks {key}")
 

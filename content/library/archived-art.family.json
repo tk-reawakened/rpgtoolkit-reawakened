@@ -8,21 +8,21 @@
   "packs": [
     {
       "id": "archived-lighting",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "kind": "library",
       "files": 3,
       "bytes": 140656
     },
     {
       "id": "archived-street-props",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "kind": "library",
       "files": 3,
       "bytes": 79494
     },
     {
       "id": "archived-vehicles",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "kind": "library",
       "files": 3,
       "bytes": 386315
@@ -30,10 +30,8 @@
   ],
   "suppliedArtProvenance": {
     "owner": "Jensen (supplied for the BASIC DEMO project)",
-    "tool": "OpenAI Codex built-in image_gen; image models gpt-image-2 / gpt-image-1.5 as recorded in the session log; agent model gpt-6.2-sol",
-    "session": "01a23e8c-1b72-7253-9891-d80229060632",
-    "date": "2026-12-03",
-    "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)",
+    "handoff": "Owner supplied the sheets; the archive records them as copied attachments/imports, not as generation calls.",
+    "upstream": "Upstream generator, model and terms are not recorded in the archive and are unverified; no per-sheet evidence establishes them.",
     "inputs": [
       "reference/cars-and-suv.png",
       "reference/shuttle-moped-bike.png",
@@ -43,7 +41,7 @@
     ],
     "modifications": "Archived build script cropped, matte-removed, scaled and recoloured body panels into the atlases; no redraw or restyle.",
     "licence": "Project dedication, CC0-1.0 only to the extent the project holds rights. No independent third-party clearance, copyright search or trademark review is claimed.",
-    "openLegalQuestion": "Whether the account's OpenAI output terms together with the owner's authorization are sufficient for a CC0 dedication of derived output; recorded, not assumed."
+    "openLegalQuestion": "Whether the project can dedicate these owner-supplied sheets/outputs under CC0 is not established by any recorded upstream terms; recorded, not assumed."
   },
   "missingInventory": {
     "itemActionIcons": "none supplied; needs reference-conditioned additions",

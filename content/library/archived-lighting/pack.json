@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "archived-lighting",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "library",
   "title": "Owner-supplied Lighting",
   "summary": "The established lighting set (lamps, lanterns, signs, fixtures, string lights, traffic runes), preserved as supplied with their baked glows.",
@@ -17,15 +17,15 @@
     {
       "id": "project-dedication",
       "spdx": "CC0-1.0",
-      "statement": "Owner-supplied artwork for the BASIC DEMO project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Generated with the OpenAI image tool in Codex session 01a23e8c-1b72-7253-9891-d80229060632 (2026-12-03); applicable terms recorded in the sources. No independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance."
+      "statement": "Owner-supplied artwork for the BASIC DEMO project, preserved as supplied. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. The upstream generator, model and terms are not recorded in the archive and are unverified; the owner supplied these sheets for this project. No independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance."
     }
   ],
   "sources": [
     {
       "id": "supplied-sheets",
-      "method": "ai-assisted",
-      "tool": "OpenAI Codex built-in image_gen; image models gpt-image-2 / gpt-image-1.5 (as recorded in the Codex session log); agent model gpt-6.2-sol",
-      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)",
+      "method": "imported",
+      "tool": null,
+      "terms": null,
       "inputs": [
         "media/basic-demo/reference/cars-and-suv.png",
         "media/basic-demo/reference/shuttle-moped-bike.png",
@@ -33,7 +33,7 @@
         "media/basic-demo/reference/street-props-b.png",
         "media/basic-demo/reference/town-lighting.png"
       ],
-      "modifications": "Owner-supplied source sheets generated with the OpenAI image tool in Codex session 01a23e8c-1b72-7253-9891-d80229060632 (2026-12-03); the archived build script cropped, matte-removed, scaled and recoloured body panels into the atlases and packs. Preserved as supplied; no redraw, restyle or replacement. The original sheets are kept outside the release packs.",
+      "modifications": "Owner-supplied source sheets. Their upstream generator, model and terms are not recorded in the archive and are unverified; no per-sheet evidence establishes them. The archived build script cropped, matte-removed, scaled and recoloured body panels into the atlases and packs. Artwork preserved as supplied; no redraw, restyle or replacement. The original sheets are kept outside the release packs.",
       "licence": "project-dedication"
     },
     {
@@ -63,8 +63,8 @@
     },
     {
       "path": "Notices/archived-lighting.md",
-      "bytes": 1742,
-      "sha256": "0f8fb40a5234ebe78d69e1c08b0642b99719e5ea69c18704c2460442e2b53dd8",
+      "bytes": 1599,
+      "sha256": "0bb3eae353f6477df67a00011b07d31c04e7137d8a719f4d90494926cb6a7f77",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }

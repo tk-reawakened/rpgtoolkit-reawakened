@@ -18,6 +18,13 @@ The supplied street-prop set has no stall, so this adds one rather than replacin
   3×3 candidate built through `buildScene` and rendered by the real headless engine on light
   paving and dark road, beside the supplied bench, vending machine and hydrant (all 3,716 opaque
   candidate pixels match exactly in each scene, zero diagnostics).
+- `scene-check-real-1x.png` — supplied sidewalk tile and the supplied Hero figure in a 640×480
+  engine scene.
+- `actor-front-1x.png`, `actor-behind-1x.png`, `actor-collide-1x.png` — the real player drawn by
+  the interactive engine profile. Front: actor over the stall; behind: the awning covers the
+  actor. The collision case does not move the player through the closing plan's tap-only key
+  input, so the solid footprint is present in the board vectors but a held-key walk proof is still
+  missing (issue #4622).
 
 The 3×3 candidate is the recommended read: at 1× it keeps the supplied palette warmth, outline
 weight and detail density. Independent review (PropsVisualReview) passed palette, outline weight,
@@ -34,16 +41,22 @@ codex exec --skip-git-repo-check -C <tmp> -i street-props-a.png -i street-props-
   -i epic-33-street-props-atlas.png - < market-stall.prompt.txt
 ```
 
-- Tool: OpenAI Codex built-in `image_gen` (feature `image_generation`), unattended.
-- Session `01a24694-2ef0-7c20-b1ff-b7401bd924ec`, agent model `gpt-6.1-terra`, 2026-12-05.
-- References: the owner-supplied street-prop sheets and atlas, as visual references only; the
-  sheets are not redistributed. The prompt says which trait each reference carries.
-- Terms: OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05).
-- Modifications: background matte (including enclosed gaps), contact-shadow removal, BOX downscale
-  to the 32-px grid, 32-colour quantisation, and anchoring the lowest opaque foot pixel to the
-  declared anchor row (`adopt.py`); no hand repainting. References are not modified.
-- Licence: project dedication (CC0-1.0 only to the extent the project holds rights); no
-  independent clearance or legal conclusion is claimed.
+- Tool: Codex built-in `image_gen.imagegen`, unattended. Session
+  `01a24694-2ef0-7c20-b1ff-b7401bd924ec`, 2026-12-05; agent model `gpt-6.1-terra`; image backend
+  identified only as `gpt-image` (exact version not exposed).
+- Executed call: explicit `referenced_image_paths` attempts failed; the successful call used
+  `num_last_images_to_include: 3` with a rewritten prompt. Exact prompt, parameters and attachment
+  SHA-256 digests are in `provenance.json`.
+- Attachments: the three supplied street-prop files, used as visual references only; their hashes
+  and paths are recorded and they are not redistributed.
+- Terms: OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only, not proof of
+  the agreement governing the account).
+- Modifications: background matte including enclosed gaps, contact-shadow crop (not a per-pixel
+  shadow eraser, which removed outline), BOX downscale to the 32-px grid, 32-colour quantisation,
+  and anchoring the lowest opaque foot pixel to the anchor row (`adopt.py`); no hand repainting.
+  References are not modified.
+- Licence: project dedication (CC0-1.0 only to the extent the project holds rights); legal
+  clearance is not established.
 
 ## What still needs a decision
 

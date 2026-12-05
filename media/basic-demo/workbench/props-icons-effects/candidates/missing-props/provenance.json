@@ -1,17 +1,40 @@
 {
   "candidate": "market-stall",
-  "status": "draft candidate; not in a release pack",
-  "source": "OpenAI Codex built-in image_gen, reference-guided",
-  "session": "01a24694-2ef0-7c20-b1ff-b7401bd924ec",
-  "agentModel": "gpt-6.1-terra",
-  "references": [
-    "media/basic-demo/reference/street-props-a.png",
-    "media/basic-demo/reference/street-props-b.png",
-    "media/basic-demo/Bitmap/epic-33-street-props-atlas.png"
+  "status": "draft candidate; not in a release pack; failed visual review resolved for matte/baseline, actor/depth proof added, collision proof pending",
+  "executedCall": {
+    "session": "01a24694-2ef0-7c20-b1ff-b7401bd924ec",
+    "date": "2026-12-05",
+    "tool": "image_gen.imagegen (Codex built-in)",
+    "agentModel": "gpt-6.1-terra",
+    "imageBackend": "gpt-image (exact version not exposed; do not substitute the agent model)",
+    "parameters": {
+      "num_last_images_to_include": 3,
+      "referenced_image_paths": null,
+      "transparent_background": false
+    },
+    "note": "Explicit referenced_image_paths calls failed; the successful call included the last three conversation images and a rewritten prompt (recorded here). The launch prompt file is market-stall.prompt.txt.",
+    "executedPrompt": "Create ONE production pixel-art sprite of a small-town market stall, front view at the same slight three-quarter angle as the provided reference props. Timber counter, four posts, muted red-and-cream striped cloth awning, a few produce crates on the counter with green apples and orange fruit. No characters, text, signs, or lettering. Match the reference sprites' exact pixel density, dark outlined edges, warm restrained palette, upper-left lighting, shading, and detail density; it should look like the same artist's next prop. Single centered object occupying about 60% of frame width, with at least 120 pixels of empty margin on every side. Plain flat solid dark slate-blue background #3a4252, no grid, labels, border, or ground plane; only a small contact shadow directly under the feet."
+  },
+  "attachments": [
+    {
+      "path": "media/basic-demo/reference/street-props-a.png",
+      "sha256": "698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846"
+    },
+    {
+      "path": "media/basic-demo/reference/street-props-b.png",
+      "sha256": "c4a02ed070c9ce2bfb113c9132107f254d0de37c40521ea194afa8b298fde6ae"
+    },
+    {
+      "path": "media/basic-demo/Bitmap/epic-33-street-props-atlas.png",
+      "sha256": "777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef"
+    }
   ],
-  "prompt": "market-stall.prompt.txt",
-  "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)",
-  "modifications": "background matte, crop, BOX downscale to the 32 px grid, 32-colour quantisation; see adopt.py",
-  "inputs": "the attached supplied street-prop sheets and atlas, used as visual references; not redistributed",
-  "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); no independent clearance claimed"
+  "rawOutput": {
+    "file": "exec-7a9d1c8a-1d04-478f-a6c8-64ce7d4b749a.png",
+    "sha256": "b6b94a04f1ed9846daf616a07960f72a7d4dd5dce955f9e79772bfb257cf6fc9",
+    "localCopy": "market-stall.raw.png"
+  },
+  "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05; a citation, not proof of the agreement governing the generating account)",
+  "modifications": "background matte including enclosed gaps, contact-shadow crop, BOX downscale to the 32 px grid, 32-colour quantisation, lowest-opaque-pixel anchor; see adopt.py",
+  "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); legal clearance is not established"
 }
