@@ -1,0 +1,28 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-east.png",
+  "sourceSize": [
+    1210,
+    1300
+  ],
+  "sourceCrop": null,
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-east-32x64.png",
+  "cellIndex": 0,
+  "cell": [
+    32,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    5,
+    8,
+    27,
+    63
+  ],
+  "pixelBlock": 0,
+  "scale": 0.0525,
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.052 for the whole sheet, binary alpha, baseline 62."
+}

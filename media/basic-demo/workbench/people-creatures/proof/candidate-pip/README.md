@@ -43,14 +43,44 @@ Two additional views from the same v2 design and reference, generated in one cal
   1x/8x) are the review surfaces. Proportions, palette and edges follow v2; the side/rear feet share baseline row 62.
 
 Only after this turnaround is independently reviewed should walk and support poses be derived. `#4660` tracks the
-proportion/edge review.
+proportion/edge review. The cels were re-derived from the committed `source-turnaround.png` with `--crop` halves, so each
+JSON records the committed source and crop; the outputs are byte-identical to the earlier `/tmp`-cropped derivation.
+
+## East profile (separately drawn)
+
+`pip-east-32x64.png` faces screen-right from its own reference-guided generation (`prompt-east.txt`, session
+`01a246da…`, `source-east.png`; log shows no image-load errors), not a mirror of the west cel. The flask stays on the
+character's left hip, which is the far side here and fully occluded: the derived cel contains **zero** green flask
+pixels, and nothing is drawn on the near right hip. `plate-four-view.png` shows south, west, east and north at 1x/8x
+with the flask side consistent.
+
+**Reference-load note (turnaround):** the CLI log for session `01a246d3…` records `unable to read referenced image` for
+the relative `source-v2.png` input, so that turnaround is **prompt-guided**, not reference-verified; the written costume
+and proportion description carried the design. The accepted art is unchanged; later slices pass absolute input paths and
+check the log before recording references.
+
+**Age note:** the historical prompt text (`prompt-turnaround.txt`) says "young childlike companion". That text is not
+edited. Age was not a design decision for this proposal, and no age is asserted by the design or this record. Future
+generation prompts use "chibi proportions" and no age wording.
 
 ## Superseded v1 (evidence only)
 
 `prompt.txt`, `source.png`, session `01a246be…`, derived at 53 px: the head read smaller, the legs longer and the
 satchel/potion cluster collapsed into spots at 1× (#4660, #4661). Kept for comparison; not the candidate.
 
-## Next (only after independent review of the turnaround)
+## Walk/support slice (awaiting review)
 
-Derive south/east walk phases and the healing/support poses from the reviewed turnaround, one reviewed slice at a
-time; keep Hero and Mum untouched. No batch, no acceptance, no family or manifest wiring until then.
+- **East** (above) is separately drawn and reference-guided; the far flask is fully occluded.
+- **Walk footfalls:** `pip-walk-a-32x64.png` and `pip-walk-b-32x64.png` (opposite foot phases; both pass
+  `check-frames.py`, and `--walk` confirms they differ). Flask stays on the character's left hip (viewer's right):
+  green centroid x 19.6 / 21.1. `plate-footfalls.png` is the review surface at 1x and 8x.
+- **Support:** `pip-support-32x64.png` presents the same green bottle forward with one hand and keeps the other open;
+  no weapon or effect. `plate-support.png` shows 1x/8x.
+- Both sources were reference-guided with absolute input paths; their logs record no image-load errors.
+
+Review both footfalls at 1x before the full walk set is derived. Hero and Mum stay untouched; no family/manifest
+wiring until acceptance.
+
+## Next (only after independent review of this slice)
+
+Build the full walk set and the remaining support poses, one reviewed slice at a time.

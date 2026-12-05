@@ -1,6 +1,12 @@
 {
-  "source": "/tmp/pip3-left.png",
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-turnaround.png",
   "sourceSize": [
+    768,
+    1024
+  ],
+  "sourceCrop": [
+    0,
+    0,
     768,
     1024
   ],

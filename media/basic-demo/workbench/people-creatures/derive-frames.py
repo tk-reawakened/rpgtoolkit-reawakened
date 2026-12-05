@@ -183,8 +183,16 @@ def main():
                         help="scale every cell by one shared nearest-neighbour factor so the tallest figure is this many pixels")
     parser.add_argument("--pixel-block", type=int, default=0,
                         help="the source is chunky pixel art with N x N logical pixels: reduce by N with nearest instead of Lanczos")
+    parser.add_argument("--crop", default="",
+                        help="crop SOURCE before derivation, x0,y0,x1,y1 (keeps the committed sheet as the record)")
     args = parser.parse_args()
     source = Image.open(args.source)
+    crop = None
+    if args.crop:
+        crop = tuple(int(value) for value in args.crop.split(","))
+        if len(crop) != 4:
+            raise SystemExit("--crop needs x0,y0,x1,y1")
+        source = source.crop(crop)
     width, height = (int(value) for value in args.cell.lower().split("x"))
     keyed = key_flat(source, args.tolerance)
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -233,7 +241,8 @@ def main():
         alpha = frame.getchannel("A")
         box = alpha.getbbox()
         records.append({
-            "source": str(args.source), "sourceSize": list(source.size), "out": str(out), "cellIndex": index,
+            "source": str(args.source), "sourceSize": list(source.size), "sourceCrop": list(crop) if crop else None,
+            "out": str(out), "cellIndex": index,
             "cell": [width, height], "baseline": BASELINE, "bbox": list(box) if box else None,
             "pixelBlock": block, "scale": round(factor, 4),
             "alphaValues": sorted(set(alpha.get_flattened_data())),
