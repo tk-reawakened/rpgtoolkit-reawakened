@@ -86,6 +86,12 @@ function activate(context) {
     await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(JSON.stringify(content)));
     await vscode.commands.executeCommand("vscode.openFolder", uri, { forceReuseWindow: true });
   }));
+  context.subscriptions.push(vscode.commands.registerCommand("tkr.editorWebProof.openJournalOnlyWorkspace", async () => {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri;
+    if (root === undefined) throw new Error("The proof workspace is not open");
+    const uri = vscode.Uri.joinPath(root, ".tkr-journal-only.code-workspace");
+    await vscode.commands.executeCommand("vscode.openFolder", uri, { forceNewWindow: true });
+  }));
   context.subscriptions.push(vscode.commands.registerCommand("tkr.editorWebProof.armScriptProjectSetting", () => {
     const first = vscode.workspace.workspaceFolders?.[0];
     const reviewed = vscode.workspace.workspaceFolders?.find((folder) => folder.name === "Proof reviewed folder");

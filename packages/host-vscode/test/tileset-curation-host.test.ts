@@ -295,7 +295,7 @@ test("hot-exit backups retain pending curation provenance and decode ordinary ba
   ok(opened.ok, opened.ok ? "" : opened.error.error.message);
   const acceptedBuffer = Uint8Array.from({ length: 64 }, (_, index) => index);
   const reviewedDisk = Uint8Array.from({ length: 64 }, (_, index) => 255 - index);
-  const pending = { path, groupId: "curation-group", acceptedEditId: "accepted-edit", acceptedRevision: opened.document.editRevision, acceptedBuffer, reviewedDisk, authorityExactAtBackup: false };
+  const pending = { path, groupId: "curation-group", acceptedEditId: "accepted-edit", acceptedRevision: opened.document.editRevision, acceptedBuffer, reviewedDisk, priorUnreceiptedBuffer: null, authorityExactAtBackup: false };
   const encoded = encodeBackup(opened.document, pending);
   const recovered = decodeBackup(encoded);
   deepEqual(recovered.pending, pending, "binary sections round-trip every accepted and reviewed byte exactly");
@@ -320,7 +320,7 @@ test("malformed reviewed baseline recovers valid backup bytes and revokes old ex
   const pending = {
     path, groupId: "malformed-baseline-repair", acceptedEditId: accepted.editId,
     acceptedRevision: opened.document.editRevision, acceptedBuffer: emptyTileset,
-    reviewedDisk: malformedDisk, authorityExactAtBackup: true,
+    reviewedDisk: malformedDisk, priorUnreceiptedBuffer: null, authorityExactAtBackup: true,
   };
   const backup = encodeBackup(opened.document, pending);
   const recovered = await recoverDocument(kind, workspace.storage, identity, backup);

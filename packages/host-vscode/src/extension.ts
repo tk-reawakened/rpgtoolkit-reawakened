@@ -6,7 +6,7 @@ import { createNativeClipTextEditorProvider } from "./native-clip-text-editor.ts
 import { createNativeTerrainTextEditorProvider } from "./native-terrain-text-editor.ts";
 import { createNativeGeometryTextEditorProvider } from "./native-geometry-text-editor.ts";
 import { createNativeArtworkSourceTextEditorProvider } from "./native-artwork-source-text-editor.ts";
-import { createGameEditorProvider, DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE, owningProjectLayout, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
+import { createGameEditorProvider, DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE, owningProjectLayout, RecoveryCleanupPendingError, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
 import { assertArtworkPathHasNoLinks, createArtworkSourceRevisionCheckpoint } from "./native-artwork-source-checkpoint.ts";
 import { createVscodeDialogs } from "./dialogs.ts";
 import { createVscodeFileSystem } from "./filesystem.ts";
@@ -112,6 +112,26 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     && document.uri.scheme === uri.scheme && document.uri.authority === uri.authority
     && createDocumentIdentity("", document.uri.path).key === createDocumentIdentity("", uri.path).key);
   const hasDirtyTextDocument = (uri: vscode.Uri): boolean => findTextDocument(uri)?.isDirty === true;
+  const refusedRevertRecoveryRoot = vscode.Uri.joinPath(context.globalStorageUri, "refused-revert-recovery");
+  const refusedRevertRecoveryUri = async (uri: vscode.Uri, projectId?: string): Promise<vscode.Uri> => {
+    const keyBytes = new TextEncoder().encode(projectId === undefined ? uri.toString() : `${projectId}\0${uri.toString()}`);
+    const digest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", keyBytes));
+    const key = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    return vscode.Uri.joinPath(refusedRevertRecoveryRoot, key);
+  };
+  const refusedRevertTombstonePrefix = "TKR-REFUSED-REVERT-TOMBSTONE-1\n";
+  const refusedRevertCleanupTombstone = (uri: vscode.Uri, projectId: string): Uint8Array =>
+    new TextEncoder().encode(`${refusedRevertTombstonePrefix}${JSON.stringify({ projectId, resource: uri.toString() })}`);
+  const refusedRevertTombstoneOwnsLegacy = (bytes: Uint8Array, uri: vscode.Uri, projectId: string): boolean => {
+    const prefix = new TextEncoder().encode(refusedRevertTombstonePrefix);
+    if (bytes.byteLength <= prefix.byteLength || !prefix.every((byte, index) => bytes[index] === byte)) return false;
+    try {
+      const owner: unknown = JSON.parse(new TextDecoder().decode(bytes.subarray(prefix.byteLength)));
+      return typeof owner === "object" && owner !== null && "projectId" in owner && owner.projectId === projectId
+        && "resource" in owner && owner.resource === uri.toString();
+    } catch { return false; }
+  };
+  const isMissingFile = (error: unknown): boolean => error instanceof vscode.FileSystemError && error.code === "FileNotFound";
   const port: GameEditorPort<vscode.Uri> = {
     capabilities: vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop),
     dialogs: (folder) => createVscodeDialogs(folder.uri),
@@ -153,6 +173,83 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     writeBackup: async (destination, bytes) => {
       await vscode.workspace.fs.writeFile(destination, bytes);
       return destination.toString();
+    },
+    readRefusedRevertBackup: async (uri, projectId) => {
+      const remove = async (recoveryUri: vscode.Uri): Promise<void> => {
+        try { await vscode.workspace.fs.delete(recoveryUri); }
+        catch (error) { if (!isMissingFile(error)) throw error; }
+      };
+      const read = async (recoveryUri: vscode.Uri, scoped = false): Promise<{ readonly found: true; readonly bytes: Uint8Array } | { readonly found: false; readonly tombstone: boolean; readonly canClearLegacy: boolean }> => {
+        try {
+          const bytes = await vscode.workspace.fs.readFile(recoveryUri);
+          const isMarker = bytes.byteLength > 0 && bytes.byteLength >= refusedRevertTombstonePrefix.length
+            && new TextDecoder().decode(bytes.subarray(0, refusedRevertTombstonePrefix.length)) === refusedRevertTombstonePrefix;
+          if (bytes.byteLength === 0 || isMarker) {
+            return {
+              found: false,
+              tombstone: true,
+              canClearLegacy: scoped && refusedRevertTombstoneOwnsLegacy(bytes, uri, projectId),
+            };
+          }
+          return { found: true, bytes };
+        } catch (error) {
+          if (isMissingFile(error)) return { found: false, tombstone: false, canClearLegacy: false };
+          throw error;
+        }
+      };
+      const scopedUri = await refusedRevertRecoveryUri(uri, projectId);
+      const scoped = await read(scopedUri, true);
+      if (scoped.found) return { bytes: scoped.bytes, legacy: false };
+      if (scoped.tombstone) {
+        const legacyUri = await refusedRevertRecoveryUri(uri);
+        try {
+          const legacy = await read(legacyUri);
+          if (legacy.found) {
+            if (!scoped.canClearLegacy) {
+              throw new RecoveryCleanupPendingError(`Cannot safely retire the legacy Revert recovery copy for ${uri.path}; another workspace may own it. Open its owning workspace or resolve its recovery before retrying.`);
+            }
+            await remove(legacyUri);
+          } else if (legacy.tombstone) await remove(legacyUri);
+          await remove(scopedUri);
+        } catch (error) {
+          const message = error instanceof RecoveryCleanupPendingError
+            ? error.message
+            : `Could not finish clearing the retained Revert recovery copy for ${uri.path}: ${error instanceof Error ? error.message : String(error)}`;
+          void vscode.window.showErrorMessage(message);
+          if (error instanceof RecoveryCleanupPendingError) throw error;
+          throw new RecoveryCleanupPendingError(message);
+        }
+        return undefined;
+      }
+      const legacyUri = await refusedRevertRecoveryUri(uri);
+      const legacy = await read(legacyUri);
+      if (!legacy.found && legacy.tombstone) {
+        try { await remove(legacyUri); }
+        catch (error) {
+          void vscode.window.showErrorMessage(`Could not finish clearing the legacy Revert recovery copy for ${uri.path}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        return undefined;
+      }
+      return legacy.found ? { bytes: legacy.bytes, legacy: true } : undefined;
+    },
+    writeRefusedRevertBackup: async (uri, projectId, bytes, cleanupLegacy) => {
+      await vscode.workspace.fs.createDirectory(refusedRevertRecoveryRoot);
+      const storedBytes = cleanupLegacy ? refusedRevertCleanupTombstone(uri, projectId) : bytes;
+      await vscode.workspace.fs.writeFile(await refusedRevertRecoveryUri(uri, projectId), storedBytes);
+    },
+    deleteLegacyRefusedRevertBackup: async (uri) => {
+      const recoveryUri = await refusedRevertRecoveryUri(uri);
+      try { await vscode.workspace.fs.delete(recoveryUri); }
+      catch (error) { if (!isMissingFile(error)) throw error; }
+    },
+    deleteRefusedRevertBackup: async (uri, projectId, includeLegacy) => {
+      const scopedUri = await refusedRevertRecoveryUri(uri, projectId);
+      if (includeLegacy) {
+        try { await vscode.workspace.fs.delete(await refusedRevertRecoveryUri(uri)); }
+        catch (error) { if (!isMissingFile(error)) throw error; }
+      }
+      try { await vscode.workspace.fs.delete(scopedUri); }
+      catch (error) { if (!isMissingFile(error)) throw error; }
     },
     runCustomDocumentRevert: async (uri) => {
       const target = vscode.window.tabGroups.all.flatMap(({ tabs }) => tabs).map(({ input }) => input)
@@ -243,6 +340,8 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     },
     saveEditor: async (uri) => await vscode.workspace.save(uri),
     markContentChanged: (document) => changes.fire({ document }),
+    scheduleAfterCustomDocumentOpen: (callback) => { setTimeout(callback, 0); },
+    reportError: (message) => { void vscode.window.showErrorMessage(message); },
     autoSaveMode: (uri) => {
       const mode = vscode.workspace.getConfiguration("files", uri).get<string>("autoSave");
       return mode === "afterDelay" || mode === "onFocusChange" || mode === "onWindowChange" ? mode : "off";

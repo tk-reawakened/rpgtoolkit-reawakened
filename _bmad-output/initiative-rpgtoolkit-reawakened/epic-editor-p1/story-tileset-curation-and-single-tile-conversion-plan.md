@@ -435,3 +435,45 @@ Both independent reviewers completed. The binary envelope, malformed-baseline re
 The draft PR stays blocked pending these fixes, their targeted checks and another review. GitHub's parent sub-issue capacity is exhausted; the six issues are linked by Project, this plan and BMAD tickets 183–188.
 
 The joined correction run passes 162 affected tests, relevant production and test typechecks including the webview, focused ESLint, and BMAD validation (`bg_1132`). Both real hosts decode the rebuilt donor sheet and verify its three frame pixels (`bg_1133`, `bg_1134`). In a disposable copy, restoring unguarded native Revert produced the expected missing-rejection failure; the guard was restored before the passing provider test. A separate authority-check mutation made the fresh-capture refusal test fail. Final independent re-review and protected CI remain required.
+
+### 2026-12-05 — Re-review at `bd5af1f2ea` and protected CI
+
+Independent re-review confirms #4548–#4551, but #4552 remains open across hot exit after a failed retry, and native VS Code Revert may clear workbench dirty state before the provider refusal returns. #4547 also needs draft provenance: a newer same-path draft and unrelated Redo must survive, while the retained draft of a single multi-file failed publication must remain discardable. These are active merge blockers.
+
+- [ ] [Review][Patch] Keep the accepted-buffer guard across failed retry and hot exit, and preserve native dirty state when Revert is refused — #4552
+- [ ] [Review][Patch] Distinguish failed-publication draft from newer same-path, unrelated Undo/Redo and insertion work — #4547
+- [ ] [Review][Patch] Restore all three forbidden dependency graph boundaries — #4563
+- [ ] [Review][Patch] Target the actual document-switch confirmation in the existing shell proof — #4564
+- [ ] [Review][Patch] Bound the full legacy browser curation proof under CI contention without weakening it — #4565
+
+CI run `47527321613` observed the graph violations, shell test failure and legacy browser timeout. They are tracked in BMAD tickets 189–191 and the Project; Epic #1359 has reached GitHub's 100-child limit.
+
+The model now checks persisted bytes against the accepted buffer at the reviewed read boundary even after hot exit; draft protection tracks failed-publication provenance and protects newer same-path changes, Redo and pending insertion work. Focused model tests pass and targeted negative controls fail as intended. A further native-host investigation found the workbench command can return before its dispatched provider callback settles; #4623 tracks the bounded completion handshake and real-host proof. Neither host fix is considered complete until the packaged workbench demonstrates honest dirty state and guarded completion.
+
+- [ ] [Review][Patch] Await delivered native Revert completion with bounded refusal when no callback arrives — #4623
+
+### Independent journal and model review
+
+The packaged VS Code proof passed the separated refused-Revert recovery and authorized-discard journeys (`bg_1176`). Independent reviewers subsequently identified the following potential data-integrity defects; each remains open until verified and resolved. The GitHub Project and BMAD tickets 193–201 track them; the epic parent has reached its sub-issue limit.
+
+- [ ] [Review][Patch] Preserve earlier unreceipted writes on reviewed discard — #4674
+- [ ] [Review][Patch] Keep unrelated retained draft ownership across recovery — #4675
+- [ ] [Review][Patch] Restore the receiving-view guard in the lifecycle regression — #4676
+- [ ] [Review][Patch] Protect edits while reviewed save cleanup runs — #4677
+- [ ] [Review][Patch] Preserve newer journal data against stale workbench backups — #4678
+- [ ] [Review][Patch] Restore workbench dirty state for journal-only recovery — #4679
+- [ ] [Review][Patch] Preserve journals across workspace-root changes — #4680
+- [ ] [Review][Patch] Retire committed discards even if view refresh fails — #4681
+- [ ] [Review][Patch] Keep workbench backups available when journal refresh fails — #4682
+
+Independent correction re-review confirmed the original model findings were addressed, but identified a retry-provenance regression (#4689) and a possible cross-restart earlier-write gap. The journal review confirmed corrections for #4677, #4681 and #4682, and identified three further cases; journal-only native dirty state still needs a real-host close-prompt proof.
+
+- [ ] [Review][Patch] Preserve retained-draft authority across its own failed retry — #4689
+- [ ] [Review][Patch] Version Undo and Redo when selecting recovery snapshots — #4690
+- [ ] [Review][Patch] Retain curation guards for workbench backups under another workspace root — #4691
+- [ ] [Review][Patch] Retire migrated legacy journals without resurrecting discarded edits — #4692
+- [ ] [Review][Patch] Preserve earlier unreceipted-write evidence through backup and restart — #4693
+- [ ] [Review][Patch] Restore the curation proof checkpoint-reader interface — #4702
+- [ ] [Review][Patch] Retain default VS Code proof traces while observing backup opens — #4703
+
+The model re-review confirmed the retry-lineage and repeated unreceipted-write scenarios are addressed; targeted mutation controls failed when those guards were removed. Journal re-review confirmed the final cleanup-failure propagation correction. The joined model and host run passed 215 tests, and the proof typecheck and dependency graph passed. The packaged curation journey passed after the last host correction (`bg_1219`), including native-backup and journal-only recovery, dirty-close confirmation and authorized discard. The broader default workbench proof did not complete within its deadline; CI remains required before merge.

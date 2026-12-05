@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 189
+next_id = 209
 
 [[entry]]
 id = 2
@@ -1704,5 +1704,165 @@ id = 188
 tracker_id = "#4552"
 type = "bug"
 title = "Refuse curation discard when persisted bytes equal an unreceipted failed write"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 189
+tracker_id = "#4563"
+type = "bug"
+title = "Restore dependency graph boundaries for curation host and tests"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 190
+tracker_id = "#4564"
+type = "bug"
+title = "Fix browser document-switch cancellation proof after curation UI integration"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 191
+tracker_id = "#4565"
+type = "bug"
+title = "Keep legacy curation browser journey bounded under CI load"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 192
+tracker_id = "#4623"
+type = "bug"
+title = "Await the delivered native Revert callback before settling curation discard"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 193
+tracker_id = "#4674"
+type = "bug"
+title = "Protect earlier unreceipted curation writes during discard"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 194
+tracker_id = "#4675"
+type = "bug"
+title = "Preserve retained draft ownership across unrelated recovery"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 195
+tracker_id = "#4676"
+type = "bug"
+title = "Pass receiver guard to reviewed Revert lifecycle test"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 196
+tracker_id = "#4677"
+type = "bug"
+title = "Keep newer edits safe during reviewed save cleanup"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 197
+tracker_id = "#4678"
+type = "bug"
+title = "Preserve newer journal against stale workbench backup"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 198
+tracker_id = "#4679"
+type = "bug"
+title = "Restore native dirty state for journal-only recovery"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 199
+tracker_id = "#4680"
+type = "bug"
+title = "Preserve recovery across workspace root changes"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 200
+tracker_id = "#4681"
+type = "bug"
+title = "Retire discarded recovery despite failed view refresh"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 201
+tracker_id = "#4682"
+type = "bug"
+title = "Keep native backup available when journal refresh fails"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 202
+tracker_id = "#4689"
+type = "bug"
+title = "Preserve discard authority when retrying the retained draft"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 203
+tracker_id = "#4690"
+type = "bug"
+title = "Version undo and redo in recovery snapshots"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 204
+tracker_id = "#4691"
+type = "bug"
+title = "Retain recovered curation guards across workspace root changes"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 205
+tracker_id = "#4692"
+type = "bug"
+title = "Retire legacy journal after durable migration"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 206
+tracker_id = "#4693"
+type = "bug"
+title = "Preserve earlier unreceipted write authority across recovery"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 207
+tracker_id = "#4702"
+type = "bug"
+title = "Restore checkpoint reader in curation proof interface"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 208
+tracker_id = "#4703"
+type = "bug"
+title = "Retain default VS Code proof trace producers"
 after = [5]
 hitl = false

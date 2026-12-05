@@ -2,7 +2,7 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { after, before, test, type TestContext } from "node:test";
 import { setImmediate as yieldTurn } from "node:timers/promises";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { newProjectMainFile, readTileset, tilesetDetail, writeMainFile, writeTileset } from "@tk-reawakened/core";
+import { newProjectMainFile, readTileset, tilesetDetail, writeMainFile, writeTileset } from "@tk-reawakened/editor-model/testing";
 import { createDocumentWorkspace, createTilesetCurationSession, type CheckpointGroup } from "@tk-reawakened/editor-model";
 import { platformError } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";

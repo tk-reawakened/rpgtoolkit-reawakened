@@ -330,6 +330,38 @@ test("request decoding handles split UTF-8 and counts bytes", async () => {
   await assert.rejects(readRequestBody(chunks(), 1024), { code: "EFBIG" });
 });
 
+test("the proof filesystem separates backup lifecycle trace from the adapter lifecycle trace", async () => {
+  const root = await mkdtemp(join(tmpdir(), "tkr-proof-backup-trace-test-"));
+  const origin = "http://localhost:34567";
+  let bridge;
+  try {
+    bridge = await startPersistentFs(root, origin);
+    const [, port] = bridge.authority.split(".");
+    const backups = [
+      { kind: "backup-request", value: "request" },
+      { kind: "backup-created", value: "created" },
+      { kind: "backup-delete-start", value: "delete-start" },
+      { kind: "backup-delete-done", value: "delete-done" },
+      { kind: "backup-open", value: "open" },
+    ];
+    const adapter = { kind: "resolve", value: "resolve" };
+    for (const event of [...backups, adapter]) {
+      const response = await fetch(`http://127.0.0.1:${port}/${bridge.token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", origin },
+        body: JSON.stringify({ op: "trace", ...event }),
+      });
+      assert.equal(response.ok, true);
+    }
+    assert.deepEqual(bridge.backupEvents(), backups);
+    assert.deepEqual(bridge.events(), [adapter]);
+  } finally {
+    if (bridge) await bridge.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
 test("the VS Code provider reports creation and later changes", async () => {
   const root = await mkdtemp(join(tmpdir(), "tkr-proof-events-test-"));
   const origin = "http://localhost:34567";

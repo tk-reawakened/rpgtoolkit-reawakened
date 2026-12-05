@@ -28,13 +28,15 @@
     "onCommand:tkr.editorWebProof.debugExampleBoard",
     "onCommand:tkr.editorWebProof.restartDebug",
     "onCommand:tkr.editorWebProof.stopDebug",
-    "onCommand:tkr.editorWebProof.closeRunningGameTab"
+    "onCommand:tkr.editorWebProof.closeRunningGameTab",
+    "onCommand:tkr.editorWebProof.openJournalOnlyWorkspace"
   ],
   "contributes": {
     "commands": [
       { "command": "tkr.editorWebProof.openProjectFile", "title": "Test: Open Proof Project File" },
       { "command": "tkr.editorWebProof.notifySceneImageChanged", "title": "Test: Notify Scene Image Changed" },
       { "command": "tkr.editorWebProof.openScriptMultiRoot", "title": "Test: Open Script Proof Multi-root Workspace" },
+      { "command": "tkr.editorWebProof.openJournalOnlyWorkspace", "title": "Test: Open Journal-only Recovery Workspace" },
       { "command": "tkr.editorWebProof.armScriptProjectSetting", "title": "Test: Arm Script Proof Project Setting" },
       { "command": "tkr.editorWebProof.armScriptFolderRemoval", "title": "Test: Arm Script Proof Folder Removal" },
       { "command": "tkr.editorWebProof.debugExampleBoard", "title": "Test: Debug Example Board" },

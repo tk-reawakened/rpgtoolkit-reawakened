@@ -27,14 +27,25 @@ import type {
 
 type PaneDraft = { readonly path: string; readonly kind: CurationAssetKind; readonly legacy: LegacyTilesetDraft | null; readonly members: readonly string[]; readonly selected: number | null; readonly pageStart: number };
 type Target = { readonly path: string; readonly bytes: Uint8Array | null; readonly expectedBefore: Uint8Array | null; readonly dependsOn: readonly string[] };
-type Draft = { readonly left: PaneDraft | null; readonly right: PaneDraft | null; readonly targets: ReadonlyMap<string, Target>; readonly readPaths: ReadonlySet<string>; readonly footprintChanged: boolean; readonly generatedOutputs: readonly { readonly path: string; readonly producer: string }[] };
+type Draft = {
+  readonly left: PaneDraft | null;
+  readonly right: PaneDraft | null;
+  readonly targets: ReadonlyMap<string, Target>;
+  readonly readPaths: ReadonlySet<string>;
+  readonly footprintChanged: boolean;
+  readonly generatedOutputs: readonly { readonly path: string; readonly producer: string }[];
+  /** The publication group whose accepted buffer currently authorizes direct discard. */
+  readonly retainedPublicationId: string | null;
+  /** Related recovery groups captured without accepting a newer buffer. */
+  readonly retainedPublicationLineage: ReadonlySet<string>;
+};
 type Reviewed = { readonly view: CurationReview; readonly targets: readonly Target[]; readonly inputs: CurationProjectInputs; readonly restores: string | null; readonly repairedLegacy: ReadonlySet<string>; readonly generatedOutputs: readonly { readonly path: string; readonly producer: string }[]; readonly durableReceipts: ReadonlySet<string> };
 type InsertionPreview = { readonly kind: "gph" | "iso"; readonly candidate: Draft; readonly pane: CurationPaneId; readonly position: number; readonly labels: readonly string[]; pageStart: number; rows: readonly CurationTileRow[] | null };
 const PAGE_SIZE = 64;
 let sessionSequence = 0;
 const sameOwner = (left: { mainPath: string; projectFolder: string }, right: { mainPath: string; projectFolder: string }): boolean =>
   left.mainPath === right.mainPath && left.projectFolder === right.projectFolder;
-const emptyDraft = (): Draft => ({ left: null, right: null, targets: new Map(), readPaths: new Set(), footprintChanged: false, generatedOutputs: [] });
+const emptyDraft = (): Draft => ({ left: null, right: null, targets: new Map(), readPaths: new Set(), footprintChanged: false, generatedOutputs: [], retainedPublicationId: null, retainedPublicationLineage: new Set() });
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
 const use = (path: string, message: string): CurationUse => ({ path, location: "", message });
 const count = (pane: PaneDraft): number => pane.legacy?.tileCount ?? pane.members.length;
@@ -577,23 +588,26 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
         if (evidence === null && !sameCurationBytes(before, after) && options.workspace.documents().some((doc) => curationPathKey(doc.identity.path) === curationPathKey(path))) throw new Error(`${path} was accepted without its open-document revision evidence.`);
       },
     };
+    const previous = draft;
+    const publicationOwnsDraft = accepted.restores === null || previous.retainedPublicationLineage.has(accepted.restores);
     const prepared = await options.workspace.checkpoints.prepareCuration(accepted.targets.map((target) => ({
       ...target, checkpointBefore: accepted.inputs.files.get(curationPathKey(target.path))?.savedBytes ?? null,
     })), options.owner, authority);
     if (!prepared.ok) {
       const group = prepared.capturedGroup;
       if (group === null) throw new Error(prepared.error.message);
+      if (publicationOwnsDraft) draft = { ...previous, retainedPublicationLineage: new Set([...previous.retainedPublicationLineage, group.id]) };
       reviewed = null;
       needsRecovery = true;
       recovery = [recoveryEntry(group), ...recovery.filter((entry) => entry.id !== group.id)];
       message = `${prepared.error.message} Review checkpoint ${group.id} before any further writes.`;
       return;
     }
-    const previous = draft;
     const result = await options.workspace.checkpoints.publishCuration(prepared.value.id, authority);
     reviewed = null;
     needsRecovery = true;
     if (!result.ok) {
+      if (publicationOwnsDraft) draft = { ...previous, retainedPublicationLineage: new Set([...previous.retainedPublicationLineage, prepared.value.id]) };
       recovery = [recoveryEntry(prepared.value), ...recovery.filter((entry) => entry.id !== prepared.value.id)];
       message = `${result.error.message} Review checkpoint ${prepared.value.id} before any further writes.`;
       return;
@@ -603,6 +617,12 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     recovery = [recoveryEntry(publication), ...recovery.filter((entry) => entry.id !== publication.id)];
     const failed = publication.files.find((file) => file.status !== "written");
     if (failed !== undefined) {
+      const acceptedInPublication = publication.files.some((file) => file.writeReceipt || options.workspace.curationPending(file.path)?.groupId === publication.id);
+      if (publicationOwnsDraft) {
+        draft = acceptedInPublication
+          ? { ...previous, retainedPublicationId: publication.id, retainedPublicationLineage: new Set([publication.id]) }
+          : { ...previous, retainedPublicationLineage: new Set([...previous.retainedPublicationLineage, publication.id]) };
+      }
       message = `Publication stopped at ${failed.path}: ${failed.message ?? failed.status}. Review the current remaining changes or inverse; nothing was blindly retried.`;
       return;
     }
@@ -733,8 +753,9 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
         const previous = draft;
         const pending = options.workspace.curationPending(request.path);
         if (pending === null) throw new Error("There is no accepted-unsaved curation buffer at this path.");
-        if ([...draft.targets.keys()].some((path) => path !== curationPathKey(request.path))) {
-          throw new Error("Apply or discard the unrelated staged changes before discarding an accepted curation buffer.");
+        const hasLaterDraft = draft.targets.size > 0 || undo.length > 0 || redo.length > 0 || insertion !== null;
+        if (hasLaterDraft && draft.retainedPublicationId !== pending.groupId) {
+          throw new Error("Apply, undo, or discard later staged changes before discarding this accepted curation buffer.");
         }
         await scope(request.path);
         if (!await ownsPending(request.path)) throw new Error("This accepted buffer belongs to a different original game.");

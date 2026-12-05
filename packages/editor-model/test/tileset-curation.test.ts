@@ -100,7 +100,7 @@ test("accepted buffer discard refuses unrelated staged work and preserves its Un
   const openedB = await other.dispatch({ action: "open", path: B }); ok(openedB.ok);
   const editedB = await other.dispatch({ action: "operate", operation: { kind: "move", position: 2 } }); ok(editedB.ok);
   const refused = await other.dispatch({ action: "discard-accepted", path: A }); ok(!refused.ok);
-  match(refused.error.message, /unrelated staged changes/);
+  match(refused.error.message, /later staged changes/);
   const stillStaged = await other.dispatch({ action: "display", columns: 8 }); ok(stillStaged.ok);
   equal(stillStaged.value.staged, true);
   equal(stillStaged.value.canUndo, true);
@@ -108,9 +108,95 @@ test("accepted buffer discard refuses unrelated staged work and preserves its Un
   equal(f.workspace.curationPending(A)?.acceptedEditId, pending.acceptedEditId);
   const undone = await other.dispatch({ action: "undo" }); ok(undone.ok);
   deepEqual(undone.value.left!.rows.map((row) => row.picture!.rgba[0]), [70, 80]);
+  const refusedRedo = await other.dispatch({ action: "discard-accepted", path: A });
+  ok(!refusedRedo.ok); match(refusedRedo.error.message, /later staged changes/);
+  const redoRetained = await other.dispatch({ action: "display", columns: 8 }); ok(redoRetained.ok);
+  equal(redoRetained.value.canRedo, true);
   equal(f.workspace.curationPending(A)?.acceptedEditId, pending.acceptedEditId);
   equal(opened.document.getSnapshot().dirty, true);
 });
+test("accepted discard protects same-path Undo/Redo and insertion previews from a reopened session", async () => {
+  const isoPath = "Tiles/preview.iso";
+  const detail = tilesetDetail(150)!;
+  const pixels = new Uint8Array(detail.size * detail.size * detail.bytesPerPixel);
+  const iso = writeTileset({ version: 30, detail, tiles: [{ pixels }], residue: new Uint8Array() });
+  ok(iso.ok);
+  const f = fixture({ [isoPath]: iso.value }); await f.workspace.open(A);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  f.refuse(A);
+  await f.confirm((await f.send({ action: "review" })).review!);
+  const pending = f.workspace.curationPending(A); ok(pending !== null);
+
+  await f.send({ action: "cancel" });
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "blank" } });
+  const undone = await f.send({ action: "undo" });
+  equal(undone.staged, false);
+  equal(undone.canRedo, true);
+  const refusedRedo = await f.port.dispatch({ action: "discard-accepted", path: A });
+  ok(!refusedRedo.ok); match(refusedRedo.error.message, /later staged changes/);
+  const remains = await f.send({ action: "display", columns: 8 });
+  equal(remains.canRedo, true);
+  equal(f.workspace.curationPending(A)?.acceptedEditId, pending.acceptedEditId);
+
+  const preview = f.newPort();
+  ok((await preview.dispatch({ action: "open", path: isoPath })).ok);
+  ok((await preview.dispatch({ action: "choose", pane: "right", path: B, discardDraft: false })).ok);
+  ok((await preview.dispatch({ action: "select", pane: "right", index: 1 })).ok);
+  ok((await preview.dispatch({ action: "select", pane: "left", index: 1 })).ok);
+  const insertion = await preview.dispatch({ action: "operate", operation: { kind: "insert", position: 2, newTilePath: null } });
+  ok(insertion.ok); ok(insertion.value.insertionPreview !== null);
+  const refusedPreview = await preview.dispatch({ action: "discard-accepted", path: A });
+  ok(!refusedPreview.ok); match(refusedPreview.error.message, /Insert or cancel the decoded preview/);
+  const acceptedPreview = await preview.dispatch({ action: "accept-insertion" });
+  ok(acceptedPreview.ok); equal(acceptedPreview.value.staged, true);
+  equal(f.workspace.curationPending(A)?.acceptedEditId, pending.acceptedEditId);
+});
+
+test("a failed multi-file publication permits discard of its own accepted member", async () => {
+  const f = fixture(); await f.workspace.open(A); await f.workspace.open(B);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "choose", pane: "right", path: B, discardDraft: false });
+  await f.send({ action: "select", pane: "left", index: 1 });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  await f.send({ action: "select", pane: "right", index: 1 });
+  await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
+  f.refuse(B);
+  const failed = await f.confirm((await f.send({ action: "review" })).review!);
+  equal(failed.needsRecovery, true);
+  const pending = f.workspace.curationPending(B); ok(pending !== null);
+  deepEqual(reds(f.host.bytesOf(A)!), [20, 30, 10]);
+  deepEqual(reds(f.host.bytesOf(B)!), [70, 80]);
+
+  const discarded = await f.send({ action: "discard-accepted", path: B });
+  equal(discarded.staged, false);
+  equal(f.workspace.curationPending(B), null);
+  deepEqual(reds(f.host.bytesOf(A)!), [20, 30, 10]);
+  deepEqual(reds(f.host.bytesOf(B)!), [70, 80]);
+});
+test("retrying a retained same-path publication replaces its discard authority", async () => {
+  const f = fixture(); await f.workspace.open(A);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "select", pane: "left", index: 1 });
+  await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
+  f.refuse(A);
+  const first = await f.confirm((await f.send({ action: "review" })).review!);
+  equal(first.needsRecovery, true);
+  const firstPending = f.workspace.curationPending(A); ok(firstPending !== null);
+
+  const recovery = await f.send({ action: "recover", groupId: firstPending.groupId, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  ok(recovery.review !== null);
+  const retried = await f.confirm(recovery.review);
+  equal(retried.needsRecovery, true);
+  const retryPending = f.workspace.curationPending(A); ok(retryPending !== null);
+  ok(retryPending.groupId !== firstPending.groupId);
+
+  const discarded = await f.send({ action: "discard-accepted", path: A });
+  equal(discarded.staged, false);
+  equal(f.workspace.curationPending(A), null);
+});
+
 function reds(bytes: Uint8Array): readonly number[] { const read = readTileset(bytes); ok(read.ok); return read.value.tiles.map((tile) => tile.pixels[0]!); }
 
 test("draft previews use row-major pixels, display columns are view-only, and cancel creates no history", async () => {
@@ -444,6 +530,43 @@ test("failed progress persistence retains the draft and permits fresh reviewed r
   deepEqual(reds(f.host.bytesOf(A)!), [20, 30, 10]);
 });
 
+test("an unrelated remaining recovery cannot inherit another retained draft's discard authority", async () => {
+  const unrelatedPath = "Tiles/unrelated.tst";
+  const f = fixture({ [unrelatedPath]: sheet([40, 50, 60]) });
+  await f.workspace.open(A);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  f.refuse(A);
+  const firstFailure = await f.confirm((await f.send({ action: "review" })).review!);
+  equal(firstFailure.needsRecovery, true);
+  const pendingA = f.workspace.curationPending(A); ok(pendingA !== null);
+  const groupA = (await f.groups()).find((group) => group.files.some((file) => file.path === A)); ok(groupA !== undefined);
+
+  await f.workspace.open(unrelatedPath);
+  const otherPort = f.newPort();
+  ok((await otherPort.dispatch({ action: "open", path: unrelatedPath })).ok);
+  ok((await otherPort.dispatch({ action: "operate", operation: { kind: "move", position: 3 } })).ok);
+  f.refuse(unrelatedPath);
+  const otherReview = await otherPort.dispatch({ action: "review" }); ok(otherReview.ok);
+  const otherFailure = await otherPort.dispatch({ action: "confirm", reviewId: otherReview.value.review!.id, acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true });
+  ok(otherFailure.ok); equal(otherFailure.value.needsRecovery, true);
+  const groupB = (await f.groups()).find((group) => group.id !== groupA.id && group.files.some((file) => file.path === unrelatedPath)); ok(groupB !== undefined);
+
+  const recovery = await f.send({ action: "recover", groupId: groupB.id, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  ok(recovery.review !== null); equal(recovery.review.refusals.length, 0);
+  const failedRecovery = await f.confirm(recovery.review);
+  equal(failedRecovery.needsRecovery, true);
+  const pendingB = f.workspace.curationPending(unrelatedPath); ok(pendingB !== null);
+  const refused = await f.port.dispatch({ action: "discard-accepted", path: unrelatedPath });
+  if (refused.ok) throw new Error(`discard succeeded; A=${pendingA.groupId}, B=${pendingB.groupId}, recovery=${JSON.stringify(failedRecovery.recovery)}, published=${failedRecovery.published}`);
+  match(refused.error.message, /later staged changes/);
+  const retained = await f.send({ action: "display", columns: 8 });
+  equal(retained.staged, true);
+  equal(retained.left?.path, A);
+  equal(f.workspace.curationPending(A)?.acceptedEditId, pendingA.acceptedEditId);
+  equal(f.workspace.curationPending(unrelatedPath)?.acceptedEditId, pendingB.acceptedEditId);
+});
+
 test("manifest capture followed by protection failure immediately exposes retained draft and pending group", async () => {
   const f = fixture();
   await f.send({ action: "open", path: A });
@@ -468,6 +591,41 @@ test("manifest capture followed by protection failure immediately exposes retain
   equal((await f.confirm(fresh.review!)).published, true);
   deepEqual(reds(f.host.bytesOf(A)!), [20, 30, 10]);
 });
+test("related recovery lineage transfers discard provenance only after later target acceptance", async () => {
+  const f = fixture();
+  await f.workspace.open(A);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  f.refuse(A);
+  const first = await f.confirm((await f.send({ action: "review" })).review!);
+  equal(first.needsRecovery, true);
+  const pending = f.workspace.curationPending(A); ok(pending !== null);
+
+  const recovery = await f.send({ action: "recover", groupId: pending.groupId, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  ok(recovery.review !== null);
+  f.refuseProtection(true);
+  const blocked = await f.confirm(recovery.review);
+  equal(blocked.needsRecovery, true);
+  match(blocked.message!, /protection write refused/);
+  equal(f.workspace.curationPending(A)?.groupId, pending.groupId);
+  const groups = await f.groups();
+  equal(groups.length, 2);
+  ok(groups.some((group) => group.id !== pending.groupId), "the failed G2 capture remains available for recovery");
+  f.refuseProtection(false);
+  const g2 = groups.find((group) => group.id !== pending.groupId);
+  ok(g2 !== undefined);
+  const retry = await f.send({ action: "recover", groupId: g2.id, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  ok(retry.review !== null);
+  const failedAgain = await f.confirm(retry.review);
+  equal(failedAgain.needsRecovery, true);
+  const retryPending = f.workspace.curationPending(A); ok(retryPending !== null);
+  ok(retryPending.groupId !== pending.groupId, "G3 owns the newly accepted but unsaved buffer");
+
+  const discarded = await f.send({ action: "discard-accepted", path: A });
+  equal(discarded.staged, false);
+  equal(f.workspace.curationPending(A), null);
+});
+
 
 test("cached session checks receiving authority at dequeue and after checkpoint capture", async () => {
   const f = fixture();

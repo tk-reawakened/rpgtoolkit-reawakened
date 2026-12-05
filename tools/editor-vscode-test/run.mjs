@@ -478,30 +478,33 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
       const token = persistentFs.token;
       const trace = `async (kind, value) => { const response = await fetch("http://127.0.0.1:${bridgePort}/${token}", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "trace", kind, value }) }); if (!response.ok) throw new Error("Proof trace failed"); }`;
       const restoreGate = `async (uri) => { const response = await fetch("http://127.0.0.1:${bridgePort}/${token}", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "armNativeRestoreRead", path: uri.path }) }); if (!response.ok) throw new Error("Native restore proof gate failed"); }`;
-      const probes = [
-        [
-          "openCustomDocument: (uri, openContext) => core.openCustomDocument(uri, openContext.backupId)",
-          `openCustomDocument: (uri, openContext) => { void (${trace})("open", uri.path).then(() => (${trace})("open-uri", uri.toString())).catch((error) => console.error("[proof trace]", error)); return core.openCustomDocument(uri, openContext.backupId); }`,
-        ],
-        [
-          "resolveCustomEditor: async (document2, panel) => {",
-          `resolveCustomEditor: async (document2, panel) => { void (${trace})("resolve", JSON.stringify({ resource: document2.uri.toString(), viewType: panel.viewType })).catch((error) => console.error("[proof trace]", error));`,
-        ],
-        [
-          "saveCustomDocument: (document2) => core.saveCustomDocument(document2)",
-          `saveCustomDocument: (document2) => { void (${trace})("save", document2.uri.path).then(() => (${trace})("save-uri", document2.uri.toString())).catch((error) => console.error("[proof trace]", error)); return core.saveCustomDocument(document2); }`,
-        ],
-      ];
-      for (const [before, after] of probes) {
-        if (source.split(before).length !== 2) throw new Error("Built VS Code adapter no longer matches the proof instrumentation");
-        source = source.replace(before, after);
-      }
       const typedEditListener = /if \((\w+)\.includes\((\w+)\.document\.model\.kind\)\) listener\(\2\);/g;
       if ([...source.matchAll(typedEditListener)].length !== 1) throw new Error("Typed editor event listener no longer matches the proof instrumentation");
       source = source.replace(typedEditListener, (_match, kinds, event) => `if (${kinds}.includes(${event}.document.model.kind)) { void (${trace})("edit", JSON.stringify({ resource: ${event}.document.uri.toString(), modelKind: ${event}.document.model.kind, registeredKinds: ${kinds}, label: ${event}.label })).catch((error) => console.error("[proof trace]", error)); listener(${event}); }`);
       const nativeRestoreRead = /const current = wasDirty \? new TextEncoder\(\)\.encode\(textBeforeRead\) : await (vscode\d+)\.workspace\.fs\.readFile\(uri\);/g;
       if ([...source.matchAll(nativeRestoreRead)].length !== 1) throw new Error("Native restore read no longer matches the proof gate");
       source = source.replace(nativeRestoreRead, (_match, vscodeBinding) => `const current = wasDirty ? new TextEncoder().encode(textBeforeRead) : await (async () => { await (${restoreGate})(uri); return ${vscodeBinding}.workspace.fs.readFile(uri); })();`);
+      const viewTypeProvider = /const viewTypeProvider = \{\s*\.\.\.provider,\s*onDidChangeCustomDocument: eventsForDocumentKind\(changes\.event, DOCUMENT_KINDS_BY_VIEW_TYPE\[viewType\]\)/g;
+      if ([...source.matchAll(viewTypeProvider)].length !== 1) throw new Error("Custom-editor resolve callback no longer matches the proof instrumentation");
+      source = source.replace(viewTypeProvider, `const viewTypeProvider = { ...provider, resolveCustomEditor: (document2, panel) => { void (${trace})("resolve", JSON.stringify({ resource: document2.uri.toString(), viewType })).catch((error) => console.error("[proof trace]", error)); return provider.resolveCustomEditor(document2, panel); }, onDidChangeCustomDocument: eventsForDocumentKind(changes.event, DOCUMENT_KINDS_BY_VIEW_TYPE[viewType])`);
+      const probes = [
+        [
+          "openCustomDocument: (uri, openContext) => core.openCustomDocument(uri, openContext.backupId)",
+          `openCustomDocument: (uri, openContext) => { void (${trace})("open", uri.path).then(() => (${trace})("open-uri", uri.toString())).then(() => (${trace})("backup-open", JSON.stringify({ resource: uri.toString(), backupId: openContext.backupId ?? null }))).catch((error) => console.error("[proof trace]", error)); return core.openCustomDocument(uri, openContext.backupId); }`,
+        ],
+        [
+          "saveCustomDocument: (document2) => core.saveCustomDocument(document2)",
+          `saveCustomDocument: (document2) => { void (${trace})("save", document2.uri.path).then(() => (${trace})("save-uri", document2.uri.toString())).catch((error) => console.error("[proof trace]", error)); return core.saveCustomDocument(document2); }`,
+        ],
+        [
+          "backupCustomDocument: (document2, backupContext) => core.backupCustomDocument(document2, backupContext.destination)",
+          `backupCustomDocument: (document2, backupContext) => (async () => { const record = async (kind, value) => { try { await (${trace})(kind, value); } catch (error) { console.error("[proof trace]", error); } }; const resource = document2.uri.toString(); const destination = backupContext.destination.toString(); await record("backup-request", JSON.stringify({ resource, destination, dirty: document2.model.getSnapshot().dirty })); const backup = await core.backupCustomDocument(document2, backupContext.destination); await record("backup-created", JSON.stringify({ resource, destination, id: backup.id })); return { id: backup.id, delete: async () => { await record("backup-delete-start", JSON.stringify({ resource, destination, id: backup.id })); await backup.delete(); await record("backup-delete-done", JSON.stringify({ resource, destination, id: backup.id })); } }; })()`,
+        ],
+      ];
+      for (const [before, after] of probes) {
+        if (source.split(before).length !== 2) throw new Error(`Built VS Code adapter no longer matches proof instrumentation: ${before.slice(0, 90)}`);
+        source = source.replace(before, after);
+      }
       await route.fulfill({ response, body: source });
     });
     const registerContextRoutes = async () => {
@@ -519,8 +522,7 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
       historyPreviewTraceDiagnostics.push(`${++historyPreviewTraceSequence} stage=${stage} requestId=${requestId} ${clean}`);
       if (historyPreviewTraceDiagnostics.length > 128) historyPreviewTraceDiagnostics.shift();
     };
-    const newPage = async () => {
-      const page = await browser.newPage();
+    const attachPageDiagnostics = (page) => {
       page.on("console", (message) => {
         const text = message.text();
         if (designProof && /(?:violates|violating).*Content Security Policy.*style-src/i.test(text)) styleCspViolations.push(text.replaceAll(persistentFs.token, "[redacted]"));
@@ -536,7 +538,29 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
       });
       page.on("pageerror", (error) => recordBrowserDiagnostic(`[pageerror] ${error.stack ?? error.message}`));
       page.on("requestfailed", (request) => recordBrowserDiagnostic(`[requestfailed] ${request.url()}: ${request.failure()?.errorText ?? "unknown failure"}`));
+    };
+    const newPage = async () => {
+      const page = await browser.newPage();
+      attachPageDiagnostics(page);
       return page;
+    };
+    const openJournalOnlyWindow = async (currentPage) => {
+      const workspacePath = ".tkr-journal-only.code-workspace";
+      const workspaceUri = `tkr-testfs://${persistentFs.authority}/`;
+      await writeBacking(workspacePath, new TextEncoder().encode(JSON.stringify({ folders: [{ uri: workspaceUri }] })));
+      const popupPromise = browser.waitForEvent("page", { timeout: 30_000 });
+      await currentPage.keyboard.press("ControlOrMeta+Shift+P");
+      const input = currentPage.locator(".quick-input-widget input:visible");
+      await expect(input).toHaveCount(1);
+      await input.fill(">Test: Open Journal-only Recovery Workspace");
+      const command = currentPage.getByRole("option", { name: "Test: Open Journal-only Recovery Workspace", exact: true }).first();
+      await expect(command).toBeVisible();
+      await command.click();
+      const popup = await popupPromise;
+      attachPageDiagnostics(popup);
+      await popup.waitForLoadState("domcontentloaded");
+      await expect(popup.locator(".monaco-workbench")).toBeVisible();
+      return popup;
     };
     const page = await newPage();
     const restart = async (currentPage, offlineBytes) => {
@@ -612,6 +636,11 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
       try { await chmod(target, mode); } catch (error) { cleanupErrors.push(error); }
       const combined = combineProofErrors(failure, cleanupErrors);
       if (combined !== undefined) throw combined;
+    };
+    const withBackingWritePersistedThenRefused = async (path, check) => {
+      persistentFs.persistThenFailWriteAt(`/${path.replace(/^\/+/, "")}`);
+      try { await check(); }
+      finally { persistentFs.allowWrites(); }
     };
     const withCheckpointWriteRefused = async (check) => {
       persistentFs.failWritesUnder("/.tkr-history/groups");
@@ -717,7 +746,10 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
       await mkdir(screenshotDirectory, { recursive: true });
       await runVscodeCurationProof(page, expect, workbenchUrl, {
         readBacking, readCheckpointGroups: checkpointGroups, screenshotDirectory,
-        failWritesUnder: persistentFs.failWritesUnder, allowWrites: persistentFs.allowWrites, withBackingWriteRefused, restart,
+        failWritesUnder: persistentFs.failWritesUnder, allowWrites: persistentFs.allowWrites, withBackingWriteRefused,
+        withBackingWritePersistedThenRefused,
+        readPersistedWriteAttempt: (path) => persistentFs.persistedWriteAttempt(`/${path.replace(/^\/+/, "")}`),
+        writeBacking, restart,
         async installNativeFixture() {
           for (const file of nativeFixtures.ordinary) {
             await mkdir(dirname(resolve(proofWorkspace, file.path)), { recursive: true });
@@ -728,6 +760,8 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
           for (const file of nativeFixtures.managed) await writeBacking(file.path, file.bytes);
           return nativeFixtures.managed;
         },
+        readBackupEvents: persistentFs.backupEvents,
+        openJournalOnlyWindow,
       });
       console.log(`vscode.dev tileset curation host proof passed; screenshots: ${screenshotDirectory}`);
     } else if (looseSceneProof) {

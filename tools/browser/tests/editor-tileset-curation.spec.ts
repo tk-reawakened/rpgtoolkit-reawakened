@@ -113,10 +113,11 @@ async function confirmSaved(panel: Locator): Promise<void> {
     { timeout: 30_000, intervals: [100, 250, 500] },
   ).toBe(true);
 }
-test.use({ actionTimeout: 10_000, trace: "retain-on-failure" });
-
-test("browser host curates real legacy tilesets through review, cancel and saved reopen", async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
+async function setupCurationWorkspace(page: Page): Promise<{
+  readonly browser: Locator;
+  readonly boardCanvas: Locator;
+  readonly openBoard: (boardFile?: string) => Promise<void>;
+}> {
   const gameRoot = fileURLToPath(new URL("../../../docs/spec/examples/game", import.meta.url));
   const files: PickerFile[] = [];
   const collect = (directory: string): void => {
@@ -148,12 +149,19 @@ test("browser host curates real legacy tilesets through review, cancel and saved
       await page.keyboard.press("l");
     }
   };
+
   await openBoard();
-  const boardCanvas = page.locator("canvas.tkr-board-canvas:visible");
-  const boardBefore = await readPickedFile(page, `Game/Example/${CURATION_REFERENCE_BOARD}`);
-  await expect.poll(() => readBoardPixel(boardCanvas, 8, 8)).toEqual([23, 71, 199, 255]);
   const browser = page.getByRole("region", { name: "Tileset browser", exact: true });
   await expect(browser).toBeVisible();
+  return { browser, boardCanvas: page.locator("canvas.tkr-board-canvas:visible"), openBoard };
+}
+test.use({ actionTimeout: 10_000, trace: "retain-on-failure" });
+
+test("browser host curates real legacy tilesets through review, cancel and saved reopen", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  const { browser, boardCanvas, openBoard } = await setupCurationWorkspace(page);
+  const boardBefore = await readPickedFile(page, `Game/Example/${CURATION_REFERENCE_BOARD}`);
+  await expect.poll(() => readBoardPixel(boardCanvas, 8, 8)).toEqual([23, 71, 199, 255]);
   await browser.getByLabel("Source").selectOption(`Game/Example/${CURATION_A}`);
   await browser.getByRole("button", { name: "Curate tilesets", exact: true }).click();
   const panel = page.getByRole("region", { name: "Curate tilesets", exact: true });
@@ -291,6 +299,10 @@ test("browser host curates real legacy tilesets through review, cancel and saved
   await expect(browser.getByLabel("Source")).toHaveValue(`Game/Example/${CURATION_A}`);
   await expect.poll(() => readBoardPixel(boardCanvas, 8, 8)).toEqual([31, 177, 83, 255]);
   expect(await readPickedFile(page, `Game/Example/${CURATION_REFERENCE_BOARD}`)).toEqual(boardBefore);
+});
+test("browser host exports and imports GPH tilesets and converts isometric inserts", async ({ page }) => {
+  test.setTimeout(90_000);
+  const { browser } = await setupCurationWorkspace(page);
   await browser.getByRole("button", { name: "Curate tilesets", exact: true }).click();
   const reopenedPanel = page.getByRole("region", { name: "Curate tilesets", exact: true });
   await expect(reopenedPanel).toBeVisible();
@@ -423,6 +435,24 @@ test("browser host curates real legacy tilesets through review, cancel and saved
   expect([...convertedIsoPixels.value.slice(0, 4)]).toEqual([0, 0, 0, 0]);
   expect([...convertedIsoPixels.value.slice((30 * 32 + 1) * 4, (30 * 32 + 1) * 4 + 4)]).toEqual([186, 142, 147, 255]);
   expect([...imported32.value.tiles[1]!.pixels.slice(0, 3)]).toEqual([191, 73, 151]);
+});
+test("browser host reviews recovery and preserves references through deduplication", async ({ page }) => {
+  test.setTimeout(90_000);
+  const { browser, openBoard } = await setupCurationWorkspace(page);
+  await browser.getByLabel("Source").selectOption(`Game/Example/${CURATION_A}`);
+  await browser.getByRole("button", { name: "Curate tilesets", exact: true }).click();
+  const reopenedPanel = page.getByRole("region", { name: "Curate tilesets", exact: true });
+  const seedLeft = reopenedPanel.getByRole("region", { name: "Left tileset", exact: true });
+  const seedRight = reopenedPanel.getByRole("region", { name: "Right tileset", exact: true });
+  await reopenedPanel.getByLabel("Choose right tileset").selectOption(`Game/Example/${CURATION_B}`);
+  await seedRight.getByRole("button", { name: "Tile 1", exact: true }).click();
+  await seedLeft.getByRole("button", { name: "Tile 1", exact: true }).click();
+  await reopenedPanel.getByLabel("Insert position").fill("2");
+  await reopenedPanel.getByRole("button", { name: "Insert from other set", exact: true }).click();
+  await reopenedPanel.getByRole("button", { name: "Review", exact: true }).click();
+  const seedReview = reopenedPanel.getByRole("region", { name: "Review changes", exact: true });
+  await seedReview.getByLabel("I understand existing numeric references are not rewritten; untouched references may now point to different tiles or become invalid.").check();
+  await confirmSaved(reopenedPanel);
   await reopenedPanel.getByRole("button", { name: "Cancel", exact: true }).click();
   const beforeRecoveryReview = await readPickedFile(page, `Game/Example/${CURATION_A}`);
   await page.getByRole("button", { name: "Application menu", exact: true }).click();

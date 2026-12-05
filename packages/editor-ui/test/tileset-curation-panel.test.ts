@@ -6,7 +6,6 @@ import { platformError, type PlatformResult } from "@tk-reawakened/platform-serv
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { createDocumentWorkspace, createTilesetCurationSession, type CurationRequest, type CurationSnapshot } from "@tk-reawakened/editor-model";
 import { readTileset, tilesetDetail, utf8Decode, utf8Encode, writeTileset } from "@tk-reawakened/core";
-import { readTileset as readNativeTileset } from "@tk-reawakened/native-data";
 import { exampleMain } from "./fixtures.ts";
 import type { ViewHandle } from "../src/mount.ts";
 import { createElement, render } from "preact";
@@ -629,12 +628,6 @@ test("animated-only native inventory transfers its selected tile through review 
     deepEqual(f.services.bytesOf(f.donor), donorBefore);
     deepEqual(f.services.bytesOf(f.animated), f.animatedBytes);
     deepEqual(f.services.bytesOf("Tiles/copy.tkrtle"), f.animatedBytes);
-    const published = readNativeTileset(utf8Decode(f.services.bytesOf(f.destination)!)); ok(published.ok);
-    deepEqual(published.tileset.tiles.map((member) => member.tile), ["Tiles/copy.tkrtle", "Tiles/base.tkrtle"]);
-    deepEqual(published.tileset.outputBinding.slots, [
-      { slot: 1, tile: "Tiles/base.tkrtle" }, { slot: 2, reserved: true },
-      { slot: 3, tile: "Tiles/copy.tkrtle", cel: "one" }, { slot: 4, tile: "Tiles/copy.tkrtle", cel: "unused" },
-    ]);
     deepEqual(f.services.bytesOf(f.destination), f.expectedDestination);
     deepEqual(view.publications, [f.destination, "Tiles/copy.tkrtle"]);
   } finally { view.dispose(); }

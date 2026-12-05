@@ -120,13 +120,14 @@ type ReviewedCurationDocument = AnyDocument & {
     readonly retirement: { readonly beforeRevision: number; readonly afterRevision: number } | null;
   }>;
 };
-type ReviewedRevert = (expectedHead: string, isCurrent: () => boolean) => Promise<RevertResult>;
+type ReviewedRevert = (expectedHead: string, acceptedBuffer: Uint8Array, priorUnreceiptedBuffer: Uint8Array | null, isCurrent: () => boolean) => Promise<RevertResult>;
 export interface CurationPendingState {
   readonly path: string;
   readonly groupId: string;
   readonly acceptedEditId: string;
   readonly acceptedRevision: number;
   readonly acceptedBuffer: Uint8Array;
+  readonly priorUnreceiptedBuffer: Uint8Array | null;
   readonly reviewedDisk: Uint8Array | null;
   readonly authorityExactAtBackup: boolean;
 }
@@ -407,6 +408,17 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     return history;
   };
   const rememberCurationFailure = (document: AnyDocument, groupId: string, acceptedEditId: string, reviewedDisk: Uint8Array | null): void => {
+    const previous = pendingCuration.get(document.identity.key)?.state;
+    const currentFailedWrite = document instanceof BinaryDocument ? document.unreceiptedWriteBuffer() : null;
+    const previousPrior = previous?.priorUnreceiptedBuffer ?? null;
+    const previousAccepted = previous?.acceptedBuffer ?? null;
+    const priorUnreceiptedBuffer = reviewedDisk !== null && previousPrior !== null && sameBytes(previousPrior, reviewedDisk)
+      ? previousPrior.slice()
+      : reviewedDisk !== null && previousAccepted !== null && sameBytes(previousAccepted, reviewedDisk)
+        ? reviewedDisk.slice()
+        : reviewedDisk !== null && currentFailedWrite !== null && sameBytes(currentFailedWrite, reviewedDisk)
+          ? currentFailedWrite
+          : currentFailedWrite ?? previousPrior?.slice() ?? previousAccepted?.slice() ?? null;
     pendingCuration.set(document.identity.key, {
       document,
       state: {
@@ -415,6 +427,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         acceptedEditId,
         acceptedRevision: document.editRevision,
         acceptedBuffer: document.serialize(),
+        priorUnreceiptedBuffer,
         reviewedDisk: reviewedDisk?.slice() ?? null,
         authorityExactAtBackup: true,
       },
@@ -1025,7 +1038,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         }
         const reviewRevert = (document as AnyDocument & { readonly revertReviewed?: ReviewedRevert }).revertReviewed;
         const reverted = reviewRevert !== undefined
-          ? await reviewRevert.call(document, state.acceptedEditId, isReceivingCurrent ?? (() => true))
+          ? await reviewRevert.call(document, state.acceptedEditId, state.acceptedBuffer, state.priorUnreceiptedBuffer, isReceivingCurrent ?? (() => true))
           : await document.revert(state.acceptedEditId);
         if (!reverted.ok) return { ok: false, reason: "failed", failure: reverted.failure };
         if (pendingCuration.get(document.identity.key) === pending) pendingCuration.delete(document.identity.key);

@@ -468,7 +468,7 @@ test("curation discard refuses matching failed-write bytes before retiring its p
   };
   const workspace = createDocumentWorkspace({ projectId: "memory-project", services: { ...host, fs } });
   const opened = await workspace.open(path); ok(opened.ok);
-  const document = opened.document;
+  let document = opened.document;
   const authority: CurationPublicationAuthority = {
     reviewId: "ambiguous-write", purpose: "initial", restores: null, isCurrent: () => true,
     unchangedPrerequisites: [], validate: async () => null, guard: async () => null, onAccepted: null,
@@ -483,14 +483,113 @@ test("curation discard refuses matching failed-write bytes before retiring its p
   equal(publication.value.files[0]?.status, "failed");
   deepEqual(host.bytesOf(path), accepted, "the host persisted bytes despite reporting failure");
   const pending = workspace.curationPending(path); ok(pending !== null);
+  workspace.release(document);
+  const reopened = await workspace.open(path); ok(reopened.ok);
+  document = reopened.document;
+  ok(document.restoreVersion(accepted).ok, "simulate recovered accepted revision in a fresh BinaryDocument");
+  equal(document.getSnapshot().edits.at(-1)?.editId, pending.acceptedEditId);
+  workspace.release(document);
+  ok(workspace.adopt(document, pending));
 
   const discarded = await workspace.discardCurationPending(path, pending.acceptedEditId, () => true);
   if (discarded.ok || discarded.reason !== "failed") throw new Error("Expected the ambiguous curation discard to be refused.");
-  match(discarded.failure.message, /durability was not confirmed/);
+  match(discarded.failure.message, /durability is not confirmed/);
   equal(workspace.curationPending(path)?.acceptedEditId, pending.acceptedEditId);
   deepEqual(document.serialize(), accepted);
   equal(document.getSnapshot().dirty, true);
   equal((await document.save("manual")).ok, false);
+  workspace.dispose();
+});
+
+test("curation discard refuses earlier unreceipted bytes after a later reviewed replacement is refused before save", async () => {
+  const path = "Tiles/curation-replacement.tst";
+  const before = exampleTileset(1);
+  const firstAccepted = exampleTileset(2);
+  const laterAccepted = exampleTileset(3);
+  const newestAccepted = exampleTileset(4);
+  const host = createMemoryPlatformServices({ files: { [path]: before } });
+  let persistFirstWriteThenFail = true;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, target, bytes) {
+      if (target === path && persistFirstWriteThenFail) {
+        persistFirstWriteThenFail = false;
+        const persisted = await host.fs.writeProject(project, target, bytes);
+        ok(persisted.ok);
+        return platformError("io-error", "first write persisted but durability report failed");
+      }
+      if (target === path) return platformError("io-error", "replacement refused before persistence");
+      return host.fs.writeProject(project, target, bytes);
+    },
+  };
+  let reviewedWrites = 0;
+  const workspace = createDocumentWorkspace({
+    projectId: "memory-project", services: { ...host, fs },
+    restoreOpenDocument: async (_document, _editId, _groupId, saveReviewed) => {
+      reviewedWrites += 1;
+      if (saveReviewed === null) throw new Error("expected each publication's reviewed save callback");
+      return saveReviewed();
+    },
+  });
+  const opened = await workspace.open(path); ok(opened.ok);
+  const authority = (reviewId: string, purpose: CurationPublicationAuthority["purpose"], restores: string | null): CurationPublicationAuthority => ({
+    reviewId, purpose, restores, isCurrent: () => true,
+    unchangedPrerequisites: [], validate: async () => null, guard: async () => null, onAccepted: null,
+  });
+  const firstAuthority = authority("first-failed-write", "initial", null);
+  const first = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: firstAccepted, expectedBefore: before, checkpointBefore: before }],
+    { mainPath: "Main/example.gam", projectFolder: "" }, firstAuthority,
+  );
+  ok(first.ok);
+  const firstResult = await workspace.checkpoints.publishCuration(first.value.id, firstAuthority);
+  ok(firstResult.ok); equal(firstResult.value.files[0]?.status, "failed");
+  deepEqual(host.bytesOf(path), firstAccepted);
+
+  const replacementAuthority = authority("refused-replacement", "inverse", first.value.id);
+  const replacement = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: laterAccepted, expectedBefore: firstAccepted, checkpointBefore: firstAccepted }],
+    { mainPath: "Main/example.gam", projectFolder: "" }, replacementAuthority,
+  );
+  if (!replacement.ok) throw new Error(replacement.error.message);
+  const replacementResult = await workspace.checkpoints.publishCuration(replacement.value.id, replacementAuthority);
+  ok(replacementResult.ok); equal(replacementResult.value.files[0]?.status, "failed");
+  equal(reviewedWrites, 2);
+  deepEqual(host.bytesOf(path), firstAccepted);
+
+  const thirdAuthority = authority("third-refused-replacement", "inverse", replacement.value.id);
+  const third = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: newestAccepted, expectedBefore: laterAccepted, checkpointBefore: firstAccepted }],
+    { mainPath: "Main/example.gam", projectFolder: "" }, thirdAuthority,
+  );
+  if (!third.ok) throw new Error(third.error.message);
+  const thirdResult = await workspace.checkpoints.publishCuration(third.value.id, thirdAuthority);
+  ok(thirdResult.ok); equal(thirdResult.value.files[0]?.status, "failed");
+  equal(reviewedWrites, 3, "both replacement saves were refused before persistence");
+  const pending = workspace.curationPending(path); ok(pending !== null);
+  deepEqual(pending.acceptedBuffer, newestAccepted);
+  deepEqual(pending.priorUnreceiptedBuffer, firstAccepted);
+  deepEqual(host.bytesOf(path), firstAccepted);
+  const beforeRestart = await workspace.discardCurationPending(path, pending.acceptedEditId, () => true);
+  if (beforeRestart.ok || beforeRestart.reason !== "failed") throw new Error("Expected the earlier unreceipted write to block live discard.");
+  match(beforeRestart.failure.message, /unreceipted bytes are still on disk/);
+
+  // Reconstruct the session over the bytes that survived all three writes. Only the pending backup remembers A.
+  workspace.release(opened.document);
+  const reopened = await workspace.open(path); ok(reopened.ok);
+  ok(reopened.document.restoreVersion(firstAccepted).ok);
+  ok(reopened.document.restoreVersion(laterAccepted).ok);
+  ok(reopened.document.restoreVersion(newestAccepted).ok);
+  equal(reopened.document.getSnapshot().edits.at(-1)?.editId, pending.acceptedEditId);
+  workspace.release(reopened.document);
+  ok(workspace.adopt(reopened.document, pending));
+
+  const discarded = await workspace.discardCurationPending(path, pending.acceptedEditId, () => true);
+  if (discarded.ok || discarded.reason !== "failed") throw new Error("Expected the earlier unreceipted write to block discard after recovery.");
+  match(discarded.failure.message, /unreceipted bytes are still on disk/);
+  equal(workspace.curationPending(path)?.acceptedEditId, pending.acceptedEditId);
+  deepEqual(reopened.document.serialize(), newestAccepted);
+  deepEqual(host.bytesOf(path), firstAccepted);
   workspace.dispose();
 });
 

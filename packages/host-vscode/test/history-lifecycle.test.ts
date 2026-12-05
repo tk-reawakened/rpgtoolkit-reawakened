@@ -8,10 +8,10 @@ import { asMainDocument, createDocumentWorkspace, kindById } from "@tk-reawakene
 import { platformError } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { recoverMainDocument, resolveRecoveryConflict } from "@tk-reawakened/host-vscode/testing";
-import { createGameEditorProvider, type GameDocument, type GameEditEvent, type GameEditorPort, type GameEditorProvider, type UriLike } from "../src/custom-editor.ts";
+import { createGameEditorProvider, RecoveryCleanupPendingError, type GameDocument, type GameEditEvent, type GameEditorPort, type GameEditorProvider, type UriLike } from "../src/custom-editor.ts";
 import { registerBoardUpgradeCommands } from "../src/board-upgrade-commands.ts";
 import { createVscodeTilesetCurationPort } from "../src/tileset-curation-host.ts";
-import { encodeBackup } from "../src/document-backup.ts";
+import { decodeBackup, encodeBackup } from "../src/document-backup.ts";
 import type { BridgeMessage } from "../src/document-bridge.ts";
 const boardExample = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/board/board_minor4.brd", import.meta.url)));
 
@@ -214,25 +214,60 @@ const curationPath = "Tiles/curation.tst";
 const copyPath = "Tiles/curation-copy.tst";
 const curationBefore = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail1.tst", import.meta.url)));
 const curationAfter = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail2.tst", import.meta.url)));
+const curationLater = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail3.tst", import.meta.url)));
+const curationLatest = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail4.tst", import.meta.url)));
 
-function curationHarness(main: Uint8Array) {
-  const host = createMemoryPlatformServices({ files: { [PATH]: main, [curationPath]: curationBefore } });
-  const root = { path: "/project" };
-  const folder = { uri: root, key: "memory-project" };
-  const uri = (path: string) => ({ path: `/project/${path}` });
+const journalKey = (projectId: string, uriPath: string): string => `${projectId}\0${uriPath}`;
+const cleanupTombstonePrefix = "TKR-REFUSED-REVERT-TOMBSTONE-1\n";
+const cleanupTombstone = (projectId: string, uriPath: string): Uint8Array =>
+  new TextEncoder().encode(`${cleanupTombstonePrefix}${JSON.stringify({ projectId, resource: uriPath })}`);
+const isCleanupTombstone = (bytes: Uint8Array): boolean =>
+  new TextDecoder().decode(bytes.subarray(0, cleanupTombstonePrefix.length)) === cleanupTombstonePrefix;
+const cleanupTombstoneOwns = (bytes: Uint8Array, projectId: string, uriPath: string): boolean => {
+  if (!isCleanupTombstone(bytes)) return false;
+  try {
+    const owner: unknown = JSON.parse(new TextDecoder().decode(bytes.subarray(cleanupTombstonePrefix.length)));
+    return typeof owner === "object" && owner !== null && "projectId" in owner && owner.projectId === projectId
+      && "resource" in owner && owner.resource === uriPath;
+  } catch { return false; }
+};
+function curationHarness(
+  main: Uint8Array,
+  scheduleAfterNativeRevert: (callback: () => void) => void = (callback) => callback(),
+  refusedRevertBackups = new Map<string, Uint8Array>(),
+  additionalFiles: Record<string, Uint8Array> = {},
+  projectRoot = "/project",
+  projectId = "memory-project",
+) {
+  const root = { path: projectRoot };
+  const folder = { uri: root, key: projectId };
+  const uri = (path: string) => ({ path: `${projectRoot}/${path}` });
+  const relativeCurationPath = projectRoot === "/project" ? curationPath : curationPath.split("/").at(-1)!;
+  const host = createMemoryPlatformServices({ project: { id: projectId, name: projectId }, files: { [PATH]: main, [relativeCurationPath]: curationBefore, ...additionalFiles } });
   const backups = new Map<string, Uint8Array>();
   let backupSequence = 0;
   let nextTargetWrite: (() => Promise<void>) | null = null;
   let nextTargetRead: (() => Promise<void>) | null = null;
+  let nextJournalWrite: (() => Promise<void>) | null = null;
+  let failNextJournalWrite = false;
+  let failNextTombstoneWrite = false;
+  let failNextLegacyDelete = false;
+  let failLegacyDeletes = false;
   let refuse = false;
   let persistRefusedWrite = false;
   let targetWriteAttempts = 0;
   let bypassWorkbenchCallback = false;
   let bypassWorkbenchRevert = false;
   let beforeWorkbenchRevert: (() => void) | null = null;
+  let returnBeforeWorkbenchCallback = false;
+  const settleTimers: { readonly expire: () => void; active: boolean }[] = [];
+  const afterDocumentOpen: (() => void)[] = [];
+  const settleTimerWaiters: (() => void)[] = [];
   let workbenchSaves = 0;
   let workbenchReverts = 0;
   let contentChanges = 0;
+  let workbenchDirty = false;
+  const errors: string[] = [];
   const events: GameEditEvent<UriLike>[] = [];
   let prompts = 0;
   let provider: GameEditorProvider<UriLike>;
@@ -242,7 +277,7 @@ function curationHarness(main: Uint8Array) {
     fileSystem: () => ({
       ...host.fs,
       readProject: async (project, path) => {
-        if (path === curationPath && nextTargetRead !== null) {
+        if (path === relativeCurationPath && nextTargetRead !== null) {
           const onRead = nextTargetRead;
           nextTargetRead = null;
           await onRead();
@@ -250,8 +285,8 @@ function curationHarness(main: Uint8Array) {
         return host.fs.readProject(project, path);
       },
       writeProject: async (project, path, bytes) => {
-        if (path === curationPath) targetWriteAttempts += 1;
-        if (path === curationPath && refuse) {
+        if (path === relativeCurationPath) targetWriteAttempts += 1;
+        if (path === relativeCurationPath && refuse) {
           refuse = false;
           if (persistRefusedWrite) {
             persistRefusedWrite = false;
@@ -260,7 +295,7 @@ function curationHarness(main: Uint8Array) {
           }
           return platformError("io-error", "simulated target storage failure");
         }
-        if (path === curationPath && nextTargetWrite !== null) {
+        if (path === relativeCurationPath && nextTargetWrite !== null) {
           const beforeWrite = nextTargetWrite;
           nextTargetWrite = null;
           await beforeWrite();
@@ -274,6 +309,64 @@ function curationHarness(main: Uint8Array) {
       const id = `backup-${++backupSequence}`;
       backups.set(id, bytes.slice());
       return id;
+    },
+    readRefusedRevertBackup: async (target, currentProjectId) => {
+      const scopedKey = journalKey(currentProjectId, target.path);
+      const scoped = refusedRevertBackups.get(scopedKey);
+      if (scoped !== undefined) {
+        const tombstone = scoped.byteLength === 0 || isCleanupTombstone(scoped);
+        if (!tombstone) return { bytes: scoped.slice(), legacy: false };
+        const legacy = refusedRevertBackups.get(target.path);
+        if (legacy !== undefined && legacy.byteLength !== 0) {
+          if (!cleanupTombstoneOwns(scoped, currentProjectId, target.path)) {
+            throw new RecoveryCleanupPendingError("An unowned legacy Revert copy blocks scoped tombstone cleanup.");
+          }
+          if (failLegacyDeletes || failNextLegacyDelete) {
+            failNextLegacyDelete = false;
+            throw new RecoveryCleanupPendingError("Legacy Revert cleanup is still pending.");
+          }
+          refusedRevertBackups.delete(target.path);
+        } else if (legacy !== undefined) refusedRevertBackups.delete(target.path);
+        refusedRevertBackups.delete(scopedKey);
+        return undefined;
+      }
+      const legacy = refusedRevertBackups.get(target.path);
+      return legacy === undefined || legacy.byteLength === 0 ? undefined : { bytes: legacy.slice(), legacy: true };
+    },
+    writeRefusedRevertBackup: async (target, currentProjectId, bytes, cleanupLegacy) => {
+      if (nextJournalWrite !== null) {
+        const beforeWrite = nextJournalWrite;
+        nextJournalWrite = null;
+        await beforeWrite();
+      }
+      if (bytes.byteLength === 0 && failNextTombstoneWrite) {
+        failNextTombstoneWrite = false;
+        throw new Error("simulated tombstone storage failure");
+      }
+      if (failNextJournalWrite) {
+        failNextJournalWrite = false;
+        throw new Error("simulated journal storage failure");
+      }
+      const storedBytes = cleanupLegacy ? cleanupTombstone(currentProjectId, target.path) : bytes;
+      refusedRevertBackups.set(journalKey(currentProjectId, target.path), storedBytes.slice());
+    },
+    deleteRefusedRevertBackup: async (target, currentProjectId, includeLegacy) => {
+      const scopedKey = journalKey(currentProjectId, target.path);
+      if (includeLegacy) {
+        if (failLegacyDeletes || failNextLegacyDelete) {
+          failNextLegacyDelete = false;
+          throw new Error("simulated legacy journal deletion failure");
+        }
+        refusedRevertBackups.delete(target.path);
+      }
+      refusedRevertBackups.delete(scopedKey);
+    },
+    deleteLegacyRefusedRevertBackup: async (target) => {
+      if (failLegacyDeletes || failNextLegacyDelete) {
+        failNextLegacyDelete = false;
+        throw new Error("simulated legacy journal deletion failure");
+      }
+      refusedRevertBackups.delete(target.path);
     },
     deleteBackup: async (destination) => { backups.delete(destination.path); },
     saveEditor: async (target) => {
@@ -290,15 +383,35 @@ function curationHarness(main: Uint8Array) {
       beforeWorkbenchRevert = null;
       before?.();
       const document = provider.openDocument(target);
-      if (document !== undefined) await provider.revertCustomDocument(document);
+      if (document === undefined) return;
+      const callback = deliverNativeRevert(document);
+      if (returnBeforeWorkbenchCallback) {
+        void callback.catch((error: unknown) => { errors.push(error instanceof Error ? error.message : String(error)); });
+        return;
+      }
+      await callback;
     },
-    markContentChanged: () => { contentChanges += 1; },
+    scheduleAfterNativeRevert,
+    scheduleAfterCustomDocumentOpen: (callback) => { afterDocumentOpen.push(callback); },
+    markContentChanged: () => { contentChanges += 1; workbenchDirty = true; },
+    reportError: (message) => { errors.push(message); },
+    startSettleTimer: (onExpire) => {
+      const timer = { active: true, expire: () => { if (timer.active) { timer.active = false; onExpire(); } } };
+      settleTimers.push(timer);
+      for (const resolve of settleTimerWaiters.splice(0)) resolve();
+      return { cancel: () => { timer.active = false; } };
+    },
     uriFor: (_folder, path) => uri(path),
     openEditor: async () => undefined,
     quickPick: async () => undefined,
     createCurationPort: createVscodeTilesetCurationPort,
   }, (event) => { events.push(event); });
   const { workspace } = provider.workspaceFor(folder);
+  async function deliverNativeRevert(document: GameDocument<UriLike>): Promise<void> {
+    // VS Code resets its dirty marker before it dispatches the provider callback; later content-change events restore it.
+    workbenchDirty = false;
+    await provider.revertCustomDocument(document);
+  }
   async function publishCuration(
     expectedBefore: Uint8Array = curationBefore,
     bytes: Uint8Array = curationAfter,
@@ -309,7 +422,7 @@ function curationHarness(main: Uint8Array) {
       unchangedPrerequisites: [], validate: async () => null, guard: async () => null, onAccepted: null,
     };
     const prepared = await workspace.checkpoints.prepareCuration(
-      [{ path: curationPath, bytes, expectedBefore, checkpointBefore }],
+      [{ path: relativeCurationPath, bytes, expectedBefore, checkpointBefore }],
       { mainPath: PATH, projectFolder: "" }, authority,
     );
     ok(prepared.ok, prepared.ok ? "" : prepared.error.message);
@@ -322,21 +435,41 @@ function curationHarness(main: Uint8Array) {
     const result = await publishCuration();
     equal(result.status, "failed");
     ok(result.message?.includes("simulated target storage failure"), result.message ?? "");
-    ok(workspace.curationPending(curationPath) !== null);
+    ok(workspace.curationPending(relativeCurationPath) !== null);
   }
   return {
-    host, provider, workspace, uri, events, publishCuration, failCuration,
+    refusedRevertBackups,
+    host, provider, workspace, uri, events, publishCuration, failCuration, deliverNativeRevert, errors,
     skipWorkbenchCallback: () => { bypassWorkbenchCallback = true; },
     skipWorkbenchRevertCallback: () => { bypassWorkbenchRevert = true; },
     persistThenRefuseNextWrite: () => { refuse = true; persistRefusedWrite = true; },
     refuseNextWrite: () => { refuse = true; },
     editBeforeWorkbenchRevert: (edit: () => void) => { beforeWorkbenchRevert = edit; },
+    returnBeforeWorkbenchCallback: () => { returnBeforeWorkbenchCallback = true; },
+    expireNextSettleTimer: async () => {
+      let timer = settleTimers.find((entry) => entry.active);
+      while (timer === undefined) {
+        await new Promise<void>((resolve) => settleTimerWaiters.push(resolve));
+        timer = settleTimers.find((entry) => entry.active);
+      }
+      timer.expire();
+    },
     pauseNextWrite: (beforeWrite: () => Promise<void>) => { nextTargetWrite = beforeWrite; },
     pauseNextRead: (onRead: () => Promise<void>) => { nextTargetRead = onRead; },
+    pauseNextJournalWrite: (beforeWrite: () => Promise<void>) => { nextJournalWrite = beforeWrite; },
+    failNextJournalWrite: () => { failNextJournalWrite = true; },
+    failNextTombstoneWrite: () => { failNextTombstoneWrite = true; },
+    failNextLegacyDelete: () => { failNextLegacyDelete = true; },
+    failLegacyDeletes: () => { failLegacyDeletes = true; },
+    allowLegacyDeletes: () => { failLegacyDeletes = false; },
+    runDocumentOpenNotifications: () => { for (const callback of afterDocumentOpen.splice(0)) callback(); },
     storeBackup: (id: string, bytes: Uint8Array) => { backups.set(id, bytes.slice()); },
+    backupBytes: (id: string) => backups.get(id)?.slice(),
     get contentChanges() { return contentChanges; },
     get workbenchSaves() { return workbenchSaves; },
     get workbenchReverts() { return workbenchReverts; },
+    get workbenchDirty() { return workbenchDirty; },
+    resetWorkbenchDirty: () => { workbenchDirty = false; },
     get prompts() { return prompts; },
     get targetWriteAttempts() { return targetWriteAttempts; },
   };
@@ -415,12 +548,14 @@ test("Workbench Revert clears only the discarded curation guard and never asks a
     document.viewSettled(id);
     return true;
   });
-  await f.provider.revertCustomDocument(document);
+  await f.deliverNativeRevert(document);
   deepEqual(settlements, ["query", "revert"]);
   equal(f.prompts, 0);
   equal(f.workbenchReverts, 0, "the delivered native Revert callback does not request a nested Revert");
   equal(f.workspace.curationPending(curationPath), null);
   deepEqual(document.model.serialize(), curationBefore);
+  equal(f.contentChanges, 1, "successful Revert does not re-emit a dirty marker");
+  equal(f.workbenchDirty, false, "successful Revert leaves the workbench clean");
   ok(document.model.restoreVersion(curationAfter).ok);
   await f.provider.saveCustomDocument(document);
   deepEqual(f.host.bytesOf(curationPath), curationAfter);
@@ -444,6 +579,66 @@ test("curator-originated discard asks the workbench to deliver native Revert onc
   f.workspace.dispose();
 });
 
+test("curator Revert awaits the delivered callback's guarded disk read before returning (#4623)", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  f.returnBeforeWorkbenchCallback();
+  const readStarted = Promise.withResolvers<void>();
+  const finishRead = Promise.withResolvers<void>();
+  f.pauseNextRead(async () => { readStarted.resolve(); await finishRead.promise; });
+  const pending = f.workspace.curationPending(curationPath);
+  ok(pending);
+  const discarding = f.workspace.discardCurationPending(curationPath, pending.acceptedEditId);
+  await readStarted.promise;
+  let completed = false;
+  void discarding.then(() => { completed = true; });
+  await Promise.resolve();
+  equal(completed, false, "the command's early return cannot settle the guarded discard");
+  equal(f.workspace.curationPending(curationPath)?.acceptedEditId, pending.acceptedEditId);
+  deepEqual(document.model.serialize(), curationAfter);
+  finishRead.resolve();
+  const discarded = await discarding;
+  ok(discarded.ok);
+  equal(f.workbenchReverts, 1);
+  equal(f.workspace.curationPending(curationPath), null);
+  deepEqual(document.model.serialize(), curationBefore);
+  document.dispose();
+  f.workspace.dispose();
+});
+
+test("curator Revert reports journal cleanup failure after the workbench returns early (#4692)", async () => {
+  const f = curationHarness(rootMain);
+  const original = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  const originalPending = f.workspace.curationPending(curationPath);
+  ok(originalPending);
+  const legacy = encodeBackup(original.model, originalPending, original.recoveryBackupRevision);
+  f.refusedRevertBackups.set(f.uri(curationPath).path, legacy);
+  original.dispose();
+
+  f.failLegacyDeletes();
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  ok(document.recoveryJournalWasLegacy);
+  deepEqual(document.model.serialize(), curationAfter);
+  f.returnBeforeWorkbenchCallback();
+  f.failNextTombstoneWrite();
+  const pending = f.workspace.curationPending(curationPath);
+  ok(pending);
+  const discarded = await f.workspace.discardCurationPending(curationPath, pending.acceptedEditId);
+  ok(!discarded.ok && discarded.reason === "failed", JSON.stringify(discarded));
+  if (!discarded.ok && discarded.reason === "failed") {
+    ok(discarded.failure.message.includes("simulated tombstone storage failure"));
+  }
+  equal(f.workbenchReverts, 1);
+  const retained = f.refusedRevertBackups.get(journalKey("memory-project", f.uri(curationPath).path));
+  ok(retained && retained.byteLength > 0, "the failed tombstone write leaves the previous recovery copy intact");
+  deepEqual(document.model.serialize(), curationBefore);
+  deepEqual(f.host.bytesOf(curationPath), curationBefore);
+  document.dispose();
+  f.workspace.dispose();
+});
+
 test("curator Revert keeps the accepted buffer when VS Code does not deliver native Revert", async () => {
   const f = curationHarness(rootMain);
   const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
@@ -451,7 +646,9 @@ test("curator Revert keeps the accepted buffer when VS Code does not deliver nat
   f.skipWorkbenchRevertCallback();
   const pending = f.workspace.curationPending(curationPath);
   ok(pending);
-  const discarded = await f.workspace.discardCurationPending(curationPath, pending.acceptedEditId);
+  const discarding = f.workspace.discardCurationPending(curationPath, pending.acceptedEditId);
+  await f.expireNextSettleTimer();
+  const discarded = await discarding;
   ok(!discarded.ok && discarded.reason === "failed");
   if (!discarded.ok && discarded.reason === "failed") ok(discarded.failure.message.includes("did not deliver native Revert"));
   ok(f.workspace.curationPending(curationPath));
@@ -761,14 +958,21 @@ test("native Revert and ordinary Save preserve a pending curation after an unrec
   deepEqual(f.host.bytesOf(curationPath), curationAfter, "the host persisted the attempted bytes before reporting failure");
   const pending = f.workspace.curationPending(curationPath);
   ok(pending);
+  deepEqual(pending.acceptedBuffer, curationAfter, "the exact accepted document bytes are recorded for reviewed discard");
+  deepEqual(f.host.bytesOf(curationPath), pending.acceptedBuffer, "the unreceipted host write left those same accepted bytes on disk");
   deepEqual(document.model.serialize(), curationAfter);
   equal(document.model.getSnapshot().dirty, true, "a failed write keeps the native working copy unsaved");
 
   const attemptsAfterFailure = f.targetWriteAttempts;
-  await rejects(f.provider.revertCustomDocument(document), /revert|discard|write/i);
+  await rejects(f.deliverNativeRevert(document), /revert|discard|write/i);
   equal(f.workspace.curationPending(curationPath)?.acceptedEditId, pending.acceptedEditId);
   deepEqual(document.model.serialize(), curationAfter);
-  equal(document.model.getSnapshot().dirty, true, "a refused native Revert cannot clear VS Code's unsaved state");
+  equal(document.model.getSnapshot().dirty, true, "a refused native Revert keeps the model dirty");
+  equal(f.workbenchDirty, true, "the provider reasserts VS Code's dirty marker after its native reset");
+  equal(f.contentChanges, 2, "the refusal emits one content-change event without adding Undo history");
+  equal(f.events.length, 0, "a refused Revert creates no synthetic Undo entry");
+  equal(f.errors.length, 1, "the provider surfaces the refusal because VS Code does not await callback errors");
+  ok(f.errors[0]?.includes("durability is not confirmed"));
   deepEqual(f.host.bytesOf(curationPath), curationAfter);
 
   await rejects(f.provider.saveCustomDocument(document), /save|curation|review/i);
@@ -776,8 +980,759 @@ test("native Revert and ordinary Save preserve a pending curation after an unrec
   equal(f.workspace.curationPending(curationPath)?.acceptedEditId, pending.acceptedEditId);
   deepEqual(document.model.serialize(), curationAfter);
   equal(document.model.getSnapshot().dirty, true);
+  equal(f.workbenchDirty, true, "ordinary Save does not clear the restored dirty marker");
+  equal(f.contentChanges, 2);
   deepEqual(f.host.bytesOf(curationPath), curationAfter);
   document.dispose();
+  f.workspace.dispose();
+});
+test("a refused Revert survives backup deletion through durable recovery, while Save clears it (#4542)", async () => {
+  const afterRevert: (() => void)[] = [];
+  const retained = new Map<string, Uint8Array>();
+  const f = curationHarness(rootMain, (callback) => afterRevert.push(callback), retained);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  f.persistThenRefuseNextWrite();
+  await f.publishCuration();
+  const supersededBackup = await f.provider.backupCustomDocument(document, f.uri("superseded-backup"));
+  const backup = await f.provider.backupCustomDocument(document, f.uri("hot-exit-backup"));
+  equal(f.contentChanges, 1, "the failed curation was already reported dirty");
+  await rejects(f.provider.revertCustomDocument(document), /durability is not confirmed/);
+  equal(f.workspace.curationPending(curationPath)?.acceptedEditId !== undefined, true);
+  deepEqual(document.model.serialize(), curationAfter);
+  equal(retained.has(journalKey("memory-project", f.uri(curationPath).path)), true, "the refused native callback writes a durable recovery copy");
+  f.resetWorkbenchDirty();
+  const restoreAfterRevert = afterRevert.shift();
+  ok(restoreAfterRevert, "a refused callback schedules a post-Revert content change");
+  restoreAfterRevert();
+  equal(f.contentChanges, 2);
+  equal(f.workbenchDirty, true);
+  f.resetWorkbenchDirty();
+  await supersededBackup.delete();
+  equal(f.contentChanges, 2, "deleting an older backup does not consume the current refused-Revert marker");
+  equal(f.workbenchDirty, false);
+  await backup.delete();
+  equal(f.contentChanges, 3, "deleting the current backup reasserts dirty before its delete callback completes");
+  equal(f.workbenchDirty, true);
+  equal(f.workbenchDirty, true, "the post-delete content-change requests a recoverable hot-exit backup");
+  equal(document.model.getSnapshot().dirty, true);
+  deepEqual(f.host.bytesOf(curationPath), curationAfter);
+  const reopened = curationHarness(rootMain, undefined, retained, { [copyPath]: curationBefore });
+  const recoveredDocument = await reopened.provider.openCustomDocument(reopened.uri(curationPath), undefined);
+  equal(reopened.contentChanges, 0, "journal recovery waits for the document-open callback before reporting dirty");
+  deepEqual(recoveredDocument.model.serialize(), curationAfter);
+  equal(reopened.workspace.curationPending(curationPath)?.acceptedEditId !== undefined, true);
+  equal(recoveredDocument.model.getSnapshot().dirty, true);
+  reopened.runDocumentOpenNotifications();
+  equal(reopened.contentChanges, 1, "journal-only recovery marks the native custom document dirty");
+  equal(reopened.workbenchDirty, true);
+  equal(retained.has(journalKey("memory-project", reopened.uri(curationPath).path)), true, "adopting a backup does not consume the recovery journal");
+  const isolatedDocument = await reopened.provider.openCustomDocument(reopened.uri(copyPath), undefined);
+  deepEqual(isolatedDocument.model.serialize(), curationBefore);
+  equal(reopened.workspace.curationPending(copyPath), null);
+  equal(retained.has(journalKey("memory-project", reopened.uri(copyPath).path)), false, "another document URI does not share the retained recovery journal");
+  isolatedDocument.dispose();
+  recoveredDocument.dispose();
+  reopened.workspace.dispose();
+
+  const restarted = curationHarness(rootMain, undefined, retained);
+  const restartedDocument = await restarted.provider.openCustomDocument(restarted.uri(curationPath), undefined);
+  deepEqual(restartedDocument.model.serialize(), curationAfter);
+  equal(restarted.workspace.curationPending(curationPath)?.acceptedEditId !== undefined, true);
+  equal(restartedDocument.model.getSnapshot().dirty, true);
+  equal(retained.has(journalKey("memory-project", restarted.uri(curationPath).path)), true, "the recovery journal survives a second crash/reopen");
+  await restarted.provider.revertCustomDocument(restartedDocument);
+  equal(restarted.workspace.curationPending(curationPath), null);
+  deepEqual(restartedDocument.model.serialize(), curationBefore);
+  equal(restartedDocument.model.getSnapshot().dirty, false);
+  equal(retained.has(journalKey("memory-project", restarted.uri(curationPath).path)), false, "successful explicit discard retires the recovery journal");
+  restartedDocument.dispose();
+  restarted.workspace.dispose();
+
+  const newerRecovery = new Map<string, Uint8Array>();
+  const newer = curationHarness(rootMain, undefined, newerRecovery);
+  const newerDocument = await newer.provider.openCustomDocument(newer.uri(curationPath), undefined);
+  newer.persistThenRefuseNextWrite();
+  await newer.publishCuration();
+  await rejects(newer.provider.revertCustomDocument(newerDocument), /durability is not confirmed/);
+  const edited = newerDocument.model.restoreVersion(curationBefore, "Newer edit after refused Revert");
+  ok(edited.ok);
+  newerDocument.didEdit(edited.editId);
+  const newerBackup = await newer.provider.backupCustomDocument(newerDocument, newer.uri("newer-backup"));
+  await newerBackup.delete();
+  equal(newerRecovery.has(journalKey("memory-project", newer.uri(curationPath).path)), true);
+  newerDocument.dispose();
+  newer.workspace.dispose();
+  const afterNewerEdit = curationHarness(rootMain, undefined, newerRecovery);
+  const newestDocument = await afterNewerEdit.provider.openCustomDocument(afterNewerEdit.uri(curationPath), undefined);
+  deepEqual(newestDocument.model.serialize(), curationBefore, "the retained journal tracks edits made after a refused Revert");
+  const revokedAuthority = afterNewerEdit.workspace.curationPending(curationPath);
+  ok(revokedAuthority);
+  equal(revokedAuthority.authorityExactAtBackup, false, "a newer buffer cannot reuse exact reviewed-discard authority");
+  newestDocument.dispose();
+  afterNewerEdit.workspace.dispose();
+
+  const savedRecovery = new Map<string, Uint8Array>();
+  const saved = curationHarness(rootMain, undefined, savedRecovery);
+  const savedDocument = await saved.provider.openCustomDocument(saved.uri(curationPath), undefined);
+  saved.persistThenRefuseNextWrite();
+  await saved.publishCuration();
+  await rejects(saved.provider.revertCustomDocument(savedDocument), /durability is not confirmed/);
+  equal(savedRecovery.has(journalKey("memory-project", saved.uri(curationPath).path)), true);
+  const repaired = await saved.publishCuration(curationAfter, curationAfter, curationAfter);
+  equal(repaired.status, "written");
+  equal(saved.workspace.curationPending(curationPath), null);
+  await saved.provider.saveCustomDocument(savedDocument);
+  equal(savedRecovery.has(journalKey("memory-project", saved.uri(curationPath).path)), false, "a receipted repair and successful Save retire the failed-Revert recovery copy");
+  savedDocument.dispose();
+  saved.workspace.dispose();
+  const clean = curationHarness(rootMain);
+  const cleanDocument = await clean.provider.openCustomDocument(clean.uri(curationPath), undefined);
+  const cleanBackup = await clean.provider.backupCustomDocument(cleanDocument, clean.uri("clean-backup"));
+  await clean.provider.revertCustomDocument(cleanDocument);
+  await cleanBackup.delete();
+  equal(cleanDocument.model.getSnapshot().dirty, false, "successful Revert clears the model without reasserting dirty on backup deletion");
+  equal(clean.contentChanges, 0);
+  equal(clean.workbenchDirty, false);
+  cleanDocument.dispose();
+  clean.workspace.dispose();
+
+
+
+});
+
+test("save and Save As do not mark later edits saved while recovery-journal retirement is pending (#4677)", async () => {
+  const save = curationHarness(rootMain);
+  const saveDocument = await save.provider.openCustomDocument(save.uri(curationPath), undefined);
+  save.persistThenRefuseNextWrite();
+  await save.publishCuration();
+  await rejects(save.provider.revertCustomDocument(saveDocument), /durability is not confirmed/);
+  const repaired = await save.publishCuration(curationAfter, curationAfter, curationAfter);
+  equal(repaired.status, "written");
+  saveDocument.noteRefusedRevertBackup();
+  const saveStarted = Promise.withResolvers<void>();
+  const finishSaveJournal = Promise.withResolvers<void>();
+  save.pauseNextJournalWrite(async () => { saveStarted.resolve(); await finishSaveJournal.promise; });
+  const saving = save.provider.saveCustomDocument(saveDocument);
+  await Promise.race([saveStarted.promise, saving.then(() => { throw new Error("Save completed before recovery-journal cleanup began."); }, (error: unknown) => { throw error; })]);
+  const laterSaveEdit = saveDocument.model.restoreVersion(curationBefore, "Edit during journal retirement");
+  ok(laterSaveEdit.ok);
+  saveDocument.didEdit(laterSaveEdit.editId);
+  finishSaveJournal.resolve();
+  await rejects(saving, /changed while retiring its Revert recovery copy/);
+  equal(saveDocument.model.getSnapshot().dirty, true);
+  equal(save.workbenchDirty, true);
+  deepEqual(save.host.bytesOf(curationPath), curationAfter);
+  saveDocument.dispose();
+  save.workspace.dispose();
+
+  const saveAs = curationHarness(rootMain);
+  const saveAsDocument = await saveAs.provider.openCustomDocument(saveAs.uri(curationPath), undefined);
+  saveAs.persistThenRefuseNextWrite();
+  await saveAs.publishCuration();
+  await rejects(saveAs.provider.revertCustomDocument(saveAsDocument), /durability is not confirmed/);
+  const saveAsRepair = await saveAs.publishCuration(curationAfter, curationAfter, curationAfter);
+  equal(saveAsRepair.status, "written");
+  saveAsDocument.noteRefusedRevertBackup();
+  const saveAsStarted = Promise.withResolvers<void>();
+  const finishSaveAsJournal = Promise.withResolvers<void>();
+  saveAs.pauseNextJournalWrite(async () => { saveAsStarted.resolve(); await finishSaveAsJournal.promise; });
+  const savingAs = saveAs.provider.saveCustomDocumentAs(saveAsDocument, saveAs.uri("Tilesets/save-as-copy.tst"));
+  await Promise.race([saveAsStarted.promise, savingAs.then(() => { throw new Error("Save As completed before recovery-journal cleanup began."); }, (error: unknown) => { throw error; })]);
+  const laterSaveAsEdit = saveAsDocument.model.restoreVersion(curationBefore, "Edit during Save As journal retirement");
+  ok(laterSaveAsEdit.ok);
+  saveAsDocument.didEdit(laterSaveAsEdit.editId);
+  finishSaveAsJournal.resolve();
+  await rejects(savingAs, /changed while retiring its Revert recovery copy/);
+  equal(saveAsDocument.model.getSnapshot().dirty, true);
+  deepEqual(saveAs.host.bytesOf(curationPath), curationAfter);
+  saveAsDocument.dispose();
+  saveAs.workspace.dispose();
+});
+
+test("a newer recovery journal outranks a stale workbench backup (#4678)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const first = curationHarness(rootMain, undefined, retained);
+  const document = await first.provider.openCustomDocument(first.uri(curationPath), undefined);
+  first.persistThenRefuseNextWrite();
+  await first.publishCuration();
+  await rejects(first.provider.revertCustomDocument(document), /durability is not confirmed/);
+  const staleBackup = await first.provider.backupCustomDocument(document, first.uri("stale-backup"));
+  const staleBytes = first.backupBytes(staleBackup.id);
+  ok(staleBytes);
+  const newerEdit = document.model.restoreVersion(curationBefore, "Newer than stale workbench backup");
+  ok(newerEdit.ok);
+  document.didEdit(newerEdit.editId);
+  await document.refreshRefusedRevertBackup();
+  const currentBackup = await first.provider.backupCustomDocument(document, first.uri("current-backup"));
+  await currentBackup.delete();
+  document.dispose();
+  first.workspace.dispose();
+
+  const reopened = curationHarness(rootMain, undefined, retained);
+  reopened.storeBackup(staleBackup.id, staleBytes);
+  const recovered = await reopened.provider.openCustomDocument(reopened.uri(curationPath), staleBackup.id);
+  deepEqual(recovered.model.serialize(), curationBefore, "the newer journal buffer wins over a stale backup");
+  const pending = reopened.workspace.curationPending(curationPath);
+  ok(pending);
+  equal(pending.authorityExactAtBackup, false, "recovery does not restore reviewed-discard authority for newer edits");
+  const postRestartEdit = recovered.model.restoreVersion(curationAfter, "Edit after journal adoption");
+  ok(postRestartEdit.ok);
+  recovered.didEdit(postRestartEdit.editId);
+  await recovered.refreshRefusedRevertBackup();
+  const newestJournalBytes = retained.get(journalKey("memory-project", reopened.uri(curationPath).path));
+  ok(newestJournalBytes);
+  const newestRevision = decodeBackup(newestJournalBytes).modelRevision;
+  const staleRevision = decodeBackup(staleBytes).modelRevision;
+  ok(newestRevision !== null && staleRevision !== null && newestRevision > staleRevision, "the journal revision remains monotonic across a restart");
+  recovered.dispose();
+  reopened.workspace.dispose();
+  const secondRestart = curationHarness(rootMain, undefined, retained);
+  secondRestart.storeBackup(staleBackup.id, staleBytes);
+  const newestRecovered = await secondRestart.provider.openCustomDocument(secondRestart.uri(curationPath), staleBackup.id);
+  deepEqual(newestRecovered.model.serialize(), curationAfter, "a stale workbench backup still cannot overwrite post-restart edits");
+  newestRecovered.dispose();
+  secondRestart.workspace.dispose();
+});
+test("Undo advances recovery order when the retained journal refresh fails (#4690)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const first = curationHarness(rootMain, undefined, retained);
+  const document = await first.provider.openCustomDocument(first.uri(curationPath), undefined);
+  first.persistThenRefuseNextWrite();
+  await first.publishCuration();
+  await rejects(first.provider.revertCustomDocument(document), /durability is not confirmed/);
+
+  const edit = document.model.restoreVersion(curationBefore, "Pixel edit before Undo");
+  ok(edit.ok);
+  document.didEdit(edit.editId);
+  await document.refreshRefusedRevertBackup();
+  const journalKeyForDocument = journalKey("memory-project", first.uri(curationPath).path);
+  const staleJournal = retained.get(journalKeyForDocument);
+  ok(staleJournal);
+
+  const journalWriteStarted = Promise.withResolvers<void>();
+  const releaseJournalWrite = Promise.withResolvers<void>();
+  first.pauseNextJournalWrite(async () => {
+    journalWriteStarted.resolve();
+    await releaseJournalWrite.promise;
+  });
+  first.failNextJournalWrite();
+  first.events.at(-1)!.undo();
+  await journalWriteStarted.promise;
+  const backupPromise = first.provider.backupCustomDocument(document, first.uri("undo-newer-backup"));
+  releaseJournalWrite.resolve();
+  const backup = await backupPromise;
+  const freshBackup = first.backupBytes(backup.id);
+  ok(freshBackup);
+  deepEqual(retained.get(journalKeyForDocument), staleJournal, "the failed Undo journal refresh leaves only the older journal");
+  ok(decodeBackup(freshBackup).modelRevision! > decodeBackup(staleJournal).modelRevision!, "the Undo snapshot outranks the old journal");
+  document.dispose();
+  first.workspace.dispose();
+
+  const reopened = curationHarness(rootMain, undefined, retained);
+  reopened.storeBackup(backup.id, freshBackup);
+  const recovered = await reopened.provider.openCustomDocument(reopened.uri(curationPath), backup.id);
+  deepEqual(recovered.model.serialize(), curationAfter, "recovery keeps the pixels restored by Undo instead of reapplying the stale journal");
+  recovered.dispose();
+  reopened.workspace.dispose();
+});
+
+test("a curation workbench backup cannot lose its review guard under a different project-relative path (#4691)", async () => {
+  const first = curationHarness(rootMain);
+  const document = await first.provider.openCustomDocument(first.uri(curationPath), undefined);
+  first.persistThenRefuseNextWrite();
+  await first.publishCuration();
+  await rejects(first.provider.revertCustomDocument(document), /durability is not confirmed/);
+  const backup = await first.provider.backupCustomDocument(document, first.uri("guarded-backup"));
+  const bytes = first.backupBytes(backup.id);
+  ok(bytes);
+  document.dispose();
+  first.workspace.dispose();
+
+  const nested = curationHarness(rootMain, undefined, new Map(), {}, "/project/Tiles", "memory-project");
+  nested.storeBackup(backup.id, bytes);
+  await rejects(
+    nested.provider.openCustomDocument(nested.uri("curation.tst"), backup.id),
+    /belongs to Tiles\/curation\.tst, not curation\.tst/,
+  );
+  equal(nested.workspace.documents().length, 0, "the mismatched backup is rejected before a document can Save or Save As");
+  equal(nested.host.bytesOf("curation.tst")?.byteLength, curationBefore.byteLength, "the receiving project's disk bytes remain unchanged");
+  deepEqual(nested.backupBytes(backup.id), bytes, "rejection retains the original workbench backup for reopening at its root");
+  nested.workspace.dispose();
+});
+
+test("journal-only recovery signals native dirty state, preserves different-root legacy journals, then retires matching legacy on discard (#4679, #4680, #4692)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const original = curationHarness(rootMain, undefined, retained);
+  const document = await original.provider.openCustomDocument(original.uri(curationPath), undefined);
+  original.refuseNextWrite();
+  await original.publishCuration();
+  const scopedKey = journalKey("memory-project", original.uri(curationPath).path);
+  const pending = original.workspace.curationPending(curationPath);
+  ok(pending);
+  const legacyBytes = encodeBackup(document.model, pending, document.recoveryBackupRevision);
+  retained.set(original.uri(curationPath).path, legacyBytes);
+  document.dispose();
+  original.workspace.dispose();
+
+  const nested = curationHarness(rootMain, undefined, retained, {}, "/project/Tiles", "memory-project");
+  const nestedUri = nested.uri("curation.tst");
+  const nestedDocument = await nested.provider.openCustomDocument(nestedUri, undefined);
+  deepEqual(nestedDocument.model.serialize(), curationBefore, "a path mismatch opens disk data instead of adopting another root's authority");
+  equal(nested.workspace.curationPending("curation.tst"), null);
+  equal(retained.has(nestedUri.path), true, "the mismatched legacy journal is preserved for its original root");
+  nestedDocument.dispose();
+  nested.workspace.dispose();
+
+  const restored = curationHarness(rootMain, undefined, retained);
+  const restoredDocument = await restored.provider.openCustomDocument(restored.uri(curationPath), undefined);
+  deepEqual(restoredDocument.model.serialize(), curationAfter);
+  ok(restored.workspace.curationPending(curationPath));
+  equal(restoredDocument.model.getSnapshot().dirty, true);
+  restored.runDocumentOpenNotifications();
+  equal(restored.contentChanges, 1, "the restored journal marks the workbench document dirty after open");
+  equal(retained.has(restored.uri(curationPath).path), false, "the source legacy journal is retired after its scoped copy is durable");
+  equal(retained.has(scopedKey), true, "the migrated scoped journal remains until authorized discard");
+  await restored.provider.revertCustomDocument(restoredDocument);
+  equal(restored.workspace.curationPending(curationPath), null);
+  equal(retained.has(scopedKey), false);
+  equal(retained.has(restored.uri(curationPath).path), false);
+  restoredDocument.dispose();
+  restored.workspace.dispose();
+  const afterDiscard = curationHarness(rootMain, undefined, retained);
+  const clean = await afterDiscard.provider.openCustomDocument(afterDiscard.uri(curationPath), undefined);
+  deepEqual(clean.model.serialize(), curationBefore, "a retired legacy journal cannot resurrect the explicitly discarded buffer");
+  equal(afterDiscard.workspace.curationPending(curationPath), null);
+  equal(clean.model.getSnapshot().dirty, false);
+  clean.dispose();
+  afterDiscard.workspace.dispose();
+});
+test("legacy deletion failure preserves the discard tombstone through two reopen attempts (#4692)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const original = curationHarness(rootMain, undefined, retained);
+  const originalDocument = await original.provider.openCustomDocument(original.uri(curationPath), undefined);
+  original.refuseNextWrite();
+  await original.publishCuration();
+  const pending = original.workspace.curationPending(curationPath);
+  ok(pending);
+  const legacyBytes = encodeBackup(originalDocument.model, pending, originalDocument.recoveryBackupRevision);
+  retained.set(original.uri(curationPath).path, legacyBytes);
+  originalDocument.dispose();
+  original.workspace.dispose();
+
+  const recovered = curationHarness(rootMain, undefined, retained);
+  recovered.failNextLegacyDelete();
+  const recoveredDocument = await recovered.provider.openCustomDocument(recovered.uri(curationPath), undefined);
+  ok(recovered.workspace.curationPending(curationPath));
+  ok(recoveredDocument.recoveryJournalWasLegacy, "a failed migration keeps legacy deletion authority for final discard");
+  deepEqual(retained.get(recovered.uri(curationPath).path), legacyBytes, "failed migration retains the legacy recovery file");
+  recovered.failNextLegacyDelete();
+  await rejects(() => recovered.provider.revertCustomDocument(recoveredDocument));
+  equal(recovered.workspace.curationPending(curationPath), null);
+  const scopedKey = journalKey("memory-project", recovered.uri(curationPath).path);
+  ok(cleanupTombstoneOwns(retained.get(scopedKey) ?? new Uint8Array(), "memory-project", recovered.uri(curationPath).path), "failed legacy deletion leaves an owner-scoped cleanup tombstone");
+  deepEqual(retained.get(recovered.uri(curationPath).path), legacyBytes);
+  recoveredDocument.dispose();
+  recovered.workspace.dispose();
+
+  for (const attempt of [1, 2]) {
+    const reopened = curationHarness(rootMain, undefined, retained);
+    if (attempt === 1) {
+      reopened.failNextLegacyDelete();
+      await rejects(() => reopened.provider.openCustomDocument(reopened.uri(curationPath), undefined));
+      ok(cleanupTombstoneOwns(retained.get(scopedKey) ?? new Uint8Array(), "memory-project", reopened.uri(curationPath).path));
+      deepEqual(retained.get(reopened.uri(curationPath).path), legacyBytes, "failed tombstone cleanup keeps legacy bytes available");
+    } else {
+      const clean = await reopened.provider.openCustomDocument(reopened.uri(curationPath), undefined);
+      deepEqual(clean.model.serialize(), curationBefore);
+      equal(reopened.workspace.curationPending(curationPath), null);
+      equal(clean.model.getSnapshot().dirty, false);
+      equal(retained.has(scopedKey), false, "a later reopen completes owner cleanup");
+      equal(retained.has(reopened.uri(curationPath).path), false);
+      clean.dispose();
+    }
+    reopened.workspace.dispose();
+  }
+});
+test("failed owner-tombstone write is surfaced and immediate restart restores authority for retry (#4692)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const original = curationHarness(rootMain, undefined, retained);
+  const originalDocument = await original.provider.openCustomDocument(original.uri(curationPath), undefined);
+  original.persistThenRefuseNextWrite();
+  await original.publishCuration();
+  const pending = original.workspace.curationPending(curationPath);
+  ok(pending);
+  const legacyBytes = encodeBackup(originalDocument.model, pending, originalDocument.recoveryBackupRevision);
+  retained.set(original.uri(curationPath).path, legacyBytes);
+  originalDocument.dispose();
+  original.workspace.dispose();
+
+  const recovered = curationHarness(rootMain, undefined, retained);
+  recovered.failNextLegacyDelete();
+  const firstDocument = await recovered.provider.openCustomDocument(recovered.uri(curationPath), undefined);
+  ok(firstDocument.recoveryJournalWasLegacy);
+  recovered.failNextJournalWrite();
+  await rejects(() => recovered.provider.revertCustomDocument(firstDocument));
+  equal(recovered.workspace.curationPending(curationPath), null);
+  const scopedKey = journalKey("memory-project", recovered.uri(curationPath).path);
+  const retainedBackup = retained.get(scopedKey);
+  ok(retainedBackup && retainedBackup.byteLength > 0, "failure writing the final tombstone must leave the prior durable recovery copy");
+  deepEqual(decodeBackup(retainedBackup).pending?.acceptedBuffer, curationAfter);
+  deepEqual(retained.get(recovered.uri(curationPath).path), legacyBytes);
+  firstDocument.dispose();
+  recovered.workspace.dispose();
+
+  const afterRestart = curationHarness(rootMain, undefined, retained);
+  afterRestart.failLegacyDeletes();
+  const document = await afterRestart.provider.openCustomDocument(afterRestart.uri(curationPath), undefined);
+  deepEqual(document.model.serialize(), curationAfter, "immediate restart restores the accepted buffer after cleanup refusal");
+  const recoveredPending = afterRestart.workspace.curationPending(curationPath);
+  ok(recoveredPending);
+  deepEqual(recoveredPending.acceptedBuffer, curationAfter);
+
+  afterRestart.allowLegacyDeletes();
+  await afterRestart.provider.revertCustomDocument(document);
+  equal(afterRestart.workspace.curationPending(curationPath), null);
+  equal(retained.has(scopedKey), false);
+  equal(retained.has(afterRestart.uri(curationPath).path), false);
+  document.dispose();
+  afterRestart.workspace.dispose();
+
+  const cleanReopen = curationHarness(rootMain, undefined, retained);
+  const clean = await cleanReopen.provider.openCustomDocument(cleanReopen.uri(curationPath), undefined);
+  deepEqual(clean.model.serialize(), curationBefore);
+  equal(cleanReopen.workspace.curationPending(curationPath), null);
+  equal(clean.model.getSnapshot().dirty, false);
+  clean.dispose();
+  cleanReopen.workspace.dispose();
+});
+test("nested tombstone blocks open while preserving a foreign parent legacy journal (#4692)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const parent = curationHarness(rootMain, undefined, retained, {}, "/project", "parent-project");
+  const parentDocument = await parent.provider.openCustomDocument(parent.uri(curationPath), undefined);
+  parent.refuseNextWrite();
+  equal((await parent.publishCuration()).status, "failed");
+  const parentPending = parent.workspace.curationPending(curationPath);
+  ok(parentPending);
+  const parentUri = parent.uri(curationPath);
+  const parentLegacy = encodeBackup(parentDocument.model, parentPending, parentDocument.recoveryBackupRevision);
+  retained.set(parentUri.path, parentLegacy);
+  parentDocument.dispose();
+  parent.workspace.dispose();
+
+  const nestedRoot = "/project/Tiles";
+  const nestedProjectId = "nested-project";
+  const nestedBackupFixture = curationHarness(rootMain, undefined, new Map(), {}, nestedRoot, nestedProjectId);
+  const fixtureDocument = await nestedBackupFixture.provider.openCustomDocument(nestedBackupFixture.uri("curation.tst"), undefined);
+  const backup = await nestedBackupFixture.provider.backupCustomDocument(fixtureDocument, nestedBackupFixture.uri("backup"));
+  const backupBytes = nestedBackupFixture.backupBytes(backup.id);
+  ok(backupBytes);
+  fixtureDocument.dispose();
+  nestedBackupFixture.workspace.dispose();
+
+  const nested = curationHarness(rootMain, undefined, retained, {}, nestedRoot, nestedProjectId);
+  const nestedUri = nested.uri("curation.tst");
+  const nestedScopedKey = journalKey(nestedProjectId, nestedUri.path);
+  retained.set(nestedScopedKey, new Uint8Array());
+  nested.storeBackup(backup.id, backupBytes);
+  await rejects(() => nested.provider.openCustomDocument(nestedUri, backup.id));
+  equal(retained.get(nestedScopedKey)?.byteLength, 0, "an unowned tombstone remains while a foreign legacy file exists");
+  deepEqual(retained.get(parentUri.path), parentLegacy, "nested recovery cannot delete the parent's recovery data");
+  nested.workspace.dispose();
+
+  const reopenedParent = curationHarness(rootMain, undefined, retained, {}, "/project", "parent-project");
+  const recoveredParent = await reopenedParent.provider.openCustomDocument(parentUri, undefined);
+  deepEqual(recoveredParent.model.serialize(), curationAfter);
+  ok(reopenedParent.workspace.curationPending(curationPath), "the actual owner can still recover the preserved legacy journal");
+  equal(retained.has(parentUri.path), false, "the owner retires its legacy copy after scoped recovery is durable");
+  recoveredParent.dispose();
+  reopenedParent.workspace.dispose();
+
+  const reopenedNested = curationHarness(rootMain, undefined, retained, {}, nestedRoot, nestedProjectId);
+  const cleanNested = await reopenedNested.provider.openCustomDocument(nestedUri, undefined);
+  deepEqual(cleanNested.model.serialize(), curationBefore);
+  equal(reopenedNested.workspace.curationPending("curation.tst"), null);
+  equal(retained.has(nestedScopedKey), false, "the nested tombstone retires once the foreign legacy file is gone");
+  cleanNested.dispose();
+  reopenedNested.workspace.dispose();
+});
+test("nested discard tombstone blocks open until a foreign parent legacy journal is retired (#4692)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const parent = curationHarness(rootMain, undefined, retained, {}, "/project", "parent-project");
+  const parentDocument = await parent.provider.openCustomDocument(parent.uri(curationPath), undefined);
+  parent.refuseNextWrite();
+  equal((await parent.publishCuration()).status, "failed");
+  const parentPending = parent.workspace.curationPending(curationPath);
+  ok(parentPending);
+  const parentUri = parent.uri(curationPath);
+  const parentLegacy = encodeBackup(parentDocument.model, parentPending, parentDocument.recoveryBackupRevision);
+  retained.set(parentUri.path, parentLegacy);
+  parentDocument.dispose();
+  parent.workspace.dispose();
+
+  const nested = curationHarness(rootMain, undefined, retained, {}, "/project/Tiles", "nested-project");
+  const nestedUri = nested.uri("curation.tst");
+  const nestedScopedKey = journalKey("nested-project", nestedUri.path);
+  retained.set(nestedScopedKey, new Uint8Array());
+  await rejects(() => nested.provider.openCustomDocument(nestedUri, undefined));
+  equal(retained.get(nestedScopedKey)?.byteLength, 0, "an unowned tombstone remains while a foreign legacy file exists");
+  deepEqual(retained.get(parentUri.path), parentLegacy, "nested tombstone cleanup must not delete the parent's recovery data");
+  nested.workspace.dispose();
+
+  const reopenedParent = curationHarness(rootMain, undefined, retained, {}, "/project", "parent-project");
+  const recoveredParent = await reopenedParent.provider.openCustomDocument(parentUri, undefined);
+  deepEqual(recoveredParent.model.serialize(), curationAfter);
+  ok(reopenedParent.workspace.curationPending(curationPath), "the actual owner can still recover the preserved legacy journal");
+  equal(retained.has(parentUri.path), false);
+  recoveredParent.dispose();
+  reopenedParent.workspace.dispose();
+
+  const reopenedNested = curationHarness(rootMain, undefined, retained, {}, "/project/Tiles", "nested-project");
+  const clean = await reopenedNested.provider.openCustomDocument(reopenedNested.uri("curation.tst"), undefined);
+  deepEqual(clean.model.serialize(), curationBefore);
+  equal(reopenedNested.workspace.curationPending("curation.tst"), null);
+  equal(retained.has(nestedScopedKey), false);
+  clean.dispose();
+  reopenedNested.workspace.dispose();
+});
+
+test("nested workbench recovery never migrates a parent-root legacy journal (#4692)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const parent = curationHarness(rootMain, undefined, retained);
+  const parentDocument = await parent.provider.openCustomDocument(parent.uri(curationPath), undefined);
+  parent.refuseNextWrite();
+  equal((await parent.publishCuration()).status, "failed");
+  const parentPending = parent.workspace.curationPending(curationPath);
+  ok(parentPending);
+  const parentLegacyKey = parent.uri(curationPath).path;
+  retained.set(parentLegacyKey, encodeBackup(parentDocument.model, parentPending, parentDocument.recoveryBackupRevision));
+  parentDocument.dispose();
+  parent.workspace.dispose();
+
+  const nested = curationHarness(rootMain, undefined, retained, {}, "/project/Tiles", "memory-project");
+  const nestedUri = nested.uri("curation.tst");
+  const nestedDocument = await nested.provider.openCustomDocument(nestedUri, undefined);
+  nested.refuseNextWrite();
+  equal((await nested.publishCuration(curationBefore, curationAfter, curationBefore)).status, "failed");
+  const nestedPending = nested.workspace.curationPending("curation.tst");
+  ok(nestedPending);
+  const workbenchBackup = await nested.provider.backupCustomDocument(nestedDocument, nested.uri("nested-backup"));
+  const workbenchBackupBytes = nested.backupBytes(workbenchBackup.id);
+  ok(workbenchBackupBytes);
+  const nestedJournalKey = journalKey("memory-project", nestedUri.path);
+  retained.delete(nestedJournalKey);
+  nestedDocument.dispose();
+  nested.workspace.dispose();
+
+  const reopened = curationHarness(rootMain, undefined, retained, {}, "/project/Tiles", "memory-project");
+  reopened.storeBackup(workbenchBackup.id, workbenchBackupBytes);
+  const recovered = await reopened.provider.openCustomDocument(nestedUri, workbenchBackup.id);
+  deepEqual(recovered.model.serialize(), curationAfter);
+  ok(reopened.workspace.curationPending("curation.tst"));
+  ok(retained.has(parentLegacyKey), "the valid nested workbench backup cannot consume another root's URI-only journal");
+  equal(decodeBackup(retained.get(parentLegacyKey)!).pending?.path, curationPath);
+  recovered.dispose();
+  reopened.workspace.dispose();
+});
+
+test("v5 provider recovery preserves A through B and C refusals, including live and recovered discard guards (#4693)", async () => {
+  const source = curationHarness(rootMain);
+  const document = await source.provider.openCustomDocument(source.uri(curationPath), undefined);
+  source.persistThenRefuseNextWrite();
+  equal((await source.publishCuration()).status, "failed", "A is persisted without a durability receipt");
+  source.refuseNextWrite();
+  equal((await source.publishCuration(curationAfter, curationLater, curationAfter)).status, "failed", "replacement B is refused");
+  deepEqual(source.host.bytesOf(curationPath), curationAfter, "B refusal leaves A on disk");
+  source.refuseNextWrite();
+  equal((await source.publishCuration(curationLater, curationLatest, curationAfter)).status, "failed", "replacement C is refused");
+  const pending = source.workspace.curationPending(curationPath);
+  ok(pending);
+  deepEqual(pending.acceptedBuffer, curationLatest);
+  deepEqual(pending.priorUnreceiptedBuffer, curationAfter, "A remains the guarded disk candidate after both replacements");
+  deepEqual(source.host.bytesOf(curationPath), curationAfter);
+  await rejects(source.provider.revertCustomDocument(document), /durability is not confirmed/);
+  deepEqual(document.model.serialize(), curationLatest, "a live discard cannot replace the C buffer with unreceipted A");
+
+  const backup = await source.provider.backupCustomDocument(document, source.uri("backup"));
+  const backupBytes = source.backupBytes(backup.id);
+  ok(backupBytes);
+  deepEqual(decodeBackup(backupBytes).pending?.priorUnreceiptedBuffer, curationAfter);
+  document.dispose();
+  source.workspace.dispose();
+
+  const recovered = curationHarness(rootMain, undefined, new Map(), { [curationPath]: curationAfter });
+  recovered.storeBackup(backup.id, backupBytes);
+  const restored = await recovered.provider.openCustomDocument(recovered.uri(curationPath), backup.id);
+  deepEqual(restored.model.serialize(), curationLatest);
+  await rejects(recovered.provider.revertCustomDocument(restored), /durability is not confirmed/);
+  deepEqual(restored.model.serialize(), curationLatest, "a recovered discard preserves C");
+  deepEqual(recovered.host.bytesOf(curationPath), curationAfter, "A remains unchanged and guarded on disk");
+  const restoredPending = recovered.workspace.curationPending(curationPath);
+  ok(restoredPending);
+  deepEqual(restoredPending.acceptedBuffer, curationLatest);
+  deepEqual(restoredPending.priorUnreceiptedBuffer, curationAfter);
+  restored.dispose();
+  recovered.workspace.dispose();
+});
+
+test("successful discard retires recovery before a failed editor refresh (#4681)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const original = curationHarness(rootMain, undefined, retained);
+  const originalDocument = await original.provider.openCustomDocument(original.uri(curationPath), undefined);
+  original.persistThenRefuseNextWrite();
+  await original.publishCuration();
+  await rejects(original.provider.revertCustomDocument(originalDocument), /durability is not confirmed/);
+  originalDocument.dispose();
+  original.workspace.dispose();
+
+  const f = curationHarness(rootMain, undefined, retained);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  const view = document.attachWebview(async (requestId, reason) => {
+    if (reason === "query") document.viewSettled(requestId);
+    return true;
+  });
+  const reverting = f.provider.revertCustomDocument(document);
+  await Promise.race([f.expireNextSettleTimer(), reverting.then(() => { throw new Error("Discard completed before the editor refresh timed out."); }, (error: unknown) => { throw error; })]);
+  await rejects(reverting, /discarded, but its editor could not be refreshed/);
+  equal(f.workspace.curationPending(curationPath), null);
+  equal(retained.has(journalKey("memory-project", f.uri(curationPath).path)), false);
+  deepEqual(f.host.bytesOf(curationPath), curationBefore);
+  view();
+  document.dispose();
+  f.workspace.dispose();
+  const restarted = curationHarness(rootMain, undefined, retained);
+  const clean = await restarted.provider.openCustomDocument(restarted.uri(curationPath), undefined);
+  deepEqual(clean.model.serialize(), curationBefore);
+  equal(clean.model.getSnapshot().dirty, false);
+  equal(restarted.workspace.curationPending(curationPath), null);
+  clean.dispose();
+  restarted.workspace.dispose();
+});
+
+test("journal refresh failure does not prevent a VS Code backup (#4682)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const f = curationHarness(rootMain, undefined, retained);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  f.persistThenRefuseNextWrite();
+  await f.publishCuration();
+  await rejects(f.provider.revertCustomDocument(document), /durability is not confirmed/);
+  const newer = document.model.restoreVersion(curationBefore, "Buffer newer than retained journal");
+  ok(newer.ok);
+  document.didEdit(newer.editId);
+  await document.refreshRefusedRevertBackup();
+  f.failNextJournalWrite();
+  const backup = await f.provider.backupCustomDocument(document, f.uri("journal-write-failure"));
+  const bytes = f.backupBytes(backup.id);
+  ok(bytes);
+  deepEqual(decodeBackup(bytes).bytes, curationBefore, "the primary workbench backup contains the latest buffer");
+  ok(f.errors.some((message) => message.includes("simulated journal storage failure")));
+  await backup.delete();
+  document.dispose();
+  f.workspace.dispose();
+});
+
+
+test("opening a valid backup survives a malformed reviewed baseline and revokes exact authority (#4528)", async () => {
+  const source = curationHarness(rootMain);
+  const sourceDocument = await source.provider.openCustomDocument(source.uri(curationPath), undefined);
+  const accepted = sourceDocument.model.restoreVersion(curationAfter, "Accepted buffer");
+  ok(accepted.ok);
+  const malformedDisk = Uint8Array.of(0);
+  const backup = encodeBackup(sourceDocument.model, {
+    path: curationPath,
+    groupId: "malformed-reviewed-baseline",
+    acceptedEditId: accepted.editId,
+    acceptedRevision: sourceDocument.model.editRevision,
+    priorUnreceiptedBuffer: null,
+    acceptedBuffer: sourceDocument.model.serialize(),
+    reviewedDisk: malformedDisk,
+    authorityExactAtBackup: true,
+  });
+  sourceDocument.dispose();
+  source.workspace.dispose();
+
+  const receiving = curationHarness(rootMain, undefined, new Map(), { [curationPath]: malformedDisk });
+  receiving.storeBackup("malformed-reviewed-baseline", backup);
+  const recovered = await receiving.provider.openCustomDocument(receiving.uri(curationPath), "malformed-reviewed-baseline");
+  deepEqual(recovered.model.serialize(), curationAfter, "the provider opens backed-up document bytes instead of the malformed baseline");
+  const pending = receiving.workspace.curationPending(curationPath);
+  ok(pending);
+  equal(pending.authorityExactAtBackup, false, "malformed baseline invalidates stale exact discard authority");
+  ok(recovered.model.getSnapshot().conflict);
+  deepEqual(receiving.host.bytesOf(curationPath), malformedDisk, "opening recovery does not overwrite malformed disk bytes");
+  recovered.dispose();
+  receiving.workspace.dispose();
+});
+
+test("binary backups exactly round-trip reviewed sections with bounded overhead and read released formats (#4529)", async () => {
+
+  const f = curationHarness(rootMain);
+  const editedDocument = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  f.persistThenRefuseNextWrite();
+  await f.publishCuration();
+  const pending = f.workspace.curationPending(curationPath);
+  ok(pending);
+
+  const priorUnreceiptedBuffer = Uint8Array.of(0, 128, 255, 0);
+  const pendingWithPrior = { ...pending, priorUnreceiptedBuffer };
+  const encoded = encodeBackup(editedDocument.model, pendingWithPrior, editedDocument.recoveryBackupRevision, true);
+  const decoded = decodeBackup(encoded);
+  deepEqual(decoded.bytes, editedDocument.model.serialize(), "document pixels round-trip without conversion");
+  deepEqual(decoded.pending?.acceptedBuffer, pending.acceptedBuffer, "accepted buffer is an exact binary section");
+  deepEqual(decoded.pending?.reviewedDisk, pending.reviewedDisk, "reviewed disk is an exact binary section");
+  deepEqual(decoded.pending?.priorUnreceiptedBuffer, priorUnreceiptedBuffer, "earlier unreceipted bytes are an exact binary section");
+  equal(decoded.pending?.path, pending.path);
+  equal(decoded.pending?.groupId, pending.groupId);
+  equal(decoded.pending?.acceptedEditId, pending.acceptedEditId);
+  equal(decoded.legacyJournal, true, "the migration marker survives a hot-exit backup");
+  const reviewedDisk = pending.reviewedDisk;
+  ok(reviewedDisk);
+  const payloadLength = editedDocument.model.serialize().byteLength + pending.acceptedBuffer.byteLength + reviewedDisk.byteLength + priorUnreceiptedBuffer.byteLength;
+  const envelopeOverhead = encoded.byteLength - payloadLength;
+  ok(envelopeOverhead > 0 && envelopeOverhead < 512, `small fixture envelope overhead is bounded (${envelopeOverhead} bytes)`);
+  const encoder = new TextEncoder();
+  const v4Metadata = encoder.encode(JSON.stringify({
+    held: {},
+    modelRevision: editedDocument.recoveryBackupRevision,
+    pending: {
+      path: pending.path,
+      groupId: pending.groupId,
+      acceptedEditId: pending.acceptedEditId,
+      acceptedRevision: pending.acceptedRevision,
+      documentLength: decoded.bytes.byteLength,
+      acceptedBufferLength: pending.acceptedBuffer.byteLength,
+      reviewedDiskLength: reviewedDisk.byteLength,
+      authorityExactAtBackup: false,
+    },
+  }));
+  const v4Prefix = encoder.encode("TKR-DOCUMENT-BACKUP-4\n");
+  const v4HeaderLength = new Uint8Array(4);
+  new DataView(v4HeaderLength.buffer).setUint32(0, v4Metadata.byteLength, true);
+  const v4 = new Uint8Array(v4Prefix.byteLength + v4HeaderLength.byteLength + v4Metadata.byteLength + payloadLength - priorUnreceiptedBuffer.byteLength);
+  let v4Offset = 0;
+  for (const part of [v4Prefix, v4HeaderLength, v4Metadata, decoded.bytes, pending.acceptedBuffer, reviewedDisk]) {
+    v4.set(part, v4Offset);
+    v4Offset += part.byteLength;
+  }
+  const v4Decoded = decodeBackup(v4);
+  deepEqual(v4Decoded.pending?.priorUnreceiptedBuffer, null, "version 4 backups decode an explicit absent prior buffer");
+  equal(v4Decoded.legacyJournal, false);
+
+  const bare = decodeBackup(curationBefore);
+  deepEqual(bare.bytes, curationBefore);
+  deepEqual(bare.held, {});
+  equal(bare.pending, null);
+
+  const payload = encoder.encode("legacy document bytes");
+  const heldHeader = encoder.encode(`TKR-HELD-TEXT-1\n${JSON.stringify({ ProjectName: { text: "draft", message: "review required" } })}\n`);
+  const legacyHeld = new Uint8Array(heldHeader.byteLength + payload.byteLength);
+  legacyHeld.set(heldHeader);
+  legacyHeld.set(payload, heldHeader.byteLength);
+  const heldDecoded = decodeBackup(legacyHeld);
+  deepEqual(heldDecoded.bytes, payload);
+  deepEqual(heldDecoded.held, { ProjectName: { text: "draft", message: "review required" } });
+  equal(heldDecoded.pending, null);
+
+  editedDocument.dispose();
   f.workspace.dispose();
 });
 

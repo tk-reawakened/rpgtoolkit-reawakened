@@ -17,7 +17,7 @@ function titleOfDocument(document: { getSnapshot(): unknown }): string {
 const PATH = "Main/example.gam";
 const identity = createDocumentIdentity("memory-project", PATH);
 const ART_PATH = "Art/pixels.tkrart";
-type ReviewedRevertDocument = { revertReviewed(expectedHead: string, isCurrent: () => boolean): Promise<RevertResult> };
+type ReviewedRevertDocument = { revertReviewed(expectedHead: string, acceptedBuffer: Uint8Array, priorUnreceiptedBuffer: Uint8Array | null, isCurrent: () => boolean): Promise<RevertResult> };
 const ART_SOURCE = utf8Encode(`contract: artwork-source
 version: 1.0.0-pre.1
 canvas: [1, 1]
@@ -272,7 +272,7 @@ test("a stale explicit Revert receiver cannot clear a refused write", async () =
   let current = true;
   // This boundary test exercises the receiving-current check intentionally kept internal to BinaryDocument.
   const reviewableDocument = doc as unknown as ReviewedRevertDocument;
-  const reverting = reviewableDocument.revertReviewed(head, () => current);
+  const reverting = reviewableDocument.revertReviewed(head, doc.serialize(), null, () => current);
   await started.promise;
   current = false;
   release.resolve();

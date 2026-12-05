@@ -87,7 +87,8 @@ export interface RevertFailure {
   readonly document: string;
   /**
    * `read`: the file could not be read (or is gone); `format`: it is not a main file this editor reads; `changed`: an
-   * edit was accepted after the revert was asked for, so reverting would discard work the user had not been told about.
+   * edit was accepted after the revert was asked for, or the disk still matches an unreceipted write, so reverting
+   * cannot be proven safe.
    */
   readonly kind: "read" | "format" | "changed";
   readonly code: PlatformError["code"] | null;
@@ -762,21 +763,27 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   }
 
   revert(expectedHead?: string | null): Promise<RevertResult> {
-    return this.#queueRevert(expectedHead, null);
+    return this.#queueRevert(expectedHead, null, null, null);
   }
 
-  /** @internal Recheck the curation discard receiver after the async disk read too. */
-  revertReviewed(expectedHead: string, isCurrent: () => boolean): Promise<RevertResult> {
-    return this.#queueRevert(expectedHead, isCurrent);
+  /** @internal Copy the latest write whose failed durability still matches this document's disk baseline. */
+  unreceiptedWriteBuffer(): Uint8Array | null {
+    return this.#failedWriteMatchesBaseline && this.#failedWrite !== null ? this.#failedWrite.slice() : null;
   }
 
-  #queueRevert(expectedHead: string | null | undefined, isCurrent: (() => boolean) | null): Promise<RevertResult> {
+  /** @internal Compare accepted and earlier unreceipted bytes after the receiving boundary's fresh disk read. */
+  revertReviewed(expectedHead: string, acceptedBuffer: Uint8Array, priorUnreceiptedBuffer: Uint8Array | null, isCurrent: () => boolean): Promise<RevertResult> {
+    return this.#queueRevert(expectedHead, isCurrent, acceptedBuffer, priorUnreceiptedBuffer);
+  }
+
+  #queueRevert(expectedHead: string | null | undefined, isCurrent: (() => boolean) | null, acceptedBuffer: Uint8Array | null, priorUnreceiptedBuffer: Uint8Array | null): Promise<RevertResult> {
     const head = expectedHead === undefined ? (this.#stack[this.#applied - 1]?.editId ?? null) : expectedHead;
     const generation = this.#generation;
-    const run = this.#queue.then(() => this.#revert(head, generation, isCurrent));
+    const run = this.#queue.then(() => this.#revert(head, generation, isCurrent, acceptedBuffer, priorUnreceiptedBuffer));
     this.#queue = run;
     return run;
   }
+
 
   async saveAs(storage: DocumentStorage, target: DocumentIdentity): Promise<SaveResult> {
     const destination = target.path;
@@ -924,7 +931,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     return "conflict";
   }
 
-  async #revert(expectedHead: string | null, generation: number, isCurrent: (() => boolean) | null): Promise<RevertResult> {
+  async #revert(expectedHead: string | null, generation: number, isCurrent: (() => boolean) | null, acceptedBuffer: Uint8Array | null, priorUnreceiptedBuffer: Uint8Array | null): Promise<RevertResult> {
     const path = this.identity.path;
     if (isCurrent?.() === false || this.#generation !== generation || (this.#stack[this.#applied - 1]?.editId ?? null) !== expectedHead) {
       return {
@@ -945,10 +952,15 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     if (onDisk.bytes === null) {
       return { ok: false, failure: { document: path, kind: "read", code: "not-found", message: `Could not revert ${path}: the file is no longer on disk.` } };
     }
-    if (isCurrent !== null && this.#failedWriteMatchesBaseline && this.#failedWrite !== null && sameBytes(onDisk.bytes, this.#failedWrite)) {
+    const matchesAcceptedBuffer = acceptedBuffer !== null && sameBytes(onDisk.bytes, acceptedBuffer);
+    const matchesEarlierUnreceiptedWrite = acceptedBuffer !== null && (
+      (this.#failedWriteMatchesBaseline && this.#failedWrite !== null && sameBytes(onDisk.bytes, this.#failedWrite))
+      || (priorUnreceiptedBuffer !== null && sameBytes(onDisk.bytes, priorUnreceiptedBuffer))
+    );
+    if (matchesAcceptedBuffer || matchesEarlierUnreceiptedWrite) {
       return {
         ok: false,
-        failure: { document: path, kind: "changed", code: null, message: `Could not discard the accepted curation buffer for ${path}: the failed write's bytes are on disk, but durability was not confirmed.` },
+        failure: { document: path, kind: "changed", code: null, message: `Could not discard the accepted curation buffer for ${path}: accepted or earlier unreceipted bytes are still on disk and durability is not confirmed.` },
       };
     }
     if (this.#savedAt !== null && sameContent(onDisk.bytes, this.#disk)) {
