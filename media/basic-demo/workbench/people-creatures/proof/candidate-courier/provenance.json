@@ -167,5 +167,73 @@
       "bytes": 182
     },
     "note": "Four generated front walk poses derived at 32 px; pose differences 10-44 px."
+  },
+  "battle": {
+    "session": "01a2473d-51e9-7202-9573-1a3a4f297f8c",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "sha256": "6434444aaed65cd76327164dc913ccc3a1641f3502c9788a46507396595c001a",
+      "bytes": 788
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/source-battle.png",
+      "sha256": "5722f6f768c5a9020f7075ab82e5b060f29b0d3b53ec4207e0fc075ae597843e",
+      "bytes": 1561336
+    },
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-rest-64x64.png",
+        "sha256": "554a7f5aebf58574ecfb2a74bf95215a225f351739985daf3c79a7660dc3a037",
+        "bytes": 2437
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-fight-64x64.png",
+        "sha256": "462c7faf8c7d4c23b18889dc18e6aaa751a430799449f5e60e2dfb736bd4a838",
+        "bytes": 2857
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-defend-64x64.png",
+        "sha256": "9f68e943201e4ba25cf9b3a643bba4f343b079d7cd99d2350b5e41e7658acd24",
+        "bytes": 2670
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-special-64x64.png",
+        "sha256": "73d3d2905f481ff901c23c0599c4f3db1843e1e9013b0aca715d7f665a3078df",
+        "bytes": 2588
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-die-64x64.png",
+        "sha256": "71fb89cce112a4780f45ff6794b4dfe85962e9cbbd55f73e725177cfb657d3e1",
+        "bytes": 1665
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-rest.anm",
+        "sha256": "a35f68511b82827ec6d6445f88ba0a5f866b84cddb5fc364c5605fab03e3c338",
+        "bytes": 73
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-fight.anm",
+        "sha256": "ca10c2e26b78008dce81c37d4226432923e177f65c4d3b7d3b435361026b9446",
+        "bytes": 74
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-defend.anm",
+        "sha256": "cc6198534b6e64695f8d6eeaae881604bc76b731858167dbe8fe5d386d27c7df",
+        "bytes": 75
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-special.anm",
+        "sha256": "0e8ee0082c1e099f8e5267debe551829b8b91dc9852812929e1cc23cf798f786",
+        "bytes": 76
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-die.anm",
+        "sha256": "d3232c4f145a0f88edf795f49d50121f60be2d2d00425ee127c1c266baac5512",
+        "bytes": 72
+      }
+    ],
+    "note": "Five generated side-view battle poses facing left at 44 px in 64x64 cells with margins >=15."
   }
 }

@@ -18,3 +18,7 @@ a generic courier with a practical mustard-yellow jacket, dark trousers, brown b
 ## Walk south clip
 
 Four generated front walk poses (session `01a2473c-b126…`), derived at 32 px, written as `candidate-walk-south.anm` (0.12 s/frame) and read back. Plate `plate-walk-south.png`.
+
+## Battle stances
+
+Five generated side-view poses facing left (`source-battle.png`, session `01a2473d…`), derived at 44 px in 64×64 cells with margins ≥15, written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.
