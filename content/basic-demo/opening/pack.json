@@ -210,8 +210,8 @@
     },
     {
       "path": "Boards/home.brd",
-      "bytes": 3687,
-      "sha256": "63460b4b4dfbad39884d3a1ac76f7103590fb3617a32858db2270185bbbfa95e",
+      "bytes": 3631,
+      "sha256": "7d46f5b660b3dee84db89f1a6664df8ad4b3676cb06ccab11873637a771e99b2",
       "purpose": "The home interior board: tiles, collision, walk-behind, Mum's placement and the enter program.",
       "source": "authored-data"
     },
@@ -343,15 +343,15 @@
     },
     {
       "path": "Prg/home-enter.prg",
-      "bytes": 1834,
-      "sha256": "a56389fe6947299de4594c17c1bd4ed76b86a15e8eaa7dd7a6429b469b81ba8b",
+      "bytes": 1943,
+      "sha256": "4176f4794a1358d6a218c9b90de1f29abcd8856fcebd6556f0cdd2f2997ac76a",
       "purpose": "The opening: starting gear, Destiny's message and the main objective.",
       "source": "authored-programs"
     },
     {
       "path": "Prg/mum.prg",
-      "bytes": 1157,
-      "sha256": "b3c8e9b673431979d6cbe8143559332804909cd3750cfebace992e418294bf39",
+      "bytes": 1178,
+      "sha256": "1cbba81a131c43b688d54f91bd1d90e9ace8973a3d707a8d0a9d2bf09ec3ba46",
       "purpose": "Mum's conversation and the one Packed Lunch.",
       "source": "authored-programs"
     },

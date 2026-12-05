@@ -19,7 +19,9 @@ if (demo_lunch_given == 0)
     end()
 }
 
-// Optional banter: added production copy pending owner review. It asserts no character identity or attribute.
+// Optional banter only once lunch has been given: the first-time exchange cannot replay (#4603).
+if (demo_lunch_given == 1)
+{
 demo_mum_chats = demo_mum_chats + 1
 if (demo_mum_chats > 4)
 {
@@ -43,3 +45,4 @@ if (demo_mum_chats == 4)
 }
 wait()
 mwincls()
+}

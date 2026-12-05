@@ -198,7 +198,7 @@ test("the wizard's Demo plays with real gear and a saved message; an edited line
     demo_opening_done: 1,
     phone_msg_count: 1,
     phone_msg_1_from: "Destiny",
-    phone_msg_1_text: "hey. remember me? from high school?",
+    phone_msg_1_text: "hey. remember me? from high school? / your mum. anyway the main macguffin is missing / no i work at the council now. we've put it on the website",
     quest_main_stage: 1,
     quest_main_title: "The Main MacGuffin Is Missin'",
     quest_main_objective: "Destiny says the school mascot is missing. Take Mum's Packed Lunch, then look into it.",
@@ -263,6 +263,11 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
   const before = openingRecords(first);
   deepEqual(equippedSlots(first), ["body", "right-hand"]);
 
+  // A second conversation gives only banter, never the introductory exchange again (#4603).
+  first.press(" ", "Space", " ");
+  await first.advance(30);
+  ok(!first.drawnText().some((line) => line.includes("Did you give Destiny my number?")), "the first-time exchange does not replay");
+  equal(itemCount(first, "item/packed-lunch.itm"), 1, "still exactly one lunch");
   await saveAtTheMenu(first, "s");
   deepEqual((await first.blobs.list?.("saves", first.gameId)) ?? [], ["saved/s.sav"]);
 

@@ -208,7 +208,7 @@ test("creating the Demo writes its board, character and items, sets the start in
     equal(board.value.properties.enterPrg, "home-enter.prg");
     equal(board.value.properties.allowBattles, 0);
     deepEqual(board.value.vectors.filter((vector) => vector.type === 1).map((vector) => vector.handle), ["North wall", "West wall", "East wall", "South wall", "Stairs", "Sofa", "Bookshelf", "Fridge and counter", "Plant pot", "Side table", "Fencing bag and mask"]);
-    deepEqual(board.value.vectors.filter((vector) => vector.type === 2).map((vector) => vector.handle), ["Plant foliage"]);
+    deepEqual(board.value.vectors.filter((vector) => vector.type === 2).map((vector) => vector.handle), [], "no under-vector promotes floor over a sprite (#4606)");
   }
   const character = readCharacter(new BinaryReader(host.bytesOf("Chrs/rowan.tem") ?? new Uint8Array(), "Chrs/rowan.tem"));
   ok(character.ok);

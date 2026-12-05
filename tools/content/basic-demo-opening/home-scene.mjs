@@ -346,7 +346,9 @@ export const SOLID_REGIONS = [
   ["Fencing bag and mask", rectangle(98, 124, 126, 156)],
 ];
 
-export const UNDER_REGIONS = [["Plant foliage", rectangle(512, 140, 544, 196)]];
+// The plant stands in front of the wall; with no under-vector the player draws over it cleanly instead of the
+// promoted redraw painting floor over the sprite (#4606).
+export const UNDER_REGIONS = [];
 
 /** Where the player appears, and Mum's feet, both in board pixels. */
 export const PLAYER_START = { x: 320, y: 400 };

@@ -8,8 +8,8 @@
 // deterministic: fixed hashed texture, sorted paths and no clock.
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   BinaryReader,
@@ -28,7 +28,7 @@ import { HOME_ENTER, MUM } from "./programs.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
-export const PACK_DIRECTORY = join(repoRoot, "content", "basic-demo", "opening");
+export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process.env.TKR_CONTENT_PACK_DIR) : join(repoRoot, "content", "basic-demo", "opening");
 const ART = join(repoRoot, "media", "basic-demo");
 
 export const PACK_ID = "basic-demo-opening";
@@ -36,6 +36,22 @@ export const PACK_VERSION = "1.0.0";
 const TILESET = "home-interior.tst";
 /** The tileset's own transparent key; the interior has no transparent pixels, which `tileset()` asserts. */
 const KEY = [0, 1, 2];
+
+/** A path under `root`, refusing an absolute path, a backslash or a `..` escape (#4584). */
+export function contained(root, path) {
+  if (isAbsolute(path) || path.includes("\\")) throw new Error(`refusing non-relative path ${JSON.stringify(path)}`);
+  const resolved = resolve(root, path);
+  const rel = relative(root, resolved);
+  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) throw new Error(`refusing path outside ${root}: ${path}`);
+  return resolved;
+}
+
+/** Read a file under `root` after refusing a symlink, so a link cannot redirect the read (#4584). */
+export function readContained(root, path) {
+  const file = contained(root, path);
+  if (lstatSync(file).isSymbolicLink()) throw new Error(`refusing symlink ${path}`);
+  return new Uint8Array(readFileSync(file));
+}
 
 const unwrap = (result, label) => {
   if (!result.ok) throw new Error(`${label}: ${result.error.message}`);
@@ -184,12 +200,12 @@ function art() {
     for (const kind of kinds) {
       for (const direction of ["south", "north", "east", "west"]) {
         const clip = `Misc/characters/${who}/${kind}-${direction}.anm`;
-        const bytes = new Uint8Array(readFileSync(join(ART, clip)));
+        const bytes = readContained(ART, clip);
         files.push([clip, bytes]);
         const parsed = unwrap(readAnimation(new BinaryReader(bytes, clip)), clip);
         for (const frame of parsed.frames) {
           const png = `Bitmap/${frame.image}`;
-          if (!files.some(([path]) => path === png)) files.push([png, new Uint8Array(readFileSync(join(ART, png)))]);
+          if (!files.some(([path]) => path === png)) files.push([png, readContained(ART, png)]);
         }
       }
     }
@@ -368,6 +384,14 @@ export function packTree() {
 function main(argv) {
   const check = argv.includes("--check");
   const tree = packTree();
+  if (!check) {
+    // Refuse unexpected files instead of deleting the pack: an untracked handoff survives (#4581).
+    const unexpected = listTree(PACK_DIRECTORY).filter((path) => !tree.has(path));
+    if (unexpected.length > 0) {
+      console.error(`content:opening is not regenerated because ${PACK_DIRECTORY} holds files the generator does not own:\n${unexpected.join("\n")}\nMove or remove them, then run again. Nothing was changed.`);
+      return 1;
+    }
+  }
   if (check) {
     const present = listTree(PACK_DIRECTORY);
     const problems = [];
@@ -384,11 +408,13 @@ function main(argv) {
     console.log(`content:opening ok (${tree.size} files)`);
     return 0;
   }
-  rmSync(PACK_DIRECTORY, { recursive: true, force: true });
   for (const [path, bytes] of tree) {
-    const file = join(PACK_DIRECTORY, path);
+    // Every write stays under the pack directory; each file is replaced atomically so a failure keeps the old bytes.
+    const file = contained(PACK_DIRECTORY, path);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, bytes);
+    const temporary = `${file}.tmp.${process.pid}`;
+    writeFileSync(temporary, bytes);
+    renameSync(temporary, file);
   }
   console.log(`content:opening wrote ${tree.size} files to ${relative(repoRoot, PACK_DIRECTORY)}`);
   return 0;
