@@ -63,6 +63,10 @@ The same keys are listed in the pack's `state` field so tools can read them with
 - Proven here: creation through the ordinary new-project wizard, an edited line in the saved project, a reopen, an export through the ordinary packaging path, and the exact exported archive played with no access to the source project; gear and message/objective state surviving save and load; Blank staying empty.
 - Not proven here, and not claimed: a way out of the house, the town, battles, the companion, the title screen, the phone screens, music and sound. Those belong to later Epic 33 stories and must extend these files and keys.
 
+## Title and audio are supplied owner decisions
+
+The approved title screen and its music are already-chosen creative assets, not references to recreate and not options to replace. This story contains no title or audio files, generates none and substitutes none. The title story must use the supplied assets through the documented runtime, keeping the upper rainbow section exactly as supplied and deriving only the minimal parts playability requires. They are not part of this library's CC0 dedication: their release is governed by their own recorded terms, which must be established from those records. Being outside the CC0 designation is not a finding that they are unsuitable; assuming their clearance or their unusability would both be wrong.
+
 ## References
 
 - [Release manifest](release-manifest.md) — pack and installer contract.
