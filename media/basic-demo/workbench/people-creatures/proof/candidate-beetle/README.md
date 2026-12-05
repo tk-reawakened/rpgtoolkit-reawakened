@@ -15,3 +15,7 @@ One side-view design for the **beetle** creature. A proposal, additive; existing
 - `plate-compare.png` shows the existing beetle, the candidate and the Hero.
 - Session source/prompt in `provenance.json`; no image-load error. Terms: OpenAI Terms of Use, effective 2026-01-01.
 - The design is side-on; south/rear views and the six-legged walk/charge clips follow only after review.
+
+## Walk clip
+
+Four generated side-view walk poses facing right at 17 px; west frames are the mirrored derivation (recorded). Pose diffs 13-60 px; sides >=1 px. ANMs `candidate-walk-east.anm`/`candidate-walk-west.anm` read back (0.15 s/frame). Plates `plate-walk-east.png`/`plate-walk-west.png`.

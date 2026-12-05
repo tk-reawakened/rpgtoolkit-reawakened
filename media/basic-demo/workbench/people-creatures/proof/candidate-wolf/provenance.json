@@ -133,5 +133,73 @@
       }
     },
     "note": "All three views at 26 px design scale via precise figure crops; west/east margins 2/2, north 8/8; old 16 px views superseded."
+  },
+  "walkEastWest": {
+    "session": "01a2473f-196c-73c3-85b4-1152ef2c668c",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "sha256": "2fa1d98b83327fad8ad109747c9fb519cb00689d3acef31b2bcd3738e473a119",
+      "bytes": 635
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/source-walk-east.png",
+      "sha256": "0b7990c43655acd3ce29598d3d293a61cccbeb1e0a7c7cc7223a06edcba8d1e5",
+      "bytes": 1352670
+    },
+    "eastFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-a-32x64.png",
+        "sha256": "a58ca4c85231a5bc068331cc0b9d946c3eaf6859b713285ec6a1dfd88a5eea83",
+        "bytes": 2065
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-c-32x64.png",
+        "sha256": "705a5f0393029bcd2e53635e1eb48be70155c28974cb844ffb3a62fe6f14392d",
+        "bytes": 1887
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-b-32x64.png",
+        "sha256": "0bb30dc0e6b0869e401783aa2265ca566ee567a0a00c516f97c5d17fedf4b24d",
+        "bytes": 2074
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-d-32x64.png",
+        "sha256": "01892cf39c198dbb37608267491028870470d8990465e4521345bb4647a51395",
+        "bytes": 1899
+      }
+    ],
+    "westFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-a-32x64.png",
+        "sha256": "434cf3c36ad7c77f2328587c84a14194ceab0f49225a10beae6a06f285349733",
+        "bytes": 2070
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-c-32x64.png",
+        "sha256": "11e6735e61f9071be68eb10719a12da10388c0adf4e36424cdef85fee405faf3",
+        "bytes": 1907
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-b-32x64.png",
+        "sha256": "0c7696b132c83d36f0e0c27141a5d6d2e9c115dd6ef18c137a7ad9d34c07b636",
+        "bytes": 2084
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-d-32x64.png",
+        "sha256": "191d8741515f00ad0ceac620a2473d6e3d70781692719ad22a9a142fd3c64d57",
+        "bytes": 1881
+      }
+    ],
+    "eastAnm": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-east.anm",
+      "sha256": "e3f8e516dd7014b3e0a21a6a6d7601daa12b02659feb1bbb14e007145ee0a5e2",
+      "bytes": 166
+    },
+    "westAnm": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-west.anm",
+      "sha256": "2fa19c23a2dfeb94237333dc1f627c827dd4e4a2477296791b89bbd7816307b2",
+      "bytes": 166
+    },
+    "note": "Four generated side-view trot poses facing right at the 26 px design scale; west frames mirrored (recorded). Pose diffs 16-116 px; sides >=1 px."
   }
 }

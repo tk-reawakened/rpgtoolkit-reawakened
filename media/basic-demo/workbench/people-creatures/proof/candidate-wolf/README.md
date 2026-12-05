@@ -16,3 +16,7 @@ Side-view design for the **wolf** creature. Additive proposal; existing art unto
 - The tail still approaches the cell edge; a small trim/redraw is pending review.
 - `plate-compare.png` shows the existing wolf, the compact candidate and the Hero.
 - Session source/prompt in `provenance.json`; no image-load error. Terms: OpenAI Terms of Use, effective 2026-01-01.
+
+## Walk clip
+
+Four generated side-view trot poses facing right at the 26 px design scale; west frames mirrored (recorded). Pose diffs 16-116 px; sides >=1 px. ANMs `candidate-walk-east.anm`/`candidate-walk-west.anm` read back (0.15 s/frame). Plates `plate-walk-east.png`/`plate-walk-west.png`.

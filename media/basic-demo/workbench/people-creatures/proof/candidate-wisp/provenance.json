@@ -157,5 +157,14 @@
       }
     },
     "note": "All three views lifted 8 px for the hover gap."
+  },
+  "movement": {
+    "anm": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-south.anm",
+      "sha256": "1428abf77c3f1dc957756e2fac7e0c5902ce2eed7b426f24e1c0e45ee92d462a",
+      "bytes": 95
+    },
+    "frames": null,
+    "note": "The wisp has no legs; its two-frame hover bob (0.15 s/frame) is its movement animation, reused as the walk-south clip and read back."
   }
 }

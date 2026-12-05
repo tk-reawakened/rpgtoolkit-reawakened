@@ -14,3 +14,8 @@ Design for the **wisp** creature. Additive proposal; existing art untouched.
   row 54, 8 px above the 62 baseline); a second frame lifted 12 px forms `candidate-hover-south.anm` (2 frames, 0.15 s).
 - `plate-compare.png` shows the existing wisp, the candidate and the Hero.
 - Session source/prompt in `provenance.json`; no image-load error. Terms: OpenAI Terms of Use, effective 2026-01-01.
+
+## Movement clip
+
+The wisp has no legs; its four-frame hover is its movement animation. `candidate-walk-south.anm` reuses the hover frames
+(0.15 s/frame) and is read back, so the wisp has an actual movement clip rather than a static stand.
