@@ -49,7 +49,8 @@ def slime(view, phase, k, size, pose, pp):
         rx, ry = 11 * widths, 8 * heights
         m = r.ell(0, ry - 0.5, rx, ry).both(r.rect(-30, 0, 30, 40))
         r.part(m, body)
-        r.part(r.ell(-rx * 0.3, ry * 0.9, rx * 0.35, ry * 0.3), body, rim=False) if d == 1 else None
+        if d == 1:
+            r.part(r.ell(-rx * 0.3, ry * 0.9, rx * 0.35, ry * 0.3), body, rim=False)
         if d >= 2:
             for ex, ey in ((rx * 0.55, ry * 1.1), (-rx * 0.6, ry * 0.9)):
                 r.part(r.ell(ex, ey, 2.2, 2.2).both(r.rect(-40, 0, 40, 40)), body, rim=False)
@@ -103,7 +104,7 @@ def bat(view, phase, k, size, pose, pp):
     ear = pal((226, 150, 174), (120, 56, 84), shade=(190, 110, 140), light=(250, 190, 206))
     flap = {0: 1, 1: 0, 2: -1, 3: 0}[phase]
     if pose:
-        flap = {"rest": (1, 0)[pp % 2], "fight": (-1, 1, -1)[pp % 3], "defend": 0, "special": (1, 1, 1)[pp % 3], "die": -1}[pose] if True else 0
+        flap = {"rest": (1, 0)[pp % 2], "fight": (-1, 1, -1)[pp % 3], "defend": 0, "special": 1, "die": -1}[pose]
     hover = 5 + (a["dy"] if pose else 0)
     dxs = -a["dx"] / k if pose else 0
     if pose == "die":
@@ -245,10 +246,6 @@ def beetle(view, phase, k, size, pose, pp):
 
 
 # ---------------------------------------------------------------------------------------------- wolf
-def flick(step):
-    return step
-
-
 def wolf(view, phase, k, size, pose, pp):
     r = Rig(*size, k)
     a = st(pose, pp) if pose else dict(dx=0, dy=0, sx=1.0, sy=1.0, fx=0, down=0)
@@ -279,7 +276,7 @@ def wolf(view, phase, k, size, pose, pp):
             r.part(r.line((lx + dxs, top), (lx + dxs + off * 2.5, 1.5), 3), pp_, rim=False)
             r.part(r.rect(lx + dxs + off * 2.5 - 3, 0, lx + dxs + off * 2.5 + 1.5, 2), pp_, rim=False)
         tail_up = 2 if pose in ("fight", "special") else 0
-        r.part(r.poly([(dxs + 12, 18 - crouch), (dxs + 21, 22 + tail_up + flick(step)), (dxs + 23, 17 + tail_up), (dxs + 13, 14 - crouch)]), fur)
+        r.part(r.poly([(dxs + 12, 18 - crouch), (dxs + 21, 22 + tail_up + step), (dxs + 23, 17 + tail_up), (dxs + 13, 14 - crouch)]), fur)
         r.part(r.ell(dxs + 3, 16 - crouch, 11.5, 5.5), fur)
         r.part(r.ell(dxs - 5, 16 - crouch, 6, 6.2), fur)
         r.part(r.ell(dxs + 2, 13.5 - crouch, 9, 2.2), belly, rim=False)
@@ -349,7 +346,7 @@ def wisp(view, phase, k, size, pose, pp):
     sx, sy = (a["sx"], a["sy"]) if pose else (1.0, 1.0)
     body = r.ell(dxs, hv + 10, 8 * sx, 9 * sy)
     body = body.p
-    tip = r.poly([(dxs - 5, hv + 14), (dxs + 1 + flick, hv + 27 + (a["fx"] and 2) , ), (dxs + 6, hv + 14)]).p if True else set()
+    tip = r.poly([(dxs - 5, hv + 14), (dxs + 1 + flick, hv + 27 + (2 if a["fx"] else 0)), (dxs + 6, hv + 14)]).p
     mask = Mask(body | tip)
     r.part(mask, flame)
     tail = r.poly([(dxs - 6, hv + 4), (dxs + flick * 2, 0), (dxs + 6, hv + 4)])

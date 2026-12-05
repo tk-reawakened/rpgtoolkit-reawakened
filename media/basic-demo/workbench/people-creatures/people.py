@@ -40,7 +40,7 @@ def hair_puffs(s, view, b, sp, layer):
             s.part(Mask().rect(7, 12 + b, 8, 14 + b), tie).part(Mask().rect(23, 12 + b, 24, 14 + b), tie)
         elif view == "north":
             s.part(Mask().ell(3, 6 + b, 28, 25 + b), hp, inner=True)
-            s.part(Mask().rect(15, 8 + b, 16, 24 + b), P(sp["hair"], line=(14, 10, 20), base=None) if False else hp)
+            s.part(Mask().rect(15, 8 + b, 16, 24 + b), hp)
             s.part(Mask().ell(13, 21 + b, 19, 24 + b), tie)
             s.paint([(12, 14 + b), (19, 11 + b), (9, 18 + b), (22, 18 + b), (15, 20 + b)], (72, 52, 56))
         else:

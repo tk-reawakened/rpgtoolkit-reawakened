@@ -229,6 +229,5 @@ def humans_poses(cell, c):
     a0 = flash(place(lean(cell, 3), 3, 0), 0.35)
     a1 = place(crouch(lean(cell, 4), 13, 22), 5, 0)
     a2 = lying(cell)
-    a2 = a2.transpose(Image.FLIP_LEFT_RIGHT) if False else a2
     P["die"] = [a0, a1, a2]
     return P
