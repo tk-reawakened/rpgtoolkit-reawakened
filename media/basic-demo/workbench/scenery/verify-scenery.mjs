@@ -244,7 +244,7 @@ function buildBoards(manifest) {
 
   // Cave room: cave floor with a rock wall all round, dressing and an exit.
   const cw = 20, ch = 14;
-  const wall = (x, y) => x <= 1 || y <= 1 || x >= cw - 2 || y >= ch - 2;
+  const floorArea = (x, y) => x >= 1 && y >= 1 && x <= cw - 2 && y <= ch - 2;
   const cavePlaced = placementsFor([
     ["stalagmites", "stalagmite-cluster", "scenery-cave-dressing", "ground", 6 * 32, 8 * 32],
     ["stalagmite", "stalagmite-tall", "scenery-cave-dressing", "ground", 13 * 32, 5 * 32],
@@ -256,8 +256,8 @@ function buildBoards(manifest) {
     ["support", "mine-support", "scenery-cave-dressing", "ground", 10 * 32, 12 * 32],
   ]);
   boards["cave-room"] = scene({
-    name: "Cave room", width: cw, height: ch, pick: () => CAVEFLOOR[0],
-    regions: [{ id: "rock", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-cave.tkrtst", terrain: "floor-in-cave-wall" }, coverage: { shape: "tile-grid", spans: spansOf(wall, cw, ch) } }],
+    name: "Cave room", width: cw, height: ch, pick: () => T("terrain-cave", "cave-wall-1"),
+    regions: [{ id: "floor", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-cave.tkrtst", terrain: "floor-in-cave-wall" }, coverage: { shape: "tile-grid", spans: spansOf(floorArea, cw, ch) } }],
     placed: cavePlaced,
     triggers: [trigger("cave-exit", [[9 * 32, 11 * 32], [11 * 32, 11 * 32], [11 * 32, 12 * 32], [9 * 32, 12 * 32]], RETURNS["cave-room"].program)],
     start: { x: 10 * 32, y: 6 * 32, floor: "ground" },
@@ -266,7 +266,13 @@ function buildBoards(manifest) {
   // Shop interior: tiled floor, archived wall modules, shop fittings, door out.
   const sw = 20, sh = 12;
   const shopPlaced = [];
-  for (let i = 0; i < 6; i += 1) shopPlaced.push(...placementsFor([[`wall-${i}`, "plaster-wall-a", "scenery-building-parts", "ground", 48 + i * 96, 3 * 32]]));
+  const shopDoorX = 10 * 32;
+  for (let i = 0; i < 7; i += 1) {
+    const x = 48 + i * 96;
+    if (x + 48 > sw * 32) break;
+    if (Math.abs(x - shopDoorX) < 96) continue;      // doorway gap: no panel behind the door
+    shopPlaced.push(...placementsFor([[`wall-${i}`, "plaster-wall-a", "scenery-building-parts", "ground", x, 3 * 32]]));
+  }
   shopPlaced.push(...placementsFor([
     ["door", "door-amber", "scenery-building-parts", "ground", 10 * 32, 3 * 32],
     ["shelf-1", "shelf-goods", "scenery-furniture", "ground", 4 * 32, 6 * 32],
@@ -287,7 +293,13 @@ function buildBoards(manifest) {
   // Cottage bedroom: wood floor, plaster walls, cottage furnishings, door back to the route.
   const bw = 14, bh = 11;
   const bedroomPlaced = [];
-  for (let i = 0; i < 4; i += 1) bedroomPlaced.push(...placementsFor([[`wall-${i}`, "plaster-wall-a", "scenery-building-parts", "ground", 48 + i * 96, 2 * 32]]));
+  const bedroomDoorX = 7 * 32;
+  for (let i = 0; i < 5; i += 1) {
+    const x = 48 + i * 96;
+    if (x + 48 > bw * 32) break;
+    if (Math.abs(x - bedroomDoorX) < 96) continue;
+    bedroomPlaced.push(...placementsFor([[`wall-${i}`, "plaster-wall-a", "scenery-building-parts", "ground", x, 2 * 32]]));
+  }
   bedroomPlaced.push(...placementsFor([
     ["door", "door-plank", "scenery-building-parts", "ground", 7 * 32, 2 * 32],
     ["bed", "bed-single-quilt", "scenery-furniture", "ground", 3 * 32, 5 * 32],
@@ -307,9 +319,15 @@ function buildBoards(manifest) {
   // Inn taproom: wood floor, stone walls, bar, fireplace and tables.
   const iw = 18, ih = 12;
   const innPlaced = [];
-  for (let i = 0; i < 4; i += 1) innPlaced.push(...placementsFor([[`wall-${i}`, "plaster-wall-b", "scenery-building-parts", "ground", 48 + i * 128, 2 * 32]]));
+  const innDoorX = 9 * 32;
+  for (let i = 0; i < 5; i += 1) {
+    const x = 48 + i * 96;
+    if (x + 48 > iw * 32) break;
+    if (Math.abs(x - innDoorX) < 96) continue;
+    innPlaced.push(...placementsFor([[`wall-${i}`, "plaster-wall-b", "scenery-building-parts", "ground", x, 2 * 32]]));
+  }
   innPlaced.push(...placementsFor([
-    ["door", "door-amber", "scenery-building-parts", "ground", 9 * 32, 2 * 32],
+    ["door", "door-arched-double", "scenery-building-parts", "ground", 9 * 32, 2 * 32],
     ["bar", "bar-counter-taps", "scenery-furniture", "ground", 5 * 32, 6 * 32],
     ["barrel-1", "barrel-iron-hooped", "scenery-furniture", "ground", 2 * 32, 8 * 32],
     ["barrel-2", "barrel-iron-hooped", "scenery-furniture", "ground", 3 * 32, 8 * 32],

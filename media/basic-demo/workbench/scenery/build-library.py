@@ -26,6 +26,9 @@ ARCHIVE = HERE.parents[1]                       # media/basic-demo
 ARCH_PACK = ARCHIVE / "packs" / "epic-33-architecture.tkrpack"
 ARCH_ATLAS = ARCHIVE / "Bitmap" / "epic-33-architecture-atlas.png"
 ARCH_PATH = "Bitmap/library/scenery/architecture-archive.png"
+NATURE_ARCH_PATH = "Bitmap/library/scenery/nature-archive.png"
+ARCH_COMBINED = ARCHIVE / "Bitmap" / "epic-33-combined-atlas.png"
+TREE_ASSETS = {"autumn-oak", "dead-tree", "pine", "birch", "fruit-tree", "archive-deciduous-tree"}
 ATTR_BEHIND = 4          # walk-behind also covers sprites that intersect the frame
 SPRITES = json.loads((HERE / "sprites.json").read_text())["sprites"]
 TERRAIN = json.loads((HERE / "terrain.json").read_text())
@@ -63,6 +66,19 @@ def points(rect, anchor):
     x0, y0, x1, y1 = rect
     ax, ay = anchor
     return [[x0 - ax, y0 - ay], [x1 - ax, y0 - ay], [x1 - ax, y1 - ay], [x0 - ax, y1 - ay]]
+
+
+def canopy_under(rect, anchor):
+    """An eight-sided canopy outline inside the walk-behind box, so gaps over an actor stay visible."""
+    x0, y0, x1, y1 = rect
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    rx, ry = (x1 - x0) * 0.44, (y1 - y0) * 0.44
+    import math
+    pts = []
+    for step in range(8):
+        angle = math.pi / 8 + step * math.pi / 4
+        pts.append([round(cx + rx * math.cos(angle)) - anchor[0], round(cy + ry * math.sin(angle)) - anchor[1]])
+    return pts
 
 
 def fmt_points(pts):
@@ -127,7 +143,15 @@ def asset_yaml(a, m, w, h, source):
     solid = [r for item in a.solid for r in rects_for(item, w, h)]
     under = [r for item in a.under for r in rects_for(item, w, h)]
     vectors(lines, "solid", "Footprint", solid, anchor)
-    vectors(lines, "under", "Walk-behind", under, anchor, ATTR_BEHIND)
+    if a.id in TREE_ASSETS and under:
+        lines.append("    under:")
+        for i, r in enumerate(under):
+            lines.append(f"      - label: Canopy{i + 1}")
+            lines.append("        closed: true")
+            lines.append(f"        attributes: {ATTR_BEHIND}")
+            lines.append(f"        points: {fmt_points(canopy_under(r, anchor))}")
+    else:
+        vectors(lines, "under", "Walk-behind", under, anchor, ATTR_BEHIND)
     return lines, {"anchor": list(anchor), "solid": [points(r, anchor) for r in solid], "under": [points(r, anchor) for r in under]}
 
 
@@ -138,6 +162,36 @@ def door_record(a, w, h):
     fx0, fy0, fx1, fy1 = a.door
     r = (round(fx0 * w), round(fy0 * h), round(fx1 * w), round(fy1 * h))
     return points(r, anchor)
+
+
+def archive_nature_yaml():
+    """The supplied nature crops, emitted unchanged with a footprint and canopy outline."""
+    lines, records = [], []
+    for asset, rect in zip(spec.ARCHIVE_NATURE, spec.ARCHIVE_NATURE_RECTS):
+        w, h = rect[2], rect[3]
+        anchor = (w // 2, h - 1)
+        lines.extend([f"  - id: {asset.id}", f"    name: {json.dumps(asset.name)}", f"    category: {json.dumps(asset.category)}",
+                      f"    kind: {asset.kind}", f"    anchor: {{x: {anchor[0]}, y: {anchor[1]}, snap: bottom-center}}", "    visuals:",
+                      f"      - {{source: nature-archive, rect: [{rect[0]}, {rect[1]}, {w}, {h}]}}"])
+        depth = 10 if h > 64 else max(4, h // 3)
+        solid = [(w // 2 - max(4, w // 6), h - depth, w // 2 + max(4, w // 6), h - 1)]
+        vectors(lines, "solid", "Footprint", solid, anchor)
+        under = [(round(w * 0.06), 0, round(w * 0.94), h - depth - 2)] if h >= 32 else []
+        if asset.id in ("archive-deciduous-tree",):
+            lines.append("    under:")
+            lines.append("      - label: Canopy")
+            lines.append("        closed: true")
+            lines.append(f"        attributes: {ATTR_BEHIND}")
+            lines.append(f"        points: {fmt_points(canopy_under(under[0], anchor))}")
+            under_points = [canopy_under(under[0], anchor)]
+        else:
+            vectors(lines, "under", "Walk-behind", under, anchor, ATTR_BEHIND)
+            under_points = [points(r, anchor) for r in under]
+        records.append({"id": asset.id, "name": asset.name, "category": asset.category,
+                        "purpose": f"Supplied archive artwork, unchanged: {asset.purpose}", "kind": asset.kind, "placement": "floor",
+                        "size": [w, h], "footprintCells": [-(-w // 32), -(-h // 32)], "rect": rect, "source": "nature-archive",
+                        "anchor": list(anchor), "solid": [points(r, anchor) for r in solid], "under": under_points, "door": None})
+    return lines, records
 
 
 def pack_header(name, source_lines, grid=32, entrances=None):
@@ -306,6 +360,12 @@ SOURCES = {
                              "inputs": ["media/basic-demo/reference/finished-buildings.png", "media/basic-demo/reference/architecture-pieces.png", "media/basic-demo/Bitmap/epic-33-architecture-atlas.png (byte copy)"],
                              "modifications": "Byte copy of the archived atlas. The original generation prompts were not archived; only the tool, service terms and supplier are recorded. Collision, walk-behind and entrance outlines were authored for this release.",
                              "licence": "cc0-1.0"},
+    "terrain-supplied-and-generated": {"id": "terrain-supplied-and-generated", "method": "imported",
+                       "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
+                       "terms": "The supplied archive tiles carry the project-supplied record (see project-supplied licence); the generated squares carry the OpenAI image-generation record.",
+                       "inputs": ["media/basic-demo/workbench/terrain-samples/atlas.png (supplied 32-pixel samples)", "media/basic-demo/workbench/house-ground/atlas.png (supplied 32-pixel samples)", "media/basic-demo/reference/scenery/terrain-materials.png and wall-materials.png (generated squares)"],
+                       "modifications": "Supplied tiles are used unchanged apart from a two-pixel wrap blend; materials with no supplied design (sand, wood floor, tile floor, cave floor, cave wall) come from the generated squares. This atlas is a composite of both.",
+                       "licence": "cc0-1.0"},
     "documents": {"id": "documents", "method": "procedural",
                   "tool": "media/basic-demo/workbench/scenery/build-library.py (Python 3, PyYAML)",
                   "terms": "Repository tooling; no third-party terms apply to the documents it writes.",
@@ -321,7 +381,7 @@ def source_for(pack, path):
         return "archive-architecture"
     name = Path(path).stem
     if name.startswith("terrain-"):
-        return "terrain-script"
+        return "terrain-supplied-and-generated"
     return "ai-sheets"
 
 
@@ -388,7 +448,22 @@ def main() -> None:
     # nature and terrain ---------------------------------------------------------
     nature = [a for a in spec.NATURE if a.sheet != "cave-props"]
     cave = [a for a in spec.NATURE if a.sheet == "cave-props"]
-    family["nature"] = build_asset_pack("nature-plants", "scenery-nature.tkrpack", "Scenery: trees, shrubs, rocks and flowers", [("nature", "nature")], [(nature, "nature")])
+    import shutil as _shutil
+    _shutil.copyfile(ARCH_COMBINED, layout.pack_files("nature-plants") / NATURE_ARCH_PATH)
+    archive_lines, archive_records = archive_nature_yaml()
+    header = pack_header("Scenery: trees, shrubs, rocks and flowers",
+                         [source_line("nature", layout.project_path("nature")), source_line("nature-archive", NATURE_ARCH_PATH)])
+    body = []
+    gen_records = []
+    for a, m, w, h in sprite_assets(nature):
+        chunk, geom = asset_yaml(a, m, w, h, "nature")
+        body += chunk
+        gen_records.append({"id": a.id, "name": a.name, "category": a.category, "purpose": a.purpose, "kind": a.kind,
+                            "placement": a.placement, "size": [w, h], "footprintCells": [-(-w // 32), -(-h // 32)],
+                            "rect": m["rect"], "source": "nature", **geom, "door": None})
+    write(layout.pack_files("nature-plants") / "Bitmap/library/packs/scenery-nature.tkrpack", "\n".join(header + body + archive_lines) + "\n")
+    family["nature"] = archive_records + gen_records
+
     family["caveDressing"] = build_asset_pack("terrain-cave", "scenery-cave-dressing.tkrpack", "Scenery: cave dressing", [("cave", "cave-dressing")], [(cave, "cave")])
 
     # buildings and parts ---------------------------------------------------------

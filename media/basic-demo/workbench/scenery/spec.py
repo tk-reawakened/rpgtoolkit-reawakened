@@ -179,3 +179,23 @@ NEW_BUILDINGS = [
 ]
 
 ALL_SPRITES = NATURE + FURNITURE + OPENINGS + NEW_BUILDINGS
+
+
+# Supplied nature art from the archive, used unchanged (Epic 33 combined atlas). These are
+# not regenerated: they are the established designs, shipped as their own pack assets.
+ARCHIVE_NATURE_ATLAS = "Bitmap/epic-33-combined-atlas.png"
+ARCHIVE_NATURE = [
+    # id, name, category, rect in the archive atlas, solid depth fraction, canopy under
+    Asset("archive-deciduous-tree", "Deciduous tree (supplied)", "Trees", "archive", 0, 96, "Supplied broadleaf tree, 3x3 cells.", kind="stamp"),
+    Asset("archive-shrub-a", "Shrub A (supplied)", "Shrubs", "archive", 1, 32, "Supplied small shrub.", kind="prop"),
+    Asset("archive-shrub-b", "Shrub B (supplied)", "Shrubs", "archive", 2, 32, "Supplied small shrub, second form.", kind="prop"),
+    Asset("archive-flowering-shrub", "Flowering shrub (supplied)", "Shrubs", "archive", 3, 32, "Supplied flowering shrub.", kind="prop"),
+    Asset("archive-mossy-rock-large", "Mossy rock, large (supplied)", "Rocks and logs", "archive", 4, 32, "Supplied large mossy rock.", kind="prop"),
+    Asset("archive-mossy-rock-small", "Mossy rock, small (supplied)", "Rocks and logs", "archive", 5, 32, "Supplied small mossy rock.", kind="prop"),
+    Asset("archive-fern", "Fern (supplied)", "Shrubs", "archive", 6, 32, "Supplied fern clump.", kind="prop"),
+    Asset("archive-tree-grate", "Tree in a grate (supplied)", "Trees", "archive", 7, 32, "Supplied street tree in an iron grate.", kind="prop"),
+]
+ARCHIVE_NATURE_RECTS = [
+    [96, 416, 96, 96], [256, 384, 32, 32], [288, 384, 32, 32], [320, 384, 32, 32],
+    [480, 384, 32, 32], [0, 416, 32, 32], [32, 416, 32, 32], [288, 192, 32, 32],
+]

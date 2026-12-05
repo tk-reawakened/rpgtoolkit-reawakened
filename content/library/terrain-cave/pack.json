@@ -39,12 +39,16 @@
       "licence": "cc0-1.0"
     },
     {
-      "id": "terrain-script",
-      "method": "procedural",
-      "tool": "Python 3 with Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1; terrain_art.py and build-terrain.py in media/basic-demo/workbench/scenery (written with AI assistance; the scripts contain all of the artwork)",
-      "terms": "Pillow is distributed under the MIT-CMU licence (https://github.com/python-pillow/Pillow/blob/main/LICENSE), NumPy under the BSD-3-Clause licence and SciPy under the BSD-3-Clause licence; none places terms on images or data its users write.",
-      "inputs": [],
-      "modifications": "Every material texture, 46-tile transition set and wall tile is drawn procedurally from seeded tileable noise and palettes chosen for this project; no third-party artwork was read or traced.",
+      "id": "terrain-supplied-and-generated",
+      "method": "imported",
+      "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
+      "terms": "The supplied archive tiles carry the project-supplied record (see project-supplied licence); the generated squares carry the OpenAI image-generation record.",
+      "inputs": [
+        "media/basic-demo/workbench/terrain-samples/atlas.png (supplied 32-pixel samples)",
+        "media/basic-demo/workbench/house-ground/atlas.png (supplied 32-pixel samples)",
+        "media/basic-demo/reference/scenery/terrain-materials.png and wall-materials.png (generated squares)"
+      ],
+      "modifications": "Supplied tiles are used unchanged apart from a two-pixel wrap blend; materials with no supplied design (sand, wood floor, tile floor, cave floor, cave wall) come from the generated squares. This atlas is a composite of both.",
       "licence": "cc0-1.0"
     },
     {
@@ -81,7 +85,7 @@
       "bytes": 24791,
       "sha256": "9336d6035576637ff81b4c78294ae210b624d92ca5b2325931fe101daf2b83d2",
       "purpose": "Atlas image.",
-      "source": "terrain-script"
+      "source": "terrain-supplied-and-generated"
     },
     {
       "path": "Notices/terrain-cave.md",

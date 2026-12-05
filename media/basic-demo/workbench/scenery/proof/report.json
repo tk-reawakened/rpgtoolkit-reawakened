@@ -41,14 +41,14 @@
         14
       ],
       "images": 8,
-      "vectors": 251,
+      "vectors": 195,
       "programs": 1,
-      "reachableCells": 233,
+      "reachableCells": 187,
       "png": "proof/cave-room.png",
       "seam": {
-        "boundary": 5.624490914786968,
-        "interior": 7.479128202169394,
-        "ratio": 0.752024936964649
+        "boundary": 6.3948151629072685,
+        "interior": 7.913880394645751,
+        "ratio": 0.8080505193424167
       }
     },
     "shop-interior": {
@@ -57,15 +57,15 @@
         20,
         12
       ],
-      "images": 14,
-      "vectors": 22,
+      "images": 12,
+      "vectors": 18,
       "programs": 1,
-      "reachableCells": 204,
+      "reachableCells": 210,
       "png": "proof/shop-interior.png",
       "seam": {
-        "boundary": 7.208333333333334,
-        "interior": 11.292185536707949,
-        "ratio": 0.6383470507016488
+        "boundary": 7.350648757309943,
+        "interior": 11.216947978370127,
+        "ratio": 0.6553162920505963
       }
     },
     "cottage-bedroom": {
@@ -74,15 +74,15 @@
         14,
         11
       ],
-      "images": 11,
-      "vectors": 16,
+      "images": 9,
+      "vectors": 12,
       "programs": 1,
-      "reachableCells": 130,
+      "reachableCells": 136,
       "png": "proof/cottage-bedroom.png",
       "seam": {
-        "boundary": 6.3135198135198145,
-        "interior": 7.142336325145213,
-        "ratio": 0.8839572271740441
+        "boundary": 6.403044871794872,
+        "interior": 6.783115508433057,
+        "ratio": 0.9439681314337541
       }
     },
     "inn-taproom": {
@@ -91,15 +91,15 @@
         18,
         12
       ],
-      "images": 13,
-      "vectors": 17,
+      "images": 12,
+      "vectors": 15,
       "programs": 1,
-      "reachableCells": 185,
+      "reachableCells": 188,
       "png": "proof/inn-taproom.png",
       "seam": {
-        "boundary": 6.2895731209150325,
-        "interior": 6.53454923449032,
-        "ratio": 0.9625106331310097
+        "boundary": 6.515012254901961,
+        "interior": 6.398242693995606,
+        "ratio": 1.018250255029547
       }
     }
   },
@@ -472,7 +472,7 @@
     {
       "ok": true,
       "label": "cave-room: cell boundaries look continuous",
-      "detail": "boundary 5.6 vs interior 7.5 (ratio 0.75)"
+      "detail": "boundary 6.4 vs interior 7.9 (ratio 0.81)"
     },
     {
       "ok": true,
@@ -482,16 +482,6 @@
     {
       "ok": true,
       "label": "shop-interior: wall-1 collision and walk-behind",
-      "detail": "solid 1/1, under 1/1"
-    },
-    {
-      "ok": true,
-      "label": "shop-interior: wall-2 collision and walk-behind",
-      "detail": "solid 1/1, under 1/1"
-    },
-    {
-      "ok": true,
-      "label": "shop-interior: wall-3 collision and walk-behind",
       "detail": "solid 1/1, under 1/1"
     },
     {
@@ -582,21 +572,11 @@
     {
       "ok": true,
       "label": "shop-interior: cell boundaries look continuous",
-      "detail": "boundary 7.2 vs interior 11.3 (ratio 0.64)"
+      "detail": "boundary 7.4 vs interior 11.2 (ratio 0.66)"
     },
     {
       "ok": true,
       "label": "cottage-bedroom: wall-0 collision and walk-behind",
-      "detail": "solid 1/1, under 1/1"
-    },
-    {
-      "ok": true,
-      "label": "cottage-bedroom: wall-1 collision and walk-behind",
-      "detail": "solid 1/1, under 1/1"
-    },
-    {
-      "ok": true,
-      "label": "cottage-bedroom: wall-2 collision and walk-behind",
       "detail": "solid 1/1, under 1/1"
     },
     {
@@ -677,7 +657,7 @@
     {
       "ok": true,
       "label": "cottage-bedroom: cell boundaries look continuous",
-      "detail": "boundary 6.3 vs interior 7.1 (ratio 0.88)"
+      "detail": "boundary 6.4 vs interior 6.8 (ratio 0.94)"
     },
     {
       "ok": true,
@@ -691,12 +671,7 @@
     },
     {
       "ok": true,
-      "label": "inn-taproom: wall-2 collision and walk-behind",
-      "detail": "solid 1/1, under 1/1"
-    },
-    {
-      "ok": true,
-      "label": "inn-taproom: wall-3 collision and walk-behind",
+      "label": "inn-taproom: wall-4 collision and walk-behind",
       "detail": "solid 1/1, under 1/1"
     },
     {
@@ -782,7 +757,7 @@
     {
       "ok": true,
       "label": "inn-taproom: cell boundaries look continuous",
-      "detail": "boundary 6.3 vs interior 6.5 (ratio 0.96)"
+      "detail": "boundary 6.5 vs interior 6.4 (ratio 1.02)"
     },
     {
       "ok": true,

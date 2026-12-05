@@ -5781,6 +5781,566 @@
  "nature": [
   {
    "anchor": [
+    48,
+    95
+   ],
+   "category": "Trees",
+   "door": null,
+   "footprintCells": [
+    3,
+    3
+   ],
+   "id": "archive-deciduous-tree",
+   "kind": "stamp",
+   "name": "Deciduous tree (supplied)",
+   "placement": "floor",
+   "purpose": "Supplied archive artwork, unchanged: Supplied broadleaf tree, 3x3 cells.",
+   "rect": [
+    96,
+    416,
+    96,
+    96
+   ],
+   "size": [
+    96,
+    96
+   ],
+   "solid": [
+    [
+     [
+      -16,
+      -9
+     ],
+     [
+      16,
+      -9
+     ],
+     [
+      16,
+      0
+     ],
+     [
+      -16,
+      0
+     ]
+    ]
+   ],
+   "source": "nature-archive",
+   "under": [
+    [
+     [
+      34,
+      -39
+     ],
+     [
+      14,
+      -19
+     ],
+     [
+      -14,
+      -19
+     ],
+     [
+      -34,
+      -39
+     ],
+     [
+      -34,
+      -67
+     ],
+     [
+      -14,
+      -87
+     ],
+     [
+      14,
+      -87
+     ],
+     [
+      34,
+      -67
+     ]
+    ]
+   ]
+  },
+  {
+   "anchor": [
+    16,
+    31
+   ],
+   "category": "Shrubs",
+   "door": null,
+   "footprintCells": [
+    1,
+    1
+   ],
+   "id": "archive-shrub-a",
+   "kind": "prop",
+   "name": "Shrub A (supplied)",
+   "placement": "floor",
+   "purpose": "Supplied archive artwork, unchanged: Supplied small shrub.",
+   "rect": [
+    256,
+    384,
+    32,
+    32
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "solid": [
+    [
+     [
+      -5,
+      -9
+     ],
+     [
+      5,
+      -9
+     ],
+     [
+      5,
+      0
+     ],
+     [
+      -5,
+      0
+     ]
+    ]
+   ],
+   "source": "nature-archive",
+   "under": [
+    [
+     [
+      -14,
+      -31
+     ],
+     [
+      14,
+      -31
+     ],
+     [
+      14,
+      -11
+     ],
+     [
+      -14,
+      -11
+     ]
+    ]
+   ]
+  },
+  {
+   "anchor": [
+    16,
+    31
+   ],
+   "category": "Shrubs",
+   "door": null,
+   "footprintCells": [
+    1,
+    1
+   ],
+   "id": "archive-shrub-b",
+   "kind": "prop",
+   "name": "Shrub B (supplied)",
+   "placement": "floor",
+   "purpose": "Supplied archive artwork, unchanged: Supplied small shrub, second form.",
+   "rect": [
+    288,
+    384,
+    32,
+    32
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "solid": [
+    [
+     [
+      -5,
+      -9
+     ],
+     [
+      5,
+      -9
+     ],
+     [
+      5,
+      0
+     ],
+     [
+      -5,
+      0
+     ]
+    ]
+   ],
+   "source": "nature-archive",
+   "under": [
+    [
+     [
+      -14,
+      -31
+     ],
+     [
+      14,
+      -31
+     ],
+     [
+      14,
+      -11
+     ],
+     [
+      -14,
+      -11
+     ]
+    ]
+   ]
+  },
+  {
+   "anchor": [
+    16,
+    31
+   ],
+   "category": "Shrubs",
+   "door": null,
+   "footprintCells": [
+    1,
+    1
+   ],
+   "id": "archive-flowering-shrub",
+   "kind": "prop",
+   "name": "Flowering shrub (supplied)",
+   "placement": "floor",
+   "purpose": "Supplied archive artwork, unchanged: Supplied flowering shrub.",
+   "rect": [
+    320,
+    384,
+    32,
+    32
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "solid": [
+    [
+     [
+      -5,
+      -9
+     ],
+     [
+      5,
+      -9
+     ],
+     [
+      5,
+      0
+     ],
+     [
+      -5,
+      0
+     ]
+    ]
+   ],
+   "source": "nature-archive",
+   "under": [
+    [
+     [
+      -14,
+      -31
+     ],
+     [
+      14,
+      -31
+     ],
+     [
+      14,
+      -11
+     ],
+     [
+      -14,
+      -11
+     ]
+    ]
+   ]
+  },
+  {
+   "anchor": [
+    16,
+    31
+   ],
+   "category": "Rocks and logs",
+   "door": null,
+   "footprintCells": [
+    1,
+    1
+   ],
+   "id": "archive-mossy-rock-large",
+   "kind": "prop",
+   "name": "Mossy rock, large (supplied)",
+   "placement": "floor",
+   "purpose": "Supplied archive artwork, unchanged: Supplied large mossy rock.",
+   "rect": [
+    480,
+    384,
+    32,
+    32
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "solid": [
+    [
+     [
+      -5,
+      -9
+     ],
+     [
+      5,
+      -9
+     ],
+     [
+      5,
+      0
+     ],
+     [
+      -5,
+      0
+     ]
+    ]
+   ],
+   "source": "nature-archive",
+   "under": [
+    [
+     [
+      -14,
+      -31
+     ],
+     [
+      14,
+      -31
+     ],
+     [
+      14,
+      -11
+     ],
+     [
+      -14,
+      -11
+     ]
+    ]
+   ]
+  },
+  {
+   "anchor": [
+    16,
+    31
+   ],
+   "category": "Rocks and logs",
+   "door": null,
+   "footprintCells": [
+    1,
+    1
+   ],
+   "id": "archive-mossy-rock-small",
+   "kind": "prop",
+   "name": "Mossy rock, small (supplied)",
+   "placement": "floor",
+   "purpose": "Supplied archive artwork, unchanged: Supplied small mossy rock.",
+   "rect": [
+    0,
+    416,
+    32,
+    32
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "solid": [
+    [
+     [
+      -5,
+      -9
+     ],
+     [
+      5,
+      -9
+     ],
+     [
+      5,
+      0
+     ],
+     [
+      -5,
+      0
+     ]
+    ]
+   ],
+   "source": "nature-archive",
+   "under": [
+    [
+     [
+      -14,
+      -31
+     ],
+     [
+      14,
+      -31
+     ],
+     [
+      14,
+      -11
+     ],
+     [
+      -14,
+      -11
+     ]
+    ]
+   ]
+  },
+  {
+   "anchor": [
+    16,
+    31
+   ],
+   "category": "Shrubs",
+   "door": null,
+   "footprintCells": [
+    1,
+    1
+   ],
+   "id": "archive-fern",
+   "kind": "prop",
+   "name": "Fern (supplied)",
+   "placement": "floor",
+   "purpose": "Supplied archive artwork, unchanged: Supplied fern clump.",
+   "rect": [
+    32,
+    416,
+    32,
+    32
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "solid": [
+    [
+     [
+      -5,
+      -9
+     ],
+     [
+      5,
+      -9
+     ],
+     [
+      5,
+      0
+     ],
+     [
+      -5,
+      0
+     ]
+    ]
+   ],
+   "source": "nature-archive",
+   "under": [
+    [
+     [
+      -14,
+      -31
+     ],
+     [
+      14,
+      -31
+     ],
+     [
+      14,
+      -11
+     ],
+     [
+      -14,
+      -11
+     ]
+    ]
+   ]
+  },
+  {
+   "anchor": [
+    16,
+    31
+   ],
+   "category": "Trees",
+   "door": null,
+   "footprintCells": [
+    1,
+    1
+   ],
+   "id": "archive-tree-grate",
+   "kind": "prop",
+   "name": "Tree in a grate (supplied)",
+   "placement": "floor",
+   "purpose": "Supplied archive artwork, unchanged: Supplied street tree in an iron grate.",
+   "rect": [
+    288,
+    192,
+    32,
+    32
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "solid": [
+    [
+     [
+      -5,
+      -9
+     ],
+     [
+      5,
+      -9
+     ],
+     [
+      5,
+      0
+     ],
+     [
+      -5,
+      0
+     ]
+    ]
+   ],
+   "source": "nature-archive",
+   "under": [
+    [
+     [
+      -14,
+      -31
+     ],
+     [
+      14,
+      -31
+     ],
+     [
+      14,
+      -11
+     ],
+     [
+      -14,
+      -11
+     ]
+    ]
+   ]
+  },
+  {
+   "anchor": [
     56,
     150
    ],
@@ -6760,7 +7320,7 @@
      "situations": 47
     }
    },
-   "tiles": 196,
+   "tiles": 204,
    "tileset": "Tiles/library/scenery/terrain-outdoor.tkrtst"
   }
  }

@@ -55,10 +55,17 @@
   "files": [
     {
       "path": "Bitmap/library/packs/scenery-nature.tkrpack",
-      "bytes": 6329,
-      "sha256": "7b95e2d32df4ff9cce706a4b638f76b452ce355e3578f8cacf38fbe717ba3f3d",
+      "bytes": 10508,
+      "sha256": "a81d44bd14a736f392b818ca114beb407e6d492d5c8784f8ae08ebdba657e98d",
       "purpose": "Scene asset pack: placeable pieces with anchors, collision, walk-behind and entrance records.",
       "source": "documents"
+    },
+    {
+      "path": "Bitmap/library/scenery/nature-archive.png",
+      "bytes": 352700,
+      "sha256": "2fa2d6588bd826f3242fd2c39861ecd8a33bfa60fdca63dcf5eb5cb21dd43188",
+      "purpose": "Atlas image.",
+      "source": "ai-sheets"
     },
     {
       "path": "Bitmap/library/scenery/nature.png",

@@ -5,6 +5,7 @@ projection: 2d
 grid: {tileWidth: 32, tileHeight: 32}
 sources:
   - {id: nature, file: Bitmap/library/scenery/nature.png, transparent: {mode: alpha}}
+  - {id: nature-archive, file: Bitmap/library/scenery/nature-archive.png, transparent: {mode: alpha}}
 assets:
   - id: pine
     name: "Pine"
@@ -18,10 +19,10 @@ assets:
         closed: true
         points: [[-9, -10], [9, -10], [9, 0], [-9, 0]]
     under:
-      - label: Walk-behind
+      - label: Canopy1
         closed: true
         attributes: 4
-        points: [[-49, -150], [49, -150], [49, -11], [-49, -11]]
+        points: [[40, -57], [17, -24], [-17, -24], [-40, -57], [-40, -104], [-17, -137], [17, -137], [40, -104]]
   - id: birch
     name: "Birch"
     category: "Trees"
@@ -34,10 +35,10 @@ assets:
         closed: true
         points: [[-6, -10], [6, -10], [6, 0], [-6, 0]]
     under:
-      - label: Walk-behind
+      - label: Canopy1
         closed: true
         attributes: 4
-        points: [[-44, -136], [44, -136], [44, -10], [-44, -10]]
+        points: [[36, -52], [15, -22], [-15, -22], [-36, -52], [-36, -94], [-15, -124], [15, -124], [36, -94]]
   - id: autumn-oak
     name: "Autumn oak"
     category: "Trees"
@@ -50,10 +51,10 @@ assets:
         closed: true
         points: [[-13, -12], [13, -12], [13, 0], [-13, 0]]
     under:
-      - label: Walk-behind
+      - label: Canopy1
         closed: true
         attributes: 4
-        points: [[-61, -117], [61, -117], [61, -16], [-61, -16]]
+        points: [[50, -49], [21, -25], [-21, -25], [-50, -49], [-50, -84], [-21, -108], [21, -108], [50, -84]]
   - id: dead-tree
     name: "Dead tree"
     category: "Trees"
@@ -66,10 +67,10 @@ assets:
         closed: true
         points: [[-10, -10], [11, -10], [11, 0], [-10, 0]]
     under:
-      - label: Walk-behind
+      - label: Canopy1
         closed: true
         attributes: 4
-        points: [[-45, -112], [46, -112], [46, -15], [-45, -15]]
+        points: [[37, -47], [16, -24], [-15, -24], [-36, -47], [-36, -80], [-15, -103], [16, -103], [37, -80]]
   - id: fruit-tree
     name: "Apple tree"
     category: "Trees"
@@ -82,10 +83,10 @@ assets:
         closed: true
         points: [[-9, -10], [9, -10], [9, 0], [-9, 0]]
     under:
-      - label: Walk-behind
+      - label: Canopy1
         closed: true
         attributes: 4
-        points: [[-44, -96], [44, -96], [44, -11], [-44, -11]]
+        points: [[36, -39], [15, -19], [-15, -19], [-36, -39], [-36, -68], [-15, -88], [15, -88], [36, -68]]
   - id: fallen-log
     name: "Fallen log"
     category: "Rocks and logs"
@@ -223,3 +224,131 @@ assets:
         closed: true
         attributes: 4
         points: [[-20, -41], [20, -41], [20, -3], [-20, -3]]
+  - id: archive-deciduous-tree
+    name: "Deciduous tree (supplied)"
+    category: "Trees"
+    kind: stamp
+    anchor: {x: 48, y: 95, snap: bottom-center}
+    visuals:
+      - {source: nature-archive, rect: [96, 416, 96, 96]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-16, -9], [16, -9], [16, 0], [-16, 0]]
+    under:
+      - label: Canopy
+        closed: true
+        attributes: 4
+        points: [[34, -39], [14, -19], [-14, -19], [-34, -39], [-34, -67], [-14, -87], [14, -87], [34, -67]]
+  - id: archive-shrub-a
+    name: "Shrub A (supplied)"
+    category: "Shrubs"
+    kind: prop
+    anchor: {x: 16, y: 31, snap: bottom-center}
+    visuals:
+      - {source: nature-archive, rect: [256, 384, 32, 32]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-5, -9], [5, -9], [5, 0], [-5, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-14, -31], [14, -31], [14, -11], [-14, -11]]
+  - id: archive-shrub-b
+    name: "Shrub B (supplied)"
+    category: "Shrubs"
+    kind: prop
+    anchor: {x: 16, y: 31, snap: bottom-center}
+    visuals:
+      - {source: nature-archive, rect: [288, 384, 32, 32]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-5, -9], [5, -9], [5, 0], [-5, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-14, -31], [14, -31], [14, -11], [-14, -11]]
+  - id: archive-flowering-shrub
+    name: "Flowering shrub (supplied)"
+    category: "Shrubs"
+    kind: prop
+    anchor: {x: 16, y: 31, snap: bottom-center}
+    visuals:
+      - {source: nature-archive, rect: [320, 384, 32, 32]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-5, -9], [5, -9], [5, 0], [-5, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-14, -31], [14, -31], [14, -11], [-14, -11]]
+  - id: archive-mossy-rock-large
+    name: "Mossy rock, large (supplied)"
+    category: "Rocks and logs"
+    kind: prop
+    anchor: {x: 16, y: 31, snap: bottom-center}
+    visuals:
+      - {source: nature-archive, rect: [480, 384, 32, 32]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-5, -9], [5, -9], [5, 0], [-5, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-14, -31], [14, -31], [14, -11], [-14, -11]]
+  - id: archive-mossy-rock-small
+    name: "Mossy rock, small (supplied)"
+    category: "Rocks and logs"
+    kind: prop
+    anchor: {x: 16, y: 31, snap: bottom-center}
+    visuals:
+      - {source: nature-archive, rect: [0, 416, 32, 32]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-5, -9], [5, -9], [5, 0], [-5, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-14, -31], [14, -31], [14, -11], [-14, -11]]
+  - id: archive-fern
+    name: "Fern (supplied)"
+    category: "Shrubs"
+    kind: prop
+    anchor: {x: 16, y: 31, snap: bottom-center}
+    visuals:
+      - {source: nature-archive, rect: [32, 416, 32, 32]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-5, -9], [5, -9], [5, 0], [-5, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-14, -31], [14, -31], [14, -11], [-14, -11]]
+  - id: archive-tree-grate
+    name: "Tree in a grate (supplied)"
+    category: "Trees"
+    kind: prop
+    anchor: {x: 16, y: 31, snap: bottom-center}
+    visuals:
+      - {source: nature-archive, rect: [288, 192, 32, 32]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-5, -9], [5, -9], [5, 0], [-5, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-14, -31], [14, -31], [14, -11], [-14, -11]]

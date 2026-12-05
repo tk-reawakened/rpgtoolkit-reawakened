@@ -27,12 +27,16 @@
   ],
   "sources": [
     {
-      "id": "terrain-script",
-      "method": "procedural",
-      "tool": "Python 3 with Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1; terrain_art.py and build-terrain.py in media/basic-demo/workbench/scenery (written with AI assistance; the scripts contain all of the artwork)",
-      "terms": "Pillow is distributed under the MIT-CMU licence (https://github.com/python-pillow/Pillow/blob/main/LICENSE), NumPy under the BSD-3-Clause licence and SciPy under the BSD-3-Clause licence; none places terms on images or data its users write.",
-      "inputs": [],
-      "modifications": "Every material texture, 46-tile transition set and wall tile is drawn procedurally from seeded tileable noise and palettes chosen for this project; no third-party artwork was read or traced.",
+      "id": "terrain-supplied-and-generated",
+      "method": "imported",
+      "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
+      "terms": "The supplied archive tiles carry the project-supplied record (see project-supplied licence); the generated squares carry the OpenAI image-generation record.",
+      "inputs": [
+        "media/basic-demo/workbench/terrain-samples/atlas.png (supplied 32-pixel samples)",
+        "media/basic-demo/workbench/house-ground/atlas.png (supplied 32-pixel samples)",
+        "media/basic-demo/reference/scenery/terrain-materials.png and wall-materials.png (generated squares)"
+      ],
+      "modifications": "Supplied tiles are used unchanged apart from a two-pixel wrap blend; materials with no supplied design (sand, wood floor, tile floor, cave floor, cave wall) come from the generated squares. This atlas is a composite of both.",
       "licence": "cc0-1.0"
     },
     {
@@ -52,10 +56,10 @@
   "files": [
     {
       "path": "Bitmap/library/scenery/terrain-outdoor.png",
-      "bytes": 62836,
-      "sha256": "6f3ee075d4472c73900f24696182df03395fa6628c40b11c24efe2cdf35a758f",
+      "bytes": 68078,
+      "sha256": "2214d4e8d632c462bdc0c3de0a68ca71e2a7b9f623141f339daa6efd21ec17e4",
       "purpose": "Atlas image.",
-      "source": "terrain-script"
+      "source": "terrain-supplied-and-generated"
     },
     {
       "path": "Notices/terrain-outdoor.md",
@@ -66,8 +70,8 @@
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor.tkrtst",
-      "bytes": 76541,
-      "sha256": "9f3a1d51728e03fe16157f0ae66be18a6d92d10d1456f8358a9b08e9db6fefef",
+      "bytes": 77923,
+      "sha256": "e8b39df691d80a6d333f04cdcb68a7c56b30964f74157b011a0f3d2fd4260de5",
       "purpose": "Tileset: tile palette, terrain recipes and persistent output slots.",
       "source": "documents"
     },
@@ -87,323 +91,323 @@
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s0w0.tkrtle",
-      "bytes": 254,
-      "sha256": "35c0157a19d62ada4034cd029bccc9d52cceb278cec3c97d42a69cec3791740a",
+      "bytes": 255,
+      "sha256": "062cd5b38e42acd26bd4e36b53d1dc68780669e81bf49b5edcf1875f72c08498",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s0w1.tkrtle",
-      "bytes": 254,
-      "sha256": "aedcd1572782de40d2ef831649aeb9f8c88326e952173acb10a65e5add865f52",
+      "bytes": 255,
+      "sha256": "8c2397ea6395536586433ad6748c305c564a2e1ddf918d661ba4a9023403d8c4",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s1w0.tkrtle",
-      "bytes": 254,
-      "sha256": "83c3eff79b5ca176d8e945d1c651f4f84fa7a410072c3dfb6aef1447aaa2c909",
+      "bytes": 255,
+      "sha256": "d46c6ad596693332ab95f9f7ecd0bbbb0b7b739f2cc707f50c29e7670c35de8d",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s1w1-sw0.tkrtle",
-      "bytes": 258,
-      "sha256": "6b5ee9af0fd153632a08fffa9a2dd5e15667f04edf0dd60305b5d77932b3399a",
+      "bytes": 259,
+      "sha256": "11fbd7bd3e8b05156e04aa1e5add66edc36a7386185be131509c178f7302188b",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s1w1-sw1.tkrtle",
-      "bytes": 257,
-      "sha256": "d4983ec2a21f10642eb06af22bece0c144cc870da7f2456f2def9afbda5e9bb9",
+      "bytes": 259,
+      "sha256": "36a87dc605fd6f1f375a261311d3c1ae7a60963a663b5e80df9bf28202c87902",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s0w0.tkrtle",
-      "bytes": 254,
-      "sha256": "0807a83f7027c02cdf5724fa85d72ad96c4c7e173cb3ab70d5850d75158a8d3b",
+      "bytes": 255,
+      "sha256": "ec2883c9673b09226fc6f5534f5a35c17bfc53471b2150f15f0b5cdce08a013a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s0w1.tkrtle",
-      "bytes": 254,
-      "sha256": "d28c9f4281a759d6cfeb807c0705d03eebf20965e58d1daf9735c5bfd6cddba3",
+      "bytes": 255,
+      "sha256": "6be185a3bf7c069203c74a12c63cb9d63425725aa2da0d52b8f8e472512eb236",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w0-se0.tkrtle",
-      "bytes": 258,
-      "sha256": "17a886b73e609a404cf29ab651a0f021eb1f90852cc7cc299b4e733a8ff04363",
+      "bytes": 259,
+      "sha256": "5a654beedf81b0af64721846447c7a71c4cf3b27e9452e04589f933c2ba00671",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w0-se1.tkrtle",
       "bytes": 259,
-      "sha256": "3f33208590b42050509834750ce92c28a5052ba9fef098b61db7c9f88e3c8438",
+      "sha256": "216ebb7117bffdbf3bd5af040741ea35bafa9fca59e976f730847c7fdc912cc3",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se0-sw0.tkrtle",
       "bytes": 263,
-      "sha256": "02c19a0f415f37f9284bf9efc3c713255a45f055946a8800d4540515719a71fc",
+      "sha256": "a6b16e09a18b3e1a36133a7e30eae15fbad7a92c0f7f884841e1cb837ba4923a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se0-sw1.tkrtle",
       "bytes": 263,
-      "sha256": "0d709b863c07ea9751a1a2faf351ed362ae26376659cac46e620aecfeb28e7b8",
+      "sha256": "fc6ad108ebb0e81112e385babc5f5bbbba2b2a43cf73797153ceb78183261625",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se1-sw0.tkrtle",
       "bytes": 263,
-      "sha256": "539b88bb9cd2454ce8515538100d9cc5ef126c94c785f10dd98d77520eb487af",
+      "sha256": "197fa4cab7f255445ef6e81488c4ee193666da398f5db1c375f37d398d99f184",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se1-sw1.tkrtle",
-      "bytes": 263,
-      "sha256": "cd3e5fee4fe7a6e9c62ede1abf3333fb4c1b167b43a3169b84a87e94c4f2ddaf",
+      "bytes": 261,
+      "sha256": "a66bbe35865f1cf972ccd2820ac1b61c4561e873f97711901905c21c9096d080",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s0w0.tkrtle",
-      "bytes": 255,
-      "sha256": "fbd4a1723d70ad7554c108d682e3e7a032129e207fdb344c7f5d5b8920b91451",
+      "bytes": 254,
+      "sha256": "7033d0c5968e86fe16eebbc00bb7a6c7d73fab0c959c3a866b5db0cccc3ab29a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s0w1-nw0.tkrtle",
-      "bytes": 259,
-      "sha256": "62fedf0bcc05ab30352c1280ee4f9430c15a82303de4e2401328be1b1abd0e1e",
+      "bytes": 258,
+      "sha256": "6cc6ae50817cbc52f28140edb92b544f96da6011a86892460d13428696b99ae0",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s0w1-nw1.tkrtle",
-      "bytes": 259,
-      "sha256": "201f2f0806cf0b8d0ec169a430f5e952b20424ca2b7d47af6505bc6b3ce47477",
+      "bytes": 258,
+      "sha256": "755933433eee8d7dfb9605cdce0040b9edec6135658b4a80d071c9fece6805fb",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w0.tkrtle",
       "bytes": 255,
-      "sha256": "b2e7a1819260975d2591a6763865afd480c7c2188db01053f83e3f151eac0bdc",
+      "sha256": "227efde30171140f4bb44bbd9ff461c1fe278c5f0dd1c549c2a3caef2f4333f3",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw0-nw0.tkrtle",
       "bytes": 263,
-      "sha256": "7586d16f5a77b095a9fb9bf613186f9d684b4cb79a5719b80ff2c030c7f8f506",
+      "sha256": "e71f02a1c9ee91b3d23412f201d8a578291845e6e8794c2e1823cc4f2e3fe4c9",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw0-nw1.tkrtle",
       "bytes": 263,
-      "sha256": "382791df784f4ae62d6574294320dca6e30b69c1f68dea18a3d02f0f7315f0cc",
+      "sha256": "74f48bdad70e55f18839c94f74ae1035f542d44f6f2af34bcbe15d7e1f7e4210",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw1-nw0.tkrtle",
       "bytes": 263,
-      "sha256": "45d462973c59338357b6482d7ae9c6ae4ea8164d7545f1dea6dfaeac3ee244e7",
+      "sha256": "a4755e52d1b5268037767e6ead1816bdba16683e08415cb922d0fa40126ee26a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw1-nw1.tkrtle",
-      "bytes": 261,
-      "sha256": "1a21805b3071073aca1fd86a54aaabf3ee23366346614f2d6f376a9e42680572",
+      "bytes": 263,
+      "sha256": "36452cfbb7b009ed7e7723b8d4dcd42c9f301fe36b02219a2569c31eb137adf4",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w0-ne0.tkrtle",
-      "bytes": 258,
-      "sha256": "a484991d8571e194d33905dddf8da2a86d703fbff53b87fc793e6794ebf6e44d",
+      "bytes": 259,
+      "sha256": "18a90cac7cd0a177b5e55ec6c2977b93a3586d904cf9005d9b49a132383e0afa",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w0-ne1.tkrtle",
-      "bytes": 258,
-      "sha256": "ba844a0abf0d5cc6729e87b51e672255263a29b0403670b9e5cea6d00ea34e04",
+      "bytes": 259,
+      "sha256": "6e4a381207a22829812a4b61ac5650b8fdd4a53a4d18e11157a3419cbed96d49",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne0-nw0.tkrtle",
-      "bytes": 262,
-      "sha256": "78f0a84182a4df6082e1e19b8f0510ff2a93d990d6946c61da31603b8968d522",
+      "bytes": 263,
+      "sha256": "7cbf83f32f77ee3968579df97288b1a3645c840037439399e3e99b725c86efbb",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne0-nw1.tkrtle",
       "bytes": 263,
-      "sha256": "26786c6c20750442eac5e4f6ddd6a9e16842e17452c9b7d7d9fc0121ae8f11bc",
+      "sha256": "0432dab5414c93bfb2413a05d6181ca10da463ac6ad1f71833ec882433b9ce43",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne1-nw0.tkrtle",
       "bytes": 263,
-      "sha256": "2956735d57e4b43b907563e9a0c69dfba55b18229082c5831666a0dccac6e5d4",
+      "sha256": "6858bce0e1e07830d0ea3371a256992095d47e7987696002c0731931ef0bab2b",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne1-nw1.tkrtle",
       "bytes": 263,
-      "sha256": "bdb1e363fbc1b43f1232b1516da34d3b6948ebf79c3c1794ca4c7d86b6315970",
+      "sha256": "95cdab0b27a5a4c74c8a3a92896b530ca7dcd990d13e42669aa7a2268c89d938",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne0-se0.tkrtle",
       "bytes": 263,
-      "sha256": "f37acaabc5ee10f86780a5caa78c0f5b2641080a89c941f864b8f5e87ce92f6f",
+      "sha256": "647456151807238e15796c46b19e3f84d7019947c79f5d63724824a0927357c3",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne0-se1.tkrtle",
-      "bytes": 263,
-      "sha256": "37322aa037882d63b1e9880a063aad71ca00a2464025e92920697cac61e79f35",
+      "bytes": 261,
+      "sha256": "46a436a74959cfcb9447138edaca6b0135c599f77142672068f6078a7fedbf30",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne1-se0.tkrtle",
-      "bytes": 263,
-      "sha256": "fafb38af43ed7e14f926337e4c1798498d57dd1151194f8468ef1dd83d0d106d",
+      "bytes": 262,
+      "sha256": "3980e92e8cc623fd6a256b6c136d3e11d6024b4ba08c623e7989734641de7605",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne1-se1.tkrtle",
-      "bytes": 263,
-      "sha256": "b1078df00d7ec7ef5e20ff07cf3dea4c0edcbfb22cb8ee30b145f81745d37a5e",
+      "bytes": 262,
+      "sha256": "cf499fa40dfc689499e96fde973c118767882a7464839155034a113ebf290ced",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle",
-      "bytes": 271,
-      "sha256": "b74cda82d408756dfc7dc8baf501543093eabd0c1b7eca3ff53201f9bda3e9c0",
+      "bytes": 270,
+      "sha256": "61dc13cddece81e006c3092493b32c92841858dd66409474d7849ac81f94aa84",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle",
       "bytes": 271,
-      "sha256": "f6eaeef62ed7a58258eb0db4620e1a6d668449c5460c225d63a53409dca41f27",
+      "sha256": "4b2a2d4348dbad5a370fec17d9b6a6d058a43eafb6fa43185883aafaf8ccfe79",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle",
       "bytes": 271,
-      "sha256": "6beb3fbf08074e2f0dab214e0deade9997a9770146ae54c99385fc9b330dccc4",
+      "sha256": "2b5934a9ab9508e16031c6f4082f83684725e99c88c8be506c69b030416a87d0",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle",
       "bytes": 271,
-      "sha256": "bf1233cc4f06b079100b40c6d83e5a3a3007a7baa7564083537ca07a98874c10",
+      "sha256": "56cd2d4222b6f6d263a4403d6db41b60559062128ff9480f0e614dc149af01b5",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle",
       "bytes": 271,
-      "sha256": "4d91181dfcb43f33723705f085428680dabf4db5e99cf6267a6ab2ff135e61e7",
+      "sha256": "04f203179f781838aeabf329c64a1ac380da835d98802aae66524721c4b8390a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle",
-      "bytes": 269,
-      "sha256": "47ddf4cb2e56e4cd07bdb43b72313c9c0162c85ad8a9c67375daacb3d92f09b2",
+      "bytes": 271,
+      "sha256": "cb222523006cfbef94d68567cfd0c50450b868c35b7bf6c8343f0271fb7cdb0c",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle",
-      "bytes": 270,
-      "sha256": "d191a879db566053a7e920bd6000e556f66448d137bb5084606652af5703996b",
+      "bytes": 271,
+      "sha256": "59495fb43c697ad634529bfd801423ec86cb2c3ba9afee2381d00b50172e5d97",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle",
-      "bytes": 270,
-      "sha256": "9b9aec6ef8afbb650af52a71e44f02fe6c784a6d5df00227237e0fc88c9bd59d",
+      "bytes": 271,
+      "sha256": "905850e39bba10a04685db4e075696a51d28fb5f52a2d5d53e7d83d9f0832275",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle",
-      "bytes": 270,
-      "sha256": "c41cf9e7c0902127e7e4c11722624d165ae3c74163f5ac9bb0ef9667d81086c5",
+      "bytes": 271,
+      "sha256": "e360ca6bba284c82c949eacf68dbaee9ea536c6fff48459d09764e9a99429f1e",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle",
       "bytes": 271,
-      "sha256": "c8252d019dab2237a65eae9ad59e256e9dfdfb0e3a94a33ec62d1f6e3315e010",
+      "sha256": "9010024ce34fd98fc7c617e73dcfa647d32cfb6c018d1881a14da7ccbd5abbb3",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle",
       "bytes": 271,
-      "sha256": "1333faf39bcef47fbfc813e9d3ea7024ba3470a96a42af09fc715f7cb3721d7a",
+      "sha256": "dd6de3b11035758144c8a62cd3ebf096d58161163e5f10385c4874a693ba5468",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle",
       "bytes": 271,
-      "sha256": "f85e9966ce370caccf62dd9565a717b5efcaab129816e37b06db860ba5b9a010",
+      "sha256": "9040215dded7511ebb9ee85fa1a904d6a252d79fe74dc4eff84ec19ec5312d21",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle",
       "bytes": 271,
-      "sha256": "6e09a4376773980f82f26076dad7deca829eb15f487fb6df5e8cb5f29aba0966",
+      "sha256": "d3d5f624b7576dbb22b17ec21d0d4bb9893299d0ab5df9aecbd3ec095057b756",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle",
-      "bytes": 271,
-      "sha256": "622b39393bd699a5307a85555f9b48447a56ece61a73ec65768e4ffabacc3307",
+      "bytes": 270,
+      "sha256": "8d29a5255cd0ced511e64524254b74e14157efb8f9dcb684e8d7a774a061c44b",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle",
       "bytes": 271,
-      "sha256": "88f4c020179193fe73aa27c88c42dd9550d477b4173661cd3c04ed6bffaa85c0",
+      "sha256": "b1967d6227f858560bd61aa1c389de381f49b0df2d8a98517cbc08e7e8a1364a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
@@ -452,644 +456,644 @@
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s0w0.tkrtle",
       "bytes": 260,
-      "sha256": "401b5d34d34e348849c201164c61bade751919853c21ca252291ca1e84ed2c22",
+      "sha256": "90f7b9ff1afa186b79f55c2f6e7e0793e5e65cc5342691e7c42b75933c79bd12",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s0w1.tkrtle",
       "bytes": 260,
-      "sha256": "f011260996690d937c1775c75d67671925f8962a3be4ce8ecc848716d0c7bad6",
+      "sha256": "8141a716b93dad4b5b2d70af3b023f78b1b7a7482bf2cff16896cc180d8024b9",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s1w0.tkrtle",
-      "bytes": 260,
-      "sha256": "1ed2d20d698bc15cf84c4711f510ee15c8df3d97cdc0a3d440e80a64786c627c",
+      "bytes": 258,
+      "sha256": "d2c33ced410286e797345d21d3fba0c3e88688d6ff8eb695219eb38db3b3153f",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s1w1-sw0.tkrtle",
-      "bytes": 264,
-      "sha256": "d391143a6cb9c361aa75a650cd4f4a7f798c7698fafe70db98d596c970fe5370",
+      "bytes": 263,
+      "sha256": "73768fa22b1be8caae0d32f95dc48685b180c91fb774124cd8e86222a736f2f6",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s1w1-sw1.tkrtle",
-      "bytes": 264,
-      "sha256": "8af625d7af600481f6baa9bc366930686a8b4f589c9ac4ea2e710d28287a7dce",
+      "bytes": 263,
+      "sha256": "79093ee11cf2975e0fc8d59cc3d969243daffe057c2265072e4c170a2e703062",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s0w0.tkrtle",
-      "bytes": 260,
-      "sha256": "ac72ea837dc558f11b33e1b411b2859b18044ead2deb9ba19b48de834590d768",
+      "bytes": 259,
+      "sha256": "d3eeb94f4d00c0b6311ed3ccf1bd7f81eb1378d042456aecc78c3dd9008e89ff",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s0w1.tkrtle",
       "bytes": 260,
-      "sha256": "8b2b77205372afa2773328503b298eaccbf26da37fe8692d99e0e7de1d32abc1",
+      "sha256": "ebd0bd528cbde49cf02aade823d7e312a96b6beee5467dfacf9d57ec0b4f9b8f",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w0-se0.tkrtle",
       "bytes": 264,
-      "sha256": "1f0b1a21834aa3575a73e617ec47bcc89ddf6d8265129040793b7a34eb5942df",
+      "sha256": "988439009e859a0a1c8424b152ea4fffd3b1fec78213229ff0241666af2b3e16",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w0-se1.tkrtle",
       "bytes": 264,
-      "sha256": "54134be3461ab07860b4c25040ece7b64c38b4c985368e88ecfdbf59f57f7478",
+      "sha256": "99e61ae41fba48ca80eb8c895469fe84af015608551c8093322f12a39a604043",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se0-sw0.tkrtle",
       "bytes": 268,
-      "sha256": "366a6ff2611f8ecaf0a94814149f6037a58c7e1b3cb4bb25286ec666af4a071c",
+      "sha256": "7643467835e0b951dbb9a3bd4dff1df451b11121e4198c2058af91a3faf14d3b",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se0-sw1.tkrtle",
-      "bytes": 266,
-      "sha256": "f778fe2e23a9e00d000f616e75e5321ead90a1597c431f056d5b206fe66532a3",
+      "bytes": 268,
+      "sha256": "7a8bb9739593536a1f460fda28374ab60752a5f012fb1ee18c9993bca4453ef5",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se1-sw0.tkrtle",
-      "bytes": 267,
-      "sha256": "7ca9dd7eda9b4ddbe721b6aaa7de09b9dcf394ecb320a1d504e1885c1b32f29d",
+      "bytes": 268,
+      "sha256": "6eeed614c01cfc422a7eeec60f0b49d71ccd3bac3f7b8044d3fccbbeee9b788e",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se1-sw1.tkrtle",
-      "bytes": 267,
-      "sha256": "0daa8636f1967cdc3e9350c53d59a514934049dbea5d39a73d71afc58e86a4cd",
+      "bytes": 268,
+      "sha256": "8701d1ac06f51b50b317d0e7cba5aa40dbc629fd50b93c606342889cf0dff1d8",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s0w0.tkrtle",
-      "bytes": 259,
-      "sha256": "8c6b11db008eebf53e859cedf8bc5b3587d1e627694ff540cd9a8b714ee9f072",
+      "bytes": 260,
+      "sha256": "f2fe9d76a70a24540043a4bacb2b9e9a1451229c281ed7b15c327d572dcc78d2",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s0w1-nw0.tkrtle",
       "bytes": 264,
-      "sha256": "020610b56dcf04ef45797d351bec556e0054b2afe8c1bdda24dfa7f03dcc8e79",
+      "sha256": "d8e6a940abbf225ed555abe45adea7004d21b3c60fc86eb316ea258bbdd8491a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s0w1-nw1.tkrtle",
       "bytes": 264,
-      "sha256": "92e990c28bae384e24857a9a9710241984260de487710e9fdf9ed1176d7c666a",
+      "sha256": "98ad1db96e8d44786a3a6922ad0d8003d8294e562b06b5d8b6e68c1001b646cf",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w0.tkrtle",
       "bytes": 260,
-      "sha256": "7f2ceb3df6c2e855e85c7af8adc48ea9a1aa1b4a4857711286fa741c05dce9d4",
+      "sha256": "0881d48e500d0e80d778c1943446a0d6bc5bc38427094870fdb56181b1b6de3c",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw0-nw0.tkrtle",
       "bytes": 268,
-      "sha256": "2941918d77e0393c47f0870a4dc3b4d0a515aef0ff68205b1c08574a50891e44",
+      "sha256": "62f28506f550195601218de4d5a8d5ab909f841e28d88ffda76ba48809b121b7",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw0-nw1.tkrtle",
-      "bytes": 268,
-      "sha256": "286e6cf41b647cac85799c78f82689ae3c21add5d6e492aa49074415d562ff39",
+      "bytes": 266,
+      "sha256": "c2188df239b6d9f8951f8027a380201c9e7b691833b9c5139daa63d5de0b9118",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw1-nw0.tkrtle",
-      "bytes": 268,
-      "sha256": "5423bc4dd9f14c70a63a2ddc6875e4bc5ed215226878a9f2310d957e0ada9e77",
+      "bytes": 267,
+      "sha256": "756c975f55be6d82e647f2f4491d6b4e08f329268ac3832827a329d8a50fd96e",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw1-nw1.tkrtle",
-      "bytes": 268,
-      "sha256": "aac30c6905e85b2c8b288114290e4b825fb8a748f1fc2d750a588909b10304a0",
+      "bytes": 267,
+      "sha256": "8c1417d6bff6a2888b452c8ed0902ace617c7719404926287615db6f3aad9a0a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w0-ne0.tkrtle",
-      "bytes": 264,
-      "sha256": "ac3bcd69cb7f1c3dbb82b8768bbfd5cf04b6d05609bd35edb5f256740afa2399",
+      "bytes": 263,
+      "sha256": "faa79a3f40b7ded8bd86cafd5fb7e1aaeadc1575f64532620eebc46e09d587c0",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w0-ne1.tkrtle",
       "bytes": 264,
-      "sha256": "612c07a7f5e2cdb7fe7d6f2c2272f2200d2a135b40b35d3b1c0d228e8c71bff7",
+      "sha256": "f2539c35d733d51702969e22f2ee2a28ae16147528119961dc2401b9db8b3a00",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne0-nw0.tkrtle",
       "bytes": 268,
-      "sha256": "273191f4206b1bb4e96318a44136e661724d0d76c0f3b92f950e75bb974589b6",
+      "sha256": "ca5c6c43c9cf9238431e691da37b08b50e3ee8b4857bd7ec139db09be354e108",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne0-nw1.tkrtle",
       "bytes": 268,
-      "sha256": "af8b620b573698d4fb7a5d54850fe9db0c2fe92cbdfac285c651647275cf326f",
+      "sha256": "fa626e88ba558ce328792a209bbd6e44ccdca2b078211ed62a692f1c1c9086a1",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne1-nw0.tkrtle",
       "bytes": 268,
-      "sha256": "cb8ba10d0d33e5062ab3d27b69555b017281ba97dd85797f179712ef028f6f04",
+      "sha256": "731c133bd9bca8ed08bd814c22950eafa079c300f1afddac56b68ef0920753a7",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne1-nw1.tkrtle",
-      "bytes": 266,
-      "sha256": "968a54f90302206f327e2d21b696203e77ba764dde6f13b427a972bf73539bac",
+      "bytes": 268,
+      "sha256": "ca26f5f63bf6c4a41cd608020ff35c9b4272e35b3876c3ad44138d2285db7ed0",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne0-se0.tkrtle",
-      "bytes": 267,
-      "sha256": "90aaf571d942d6289fde60c92be2b40fde59ce36833a1208ecd1ce80e6c28b26",
+      "bytes": 268,
+      "sha256": "80a894882fc5f8c68ee14e8b4efe40e8ab88fab936c69223c665ef7f994096aa",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne0-se1.tkrtle",
-      "bytes": 267,
-      "sha256": "de152b768ec2e524fb51258b6678a403f06fd54c99a8c2406f3865b3a87a7219",
+      "bytes": 268,
+      "sha256": "7bbfc33ab86c8ab9474f594ca9dee7067dff77e69147f06d8e8b4c2296827b28",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne1-se0.tkrtle",
-      "bytes": 267,
-      "sha256": "12b1ab06c7f1895afa6324387bd12a69f67f0a26a99aade0bc379be2eaae05e1",
+      "bytes": 268,
+      "sha256": "c1debe6dd49d0905954a34b72cdcf150be02ff1b7707daa102dd94207a49bce5",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne1-se1.tkrtle",
       "bytes": 268,
-      "sha256": "03d2c66afaa26be5ed434d93dc28326b2c40ffc3f2e8dadd3ea70dac3786c937",
+      "sha256": "83f9a6370aa27c8cec0dc222d78b8c63027fcadc93fe0bf8e20540b7c1cd0da0",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle",
       "bytes": 276,
-      "sha256": "e06dcf357f54979ed64e7d557337c7e82d3af16903fc652753bf122d8e9ac367",
+      "sha256": "a178fcd3ac5afd9a57eefcca2f59da099c50b8df70ed27d4609d42837a650555",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle",
       "bytes": 276,
-      "sha256": "8afa76aa58b5e8e9693603aecfbaa623ec0ac4f0b144728eef925d5463edc8a8",
+      "sha256": "99d35674195086d6e86134bb69ba31f905127fe704691b3aeb8bdefb40aae383",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle",
       "bytes": 276,
-      "sha256": "09e075a90f1d815b1085c7bff3056bb3819d40212bd4e92476ae6883ce22a823",
+      "sha256": "77c14c07603427bb237a961576e11958796d918ea727359e64de8beee66f9a3d",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle",
-      "bytes": 276,
-      "sha256": "05b5b8b3be808a30383b951b24bd363fa843041eee44cae601754c9a10e92014",
+      "bytes": 274,
+      "sha256": "d7f0cec05ca3db1b72d625610dc52c933b68aec753326b5e9cbba0f9d7ed5f16",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle",
-      "bytes": 276,
-      "sha256": "94a502a123502658cf4065ff9d10cc218a6c2bce22128017bf7de1c39d9ab3a6",
+      "bytes": 275,
+      "sha256": "1a47a5d51a07595810e26e5707c7c9c1da66708cd1b478233a0b135673520646",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle",
-      "bytes": 276,
-      "sha256": "2c3f356bc3ec367eb98a589bfd2390df0c4f42b3c162d64a2a7d100cf43cb4ab",
+      "bytes": 275,
+      "sha256": "b201d766928d659cab1ded8fa03a752c75432bc18de44109848998fedd2357c0",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle",
-      "bytes": 276,
-      "sha256": "22734ec47a158ea3f9f3546e9a287c95e7e6f37d815a4476424bce94e567a61d",
+      "bytes": 275,
+      "sha256": "b3f1a96ed9c1e0c00ffaa27624fed67c7b2e8c4db9ed5eae26bfe16951349b59",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle",
       "bytes": 276,
-      "sha256": "6779efb898c810718c42bedddbe050e8d10e20bbb9f867aafaaa6a6e990d873c",
+      "sha256": "005849cb06cf5202d23507c2144a4282d5734ee060faa1c43aaf5ec96746b2e4",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle",
       "bytes": 276,
-      "sha256": "939b4f5167b7f38c221203c7a84d9e85123672256d2b4e4af148d88b74663e3a",
+      "sha256": "43f5e39ca2de63fe3ef60d2ee0686ddbb97fe5e94f248fd429c4be5e14502649",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle",
       "bytes": 276,
-      "sha256": "07560f5361190e3eb9f0bd3471433927dadef303057c147292ffdcb895ed746d",
+      "sha256": "96486f06b15631afcdc9cbb1b1c6501264fb3ce505568eb17a122612ec7362aa",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle",
       "bytes": 276,
-      "sha256": "efb03ae03200ed6e11dd37faede9c7c3df6018b4f1aeaa3f02fdd80b3148450d",
+      "sha256": "66b5dd5a21e607a13f5c6b799b283bc17802547c90e695ff566e175e56be055e",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle",
-      "bytes": 274,
-      "sha256": "afd16c013b084840f6031cbd65da48b140155ec5937d98a3fade93562421a482",
+      "bytes": 276,
+      "sha256": "4e9dac8e68648e2d7dfa2d4e365b61ba1dda16acd5332b2a25a237981935ddf4",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle",
-      "bytes": 275,
-      "sha256": "a6c78058c0b6ebae919b5f53ded48b7a9ea9328dd2edddace3795d1e5593b2e8",
+      "bytes": 276,
+      "sha256": "9a903cf2f1b400afb50293eab4fd5191dbf74ea63d95ccb86dc26fa18dde2e99",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle",
-      "bytes": 275,
-      "sha256": "f876c12db3331492701c5dc097b5073f487af6b475748eb9b186da32c5483ba1",
+      "bytes": 276,
+      "sha256": "b055a29e4a97edbc14e931d44a63e0856b0251420f1ce1eba1f92965a1a777ce",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle",
-      "bytes": 275,
-      "sha256": "7a8f3e37d598b66411e487d6f925eb982f96f37f8639b857681204d6722ab0d9",
+      "bytes": 276,
+      "sha256": "31ae55a1dad23b3935bd575258d17fb620e472e8513583f1db9d0570505f445d",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s0w0.tkrtle",
-      "bytes": 258,
-      "sha256": "1a1b8fd2364a579f62fa5f92aaf86150c5d0a8b877e332e41797ca168a1b5c50",
+      "bytes": 256,
+      "sha256": "ccf3791a5fc7c0800cf1c71c3b1f353817525123cd481dba26c8e79e067765bc",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s0w1.tkrtle",
-      "bytes": 258,
-      "sha256": "e146d273089b778ce803e6760572c88cc93bc65edc61124a22df833580c28140",
+      "bytes": 257,
+      "sha256": "5416f9931c9eca53754edaee5c6ab99e5b39289e74e2e858e668cf405405d206",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s1w0.tkrtle",
-      "bytes": 258,
-      "sha256": "ce28e69eed5c94d2be8fb5e1095589fe0295d081ab17bcdca6c8aa554690c2a9",
+      "bytes": 257,
+      "sha256": "9d51e73596b4b6bf9288ae44ff89debcd7b5bf4e68e289ab7043301c689549e9",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s1w1-sw0.tkrtle",
-      "bytes": 262,
-      "sha256": "ebe6fe58737df543f82e96f2ea540d29e0b2bae84746f9bf5109c10f8741895f",
+      "bytes": 261,
+      "sha256": "86ac5ef4f5dd2a9ced7e1e66070be4c54053c7f4fabfb0108c342213a0ba6629",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s1w1-sw1.tkrtle",
       "bytes": 262,
-      "sha256": "300610004ef490fdc4495a9caf46b122014ea5c791b4d1763c5c086935863c67",
+      "sha256": "2a6088210176a7a3b5790d969e998c08c878522ea8866eee5c3923ff4f28a170",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s0w0.tkrtle",
       "bytes": 258,
-      "sha256": "6ad3182ec87146ba5c3e0b3047ad1c7155896b63af5355ead8e7b47db6147734",
+      "sha256": "016a7d0d910ca4c3a44f772c893ae3e209a9ee0e7710ca3e91ad7737fa43d4a3",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s0w1.tkrtle",
       "bytes": 258,
-      "sha256": "ddb6e528c9efb9e9f7e31a5ef31790eabf41dd396d06d437103d8b9bf7a8084b",
+      "sha256": "847b70aa437c0296e476b69ed8aa453bb54679885620b7c47e1a9d429591e698",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w0-se0.tkrtle",
       "bytes": 262,
-      "sha256": "50f26d30195d4957b339504ea4b0b10ca4f04f7dfb59c716c730409054bc021f",
+      "sha256": "c374b8b0870c56400ab80423c78cee207e6ceba8cf2368782f9642920d8e46b2",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w0-se1.tkrtle",
-      "bytes": 260,
-      "sha256": "49679dac6dc13037e38e389fb54e67675602d18d3a0a2642b07a039437d82c3e",
+      "bytes": 262,
+      "sha256": "c307d253d31c5f6f1bb3d264870110f844688bad29ea31f6cf77d54955551e4e",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se0-sw0.tkrtle",
-      "bytes": 265,
-      "sha256": "ad5937f58f1f89b32c5043870cf1132fd1a1aec47122846def93387d97b61b52",
+      "bytes": 266,
+      "sha256": "25e7be8f6a7512266821cd18feffb7338c1b3e07eb0b1dac73517b6b9ee7f218",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se0-sw1.tkrtle",
-      "bytes": 265,
-      "sha256": "c73fe99fcb38a51d6178539ffb5996605389d19d37eca7f052522eb296632739",
+      "bytes": 266,
+      "sha256": "0f636320159f681a32e5b0e18d65cca03d5bfafad6daa01de2682e02ddb07b4f",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se1-sw0.tkrtle",
-      "bytes": 265,
-      "sha256": "78d855d5d799208fcda55552fae28a533f80b778cd12903ea7d002f4a771ab6b",
+      "bytes": 266,
+      "sha256": "647f9d520549cb072f5734a35da355846e959dbd36ca0934cf9f5d979c94819d",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se1-sw1.tkrtle",
       "bytes": 266,
-      "sha256": "a4329a99d914546ca8d96a4332e3943ec98c5ef06ef09df2c699b30a03b84395",
+      "sha256": "7c55e01c9275607255d047a1a53c3f27164ddc68c9054071034444d53a590e13",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s0w0.tkrtle",
       "bytes": 258,
-      "sha256": "7c14521506011e94cdd09a84c3a5c4a384540b575eaa0d7748fe7b929ea9f714",
+      "sha256": "8ae596d73e03824542b47463f713a13b0b90374ce360e63fe9d18a3e1d09757f",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s0w1-nw0.tkrtle",
       "bytes": 262,
-      "sha256": "4485a665c419ed1022f0a1b7c40d3f1135ad2d789fdfc348155dee23813a9041",
+      "sha256": "343146126f9e75fd28b8d35754049721f1d35b71d14daae249a001d9cc753850",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s0w1-nw1.tkrtle",
       "bytes": 262,
-      "sha256": "698aa83a5c4e116548ef7849030b0ad0bd16b85ea21a305a848b3bd16e1f5303",
+      "sha256": "31918733c724b5d8eaa6496d0cb363d8781e41911026c564741ccb6f623a95da",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w0.tkrtle",
-      "bytes": 258,
-      "sha256": "5c44fe0a4040133a92ca0a36043cc634eb04ec68e5a88850fa91dc2a7a681f3c",
+      "bytes": 256,
+      "sha256": "9a219687706c3a2b9d0cfa589d5ee16e8cf55c50e4e11cfba06e329ebfaa27ce",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw0-nw0.tkrtle",
-      "bytes": 266,
-      "sha256": "1f27216abe838ed62946f45b5200b467c86b1a36f255ec90c26e56a9a2a9a105",
+      "bytes": 265,
+      "sha256": "0cf26681aef52baf85ab0431bbe1d462507ec743273aa4f3a7f81422cf860fc7",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw0-nw1.tkrtle",
-      "bytes": 266,
-      "sha256": "d2cb9631eea43242a637e5836f5e8422dfd4e29ef5026a17cae6899ee6c52377",
+      "bytes": 265,
+      "sha256": "323829550d8db50757e403b3f6630906b223b9bc90517731bb75daddb79dde08",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw1-nw0.tkrtle",
-      "bytes": 266,
-      "sha256": "7459499f98dd28147e0a6a5686468a7d966019c83e2befb625a05b2ca12493a6",
+      "bytes": 265,
+      "sha256": "25d08f6db359729a7a58635b60dba138aa9e31ccea110652058b04222a3c5b09",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw1-nw1.tkrtle",
       "bytes": 266,
-      "sha256": "e779018039301712b7100adc69255795b3b6465ba66b12c52cd21ba3287882ee",
+      "sha256": "d9c9955fdc3302fbc60d65cd46a6911946bb8e45d6949724dbb92ca51b21368c",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w0-ne0.tkrtle",
       "bytes": 262,
-      "sha256": "29c33a9d3dfface422d6c8d639dfc48bf138d1aa59efe257fc3958598702b05f",
+      "sha256": "0044eaac4cef15dce84bf108f3173a05a7f38b148905d57194d699b4815ea066",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w0-ne1.tkrtle",
       "bytes": 262,
-      "sha256": "ac55f59406ae170b13bd58a92d11011185160839065a7c1abf3d6b6a35722147",
+      "sha256": "e6497c8ca981ee53965844e8b9988a1635bbc49e1fea7ab568967e00f371c981",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne0-nw0.tkrtle",
       "bytes": 266,
-      "sha256": "af5d671bb50646395954eba3775a249af6967aed81180c950578989d5df1335d",
+      "sha256": "acec49a121983336494c18580dc00cc3decdc3bd115f35a65d44acfbea51b2b2",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne0-nw1.tkrtle",
-      "bytes": 264,
-      "sha256": "1a3af25900bb30c78c63da02b7b5282cc26e032981a74a74c60496970b5f6aad",
+      "bytes": 266,
+      "sha256": "7e210340d8e348928da71258153278d9dda8b63648b4f274997119ff3a645c8d",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne1-nw0.tkrtle",
-      "bytes": 265,
-      "sha256": "e0f605198a5a230f56847bc51d4b2f6f13fc76f582638880baa73ae6f20f4624",
+      "bytes": 266,
+      "sha256": "93d99b7d72656b0e9fe8465abb8c2e7146c1f5b75599cb0cd1bf9e3bb49ee0b1",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne1-nw1.tkrtle",
-      "bytes": 265,
-      "sha256": "91a01d6e9910d33192f336f4491dd75a579a0aee3d155153f9ec50ae58e29acc",
+      "bytes": 266,
+      "sha256": "adcb08720e79e9505d732b9875f0496fbc9ee30cb8dd125d404d4b06959ff2eb",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne0-se0.tkrtle",
-      "bytes": 265,
-      "sha256": "0883891392a1d6c12f4eb310529208d9cc37cdc890a156e4e517fc0f6910a137",
+      "bytes": 266,
+      "sha256": "d3d02f6fd7bd398cb934bb0396670b615b3a17169c8ee88c134173a5bff4edcf",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne0-se1.tkrtle",
       "bytes": 266,
-      "sha256": "30a2c0344b26fe80154c9f0786315a603f7f768906c26503f8abfaca687b9966",
+      "sha256": "119446d30f6c328784b1a4f0d6f53745a8c91feb80a152b7a885dd1b458fd2fc",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne1-se0.tkrtle",
       "bytes": 266,
-      "sha256": "1e331ff33048dc0336908ad0d430a1930665ed8e99faeba68bd5a4c55f73396f",
+      "sha256": "b716eb75f76c743582cb9b05f8b4264afbd1dac7a9986fcdbebc6dc5e4d14bfb",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne1-se1.tkrtle",
       "bytes": 266,
-      "sha256": "9e2086aef89768a095c914b1156c76f73722c60cbb604e922e6c7b18002b75e5",
+      "sha256": "bb711b0a92b898c45311de1d490b5ba20b6f33ca3af89b4d88d91827af556696",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle",
       "bytes": 274,
-      "sha256": "458c28d6eee7ff1e72f48cb36171ee4c4315e2b3c5b06ffaf69626f4df9a380f",
+      "sha256": "e891c227e7d3ae64f02f3604082520a5e05284f847d6f51bf7e9d6e2482d7f95",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle",
-      "bytes": 274,
-      "sha256": "ba9e1b8f9ba7f233f42d692c5c40aaa6141bb0e258e101564c92dc221c4d591c",
+      "bytes": 272,
+      "sha256": "8a21d5e082c6b83693326e1352b476204cfd711a0d503b11aaefc297e8cbd9a5",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle",
-      "bytes": 274,
-      "sha256": "8a3d43daae73da2252e58fb09299d20eba5a0e30c3fcae5f360b190fffb6ec99",
+      "bytes": 273,
+      "sha256": "07ae0bd922ef1f4cefe0ddcb28053a55353b65638f759b88c5edd7c178aa4097",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle",
-      "bytes": 274,
-      "sha256": "650146096fef356fafeba847133e50d7c6b10c0460723aa98540cbc9048b7a84",
+      "bytes": 273,
+      "sha256": "1b01c21b764e79401dbbfaff8c38f9b1773d8bac3a5631cd4ee2e7ab09edd75b",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle",
-      "bytes": 274,
-      "sha256": "68583b48b46194f58f3e475c86308c1d0132de813d9d3681bd408c612354e4c5",
+      "bytes": 273,
+      "sha256": "f13dd5adc79ecac8bbcf264ad70586c6109768214158ebd909a9a64c7dde4380",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle",
       "bytes": 274,
-      "sha256": "9f3ce0dfe2545f22323f00f7f5015db27f908886c19011e34aaf256b87d01c77",
+      "sha256": "23317cb7112fed6695cc579f509c1dcbb46c28083f64ec182d8f87cc93040082",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle",
       "bytes": 274,
-      "sha256": "34625f100d95bf24f566058b9e1f98b82e513a9b289e35bcf8d0b40ee4a635bd",
+      "sha256": "dae44e956857b3f2efc469bc50b54645b140c85fd7077d7996d0f2f7f144bd3f",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle",
       "bytes": 274,
-      "sha256": "8a58a1f3ca8743f9b1ffaebf5cf0ff219b165d52d30f51675eee4c5dbd06f07a",
+      "sha256": "95f64ce33dcc3633b03cf4bd6fcdd55ad7f8b063534a0eb95d4659bf6beecccc",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle",
       "bytes": 274,
-      "sha256": "ae31bb54b890a1a54a97be95aa7f7e75638e5ca0f2708b9a6158ac4fc2ad023d",
+      "sha256": "943a48687ac9ddc49906b03f472d0103b332d5c2ccb0d304c540fe1e42e6e314",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle",
-      "bytes": 272,
-      "sha256": "10082e2151ba43d95ffc920816cb2bd4e85fead0fa2d81b8779867918fbcdc0d",
+      "bytes": 274,
+      "sha256": "d1074b641ff79687fffd73b628f0255e6e891719413104a185d69a107f0acbd7",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle",
-      "bytes": 273,
-      "sha256": "0257ba72333b661784d8f59a8fb1d4a509f0b2f9d8a3c9c67fabf5673098ab48",
+      "bytes": 274,
+      "sha256": "dfa168abe8cfac7d2c8b9066879d7478ecd6e62cb9b46fabf7a749d32fc616fb",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle",
-      "bytes": 273,
-      "sha256": "3c1cf678058807a13c81452490a84e1d4d6bcf836cffcfbb7c184cbad7b4537c",
+      "bytes": 274,
+      "sha256": "1856506eed0b684ad69d13b88dbc268fdee011742ec33116a173f78a37c2354e",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle",
-      "bytes": 273,
-      "sha256": "f2eca7c2cb69e7809e95253a40f99a5955525aca3e16525105d28053e3cbe2e6",
+      "bytes": 274,
+      "sha256": "2381e6e82081a994d02bcab625c65018359d67d3c8b2df68e5839c9470e0609b",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle",
       "bytes": 274,
-      "sha256": "c45e32fc2b8e37ea206704fd53b466b2059c0dcb1dd4d2e2e7bef9eb75f0a144",
+      "sha256": "35f54d9970b57e7bcce532c075ee9ef4d2db79fbafd47882f4b8f5f7774d45d2",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle",
       "bytes": 274,
-      "sha256": "457e115a05f9529f2693e4cb3de1f95f2ae929069472c4e7242440f1d6ece3ff",
+      "sha256": "e24af6ee2420db574cfda5f236ef267e9f2cc1d75c6bd40a55e74c161688b1d5",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
@@ -1104,6 +1108,62 @@
       "path": "Tiles/library/scenery/terrain-outdoor/stone-1.tkrtle",
       "bytes": 227,
       "sha256": "f17068da996944e1a64bccdcefe45bad651cc9555f16283d92411d08f0fe81a4",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-outdoor/supplied-bank-bend.tkrtle",
+      "bytes": 249,
+      "sha256": "421296ea09d110a27435ee7c8c6332251fb4092610f05c6d0e2bebca97e70635",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-outdoor/supplied-bank-north.tkrtle",
+      "bytes": 251,
+      "sha256": "376a0ecf502bd18f455ae6a13ba1f8daa47c6d833e75d37050c26825320f4170",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-outdoor/supplied-bank-west.tkrtle",
+      "bytes": 249,
+      "sha256": "e62266c16fc5155ef96890b841f04d68f8e810e06f5c189dfe3b0de92ef35df4",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-outdoor/supplied-brick-north-curb.tkrtle",
+      "bytes": 268,
+      "sha256": "ef9d5a8fc21590be0f5155c775f25c5499eb1edb146cf0a98569afe32011608f",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-outdoor/supplied-brick-south-curb.tkrtle",
+      "bytes": 267,
+      "sha256": "235c11958db9bb168b5aed3e8e994feb60abe6e3beef3ba1477fe4fafa3312bf",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-outdoor/supplied-sidewalk-ends.tkrtle",
+      "bytes": 262,
+      "sha256": "c65a4024552f9e1f7ddfea83af9ec08b92f27687173e9448e7e2918e5176b67d",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-outdoor/supplied-sidewalk-joint.tkrtle",
+      "bytes": 264,
+      "sha256": "bba24ad9143e957b26031e8e1c42570444c75c02fb29caa3c447bc4cc1f1c94c",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-outdoor/supplied-water-near-grass.tkrtle",
+      "bytes": 263,
+      "sha256": "1d395d2ce63ce2a2a9103ae92705fa6892dfd8078d85eaab42554efff3b317e9",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
@@ -1124,322 +1184,322 @@
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s0w0.tkrtle",
       "bytes": 600,
-      "sha256": "f6a5da0806e3c3b739db36b85ee5ef0028442a38cd2dae7eaef890a70c0b7ca7",
+      "sha256": "b87ce8713eb8772ef19629136c27462827d358efd739db7a09740612ef167a6c",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s0w1.tkrtle",
       "bytes": 513,
-      "sha256": "a398e238abe97dc1d6b9e6247fc3de0b82a329524daf03f9dfbeb97c53f0bc94",
+      "sha256": "e1ad62e2d611b4b0354130d7818ff1a1d648d2f4a54e00770bfc3bffc8245880",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s1w0.tkrtle",
-      "bytes": 685,
-      "sha256": "56b44ec8e7ae0400f34bb3081b38ebd5dfbf28666348489f88ffef3920dc7631",
+      "bytes": 686,
+      "sha256": "fcef97d4923fe114aeda374ddacd76ba2e9a9f72149ef75cc3bbccb5156e3c10",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s1w1-sw0.tkrtle",
-      "bytes": 517,
-      "sha256": "873bad990f6f84f9fc11d6e4ce742c5af77c777d19235c669d5e44e48abd4088",
+      "bytes": 518,
+      "sha256": "98ab58b6a3c51a4fbf2c6e5a5640cf03902af7f4c03a0f619df9393b3330b315",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s1w1-sw1.tkrtle",
-      "bytes": 517,
-      "sha256": "e1c5f0ed9142b1b609f67d4acb05bf57bbdb87a2c674e53ca3cbf759aa72aa75",
+      "bytes": 518,
+      "sha256": "6831b0738460c98665b35fc0b6a2c17cfaffabb00d97203470ea0c3d1062160b",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s0w0.tkrtle",
-      "bytes": 515,
-      "sha256": "8e810e8adfeeff61102383fef5371ccf70053484f4459763877ed862ccadb999",
+      "bytes": 516,
+      "sha256": "f874bca1840845793776813c1404bbb81f2c5d7c054f08b629b20d937de19965",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s0w1.tkrtle",
-      "bytes": 346,
-      "sha256": "35f58411bd0a26e1ac298610d4a0a8fb79c119b1e2128bdabe7cdd900fbb526b",
+      "bytes": 348,
+      "sha256": "847ed00e9ba7b9961809439033b3cf754508260a8bfeeb8ffef886438780360c",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w0-se0.tkrtle",
-      "bytes": 604,
-      "sha256": "6551059cb0c859dafe2413ec6628307482ee5fde49111c38e2f0ae04be032073",
+      "bytes": 605,
+      "sha256": "208b313faa0022f353e556d004badad07058cc6ffdf07e0caf6db671f44118f9",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w0-se1.tkrtle",
-      "bytes": 604,
-      "sha256": "a4906ff1d4d14d61ec27d42e60baa976c20ca9640cc2d787c2d8f969b9eacb00",
+      "bytes": 605,
+      "sha256": "7f57175ec2844364994f6f9dd3329a8b73313e7a272d6c01e321be54749a9bf1",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se0-sw0.tkrtle",
-      "bytes": 355,
-      "sha256": "76f21bde58cd13f5d3f725e152e25128474fa9cff7acf3c054784468f794e92f",
+      "bytes": 356,
+      "sha256": "5a766c73130010d739aea9265bf3fdcd138b05b141998c706d93e4e5fd05a877",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se0-sw1.tkrtle",
       "bytes": 356,
-      "sha256": "d095b3194899897574d09ec213635d7334458c2bf5372667adc918f699e250ca",
+      "sha256": "75078182849d8623f9e8b063504dd1ea4616246100da097e14221eb94d45cb57",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se1-sw0.tkrtle",
       "bytes": 356,
-      "sha256": "91b17403137c272856f25cc923156e22901be2b65fb305b4d606599786d83b97",
+      "sha256": "2f0b395acd01bcf8473f89df892eee7787b6e15b5ae4269b8b31683a5af2f086",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se1-sw1.tkrtle",
       "bytes": 356,
-      "sha256": "d361d1191a64d692a5db8daecef4a4952f5b336ddb1dcaae1b412e6512435761",
+      "sha256": "08a29182bd0466bf0953c932726900d5660a0dccd488d5d5a0b6fc59dd1216a1",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s0w0.tkrtle",
       "bytes": 599,
-      "sha256": "4c0cee14759105adaf1fa0391098acd0d65e5b210f47a87d53b08021711d1c45",
+      "sha256": "bfec9bcc617e3d51a9769946358a11dc7c6216d67734057e4411121d9b29c1e2",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s0w1-nw0.tkrtle",
-      "bytes": 518,
-      "sha256": "67a5a5a83654c62ad9f22806c8ad1a9fc0bc2594447beebc409ca170d7499a6e",
+      "bytes": 516,
+      "sha256": "a97b926806ebb5bbd0da13be8f5e1ad65995b56cca811bab70abbd33bca6e561",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s0w1-nw1.tkrtle",
-      "bytes": 518,
-      "sha256": "12348c9ed36ec457550352dbf3299b6bbc4c739a27bbcf0f2a02426621819546",
+      "bytes": 517,
+      "sha256": "33d631cd96fa6b89017510fbc081f32407793f9fb12025c97d540dfbafcc1523",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w0.tkrtle",
-      "bytes": 514,
-      "sha256": "40f8a8ea5f9cb966dfc986b07467e2e25d66ad5ca6c6f6acc3b8c37e1295b9ea",
+      "bytes": 513,
+      "sha256": "2d6a21ec19a5aaeff9795da57a2beb2d510ab806c28ee8b60a98405632898ef1",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw0-nw0.tkrtle",
-      "bytes": 522,
-      "sha256": "c4ee6c28b3570de290403f5764753e02c0a8e6283a240ca386b67a4a62d052b5",
+      "bytes": 521,
+      "sha256": "3aabc326d14a6f8df6e1228f4709096108352fae6c0b6687bd7456aa79da5136",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw0-nw1.tkrtle",
       "bytes": 522,
-      "sha256": "2d804344a6119e41f5f0043fd1eee603611465e493180f43a332034f2d2508f6",
+      "sha256": "bec8245c2140dcc5defb59c7ba8c790e1001f605fb1527ff35e944333b70602a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw1-nw0.tkrtle",
       "bytes": 522,
-      "sha256": "4864320d87c91486bbe58a7e3915ddea87d2da3b2ccbb5cf205c2bf0ca89440d",
+      "sha256": "575b5cef0f3bfc7c0099055fe5f98e222633ca03560d7d84694e05fa9a36cdcf",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw1-nw1.tkrtle",
       "bytes": 522,
-      "sha256": "bcd82850c762f4a5e8e7468d6e507b3c29bb9b67e78b2e418c6fe109a2e34446",
+      "sha256": "342a90f5ab68e738dbdd7b840d629d60082600b625a2c305a6c0b87f8b6e4b93",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w0-ne0.tkrtle",
       "bytes": 607,
-      "sha256": "e4d337a77004691580d1bd7b1c4c5ad89c852b8b50249c64d17a060f6d720fe6",
+      "sha256": "c705158bdd8121a57a454b586f9c28c68aa437adbe3b3e701c8a24bc4102a083",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w0-ne1.tkrtle",
-      "bytes": 605,
-      "sha256": "f3e9fb3224f61daeff17773d920dc8a0a47ea865f7da21fbb25ab030ecfbf9e1",
+      "bytes": 607,
+      "sha256": "6c270016f63f6107eef811b9672e102af02d344e59f17a53c1f9b0acf07473a5",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne0-nw0.tkrtle",
-      "bytes": 355,
-      "sha256": "1479f5e74c1807975c183008f3c309a6c215d31d3a86b333d08131748182a83f",
+      "bytes": 356,
+      "sha256": "e3f9c0f31cd10aff22e50cd62a6d25249764afbed4c05a381d08769d1f5f71ff",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne0-nw1.tkrtle",
-      "bytes": 355,
-      "sha256": "3b9975e1b1a0850aefeb457851b3a1670def756432da7719a11d907aac82bae5",
+      "bytes": 356,
+      "sha256": "2c484beadd1f655fd2f13ce6dc2bb08d7fc87b67bb003db364cc81003461f6da",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne1-nw0.tkrtle",
-      "bytes": 355,
-      "sha256": "0957cb1d28950880453085f36157c96ac5f989471778b832038fa2e6a6ff6fa6",
+      "bytes": 356,
+      "sha256": "180fb6a11b3b94e8dd062a2050d456bcb6cf748b9987e1490da0660836a7b5f7",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne1-nw1.tkrtle",
       "bytes": 356,
-      "sha256": "cb197adaad05f9a00212b6690c043d621c0dd04571fd846fefba7552a88bc981",
+      "sha256": "75136deebf9cc4d247d98b20aa48c44971eb1bd2ce21392df6640577dde582d0",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne0-se0.tkrtle",
       "bytes": 356,
-      "sha256": "a6959de653f0f4931d6fba6c2ae6df3020ae05d68badfc3940c40087165497fb",
+      "sha256": "3fd39f33fa0c4671be7186085f0f371128cce01e656b18f928154bd8e464c5c6",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne0-se1.tkrtle",
       "bytes": 356,
-      "sha256": "76187e4dfab8a0893d3805eec489bc9bf972e61ac1c3d0cfc52003a8e2774631",
+      "sha256": "bec83113c77c3a37269ad3e01de2d91574d21445d952e8314d4b65eede79402c",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne1-se0.tkrtle",
       "bytes": 356,
-      "sha256": "34866198fd17ae9bff98872a594ea8b5cb8f6592e16e1af5886159f88f370348",
+      "sha256": "9d68489d62bdb98af3ecf11527e0695c5258fa20ecfd5877f3c96c027778df52",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne1-se1.tkrtle",
-      "bytes": 356,
-      "sha256": "94727588c3a9332f8b5892c72c24b7682896337008adaa85478e063312a1c86b",
+      "bytes": 354,
+      "sha256": "695cfb283bc27396297e6a826c01a5011c514f5070ace223352a09e1552cf64a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle",
-      "bytes": 364,
-      "sha256": "074b39f9758e73367218ef09908fa30909292059c413c85a0ce016c0bf2e156f",
+      "bytes": 363,
+      "sha256": "5e460066156a992c19fa0681b2b5ba7e7fd753dfdfc70bac898482131574ac85",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle",
-      "bytes": 364,
-      "sha256": "8b4bdc342ec4fa582b28822aacaa280de6b8f65030ec02031dca3d6d56e59d5c",
+      "bytes": 363,
+      "sha256": "c68db9edc7577d939c01edab2185841d47ba9596a8b93f3176a74a25c76d2242",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle",
-      "bytes": 364,
-      "sha256": "d25c2ab04da0eba69a599bf0f36e7376593ee3879995d9b874ada86ef8251ebd",
+      "bytes": 363,
+      "sha256": "4b4a59f3ed329673b400472661528f35c3f431f6c5c683354577762ee8e2670a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle",
       "bytes": 364,
-      "sha256": "2e70be40156022be8c0788293d2bb76ddc7f02540755ec486b9ffdd304480234",
+      "sha256": "26d16dd9cafa79a7177c1a518e1488a8fa3ddcfc58cacfc731f0535106c6971f",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle",
       "bytes": 364,
-      "sha256": "c7189ed1689e6b860d33264d779821a2472d3db7d9efedcccf2906c2e8bbee3e",
+      "sha256": "de5fe3059b21df205b026100ed435b8131a0483db6b8ce6816714ebbc85819d4",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle",
       "bytes": 364,
-      "sha256": "d9a03046165ae79f6ff4bc0a379d890df2aee4a516e92ee400d73bd8dd00dd8c",
+      "sha256": "8fd65c6414d0a62425ad27d5b8e6a1cfa8203289c1f23cc8c10ae45054b1bc1a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle",
       "bytes": 364,
-      "sha256": "c2d829c925213198426beeb72145c387d00a4eac5e3979e5bc1bbdb59f583e2b",
+      "sha256": "b49f291685ae63bc8c13fe4d3352e85596d98da29161c04721f6244a3b4112b9",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle",
-      "bytes": 362,
-      "sha256": "17e76ca3bb57aeee894d897db58d96a1336cf0763679dd38595d6445a9e9b14c",
+      "bytes": 364,
+      "sha256": "da7ca667a5ba7db5a1a4fdf34f909438630032e0bb02664b391d2f8cf81c6b9f",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle",
-      "bytes": 363,
-      "sha256": "748f2e6bab8614e9844ecd447418596c70f9d68989744041254d8102bf51a4a0",
+      "bytes": 364,
+      "sha256": "f092b90c67d4a602badbfca0a27f6a9b814b937991eac3cfd7457353f7b08564",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle",
-      "bytes": 363,
-      "sha256": "44234cadb45c8e804a9a00c2dd67e24b069482bc526c1e4d3e6cf1db2a346d46",
+      "bytes": 364,
+      "sha256": "5e185369eb82e95e245c7b98fe4cd122024c1b88c81084f615cc986ac89bd390",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle",
-      "bytes": 363,
-      "sha256": "a0db3be9e35be005a1d63ea8a999120d92f3e46d514df11517692bc2f4115ebc",
+      "bytes": 364,
+      "sha256": "4359e35000de2ddc3dbb1104748c7caef1408938a11f92bfc69dd27b57293a4b",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle",
       "bytes": 364,
-      "sha256": "852d4ea37336da076f0ab2b4a82af2b52d251989c1ba7e82b830fdf8e5437941",
+      "sha256": "7ea403e204eb2ca3527069d3ac9af8fb537db6b3cc8249d914451807864d12a3",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle",
       "bytes": 364,
-      "sha256": "e5bdb0ca17239fc43218f77c671733f02ac5b2d23fadefce01fc8b05cf5da922",
+      "sha256": "a0e267778a16253ddaa031a3d51d96a7fb0e58a9c185aa97ae89184129d55c13",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle",
       "bytes": 364,
-      "sha256": "7e9221f53bb13ce15561ff6cfdbd500b01caf3301b7b06ef8ddc79a09bc21208",
+      "sha256": "a17b7a7b206b20cd934ccd16825e81dc0b66f385e1d51ccbda9eb4df160044fa",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle",
       "bytes": 364,
-      "sha256": "c80d30e8e339b5f8104ce6f47bfecce2bba4a8c2bf227c66ec8ca95c9b93b0a6",
+      "sha256": "c227236f87919c7797fa96602cf384a4d6524f6f15e9c31b455a0938fa91518b",
       "purpose": "One standalone tile document.",
       "source": "documents"
     }

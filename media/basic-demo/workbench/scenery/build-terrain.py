@@ -17,6 +17,7 @@ which every variant shares, so any variant may sit beside it.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import zlib
 from itertools import product
@@ -251,6 +252,38 @@ class Atlas:
 FULL = [[0, 0, S, S]]
 
 
+# Supplied shoreline and kerb tiles from the archive's terrain-samples atlas, used unchanged
+# so a creator can place the established edge treatment by hand instead of a tinted band.
+EDGE_FRAMES = ["bank-north", "bank-west", "bank-bend", "brick-north-curb", "brick-south-curb",
+               "sidewalk-joint", "sidewalk-ends", "water-near-grass"]
+
+
+def build_supplied_edges(atlas: Atlas):
+    import json as _json
+    spec_ = importlib.util.spec_from_file_location("build_materials", HERE / "build-materials.py")
+    bm = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(bm)
+    tiles = bm.supplied_tiles("terrain-samples")
+    combined = _json.loads((bt_path("workbench/combined/atlas.json")).read_text())["frames"]
+    for frame in EDGE_FRAMES:
+        if frame in tiles:
+            img = tiles[frame]
+        elif frame in combined:
+            rect = combined[frame]["rect"]
+            img = np.array(Image.open(ATLAS_COMBINED).convert("RGB"))[rect[1]:rect[1] + 32, rect[0]:rect[0] + 32]
+        else:
+            continue
+        role = "floor" if frame.startswith("bank") or frame == "water-near-grass" else "decorative"
+        atlas.add(f"supplied-{frame}", f"Supplied {frame.replace('-', ' ')}", img, role, [], ["supplied-edge", frame])
+
+
+def bt_path(relative: str):
+    return (HERE.parents[1] / relative)
+
+
+ATLAS_COMBINED = HERE.parents[1] / "Bitmap" / "epic-33-combined-atlas.png"
+
+
 def build_materials(atlas: Atlas, ids):
     for mid in ids:
         names, role, solid = MATERIALS[mid]
@@ -287,6 +320,7 @@ def main() -> None:
 
     outdoor = Atlas("terrain-outdoor")
     build_materials(outdoor, ["grass", "dirt", "sand", "stone", "water", "asphalt", "paving"])
+    build_supplied_edges(outdoor)
     terrains = {}
     for tid, seed in (("dirt-on-grass", 101), ("water-on-grass", 202), ("road-on-paving", 303), ("paving-on-grass", 505)):
         terrains[tid] = build_transition(outdoor, tid, seed)
