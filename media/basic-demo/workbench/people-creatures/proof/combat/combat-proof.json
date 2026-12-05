@@ -1,10 +1,9 @@
 {
-  "note": "Stock battle booted with candidate enemy battle ANMs/PNGs; screenshots captured during a real fight.",
+  "note": "Stock battle booted with the committed candidate ANMs (path-rebased). Rest/fight/die gameplay frames are captured; defend/special are not exercised by this enemy-AI fight and are not claimed.",
   "results": [
     {
       "candidate": "slime",
       "enemy": "creatures/slime",
-      "restFrame": "slime-rest.png",
       "restMatch": {
         "slot": [
           40,
@@ -20,13 +19,27 @@
         "score": 1,
         "frame": 71
       },
-      "diagnostics": 0,
-      "windowFrames": 300
+      "dieMatch": {
+        "slot": [
+          40,
+          40
+        ],
+        "score": 1,
+        "frame": 144,
+        "observed": true
+      },
+      "specialMatch": {
+        "slot": null,
+        "score": 0,
+        "frame": 0
+      },
+      "defend": "not exercised by this enemy-AI fight; separate menu/action proof required",
+      "anms": "committed candidate ANMs path-rebased; frames/order/delay preserved",
+      "diagnostics": 0
     },
     {
       "candidate": "darren",
       "enemy": "people/darren",
-      "restFrame": "darren-rest.png",
       "restMatch": {
         "slot": [
           40,
@@ -42,8 +55,26 @@
         "score": 1,
         "frame": 71
       },
-      "diagnostics": 0,
-      "windowFrames": 300
+      "dieMatch": {
+        "slot": [
+          40,
+          40
+        ],
+        "score": 1,
+        "frame": 1133,
+        "observed": true
+      },
+      "specialMatch": {
+        "slot": [
+          40,
+          40
+        ],
+        "score": 0.001,
+        "frame": 0
+      },
+      "defend": "not exercised by this enemy-AI fight; separate menu/action proof required",
+      "anms": "committed candidate ANMs path-rebased; frames/order/delay preserved",
+      "diagnostics": 0
     }
   ]
 }

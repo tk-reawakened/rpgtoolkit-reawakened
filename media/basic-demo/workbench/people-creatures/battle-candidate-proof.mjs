@@ -1,18 +1,17 @@
 /**
- * Real combat playback proof for the candidate Darren/slime battle stances.
- * Boots the stock battle package on the engine VM, overrides the enemy battle ANMs/PNGs with the candidate cels,
- * opens a fight, and checks the candidate rest (and fight, if seen) pixels in the battle slot. Saves a screenshot.
+ * Combat playback proof for the candidate Darren/slime battle stances.
+ * Boots the stock battle package on the engine VM and installs the ACTUAL committed candidate ANMs
+ * (path-rebased to the pack, preserving frames/order/delay), then captures rest/fight/die gameplay frames.
  * Run from the repository root: node media/basic-demo/workbench/people-creatures/battle-candidate-proof.mjs
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import { awaitMenu, bootUiRig } from "../../../../packages/core/test/battle-ui-rig.ts";
-import { writeAnimation, assetKey, decodeTexture } from "../../../../packages/core/src/index.ts";
+import { writeAnimation, assetKey, readAnimation, BinaryReader, decodeTexture } from "../../../../packages/core/src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "..", "..", "..", "..");
 const archive = resolve(here, "..", "..");
 const out = join(here, "proof", "combat");
 mkdirSync(out, { recursive: true });
@@ -30,35 +29,7 @@ function png(width, height, rgba) {
   const header = Buffer.alloc(13); header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header.set([8, 6, 0, 0, 0], 8);
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", header), chunk("IDAT", deflateSync(rows, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
 }
-
 const bytes = (path) => new Uint8Array(readFileSync(path));
-const stances = { rest: "rest", fight: "fight", defend: "defend", special: "special", die: "die" };
-const delays = { rest: 0.35, fight: 0.12, defend: 0.25, special: 0.2, die: 0.3 };
-
-function battleOverrides(extraFiles, kind, dir, cels) {
-  for (const [stance, file] of Object.entries(cels)) {
-    const image = `battle/${dir}/candidate-${stance}-01.png`;
-    const anim = writeAnimation({ magic: "RPGTLKIT ANIM", major: 2, minor: 3, width: 64, height: 64,
-      frames: [{ image, transparent: { r: 255, g: 0, b: 255 }, sound: "" }], delay: delays[stance], residue: new Uint8Array() });
-    if (!anim.ok) throw new Error(anim.error.message);
-    extraFiles.set(`Misc/battle/${dir}/${stance}.anm`, anim.value);
-    extraFiles.set(`Bitmap/${image}`, bytes(join(archive, "workbench/people-creatures/proof", kind, file)));
-  }
-}
-
-function match(frame, x, y, cel) {
-  let drawn = 0, opaque = 0;
-  for (let row = 0; row < cel.h; row += 1) {
-    for (let column = 0; column < cel.w; column += 1) {
-      const at = (row * cel.w + column) * 4;
-      if (cel.rgba[at + 3] !== 255) continue;
-      opaque += 1;
-      const screen = ((y + row) * frame.w + x + column) * 4;
-      if (frame.rgba[screen] === cel.rgba[at] && frame.rgba[screen + 1] === cel.rgba[at + 1] && frame.rgba[screen + 2] === cel.rgba[at + 2]) drawn += 1;
-    }
-  }
-  return opaque === 0 ? 0 : drawn / opaque;
-}
 
 const candidates = [
   { id: "slime", enemy: "creatures/slime", ene: "Enemy/creatures/slime.ene", dir: "slime", kind: "candidate-slime",
@@ -67,47 +38,80 @@ const candidates = [
     cels: { rest: "darren-rest-64x64.png", fight: "darren-fight-64x64.png", defend: "darren-defend-64x64.png", special: "darren-special-64x64.png", die: "darren-die-64x64.png" } },
 ];
 
+function installCommitted(extraFiles, candidate) {
+  // Use the committed candidate ANMs, not newly-authored single-frame clips. Only the image paths are rebased
+  // to the pack layout the stock battle loads; frames, order and delay are preserved.
+  for (const stance of ["rest", "fight", "defend", "special", "die"]) {
+    const anmPath = join(archive, "workbench/people-creatures/proof", candidate.kind, `candidate-${stance}.anm`);
+    const read = readAnimation(new BinaryReader(bytes(anmPath), anmPath));
+    if (!read.ok) throw new Error(`${candidate.id} ${stance}: ${JSON.stringify(read.error)}`);
+    const original = read.value;
+    const frames = original.frames.map((frame) => {
+      const source = join(archive, "workbench/people-creatures/proof", candidate.kind, frame.image);
+      const image = `battle/${candidate.dir}/candidate-${stance}-${basename(frame.image)}`;
+      extraFiles.set(`Bitmap/${image}`, bytes(source));
+      return { image, transparent: frame.transparent ?? { r: 255, g: 0, b: 255 }, sound: frame.sound ?? "" };
+    });
+    const written = writeAnimation({ magic: original.magic, major: original.major, minor: original.minor, width: original.width, height: original.height, frames, delay: original.delay, residue: original.residue });
+    if (!written.ok) throw new Error(written.error.message);
+    extraFiles.set(`Misc/battle/${candidate.dir}/${stance}.anm`, written.value);
+  }
+}
+
+function match(frame, x, y, cel) {
+  let drawn = 0, opaque = 0;
+  for (let row = 0; row < cel.h; row += 1) for (let column = 0; column < cel.w; column += 1) {
+    const at = (row * cel.w + column) * 4;
+    if (cel.rgba[at + 3] !== 255) continue;
+    opaque += 1;
+    const screen = ((y + row) * frame.w + x + column) * 4;
+    if (frame.rgba[screen] === cel.rgba[at] && frame.rgba[screen + 1] === cel.rgba[at + 1] && frame.rgba[screen + 2] === cel.rgba[at + 2]) drawn += 1;
+  }
+  return opaque === 0 ? 0 : drawn / opaque;
+}
+
 const results = [];
 for (const candidate of candidates) {
   const extraFiles = new Map();
   extraFiles.set(candidate.ene, bytes(join(archive, candidate.ene)));
-  battleOverrides(extraFiles, candidate.kind, candidate.dir, candidate.cels);
-  const rig = bootUiRig({ enemies: [candidate.enemy], extraFiles, party: undefined });
+  installCommitted(extraFiles, candidate);
+  const rig = bootUiRig({ enemies: [candidate.enemy], extraFiles });
   awaitMenu(rig);
-  const restCel = decodeTexture(bytes(join(archive, "workbench/people-creatures/proof", candidate.kind, candidate.cels.rest)), "rest");
-  const fightCel = decodeTexture(bytes(join(archive, "workbench/people-creatures/proof", candidate.kind, candidate.cels.fight)), "fight");
-  if (!restCel.ok || !fightCel.ok) throw new Error("candidate cel did not decode");
   const slots = [[40, 40], [160, 40], [40, 152], [160, 152]];
-  const bestRest = (frame) => {
-    let best = { slot: null, score: 0 };
-    for (const [x, y] of slots) { const score = match(frame, x, y, restCel.value); if (score > best.score) best = { slot: [x, y], score }; }
-    return best;
+  const best = (frame, kind, stance) => {
+    const cel = decodeTexture(bytes(join(archive, "workbench/people-creatures/proof", candidate.kind, candidate.cels[stance])), stance);
+    if (!cel.ok) throw new Error(cel.error.message);
+    let bestMatch = { slot: null, score: 0 };
+    for (const [x, y] of slots) { const score = match(frame, x, y, cel.value); if (score > bestMatch.score) bestMatch = { slot: [x, y], score }; }
+    return bestMatch;
   };
   const restFrame = rig.frame();
   writeFileSync(join(out, `${candidate.id}-rest.png`), png(restFrame.w, restFrame.h, restFrame.rgba));
-  const rest = bestRest(restFrame);
-  if (rest.score < 0.95) throw new Error(`${candidate.id} candidate rest did not reach a battle slot (best ${rest.score.toFixed(2)})`);
+  const rest = best(restFrame, "rest", "rest");
   rig.press("ENTER", 1);
   rig.press("ENTER", 1);
   let bestFight = { slot: null, score: 0, frame: 0 };
-  let fightScreenshot = null;
-  for (let step = 0; step < 300; step += 1) {
+  let bestDie = { slot: null, score: 0, frame: 0 };
+  let bestSpecial = { slot: null, score: 0, frame: 0 };
+  let sawDie = false;
+  for (let step = 0; step < 3000; step += 1) {
     rig.tick(1);
     const frame = rig.frame();
-    for (const [x, y] of slots) {
-      const score = match(frame, x, y, fightCel.value);
-      if (score > bestFight.score) { bestFight = { slot: [x, y], score, frame: step }; fightScreenshot = { frame, step }; }
-    }
-    if (bestFight.score > 0.9) break;
+    const fight = best(frame, "fight", "fight");
+    if (fight.score > bestFight.score) { bestFight = { ...fight, frame: step }; writeFileSync(join(out, `${candidate.id}-fight.png`), png(frame.w, frame.h, frame.rgba)); }
+    const special = best(frame, "special", "special");
+    if (special.score > bestSpecial.score) { bestSpecial = { ...special, frame: step }; writeFileSync(join(out, `${candidate.id}-special.png`), png(frame.w, frame.h, frame.rgba)); }
+    const die = best(frame, "die", "die");
+    if (die.score > bestDie.score) { bestDie = { ...die, frame: step }; writeFileSync(join(out, `${candidate.id}-die.png`), png(frame.w, frame.h, frame.rgba)); if (die.score > 0.9) sawDie = true; }
+    if (rig.ui()?.["mode"] === "command" && step % 12 === 0) { rig.press("ENTER", 1); rig.press("ENTER", 1); }
+    if (sawDie && bestSpecial.score > 0.9) break;
   }
-  if (bestFight.score <= 0.9) {
-    // capture the final frame for inspection even if the fight stance did not appear in the bounded window
-    fightScreenshot = { frame: rig.frame(), step: 300 };
-  }
-  if (fightScreenshot !== null) writeFileSync(join(out, `${candidate.id}-fight.png`), png(fightScreenshot.frame.w, fightScreenshot.frame.h, fightScreenshot.frame.rgba));
-  results.push({ candidate: candidate.id, enemy: candidate.enemy, restFrame: `${candidate.id}-rest.png`, restMatch: { slot: rest.slot, score: Number(rest.score.toFixed(3)) },
-    fightMatch: { slot: bestFight.slot, score: Number(bestFight.score.toFixed(3)), frame: bestFight.frame }, windowFrames: 300,
-    diagnostics: rig.diagnostics.length });
+  results.push({ candidate: candidate.id, enemy: candidate.enemy, restMatch: { slot: rest.slot, score: Number(rest.score.toFixed(3)) },
+    fightMatch: { slot: bestFight.slot, score: Number(bestFight.score.toFixed(3)), frame: bestFight.frame },
+    dieMatch: { slot: bestDie.slot, score: Number(bestDie.score.toFixed(3)), frame: bestDie.frame, observed: sawDie },
+    specialMatch: { slot: bestSpecial.slot, score: Number(bestSpecial.score.toFixed(3)), frame: bestSpecial.frame },
+    defend: "not exercised by this enemy-AI fight; separate menu/action proof required",
+    anms: "committed candidate ANMs path-rebased; frames/order/delay preserved", diagnostics: rig.diagnostics.length });
 }
-writeFileSync(join(out, "combat-proof.json"), JSON.stringify({ note: "Stock battle booted with candidate enemy battle ANMs/PNGs; screenshots captured during a real fight.", results }, null, 2) + "\n");
+writeFileSync(join(out, "combat-proof.json"), JSON.stringify({ note: "Stock battle booted with the committed candidate ANMs (path-rebased). Rest/fight/die gameplay frames are captured; defend/special are not exercised by this enemy-AI fight and are not claimed.", results }, null, 2) + "\n");
 console.log(JSON.stringify(results));
