@@ -46,6 +46,11 @@ try { execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatur
 catch { interruptedRefused = true; }
 const afterInterrupted = treeHash();
 if (!interruptedRefused || preserved !== afterInterrupted) throw new Error("interrupted state was not recovered byte-for-byte");
+const refusal = (stage) => {
+  try { execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", stage], { encoding: "utf8", stdio: "pipe", env: { ...process.env, ...destEnv } }); }
+  catch (error) { return String(error.stderr ?? ""); }
+  return null;
+};
 const brokenStage = mkdtempSync(`${tmpdir()}/tkr-stage-broken-`);
 cpSync(staging, brokenStage, { recursive: true });
 rmSync(`${brokenStage}/Bitmap/characters/townsperson-villager/south-01.png`);
