@@ -122,13 +122,13 @@ id = 5
 tracker_id = "#1730"
 type = "story"
 title = "Tileset curation and single tile conversion"
-description = "Curate legacy sets and native stable-identity regions through the shared browser, retaining staged GPH conversion and two-set operations while disclosing known and uncertain reference effects."
+description = "Curate legacy sets and native standalone tiles through the shared browser, retaining staged GPH conversion and two-set operations while disclosing known and uncertain reference effects."
 verify = "Legacy import/export and index-sensitive curation retain their documented behavior, while native reorder, duplicate and transfer keep board, stamp and animation references correct and cancellation preserves both sources."
 covers = ["CAP-16"]
 after = [4, 23, "27.13", "12.16"]
 hitl = false
 risk = "high"
-references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/docs/1359-artwork-story-refinement/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-tileset-curation-and-single-tile-conversion-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md"]
+references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-tileset-curation-and-single-tile-conversion-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md", "Reviewed curation contract: docs/spec/editor/tileset-curation.md"]
 
 [[entry]]
 id = 6
