@@ -14,15 +14,15 @@ OUT = ARCHIVE / "manifests" / "people-creatures.json"
 NOTICE = ARCHIVE / "Notices" / "people-creatures.md"
 
 HUMANS = [
-    # id, display name, role, existing art, notes
-    ("hero", "Hero", "party-lead", True, "The supplied chibi lead. The Demo names this role Rowan; the name is editable game content."),
-    ("mum", "Mum", "supporting-warrior", True, "The supplied chibi parent: yoga-warrior banter and an optional fighter."),
-    ("destiny", "Destiny", "contact", False, "The friend who sends the main objective; usable as a generic quest-giver or ally."),
-    ("pip", "Pip", "party-support", False, "The upbeat rival-school companion with healing and support poses."),
-    ("darren", "Darren", "rival-opponent", False, "The rival-school boss. `darren-enemy` is the same art mirrored to face the party."),
-    ("townsperson-shopkeeper", "Shopkeeper", "townsperson", False, "A generic shop or inn keeper with a broom."),
-    ("townsperson-villager", "Villager", "townsperson", False, "A generic villager in a green dress."),
-    ("townsperson-courier", "Courier", "townsperson", False, "A generic courier with a backpack and a parcel."),
+    # id, display name, role, existing art, notes. `design` records what the supplied reference establishes.
+    ("hero", "Hero", "party-lead", True, "The supplied chibi lead. This art is preserved exactly as supplied and is the authority for the character's appearance. The Demo names this role Rowan; the name is editable game content."),
+    ("mum", "Mum", "supporting-warrior", True, "The supplied chibi parent. Preserved exactly as supplied and authoritative for the character's appearance."),
+    ("destiny", "Destiny", "contact", False, "The friend who sends the main objective. The story establishes the name and role only; this art is a PROVISIONAL library archetype, not a depiction of the character, and no appearance is asserted."),
+    ("pip", "Pip", "party-support", False, "The upbeat rival-school companion with healing and support poses. The story establishes the role and they/them dialogue only; this art is a PROVISIONAL archetype, not a depiction, and no appearance is asserted."),
+    ("darren", "Darren", "rival-opponent", False, "The rival-school boss (the `darren-enemy` set is the same art mirrored). The story establishes the role only; this art is a PROVISIONAL archetype and no appearance is asserted."),
+    ("townsperson-shopkeeper", "Shopkeeper", "townsperson", False, "A generic shop or inn keeper with a broom. A library archetype with no established identity."),
+    ("townsperson-villager", "Villager", "townsperson", False, "A generic villager in a green dress. A library archetype with no established identity."),
+    ("townsperson-courier", "Courier", "townsperson", False, "A generic courier with a backpack and a parcel. A library archetype with no established identity."),
 ]
 CREATURES = [
     ("slime", "Slime", "Hops. Squashes when it lands and melts when it falls."),
@@ -123,6 +123,9 @@ def main():
             files.append(entry(ARCHIVE / enemy, f"{name} starter opponent definition", "clip-and-actor-writers"))
         assets.append({
             "id": ident, "name": name, "kind": "person", "role": role, "existingArt": existing, "purpose": note,
+            "designAuthority": ("supplied reference; preserved, not redrawn" if existing
+                               else ("name and role are established; appearance is NOT established - provisional library art, not a depiction" if ident in ("destiny", "pip", "darren")
+                                     else "generic library archetype; no established identity")),
             "source": {"world": src_world, "battle": src_battle},
             "world": {"cell": [32, 64], "anchor": [16, 64], "directions": DIRS, "walkFrames": 4,
                       "clips": {f"{k}-{d}": f"Misc/characters/{ident}/{k}-{d}.anm" for k in ("walk", "idle") for d in DIRS}},
@@ -142,6 +145,7 @@ def main():
         files.append(entry(ARCHIVE / f"Enemy/creatures/{ident}.ene", f"{name} starter opponent definition", "clip-and-actor-writers"))
         assets.append({
             "id": ident, "name": name, "kind": "creature", "role": "opponent", "existingArt": False, "purpose": note,
+            "designAuthority": "generic library creature type; the release manifest names the type, not a specific appearance",
             "source": {"world": "procedural-creatures", "battle": "procedural-creatures"},
             "world": {"cell": [32, 64], "anchor": [16, 64], "directions": DIRS, "walkFrames": 4,
                       "clips": {f"{k}-{d}": f"Misc/creatures/{ident}/{k}-{d}.anm" for k in ("walk", "idle") for d in DIRS}},
@@ -159,10 +163,11 @@ def main():
         "summary": "Eight human roles and six creatures with four-direction world clips and five-stance battle clips, plus starter character and opponent files.",
         "releaseStatus": {
             "state": "provisional",
-            "reason": "The supplied Hero and Mum art has no complete provenance record, so the family cannot be marked release-cleared yet.",
+            "reason": "Provisional for two reasons: the supplied Hero and Mum art has no complete provenance record, and the new art is flat procedural library art whose visual quality does not meet the established painted reference. The supplied reference remains authoritative for Hero and Mum; the new characters are labelled by their design authority, and the named cast's undepicted appearances stay unknown.",
             "blockers": [s["id"] for s in SOURCES if not s["provenanceComplete"]],
         },
         "compatibility": {
+            "visualQuality": "not release quality: the new people and creatures are flat-shaded procedural art; see workbench/people-creatures/proof/style-side-by-side.png. The supplied Hero and Mum art is the visual reference and is not matched.",
             "tileSize": 32, "actorCell": "32x64", "battleCell": "64x64", "view": "640x480",
             "notes": "World actors share the Hero/Mum cell, bottom-centre anchor (16,64), south-west-east-north row order and a baseline on row 62. Battle pictures are 64x64 to fit the stock battle slots: party members face west, opponents face east. The six new humans and the creatures are flat-shaded procedural art, so beside the supplied painted chibi Hero and Mum they read as a related but not identical style.",
         },
