@@ -33,6 +33,7 @@ UTF-8 JSON with exactly these top-level fields. Unknown fields are refused, so a
 | `files` | List of `{ path, bytes, sha256, purpose, source }`, one per file the pack writes, sorted by `path`. `source` names a `sources` id. |
 | `start` | Only for `kind: "demo"`: the main-file fields the demo sets (`startupPrg`, `initBoard`, `initChar`, `menuPlugin`, `fightPlugin`, `fightingDisabled`); a field it leaves out keeps the project default. |
 | `state` | Only for `kind: "demo"`: the persisted script-variable keys the content defines, each `{ key, type, meaning }` with `type` `number` or `string`. Other stories (the phone, the quest chain) read these keys, so they are part of the contract, not an implementation detail. |
+| `selection` | Only for `kind: "theme"`: an object mapping each **direct dependency id** to the exact subset of that dependency's `files[].path` the theme installs. The dependency's `Notices/<id>.md` is always added so its licence travels. Only themes may carry it. |
 
 Rules that make the data trustworthy:
 
@@ -60,6 +61,26 @@ This story delivers steps 1–5 for **new projects**. Adding a pack or the theme
 ## Blank stays blank
 
 Project creation offers each pack-backed item as an explicit choice with its contents summary (file count, size and the main-file changes). Choosing nothing writes only the valid empty structure, exactly as before. The Demo is mutually exclusive with the plain starter items that set the same main-file fields (start-up program, start board, first character), because two sources for one field would silently overwrite each other.
+
+## Theme selection
+
+A theme is a curated selection over library packs, not a copy of whole families. Its `pack.json` may carry `selection`:
+
+```json
+"selection": {
+  "item-icons": ["Bitmap/library/icons/potion-health.png", "Bitmap/library/icons/potion-mana.png"],
+  "combat-effects": ["Misc/library/effects/rune-seal.anm", "Misc/library/effects/rune-seal-01.png"]
+}
+```
+
+Rules:
+
+1. Only `kind: "theme"` may carry `selection`; a library or demo pack that does is refused.
+2. Every key is a **direct** `dependsOn` id of that theme; an unknown or non-direct id refuses the selection.
+3. Every listed value is a path in that dependency's `files[]`; an unknown path, a path from another pack, or a duplicate path refuses the selection.
+4. Dependency versions are still checked and dependencies still install in order. A named dependency contributes only the listed files plus its own `Notices/<id>.md`; a dependency not named in `selection` contributes its full file set as before.
+5. Selected files keep their project paths and SHA-256, so references to them do not change. Selection never invents, renames or rewrites a file.
+6. A library or demo install unions every file of every selected pack; selection applies only to theme installs.
 
 ## References
 
