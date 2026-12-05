@@ -74,64 +74,76 @@
   ],
   "maps": [
     {
-      "name": "beetle-battle.json",
+      "path": "Bitmap/battle/beetle/atlas.json",
       "frames": 15,
-      "resolved": 15
+      "resolved": 15,
+      "image": "Bitmap/battle/beetle/atlas.png"
     },
     {
-      "name": "beetle-world.json",
-      "frames": 16,
-      "resolved": 16
-    },
-    {
-      "name": "golem-battle.json",
+      "path": "Bitmap/battle/golem/atlas.json",
       "frames": 15,
-      "resolved": 15
+      "resolved": 15,
+      "image": "Bitmap/battle/golem/atlas.png"
     },
     {
-      "name": "golem-world.json",
-      "frames": 16,
-      "resolved": 16
-    },
-    {
-      "name": "townsperson-courier-battle.json",
+      "path": "Bitmap/battle/townsperson-courier/atlas.json",
       "frames": 15,
-      "resolved": 15
+      "resolved": 15,
+      "image": "Bitmap/battle/townsperson-courier/atlas.png"
     },
     {
-      "name": "townsperson-courier-world.json",
-      "frames": 16,
-      "resolved": 16
-    },
-    {
-      "name": "townsperson-villager-battle.json",
+      "path": "Bitmap/battle/townsperson-villager/atlas.json",
       "frames": 15,
-      "resolved": 15
+      "resolved": 15,
+      "image": "Bitmap/battle/townsperson-villager/atlas.png"
     },
     {
-      "name": "townsperson-villager-world.json",
-      "frames": 16,
-      "resolved": 16
-    },
-    {
-      "name": "wisp-battle.json",
+      "path": "Bitmap/battle/wisp/atlas.json",
       "frames": 15,
-      "resolved": 15
+      "resolved": 15,
+      "image": "Bitmap/battle/wisp/atlas.png"
     },
     {
-      "name": "wisp-world.json",
-      "frames": 16,
-      "resolved": 16
-    },
-    {
-      "name": "wolf-battle.json",
+      "path": "Bitmap/battle/wolf/atlas.json",
       "frames": 15,
-      "resolved": 15
+      "resolved": 15,
+      "image": "Bitmap/battle/wolf/atlas.png"
     },
     {
-      "name": "wolf-world.json",
+      "path": "Bitmap/characters/townsperson-courier/atlas.json",
       "frames": 16,
-      "resolved": 16
+      "resolved": 16,
+      "image": "Bitmap/characters/townsperson-courier/atlas.png"
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/atlas.json",
+      "frames": 16,
+      "resolved": 16,
+      "image": "Bitmap/characters/townsperson-villager/atlas.png"
+    },
+    {
+      "path": "Bitmap/creatures/beetle/atlas.json",
+      "frames": 16,
+      "resolved": 16,
+      "image": "Bitmap/creatures/beetle/atlas.png"
+    },
+    {
+      "path": "Bitmap/creatures/golem/atlas.json",
+      "frames": 16,
+      "resolved": 16,
+      "image": "Bitmap/creatures/golem/atlas.png"
+    },
+    {
+      "path": "Bitmap/creatures/wisp/atlas.json",
+      "frames": 16,
+      "resolved": 16,
+      "image": "Bitmap/creatures/wisp/atlas.png"
+    },
+    {
+      "path": "Bitmap/creatures/wolf/atlas.json",
+      "frames": 16,
+      "resolved": 16,
+      "image": "Bitmap/creatures/wolf/atlas.png"
     }
   ],
   "failures": []

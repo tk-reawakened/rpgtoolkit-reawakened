@@ -1,6 +1,6 @@
 /** Publish people-creatures as the accepted tkr.content-pack: payload files/, strict manifest, provenance payload file. */
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { BinaryReader, readAnimation } from "../../../../packages/core/src/index.ts";
 
@@ -9,6 +9,7 @@ const dest = resolve("content/library/people-creatures");
 const proof = "media/basic-demo/workbench/people-creatures/proof";
 const roles = [["villager","townsperson-villager","person"],["courier","townsperson-courier","person"],["beetle","beetle","creature"],["wolf","wolf","creature"],["wisp","wisp","creature"],["golem","golem","creature"]];
 const familyOf = new Map(roles.map(([id,family]) => [family,id]));
+rmSync(dest, { recursive: true, force: true });
 const filesRoot = join(dest, "files");
 mkdirSync(filesRoot, { recursive: true });
 function copyDir(dir) { for (const name of readdirSync(join(staging, dir))) { const from = join(staging, dir, name); const to = join(filesRoot, dir, name); if (statSync(from).isDirectory()) { mkdirSync(to, { recursive: true }); copyDir(join(dir, name)); } else { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to); } } }
@@ -42,7 +43,11 @@ function lineage(path) {
   const parts = path.split("/"); const dirName = parts[0]; const family = parts[2]?.replace(/\.(png|anm|tem|ene|json)$/, "");
   const id = familyOf.get(family) ?? family; const source = join(proof, `candidate-${id}`); const name = parts.at(-1);
   if (name === "atlas.json") { const battle = parts[1] === "battle"; const prov = recorded(id); return { candidateSource: battle ? promptOf(prov, prov.battle, `${source}/prompt-battle.txt`) : promptOf(prov, walkSection(prov, "east"), `${source}/prompt-front.txt`), prompt: battle ? promptOf(prov, prov.battle, `${source}/prompt-battle.txt`) : promptOf(prov, walkSection(prov, "east"), `${source}/prompt-front.txt`), derivation: battle ? "atlas map for the five reviewed battle cels" : "atlas map for the four reviewed direction clips" }; }
-  if (name === "atlas.png") { const battle = parts[1] === "battle"; const prov = recorded(id); return { candidateSource: battle ? promptOf(prov, prov.battle, `${source}/prompt-battle.txt`) : promptOf(prov, walkSection(prov, "east"), `${source}/prompt-front.txt`), prompt: battle ? promptOf(prov, prov.battle, `${source}/prompt-battle.txt`) : promptOf(prov, walkSection(prov, "east"), `${source}/prompt-front.txt`), derivation: battle ? "battle atlas composed from five reviewed stance cels" : "world atlas composed from the four reviewed direction clips" }; }
+  if (name === "atlas.png") { const battle = parts[1] === "battle"; const prov = recorded(id); const prompt = battle ? promptOf(prov, prov.battle, `${source}/prompt-battle.txt`) : promptOf(prov, walkSection(prov, "east"), `${source}/prompt-front.txt`);
+    const inputs = battle
+      ? ["rest","fight","defend","special","die"].map((stance) => `${source}/${id}-battle-${stance}-64x64.png`).map((p) => ({ path: p, sha256: createHash("sha256").update(readFileSync(p)).digest("hex") }))
+      : ["south","east","west","north"].map((dir) => `${source}/candidate-walk-${dir}.anm`).map((p) => ({ path: p, sha256: createHash("sha256").update(readFileSync(p)).digest("hex") }));
+    return { candidateSource: prompt, prompt, inputs, derivation: battle ? "battle atlas composed from the five reviewed stance cels named in inputs" : "world atlas composed from the four reviewed direction ANMs named in inputs" }; }
   if (dirName === "Bitmap" && parts[1] === "battle") { const stance = name.match(/^(rest|fight|defend|special|die)-0\d\.png$/); if (stance) return { candidateSource: `${source}/${id}-battle-${stance[1]}-64x64.png`, prompt: promptOf(recorded(id), recorded(id).battle, `${source}/prompt-battle.txt`), derivation: "reviewed battle cel duplicated into held frames" }; }
   if (dirName === "Bitmap") {
     const m = name.match(/^(south|west|east|north)-0(\d)\.png$/);

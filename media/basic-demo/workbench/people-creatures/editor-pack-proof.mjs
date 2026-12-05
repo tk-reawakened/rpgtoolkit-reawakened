@@ -42,12 +42,21 @@ await openAnimation("Misc/battle/townsperson-villager/rest.anm", { width: 64, he
 await openAnimation("Misc/battle/golem/fight.anm", { width: 64, height: 64, frames: 3 });
 await openCharacter("Chrs/people/townsperson-villager.tem");
 await openCharacter("Chrs/people/townsperson-courier.tem");
-for (const name of readdirSync(join(pack, "maps"))) {
-  if (!name.endsWith(".json")) continue;
-  const map = JSON.parse(readFileSync(join(pack, "maps", name), "utf8"));
+function findMaps(dir) {
+  const found = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) found.push(...findMaps(p));
+    else if (name === "atlas.json") found.push(p);
+  }
+  return found;
+}
+for (const path of findMaps(pack)) {
+  const map = JSON.parse(readFileSync(path, "utf8"));
   let resolved = 0;
-  for (const frame of Object.values(map.frames)) { if (existsSync(join(pack, "Bitmap", frame.image))) resolved += 1; else report.failures.push(`${name}: unresolved ${frame.image}`); }
-  report.maps.push({ name, frames: Object.keys(map.frames).length, resolved });
+  for (const frame of Object.values(map.frames)) { if (existsSync(join(pack, "Bitmap", frame.image))) resolved += 1; else report.failures.push(`${path}: unresolved ${frame.image}`); }
+  if (!existsSync(join(pack, map.image))) report.failures.push(`${path}: unresolved atlas image ${map.image}`);
+  report.maps.push({ path: relative(pack, path), frames: Object.keys(map.frames).length, resolved, image: map.image });
 }
 writeFileSync(`${out}/editor-pack-report.json`, JSON.stringify(report, null, 2) + "\n");
 if (report.failures.length > 0) throw new Error(report.failures.join("; "));

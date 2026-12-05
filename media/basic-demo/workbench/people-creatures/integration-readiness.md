@@ -3,9 +3,10 @@
 `build-family-pack.mjs` builds the six repaired roles into the runtime layout the game and editor load, **outside**
 `media/basic-demo`. The real `Bitmap`, `Misc`, `Chrs`, `Enemy` and `manifests` trees are untouched; the original Hero/Mum
 art is never read for writing. `package-library.mjs` bundles the staged tree into `packs/people-creatures/`, and `publish-library.mjs` publishes the
-shared library pack at `content/library/people-creatures/`: `tkr.content-pack` `pack.json` (schemaVersion 1, kind library, version 1.0.0, dependsOn, files under `files/`), notice
-under `files/Notices/people-creatures.md`, atlas maps and per-file provenance. Map image paths use installed-project
-form (`Bitmap/...`) and resolve from the `files/` tree.
+shared library pack at `content/library/people-creatures/`: accepted `tkr.content-pack` `pack.json` (schemaVersion 1, kind library, version 1.0.0, dependsOn, files relative to
+`files/`), notice and exact per-file provenance as payload entries, atlas maps under `Bitmap/*/atlas.json`. Map image
+paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tree. Publisher reruns are idempotent
+(`proof/install/publish-idempotent.json`).
 
 ## What the staging build produces
 
@@ -25,9 +26,9 @@ form (`Bitmap/...`) and resolve from the `files/` tree.
 - All `.tem`/`.ene` files parse with `readCharacter`/`readEnemy`; 78 `.anm` clips read back; 0 missing frame images.
 - 186 atlas cells compared byte-for-byte with their source frames: 0 mismatches; all 12 atlases are the expected sizes.
 - `verify-staging.mjs` checks each staged walk frame order and delay against the reviewed candidate ANM, each idle against the reviewed idle ANM or standing cel, and each held battle cell: 24 walks / 24 idles / 30 battle clips, 0 failures.
-- `world-pack-proof.mjs` hydrates the shared `.tem`, drives the actor south and asserts the staged walk-south ANM/frame
-  were requested (62 ticks, actor y moved). It makes **no raster claim**: the engine present seam produced no usable
-  sprite pixels, so the coverage is actor-movement state only.
+- `world-pack-proof.mjs` hydrates the shared `.tem`, drives the actor south and rasterises the engine draw list at two
+  positions (`world-before.png`, `world-after.png`; 727 changed pixels). This is a real rendered movement proof, not a
+  request-only smoke check. Battle remains smoke evidence.
 - Manifest validation: 320 files, 2 sources (method ai-assisted/procedural), SHA-256 all matching; notice is a payload entry; 0 missing per-cel provenance sources.
 - `pack-boot.mjs` boots a real engine game from the bundled pack, loads the staged `.tem`/`.ene` and 3-frame battle
   clips through the game's own asset areas, starts a real stock battle, and stops after the focused 64 battle ticks /

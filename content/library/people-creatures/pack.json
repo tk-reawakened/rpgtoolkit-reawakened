@@ -2283,8 +2283,8 @@
     },
     {
       "path": "Notices/people-creatures-provenance.json",
-      "bytes": 123878,
-      "sha256": "81072d05aba06337c343091ad2e2b84c541a2cf3b1996abe61d2c897d175017b",
+      "bytes": 136444,
+      "sha256": "14f6b48a36446bcf51e74a36f69d247835b00e8e15a48f237476d573642efe0e",
       "purpose": "Exact per-file generation, prompt and derivation lineage.",
       "source": "documents"
     },

@@ -1,14 +1,17 @@
 {
   "pack": "/tmp/tkr-people-creatures-installed",
-  "ticks": 62,
+  "ticks": 12,
   "actor": {
     "id": 1,
     "x": 40,
-    "y": 72,
+    "y": 44,
     "movedFrom": 40
   },
-  "capture": null,
-  "coverage": "actor-driven movement state: staged .tem hydrated, actor moved south, walk-south ANM/frame requested; no raster claim (engine sprite present seam produced no usable pixels)",
+  "rendered": {
+    "before": "world-before.png",
+    "after": "world-after.png",
+    "changedPixels": 727
+  },
   "requested": [
     "misc/characters/townsperson-villager/walk-south.anm",
     "bitmap/characters/townsperson-villager/south-01.png",

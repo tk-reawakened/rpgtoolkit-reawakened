@@ -1,0 +1,7 @@
+{
+  "firstSha256": "9b2252941876d64ac269a69f90485eaefc8fd34332e3aed52546c91dcbb7aca0",
+  "secondSha256": "9b2252941876d64ac269a69f90485eaefc8fd34332e3aed52546c91dcbb7aca0",
+  "identical": true,
+  "parser": "ok",
+  "generatorCheck": "content:generate ok"
+}

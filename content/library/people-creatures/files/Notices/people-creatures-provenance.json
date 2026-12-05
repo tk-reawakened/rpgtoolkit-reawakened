@@ -9,7 +9,29 @@
     "Bitmap/battle/beetle/atlas.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
-      "derivation": "battle atlas composed from five reviewed stance cels"
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-rest-64x64.png",
+          "sha256": "e5fbadd5273784e10ea204d54df6ffbd1b6a6c219ebd76b35ea2b18e5deb7caf"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-fight-64x64.png",
+          "sha256": "82165e372b2cf0c3fe7c8e03093ae57f3ba23f4453e41086983ee2655754f44f"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-defend-64x64.png",
+          "sha256": "ef2a35e612cd39cd0e70138547c8180fb0165d0dbd32d682ada030e2f9538b60"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-special-64x64.png",
+          "sha256": "2fd93934b00aa0066fc46f45949992f1d2b9168a1e844e071692e8637fbfad5b"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-die-64x64.png",
+          "sha256": "16e322a6bac31a10914e464811c42152657d5a2f5dd475873ea40354a7f7acdd"
+        }
+      ],
+      "derivation": "battle atlas composed from the five reviewed stance cels named in inputs"
     },
     "Bitmap/battle/beetle/defend-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-defend-64x64.png",
@@ -94,7 +116,29 @@
     "Bitmap/battle/golem/atlas.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
-      "derivation": "battle atlas composed from five reviewed stance cels"
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-rest-64x64.png",
+          "sha256": "ff676acda5d2046384f6fce916ddde0450ad194784aaf1723ed791292e05a50c"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-fight-64x64.png",
+          "sha256": "d000b15328319a9d357b7eeefafa297206ca3913a57fc442cb0f3f2a82a35931"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-defend-64x64.png",
+          "sha256": "bc6b183cdc0aedae0ec01325f87e70031bd4e49d95a2af82829b2afc4e9696c8"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-special-64x64.png",
+          "sha256": "8e20e26561e7c9dba076f8ebb531d3007cdec740183bc98bce4b269490b48263"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-die-64x64.png",
+          "sha256": "ad76fe2fb7249531d4247900d1579abd8eb22133f97da8f6bdb537b7ef4e01bb"
+        }
+      ],
+      "derivation": "battle atlas composed from the five reviewed stance cels named in inputs"
     },
     "Bitmap/battle/golem/defend-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-defend-64x64.png",
@@ -179,7 +223,29 @@
     "Bitmap/battle/townsperson-courier/atlas.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
-      "derivation": "battle atlas composed from five reviewed stance cels"
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-rest-64x64.png",
+          "sha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-fight-64x64.png",
+          "sha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-defend-64x64.png",
+          "sha256": "a38f85446a4a08d1be0e97ef92a00a4403d47423f08ec57b5be5c23919a40277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-special-64x64.png",
+          "sha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-die-64x64.png",
+          "sha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd"
+        }
+      ],
+      "derivation": "battle atlas composed from the five reviewed stance cels named in inputs"
     },
     "Bitmap/battle/townsperson-courier/defend-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-defend-64x64.png",
@@ -264,7 +330,29 @@
     "Bitmap/battle/townsperson-villager/atlas.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
-      "derivation": "battle atlas composed from five reviewed stance cels"
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png",
+          "sha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-fight-64x64.png",
+          "sha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
+          "sha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-special-64x64.png",
+          "sha256": "072c18314d9a388bdff7e4a60cf9bfadef7a3db69838b052f3a25631a44ca300"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-die-64x64.png",
+          "sha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47"
+        }
+      ],
+      "derivation": "battle atlas composed from the five reviewed stance cels named in inputs"
     },
     "Bitmap/battle/townsperson-villager/defend-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
@@ -349,7 +437,29 @@
     "Bitmap/battle/wisp/atlas.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
-      "derivation": "battle atlas composed from five reviewed stance cels"
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-rest-64x64.png",
+          "sha256": "208b58c10cd72a3796d7b51bff7275fa96cf56e4dacfc38eeaee051c17b63178"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-fight-64x64.png",
+          "sha256": "f1e7f5a33c709c2ac79603e30d20e514e5712e2f871eacf7f4e784a6d0664c04"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-defend-64x64.png",
+          "sha256": "4047f8aad8110f81b7a24f15157cdf1fcc8933200b08d6085417e2f0a96cbb1a"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-special-64x64.png",
+          "sha256": "7231aebfa0bcc06eab928bfa99f9906e5b807dfcab259c6d174916602ea8b130"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-die-64x64.png",
+          "sha256": "ba92e8427b78f889c92dcdb2d5d657b4734b970f05187caac6c2486c98650dc6"
+        }
+      ],
+      "derivation": "battle atlas composed from the five reviewed stance cels named in inputs"
     },
     "Bitmap/battle/wisp/defend-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-defend-64x64.png",
@@ -434,7 +544,29 @@
     "Bitmap/battle/wolf/atlas.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
-      "derivation": "battle atlas composed from five reviewed stance cels"
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-rest-64x64.png",
+          "sha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-fight-64x64.png",
+          "sha256": "87777be8d32e077441f647e853aa108cd836cbfcd47f6536bea22cf45419aa3e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-defend-64x64.png",
+          "sha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-special-64x64.png",
+          "sha256": "989df92601136bcab4e7644b3cbec5e413c12da4b7c462ed09cefd8700d0a2f3"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-die-64x64.png",
+          "sha256": "d137ea6abb65ab6aa84372adeb7a75ac70b947a4fac0c901909992ea8461ed34"
+        }
+      ],
+      "derivation": "battle atlas composed from the five reviewed stance cels named in inputs"
     },
     "Bitmap/battle/wolf/defend-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-defend-64x64.png",
@@ -519,7 +651,25 @@
     "Bitmap/characters/townsperson-courier/atlas.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
-      "derivation": "world atlas composed from the four reviewed direction clips"
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+          "sha256": "6cc622d6b67e961b00d5b9688dfd1cd92150043cc0097b4567957a951b9da483"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+          "sha256": "2194bde5e46d153bb3d79538b1ded5389c486462a0fb73f656f405cec65b6661"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
+          "sha256": "f19c40648cfdc177d2657af163570d02a606fbb375594aa083ea3615c9d8088b"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
+          "sha256": "db9730d94d7ad4a5a269fcff62b04b1dbe133d6a5f9fe5796a60a7a099bca8f0"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
     },
     "Bitmap/characters/townsperson-courier/east-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-a-32x64.png",
@@ -645,7 +795,25 @@
     "Bitmap/characters/townsperson-villager/atlas.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
-      "derivation": "world atlas composed from the four reviewed direction clips"
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+          "sha256": "6dc85e720a17579e248d0ea3e5640e547fe43110710ae71a46b014b1d5998c5f"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+          "sha256": "d5b1054218828007b8fe9ea2690f25d7bc8802d81682f51873639d36b313d14f"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
+          "sha256": "a9cf160d7d1f514fd9a9804718ba47d658dc6dd04c90d6191cab9b038b80d5c7"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
+          "sha256": "357b726f5ae47f605ce5b72fb35cb8b9d4834aa916cb984b2a1d0fc8fe589f54"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
     },
     "Bitmap/characters/townsperson-villager/east-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-a-32x64.png",
@@ -771,7 +939,25 @@
     "Bitmap/creatures/beetle/atlas.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
-      "derivation": "world atlas composed from the four reviewed direction clips"
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-south.anm",
+          "sha256": "0ee0e8bef2eb80e31e4667ad6535bb365b120e0dad408e9dec07771875014833"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-east.anm",
+          "sha256": "cee4d978c2d16aa5d73b0d4bb7638aba2581807c785c45bf7b7c68b521a6f588"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-west.anm",
+          "sha256": "028fb11158ef20e3a3f00c75bd39e2a8838bfbe1e400cdab509be0636019db88"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-north.anm",
+          "sha256": "d65b1716642fd5640c1056a25d9522afd51ed50840d5426f438aa780d5a1e4b2"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
     },
     "Bitmap/creatures/beetle/east-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-a-32x64.png",
@@ -897,7 +1083,25 @@
     "Bitmap/creatures/golem/atlas.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
-      "derivation": "world atlas composed from the four reviewed direction clips"
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-south.anm",
+          "sha256": "74fa148752b61b7e666037408964f6f0b4b6f77ebab1ead22bb82fabe8916cc8"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-east.anm",
+          "sha256": "d8eb629806facdb99ce7d4dcee88a710cbf70f33f3ca450d9941c46b59f6537e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-west.anm",
+          "sha256": "43644938d8aefb7b3ee3cea6cebf05a6fa17736d6ec06da49014981cdf88767c"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-north.anm",
+          "sha256": "7936af4ec9d02a9669481570693a55d0ba8bb0b6c9fe0b55477e93b684a3eb3d"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
     },
     "Bitmap/creatures/golem/east-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-east-a-32x64.png",
@@ -1023,7 +1227,25 @@
     "Bitmap/creatures/wisp/atlas.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
-      "derivation": "world atlas composed from the four reviewed direction clips"
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-south.anm",
+          "sha256": "857ab54df3df9a7a11a3c0c00a0924ba08257e0d11d770177a5118f12a8acaa5"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-east.anm",
+          "sha256": "6f789d78639f344c99b3f46501b7f741349faaaccbb7c4b6999bbf0fd27fe7dd"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-west.anm",
+          "sha256": "674db632de3da5f2e373cfe7d03fb5ab3efbbc482790440daa013e4bb3848d56"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-north.anm",
+          "sha256": "3d8c40783a83ba681ea036fdb97d93e5a9c4e8cbb8ed409cf9c0c3307d21e32a"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
     },
     "Bitmap/creatures/wisp/east-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-a-32x64.png",
@@ -1149,7 +1371,25 @@
     "Bitmap/creatures/wolf/atlas.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
-      "derivation": "world atlas composed from the four reviewed direction clips"
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-south.anm",
+          "sha256": "17fcde42658ea177b9d82770dc6f5ffa29a6cda089c49f3dd7a71679e54dd094"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-east.anm",
+          "sha256": "e3f8e516dd7014b3e0a21a6a6d7601daa12b02659feb1bbb14e007145ee0a5e2"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-west.anm",
+          "sha256": "2fa19c23a2dfeb94237333dc1f627c827dd4e4a2477296791b89bbd7816307b2"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-north.anm",
+          "sha256": "d284aa908849ff131742e79c2043e14525e6ef18b0ad5646c5f0f3a27ef5e9b4"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
     },
     "Bitmap/creatures/wolf/east-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-a-32x64.png",
