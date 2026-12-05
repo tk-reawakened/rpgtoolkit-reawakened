@@ -82,6 +82,7 @@ Rules:
 5. Selected files keep their project paths and SHA-256, so references to them do not change. Selection never invents, renames or rewrites a file.
 6. A library or demo install unions every file of every selected pack; selection applies only to theme installs.
 6. A selection may not name a file the exporter strips (for example `.tkrscn`, `.tkrpack` or a `.spec.prg`); a theme selects playable content, so a selected path must survive export. A library or demo install still unions every file of every selected pack; selection applies only to theme installs.
+7. A selection may not name a file the exporter strips (for example `.tkrscn`, `.tkrpack` or a `.spec.prg`); a theme selects playable content, so a selected path must survive export.
 
 ## References
 
