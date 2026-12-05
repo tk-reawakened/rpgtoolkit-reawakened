@@ -69,6 +69,7 @@ SOURCES = [
      "record": "workbench/people-creatures/provenance/supplied-hero-mum.json"},
     {"id": "derived-hero-mum-battle", "method": "procedural",
      "tool": "Python 3 and Pillow (battle.py, fighters.py). Code written with Claude Code (Anthropic).",
+     "terms": "As procedural-people.",
      "inputs": ["Bitmap/characters/hero/west-01.png", "Bitmap/characters/mum/west-01.png"],
      "modifications": "Shifts, row removal, a stepped lean and a 90 degree turn of the supplied standing frame, plus drawn arms, a foil and effects. The supplied frames are not edited; they are reused as the base of every pose.",
      "licence": "supplied-art-unrecorded", "provenanceComplete": False,
