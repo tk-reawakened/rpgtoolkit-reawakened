@@ -1,0 +1,58 @@
+{
+  "designStatus": "proposal; generic role, no identity/ancestry/class",
+  "session": "01a24728-3b18-75c2-832e-d97a2d0f1807",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-front.txt",
+    "sha256": "ef18e77251137f388837578c3258661d13d34b3d660b9f2d56384e9118a0325c",
+    "bytes": 819
+  },
+  "source": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-front.png",
+    "sha256": "d17e0526013871401e163fd5521e40dbe8b7785e313a3db44bbd544313d83a70",
+    "bytes": 1284825
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-front-32x64.png",
+    "sha256": "e7877538c1e539f93b9d1191f61ba75c21e05166a7c579fdebbe062d6425f709",
+    "bytes": 3427
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-front.png",
+    "sourceSize": [
+      1024,
+      1536
+    ],
+    "sourceCrop": null,
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-front-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      4,
+      8,
+      27,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0459,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.046 for the whole sheet, binary alpha, baseline 62."
+  },
+  "plate": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/plate-cast.png",
+    "sha256": "964e5dade67fe2071fa706b89ab5ae0fb13c1157b75adc7a41699814b61f168b",
+    "bytes": 17405
+  },
+  "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T17:04:56+00:00"
+}

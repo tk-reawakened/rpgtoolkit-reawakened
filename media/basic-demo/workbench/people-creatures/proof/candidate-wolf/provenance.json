@@ -1,0 +1,58 @@
+{
+  "designStatus": "proposal; creature brief from the family manifest",
+  "session": "01a24729-6c3f-7ac0-a615-8ab3de30db15",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-front.txt",
+    "sha256": "c949cfedb050c2edc5b1c9fc9f115bc522cfb8ff1c07d527df9961177efaaf97",
+    "bytes": 770
+  },
+  "source": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/source-front.png",
+    "sha256": "0da2b786e9d2c506c0f69f106bec15a591d3b19e61779ac2bd7a0d447858d852",
+    "bytes": 1158829
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-front-32x64.png",
+    "sha256": "1544092fbeb7065ebae8f9648bed9571189e2244fed37f8a64678146a676050f",
+    "bytes": 1019
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/source-front.png",
+    "sourceSize": [
+      1536,
+      1024
+    ],
+    "sourceCrop": null,
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-front-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      3,
+      49,
+      29,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0289,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.029 for the whole sheet, binary alpha, baseline 62."
+  },
+  "plate": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/plate-compare.png",
+    "sha256": "81a39f0d5e21e1c0c3bf5edf18ffe30ded1f61d9fb099a723dd6dd88cb0cccd1",
+    "bytes": 7359
+  },
+  "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T17:05:59+00:00"
+}

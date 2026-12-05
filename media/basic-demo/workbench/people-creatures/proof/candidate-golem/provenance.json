@@ -1,0 +1,58 @@
+{
+  "designStatus": "proposal; creature brief from the family manifest",
+  "session": "01a2472a-18a0-78b1-a874-bd9f1d85a5cf",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-front.txt",
+    "sha256": "0a634849b8b98cbbdef5435504bb7af4e92445b83c5c511802606bd4b35ea7fe",
+    "bytes": 743
+  },
+  "source": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/source-front.png",
+    "sha256": "a9019cfbf3a5b74fd5063c266b95e762f643ab1ae236dbcfc58cae7f7c1b3fdc",
+    "bytes": 1171353
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-front-32x64.png",
+    "sha256": "2045620a7f6ecb6eee0202d7394f2de5bffe3bda3c3400740e2a6115a22799d5",
+    "bytes": 2061
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/source-front.png",
+    "sourceSize": [
+      1199,
+      1312
+    ],
+    "sourceCrop": null,
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-front-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      2,
+      35,
+      30,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0414,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.041 for the whole sheet, binary alpha, baseline 62."
+  },
+  "plate": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/plate-compare.png",
+    "sha256": "874eb69ae9d18e84b6ee1c9a67891bc2cb54690b4daa3a68488f3f259c8a6384",
+    "bytes": 8709
+  },
+  "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T17:05:59+00:00"
+}
