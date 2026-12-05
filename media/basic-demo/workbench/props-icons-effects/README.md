@@ -1,5 +1,12 @@
 # Props, icons, effects and vehicles (story 33.5)
 
+> **Draft record, not accepted art.** Owner review (2026-12-05) rejected this flat procedural style
+> as not matching the previously supplied art. The supplied reference work is the settled direction:
+> preserve established identity and appearance, never redesign or substitute it, and leave unknown
+> attributes unknown. Do not merge this family from this PR. The reference-guided capability
+> investigation is in
+> `_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/art-generation-capability.md`.
+
 The reusable prop, vehicle, item/action-icon and effect family of the BASIC DEMO starter library. The
 family is a separate catalog from the Demo story: nothing here contains demo programs, dialogue or
 startup content, and the demo theme is a selection *over* these packs, not a dependency of them.

@@ -34,6 +34,20 @@ Use focused tests of the changed behaviour and callers, authored data from the c
 
 Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
 
+## Owner review correction (2026-12-05, supersedes the acceptance reading below)
+
+Owner review: the flat procedural result **does not match the previously supplied art** and must not
+be mergeable. The supplied reference work is the settled art direction: preserve established
+race/ancestry/class, appearance, costume and character identity as depicted and documented; do not
+redesign, substitute, invent or replace Hero/Mum or any supplied design, and treat unknown attributes
+as unknown. No further flat procedural placeholders.
+
+Consequently the packs in PR #4560 are a **draft record only**: their file/hash/bounds checks and the
+engine reuse proof show the plumbing works, not that the family is accepted. The five procedural
+vehicle redraws must not replace the supplied designs. PR #4560 stays draft, the issue stays open,
+and no new art is produced until the reference-guided path in
+[art-generation-capability.md](discovery/art-generation-capability.md) is reviewed.
+
 ## Implementation record (2026-12-05)
 
 **Delivered.** Five packs under `content/`: `props-world` (51 distinct props / 55 placeable states with anchors, footprints and walk-behind), `vehicles` (five original designs in four views plus seven colour variants), `item-icons` (33 distinct 32×32 icons), `combat-effects` (ten effects as frames plus `RPGTLKIT ANIM` clips) and the `demo-theme-props` theme selection. `content/library/props-icons-effects.family.json` enumerates every asset with purpose, rect, anchor, tags, variant relation and clip path; no aggregate catalog or game program is touched.
