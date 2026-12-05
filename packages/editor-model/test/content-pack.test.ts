@@ -754,6 +754,24 @@ test("a theme selection installs only its named dependency files through creatio
   equal(installedB.ok, false, "the unselected icon was never written");
   const installedStamp = await host.fs.read("Tiles/theme-stamp.tkrpack");
   ok(installedStamp.ok && Buffer.from(installedStamp.value).equals(Buffer.from(stampBytes)), "the editor stamp is written into the authoring project with exact bytes");
+  const installedAtlas = await host.fs.read("Bitmap/theme-atlas.png");
+  ok(installedAtlas.ok && Buffer.from(installedAtlas.value).equals(Buffer.from(atlas)), "the stamp atlas is installed with exact bytes");
+  if (installedStamp.ok && installedAtlas.ok) {
+    const installedPack = readAssetPack(utf8Decode(installedStamp.value));
+    ok(installedPack.ok, installedPack.ok ? "" : installedPack.problems.map((problem) => problem.message).join("; "));
+    if (installedPack.ok) {
+      const scene: Scene = {
+        contract: "scene", version: "1.0.0-pre.1", projection: "2d", size: { width: 8, height: 8 }, floors: [{ id: "ground" }],
+        placedPacks: [{ instanceId: "theme-stamp", pack: "Tiles/theme-stamp.tkrpack", asset: "theme-stamp", floor: "ground", x: 2, y: 2 }],
+      };
+      const placement = await lowerScenePackImages(scene, "Boards/theme.tkrscn", async () => installedPack.assetPack, async (path) => path === "Bitmap/theme-atlas.png" ? installedAtlas.value : null);
+      ok(placement.ok, placement.ok ? "" : placement.problems.map((problem) => problem.message).join("; "));
+      if (placement.ok) {
+        equal(placement.images.length, 1);
+        equal(placement.outputs.length, 1);
+      }
+    }
+  }
 
   const workspace = createDocumentWorkspace({ projectId: "theme-round-trip", services: host });
   const outcome = await prepareGamePackage({
@@ -817,25 +835,25 @@ test("a planned animation is checked through its selected supplier, not an unsel
 
 test("authoring stamps use editor source paths, decode images and fit their crops", async () => {
   const png = encodeScenePng({ w: 2, h: 2, rgba: new Uint8Array(16).fill(255) });
-  const stampText = (source: string, rect: readonly [number, number, number, number]): string => {
+  const stampText = (source: string, rect: readonly [number, number, number, number], transparent?: { readonly mode: "colorKey"; readonly color: readonly [number, number, number] }): string => {
     const written = writeAssetPack({
       contract: ASSET_PACK_CONTRACT, version: ASSET_PACK_VERSION, name: "Stamp", projection: "2d", grid: { tileWidth: 16, tileHeight: 16 },
-      sources: [{ id: "atlas", file: source }],
+      sources: [{ id: "atlas", file: source, ...(transparent === undefined ? {} : { transparent }) }],
       assets: [{ id: "stamp", name: "Stamp", kind: "prop", anchor: { x: 0, y: 0, snap: "bottom-center" }, visuals: [{ source: "atlas", rect }] }],
     });
     if (!written.ok) throw new Error(written.problems.map((problem) => problem.message).join("; "));
     return written.text;
   };
-  const check = async (stamp: string, atlasBytes: Uint8Array = png) => {
+  const check = async (stamp: string, atlasBytes: Uint8Array = png, atlasPath = "Bitmap/atlas.png") => {
     const library = fixturePack("stamp-source", "library", [
       { path: "Tiles/source.tkrpack", bytes: utf8Encode(stamp), purpose: "stamp" },
-      { path: "Bitmap/atlas.png", bytes: atlasBytes, purpose: "atlas" },
+      { path: atlasPath, bytes: atlasBytes, purpose: "atlas" },
       { path: "Notices/stamp-source.md", bytes: utf8Encode("# stamp-source\n"), purpose: "notice" },
     ]);
     const theme = fixturePack("stamp-source-theme", "theme", [
       { path: "Bitmap/theme/source.png", bytes: utf8Encode("theme"), purpose: "theme asset" },
       { path: "Notices/stamp-source-theme.md", bytes: utf8Encode("# theme\n"), purpose: "notice" },
-    ], [{ id: "stamp-source", version: "1.0.0" }], { "stamp-source": ["Bitmap/atlas.png"] }, { "stamp-source": ["Tiles/source.tkrpack"] });
+    ], [{ id: "stamp-source", version: "1.0.0" }], { "stamp-source": [atlasPath] }, { "stamp-source": ["Tiles/source.tkrpack"] });
     const planned = planContentInstall({ release: "stamp-source-test", packs: [library, theme] }, ["stamp-source-theme"]);
     ok(planned.ok, planned.ok ? "" : planned.problems.join(" "));
     if (!planned.ok) return null;
@@ -860,6 +878,16 @@ test("authoring stamps use editor source paths, decode images and fit their crop
   const crop = await check(stampText("Bitmap/atlas.png", [1, 1, 2, 2]));
   ok(crop && !crop.ok);
   if (crop && !crop.ok) match(crop.message, /crop is outside/);
+
+  const jpegBytes = new Uint8Array(readFileSync(join(repoRoot, "packages", "editor-model", "test", "fixtures", "jpeg-2x2.jpg")));
+  const wholeJpeg = await check(stampText("Bitmap/atlas.jpg", [0, 0, 2, 2]), jpegBytes, "Bitmap/atlas.jpg");
+  ok(wholeJpeg?.ok, wholeJpeg?.ok ? "" : wholeJpeg?.message);
+  const croppedJpeg = await check(stampText("Bitmap/atlas.jpg", [0, 0, 1, 1]), jpegBytes, "Bitmap/atlas.jpg");
+  ok(croppedJpeg && !croppedJpeg.ok);
+  if (croppedJpeg && !croppedJpeg.ok) match(croppedJpeg.message, /JPEG crop|colour-key/);
+  const keyedJpeg = await check(stampText("Bitmap/atlas.jpg", [0, 0, 2, 2], { mode: "colorKey", color: [255, 255, 255] }), jpegBytes, "Bitmap/atlas.jpg");
+  ok(keyedJpeg && !keyedJpeg.ok);
+  if (keyedJpeg && !keyedJpeg.ok) match(keyedJpeg.message, /JPEG crop|colour-key/);
 });
 
 test("a validated authoring stamp and atlas place in a scene", async () => {

@@ -511,10 +511,15 @@ export function authoringClosureProblems(paths: readonly string[], read: (path: 
         problems.push(`${path}: source ${source.file} is not a decodable image: ${decoded.error.message}`);
         continue;
       }
+      const jpeg = sourceBytes[0] === 0xff && sourceBytes[1] === 0xd8 && sourceBytes[2] === 0xff;
       for (const asset of parsed.assetPack.assets) {
         for (const visual of asset.visuals) {
           if (visual.source !== source.id) continue;
           const [x, y, width, height] = visual.rect;
+          if (jpeg && (x !== 0 || y !== 0 || width !== decoded.value.w || height !== decoded.value.h || source.transparent?.mode === "colorKey")) {
+            problems.push(`${path}: asset ${asset.id} uses a JPEG crop or colour-key conversion, which scene placement does not support.`);
+            continue;
+          }
           if (![x, y, width, height].every(Number.isSafeInteger) || x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > decoded.value.w || y + height > decoded.value.h) {
             problems.push(`${path}: asset ${asset.id} crop is outside source ${source.file}.`);
           }
