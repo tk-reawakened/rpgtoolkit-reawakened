@@ -2703,13 +2703,6 @@
       "source": "procedural-creatures"
     },
     {
-      "path": "Bitmap/battle/wolf/defend-03.png",
-      "bytes": 3069,
-      "sha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870",
-      "purpose": "Wolf battle frames and atlas (64x64 cells)",
-      "source": "procedural-creatures"
-    },
-    {
       "path": "Bitmap/battle/wolf/die-01.png",
       "bytes": 557,
       "sha256": "e23d37f9ac30e5c87fece60c6051547858a02ef4ee5d113042e50bd4d259f708",
@@ -2762,13 +2755,6 @@
       "path": "Bitmap/battle/wolf/rest-02.png",
       "bytes": 784,
       "sha256": "ac48e05064b5113834285775ebb5ccd0ec80e8000b3ec25e5e85a8214fe78946",
-      "purpose": "Wolf battle frames and atlas (64x64 cells)",
-      "source": "procedural-creatures"
-    },
-    {
-      "path": "Bitmap/battle/wolf/rest-03.png",
-      "bytes": 2371,
-      "sha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5",
       "purpose": "Wolf battle frames and atlas (64x64 cells)",
       "source": "procedural-creatures"
     },
@@ -4372,34 +4358,6 @@
       "path": "Bitmap/creatures/wolf/east-04.png",
       "bytes": 1899,
       "sha256": "01892cf39c198dbb37608267491028870470d8990465e4521345bb4647a51395",
-      "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
-      "source": "procedural-creatures"
-    },
-    {
-      "path": "Bitmap/creatures/wolf/idle-east-01.png",
-      "bytes": 1916,
-      "sha256": "4aa9e735a4b6fd7c0f27dcec00033608d96e1e480d2ac26c4217d7d44d4d8692",
-      "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
-      "source": "procedural-creatures"
-    },
-    {
-      "path": "Bitmap/creatures/wolf/idle-north-01.png",
-      "bytes": 1422,
-      "sha256": "6331816caa7bb2bd393acc096a763ca70c6922c016814c7c5768ced63d46184f",
-      "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
-      "source": "procedural-creatures"
-    },
-    {
-      "path": "Bitmap/creatures/wolf/idle-south-01.png",
-      "bytes": 2078,
-      "sha256": "c82068a1f785a9a91f2042174b4011251ca2d81c0f2435282ab28089449104e8",
-      "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
-      "source": "procedural-creatures"
-    },
-    {
-      "path": "Bitmap/creatures/wolf/idle-west-01.png",
-      "bytes": 1922,
-      "sha256": "611187221c079cd7b22c088a2612b6c262777565c39227108787f6a82e8b49c8",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
