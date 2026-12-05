@@ -124,6 +124,28 @@ for (let i = 0; i < 300; i += 1) {
   bootStage = latest?.engine.boot?.stage ?? bootStage;
   if (latest?.battle) {
     battleTicks += report.ticksRun;
+    const partyFight = (latest.fx?.animations ?? []).find((animation) => /battle\/villager\/fight\.anm$/i.test(animation.file) && animation.hidden !== true);
+    if (partyFight !== undefined && !captures.some((entry) => entry.label === "battle-party-action-fight")) {
+      let shot = null;
+      for (let rev = 0; rev < 4096 && shot === null; rev += 1) shot = engine.surfacePixels(0, rev);
+      if (shot !== null && shot.rgba.some((byte, index) => index % 4 !== 3 && byte !== 0)) {
+        writeFileSync(`${PROOF}/battle-party-action-fight.png`, png(shot.w, shot.h, shot.rgba));
+        captures.push({ label: "battle-party-action-fight", png: "battle-party-action-fight.png", tick: battleTicks, stateHash: report.stateHash, width: shot.w, height: shot.h,
+          note: "engine surface while the party pinned stock fight stance was active during its action", stanceFile: partyFight.file });
+      }
+    }
+    const fightStance = (latest.fx?.animations ?? []).find((animation) => /fight\.anm$/i.test(animation.file) && animation.hidden !== true);
+    const fightIndex = captures.filter((entry) => entry.label.startsWith("battle-action-fight-")).length;
+    if (fightStance !== undefined && fightIndex < 3) {
+      let shot = null;
+      for (let rev = 0; rev < 4096 && shot === null; rev += 1) shot = engine.surfacePixels(0, rev);
+      if (shot !== null && shot.rgba.some((byte, index) => index % 4 !== 3 && byte !== 0)) {
+        const label = `battle-action-fight-${fightIndex + 1}`;
+        writeFileSync(`${PROOF}/${label}.png`, png(shot.w, shot.h, shot.rgba));
+        captures.push({ label, png: `${label}.png`, tick: battleTicks, stateHash: report.stateHash, width: shot.w, height: shot.h,
+          note: "engine surface while a pinned stock battle fight stance animation was active", stanceFile: fightStance.file });
+      }
+    }
     if (battleTicks % 1 === 0 && captures.length < 8) {
       let shot = null;
       for (let rev = 0; rev < 4096 && shot === null; rev += 1) shot = engine.surfacePixels(0, rev);
@@ -137,7 +159,7 @@ for (let i = 0; i < 300; i += 1) {
     }
   }
   if (report.diagnostics.some((d) => d.code === "asset.missing")) break;
-  if (battleTicks >= 45 && captures.length >= 6) break;
+  if (battleTicks >= 45 && captures.length >= 6 && captures.some((entry) => entry.label.startsWith("battle-action-fight"))) break;
 }
 writeFileSync(`${PROOF}/playback-report.json`, JSON.stringify({
   party, enemy, stances,
@@ -145,7 +167,7 @@ writeFileSync(`${PROOF}/playback-report.json`, JSON.stringify({
   battleActiveTicks: battleTicks,
   bootStage,
   requested: [...seen],
-  coverage: "Rest rendering at the battle opening and an enemy turn. These captures do not prove a specific action stance; see review-remediation.md.",
+  coverage: "Rest rendering at the battle opening plus three engine surfaces captured while a pinned stock fight stance was active during the golem action. These prove a stock action stance rendered; they do not prove a player-selected attack sequence.",
   captures,
   diagnostics: [...new Set(diagnostics)].filter((d) => !d.startsWith("asset.missing") || d.includes(party) || d.includes(enemy)),
 }, null, 2) + "\n");

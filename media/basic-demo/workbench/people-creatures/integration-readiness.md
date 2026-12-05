@@ -29,9 +29,10 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
   and rasterises **engine draw-list** output at two positions (`engine-before.png`, `engine-after.png`) with a positive
   actor displacement and a non-zero changed-pixel count asserted. A separate registration check (`world-before.png`,
   `world-after.png`) paints the decoded south-01 cel at the two actor offsets and compares sprite pixels (939 px, dy 8,
-  0 mismatches); that is registration evidence, not an engine screenshot. Battle remains smoke evidence.
+  0 mismatches); that is registration evidence, not an engine screenshot.
 - Manifest validation: 320 files, 2 sources (method ai-assisted/procedural), SHA-256 all matching; notice is a payload entry; 0 missing per-cel provenance sources.
 - Side walks use opposite-leg contacts: `verify-gait.mjs` reads the Darren east/west boot halves and asserts the shaded far boot swaps sides between contacts A and C (left/right brightness 201/161 vs 155/198 east; mirrored west), so the two contacts are not the same foreground leg (`proof/gait-anatomy.json`). This corrects the #4670 cycle; it is a contact-identity check, not a full locomotion closure.
+- `battle-playback.mjs` captures the stock battle surface while the golem's pinned fight animation is active (`proof/playback/battle-action-fight-3.png`, tick 44): the enemy visibly lunges over the message bar while "Golem acts", so this is an actual action stance rather than a rest opening. It is an enemy action driven by the stock package, not a player-selected attack sequence.
 - `pack-boot.mjs` boots a real engine game from the bundled pack, loads the staged `.tem`/`.ene` and 3-frame battle
   clips through the game's own asset areas, starts a real stock battle, and stops after the focused 64 battle ticks /
   four scenes; it requests the staged character, enemy, ANMs and battle cells with zero diagnostics
