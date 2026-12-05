@@ -104,10 +104,4 @@ for (let tick = 0; tick < 600 && playing === null; tick += 1) {
 }
 if (playing === null) throw new Error("Villager special action did not resolve with matching live slot pixels");
 writeFileSync(join(out, "archive-villager-special-playing.png"), png(playing.w, playing.h, playing.rgba));
-const strip = new Uint8Array(12 * 64 * 64 * 4);
-for (let frame = 0; frame < 12; frame += 1) for (let row = 0; row < 64; row += 1) for (let column = 0; column < 64; column += 1) {
-  const from = ((slot.y + row) * playing.w + slot.x + column) * 4;
-  strip.set(playing.rgba.subarray(from, from + 4), (frame * 64 * 64 + row * 64 + column) * 4);
-}
-writeFileSync(join(out, "archive-villager-special-strip.png"), png(12 * 64, 64, strip));
 console.log("wrote proof/battle-screen.png and proof/battle-attack.png");

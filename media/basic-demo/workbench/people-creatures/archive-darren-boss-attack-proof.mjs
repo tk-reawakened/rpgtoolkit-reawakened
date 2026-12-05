@@ -79,12 +79,14 @@ writeFileSync(join(out, "archive-darren-boss-attack-screen.png"), png(screen.w, 
 // One active party member attacks once, then wait for the real boss enemy turn.
 rig.press("ENTER", 1);
 rig.press("ENTER", 1);
-const fightFrames = [...[1,2,3].map((n)=>`fight-0${n}`), ...[1,2,3].map((n)=>`special-0${n}`)].map((name) => decodePng(readFileSync(join(archive, `Bitmap/battle/darren-enemy/${name}.png`)), name));
+const fightFrames = [1, 2, 3].map((n) => decodePng(readFileSync(join(archive, `Bitmap/battle/darren-enemy/fight-0${n}.png`)), `fight-0${n}`));
 for (const frame of fightFrames) if (!frame.ok) throw new Error(frame.error.message);
 const slot = { x: 40, y: 40 };
 let playing = null;
 for (let tick = 0; tick < 900 && playing === null; tick += 1) {
   rig.tick(1);
+  const state = ui(rig);
+  if (!String(state["message"] ?? "").includes("Darren acts")) continue;
   const shown = rig.frame();
   for (const frame of fightFrames) {
     if (!frame.ok) continue;
@@ -101,10 +103,4 @@ for (let tick = 0; tick < 900 && playing === null; tick += 1) {
 }
 if (playing === null) throw new Error("Darren boss attack did not resolve with matching live enemy-slot pixels");
 writeFileSync(join(out, "archive-darren-boss-attack-playing.png"), png(playing.w, playing.h, playing.rgba));
-const strip = new Uint8Array(12 * 64 * 64 * 4);
-for (let frame = 0; frame < 12; frame += 1) for (let row = 0; row < 64; row += 1) for (let column = 0; column < 64; column += 1) {
-  const from = ((slot.y + row) * playing.w + slot.x + column) * 4;
-  strip.set(playing.rgba.subarray(from, from + 4), (frame * 64 * 64 + row * 64 + column) * 4);
-}
-writeFileSync(join(out, "archive-darren-boss-attack-strip.png"), png(12 * 64, 64, strip));
 console.log("wrote proof/battle-screen.png and proof/battle-attack.png");
