@@ -1,19 +1,31 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-import { addCompressedAudioProofAssets } from "../compressed-audio-proof-package.mjs";
+import { writeZipArchive } from "@tk-reawakened/core";
+import { addCompressedAudioProofAssets, COMPRESSED_AUDIO_FIXTURES, INVALID_AUDIO_ASSET, INVALID_AUDIO_BYTES } from "../compressed-audio-proof-package.mjs";
 import { observedCapacitorIosIdentity } from "../apple-host-audio-runtime-identity.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const cliPath = join(repositoryRoot, "tools/mobile/review-apple-audio-attestation.mjs");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const bytesIdentity = (bytes) => ({ sha256: hash(bytes), size: bytes.length });
+function realTpkBytes() {
+  const fixtureRoot = join(repositoryRoot, "tools/browser/fixtures/host-audio");
+  const files = COMPRESSED_AUDIO_FIXTURES.map(({ file }) => ({
+    path: `Media/${file}`,
+    bytes: readFileSync(join(fixtureRoot, file)),
+  }));
+  files.push({ path: INVALID_AUDIO_ASSET, bytes: INVALID_AUDIO_BYTES });
+  const result = writeZipArchive(files);
+  assert.equal(result.ok, true, result.ok ? "" : result.error.message);
+  return result.value;
+}
 
 function syntheticCapturedReport(packageMetadata, resources) {
   const nodeIdentity = "1:1";
@@ -139,7 +151,7 @@ test("iOS attestation CLI reviews a native-shaped capture and retained build art
       playerOriginalSha256: playerProvenance.playerOriginalSha256,
       playerInstrumentedSha256: playerProvenance.playerInstrumentedSha256,
     }));
-    const packageBytes = Buffer.from("synthetic captured demo package bytes");
+    const packageBytes = realTpkBytes();
     const resources = {
       player: bytesIdentity(instrumentedPlayerBytes),
       worklet: bytesIdentity(instrumentedWorkletBytes),
@@ -157,7 +169,7 @@ test("iOS attestation CLI reviews a native-shaped capture and retained build art
     const version = "1.2.3";
     const buildNumber = "456";
     const appPrefix = "Payload/Example.app";
-    const infoPlist = `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>\n<key>CFBundleIdentifier</key><string>${bundleIdentifier}</string>\n<key>CFBundleShortVersionString</key><string>${version}</string>\n<key>CFBundleVersion</key><string>${buildNumber}</string>\n</dict></plist>`;
+    const infoPlist = `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>\n<key>CFBundleIdentifier</key><string>${bundleIdentifier}</string>\n<key>CFBundleShortVersionString</key><string>${version}</string>\n<key>CFBundleVersion</key><string>${buildNumber}</string>\n<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>\n</dict></plist>`;
     const artifactRoot = join(directory, "artifact");
     const appRoot = join(artifactRoot, appPrefix);
     mkdirSync(join(appRoot, "public/apps/mobile"), { recursive: true });

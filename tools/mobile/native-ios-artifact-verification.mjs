@@ -98,11 +98,16 @@ function requireBuildValue(value, key) {
  * operator-supplied SHA-256 expectations. When `report` is supplied, also independently verify original source
  * provenance and package identity against retained bytes inside the native artifact.
  *
- * API: verifyNativeIosArtifact(artifactPath, operatorBuild, expectedResources, report). `report` is the Apple
+ * API: verifyNativeIosArtifact(artifactPath, operatorBuild, expectedResources, target, report). `report` is the Apple
  * proof report; its hashes are expectations and are never treated as validation without rehashing actual bytes.
- * This remains operator-attested: it does not cryptographically bind the artifact to the operator's capture.
+ * The bundle's supported platform must match the attested target. This remains operator-attested: it does not
+ * cryptographically bind the artifact to the operator's capture.
  */
-export function verifyNativeIosArtifact(artifactPath, operatorBuild, expectedResources, report) {
+export function verifyNativeIosArtifact(artifactPath, operatorBuild, expectedResources, target, report) {
+  if (target !== "device" && target !== "simulator") {
+    throw new Error('target must be "device" or "simulator"');
+  }
+  const expectedPlatform = target === "device" ? "iPhoneOS" : "iPhoneSimulator";
   const expectedBuild = {
     bundleIdentifier: requireBuildValue(operatorBuild?.bundleIdentifier, "bundleIdentifier"),
     version: requireBuildValue(operatorBuild?.version, "version"),
@@ -116,6 +121,10 @@ export function verifyNativeIosArtifact(artifactPath, operatorBuild, expectedRes
 
   const artifact = locateArtifact(artifactPath);
   const info = artifact.info();
+  const supportedPlatforms = info.CFBundleSupportedPlatforms;
+  if (!Array.isArray(supportedPlatforms) || supportedPlatforms.length !== 1 || supportedPlatforms[0] !== expectedPlatform) {
+    throw new Error(`native artifact CFBundleSupportedPlatforms must be [${expectedPlatform}] for target ${target}; got ${JSON.stringify(supportedPlatforms)}`);
+  }
   const observedBuild = {
     bundleIdentifier: info.CFBundleIdentifier,
     version: info.CFBundleShortVersionString,

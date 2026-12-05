@@ -1,23 +1,49 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { writeZipArchive } from "@tk-reawakened/core";
+import {
+  COMPRESSED_AUDIO_FIXTURES,
+  INVALID_AUDIO_ASSET,
+  INVALID_AUDIO_BYTES,
+} from "../compressed-audio-proof-package.mjs";
 import {
   readAppleProofRetainedBuildFromDirectory,
   verifyAppleProofRetainedBuildProvenance,
 } from "../apple-host-audio-retained-build-provenance.mjs";
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-function proofFixture() {
+function makePackageBytes({ omit, alter } = {}) {
+  const fixtureRoot = join(repoRoot, "tools/browser/fixtures/host-audio");
+  const files = COMPRESSED_AUDIO_FIXTURES.map(({ file }) => ({
+    path: `Media/${file}`,
+    bytes: readFileSync(join(fixtureRoot, file)),
+  }));
+  files.push({ path: INVALID_AUDIO_ASSET, bytes: INVALID_AUDIO_BYTES });
+  if (alter !== undefined) {
+    const entry = files.find(({ path }) => path === alter);
+    entry.bytes = Buffer.from(entry.bytes);
+    entry.bytes[0] ^= 1;
+  }
+  const included = omit === undefined ? files : files.filter(({ path }) => path !== omit);
+  const result = writeZipArchive(included);
+  assert.equal(result.ok, true, result.ok ? "" : result.error.message);
+  return result.value;
+}
+
+function proofFixture(packageBytes = makePackageBytes()) {
+
   const originalPlayerBytes = Buffer.from("retained exact original player bundle");
   const instrumentedPlayerBytes = Buffer.from("retained exact instrumented player bundle");
   const originalWorkletBytes = Buffer.from("retained exact original worklet bundle");
   const prefix = Buffer.from([0x61, 0x70, 0x70, 0x6c]);
   const instrumentedWorkletBytes = Buffer.concat([prefix, originalWorkletBytes]);
-  const packageBytes = Buffer.from("retained exact compressed-audio package");
   const workletProvenance = {
     prefixBytes: prefix.length,
     unmodifiedSha256: hash(originalWorkletBytes),
@@ -70,7 +96,7 @@ test("loads exact retained Apple proof bytes from the Capacitor webDir", () => {
       writeFileSync(output, retainedBuild[key]);
     }
     const loaded = readAppleProofRetainedBuildFromDirectory(directory);
-    for (const key of Object.keys(paths)) assert.deepEqual(loaded[key], retainedBuild[key]);
+    for (const key of Object.keys(paths)) assert.deepEqual(loaded[key], Buffer.from(retainedBuild[key]));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -84,6 +110,11 @@ test("recomputes reported resource and source identities from retained build byt
   assert.equal(verified.workletOriginalSha256, hash(originalWorkletBytes));
   assert.equal(verified.workletPrefixBytes, report.buildManifestProvenance.workletPrefixBytes);
   assert.deepEqual(verified.resources, report.resourceObservations);
+  assert.equal(verified.packageMembers.length, 8);
+  assert.deepEqual(verified.packageMembers.map(({ format }) => format), [
+    ...COMPRESSED_AUDIO_FIXTURES.map(({ format }) => format),
+    "invalid-ogg",
+  ]);
 });
 
 test("rejects self-consistent report hash mutations that do not match retained package bytes", () => {
@@ -92,6 +123,22 @@ test("rejects self-consistent report hash mutations that do not match retained p
   report.package.sha256 = report.packageSha256;
   report.resourceObservations.package.sha256 = report.packageSha256;
   assert.throws(() => verifyAppleProofRetainedBuildProvenance(report, retainedBuild), /retained package bytes/u);
+});
+
+test("rejects missing or altered pinned archive members even with matching whole-package digests", () => {
+  for (const packageBytes of [
+    makePackageBytes({ omit: "Media/host-opus.ogg" }),
+    makePackageBytes({ alter: "Media/host-vorbis.ogg" }),
+    makePackageBytes({ omit: INVALID_AUDIO_ASSET }),
+    makePackageBytes({ alter: INVALID_AUDIO_ASSET }),
+    Buffer.from("not a TPK archive"),
+  ]) {
+    const { report, retainedBuild } = proofFixture(packageBytes);
+    assert.equal(report.packageSha256, hash(packageBytes));
+    assert.equal(report.resourceObservations.package.sha256, hash(packageBytes));
+    assert.throws(() => verifyAppleProofRetainedBuildProvenance(report, retainedBuild),
+      /valid TPK archive|pinned identity/u);
+  }
 });
 
 test("rejects altered original source digests and a substituted instrumentation prefix", () => {

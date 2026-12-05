@@ -1,7 +1,14 @@
+import { readZip } from "@tk-reawakened/core";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { createHash } from "node:crypto";
+import {
+  COMPRESSED_AUDIO_FIXTURES,
+  INVALID_AUDIO_ASSET,
+  INVALID_AUDIO_SHA256,
+  INVALID_AUDIO_SIZE,
+} from "./compressed-audio-proof-contract.mjs";
 
 const sha256Pattern = /^[a-f0-9]{64}$/;
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -27,7 +34,7 @@ const retainedBuildPaths = Object.freeze({
   packageBytes: "public/demo.tpk",
 });
 
-/** Read the retained Capacitor webDir build files without extracting a native archive. */
+/** Read the retained Capacitor webDir build files, including the package archive itself. */
 export function readAppleProofRetainedBuildFromDirectory(distDirectory) {
   const root = resolve(distDirectory);
   return Object.fromEntries(Object.entries(retainedBuildPaths).map(([key, path]) => [
@@ -36,9 +43,36 @@ export function readAppleProofRetainedBuildFromDirectory(distDirectory) {
   ]));
 }
 
+function verifyRetainedPackage(packageBytes) {
+  const parsed = readZip(packageBytes, "retained demo.tpk");
+  if (!parsed.ok) throw new Error(`retained package is not a valid TPK archive: ${parsed.error.message}`);
+  const members = new Map();
+  for (const { path, bytes } of parsed.value) {
+    const key = path.replaceAll("\\", "/").replace(/^\/+/, "").toLowerCase();
+    if (members.has(key)) throw new Error(`retained package contains duplicate member ${path}`);
+    members.set(key, bytes);
+  }
+  const expected = [
+    ...COMPRESSED_AUDIO_FIXTURES.map((fixture) => ({
+      asset: `Media/${fixture.file}`,
+      sha256: fixture.sha256,
+      size: fixture.size,
+      format: fixture.format,
+    })),
+    { asset: INVALID_AUDIO_ASSET, sha256: INVALID_AUDIO_SHA256, size: INVALID_AUDIO_SIZE, format: "invalid-ogg" },
+  ];
+  for (const fixture of expected) {
+    const bytes = members.get(fixture.asset.toLowerCase());
+    if (bytes === undefined || bytes.byteLength !== fixture.size || sha256(bytes) !== fixture.sha256) {
+      throw new Error(`retained package member ${fixture.asset} differs from its independently pinned identity`);
+    }
+  }
+  return expected.map(({ asset, format, sha256: digest, size }) => ({ asset, format, sha256: digest, size }));
+}
+
 /**
- * Independently hash the retained build bytes behind an Apple proof report. Report values are expectations only;
- * this function does not accept a digest as a substitute for the corresponding bytes.
+ * Independently hash retained build bytes and validate each pinned audio member in the retained TPK. Report values are
+ * expectations only; neither a report digest nor a whole-package digest substitutes for archive member verification.
  */
 export function verifyAppleProofRetainedBuildProvenance(report, retainedBuild) {
   const originalPlayerBytes = requiredBytes(retainedBuild?.originalPlayerBytes, "originalPlayerBytes");
@@ -46,6 +80,7 @@ export function verifyAppleProofRetainedBuildProvenance(report, retainedBuild) {
   const instrumentedWorkletBytes = requiredBytes(retainedBuild?.instrumentedWorkletBytes, "instrumentedWorkletBytes");
   const workletProvenanceBytes = requiredBytes(retainedBuild?.workletProvenanceBytes, "workletProvenanceBytes");
   const packageBytes = requiredBytes(retainedBuild?.packageBytes, "packageBytes");
+  const packageMembers = verifyRetainedPackage(packageBytes);
   const provenance = report?.buildManifestProvenance;
   if (!provenance || !Number.isSafeInteger(provenance.workletPrefixBytes) || provenance.workletPrefixBytes <= 0) {
     throw new Error("Apple proof report lacks exact build source provenance");
@@ -106,5 +141,6 @@ export function verifyAppleProofRetainedBuildProvenance(report, retainedBuild) {
     workletOriginalSha256: originalWorkletSha256,
     workletPrefixBytes: prefixBytes,
     resources: observed,
+    packageMembers,
   };
 }

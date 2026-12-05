@@ -37,7 +37,7 @@ export function reviewAppleAudioAttestation(reportBytes, attestation) {
     requireEvidence(report.assetDeliveryStatus === "resource-observation-only" && report.executableIdentityStatus === "unverified", "native resource observation status required");
     requireEvidence(["device", "simulator"].includes(attestation.target) && typeof attestation.model === "string" && attestation.model.trim().length > 0, "Capacitor iOS and operator device inventory required");
     requireEvidence(typeof attestation.artifactPath === "string" && typeof attestation.bundleIdentifier === "string", "native artifact and bundle identifier required");
-    nativeArtifact = verifyNativeIosArtifact(attestation.artifactPath, { bundleIdentifier: attestation.bundleIdentifier, version: attestation.appVersion, buildNumber: attestation.appBuild }, report.resourceObservations, report);
+    nativeArtifact = verifyNativeIosArtifact(attestation.artifactPath, { bundleIdentifier: attestation.bundleIdentifier, version: attestation.appVersion, buildNumber: attestation.appBuild }, report.resourceObservations, attestation.target, report);
   }
   const observations = report.resourceObservations;
   for (const name of ["player", "worklet", "package"]) {

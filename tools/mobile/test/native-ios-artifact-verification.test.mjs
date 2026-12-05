@@ -21,17 +21,21 @@ const resourcePaths = {
 const expectedResources = Object.fromEntries(Object.entries(resourceBytes).map(([name, bytes]) => [name, {
   sha256: createHash("sha256").update(bytes).digest("hex"),
 }]));
-const infoPlist = `<?xml version="1.0" encoding="UTF-8"?>
+function infoPlist(supportedPlatforms = ["iPhoneOS"]) {
+  const platforms = supportedPlatforms === null ? "" : `<key>CFBundleSupportedPlatforms</key><array>${supportedPlatforms.map((platform) => `<string>${platform}</string>`).join("")}</array>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>${operatorBuild.bundleIdentifier}</string>
 <key>CFBundleShortVersionString</key><string>${operatorBuild.version}</string>
 <key>CFBundleVersion</key><string>${operatorBuild.buildNumber}</string>
+${platforms}
 </dict></plist>`;
+}
 
-function makeApp(appPath, { omit } = {}) {
+function makeApp(appPath, { omit, supportedPlatforms = ["iPhoneOS"] } = {}) {
   mkdirSync(appPath, { recursive: true });
-  writeFileSync(join(appPath, "Info.plist"), infoPlist);
+  writeFileSync(join(appPath, "Info.plist"), infoPlist(supportedPlatforms));
   for (const [name, relativePath] of Object.entries(resourcePaths)) {
     if (name === omit) continue;
     const path = join(appPath, relativePath);
@@ -41,8 +45,8 @@ function makeApp(appPath, { omit } = {}) {
   return appPath;
 }
 
-function makeIpa(directory, { omit } = {}) {
-  const app = makeApp(join(directory, "Payload", "Example.app"), { omit });
+function makeIpa(directory, { omit, supportedPlatforms = ["iPhoneOS"] } = {}) {
+  const app = makeApp(join(directory, "Payload", "Example.app"), { omit, supportedPlatforms });
   const ipaPath = join(directory, "example.ipa");
   execFileSync("zip", ["-q", "-r", ipaPath, "Payload"], { cwd: directory });
   return { app, ipaPath };
@@ -60,7 +64,7 @@ function withTempDirectory(run) {
 test("verifies the actual IPA resources and matches operator-supplied app build labels", () => {
   withTempDirectory((directory) => {
     const { ipaPath } = makeIpa(directory);
-    const result = verifyNativeIosArtifact(ipaPath, operatorBuild, expectedResources);
+    const result = verifyNativeIosArtifact(ipaPath, operatorBuild, expectedResources, "device");
     equal(result.status, "artifact-resources-observed");
     equal(result.artifact.kind, "ipa");
     deepEqual(result.observedBuild, operatorBuild);
@@ -78,9 +82,9 @@ test("verifies the actual IPA resources and matches operator-supplied app build 
 test("inspects app bundles and xcarchives directly", () => {
   withTempDirectory((directory) => {
     const appPath = makeApp(join(directory, "Example.app"));
-    equal(verifyNativeIosArtifact(appPath, operatorBuild, expectedResources).artifact.kind, "app-bundle");
+    equal(verifyNativeIosArtifact(appPath, operatorBuild, expectedResources, "device").artifact.kind, "app-bundle");
     makeApp(join(directory, "Example.xcarchive", "Products", "Applications", "Example.app"));
-    equal(verifyNativeIosArtifact(join(directory, "Example.xcarchive"), operatorBuild, expectedResources).artifact.kind, "xcarchive");
+    equal(verifyNativeIosArtifact(join(directory, "Example.xcarchive"), operatorBuild, expectedResources, "device").artifact.kind, "xcarchive");
   });
 });
 
@@ -90,18 +94,33 @@ test("rejects an altered resource digest and a missing IPA resource", () => {
     throws(() => verifyNativeIosArtifact(ipaPath, operatorBuild, {
       ...expectedResources,
       worklet: { sha256: "f".repeat(64) },
-    }), /worklet SHA-256 mismatch/);
+    }, "device"), /worklet SHA-256 mismatch/);
     const missingIpa = makeIpa(join(directory, "missing"), { omit: "package" }).ipaPath;
-    throws(() => verifyNativeIosArtifact(missingIpa, operatorBuild, expectedResources), /missing required resource public\/public\/demo\.tpk/);
+    throws(() => verifyNativeIosArtifact(missingIpa, operatorBuild, expectedResources, "device"), /missing required resource public\/public\/demo\.tpk/);
   });
 });
 
 test("rejects an artifact whose Info.plist build identity differs from the operator record", () => {
   withTempDirectory((directory) => {
     const { ipaPath, app } = makeIpa(directory);
-    writeFileSync(join(app, "Info.plist"), infoPlist.replace("<string>42</string>", "<string>43</string>"));
+    writeFileSync(join(app, "Info.plist"), infoPlist().replace("<string>42</string>", "<string>43</string>"));
     rmSync(ipaPath);
     execFileSync("zip", ["-q", "-r", ipaPath, "Payload"], { cwd: directory });
-    throws(() => verifyNativeIosArtifact(ipaPath, operatorBuild, expectedResources), /buildNumber does not match operator-supplied app build/);
+    throws(() => verifyNativeIosArtifact(ipaPath, operatorBuild, expectedResources, "device"), /buildNumber does not match operator-supplied app build/);
+  });
+});
+test("requires CFBundleSupportedPlatforms to match the attested target", () => {
+  withTempDirectory((directory) => {
+    const deviceApp = makeApp(join(directory, "Device.app"), { supportedPlatforms: ["iPhoneOS"] });
+    const simulatorApp = makeApp(join(directory, "Simulator.app"), { supportedPlatforms: ["iPhoneSimulator"] });
+    equal(verifyNativeIosArtifact(deviceApp, operatorBuild, expectedResources, "device").status, "artifact-resources-observed");
+    equal(verifyNativeIosArtifact(simulatorApp, operatorBuild, expectedResources, "simulator").status, "artifact-resources-observed");
+    throws(() => verifyNativeIosArtifact(simulatorApp, operatorBuild, expectedResources, "device"), /CFBundleSupportedPlatforms must be \[iPhoneOS\]/);
+    throws(() => verifyNativeIosArtifact(deviceApp, operatorBuild, expectedResources, "simulator"), /CFBundleSupportedPlatforms must be \[iPhoneSimulator\]/);
+
+    const missingPlatformApp = makeApp(join(directory, "MissingPlatform.app"), { supportedPlatforms: null });
+    const nonIosApp = makeApp(join(directory, "NonIos.app"), { supportedPlatforms: ["MacOSX"] });
+    throws(() => verifyNativeIosArtifact(missingPlatformApp, operatorBuild, expectedResources, "device"), /CFBundleSupportedPlatforms must be \[iPhoneOS\]/);
+    throws(() => verifyNativeIosArtifact(nonIosApp, operatorBuild, expectedResources, "device"), /CFBundleSupportedPlatforms must be \[iPhoneOS\]/);
   });
 });
