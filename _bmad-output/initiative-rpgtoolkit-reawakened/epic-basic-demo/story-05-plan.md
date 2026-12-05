@@ -316,3 +316,14 @@ Filed #4664 for the owner/spec decision and implementation: effect position/laye
 contract, then a stock UI binding and a captured non-demo battle frame for attack/heal/support.
 Implementing that binding now would exceed the approved BAT-11 boundary (G7), so it is left gated
 rather than guessed. Supplied art remains unchanged.
+
+Normative check for an authored extension: `docs/spec/engine/plugins-and-battle.md:16` records that
+legacy plugins could replace the battle UI, but the Reawakened rule (`:269`) makes the treated battle
+UI a package script, and no spec section defines `stockBattle.animate` or an authored battle-screen
+presentation hook. `docs/spec/engine/battle.md:303` excludes effect animations from BAT-11. There is
+therefore no documented supported extension to bind; inventing one would be a docs-first new-product
+decision, not a TK3 claim. #4664 carries the exact gap and implementation outline.
+
+#4664 screen-proof acceptance additionally requires legal target selection through the actual stock
+Special/Items menus and capture after resolution. The current dispatch fixture passes targets directly
+(Ward fp:0 ally; heal opposing-side target), so it is not offered as a player-selectable screen proof.
