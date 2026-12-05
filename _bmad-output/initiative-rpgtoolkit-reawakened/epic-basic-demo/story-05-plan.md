@@ -440,3 +440,8 @@ ownership/reset. Replacement/finish now measures 1.61–1.71 s.
 
 Final measured run after the lifecycle hold fix: attack 1.03 s, heal 0.90 s, support 0.88 s,
 stance-only 0.77 s, replacement/finish 1.39 s; suite 9/9; core test typecheck clean.
+
+Theme subset installer design sent to StarterOpening: optional `selection` on theme pack manifests maps
+dependency pack ids to manifest file paths; `planContentInstall` filters dependency files for themes,
+refuses unknown paths, and keeps library/demo union behavior. Exact branch/interface awaits the opening
+owner; no fake files or provider change is made in this branch.
