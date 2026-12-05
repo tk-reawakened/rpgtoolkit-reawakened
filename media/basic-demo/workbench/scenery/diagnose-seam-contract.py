@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Reproduce the 47-state diagonal wildcard's whole-scene seam limitation.
+"""Reproduce the reduced-state terrain seam limitations.
 
-This diagnostic is intentionally outside the normal build/gate. A nonzero exit
-means the source painter needs different pixels for the same retained tile ID;
-fixing that requires either a painter contract that makes the omitted diagonal
-irrelevant or a tile-selection format that preserves it.
+This diagnostic intentionally sits outside the normal build/gate. It records
+same-ID source-output changes from omitted diagonals and fixed-A-edge conflicts
+against legal, independently variant-selected surrounding-material tiles.
 """
 from __future__ import annotations
 
@@ -67,6 +66,51 @@ def source_pair(tid, seed, neighbor):
          for _, column in CENTERS],
         axis=1,
     )
+
+
+def variant_edge_conflicts(tid: str) -> dict:
+    """Show when one retained transition tile faces multiple incompatible B edges."""
+    neighbor = NEIGHBORS[0]
+    if not seam.consistent(A, neighbor, "east"):
+        raise AssertionError("variant witness must be a legal east adjacency")
+    a_id = seam.selected_tile_id(A, tid, 1)
+    b_name = seam.REFERENCE_MATERIALS[tid][1]
+    variants = seam.material_variants(b_name, seam.SET_OF[tid])
+    tiles = seam.tiles_of(seam.SET_OF[tid])
+    profiles = [seam.tile_for(neighbor, tid, tiles, variant)[:, 0, :].copy()
+                for variant in variants]
+    pairwise = []
+    for i, first in enumerate(profiles):
+        for j in range(i + 1, len(profiles)):
+            delta = np.abs(first.astype(np.int16) - profiles[j].astype(np.int16))
+            pairwise.append({
+                "variants": [variants[i], variants[j]],
+                "different_edge_pixels": int(np.count_nonzero(np.any(delta, axis=1))),
+                "max_rgb_delta": int(delta.max()),
+            })
+    a_edge = seam.tile_for(A, tid, tiles, 1)[:, -1, :]
+    against_a = []
+    for variant, profile in zip(variants, profiles):
+        delta = np.abs(a_edge.astype(np.int16) - profile.astype(np.int16))
+        against_a.append({
+            "b_variant": variant,
+            "different_edge_pixels": int(np.count_nonzero(np.any(delta, axis=1))),
+            "max_rgb_delta": int(delta.max()),
+        })
+    return {
+        "direction": "east",
+        "a_state_tile_id": a_id,
+        "a_tile_id_is_fixed_across_b_variants": True,
+        "legal_b_state": {"inside": neighbor[0], "bits": neighbor[1]},
+        "b_tile_ids": [seam.selected_tile_id(neighbor, tid, variant) for variant in variants],
+        "b_variants": variants,
+        "unique_b_west_edge_profiles": len({profile.tobytes() for profile in profiles}),
+        "pairwise_b_west_edge_conflicts": pairwise,
+        "compiled_a_east_edge_vs_b_west_edges": against_a,
+        "one_fixed_a_edge_can_match_every_b_variant": all(
+            np.array_equal(profiles[0], profile) for profile in profiles[1:]
+        ),
+    }
 
 
 def actual_pair(tid, neighbor):
@@ -165,6 +209,9 @@ def main() -> int:
             {"inside": neighbor[0], "bits": neighbor[1]} for neighbor in NEIGHBORS
         ],
         "transitions": reports,
+        "fixed_tile_id_variant_edge_conflicts": [
+            variant_edge_conflicts(tid) for tid, _ in CASES
+        ],
         "mixed_wood_floor": {"source_anchored_joins": 18, "failures": wood_failures},
         "proof": str(proof_path.relative_to(HERE)),
         "normal_gate": "not invoked by the standard scenery build or checks",
@@ -175,6 +222,10 @@ def main() -> int:
     if any(item["same_a_tile_id"] and item["source_a_differing_pixels"]
            for item in reports):
         print("INCOMPATIBLE: retained tile IDs need different whole-scene source outputs")
+        return 1
+    if any(not item["one_fixed_a_edge_can_match_every_b_variant"]
+           for item in report["fixed_tile_id_variant_edge_conflicts"]):
+        print("INCOMPATIBLE: one retained tile edge cannot match every legal fill variant")
         return 1
     print("No counterexample detected")
     return 0
