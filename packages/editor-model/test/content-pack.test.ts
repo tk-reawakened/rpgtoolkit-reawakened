@@ -46,9 +46,9 @@ function pack(id: string, text: string, files: Record<string, Uint8Array>): Cont
   return { manifest: parsed.manifest, read: (path) => files[path] };
 }
 
-/** A small valid pack of one program file. */
+/** A small valid pack: one program file and its required notice. */
 function small(id: string, dependency: { readonly id: string; readonly version: string } | null = null, file: { readonly path: string; readonly bytes: Uint8Array } = { path: "Prg/start.prg", bytes: utf8Encode("END\n") }): ContentPack {
-  const digest = createHash("sha256").update(file.bytes).digest("hex");
+  const notice = { path: `Notices/${id}.md`, bytes: utf8Encode(`# ${id}\n`) };
   const text = JSON.stringify({
     schema: "tkr.content-pack",
     schemaVersion: 1,
@@ -61,9 +61,12 @@ function small(id: string, dependency: { readonly id: string; readonly version: 
     compatibility: { tileSize: null, actorCell: null, view: null, notes: "" },
     licences: [{ id: "mit", spdx: "MIT", statement: "MIT" }],
     sources: [{ id: "authored", method: "manual", tool: null, terms: null, inputs: [], modifications: "none", licence: "mit" }],
-    files: [{ path: file.path, bytes: file.bytes.byteLength, sha256: digest, purpose: "a program", source: "authored" }],
+    files: [
+      { path: notice.path, bytes: notice.bytes.byteLength, sha256: createHash("sha256").update(notice.bytes).digest("hex"), purpose: "notice", source: "authored" },
+      { path: file.path, bytes: file.bytes.byteLength, sha256: createHash("sha256").update(file.bytes).digest("hex"), purpose: "a program", source: "authored" },
+    ],
   });
-  return pack(id, text, { [file.path]: file.bytes });
+  return pack(id, text, { [file.path]: file.bytes, [notice.path]: notice.bytes });
 }
 
 test("a manifest is strict: unknown fields, missing provenance, an unlisted starting file and bad paths are refused", () => {
@@ -88,6 +91,11 @@ test("a manifest is strict: unknown fields, missing provenance, an unlisted star
   match(problems(manifest({ sources: [] })), /sources must be a non-empty list/);
   match(problems(manifest({ start: { initBoard: "missing.brd" } })), /start\.initBoard "missing\.brd" is not a Boards file/);
   match(problems(manifest({ state: [{ key: "x", type: "number" }] })), /state\[0\] must be \{ key, type, meaning \}/);
+  const noNotice = JSON.parse(manifest()) as { files: { path: string }[]; start?: unknown };
+  noNotice.files = noNotice.files.filter((file) => !file.path.startsWith("Notices/"));
+  delete noNotice.start;
+  match(problems(JSON.stringify(noNotice)), /files must include the pack's distributable notice/);
+  match(problems(manifest({ start: { ...JSON.parse(manifest()).start, startupPrg: "home-enter.spec.prg" } })), /start\.startupPrg cannot be a \*\.spec\.prg file/);
   match(problems("not json"), /not valid JSON/);
 });
 
@@ -100,8 +108,8 @@ test("a selection resolves dependencies first, merges identical files, and refus
   ok(planned.ok, planned.ok ? "" : planned.problems.join(" "));
   if (!planned.ok) return;
   deepEqual(planned.plan.packs.map((pack) => pack.id), ["base", "same-file"], "the dependency is installed first");
-  deepEqual(planned.plan.files.map((file) => [file.path, file.packs.length]), [["Prg/start.prg", 2]], "one identical file is written once");
-  equal(planned.plan.totalBytes, 4);
+  equal(planned.plan.files.find((file) => file.path === "Prg/start.prg")?.packs.length, 2, "one identical file is written once");
+  ok(planned.plan.totalBytes > 4);
 
   const missing = planContentInstall(catalog, ["absent"]);
   ok(!missing.ok && /"absent" is not in this release/.test(missing.problems.join(" ")));
@@ -111,6 +119,20 @@ test("a selection resolves dependencies first, merges identical files, and refus
   ok(!versioned.ok && /needs base 2\.0\.0, but this release has 1\.0\.0/.test(versioned.problems.join(" ")));
   const twoStarts = planContentInstall(BUNDLED_CATALOG, ["basic-demo-opening", "basic-demo-opening"]);
   ok(twoStarts.ok, "selecting one pack twice is the same pack");
+});
+
+test("the bytes that passed verification are the bytes written, even if a reader changes afterwards", async () => {
+  const planned = planContentInstall(BUNDLED_CATALOG, ["basic-demo-opening"]);
+  ok(planned.ok);
+  if (!planned.ok) return;
+  const target = "Chrs/rowan.tem";
+  const original = planned.plan.files.find((file) => file.path === target)!.read()!;
+  let reads = 0;
+  const shifty = { ...planned.plan, files: planned.plan.files.map((file) => file.path === target ? { ...file, read: () => (reads++ === 0 ? original : new Uint8Array([9, 9, 9])) } : file) };
+  equal(await verifyContentInstall(shifty), null);
+  const written = contentContribution(shifty).files.find((file) => file.path === target)!.bytes;
+  deepEqual(Buffer.from(written), Buffer.from(original), "the verified read is what project creation receives");
+  equal(reads, 1, "contribution never re-reads a file after verification");
 });
 
 test("bytes are verified before anything is written; a tampered file writes no project file", async () => {
@@ -146,6 +168,7 @@ test("the editor ships exactly the committed content: every embedded file is its
   const catalog = JSON.parse(readFileSync(join(repoRoot, "content", "catalog.json"), "utf8")) as { packs: { id: string; version: string }[] };
   deepEqual(catalog.packs.map((entry) => entry.id), BUNDLED_CATALOG.packs.map((pack) => pack.manifest.id));
   equal(BUNDLED_CATALOG.release, "basic-demo-0.1.0");
+  ok(utf8Decode(OPENING.read(`Notices/${OPENING.manifest.id}.md`) ?? new Uint8Array()).includes("Permission is hereby granted"), "the notice carries the full MIT text");
   deepEqual(Buffer.from(decodeBase64("aGVsbG8gd29ybGQ=")), Buffer.from("hello world"));
   deepEqual(Buffer.from(decodeBase64("")), Buffer.from(""));
 });
