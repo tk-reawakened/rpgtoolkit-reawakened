@@ -4,7 +4,6 @@
  *
  *   node media/basic-demo/workbench/people-creatures/candidate-attack-sequence.mjs
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +16,9 @@ const archive = resolve(here, "..", "..");
 const dir = join(here, "proof", "candidate-hero-attack4");
 const framesDir = join(dir, "sequence-frames");
 mkdirSync(dir, { recursive: true });
+// A rerun must not keep a still from a previous clip.
+rmSync(join(dir, "screen-windup.png"), { force: true });
+rmSync(join(dir, "screen-contact.png"), { force: true });
 rmSync(framesDir, { recursive: true, force: true });
 mkdirSync(framesDir, { recursive: true });
 const read = (path) => new Uint8Array(readFileSync(path));
@@ -59,6 +61,8 @@ const phaseOf = (frame) => {
 const enemyHp = () => rig.state().actors.actors.filter((actor) => actor.kind === "enemy").map((actor) => actor.stats.hp);
 const record = [];
 const keyFrames = [];
+let windupSaved = false;
+let contactSaved = false;
 const sampleFull = (frame, tick, phase) => {
   writeFileSync(join(framesDir, `tick-${String(tick).padStart(3, "0")}.png`), encodePng(frame.w, frame.h, frame.rgba));
   keyFrames.push({ tick, phase });
@@ -77,8 +81,8 @@ for (let step = 0; step < 60; step += 1) {
   const frame = rig.frame();
   record.push({ tick: rig.state().time.tick, phase: phaseOf(frame), mode: rig.ui()?.["mode"] ?? "", hp: enemyHp() });
   if (step % 4 === 0) sampleFull(frame, step, record.at(-1).phase);
-  if (record.at(-1).phase === 3 && !existsSync(join(dir, "screen-contact.png"))) saveFull(frame, "contact");
-  if (record.at(-1).phase === 2 && !existsSync(join(dir, "screen-windup.png"))) saveFull(frame, "windup");
+  if (record.at(-1).phase === 3 && !contactSaved) { saveFull(frame, "contact"); contactSaved = true; }
+  if (record.at(-1).phase === 2 && !windupSaved) { saveFull(frame, "windup"); windupSaved = true; }
 }
 // Play to the command box and capture the return to rest.
 for (let tick = 0; tick < 260 && rig.ui()?.["mode"] !== "command"; tick += 2) rig.tick(2);
