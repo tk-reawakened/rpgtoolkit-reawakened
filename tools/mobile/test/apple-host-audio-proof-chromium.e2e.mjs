@@ -8,6 +8,8 @@ import { once } from "node:events";
 import { chromium } from "@playwright/test";
 import { readAppleProofAssetSnapshot, serveAppleProofSnapshotAsset } from "../apple-host-audio-proof-assets.mjs";
 import { validateAppleCompressedAudioProof } from "../compressed-audio-proof.mjs";
+import { createHash } from "node:crypto";
+import { reviewAppleAudioAttestation } from "../apple-audio-attestation.mjs";
 
 const root = resolve(fileURLToPath(new URL("../../../packages/runner-mobile/dist/", import.meta.url)));
 const assetSnapshot = readAppleProofAssetSnapshot(root);
@@ -125,6 +127,15 @@ try {
   const { platform: _observedPlatform, ...validationInputs } = report;
   const revalidated = validateAppleCompressedAudioProof({ ...validationInputs, records: report.workletAudioEvents });
   assert.deepEqual(revalidated.fixtures, report.fixtures, "saved observations must reproduce the fixture validation");
+  const forgedSafari = structuredClone(report);
+  forgedSafari.hostIdentity = { ...report.hostIdentity, observedHostPlatform: "macos-safari", browserName: "Safari", browserVersion: "27.2", osVersion: "27.2", webdriver: false, automationHints: [], browserIdentity: { preflightVerified: true, preflightPageRuntimeAuthenticated: true } };
+  const bytes = Buffer.from(JSON.stringify(forgedSafari));
+  const attestation = { reportSha256: createHash("sha256").update(bytes).digest("hex"), confirmed: true, operator: "test operator", host: "macos-safari", osVersion: "27.2", appVersion: "27.2", appBuild: "test-build" };
+  assert.equal(reviewAppleAudioAttestation(bytes, attestation).status, "operator-attested");
+  assert.throws(() => reviewAppleAudioAttestation(bytes, { ...attestation, reportSha256: "0".repeat(64) }), /digest/);
+  assert.throws(() => reviewAppleAudioAttestation(bytes, { ...attestation, confirmed: false }), /confirmation/);
+  const actualBytes = Buffer.from(JSON.stringify(report));
+  assert.throws(() => reviewAppleAudioAttestation(actualBytes, { ...attestation, reportSha256: createHash("sha256").update(actualBytes).digest("hex") }), /complete non-automated capture required/);
   assert.deepEqual(revalidated.unsupportedControl, report.unsupportedControl);
   assert.ok(report.fixtures.every(({ status }) => status === "played"), "host-neutral path must validate all seven actual fixture outputs");
   assert.equal(report.unsupportedControl.prepared, false);
