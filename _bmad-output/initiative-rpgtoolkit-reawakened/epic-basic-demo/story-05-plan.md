@@ -371,3 +371,19 @@ screenshot writes are opt-in. Individual durations after final edits: 1.05/1.04/
 logged #4667 1.5 s fast-test exception. Remaining test debt: enemy-AI target and prior-target
 displacement, battle-boundary stale request, and replacement/cleanup cases still need focused tests;
 the implementation covers the corresponding guards but those cases are not claimed as proven.
+
+Latest action-effect fixes/tests: `actionEffect` resolves the supplied fighter slot; inactive `on=0`
+requests are rejected and `begin` clears pending/id; legacy `animate` is untouched; docs state the
+true pre-status order. Tests now cover exact coords, same-action hidden comparison, stance-only
+(no overlay), replacement (new id, one effect) and finish cleanup; screenshots are opt-in. Individual
+durations: attack 1.12 s, heal 1.08 s, support 1.14 s, stance-only 0.97 s, replacement/finish 1.82 s;
+the >1 s cases log #4667 bound 2.5 s. Still missing focused proofs: enemy-AI recipient with a prior
+player cursor, and inactive/stale request pending reset after `finish`/`begin`; code guards exist but
+these are not claimed as tested.
+
+Final hidden-vs-disabled correction: the three visual tests now boot two identical battles and compare
+the same resolved action at the same tick, one with effects enabled and one disabled; no intervening
+tick is used. Individual durations after this change: attack 1.83 s, heal 1.56 s, support 1.63 s,
+stance-only 0.77 s, replacement+finish 1.53 s; all >1 s cases fit the #4667 2.5 s exception.
+Still missing: focused enemy-AI/prior-target and inactive/stale-request tests; implementation guards
+are present, but those two cases are not claimed as proven.
