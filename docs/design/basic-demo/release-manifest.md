@@ -33,6 +33,8 @@ UTF-8 JSON with exactly these top-level fields. Unknown fields are refused, so a
 | `files` | List of `{ path, bytes, sha256, purpose, source }`, one per file the pack writes, sorted by `path`. `source` names a `sources` id. |
 | `start` | Only for `kind: "demo"`: the main-file fields the demo sets (`startupPrg`, `initBoard`, `initChar`, `menuPlugin`, `fightPlugin`, `fightingDisabled`); a field it leaves out keeps the project default. |
 | `state` | Only for `kind: "demo"`: the persisted script-variable keys the content defines, each `{ key, type, meaning }` with `type` `number` or `string`. Other stories (the phone, the quest chain) read these keys, so they are part of the contract, not an implementation detail. |
+| `selection` | Only for `kind: "theme"`: an object mapping each **direct dependency id** to the exact subset of that dependency's `files[].path` the theme installs at runtime. The dependency's `Notices/<id>.md` is always added so its licence travels. Paths the exporter strips are refused. |
+| `authoring` | Only for `kind: "theme"`: the same dependency-id → path map, but these files are installed into the authoring project for the editor (for example `.tkrpack` prop stamps) and may be exporter-stripped. The runtime ZIP still uses the normal export exclusions. |
 
 Rules that make the data trustworthy:
 
@@ -91,6 +93,16 @@ Rules:
 15. The generator checks each planned animation through the selected supplier's own verified `read()` bytes, never through a path map that another unselected pack could overwrite.
 16. Tile bitmaps are checked on their visible cells only: the padding row and column are ignored, exactly as playback ignores them. Every selected `.tbm` is checked whether an animation references it or not.
 17. The explicit-root exception is only for a Demo. A theme may not depend on another theme even when both are selected; every independently installable catalog entry (Demo, library, theme) must pass the same animation closure in the generator.
+
+## Theme authoring files
+
+A theme can install editor-only documents without putting them in the game package. Its `pack.json` may carry `authoring`, with the same dependency-id → `files[].path` shape as `selection`:
+
+1. Only `kind: "theme"` may carry `authoring`; every key is a direct dependency and every value is a path in that dependency's manifest.
+2. `authoring` and `selection` are independent maps. Their selected paths union per dependency; a full route still wins over both. Duplicates are refused at parse time inside one map and deduplicated across the two.
+3. An `authoring` path may be a file the exporter strips (a `.tkrpack` stamp document, for example). It is written into the authoring project so editor discovery can read it.
+4. Runtime export semantics do not change: the existing exporter still strips those paths from the ZIP, and a launch reference still may not name an exporter-stripped file.
+5. The generator validates both maps, and the authoring install is hash-verified like every other file.
 
 ## References
 
