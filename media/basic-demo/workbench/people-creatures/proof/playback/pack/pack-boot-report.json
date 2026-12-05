@@ -1,5 +1,5 @@
 {
-  "pack": "content/library/people-creatures/files",
+  "pack": "/tmp/tkr-people-creatures-installed",
   "battleActiveTicks": 64,
   "captures": [
     {

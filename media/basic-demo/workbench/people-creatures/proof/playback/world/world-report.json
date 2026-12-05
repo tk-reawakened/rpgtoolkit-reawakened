@@ -1,5 +1,5 @@
 {
-  "pack": "content/library/people-creatures/files",
+  "pack": "/tmp/tkr-people-creatures-installed",
   "ticks": 62,
   "actor": {
     "id": 1,

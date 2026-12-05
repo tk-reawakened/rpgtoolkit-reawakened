@@ -7,6 +7,11 @@
       "id": "basic-demo-opening",
       "version": "1.0.0",
       "manifestSha256": "2abe84b3baa6bf0aebe199c23384635e4fecaad822c4df09109f91abbe751924"
+    },
+    {
+      "id": "people-creatures",
+      "version": "1.0.0",
+      "manifestSha256": "ada81acf9679349a9be4a0cfff2225a2f970ca609a5b3587b74cf96ff530a098"
     }
   ]
 }
