@@ -1,0 +1,255 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "item-icons",
+  "version": "1.0.0",
+  "kind": "library",
+  "title": "Reference-conditioned Item and Action Icons",
+  "summary": "25 distinct 32x32 item, equipment, action and menu icons, conditioned on the supplied street-prop designs.",
+  "dependsOn": [],
+  "compatibility": {
+    "tileSize": 32,
+    "actorCell": null,
+    "view": "640x480",
+    "notes": "32x32 icons for display at 32 pixels in a 640x480 view; they also read at whole-number 2x. Keep the dark outline when scaling."
+  },
+  "licences": [
+    {
+      "id": "project-dedication",
+      "spdx": "CC0-1.0",
+      "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Upstream model output and terms are recorded where known; no independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance."
+    }
+  ],
+  "sources": [
+    {
+      "id": "generated-icons",
+      "method": "ai-assisted",
+      "tool": "OpenAI image generation through Codex built-in image_gen.imagegen; agent model gpt-6.1-terra; image backend gpt-image (exact version not exposed)",
+      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)",
+      "inputs": [
+        "media/basic-demo/reference/street-props-a.png (sha256 698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846)",
+        "media/basic-demo/reference/street-props-b.png (sha256 c4a02ed070c9ce2bfb113c9132107f254d0de37c40521ea194afa8b298fde6ae)",
+        "media/basic-demo/Bitmap/epic-33-street-props-atlas.png (sha256 777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef)"
+      ],
+      "modifications": "24 icons in one sheet. Session 01a246c2-4d6f-7652-b2b1-5a167d05d449 (2026-12-05) executed the prompt recorded in media/basic-demo/workbench/props-icons-effects/candidates/.../icons.prompt.txt; raw output icons.raw.png sha256 c7adff2951a6555bf3a2250eaccb6d0c1fb5974ee79cf6534c781b9e7500eddc. grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
+      "licence": "project-dedication"
+    },
+    {
+      "id": "generated-chest",
+      "method": "ai-assisted",
+      "tool": "OpenAI image generation through Codex built-in image_gen.imagegen; agent model gpt-6.1-terra; image backend gpt-image (exact version not exposed)",
+      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)",
+      "inputs": [
+        "media/basic-demo/reference/street-props-a.png (sha256 698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846)",
+        "media/basic-demo/reference/street-props-b.png (sha256 c4a02ed070c9ce2bfb113c9132107f254d0de37c40521ea194afa8b298fde6ae)",
+        "media/basic-demo/Bitmap/epic-33-street-props-atlas.png (sha256 777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef)"
+      ],
+      "modifications": "The treasure chest icon in a separate call. Session 01a246cb-ccfe-7732-b262-cae261930c4a (2026-12-05) executed the prompt recorded in media/basic-demo/workbench/props-icons-effects/candidates/.../chest/chest.prompt.txt; raw output chest/chest.raw.png sha256 75cda773abae31abb8ee8b7d5f2c95a31d129653b151f6502490a6e7b7bd20df. background matte, BOX downscale to 32x32, centring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
+      "licence": "project-dedication"
+    },
+    {
+      "id": "icon-split",
+      "method": "manual",
+      "tool": "Pillow (see candidates/icons-1/adopt_icons.py)",
+      "terms": "MIT-CMU (Pillow)",
+      "inputs": [
+        "the raw generated sheets"
+      ],
+      "licence": "project-dedication",
+      "modifications": "6x4 grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation."
+    },
+    {
+      "id": "notice",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Written by hand from this pack's recorded provenance.",
+      "licence": "project-dedication"
+    }
+  ],
+  "files": [
+    {
+      "path": "Bitmap/library/icons/action-attack.png",
+      "bytes": 1544,
+      "sha256": "0cab6fd96f4aa2414ea96d98c530c9a50ecd6e538d4df3ba15f0f2746ec2f09a",
+      "purpose": "Attack icon (32x32) for a action slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/action-guard.png",
+      "bytes": 1315,
+      "sha256": "8a7a8c4835807193ffa650449465a4f5d5f1dc22d88890c3be48c305b72b8a2f",
+      "purpose": "Guard icon (32x32) for a action slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/action-heal.png",
+      "bytes": 1119,
+      "sha256": "7363d767e9fecdf84192fd4a4c984f98eccd0ec868d43fc22bdac4d12b1e360b",
+      "purpose": "Heal icon (32x32) for a action slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/action-lightning.png",
+      "bytes": 1149,
+      "sha256": "1c1bbde9cb2dd58d0bb3eaaa3c16e77706736993323fa67ccac73f886e8fea73",
+      "purpose": "Lightning icon (32x32) for a action slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/action-run.png",
+      "bytes": 1416,
+      "sha256": "53a0e8f3222e9bb1ca368de838d9eb7754d5aa66198cbf687c07bb12ecb2c187",
+      "purpose": "Run icon (32x32) for a action slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/action-special.png",
+      "bytes": 1201,
+      "sha256": "e321d742a2e6e166cd2c91b7cf7c1f2572bfc24a3737570d0b5d60912f6aab28",
+      "purpose": "Special icon (32x32) for a action slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/action-support.png",
+      "bytes": 1151,
+      "sha256": "d703f2fbc2a2308b6e1afc7a1b84ef091e58adb46f4b576c0378a2ed51282f54",
+      "purpose": "Support icon (32x32) for a action slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/chest-treasure.png",
+      "bytes": 1588,
+      "sha256": "1cdb6e7fc5ad4006936a018d5218289088e8fc4c6b797bc73fe8a189b570c2da",
+      "purpose": "Treasure Chest icon (32x32) for a item slot.",
+      "source": "generated-chest"
+    },
+    {
+      "path": "Bitmap/library/icons/coins-gold.png",
+      "bytes": 1440,
+      "sha256": "21df892ee1ad74e3a4b47748b352134d4c4d568a1cf7fdb44eb5aebe7a5079d6",
+      "purpose": "Gold Coins icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/duck-rubber.png",
+      "bytes": 1458,
+      "sha256": "3c31a61ecc7ab0170d7f581104980414a2cda59adc71c2883963eed6974f1c0f",
+      "purpose": "Rubber Duck icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/foil-fencing.png",
+      "bytes": 882,
+      "sha256": "8b837afabb5ced7e4e062bec7161bf0244c9859a37b43fc57502fc3d8ce3d65d",
+      "purpose": "Fencing Foil icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/herb-moonleaf.png",
+      "bytes": 1581,
+      "sha256": "e368fa87f4227f3a2585d0f300fbc386b3e2cce1db76a28ef0486ff82b70b929",
+      "purpose": "Moonleaf icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/herb-redcap.png",
+      "bytes": 879,
+      "sha256": "46b2f2c8156767bb7bcde92ac21d5d762b4ec28af89bf7d70240d2aa82b53876",
+      "purpose": "Redcap Mushroom icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/herb-sunbell.png",
+      "bytes": 1727,
+      "sha256": "5f0e601fe836d255d133bff48fdd84a14469f02ed032ec63b71d6ea5ebd9a436",
+      "purpose": "Sunbell Flower icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/jacket-varsity.png",
+      "bytes": 1698,
+      "sha256": "f6f81c6f8f6ad03f360c52c96a3847294ff06131f2c3505463bab22f3be815de",
+      "purpose": "Varsity Jacket icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/key-brass.png",
+      "bytes": 959,
+      "sha256": "953c7547571457afe286c2835dfd04a989971ea1d325828cd7dcf227712948a1",
+      "purpose": "Brass Key icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/lunch-packed.png",
+      "bytes": 1284,
+      "sha256": "d18beb56c1f0beddfd14292331bff5e15a455925ea3b4f30c9b684cdbb0eb4fa",
+      "purpose": "Packed Lunch icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/mascot-trophy.png",
+      "bytes": 1768,
+      "sha256": "ee33572e3082e036740e54f573f2d7da6f7ecda2c56ef28826377d2622b85e88",
+      "purpose": "Mascot Trophy icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/pendant-potential.png",
+      "bytes": 840,
+      "sha256": "eeb68dbc8b00e1ee82eae303ac2b8b139b9f33d3dca195e2f0bda7c249d47eb7",
+      "purpose": "Potential Pendant icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/potion-antidote.png",
+      "bytes": 1099,
+      "sha256": "885613817a80f83b5ab864cb7c5733efae4f224fa671ebc34e6a091c27e01d5c",
+      "purpose": "Antidote icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/potion-health.png",
+      "bytes": 1294,
+      "sha256": "adc7f3d51f4f5221e2116e0aeae1779ed44b2e848f378e10f2705ccb4934266a",
+      "purpose": "Health Potion icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/potion-magic.png",
+      "bytes": 1262,
+      "sha256": "b260ace3ced8b31a10f4619a50cff9f4c970991c9cbdb5210ae935e6dc48cdda",
+      "purpose": "Magic Potion icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/ring-silver.png",
+      "bytes": 1739,
+      "sha256": "e42066afcee737693ca05e81d9705487fdaf5068b24f3661c8c4b30fd922734b",
+      "purpose": "Silver Ring icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/shield-buckler.png",
+      "bytes": 1770,
+      "sha256": "2a6b38e85fe4899242925d9fcd534b0ddb8f1b24e709ac5cc0fbfa3ec3428810",
+      "purpose": "Buckler icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Bitmap/library/icons/shoes-running.png",
+      "bytes": 1363,
+      "sha256": "e9d54954975dfa9ada4c98317e9fee98071e85488ae0c23b0d4b745f2ff9e73c",
+      "purpose": "Running Shoes icon (32x32) for a item slot.",
+      "source": "generated-icons"
+    },
+    {
+      "path": "Notices/item-icons.md",
+      "bytes": 3470,
+      "sha256": "9d174ce3ce051d1d5c0a977b6db15dd7ec2e3487c5eebefabddc8aa56395ebee",
+      "purpose": "Licence and provenance notice that travels with the copied files.",
+      "source": "notice"
+    }
+  ]
+}

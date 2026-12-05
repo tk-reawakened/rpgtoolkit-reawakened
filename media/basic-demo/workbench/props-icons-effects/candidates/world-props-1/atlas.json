@@ -1,0 +1,297 @@
+{
+  "atlas": "world-props-additions.png",
+  "size": [
+    304,
+    208
+  ],
+  "assets": [
+    {
+      "id": "market-stall",
+      "name": "Market Stall",
+      "size": [
+        64,
+        64
+      ],
+      "rect": [
+        8,
+        8,
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        62
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "solid": true,
+      "walkBehind": true
+    },
+    {
+      "id": "stone-well",
+      "name": "Stone Well",
+      "size": [
+        48,
+        64
+      ],
+      "rect": [
+        80,
+        8,
+        48,
+        64
+      ],
+      "anchor": [
+        24,
+        62
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "solid": true,
+      "walkBehind": true
+    },
+    {
+      "id": "wooden-cart",
+      "name": "Wooden Cart",
+      "size": [
+        64,
+        48
+      ],
+      "rect": [
+        152,
+        8,
+        64,
+        48
+      ],
+      "anchor": [
+        32,
+        46
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "solid": true,
+      "walkBehind": true
+    },
+    {
+      "id": "noticeboard",
+      "name": "Noticeboard",
+      "size": [
+        48,
+        48
+      ],
+      "rect": [
+        224,
+        8,
+        48,
+        48
+      ],
+      "anchor": [
+        24,
+        46
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "solid": true,
+      "walkBehind": true
+    },
+    {
+      "id": "flower-planter",
+      "name": "Flower Planter",
+      "size": [
+        48,
+        32
+      ],
+      "rect": [
+        8,
+        80,
+        48,
+        32
+      ],
+      "anchor": [
+        24,
+        30
+      ],
+      "cells": [
+        2,
+        1
+      ],
+      "solid": true,
+      "walkBehind": false
+    },
+    {
+      "id": "cafe-table",
+      "name": "Cafe Table",
+      "size": [
+        64,
+        48
+      ],
+      "rect": [
+        80,
+        80,
+        64,
+        48
+      ],
+      "anchor": [
+        32,
+        46
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "solid": true,
+      "walkBehind": true
+    },
+    {
+      "id": "bicycle-rack",
+      "name": "Bicycle Rack",
+      "size": [
+        64,
+        48
+      ],
+      "rect": [
+        152,
+        80,
+        64,
+        48
+      ],
+      "anchor": [
+        32,
+        46
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "solid": true,
+      "walkBehind": true
+    },
+    {
+      "id": "fruit-crate",
+      "name": "Fruit Crate",
+      "size": [
+        40,
+        32
+      ],
+      "rect": [
+        224,
+        80,
+        40,
+        32
+      ],
+      "anchor": [
+        20,
+        30
+      ],
+      "cells": [
+        2,
+        1
+      ],
+      "solid": true,
+      "walkBehind": false
+    },
+    {
+      "id": "wooden-barrel",
+      "name": "Wooden Barrel",
+      "size": [
+        32,
+        40
+      ],
+      "rect": [
+        8,
+        136,
+        32,
+        40
+      ],
+      "anchor": [
+        16,
+        38
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "solid": true,
+      "walkBehind": false
+    },
+    {
+      "id": "garden-arch",
+      "name": "Garden Arch",
+      "size": [
+        48,
+        64
+      ],
+      "rect": [
+        80,
+        136,
+        48,
+        64
+      ],
+      "anchor": [
+        24,
+        62
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "solid": true,
+      "walkBehind": true
+    },
+    {
+      "id": "tool-shed",
+      "name": "Garden Tool Shed",
+      "size": [
+        64,
+        64
+      ],
+      "rect": [
+        152,
+        136,
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        62
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "solid": true,
+      "walkBehind": true
+    },
+    {
+      "id": "laundry-line",
+      "name": "Laundry Line",
+      "size": [
+        64,
+        48
+      ],
+      "rect": [
+        224,
+        136,
+        64,
+        48
+      ],
+      "anchor": [
+        32,
+        46
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "solid": true,
+      "walkBehind": true
+    }
+  ]
+}

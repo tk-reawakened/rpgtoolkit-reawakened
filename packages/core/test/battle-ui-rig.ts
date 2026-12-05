@@ -203,7 +203,7 @@ function animationBytes(image: string, secondImage: string | null = null, delayS
   }));
 }
 
-function enemyBytes(name: string, key: string, values: { hp: number; canRun: number; special?: string[] }): Uint8Array {
+function enemyBytes(name: string, key: string, values: { hp: number; canRun: number; special?: string[]; aiLevel?: number }): Uint8Array {
   const files = STANCE_FILES[key]!;
   return unwrap(writeEnemy({
     magic: "RPGTLKIT ENEMY",
@@ -218,9 +218,9 @@ function enemyBytes(name: string, key: string, values: { hp: number; canRun: num
     criticalOn: -1,
     criticalBy: -1,
     specialMoves: values.special ?? [],
+    aiLevel: values.aiLevel ?? 0,
     weaknesses: [],
     strengths: [],
-    aiLevel: 0,
     customAi: 0,
     aiProgram: "",
     experienceReward: 5,
@@ -252,11 +252,11 @@ function characterBytes(name: string, key: string, specials: readonly string[], 
   }));
 }
 
-function moveBytes(name: string, values: { fp: number; cost: number; desc?: string }): Uint8Array {
-  return unwrap(writeSpecialMove({ ...createEmptySpecialMove(), minor: 3, name, damage: values.fp, smpCost: values.cost, description: values.desc ?? "", usableInBattle: 0 }));
+function moveBytes(name: string, values: { fp: number; cost: number; desc?: string; animation?: string | undefined }): Uint8Array {
+  return unwrap(writeSpecialMove({ ...createEmptySpecialMove(), minor: 3, name, damage: values.fp, smpCost: values.cost, description: values.desc ?? "", animation: values.animation ?? "", usableInBattle: 0 }));
 }
 
-function itemBytes(name: string, values: { hp: number; smp: number; battle: number; desc?: string }): Uint8Array {
+function itemBytes(name: string, values: { hp: number; smp: number; battle: number; desc?: string; animation?: string | undefined }): Uint8Array {
   return unwrap(writeItem({
     ...createEmptyItem(),
     minor: 4,
@@ -269,6 +269,7 @@ function itemBytes(name: string, values: { hp: number; smp: number; battle: numb
     battleUsable: values.battle,
     battleUseHp: values.hp,
     battleUseSmp: values.smp,
+    battleAnimation: values.animation ?? "",
   }));
 }
 
@@ -436,6 +437,15 @@ export type RigOptions = {
   readonly staggerColdTiles?: boolean;
   /** Instrument scanner completion in the one regression test that distinguishes fast-path from fallback scanning. */
   readonly watchFastPathCompletion?: boolean;
+  /** Replace the attack/heal/support action animations and add their authored effect files. */
+  readonly actionEffects?: {
+    readonly attack: string;
+    readonly heal: string;
+    readonly support: string;
+    readonly files: Readonly<Record<string, Uint8Array>>;
+  };
+  /** Give the slime a legal special move with an action animation and an AI level that uses it. */
+  readonly enemySpecial?: { readonly file: string; readonly animation: string; readonly files: Readonly<Record<string, Uint8Array>> };
 };
 
 const DEFAULT_PARTY = [
@@ -499,7 +509,11 @@ export function gameFiles(options: RigOptions = {}): { readonly files: Map<strin
     put("Tiles/default.tst", new Uint8Array(readFileSync(join(repoRoot, "fixtures", "legacy", "FinalDestiny", "Tiles", "default.tst"))));
     put("Media/VIP - Boss2.mid", new Uint8Array(readFileSync(join(repoRoot, "fixtures", "legacy", "FinalDestiny", "Media", "VIP - Boss2.mid"))));
   }
-  put("Enemy/slime.ene", enemyBytes("Slime", "slime", { hp: options.slimeHp ?? 30, canRun: 1 }));
+  put("Enemy/slime.ene", enemyBytes("Slime", "slime", { hp: options.slimeHp ?? 30, canRun: 1, special: options.enemySpecial === undefined ? [] : [options.enemySpecial.file], aiLevel: options.enemySpecial === undefined ? 0 : 1 }));
+  if (options.enemySpecial !== undefined) {
+    put(`SpcMove/${options.enemySpecial.file}`, moveBytes("Slime move", { fp: 1, cost: 1, desc: "Enemy special.", animation: options.enemySpecial.animation }));
+    for (const [path, bytes] of Object.entries(options.enemySpecial.files)) put(path, bytes);
+  }
   // The bat forbids running, so any fight that includes one has a blocked Run.
   put("Enemy/bat.ene", enemyBytes("Bat", "bat", { hp: 18, canRun: 0 }));
   for (const key of ["hero", "mage", "rogue"] as const) {
@@ -533,10 +547,12 @@ export function gameFiles(options: RigOptions = {}): { readonly files: Map<strin
       }
     }
   }
-  put("SpcMove/fire.spc", moveBytes("Fire", { fp: 12, cost: 4, desc: "A concentrated fiery blast that burns a single foe." }));
-  put("SpcMove/blaze.spc", moveBytes("Blaze", { fp: 30, cost: 30, desc: "A raging inferno that consumes all targets in its path." }));
-  put("Item/potion.itm", itemBytes("Potion", { hp: 20, smp: 0, battle: 1, desc: "Restores 20 HP to one ally, living or fallen." }));
-  put("Item/ether.itm", itemBytes("Ether", { hp: 0, smp: 8, battle: 1, desc: "Restores 8 SMP to one party member." }));
+  const effects = options.actionEffects;
+  put("SpcMove/fire.spc", moveBytes("Fire", { fp: 12, cost: 4, desc: "A concentrated fiery blast that burns a single foe.", animation: effects?.attack }));
+  put("SpcMove/blaze.spc", moveBytes("Blaze", { fp: 30, cost: 30, desc: "A raging inferno that consumes all targets in its path.", animation: effects?.support }));
+  put("Item/potion.itm", itemBytes("Potion", { hp: 20, smp: 0, battle: 1, desc: "Restores 20 HP to one ally, living or fallen.", animation: effects?.heal }));
+  put("Item/ether.itm", itemBytes("Ether", { hp: 0, smp: 8, battle: 1, desc: "Restores 8 SMP to one party member.", animation: effects?.support }));
+  if (effects !== undefined) for (const [path, bytes] of Object.entries(effects.files)) put(path, bytes);
   for (let gem = 1; gem <= (options.extraItems ?? 0); gem += 1) {
     const suffix = String(gem).padStart(2, "0");
     const label = `${options.extraItemLabelPrefix ?? "Gem "}${suffix}`;
