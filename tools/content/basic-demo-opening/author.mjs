@@ -9,7 +9,7 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   BinaryReader,
@@ -48,9 +48,10 @@ export function contained(root, path) {
 
 /** Refuse any symlinked component of `path` under `root`, not only the final one (#4584). */
 function assertNoSymlinkComponents(root, path) {
+  if (existsSync(root) && lstatSync(root).isSymbolicLink()) throw new Error(`refusing symlinked root ${root}`);
   const file = contained(root, path);
   let current = root;
-  for (const part of relative(root, file).split("/")) {
+  for (const part of relative(root, file).split(sep)) {
     current = join(current, part);
     if (existsSync(current) && lstatSync(current).isSymbolicLink()) throw new Error(`refusing symlinked path component ${relative(root, current)}`);
   }
@@ -285,7 +286,9 @@ const STATE = [
   { key: "phone_msg_count", type: "number", meaning: "How many phone messages exist." },
   { key: "phone_msg_1_from$", type: "string", meaning: "The sender of phone message 1." },
   { key: "phone_msg_1_text$", type: "string", meaning: "The text of phone message 1." },
+  { key: "phone_msg_2_from$", type: "string", meaning: "The sender of phone message 2." },
   { key: "phone_msg_2_text$", type: "string", meaning: "The text of phone message 2." },
+  { key: "phone_msg_3_from$", type: "string", meaning: "The sender of phone message 3." },
   { key: "phone_msg_3_text$", type: "string", meaning: "The text of phone message 3." },
   { key: "quest_main_stage", type: "number", meaning: "0 no objective yet, 1 the objective Destiny gives in the opening." },
   { key: "quest_main_title$", type: "string", meaning: "A short title for the main objective." },

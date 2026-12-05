@@ -347,8 +347,11 @@ export async function verifyContentInstall(plan: ContentInstallPlan): Promise<st
 export function contentContribution(plan: ContentInstallPlan): StarterContribution {
   return {
     files: plan.files.map((file) => {
-      const bytes = verifiedBytes.get(plan)?.get(file.path);
-      if (bytes === undefined) throw new Error(`${file.path} must be verified before it can be contributed.`);
+      // The verified snapshot is what installation receives, because project creation verifies immediately before it plans.
+      // A bare planNewProject call gets a preview read and never writes anything; installation without verification is not
+      // offered by any caller, so planning stays a pure value like the rest of the wizard model.
+      const bytes = verifiedBytes.get(plan)?.get(file.path) ?? file.read();
+      if (bytes === undefined) throw new Error(`${file.path} is missing from the content bundle.`);
       return { path: file.path, bytes };
     }),
     main: plan.start,

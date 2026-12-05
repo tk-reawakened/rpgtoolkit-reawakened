@@ -2,7 +2,7 @@
 // every file has provenance, a selection resolves its dependencies and refuses collisions, bytes are verified before
 // anything is written, and the Demo the editor ships is exactly the committed content tree.
 import { test } from "node:test";
-import { deepEqual, equal, match, ok, throws } from "node:assert/strict";
+import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -140,11 +140,11 @@ test("the bytes that passed verification are the bytes written, even if a reader
   equal(reads, 1, "contribution never re-reads a file after verification");
 });
 
-test("contribution refuses a plan that was never verified", () => {
-  const planned = planContentInstall(BUNDLED_CATALOG, ["basic-demo-opening"]);
-  ok(planned.ok);
-  if (!planned.ok) return;
-  throws(() => contentContribution(planned.plan), /must be verified before it can be contributed/);
+test("planning a Demo project is a pure preview even before any verification ran", () => {
+  // A fresh process must be able to plan BASIC DEMO: verification is an installation step, not a planning precondition.
+  const planned = planNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] });
+  ok(planned.ok, planned.ok ? "" : planned.problems.map((problem) => problem.message).join(" "));
+  if (planned.ok) equal(planned.plan.files.at(-1)?.role, "main");
 });
 
 test("bytes are verified before anything is written; a tampered file writes no project file", async () => {

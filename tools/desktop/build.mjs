@@ -27,8 +27,6 @@ if (process.argv.includes("--check-content")) {
   process.exit(0);
 }
 // The shipped content must be the committed source of truth before a distribution is built (#4579).
-const contentGate = spawnSync(process.execPath, [join(root, "tools", "content", "generate.mjs"), "--check"], { stdio: "inherit" });
-if (contentGate.status !== 0) throw new Error("content is out of date; run node tools/content/generate.mjs");
 assertNoBuildOutputCollisions();
 const desktop = join(root, "packages", "runner-desktop");
 

@@ -140,7 +140,7 @@ async function loadAtTheMenu(session: GameSession): Promise<void> {
   await session.advance(40);
 }
 
-const OPENING_KEYS = ["demo_opening_done", "phone_msg_count", "phone_msg_1_from", "phone_msg_1_text", "phone_msg_2_text", "phone_msg_3_text", "quest_main_stage", "quest_main_title", "quest_main_objective"];
+const OPENING_KEYS = ["demo_opening_done", "phone_msg_count", "phone_msg_1_from", "phone_msg_1_text", "phone_msg_2_from", "phone_msg_2_text", "phone_msg_3_from", "phone_msg_3_text", "quest_main_stage", "quest_main_title", "quest_main_objective"];
 
 function openingRecords(session: GameSession): Record<string, unknown> {
   const globals = session.globals();
@@ -199,7 +199,9 @@ test("the wizard's Demo plays with real gear and a saved message; an edited line
     phone_msg_count: 3,
     phone_msg_1_from: "Destiny",
     phone_msg_1_text: "hey. remember me? from high school?",
+    phone_msg_2_from: "Destiny",
     phone_msg_2_text: "your mum. anyway the main macguffin is missing",
+    phone_msg_3_from: "Destiny",
     phone_msg_3_text: "no i work at the council now. we've put it on the website",
     quest_main_stage: 1,
     quest_main_title: "The Main MacGuffin Is Missin'",
@@ -306,9 +308,14 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
     await second.advance(10);
   }
   await second.advance(20);
+  const restoredChats = Number(second.globals()["demo_mum_chats"] ?? 0);
+  const expectedBanter = ["Breathe in. Breathe out. Retrieve the thing.", "Do not ask about the knees.", "Did you eat the apple?", "Destiny seemed very organised. I approve."][restoredChats % 4];
   second.press(" ", "Space", " ");
   await second.advance(30);
-  ok(second.drawnText().some((line) => line.startsWith("Mum:")), `restored Mum banter: ${JSON.stringify(second.drawnText())}`);
+  ok(second.drawnText().some((line) => line.includes(expectedBanter)), `restored banter ${restoredChats}: ${JSON.stringify(second.drawnText())}`);
+  ok(!second.drawnText().some((line) => line.includes("Packed Lunch") || line.includes("Did you give Destiny")), "no lunch offer or first exchange replays");
+  second.press("ENTER", "Enter");
+  await second.advance(20);
   equal(itemCount(second, "item/packed-lunch.itm"), 1, "Mum gives no second lunch after the load");
   equal(itemCount(second, "item/packed-lunch.itm"), 1, "the lunch is not duplicated");
   deepEqual(equippedSlots(second), ["body", "right-hand"], "the equipment is restored");

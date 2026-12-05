@@ -343,8 +343,8 @@
     },
     {
       "path": "Prg/home-enter.prg",
-      "bytes": 1965,
-      "sha256": "14df25734f63d044e1f9a568e0c81be87ecee6b64ca712b65bea6780721f4d53",
+      "bytes": 2035,
+      "sha256": "09d87c1d92593517eedcc394274f88392c4b6c5cb4847905a1ef632918d180f4",
       "purpose": "The opening: starting gear, Destiny's message and the main objective.",
       "source": "authored-programs"
     },
@@ -403,9 +403,19 @@
       "meaning": "The text of phone message 1."
     },
     {
+      "key": "phone_msg_2_from$",
+      "type": "string",
+      "meaning": "The sender of phone message 2."
+    },
+    {
       "key": "phone_msg_2_text$",
       "type": "string",
       "meaning": "The text of phone message 2."
+    },
+    {
+      "key": "phone_msg_3_from$",
+      "type": "string",
+      "meaning": "The sender of phone message 3."
     },
     {
       "key": "phone_msg_3_text$",

@@ -9,12 +9,16 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 // The model's source is imported directly so the first run does not need an editor build that already embeds content.
 import { parsePackManifest } from "../../packages/editor-model/src/content-pack.ts";
 
-const root = process.argv.includes("--check") && process.env.TKR_CONTENT_ROOT ? resolve(process.env.TKR_CONTENT_ROOT) : resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const checkOnly = process.argv.includes("--check");
+const rootFlag = process.argv.indexOf("--root");
+const root = rootFlag !== -1 && checkOnly && process.argv[rootFlag + 1] !== undefined
+  ? resolve(process.argv[rootFlag + 1])
+  : resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const contentRoot = join(root, "content");
 const catalogPath = join(contentRoot, "catalog.json");
 const modulePath = join(root, "packages", "editor-model", "src", "bundled-content.generated.ts");
@@ -26,8 +30,9 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 /** Refuse a file whose ancestors under `root` include a symlink, so embedding cannot follow one outside the pack. */
 function safeFile(root, path) {
+  if (lstatSync(root).isSymbolicLink()) throw new Error(`refusing symlinked pack root ${root}`);
   let current = root;
-  for (const part of path.split("/")) {
+  for (const part of path.split(sep)) {
     current = join(current, part);
     if (lstatSync(current).isSymbolicLink()) throw new Error(`refusing symlinked pack path component ${relative(root, current)}`);
   }
@@ -54,7 +59,7 @@ export function loadPacks() {
     if (!parsed.ok) throw new Error(`${label}/pack.json: ${parsed.problems.join(" ")}`);
     const files = new Map();
     for (const file of parsed.manifest.files) {
-      const bytes = new Uint8Array(readFileSync(safeFile(join(directory, "files"), file.path)));
+      const bytes = new Uint8Array(readFileSync(safeFile(directory, join("files", ...file.path.split("/")))));
       if (bytes.byteLength !== file.bytes) throw new Error(`${label}: ${file.path} is ${bytes.byteLength} bytes, the manifest records ${file.bytes}`);
       if (sha256(bytes) !== file.sha256) throw new Error(`${label}: ${file.path} does not match its recorded SHA-256`);
       files.set(file.path, bytes);
