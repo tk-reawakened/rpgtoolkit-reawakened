@@ -108,18 +108,46 @@ def hash01(seed, w=S):
 
 
 # ----------------------------------------------------------------------- band styles
+def align_edge_frame(frame: np.ndarray, contour: np.ndarray, axis: str, side: str):
+    """Align one supplied edge frame to the outer contour crossing on its exposed side."""
+    source = frame if axis == "vertical" else frame.transpose(1, 0, 2)
+    distance = contour if axis == "vertical" else contour.T
+    source_edge = int(np.abs(np.diff(source.astype(float), axis=1)).mean(axis=(0, 2)).argmax())
+    aligned = np.zeros_like(source)
+    valid = np.zeros(distance.shape, dtype=bool)
+    width = source.shape[1]
+    for row in range(distance.shape[0]):
+        crossings = np.flatnonzero((distance[row, :-1] >= 0) != (distance[row, 1:] >= 0))
+        if not len(crossings):
+            continue
+        outer = side in ("w", "n")
+        target_edge = crossings[0] if outer else crossings[-1]
+        shift = int(target_edge - source_edge)
+        source_x = np.arange(width) - shift
+        inside = (source_x >= 0) & (source_x < width)
+        aligned[row, inside] = source[row, source_x[inside]]
+        valid[row, inside] = True
+    if axis == "vertical":
+        return aligned, valid
+    return aligned.transpose(1, 0, 2), valid.T
+
+
 def paint(A, B, d, lit, style, seed, supplied_edge=None):
-    """Compose fills with untouched supplied edge pixels where an archive treatment exists."""
+    """Compose fills with unchanged supplied edge pixels aligned to the rendered contour."""
     h, w = d.shape
     tex_a, tex_b = art.tiled(A, h, w).astype(float), art.tiled(B, h, w).astype(float)
     out = np.where((d >= 0)[..., None], tex_a, tex_b)
     noise = (art.tiled(art.pnoise(8, seed + 5), h, w) - 0.5) * 1.4
-    if supplied_edge is not None:
-        edge_pixels, edge_width = supplied_edge
-        edge_mask = np.abs(d + noise) <= edge_width
-        out[edge_mask] = edge_pixels[edge_mask]
-        return out.astype(np.uint8)
     dn = d + noise
+    if supplied_edge is not None:
+        for edge_pixels, axis, side in supplied_edge:
+            if axis is None:
+                aligned, valid = edge_pixels, np.ones((h, w), dtype=bool)
+            else:
+                aligned, valid = align_edge_frame(edge_pixels, dn, axis, side)
+            edge_mask = (np.abs(dn) <= 4.5) & valid
+            out[edge_mask] = aligned[edge_mask]
+        return out.astype(np.uint8)
     light = np.where(lit > 0.05, 1.0, 0.94)[..., None]
     for lo, hi, side, mul, add in style:
         sel = (dn >= lo) & (dn < hi)
@@ -129,6 +157,8 @@ def paint(A, B, d, lit, style, seed, supplied_edge=None):
         shaded = np.clip(base * mul * light + np.array(add, float), 0, 255)
         out[sel] = shaded[sel]
     return np.clip(out, 0, 255).astype(np.uint8)
+
+
 
 
 # transition -> (painted material, surrounding material, which side blocks movement)
@@ -278,22 +308,21 @@ def supplied_transition_edges():
     )}
 
 
-def transition_edge(tid, bits):
+def transition_edges(tid, bits):
     edges = supplied_transition_edges()
     exposed = [side for side in ("n", "e", "s", "w") if not bits.get(side, 0)]
-    corner_turns = {
-        "nw": 0,
-        "ne": 3,
-        "se": 2,
-        "sw": 1,
-    }
+    corner_turns = {"nw": 1, "ne": 0, "se": 3, "sw": 2}
     corner_side = {"nw": "n", "ne": "e", "se": "s", "sw": "w"}
-    if len(exposed) == 2 and (("n" in exposed or "s" in exposed) and ("e" in exposed or "w" in exposed)):
-        if tid == "water-on-grass":
-            turns = corner_turns[next(name for name, pair in {
-                "nw": ("n", "w"), "ne": ("n", "e"), "se": ("s", "e"), "sw": ("s", "w"),
-            }.items() if set(pair) == set(exposed))]
-            return np.rot90(edges["bank-bend"], turns)
+    adjacent = len(exposed) == 2 and (("n" in exposed or "s" in exposed)
+                                      and ("e" in exposed or "w" in exposed))
+    if tid == "water-on-grass" and adjacent:
+        turns = {
+            frozenset(("n", "w")): 3,
+            frozenset(("n", "e")): 2,
+            frozenset(("s", "e")): 1,
+            frozenset(("s", "w")): 0,
+        }[frozenset(exposed)]
+        return [(np.rot90(edges["bank-bend"], turns), None, None)]
 
     if not exposed:
         missing_corners = [name for name in corner_turns if not bits.get(name, 0)
@@ -303,21 +332,30 @@ def transition_edge(tid, bits):
             return None
         corner = missing_corners[0]
         if tid == "water-on-grass":
-            return np.rot90(edges["bank-bend"], corner_turns[corner])
+            return [(np.rot90(edges["bank-bend"], corner_turns[corner]), None, None)]
         exposed = [corner_side[corner]]
 
     rotations = {"n": 0, "e": 3, "s": 2, "w": 1}
-    opposite = {"n": "s", "e": "w", "s": "n", "w": "e"}
-    side = max(exposed, key=lambda item: bits.get(opposite[item], 0))
-    if tid == "water-on-grass":
-        frame = edges["bank-north"] if side in ("n", "s") else edges["bank-west"]
-    elif tid == "road-on-paving":
-        frame = edges["brick-north-curb"]
-    elif tid == "paving-on-grass":
-        frame = edges["sidewalk-grass-curb"]
-    else:
-        return None
-    return np.rot90(frame, rotations[side])
+    result = []
+    for side in exposed:
+        if tid == "water-on-grass":
+            if side in ("n", "s"):
+                frame = edges["bank-north"] if side == "n" else np.rot90(edges["bank-north"], 2)
+                axis = "horizontal"
+            else:
+                frame = edges["bank-west"] if side == "w" else np.fliplr(edges["bank-west"])
+                axis = "vertical"
+        elif tid == "road-on-paving":
+            frame = edges["brick-south-curb"] if side == "s" else edges["brick-north-curb"]
+            frame = np.rot90(frame, rotations[side])
+            axis = "horizontal" if side in ("n", "s") else "vertical"
+        elif tid == "paving-on-grass":
+            frame = np.rot90(edges["sidewalk-grass-curb"], rotations[side])
+            axis = "horizontal" if side in ("n", "s") else "vertical"
+        else:
+            return None
+        result.append((frame, axis, side))
+    return result
 
 
 def bt_path(relative: str):
@@ -346,8 +384,7 @@ def build_transition(atlas: Atlas, tid: str, seed: int):
             rules.append({"code": c, "bits": bits, "fill": True})
             continue
         d, lit, mask = shape(bits, seed)
-        supplied_frame = transition_edge(tid, bits)
-        edge = None if supplied_frame is None else (supplied_frame, 4.5)
+        edge = transition_edges(tid, bits)
         img = paint(A, B, d, lit, STYLES.get(tid, []), seed, edge)
         if blocks == "A":
             block = d >= 0

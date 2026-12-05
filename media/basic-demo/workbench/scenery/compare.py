@@ -97,8 +97,11 @@ def source_scene_pair() -> None:
     pair.save(HERE / "proof" / "scene-fidelity-comparison.png")
 
 
-def edge_pair(label: str, source_id: str, transition_id: str):
-    source = terrain_tile(source_id).resize((CELL * 3, CELL * 3), Image.Resampling.NEAREST)
+def edge_pair(label: str, source_id: str, transition_id: str, transform=None):
+    source = terrain_tile(source_id)
+    if transform is not None:
+        source = source.transpose(transform)
+    source = source.resize((CELL * 3, CELL * 3), Image.Resampling.NEAREST)
     composed = terrain_tile(transition_id).resize((CELL * 3, CELL * 3), Image.Resampling.NEAREST)
     return [(f"{label}: supplied source", source), (f"{label}: composed transition", composed)]
 
@@ -107,9 +110,18 @@ wood_variants = [("new wood floor variant 1", tile_set("wood-floor")),
                  ("new wood floor variant 2", tile_set("wood-floor-2")),
                  ("new wood floor variant 3", tile_set("wood-floor-3"))]
 edge_comparison = [
-    *edge_pair("shoreline", "supplied-bank-west", "water-on-grass-n0e0s0w1"),
-    *edge_pair("brick curb", "supplied-brick-south-curb", "road-on-paving-n0e0s0w1"),
-    *edge_pair("sidewalk curb", "supplied-sidewalk-brick-curb", "paving-on-grass-n0e0s0w1"),
+    *edge_pair("shoreline west", "supplied-bank-west",
+               "water-on-grass-n1e1s1w0-ne0-se0"),
+    *edge_pair("shoreline north", "supplied-bank-north",
+               "water-on-grass-n0e1s1w1-se0-sw0"),
+    *edge_pair("shoreline bend", "supplied-bank-bend", "water-on-grass-n0e1s0w1",
+               Image.Transpose.ROTATE_180),
+    *edge_pair("brick curb west", "supplied-brick-north-curb",
+               "road-on-paving-n1e1s1w0-ne0-se0", Image.Transpose.ROTATE_90),
+    *edge_pair("brick curb south", "supplied-brick-south-curb",
+               "road-on-paving-n1e1s0w1-ne0-nw0"),
+    *edge_pair("sidewalk curb west", "supplied-sidewalk-grass-curb",
+               "paving-on-grass-n1e1s1w0-ne0-se0", Image.Transpose.ROTATE_90),
 ]
 
 

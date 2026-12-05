@@ -138,10 +138,9 @@ def generated_seamless(img: np.ndarray) -> np.ndarray:
 
 
 def generated_tile(img: np.ndarray) -> np.ndarray:
-    """Reduce new surfaces to coarse, limited-palette pixels at the 32-pixel game scale."""
-    base = Image.fromarray(img, "RGB")
-    pixelated = base.resize((S // 4, S // 4), Image.Resampling.BOX).resize((S, S), Image.Resampling.NEAREST)
-    return np.array(pixelated.quantize(colors=16, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB"))
+    """Preserve game-resolution pixels with a restrained 64-color palette."""
+    base = Image.fromarray(img, "RGB").resize((S, S), Image.Resampling.BOX)
+    return np.array(base.quantize(colors=64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB"))
 
 
 def main() -> None:
@@ -161,6 +160,14 @@ def main() -> None:
                                        "prompt": f"prompts/{'terrain-materials' if sheet == 'terrain-materials.png' else 'wall-materials'}.txt"}
         seamless = generated_seamless(sq)
         shifts = [(0, 0), (0, seamless.shape[1] // 3), (0, 2 * seamless.shape[1] // 3)] if name == "wood-floor" else [(0, 0)]
+        manifest["generated"][name]["derivation"] = {
+            "periodicRoll": "half-size",
+            "periodicBlendFraction": GENERATED_BLEND,
+            "variantOffsetsX": [shift[1] for shift in shifts],
+            "downsample": {"size": [S, S], "filter": "BOX"},
+            "paletteColors": 64,
+            "wrapBlendPixels": SUPPLIED_BLEND,
+        }
         ids = []
         for variant, shift in enumerate(shifts, start=1):
             sample = np.roll(seamless, shift, axis=(0, 1))

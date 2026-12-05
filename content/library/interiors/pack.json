@@ -35,20 +35,20 @@
         "media/basic-demo/reference/finished-buildings.png (supplied by Jensen after the Gemini exploration; style reference only, Google terms above)",
         "media/basic-demo/reference/scenery/*.png (the generated sheets, archived; prompts in media/basic-demo/workbench/scenery/prompts/ and session records in provenance.json)"
       ],
-      "modifications": "Each object was separated from the flat sheet background and scaled with Lanczos to its game size. Its color was reduced on premultiplied-alpha samples from nontransparent pixels to a 24-color palette on roughly three-pixel blocks; binary alpha was retained and the sprites packed into an atlas, with no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
+      "modifications": "Each object was separated from the flat sheet background and scaled with alpha-aware Lanczos to its authored game size. Binary alpha is retained; visible color is quantized at game resolution to a 64-color palette without a secondary pixelation pass. Sprites are packed into an atlas with no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
       "licence": "cc0-1.0"
     },
     {
       "id": "terrain-supplied-and-generated",
       "method": "imported",
-      "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
-      "terms": "The supplied archive tiles carry the project-supplied record (see project-supplied licence); the generated squares carry the OpenAI image-generation record.",
+      "tool": "Python 3 with Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
+      "terms": "Supplied source tiles carry the project-supplied record (see project-supplied licence); generated material squares carry the OpenAI image-generation record and terms.",
       "inputs": [
         "media/basic-demo/workbench/terrain-samples/atlas.png (supplied 32-pixel samples)",
         "media/basic-demo/workbench/house-ground/atlas.png (supplied 32-pixel samples)",
         "media/basic-demo/reference/scenery/terrain-materials.png and wall-materials.png (generated squares)"
       ],
-      "modifications": "Supplied tiles are used unchanged apart from a two-pixel wrap blend; materials with no supplied design (sand, wood floor, tile floor, cave floor, cave wall) come from the generated squares. This atlas is a composite of both.",
+      "modifications": "Supplied 32-pixel ground samples are used as source textures with 2-pixel wrap blends. For shoreline and curb transitions, supplied edge frames are oriented for each exposed side and shifted scanline-by-scanline onto that side of the generated signed-distance contour; only unchanged source pixels within a 4.5-pixel contour band are composited. Generated surfaces use OpenAI-generated reference-guided squares: a half-size roll and 0.22 blend make them periodic; wood variants use horizontal offsets of 0, one-third and two-thirds; BOX resampling preserves each square at 32x32 and a restrained 64-color palette is applied before a 2-pixel wrap blend.",
       "licence": "cc0-1.0"
     },
     {
@@ -75,22 +75,22 @@
     },
     {
       "path": "Bitmap/library/scenery/furniture.png",
-      "bytes": 52319,
-      "sha256": "d8263c28604a7befdbc94d400bcabaf7708cf395e3a8406f2b10a5ad125fa75f",
+      "bytes": 281994,
+      "sha256": "723baa49295163e6bb155d19d09f279ec87262c90d1b8bf468624ad519bc0769",
       "purpose": "Atlas image.",
       "source": "ai-sheets"
     },
     {
       "path": "Bitmap/library/scenery/terrain-interior.png",
-      "bytes": 1774,
-      "sha256": "810dade23c881a811ca24185f51e463390ec9f7a0bf4f500afeee8fb3dbda46d",
+      "bytes": 8201,
+      "sha256": "fcb179bece7c5a963a33116d749d15ab044d7d05c5f19399e9cd2c2754db6da8",
       "purpose": "Atlas image.",
       "source": "terrain-supplied-and-generated"
     },
     {
       "path": "Notices/interiors.md",
-      "bytes": 3310,
-      "sha256": "1be46024c1b49bd2aca8ef47e67ba32b6c43e5212e39b6c6ecd98ed8fed8e674",
+      "bytes": 3616,
+      "sha256": "789680b50f434861f61a435bd23b39b7c1ee147aa2d18c109524e63b54265a1b",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "documents"
     },

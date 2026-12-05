@@ -1,6 +1,22 @@
 {
  "generated": {
   "cave-floor": {
+   "derivation": {
+    "downsample": {
+     "filter": "BOX",
+     "size": [
+      32,
+      32
+     ]
+    },
+    "paletteColors": 64,
+    "periodicBlendFraction": 0.22,
+    "periodicRoll": "half-size",
+    "variantOffsetsX": [
+     0
+    ],
+    "wrapBlendPixels": 2
+   },
    "prompt": "prompts/terrain-materials.txt",
    "sheet": "terrain-materials.png",
    "square": 9,
@@ -9,6 +25,22 @@
    ]
   },
   "cave-wall": {
+   "derivation": {
+    "downsample": {
+     "filter": "BOX",
+     "size": [
+      32,
+      32
+     ]
+    },
+    "paletteColors": 64,
+    "periodicBlendFraction": 0.22,
+    "periodicRoll": "half-size",
+    "variantOffsetsX": [
+     0
+    ],
+    "wrapBlendPixels": 2
+   },
    "prompt": "prompts/wall-materials.txt",
    "sheet": "wall-materials.png",
    "square": 2,
@@ -17,6 +49,22 @@
    ]
   },
   "sand": {
+   "derivation": {
+    "downsample": {
+     "filter": "BOX",
+     "size": [
+      32,
+      32
+     ]
+    },
+    "paletteColors": 64,
+    "periodicBlendFraction": 0.22,
+    "periodicRoll": "half-size",
+    "variantOffsetsX": [
+     0
+    ],
+    "wrapBlendPixels": 2
+   },
    "prompt": "prompts/terrain-materials.txt",
    "sheet": "terrain-materials.png",
    "square": 2,
@@ -25,6 +73,22 @@
    ]
   },
   "tile-floor": {
+   "derivation": {
+    "downsample": {
+     "filter": "BOX",
+     "size": [
+      32,
+      32
+     ]
+    },
+    "paletteColors": 64,
+    "periodicBlendFraction": 0.22,
+    "periodicRoll": "half-size",
+    "variantOffsetsX": [
+     0
+    ],
+    "wrapBlendPixels": 2
+   },
    "prompt": "prompts/terrain-materials.txt",
    "sheet": "terrain-materials.png",
    "square": 8,
@@ -33,6 +97,24 @@
    ]
   },
   "wood-floor": {
+   "derivation": {
+    "downsample": {
+     "filter": "BOX",
+     "size": [
+      32,
+      32
+     ]
+    },
+    "paletteColors": 64,
+    "periodicBlendFraction": 0.22,
+    "periodicRoll": "half-size",
+    "variantOffsetsX": [
+     0,
+     117,
+     234
+    ],
+    "wrapBlendPixels": 2
+   },
    "prompt": "prompts/terrain-materials.txt",
    "sheet": "terrain-materials.png",
    "square": 7,

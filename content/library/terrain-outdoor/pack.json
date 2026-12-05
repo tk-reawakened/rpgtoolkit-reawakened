@@ -29,14 +29,14 @@
     {
       "id": "terrain-supplied-and-generated",
       "method": "imported",
-      "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
-      "terms": "The supplied archive tiles carry the project-supplied record (see project-supplied licence); the generated squares carry the OpenAI image-generation record.",
+      "tool": "Python 3 with Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
+      "terms": "Supplied source tiles carry the project-supplied record (see project-supplied licence); generated material squares carry the OpenAI image-generation record and terms.",
       "inputs": [
         "media/basic-demo/workbench/terrain-samples/atlas.png (supplied 32-pixel samples)",
         "media/basic-demo/workbench/house-ground/atlas.png (supplied 32-pixel samples)",
         "media/basic-demo/reference/scenery/terrain-materials.png and wall-materials.png (generated squares)"
       ],
-      "modifications": "Supplied tiles are used unchanged apart from a two-pixel wrap blend; materials with no supplied design (sand, wood floor, tile floor, cave floor, cave wall) come from the generated squares. This atlas is a composite of both.",
+      "modifications": "Supplied 32-pixel ground samples are used as source textures with 2-pixel wrap blends. For shoreline and curb transitions, supplied edge frames are oriented for each exposed side and shifted scanline-by-scanline onto that side of the generated signed-distance contour; only unchanged source pixels within a 4.5-pixel contour band are composited. Generated surfaces use OpenAI-generated reference-guided squares: a half-size roll and 0.22 blend make them periodic; wood variants use horizontal offsets of 0, one-third and two-thirds; BOX resampling preserves each square at 32x32 and a restrained 64-color palette is applied before a 2-pixel wrap blend.",
       "licence": "cc0-1.0"
     },
     {
@@ -56,15 +56,15 @@
   "files": [
     {
       "path": "Bitmap/library/scenery/terrain-outdoor.png",
-      "bytes": 73174,
-      "sha256": "8c244fd46e378c34bf2baccb07d7adcafa6d57f640d836860047468441e45a5d",
+      "bytes": 78473,
+      "sha256": "b49916affc3af27d90c9fc9273051e1df1e30dcbdb44594506044052d9e63c87",
       "purpose": "Atlas image.",
       "source": "terrain-supplied-and-generated"
     },
     {
       "path": "Notices/terrain-outdoor.md",
-      "bytes": 2456,
-      "sha256": "bcca6a924d0e959e3a7d90fc2e69f8d0fbac5967e0b03d56fa5bb7c24b4e1db6",
+      "bytes": 2774,
+      "sha256": "14172a2fd3bf5a59260bc2e7063bcb6a83589b6057e710de6544ebd369f252d5",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "documents"
     },
