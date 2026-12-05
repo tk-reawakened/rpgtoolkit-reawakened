@@ -17,6 +17,7 @@ const PACKS = {
   "Bitmap/library/packs/epic-33-vehicles.tkrpack": "archived-vehicles",
   "Bitmap/library/packs/epic-33-street-props.tkrpack": "archived-street-props",
   "Bitmap/library/packs/epic-33-lighting.tkrpack": "archived-lighting",
+  "Bitmap/library/packs/world-props-additions.tkrpack": "world-props-additions",
 };
 const parsed = new Map();
 const folders = new Map();
@@ -32,6 +33,8 @@ const PLACEMENTS = [
   ["Bitmap/library/packs/epic-33-lighting.tkrpack", "rune-lamp-single", 416, 288],
   ["Bitmap/library/packs/epic-33-vehicles.tkrpack", "mums-hatchback-south", 528, 352],
   ["Bitmap/library/packs/epic-33-vehicles.tkrpack", "touring-suv-west", 160, 416],
+  ["Bitmap/library/packs/world-props-additions.tkrpack", "market-stall", 400, 352],
+  ["Bitmap/library/packs/world-props-additions.tkrpack", "stone-well", 480, 352],
 ];
 const scene = {
   contract: "scene", version: "1.0.0-pre.2", projection: "2d", size: { width: 20, height: 15 },

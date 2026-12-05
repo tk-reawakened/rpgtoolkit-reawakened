@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTENT = ROOT / "content" / "library"
-PACK_IDS = ["archived-vehicles", "archived-street-props", "archived-lighting"]
+PACK_IDS = ["archived-vehicles", "archived-street-props", "archived-lighting", "world-props-additions", "item-icons", "combat-effects"]
 FAMILY = CONTENT / "archived-art.family.json"
 FOLDERS = {"Tiles", "Boards", "Chrs", "SpcMove", "Bkrounds", "Media", "Prg", "Font", "Item", "Enemy",
            "Bitmap", "StatusE", "Misc", "Plugin", "Notices"}
@@ -89,11 +89,15 @@ family = json.loads(FAMILY.read_text()) if FAMILY.is_file() else None
 if family is None:
     fail("archived-art.family.json missing")
 else:
-    ids = [p["id"] for p in family.get("packs", [])]
+    entries = family.get("packs", [])
+    ids = [p["id"] for p in entries if p.get("kind") == "library"]
     if sorted(ids) != sorted(PACK_IDS):
-        fail(f"family manifest packs {ids} != {PACK_IDS}")
-    for entry in family.get("packs", []):
+        fail(f"family manifest library packs {ids} != {PACK_IDS}")
+    for entry in entries:
         manifest = manifests.get(entry["id"])
+        if manifest is None and entry["id"] == "demo-theme-props":
+            theme_path = ROOT / "content" / "theme" / "demo-theme-props" / "pack.json"
+            manifest = json.loads(theme_path.read_text()) if theme_path.is_file() else None
         if manifest is not None and (entry["version"] != manifest["version"] or entry["files"] != len(manifest["files"])):
             fail(f"family manifest disagrees with {entry['id']} pack.json")
     provenance = family.get("suppliedArtProvenance", {})

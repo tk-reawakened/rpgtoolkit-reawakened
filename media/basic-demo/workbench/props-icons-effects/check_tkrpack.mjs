@@ -8,6 +8,7 @@ const PACKS = [
   ["archived-vehicles", "epic-33-vehicles.tkrpack"],
   ["archived-street-props", "epic-33-street-props.tkrpack"],
   ["archived-lighting", "epic-33-lighting.tkrpack"],
+  ["world-props-additions", "world-props-additions.tkrpack"],
 ];
 const problems = [];
 const summary = [];

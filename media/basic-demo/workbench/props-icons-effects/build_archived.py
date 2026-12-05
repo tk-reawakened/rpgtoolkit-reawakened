@@ -220,10 +220,10 @@ def build():
             for path, (data, purpose, source) in sorted(files.items())
         ]
         manifest = {
-            "schema": "tkr.content-pack", "schemaVersion": 1, "id": pack_id, "version": "1.0.5",
+            "schema": "tkr.content-pack", "schemaVersion": 1, "id": pack_id, "version": "1.0.6",
             "kind": "library", "title": title, "summary": summary, "dependsOn": [],
             "compatibility": {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
-                              "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors."},
+                              "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors. Place a prop and its under vector on the same tile-free objects layer above the ground-tile layer, with the actor on that layer (E-30)."},
             "licences": [LICENCE], "sources": [SOURCE, GEOMETRY_SOURCE, NOTICE_SOURCE], "files": records,
         }
         (root / "pack.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

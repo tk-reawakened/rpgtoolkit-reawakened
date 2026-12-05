@@ -1,0 +1,68 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "demo-theme-props",
+  "version": "1.0.0",
+  "kind": "theme",
+  "title": "BASIC DEMO Theme Props",
+  "summary": "A selection over released packs. It copies no artwork; the Demo's current screens remain the reference for presentation.",
+  "dependsOn": [
+    "archived-vehicles",
+    "archived-street-props",
+    "archived-lighting",
+    "world-props-additions",
+    "item-icons",
+    "combat-effects"
+  ],
+  "compatibility": {
+    "tileSize": 32,
+    "actorCell": "32x64",
+    "view": "640x480",
+    "notes": "The selected packs keep their own 32-pixel-cell, 32x64-actor, 640x480 scale."
+  },
+  "licences": [
+    {
+      "id": "project-dedication",
+      "spdx": "CC0-1.0",
+      "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Upstream model output and terms are recorded where known; no independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance."
+    }
+  ],
+  "sources": [
+    {
+      "id": "selection",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [
+        "the five released packs at the versions in dependsOn"
+      ],
+      "modifications": "Names of existing assets only; no image is copied, cropped or recoloured.",
+      "licence": "project-dedication"
+    },
+    {
+      "id": "notice",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Written by hand from this pack's recorded provenance.",
+      "licence": "project-dedication"
+    }
+  ],
+  "files": [
+    {
+      "path": "Media/demo-theme-props.json",
+      "bytes": 4330,
+      "sha256": "dcf1034b4d68358ec68f409610155078497c17de6287321546a03851cfebd03b",
+      "purpose": "The Demo's named selection over the released packs; contains no image data.",
+      "source": "selection"
+    },
+    {
+      "path": "Notices/demo-theme-props.md",
+      "bytes": 804,
+      "sha256": "8c963201925b01bd9bde5ba7bdc439c4d6a6f85317d33f4951568ef0b83488d4",
+      "purpose": "Licence and provenance notice for the selection.",
+      "source": "notice"
+    }
+  ]
+}

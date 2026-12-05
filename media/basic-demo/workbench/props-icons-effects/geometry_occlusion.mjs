@@ -43,6 +43,17 @@ async function check(asset, packPath) {
   const hydrated = hydrateBoard(assetKey("Boards/occlusion.brd"), byKey.get(assetKey("Boards/occlusion.brd")), createAssetIndex([...files.keys()]), PACKAGE_ROOT, byKey);
   if (hydrated.value === undefined) throw new Error(hydrated.error?.message ?? hydrated.missing ?? "board did not hydrate");
   const board = hydrated.value.board;
+  const filesOnly = new Map(files);
+  const builtOnly = await buildScene({ scenePath: "Boards/occlusion.tkrscn", scene: { ...scene, placedPacks: [] }, resolvePack: async (path) => parsed.get(path) ?? null,
+    readSource: async (path) => read(`content/library/${PACKS[packPath]}/files/${path}`),
+    terrain: { tilesets: new Map(), loadTile: async () => null, resolveCrop: async () => null } });
+  if (!builtOnly.ok) throw new Error(builtOnly.problems.map((p) => `${p.path}: ${p.message}`).join("; "));
+  for (const output of builtOnly.outputs) filesOnly.set(output.path, output.bytes);
+  filesOnly.set("Boards/occlusion.brd", unwrap(writeBoard(builtOnly.board)));
+  const keysOnly = new Map([...filesOnly].map(([path, bytes]) => [assetKey(path), bytes]));
+  const hydratedOnly = hydrateBoard(assetKey("Boards/occlusion.brd"), keysOnly.get(assetKey("Boards/occlusion.brd")), createAssetIndex([...filesOnly.keys()]), PACKAGE_ROOT, keysOnly);
+  if (hydratedOnly.value === undefined) throw new Error("actor-only board did not hydrate");
+  const boardOnly = hydratedOnly.value.board;
   const assets = new Map([[assetKey("hero"), hero], [assetKey("Bitmap/review/pattern.png"), unwrap(decodeTexture(files.get("Bitmap/review/pattern.png")))], [assetKey("Tiles/ground.tst"), decodeTile(files.get("Tiles/ground.tst"))]]);
   for (const output of built.outputs.filter((o) => o.path.endsWith(".png"))) {
     const decoded = decodeTexture(output.bytes);
@@ -50,7 +61,7 @@ async function check(asset, packPath) {
   }
   const image = board.images.find((entry) => entry.left !== undefined);
   const camera = { x: 220, y: 160 }; const viewport = { width: 200, height: 220 };
-  const draw = (feetY, show) => {
+  const draw = (feetY, show, targetBoard = board) => {
     const view = { assets, tick: 0, camera, viewport, alpha: 0, spriteTranslucency: 0,
       include: { shading: false, images: true, sprites: show },
       sprites: show ? [{ id: "hero", key: "player", layer: 2, x: 300, y: feetY, drawId: 1, frame: { asset: assetKey("hero"), transparent: null } }] : [] };
@@ -64,8 +75,8 @@ async function check(asset, packPath) {
   const propAlpha = (x, y) => (x < rect.x || y < rect.y || x >= rect.x + propTexture.w || y >= rect.y + propTexture.h) ? 0 : propTexture.rgba[((y - rect.y) * propTexture.w + (x - rect.x)) * 4 + 3];
   const heroRect = (feetY) => ({ x: 284, y: feetY - 64 });
   const classify = (feetY) => {
-    const on = draw(feetY, true), off = draw(feetY, false);
-    const r = heroRect(feetY); let overlap = 0, covered = 0, visible = 0, changed = 0, backgroundChanged = 0;
+    const on = draw(feetY, true), off = draw(feetY, false), actorOnly = draw(feetY, true, boardOnly);
+    const r = heroRect(feetY); let overlap = 0, covered = 0, visible = 0, changed = 0, backgroundChanged = 0, transparentMismatch = 0;
     for (let y = 0; y < viewport.height; y += 1) for (let x = 0; x < viewport.width; x += 1) {
       const wx = x + camera.x, wy = y + camera.y;
       if (wx >= r.x && wx < r.x + 32 && wy >= r.y && wy < r.y + 64) continue;
@@ -78,9 +89,18 @@ async function check(asset, packPath) {
       if (prop) overlap += 1;
       if (String(at(on, x, y)) === String(at(off, x, y))) continue;
       changed += 1;
-      if (prop) covered += 1; else visible += 1;
+      if (prop) covered += 1;
+      else {
+        visible += 1;
+        if (String(at(on, x, y)) !== String(at(actorOnly, x, y))) transparentMismatch += 1;
+      }
     }
-    return { overlap, covered, visible, changed, backgroundChanged };
+    for (let y = r.y; y < r.y + 64; y += 1) for (let x = r.x; x < r.x + 32; x += 1) {
+      const hi = ((y - r.y) * hero.w + (x - r.x)) * 4;
+      if (hero.rgba[hi + 3] === 255 || propAlpha(x, y) === 255) continue;
+      if (String(at(on, x, y)) !== String(at(actorOnly, x, y))) transparentMismatch += 1;
+    }
+    return { overlap, covered, visible, changed, backgroundChanged, transparentMismatch };
   };
   const behind = classify(272);
   const front = classify(330);
@@ -95,7 +115,7 @@ const results = [];
 for (const [asset, pack] of [["potion-vending-front", "Bitmap/library/packs/epic-33-street-props.tkrpack"], ["mums-hatchback-south", "Bitmap/library/packs/epic-33-vehicles.tkrpack"]]) {
   results.push(await check(asset, pack));
 }
-const ok = results.every((r) => r.behind.overlap > 0 && r.behind.covered === 0 && r.behind.visible > 0 && r.behind.backgroundChanged === 0 && r.front.covered > 0 && r.front.backgroundChanged === 0);
-for (const r of results) console.log(`${r.asset}: behind overlap=${r.behind.overlap} covered=${r.behind.covered} visible=${r.behind.visible} bgChanged=${r.behind.backgroundChanged}; front covered=${r.front.covered} bgChanged=${r.front.backgroundChanged}`);
+const ok = results.every((r) => r.behind.overlap > 0 && r.behind.covered === 0 && r.behind.visible > 0 && r.behind.transparentMismatch === 0 && r.behind.backgroundChanged === 0 && r.front.covered > 0 && r.front.transparentMismatch === 0 && r.front.backgroundChanged === 0);
+for (const r of results) console.log(`${r.asset}: behind overlap=${r.behind.overlap} covered=${r.behind.covered} visible=${r.behind.visible} bgChanged=${r.behind.backgroundChanged} transparentMismatch=${r.behind.transparentMismatch}; front covered=${r.front.covered} bgChanged=${r.front.backgroundChanged} transparentMismatch=${r.front.transparentMismatch}`);
 console.log(ok ? "OCCLUSION OK" : "OCCLUSION FAIL");
 if (!ok) process.exitCode = 1;
