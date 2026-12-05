@@ -301,20 +301,103 @@ test("failed accepted Save leaves an honest receipt and blocks ordinary Save unt
   deepEqual(reds(opened.document.serialize()), [10, 20, 30]);
 });
 
-test("durable publication stays successful when pane refresh refuses a newer dirty edit", async () => {
+test("discarding an accepted buffer refreshes panes and clears discarded draft history", async () => {
   const f = fixture(); const opened = await f.workspace.open(A); ok(opened.ok);
   await f.send({ action: "open", path: A });
   await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  f.refuse(A);
+  const accepted = await f.confirm((await f.send({ action: "review" })).review!);
+  equal(accepted.acceptedUnsaved[0], A);
+  deepEqual(reds(opened.document.serialize()), [20, 30, 10]);
+  f.refuse(null);
+  const discarded = await f.send({ action: "discard-accepted", path: A });
+  deepEqual(reds(opened.document.serialize()), [10, 20, 30]);
+  equal(discarded.left?.path, A, discarded.message ?? "Discard did not reopen the left pane.");
+  deepEqual(discarded.left!.rows.map((row) => row.picture!.rgba[0]), [10, 20, 30]);
+  equal(discarded.canUndo, false);
+  equal(discarded.canRedo, false);
+  equal(discarded.staged, false);
+  await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
+  const undone = await f.send({ action: "undo" });
+  deepEqual(undone.left!.rows.map((row) => row.picture!.rgba[0]), [10, 20, 30]);
+  const redone = await f.send({ action: "redo" });
+  deepEqual(redone.left!.rows.map((row) => row.picture!.rgba[0]), [20, 10, 30]);
+  const saved = await f.confirm((await f.send({ action: "review" })).review!);
+  equal(saved.published, true);
+  deepEqual(reds(f.host.bytesOf(A)!), [20, 10, 30]);
+});
+
+test("durable publication clears only the pane whose reopen fails", async () => {
+  const f = fixture(); const opened = await f.workspace.open(B); ok(opened.ok);
+  await f.workspace.open(A);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "choose", pane: "right", path: B, discardDraft: false });
+  await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
   f.afterAuthoredWrite(async (path) => {
-    if (path === A) ok(opened.document.apply({ type: "append-tileset-tile", size: 32, rgba: Array(32 * 32 * 4).fill(0) }).ok);
+    if (path === B) ok(opened.document.apply({ type: "append-tileset-tile", size: 32, rgba: Array(32 * 32 * 4).fill(0) }).ok);
   });
   const result = await f.confirm((await f.send({ action: "review" })).review!);
   equal(result.published, true);
   match(result.message!, /^Curation saved\./);
   match(result.message!, /Could not refresh/);
+  equal(result.left!.path, A);
+  equal(result.right, null);
   equal(opened.document.getSnapshot().dirty, true);
-  deepEqual(reds(opened.document.serialize()), [20, 30, 10, 0]);
-  deepEqual(reds(f.host.bytesOf(A)!), [20, 30, 10]);
+  deepEqual(reds(f.host.bytesOf(B)!), [80, 70]);
+  const usable = await f.send({ action: "choose", pane: "left", path: A, discardDraft: false });
+  equal(usable.left!.path, A);
+  const edited = await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
+  equal(edited.staged, true);
+});
+
+test("a newly held draft after accepted discard still blocks curation review", async () => {
+  const f = fixture(); const opened = await f.workspace.open(A); ok(opened.ok);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  f.refuse(A);
+  await f.confirm((await f.send({ action: "review" })).review!);
+  f.refuse(null);
+  await f.send({ action: "discard-accepted", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
+  const release = f.workspace.pendingEdits(opened.document).register({
+    busy: () => false, idle: async () => {}, holdsDraft: () => true,
+  });
+  const blocked = await f.port.dispatch({ action: "review" });
+  ok(!blocked.ok);
+  match(blocked.error.message, /changed|pending edits/i);
+  release();
+});
+
+test("new authoritative text after accepted discard still blocks curation review", async () => {
+  const f = fixture();
+  await f.workspace.open(A);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  f.refuse(A);
+  await f.confirm((await f.send({ action: "review" })).review!);
+  f.refuse(null);
+  await f.send({ action: "discard-accepted", path: A });
+  f.setExternal([{ path: A, text: utf8Decode(f.host.bytesOf(A)!), version: 1, instance: {}, dirty: true, saving: false, readOnly: false }]);
+  const blocked = await f.port.dispatch({ action: "review" });
+  ok(!blocked.ok);
+  match(blocked.error.message, /changed|authoritative|buffer/i);
+});
+
+test("late generated-output claim after protection blocks an unreceipted target write", async () => {
+  const f = fixture(); const before = f.host.bytesOf(A)!;
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  const output = A;
+  const hash = createHash("sha256").update(output.toLowerCase()).digest("hex");
+  f.afterProtection(() => f.host.seed(`.tkr-history/scene-build/${hash}.PENDING`, utf8Encode("pending\\n")));
+  const failed = await f.confirm((await f.send({ action: "review" })).review!);
+  match(failed.message!, /unresolved generated-output claim/);
+  equal(failed.needsRecovery, true);
+  deepEqual(f.host.bytesOf(A), before);
+  const group = (await f.groups())[0]!;
+  const target = group.files.find((file) => file.path === A)!;
+  equal(target.writeReceipt, false);
+  equal(target.status, "failed");
 });
 
 test("failed progress persistence retains the draft and permits fresh reviewed recovery", async () => {

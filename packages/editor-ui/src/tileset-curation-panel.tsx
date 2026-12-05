@@ -182,6 +182,7 @@ export function TilesetCurationPanel({ port, initialRequest, onClose, onPublishe
     const previousPaths = snapshotRef.current?.review?.files.filter((file) => file.action !== "unchanged").map((file) => file.path) ?? [];
     try {
       const result = await port.dispatch(item, isReceivingCurrent);
+      if (!isReceivingCurrent()) return false;
       if (!result.ok) {
         if (item.action === "open") fields.current.deniedOpen = true;
         setMessage(result.error.message);
@@ -194,7 +195,8 @@ export function TilesetCurationPanel({ port, initialRequest, onClose, onPublishe
         const pageField = pane === "left" ? "pageStartLeft" : "pageStartRight";
         const previousPage = previous?.[pane]?.pageStart;
         const nextPage = result.value[pane]?.pageStart;
-        if (item.action === "open" || previousPage !== nextPage) {
+        const changedSet = item.action === "choose" && item.pane === pane && previous?.[pane]?.path !== result.value[pane]?.path;
+        if (item.action === "open" || changedSet || previousPage !== nextPage) {
           if (nextPage !== undefined) fields.current[pageField] = nextPage;
         }
       }

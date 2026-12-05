@@ -1,4 +1,4 @@
-import { deepEqual, equal } from "node:assert/strict";
+import { deepEqual, equal, notEqual } from "node:assert/strict";
 import { test } from "node:test";
 import { DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE } from "../src/custom-editor.ts";
 import { scopeEditorHostRequest } from "../src/document-bridge.ts";
@@ -50,7 +50,7 @@ void test("coalesced edit keys are namespaced per webview for the same document"
   if (firstView.type !== "edit" || secondView.type !== "edit") throw new Error("edit request lost its discriminant");
   equal(firstView.coalesce, "webview:1:fight background:music:1");
   equal(secondView.coalesce, "webview:2:fight background:music:1");
-  equal(firstView.coalesce === secondView.coalesce, false, "the same local gesture token from two views must produce separate native undo entries");
+  notEqual(firstView.coalesce, secondView.coalesce, "the same local gesture token from two views must produce separate native undo entries");
   const invalidEdit = { ...edit, coalesce: Symbol("invalid") } as unknown as typeof edit;
   equal(scopeEditorHostRequest(invalidEdit, "webview:1"), invalidEdit);
   equal(scopeEditorHostRequest({ type: "ready" }, "webview:1").type, "ready");

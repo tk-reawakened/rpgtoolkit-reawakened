@@ -231,9 +231,9 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     const captured = currentInputs();
     const candidate = candidates.find((entry) => curationPathKey(entry.path) === curationPathKey(path));
     if (candidate === undefined) throw new Error(`${path} is not a saved, author-owned tileset in this game.`);
+    const file = captured.files.get(curationPathKey(candidate.path));
     const refusal = eligible(captured, candidate.path, false);
     if (refusal !== null) throw new Error(refusal);
-    const file = captured.files.get(curationPathKey(candidate.path));
     const bytes = state.targets.get(curationPathKey(candidate.path))?.bytes ?? file?.bytes;
     if (bytes === undefined || bytes === null || file?.readProblem !== null) throw new Error(file?.readProblem ?? `${path} is unreadable.`);
     if (candidate.kind === "legacy") {
@@ -619,7 +619,7 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
           draft = { ...draft, [pane]: { ...opened, selected, pageStart: pageFor(opened.pageStart, selected) } };
         } catch (error) {
           refreshWarning ??= `Could not refresh ${previous[pane]!.path}: ${messageOf(error)}`;
-          draft = { ...draft, [pane]: previous[pane] };
+          draft = { ...draft, [pane]: null };
         }
       }
     } catch (error) {
@@ -729,6 +729,7 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
       else if (request.action === "recover") { await recover(request); closed = false; }
       else if (request.action === "history-review") { await historyReview(request); closed = false; }
       else if (request.action === "discard-accepted") {
+        const previous = draft;
         const pending = options.workspace.curationPending(request.path);
         if (pending === null) throw new Error("There is no accepted-unsaved curation buffer at this path.");
         await scope(request.path);
@@ -737,6 +738,13 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
         const discarded = await options.workspace.discardCurationPending(request.path, pending.acceptedEditId, isReceivingCurrent);
         if (!discarded.ok) throw new Error(discarded.reason === "cancelled" ? "Discard was cancelled." : discarded.failure.message);
         await capture(); reviewed = null;
+        draft = emptyDraft();
+        for (const pane of ["left", "right"] as const) if (previous[pane] !== null) {
+          try { draft = { ...draft, [pane]: openPane(previous[pane]!.path, draft) }; }
+          catch (error) { message ??= `Could not refresh ${previous[pane]!.path}: ${messageOf(error)}`; draft = { ...draft, [pane]: null }; }
+        }
+        draft = { ...draft, readPaths: new Set([draft.left?.path, draft.right?.path].filter((path): path is string => path !== undefined)) };
+        undo.length = 0; redo.length = 0; previews.clear(); insertion = null; needsRecovery = false;
       } else {
         currentInputs();
         if (request.action === "accept-insertion") {

@@ -33,7 +33,7 @@ async function confirmSaved(panel: Locator, expect: Expect): Promise<void> {
 }
 
 /** Exercise the same real native receiving route in both hosts. */
-export async function runNativeCurationCopyProof(scope: Locator, expect: Expect, readBacking: ReadBacking, saveScene: () => Promise<void>): Promise<void> {
+export async function runNativeCurationCopyProof(scope: Locator, expect: Expect, readBacking: ReadBacking, saveScene: () => Promise<void>, assertBackingAbsent: (path: string) => Promise<void>): Promise<void> {
   const sceneView = scope.getByRole("region", { name: "Scene terrain editor", exact: true });
   await expect(sceneView).toBeVisible();
   await expect(sceneView.getByLabel("Native tileset to curate").locator(`option[value="${CURATION_NATIVE_BRUSH}"]`)).toHaveCount(0);
@@ -50,6 +50,15 @@ export async function runNativeCurationCopyProof(scope: Locator, expect: Expect,
   const donorPaletteBefore = await readBacking(CURATION_NATIVE_ANIMATED);
   const nativeTargetBefore = await readBacking(CURATION_NATIVE_TARGET);
   const animatedReference = animationReference("curation-animated-output", CURATION_NATIVE_ANIMATION);
+  const generatedPaths = [
+    CURATION_NATIVE_OUTPUT, "Tiles/curation-animated-output.tst", `Tiles/${animatedReference}`, "Boards/curation-native.brd",
+    `Tiles/${animationReference("curation-native-output", CURATION_NATIVE_COPY)}`,
+    `Tiles/${animationReference("curation-native-output", CURATION_NATIVE_DUPLICATE)}`,
+  ];
+  const assertGeneratedOutputsAbsent = async (): Promise<void> => {
+    for (const path of generatedPaths) await assertBackingAbsent(path);
+  };
+  await assertGeneratedOutputsAbsent();
   await nativePanel.getByLabel("Choose right tileset").selectOption(CURATION_NATIVE_TARGET);
   const nativeLeft = nativePanel.getByRole("region", { name: "Left tileset", exact: true });
   const nativeRight = nativePanel.getByRole("region", { name: "Right tileset", exact: true });
@@ -77,6 +86,7 @@ export async function runNativeCurationCopyProof(scope: Locator, expect: Expect,
   expect(targetAfterCopy.tileset.tiles.map(({ tile }) => tile)).toEqual(["Tiles/curation-native-tile.tkrtle", CURATION_NATIVE_COPY]);
   expect(targetAfterCopy.tileset.outputBinding.slots.map((slot) => slot.slot)).toEqual([1, 2, 3, 4]);
   expect(await readBacking(CURATION_NATIVE_TARGET)).not.toEqual(nativeTargetBefore);
+  await assertGeneratedOutputsAbsent();
   await nativeRight.getByRole("button", { name: CURATION_NATIVE_COPY, exact: true }).click();
   await nativePanel.getByLabel("New native path").fill(CURATION_NATIVE_DUPLICATE);
   await nativePanel.getByLabel("Insert position").fill("3");
@@ -91,6 +101,7 @@ export async function runNativeCurationCopyProof(scope: Locator, expect: Expect,
     "Tiles/curation-native-tile.tkrtle", CURATION_NATIVE_COPY, CURATION_NATIVE_DUPLICATE,
   ]);
   expect(nativeTargetAfter.tileset.outputBinding.slots.map((slot) => slot.slot)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  await assertGeneratedOutputsAbsent();
   await nativePanel.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(sceneView).toBeVisible();
   await saveScene();

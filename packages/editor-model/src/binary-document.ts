@@ -409,7 +409,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   #model: Model;
   /** The comparison baseline: the bytes last read or successfully written, or `null` when known absent. */
   #disk: Uint8Array | null;
-  /** Bytes of the most recent write the host did not report durable, until a write succeeds. */
+  /** Bytes of the most recent write the host did not report durable, until a write succeeds or Revert accepts another version. */
   #failedWrite: Uint8Array | null = null;
   /** Failed bytes are attributable to our write only until a newer disk baseline is accepted. */
   #failedWriteMatchesBaseline = false;
@@ -957,7 +957,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       this.#publish();
       return { ok: true };
     }
-    if (!this.#load(onDisk.bytes)) {
+    if (!this.#load(onDisk.bytes, true)) {
       return {
         ok: false,
         failure: { document: path, kind: "format", code: null, message: `Could not revert ${path}: the file on disk is not a main file this editor reads.` },
@@ -967,10 +967,11 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     return { ok: true };
   }
 
-  /** Replace the document's content with `bytes` and start a new history over it; `false` (and nothing changed) if they are not a main file. */
-  #load(bytes: Uint8Array): boolean {
+  /** Replace content with readable `bytes`; explicit discard can clear a different failed write, but not matching failed bytes. */
+  #load(bytes: Uint8Array, explicitDiscard = false): boolean {
     const read = this.#codec.read(bytes, this.identity.path);
     if (!read.ok) return false;
+    const clearFailedWrite = explicitDiscard && (this.#failedWrite === null || !sameBytes(bytes, this.#failedWrite));
     this.#generation += 1;
     this.#base = read.value;
     this.#model = read.value;
@@ -978,10 +979,11 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     this.#readOnly = this.#codec.readOnlyReason(read.value, this.#opened);
     this.#truncate(0);
     this.#applied = 0;
-    this.#savedAt = this.#failedWrite === null ? 0 : null;
+    this.#savedAt = clearFailedWrite || this.#failedWrite === null ? 0 : null;
     this.#recoveryRequiresWrite = false;
     this.#disk = this.#opened;
     this.#failedWriteMatchesBaseline = false;
+    if (clearFailedWrite) this.#failedWrite = null;
     this.#external = null;
     this.#saveError = null;
     return true;

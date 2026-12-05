@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { utf8Encode } from "@tk-reawakened/core";
 import type { ReadSignal } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { createArtworkPixelAuthoring, createDocumentIdentity, createDocumentWorkspace, createEditTracker, createMainDocument, createPendingEdits, openMainDocument, type ArtworkPixelAuthoring, type ArtworkPixelFs, type ArtworkSourceDocument, type PendingEditWork } from "../src/index.ts";
+import { createArtworkPixelAuthoring, createDocumentIdentity, createDocumentWorkspace, createEditTracker, createMainDocument, createPendingEdits, openMainDocument, type ArtworkPixelAuthoring, type ArtworkPixelFs, type ArtworkSourceDocument, type PendingEditWork, type RevertResult } from "../src/index.ts";
 import { resolveDocumentPath } from "../src/workspace.ts";
 import { exampleMain, titleOf, withTitle } from "./fixtures.ts";
 
@@ -17,6 +17,7 @@ function titleOfDocument(document: { getSnapshot(): unknown }): string {
 const PATH = "Main/example.gam";
 const identity = createDocumentIdentity("memory-project", PATH);
 const ART_PATH = "Art/pixels.tkrart";
+type ReviewedRevertDocument = { revertReviewed(expectedHead: string, isCurrent: () => boolean): Promise<RevertResult> };
 const ART_SOURCE = utf8Encode(`contract: artwork-source
 version: 1.0.0-pre.1
 canvas: [1, 1]
@@ -170,6 +171,116 @@ test("checkExternal compares the last known baseline after a failed write, and a
   second.host.seed(PATH, bytes);
   ok((await second.doc.save()).ok);
   equal(second.doc.getSnapshot().dirty, false, "another editor wrote exactly this revision: nothing to write, and clean");
+});
+
+test("successful explicit Revert clears a refused write without a replacement write", async () => {
+  const original = exampleMain(9);
+  const host = createMemoryPlatformServices({ files: { [PATH]: original } });
+  let writes = 0;
+  const storage = {
+    ...host.fs,
+    writeProject: async (projectId: string, path: string, bytes: Uint8Array) => {
+      writes += 1;
+      return host.fs.writeProject(projectId, path, bytes);
+    },
+  };
+  const opened = await openMainDocument(storage, identity); ok(opened.ok);
+  const doc = opened.document;
+  ok(doc.apply({ type: "set-game-title", title: "Rejected" }).ok);
+  host.failWrites({ code: "io-error", message: "write refused" });
+  ok(!(await doc.save()).ok);
+  equal(writes, 1);
+  equal(doc.getSnapshot().dirty, true);
+  host.failWrites(null);
+  ok((await doc.revert()).ok);
+  equal(doc.getSnapshot().dirty, false);
+  equal(doc.getSnapshot().saveError, null);
+  deepEqual(doc.serialize(), original);
+  equal(writes, 1, "Revert accepts the persisted version without claiming a successful replacement write");
+  ok((await doc.save()).ok);
+  equal(writes, 1, "saving the explicitly discarded version performs no write");
+});
+
+test("failed explicit Revert leaves rejected-write uncertainty intact", async () => {
+  const original = exampleMain(9);
+  const { host, doc } = await open(original);
+  ok(doc.apply({ type: "set-game-title", title: "Rejected" }).ok);
+  host.failWrites({ code: "io-error", message: "write refused" });
+  ok(!(await doc.save()).ok);
+  host.seed(PATH, Uint8Array.of(0));
+  const reverted = await doc.revert();
+  ok(!reverted.ok);
+  equal(reverted.failure.kind, "format");
+  equal(doc.getSnapshot().dirty, true);
+  equal(doc.getSnapshot().saveError?.kind, "write");
+  host.seed(PATH, original);
+  ok((await host.fs.deleteProject("memory-project", PATH)).ok);
+  const missing = await doc.revert();
+  ok(!missing.ok);
+  equal(missing.failure.kind, "read");
+  equal(doc.getSnapshot().dirty, true);
+  equal(doc.getSnapshot().saveError?.kind, "write");
+  deepEqual(doc.serialize(), withTitle(original, "Rejected"));
+});
+
+test("a failed disk read during explicit Revert preserves refused-write state", async () => {
+  const original = exampleMain(9);
+  const host = createMemoryPlatformServices({ files: { [PATH]: original } });
+  let failRead = false;
+  const storage = {
+    ...host.fs,
+    readProject: (projectId: string, path: string) => failRead
+      ? Promise.resolve({ ok: false as const, error: { code: "io-error" as const, message: "read refused" } })
+      : host.fs.readProject(projectId, path),
+  };
+  const opened = await openMainDocument(storage, identity); ok(opened.ok);
+  const doc = opened.document;
+  ok(doc.apply({ type: "set-game-title", title: "Rejected" }).ok);
+  host.failWrites({ code: "io-error", message: "write refused" });
+  ok(!(await doc.save()).ok);
+  failRead = true;
+  const reverted = await doc.revert();
+  ok(!reverted.ok);
+  equal(reverted.failure.kind, "read");
+  equal(doc.getSnapshot().dirty, true);
+  equal(doc.getSnapshot().saveError?.kind, "write");
+});
+
+test("a stale explicit Revert receiver cannot clear a refused write", async () => {
+  const original = exampleMain(9);
+  const host = createMemoryPlatformServices({ files: { [PATH]: original } });
+  const started = deferred();
+  const release = deferred();
+  let pauseRead = false;
+  const storage = {
+    ...host.fs,
+    readProject: async (projectId: string, path: string) => {
+      if (pauseRead) {
+        started.resolve();
+        await release.promise;
+      }
+      return host.fs.readProject(projectId, path);
+    },
+  };
+  const opened = await openMainDocument(storage, identity); ok(opened.ok);
+  const doc = opened.document;
+  ok(doc.apply({ type: "set-game-title", title: "Rejected" }).ok);
+  host.failWrites({ code: "io-error", message: "write refused" });
+  ok(!(await doc.save()).ok);
+  const head = doc.getSnapshot().edits.at(-1)!.editId;
+  pauseRead = true;
+  let current = true;
+  // This boundary test exercises the receiving-current check intentionally kept internal to BinaryDocument.
+  const reviewableDocument = doc as unknown as ReviewedRevertDocument;
+  const reverting = reviewableDocument.revertReviewed(head, () => current);
+  await started.promise;
+  current = false;
+  release.resolve();
+  const result = await reverting;
+  ok(!result.ok);
+  equal(result.failure.kind, "changed");
+  equal(doc.getSnapshot().dirty, true);
+  equal(doc.getSnapshot().saveError?.kind, "write");
 });
 
 test("Save As writes the content to a new identity and leaves this document's identity, history and dirty state alone (D1.3)", async () => {

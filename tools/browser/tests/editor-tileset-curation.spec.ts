@@ -59,8 +59,9 @@ async function pickedFileExists(page: Page, path: string): Promise<boolean> {
       for (const name of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(name);
       await folder.getFileHandle(parts.at(-1)!);
       return true;
-    } catch {
-      return false;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "NotFoundError") return false;
+      throw error;
     }
   }, path);
 }
@@ -495,7 +496,9 @@ test("browser native curation preserves animated copies and freshly stamps the s
   await page.getByRole("treeitem", { name: /^curation-native\.tkrscn,/ }).dblclick();
   const scope = page.locator("body");
   const saveScene = async (): Promise<void> => { await page.getByRole("button", { name: "Save active editor", exact: true }).click(); };
-  await runNativeCurationCopyProof(scope, expect, (path) => readPickedFile(page, path), saveScene);
+  await runNativeCurationCopyProof(scope, expect, (path) => readPickedFile(page, path), saveScene, async (path) => {
+    expect(await pickedFileExists(page, path)).toBe(false);
+  });
   await installPickedFiles(page, fixtures.managed);
   await runManagedCurationBrushProof(scope, expect, (path) => readPickedFile(page, path), saveScene);
 });

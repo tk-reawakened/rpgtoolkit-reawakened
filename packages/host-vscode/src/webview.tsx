@@ -1,9 +1,9 @@
-import { projectLayoutOwnerForDocumentPath, projectLayoutOfMain, resolveReservedFolderPath } from "@tk-reawakened/editor-model";
+import { projectLayoutOwnerForDocumentPath, projectLayoutOfMain, resolveReservedFolderPath, type ProjectLayout } from "@tk-reawakened/editor-model";
 import type { CurationRequest, CurationSnapshot, TilesetCurationPort } from "@tk-reawakened/editor-model";
 import { clipboardFromApi, platformError, type Capability, type PlatformResult } from "@tk-reawakened/platform-services";
 import { mount, mountTilesetCuration, type SpriteViewDocument, type ViewContext, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { RemoteDocument, canVisitPath, isSpriteSnapshot, type BridgeMessage } from "./document-bridge.js";
-import { parseTilesetCurationBridgeRequest } from "./tileset-curation-bridge.ts";
+import { parseTilesetCurationBridgeRequest } from "./tileset-curation-bridge.js";
 import { boardCanvasPort, startBoardShelf, type EditorPageApi } from "./board-inspector-webview.js";
 import type { BoardCanvasMessage } from "./board-inspector-wire.js";
 declare function acquireVsCodeApi(): EditorPageApi;

@@ -13,6 +13,7 @@ import { createElement, render } from "preact";
 import { createBrowserSession } from "../dist/brush.js";
 import { TilesetBrowser } from "../dist/tileset-browser.js";
 import type { TilesetCurationPanelProps } from "../src/tileset-curation-panel.tsx";
+import { TilesetCurationPanel } from "../dist/tileset-curation-panel.js";
 
 const painted = new WeakMap<HTMLCanvasElement, ImageData>();
 let commandScopeRegistry: typeof CommandScopeRegistry;
@@ -39,6 +40,7 @@ after(() => { mock.restoreAll(); GlobalRegistrator.unregister(); });
 const MAIN = "Main/example.gam";
 const A = "Tiles/a.tst";
 const B = "Tiles/b.tst";
+const C = "Tiles/c.tst";
 const PROJECT = "memory-project";
 function sheet(colors: readonly number[]): Uint8Array {
   const detail = tilesetDetail(1)!;
@@ -200,6 +202,75 @@ test("unmount invalidates an in-flight confirmation receiver before it can publi
     deepEqual(view.publications, [], "stale snapshots must not publish UI refresh notifications");
   } finally { view.dispose(); }
 });
+test("replaced receiving ports ignore already-produced obsolete replies", async () => {
+  for (const reply of ["success", "error", "closed"] as const) {
+    const original = fixture();
+    const replacement = fixture({ [A]: sheet([90, 100]) });
+    const targetAction = reply === "success" ? "operate" : reply === "error" ? "review" : "cancel";
+    let notifyProduced!: () => void;
+    const produced = new Promise<void>((resolve) => { notifyProduced = resolve; });
+    let releaseReply!: () => void;
+    const release = new Promise<void>((resolve) => { releaseReply = resolve; });
+    let initialDone: Promise<void> = Promise.resolve();
+    let oldReplyDone: Promise<void> = Promise.resolve();
+    let replacementDone: Promise<void> = Promise.resolve();
+    let closeCount = 0;
+    const originalPort: TilesetCurationPanelProps["port"] = {
+      dispatch: (request, receivesCurrent) => {
+        if (request.action === targetAction) {
+          const delayedReply = (async (): Promise<PlatformResult<CurationSnapshot>> => {
+            const result = reply === "error"
+              ? platformError("io-error", "Obsolete port error")
+              : await original.port.dispatch(request, receivesCurrent);
+            notifyProduced();
+            await release;
+            return result;
+          })();
+          oldReplyDone = delayedReply.then(() => undefined);
+          return delayedReply;
+        }
+        const result = original.port.dispatch(request, receivesCurrent);
+        if (request.action === "open") initialDone = result.then(() => undefined);
+        return result;
+      },
+    };
+    const replacementPort: TilesetCurationPanelProps["port"] = {
+      dispatch: (request, receivesCurrent) => {
+        const result = replacement.port.dispatch(request, receivesCurrent);
+        replacementDone = result.then(() => undefined);
+        return result;
+      },
+    };
+    const root = document.createElement("div");
+    document.body.append(root);
+    const props: TilesetCurationPanelProps = {
+      port: originalPort,
+      initialRequest: { action: "open", path: A },
+      onClose: () => { closeCount += 1; },
+    };
+    await act(() => { render(createElement(TilesetCurationPanel, props), root); });
+    await flush({ settled: () => initialDone });
+    const actionButton = reply === "success" ? "Blank" : reply === "error" ? "Review" : "Cancel";
+    await act(() => { button(root, actionButton).click(); });
+    await produced;
+
+    await act(() => { render(createElement(TilesetCurationPanel, { ...props, port: replacementPort }), root); });
+    await flush({ settled: () => replacementDone });
+    const left = root.querySelector<HTMLElement>('[aria-label="Left tileset"]')!;
+    equal(left.querySelector(".tkr-curation-pages span")?.textContent, "1–2 of 2", `${reply}: replacement snapshot is visible before old reply`);
+    equal(canvasPixel(left.querySelector<HTMLCanvasElement>(".tkr-curation-tile canvas"), 0, 0)[0], 90);
+
+    releaseReply();
+    await flush({ settled: () => oldReplyDone });
+    equal(left.querySelector(".tkr-curation-pages span")?.textContent, "1–2 of 2", `${reply}: obsolete reply cannot replace current snapshot`);
+    equal(canvasPixel(left.querySelector<HTMLCanvasElement>(".tkr-curation-tile canvas"), 0, 0)[0], 90);
+    ok(!root.querySelector('[role="status"]'), `${reply}: obsolete error cannot change current status`);
+    equal(closeCount, 0, `${reply}: obsolete closed result cannot close replacement`);
+    await act(() => { render(null, root); });
+    root.remove();
+  }
+});
+
 
 test("draft commands use the real session and cancellation preserves source bytes and history", async () => {
   const f = fixture(); const original = f.services.bytesOf(A)!;
@@ -357,6 +428,29 @@ test("each pane keeps its own pending page start and registered page action", as
     deepEqual(view.requests.at(-1), { action: "page", pane: "left", start: 65 });
     equal(view.snapshots.at(-1)?.left?.pageStart, 65);
     equal(view.snapshots.at(-1)?.right?.pageStart, 33);
+  } finally { view.dispose(); }
+});
+test("choosing a smaller tileset resets only that pane's pending page input", async () => {
+  const f = fixture({ [A]: sheet(Array.from({ length: 70 }, (_, index) => index + 10)), [C]: sheet(Array.from({ length: 70 }, (_, index) => index + 20)) });
+  const view = await mountPanel(f.port);
+  try {
+    const right = view.root.querySelector<HTMLElement>('[aria-label="Right tileset"]')!;
+    await enter(right.querySelector<HTMLSelectElement>("select")!, C);
+    await flush(view);
+    const left = view.root.querySelector<HTMLElement>('[aria-label="Left tileset"]')!;
+    await enter(left.querySelector<HTMLInputElement>(".tkr-curation-pages input")!, "65");
+    await enter(right.querySelector<HTMLInputElement>(".tkr-curation-pages input")!, "33");
+
+    await enter(left.querySelector<HTMLSelectElement>("select")!, B);
+    await flush(view);
+    equal(left.querySelector<HTMLInputElement>(".tkr-curation-pages input")?.value, "1", "switching from the long set to the two-tile set clears its pending page");
+    equal(right.querySelector<HTMLInputElement>(".tkr-curation-pages input")?.value, "33", "the other pane keeps its unsubmitted page");
+    await act(() => button(left, "Show page").click());
+    await flush(view);
+    deepEqual(view.requests.at(-1), { action: "page", pane: "left", start: 1 });
+    await act(() => button(right, "Show page").click());
+    await flush(view);
+    deepEqual(view.requests.at(-1), { action: "page", pane: "right", start: 33 });
   } finally { view.dispose(); }
 });
 
@@ -782,10 +876,13 @@ test("discarding a listed accepted buffer works directly from failed-publication
     ok(!button(view.root, "Discard accepted buffer").disabled);
     await click(view, "Discard accepted buffer");
     deepEqual(view.requests.at(-1), { action: "discard-accepted", path: A });
-    equal(view.snapshots.at(-1)?.needsRecovery, true);
+    equal(view.snapshots.at(-1)?.needsRecovery, false, "explicit discard returns the curator to normal editing");
     deepEqual(view.snapshots.at(-1)?.acceptedUnsaved, []);
     equal(f.workspace.curationPending(A), null);
     deepEqual(opened.document.serialize(), sheet([10, 20, 30]));
     deepEqual(f.services.bytesOf(A), sheet([10, 20, 30]));
+    await click(view, "Blank");
+    equal(view.snapshots.at(-1)?.left?.tileCount, 4, "normal draft commands work after explicit discard");
+    equal(view.snapshots.at(-1)?.needsRecovery, false);
   } finally { view.dispose(); }
 });

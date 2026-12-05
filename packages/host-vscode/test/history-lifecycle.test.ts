@@ -4,13 +4,15 @@ import { deepEqual, equal, ok, rejects } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createEmptyMainFile, writeMainFile } from "@tk-reawakened/editor-model/testing";
-import { asMainDocument, createDocumentWorkspace } from "@tk-reawakened/editor-model";
+import { asMainDocument, createDocumentWorkspace, kindById } from "@tk-reawakened/editor-model";
 import { platformError } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { recoverMainDocument, resolveRecoveryConflict } from "@tk-reawakened/host-vscode/testing";
 import { createGameEditorProvider, type GameDocument, type GameEditEvent, type GameEditorPort, type GameEditorProvider, type UriLike } from "../src/custom-editor.ts";
 import { registerBoardUpgradeCommands } from "../src/board-upgrade-commands.ts";
 import { createVscodeTilesetCurationPort } from "../src/tileset-curation-host.ts";
+import { encodeBackup } from "../src/document-backup.ts";
+import type { BridgeMessage } from "../src/document-bridge.ts";
 const boardExample = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/board/board_minor4.brd", import.meta.url)));
 
 const PATH = "Main/example.gam";
@@ -221,11 +223,13 @@ function curationHarness(main: Uint8Array) {
   const backups = new Map<string, Uint8Array>();
   let backupSequence = 0;
   let nextTargetWrite: (() => Promise<void>) | null = null;
+  let nextTargetRead: (() => Promise<void>) | null = null;
   let refuse = false;
   let bypassWorkbenchCallback = false;
   let bypassWorkbenchRevert = false;
   let beforeWorkbenchRevert: (() => void) | null = null;
   let workbenchSaves = 0;
+  let workbenchReverts = 0;
   let contentChanges = 0;
   const events: GameEditEvent<UriLike>[] = [];
   let prompts = 0;
@@ -235,6 +239,14 @@ function curationHarness(main: Uint8Array) {
     folderOf: () => folder,
     fileSystem: () => ({
       ...host.fs,
+      readProject: async (project, path) => {
+        if (path === curationPath && nextTargetRead !== null) {
+          const onRead = nextTargetRead;
+          nextTargetRead = null;
+          await onRead();
+        }
+        return host.fs.readProject(project, path);
+      },
       writeProject: async (project, path, bytes) => {
         if (path === curationPath && refuse) {
           refuse = false;
@@ -264,6 +276,7 @@ function curationHarness(main: Uint8Array) {
       return target;
     },
     runCustomDocumentRevert: async (target) => {
+      workbenchReverts += 1;
       if (bypassWorkbenchRevert) return;
       const before = beforeWorkbenchRevert;
       beforeWorkbenchRevert = null;
@@ -278,16 +291,20 @@ function curationHarness(main: Uint8Array) {
     createCurationPort: createVscodeTilesetCurationPort,
   }, (event) => { events.push(event); });
   const { workspace } = provider.workspaceFor(folder);
-  async function publishCuration() {
+  async function publishCuration(
+    expectedBefore: Uint8Array = curationBefore,
+    bytes: Uint8Array = curationAfter,
+    checkpointBefore: Uint8Array = expectedBefore,
+  ) {
     const authority = {
       reviewId: "workbench", purpose: "initial" as const, restores: null, isCurrent: () => true,
       unchangedPrerequisites: [], validate: async () => null, guard: async () => null, onAccepted: null,
     };
     const prepared = await workspace.checkpoints.prepareCuration(
-      [{ path: curationPath, bytes: curationAfter, expectedBefore: curationBefore, checkpointBefore: curationBefore }],
+      [{ path: curationPath, bytes, expectedBefore, checkpointBefore }],
       { mainPath: PATH, projectFolder: "" }, authority,
     );
-    ok(prepared.ok);
+    ok(prepared.ok, prepared.ok ? "" : prepared.error.message);
     const publication = await workspace.checkpoints.publishCuration(prepared.value.id, authority);
     ok(publication.ok);
     return publication.value.files[0]!;
@@ -303,10 +320,14 @@ function curationHarness(main: Uint8Array) {
     host, provider, workspace, uri, events, publishCuration, failCuration,
     skipWorkbenchCallback: () => { bypassWorkbenchCallback = true; },
     skipWorkbenchRevertCallback: () => { bypassWorkbenchRevert = true; },
+    refuseNextWrite: () => { refuse = true; },
     editBeforeWorkbenchRevert: (edit: () => void) => { beforeWorkbenchRevert = edit; },
     pauseNextWrite: (beforeWrite: () => Promise<void>) => { nextTargetWrite = beforeWrite; },
+    pauseNextRead: (onRead: () => Promise<void>) => { nextTargetRead = onRead; },
+    storeBackup: (id: string, bytes: Uint8Array) => { backups.set(id, bytes.slice()); },
     get contentChanges() { return contentChanges; },
     get workbenchSaves() { return workbenchSaves; },
+    get workbenchReverts() { return workbenchReverts; },
     get prompts() { return prompts; },
   };
 }
@@ -314,6 +335,37 @@ function curationHarness(main: Uint8Array) {
 const rootMainResult = writeMainFile({ ...createEmptyMainFile(), major: 2, minor: 9, projectPath: "" });
 ok(rootMainResult.ok);
 const rootMain = rootMainResult.value;
+
+test("two provider receivers keep matching local gesture tokens in separate native Undo entries (#4534)", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(PATH), undefined);
+  const original = document.model.serialize();
+  const makeReceiver = () => {
+    let receive!: (message: unknown) => unknown;
+    let dispose!: () => void;
+    f.provider.resolveCustomEditor(document, {
+      onDidReceiveMessage: (listener) => { receive = listener; return { dispose() {} }; },
+      onDidDispose: (listener) => { dispose = listener; return { dispose() {} }; },
+      postMessage: async () => true,
+    });
+    return { receive: async (message: unknown) => { await receive(message); }, dispose: () => dispose() };
+  };
+  const first = makeReceiver();
+  const second = makeReceiver();
+  await first.receive({ type: "edit", command: { type: "set-game-title", title: "First view" }, requestId: "first", coalesce: "typing" });
+  equal(f.events.length, 1);
+  const firstBytes = document.model.serialize();
+  await second.receive({ type: "edit", command: { type: "set-game-title", title: "Second view" }, requestId: "second", coalesce: "typing" });
+  equal(f.events.length, 2, "the second provider receiver registers a separate native undo entry");
+  f.events[1]!.undo();
+  deepEqual(document.model.serialize(), firstBytes, "Undo for the second receiver restores the first receiver's edit");
+  f.events[0]!.undo();
+  deepEqual(document.model.serialize(), original, "Undo for the first receiver restores the original bytes");
+  first.dispose();
+  second.dispose();
+  document.dispose();
+  f.workspace.dispose();
+});
 
 test("Workbench Save As refuses a pending curation source accepted during editor settlement", async () => {
   const f = curationHarness(rootMain);
@@ -356,6 +408,7 @@ test("Workbench Revert clears only the discarded curation guard and never asks a
   await f.provider.revertCustomDocument(document);
   deepEqual(settlements, ["query", "revert"]);
   equal(f.prompts, 0);
+  equal(f.workbenchReverts, 0, "the delivered native Revert callback does not request a nested Revert");
   equal(f.workspace.curationPending(curationPath), null);
   deepEqual(document.model.serialize(), curationBefore);
   ok(document.model.restoreVersion(curationAfter).ok);
@@ -366,12 +419,31 @@ test("Workbench Revert clears only the discarded curation guard and never asks a
   f.workspace.dispose();
 });
 
+test("curator-originated discard asks the workbench to deliver native Revert once", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  const pending = f.workspace.curationPending(curationPath);
+  ok(pending);
+  const discarded = await f.workspace.discardCurationPending(curationPath, pending.acceptedEditId);
+  ok(discarded.ok);
+  equal(f.workbenchReverts, 1);
+  equal(f.workspace.curationPending(curationPath), null);
+  deepEqual(document.model.serialize(), curationBefore);
+  document.dispose();
+  f.workspace.dispose();
+});
+
 test("curator Revert keeps the accepted buffer when VS Code does not deliver native Revert", async () => {
   const f = curationHarness(rootMain);
   const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
   await f.failCuration();
   f.skipWorkbenchRevertCallback();
-  await rejects(f.provider.revertCustomDocument(document), /did not deliver native Revert/);
+  const pending = f.workspace.curationPending(curationPath);
+  ok(pending);
+  const discarded = await f.workspace.discardCurationPending(curationPath, pending.acceptedEditId);
+  ok(!discarded.ok && discarded.reason === "failed");
+  if (!discarded.ok && discarded.reason === "failed") ok(discarded.failure.message.includes("did not deliver native Revert"));
   ok(f.workspace.curationPending(curationPath));
   deepEqual(document.model.serialize(), curationAfter);
   deepEqual(f.host.bytesOf(curationPath), curationBefore);
@@ -384,11 +456,53 @@ test("curator Revert refuses a newer edit accepted before VS Code delivers nativ
   const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
   await f.failCuration();
   f.editBeforeWorkbenchRevert(() => { ok(document.model.restoreVersion(curationBefore).ok); });
-  await rejects(f.provider.revertCustomDocument(document), /newer work was kept|changed after curation was accepted/i);
+  const pending = f.workspace.curationPending(curationPath);
+  ok(pending);
+  const discarded = await f.workspace.discardCurationPending(curationPath, pending.acceptedEditId);
+  ok(!discarded.ok && discarded.reason === "failed");
+  if (!discarded.ok && discarded.reason === "failed") ok(/newer work was kept|changed after curation was accepted/i.test(discarded.failure.message));
   ok(f.workspace.curationPending(curationPath));
   deepEqual(document.model.serialize(), curationBefore);
   deepEqual(f.host.bytesOf(curationPath), curationBefore);
   document.dispose();
+  f.workspace.dispose();
+});
+
+test("closing the provider curator during recovered discard's disk read retains its bytes and guard (#4536)", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  const backup = await f.provider.backupCustomDocument(document, f.uri("backup/revoked-discard"));
+  document.dispose();
+  const recovered = await f.provider.openCustomDocument(f.uri(curationPath), backup.id);
+  let receive!: (message: unknown) => unknown;
+  let dispose!: () => void;
+  const replies: BridgeMessage[] = [];
+  f.provider.resolveCustomEditor(recovered, {
+    onDidReceiveMessage: (listener) => { receive = listener; return { dispose() {} }; },
+    onDidDispose: (listener) => { dispose = listener; return { dispose() {} }; },
+    postMessage: async (message) => {
+      replies.push(message as BridgeMessage);
+      if (message.type === "settle") await receive({ type: "settled", requestId: message.requestId, ok: true });
+      return true;
+    },
+  });
+  const readStarted = Promise.withResolvers<void>();
+  const finishRead = Promise.withResolvers<void>();
+  f.pauseNextRead(async () => { readStarted.resolve(); await finishRead.promise; });
+  const discarding = Promise.resolve(receive({
+    type: "tileset-curation", requestId: "revoke-discard",
+    request: { action: "discard-accepted", path: curationPath },
+  }));
+  await Promise.race([readStarted.promise, discarding.then(() => { throw new Error(`Recovered discard completed before disk read: ${JSON.stringify(replies.at(-1))}`); })]);
+  dispose();
+  finishRead.resolve();
+  await discarding;
+  equal(replies.some((message) => message.type === "tileset-curation-result"), false, "the revoked receiver cannot receive a discard result");
+  deepEqual(recovered.model.serialize(), curationAfter);
+  ok(f.workspace.curationPending(curationPath), "the accepted revision remains guarded");
+  deepEqual(f.host.bytesOf(curationPath), curationBefore);
+  recovered.dispose();
   f.workspace.dispose();
 });
 
@@ -578,6 +692,52 @@ test("registration without a receiving provider invocation is not a curation rec
   deepEqual(document.model.serialize(), curationAfter);
   ok(f.workspace.curationPending(curationPath) !== null);
   document.dispose();
+  f.workspace.dispose();
+});
+
+test("successful receipted repair clears recovered conflict while preserving a newer edit (#4539)", async () => {
+  const f = curationHarness(rootMain);
+  const original = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  const backup = await f.provider.backupCustomDocument(original, f.uri("backup/receipted-repair"));
+  original.dispose();
+
+  const recovered = await f.provider.openCustomDocument(f.uri(curationPath), backup.id);
+  const recoveredPending = f.workspace.curationPending(curationPath);
+  ok(recoveredPending);
+  equal(recoveredPending.authorityExactAtBackup, true);
+  deepEqual(recovered.model.serialize(), curationAfter);
+  ok(recovered.model.getSnapshot().conflict);
+  const disk = await f.host.fs.readProject("memory-project", curationPath);
+  ok(disk.ok);
+  deepEqual(disk.value, curationBefore);
+
+  f.refuseNextWrite();
+  const failedRepair = await f.publishCuration(curationAfter, curationAfter, curationBefore);
+  equal(failedRepair.status, "failed");
+  ok(recovered.model.getSnapshot().conflict, "a failed receipt cannot clear recovery conflict state");
+  ok(f.workspace.curationPending(curationPath));
+  deepEqual(f.host.bytesOf(curationPath), curationBefore);
+
+  const writing = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  f.pauseNextWrite(async () => { writing.resolve(); await finish.promise; });
+  const repairing = f.publishCuration(curationAfter, curationAfter, curationBefore);
+  await Promise.race([writing.promise, repairing.then(() => { throw new Error("Repair did not reach target write"); })]);
+  const newer = recovered.model.restoreVersion(curationBefore, "Newer recovered edit");
+  ok(newer.ok);
+  recovered.didEdit(newer.editId);
+  finish.resolve();
+  const repaired = await repairing;
+  equal(repaired.status, "written");
+  equal(f.workspace.curationPending(curationPath), null);
+  const state = recovered.model.getSnapshot();
+  equal(state.conflict, null, "successful receipt clears the stale recovery conflict");
+  equal(state.saveError, null);
+  equal(state.dirty, true, "the newer edit remains unsaved after the repair receipt");
+  deepEqual(recovered.model.serialize(), curationBefore);
+  deepEqual(f.host.bytesOf(curationPath), curationAfter, "only the freshly reviewed bytes reach disk");
+  recovered.dispose();
   f.workspace.dispose();
 });
 test("registered VS Code board command saves an edit through the workbench and native Undo survives close/reopen", async () => {

@@ -457,6 +457,8 @@ export async function runVscodeCurationProof(
   const scope = nativeFrame.locator("body");
   await runNativeCurationCopyProof(scope, expect, host.readBacking, async () => {
     await scope.getByRole("region", { name: "Scene terrain editor", exact: true }).getByRole("button", { name: "Save", exact: true }).click();
+  }, async (path) => {
+    await expect(host.readBacking(path)).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   // This host cannot safely read managed dependencies; keep that existing boundary observable.

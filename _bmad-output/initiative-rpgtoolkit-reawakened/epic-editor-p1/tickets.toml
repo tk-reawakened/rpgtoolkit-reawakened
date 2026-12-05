@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 167
+next_id = 183
 
 [[entry]]
 id = 2
@@ -1528,5 +1528,133 @@ id = 166
 tracker_id = "#4526"
 type = "bug"
 title = "Wait for asynchronous native curation publication with bounded backoff"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 167
+tracker_id = "#4527"
+type = "bug"
+title = "Avoid requesting native Revert from its already-delivered provider callback"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 168
+tracker_id = "#4528"
+type = "bug"
+title = "Recover valid curation backups when their reviewed disk baseline is malformed"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 169
+tracker_id = "#4529"
+type = "bug"
+title = "Store curation hot-exit pixel payloads as bounded binary sections"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 170
+tracker_id = "#4530"
+type = "bug"
+title = "Reset only the changed tileset pane’s pending page input"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 171
+tracker_id = "#4531"
+type = "bug"
+title = "Refresh curator drafts after discarding an accepted unsaved buffer"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 172
+tracker_id = "#4532"
+type = "bug"
+title = "Ignore curator replies after their receiving port has been replaced"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 173
+tracker_id = "#4533"
+type = "bug"
+title = "Clear an individually failed curator pane refresh after durable publication"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 174
+tracker_id = "#4534"
+type = "bug"
+title = "Exercise matching gesture tokens through two real custom-editor receivers"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 175
+tracker_id = "#4535"
+type = "bug"
+title = "Prove curation leaves generated outputs untouched until provider rebuild"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 176
+tracker_id = "#4536"
+type = "bug"
+title = "Prove recovered-buffer discard stops when its curator closes during the disk read"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 177
+tracker_id = "#4537"
+type = "bug"
+title = "Prove terrain-panel close aborts pending brush reads and subscriptions"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 178
+tracker_id = "#4538"
+type = "bug"
+title = "Challenge generated output claims appearing after recovery protection is written"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 179
+tracker_id = "#4539"
+type = "bug"
+title = "Clear recovered conflict state after a successful receipted curation repair"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 180
+tracker_id = "#4540"
+type = "bug"
+title = "Clear failed-buffer dirty state after explicit Revert to valid persisted content"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 181
+tracker_id = "#4541"
+type = "bug"
+title = "Keep live draft and external-text guards after curation discard"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 182
+tracker_id = "#4542"
+type = "bug"
+title = "Restore failed-publication curator discard interaction after exact Revert"
 after = [5]
 hitl = false

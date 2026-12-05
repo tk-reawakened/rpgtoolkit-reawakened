@@ -5,8 +5,8 @@ import type { PlatformResult } from "@tk-reawakened/platform-services";
  * A hot-exit backup is the document's own bytes. Held field text or reviewed curation authority uses a versioned envelope
  * followed by those bytes. The older held-text envelope remains readable; ordinary backups stay as bare document bytes.
  */
+const BACKUP_ENVELOPE = "TKR-DOCUMENT-BACKUP-3\n";
 const HELD_ENVELOPE = "TKR-HELD-TEXT-1\n";
-const BACKUP_ENVELOPE = "TKR-DOCUMENT-BACKUP-2\n";
 
 /** The bytes VS Code keeps for `document`, its held field text, and pending reviewed curation authority. */
 export function encodeBackup(document: Pick<AnyDocument, "serialize" | "getSnapshot" | "editRevision">, pending: CurationPendingState | null = null): Uint8Array {
@@ -22,18 +22,36 @@ export function encodeBackup(document: Pick<AnyDocument, "serialize" | "getSnaps
     return out;
   }
   const headEditId = snapshot.edits.at(-1)?.editId ?? null;
-  const serializedPending = {
-    ...pending,
-    acceptedBuffer: [...pending.acceptedBuffer],
-    reviewedDisk: pending.reviewedDisk === null ? null : [...pending.reviewedDisk],
-    authorityExactAtBackup: pending.authorityExactAtBackup
-      && document.editRevision === pending.acceptedRevision
-      && headEditId === pending.acceptedEditId,
+  const acceptedBuffer = pending.acceptedBuffer;
+  const reviewedDisk = pending.reviewedDisk;
+  const metadata = {
+    held,
+    pending: {
+      path: pending.path,
+      groupId: pending.groupId,
+      acceptedEditId: pending.acceptedEditId,
+      acceptedRevision: pending.acceptedRevision,
+      documentLength: bytes.byteLength,
+      acceptedBufferLength: acceptedBuffer.byteLength,
+      reviewedDiskLength: reviewedDisk?.byteLength ?? null,
+      authorityExactAtBackup: pending.authorityExactAtBackup
+        && document.editRevision === pending.acceptedRevision
+        && headEditId === pending.acceptedEditId,
+    },
   };
-  const head = new TextEncoder().encode(`${BACKUP_ENVELOPE}${JSON.stringify({ held, pending: serializedPending })}\n`);
-  const out = new Uint8Array(head.length + bytes.length);
-  out.set(head);
-  out.set(bytes, head.length);
+  const header = new TextEncoder().encode(JSON.stringify(metadata));
+  const prefix = new TextEncoder().encode(BACKUP_ENVELOPE);
+  const headerLength = new Uint8Array(4);
+  new DataView(headerLength.buffer).setUint32(0, header.byteLength, true);
+  const out = new Uint8Array(prefix.byteLength + headerLength.byteLength + header.byteLength
+    + bytes.byteLength + acceptedBuffer.byteLength + (reviewedDisk?.byteLength ?? 0));
+  let offset = 0;
+  out.set(prefix, offset); offset += prefix.byteLength;
+  out.set(headerLength, offset); offset += headerLength.byteLength;
+  out.set(header, offset); offset += header.byteLength;
+  out.set(bytes, offset); offset += bytes.byteLength;
+  out.set(acceptedBuffer, offset); offset += acceptedBuffer.byteLength;
+  if (reviewedDisk !== null) out.set(reviewedDisk, offset);
   return out;
 }
 
@@ -43,25 +61,49 @@ export function decodeBackup(backup: Uint8Array): { readonly bytes: Uint8Array; 
   const newMagic = new TextEncoder().encode(BACKUP_ENVELOPE);
   const oldMagic = new TextEncoder().encode(HELD_ENVELOPE);
   const startsWith = (magic: Uint8Array): boolean => backup.length >= magic.length && magic.every((byte, index) => backup[index] === byte);
-  if (!startsWith(newMagic) && !startsWith(oldMagic)) return { bytes: backup, held: {}, pending: null };
-  const magic = startsWith(newMagic) ? newMagic : oldMagic;
-  const end = backup.indexOf(0x0a, magic.length);
-  if (end < 0) {
-    if (magic === newMagic) throw new Error("The curation backup envelope is incomplete.");
-    return { bytes: backup, held: {}, pending: null };
-  }
-  try {
-    const parsed: unknown = JSON.parse(decoder.decode(backup.subarray(magic.length, end)));
-    if (magic === newMagic) {
-      if (typeof parsed !== "object" || parsed === null || !("held" in parsed) || !("pending" in parsed)) throw new Error("The curation backup envelope is invalid.");
-      const held = parseHeldText(parsed.held);
-      const pending = parsePendingCuration(parsed.pending);
-      if (pending === null) throw new Error("The curation backup is missing its pending authority.");
-      return { bytes: backup.subarray(end + 1), held, pending };
+  if (startsWith(newMagic)) {
+    const lengthOffset = newMagic.byteLength;
+    if (backup.byteLength < lengthOffset + 4) throw new Error("The curation backup envelope is incomplete.");
+    const headerLength = new DataView(backup.buffer, backup.byteOffset + lengthOffset, 4).getUint32(0, true);
+    const headerOffset = lengthOffset + 4;
+    const payloadOffset = headerOffset + headerLength;
+    if (payloadOffset > backup.byteLength) throw new Error("The curation backup envelope is incomplete.");
+    const parsed: unknown = JSON.parse(decoder.decode(backup.subarray(headerOffset, payloadOffset)));
+    if (typeof parsed !== "object" || parsed === null || !("held" in parsed) || !("pending" in parsed)) {
+      throw new Error("The curation backup envelope is invalid.");
     }
+    const held = parseHeldText(parsed.held);
+    const pending = parsePendingCuration(parsed.pending);
+    if (pending === null) throw new Error("The curation backup is missing its pending authority.");
+    const reviewedLength = pending.reviewedDiskLength ?? 0;
+    const expectedLength = payloadOffset + pending.documentLength + pending.acceptedBufferLength + reviewedLength;
+    if (!Number.isSafeInteger(expectedLength) || expectedLength !== backup.byteLength) {
+      throw new Error("The curation backup payload lengths are invalid.");
+    }
+    const bytesEnd = payloadOffset + pending.documentLength;
+    const acceptedEnd = bytesEnd + pending.acceptedBufferLength;
+    const reviewedDisk = pending.reviewedDiskLength === null ? null : backup.subarray(acceptedEnd);
+    return {
+      bytes: backup.subarray(payloadOffset, bytesEnd),
+      held,
+      pending: {
+        path: pending.path,
+        groupId: pending.groupId,
+        acceptedEditId: pending.acceptedEditId,
+        acceptedRevision: pending.acceptedRevision,
+        acceptedBuffer: backup.subarray(bytesEnd, acceptedEnd),
+        reviewedDisk,
+        authorityExactAtBackup: pending.authorityExactAtBackup,
+      },
+    };
+  }
+  if (!startsWith(oldMagic)) return { bytes: backup, held: {}, pending: null };
+  const end = backup.indexOf(0x0a, oldMagic.length);
+  if (end < 0) return { bytes: backup, held: {}, pending: null };
+  try {
+    const parsed: unknown = JSON.parse(decoder.decode(backup.subarray(oldMagic.length, end)));
     return { bytes: backup.subarray(end + 1), held: parseHeldText(parsed), pending: null };
-  } catch (error) {
-    if (magic === newMagic) throw error;
+  } catch {
     return { bytes: backup, held: {}, pending: null };
   }
 }
@@ -76,24 +118,30 @@ function parseHeldText(value: unknown): Readonly<Record<string, HeldText>> {
   return held;
 }
 
-function parsePendingCuration(value: unknown): CurationPendingState | null {
+type PendingCurationEnvelope = Omit<CurationPendingState, "acceptedBuffer" | "reviewedDisk"> & {
+  readonly documentLength: number;
+  readonly acceptedBufferLength: number;
+  readonly reviewedDiskLength: number | null;
+};
+
+function parsePendingCuration(value: unknown): PendingCurationEnvelope | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)
     || !("path" in value) || !("groupId" in value) || !("acceptedEditId" in value) || !("acceptedRevision" in value)
-    || !("acceptedBuffer" in value) || !("reviewedDisk" in value) || !("authorityExactAtBackup" in value)) return null;
-  const parseBytes = (candidate: unknown): Uint8Array | null => Array.isArray(candidate)
-    && candidate.every((byte) => typeof byte === "number" && Number.isInteger(byte) && byte >= 0 && byte <= 255)
-    ? Uint8Array.from(candidate)
-    : null;
-  const acceptedBuffer = parseBytes(value.acceptedBuffer);
-  const reviewedDisk = value.reviewedDisk === null ? null : parseBytes(value.reviewedDisk);
+    || !("documentLength" in value) || !("acceptedBufferLength" in value) || !("reviewedDiskLength" in value)
+    || !("authorityExactAtBackup" in value)) return null;
+  const length = (candidate: unknown): candidate is number => typeof candidate === "number" && Number.isSafeInteger(candidate) && candidate >= 0;
   return typeof value.path === "string" && value.path !== ""
     && typeof value.groupId === "string" && value.groupId !== ""
     && typeof value.acceptedEditId === "string" && value.acceptedEditId !== ""
     && typeof value.acceptedRevision === "number" && Number.isSafeInteger(value.acceptedRevision) && value.acceptedRevision >= 0
-    && acceptedBuffer !== null
-    && (value.reviewedDisk === null || reviewedDisk !== null)
+    && length(value.documentLength) && length(value.acceptedBufferLength)
+    && (value.reviewedDiskLength === null || length(value.reviewedDiskLength))
     && typeof value.authorityExactAtBackup === "boolean"
-    ? { path: value.path, groupId: value.groupId, acceptedEditId: value.acceptedEditId, acceptedRevision: value.acceptedRevision, acceptedBuffer, reviewedDisk, authorityExactAtBackup: value.authorityExactAtBackup }
+    ? {
+      path: value.path, groupId: value.groupId, acceptedEditId: value.acceptedEditId, acceptedRevision: value.acceptedRevision,
+      documentLength: value.documentLength, acceptedBufferLength: value.acceptedBufferLength,
+      reviewedDiskLength: value.reviewedDiskLength, authorityExactAtBackup: value.authorityExactAtBackup,
+    }
     : null;
 }
 
@@ -122,38 +170,47 @@ export async function recoverDocument(kind: DocumentKind, storage: DocumentStora
   if (decoded.pending !== null && decoded.pending.path !== identity.path) throw new Error(`The curation backup authority is for ${decoded.pending.path}, not ${identity.path}.`);
   const pending = decoded.pending;
   let acceptedAuthorityCanBeRestored = false;
+  let recovered: AnyDocument | null = null;
   if (pending !== null && pending.authorityExactAtBackup && pending.reviewedDisk !== null
     && sameContent(decoded.bytes, pending.acceptedBuffer)) {
     const external = await storage.readProject(identity.projectId, identity.path);
-    acceptedAuthorityCanBeRestored = external.ok && sameContent(external.value, pending.reviewedDisk);
+    if (external.ok && sameContent(external.value, pending.reviewedDisk)) {
+      const baseline = kind.create(recordingStorage, identity, pending.reviewedDisk.slice());
+      if (baseline.ok) {
+        recovered = baseline.document;
+        acceptedAuthorityCanBeRestored = true;
+      }
+    }
   }
-  const initialBytes = acceptedAuthorityCanBeRestored ? pending!.reviewedDisk! : decoded.bytes;
-  const recovered = kind.create(recordingStorage, identity, initialBytes.slice());
-  if (!recovered.ok) return recovered;
+  if (recovered === null) {
+    const fromBackup = kind.create(recordingStorage, identity, decoded.bytes.slice());
+    if (!fromBackup.ok) return fromBackup;
+    recovered = fromBackup.document;
+  }
   let recoveredPending = pending;
+  const recoveredDocument = recovered;
   if (acceptedAuthorityCanBeRestored && pending !== null) {
-    const edit = recovered.document.restoreVersion(decoded.bytes, "Recover accepted curation buffer");
+    const edit = recoveredDocument.restoreVersion(decoded.bytes, "Recover accepted curation buffer");
     if (!edit.ok) throw new Error(`Could not restore accepted curation buffer for ${identity.path}: ${edit.rejection.message}`);
-    recoveredPending = { ...pending, acceptedEditId: edit.editId, acceptedRevision: recovered.document.editRevision };
+    recoveredPending = { ...pending, acceptedEditId: edit.editId, acceptedRevision: recoveredDocument.editRevision };
   } else if (pending !== null) {
     recoveredPending = { ...pending, authorityExactAtBackup: false };
   }
-  const marker = acceptedAuthorityCanBeRestored ? null : kind.recoveryMarker(recovered.document.getSnapshot());
+  const marker = acceptedAuthorityCanBeRestored ? null : kind.recoveryMarker(recoveredDocument.getSnapshot());
   if (marker === null) {
-    markRecoveredDocumentDirty(recovered.document);
+    markRecoveredDocumentDirty(recoveredDocument);
   } else {
-    const edit = recovered.document.apply(marker as never);
+    const edit = recoveredDocument.apply(marker as never);
     if (!edit.ok) throw new Error(`Could not restore backup for ${identity.path}: ${edit.rejection.message}`);
   }
   for (const [field, held] of Object.entries(decoded.held)) {
     const command = { type: "hold-field-text", field, text: held.text, message: held.message };
-    if (kind.isCommand(command)) recovered.document.apply(command as never);
+    if (kind.isCommand(command)) recoveredDocument.apply(command as never);
   }
-  const guarded = new RecoveryDocument(kind, recovered.document, marker !== null, storage, () => lastRead, (bytes) => { expected = bytes; });
+  const guarded = new RecoveryDocument(kind, recoveredDocument, marker !== null, storage, () => lastRead, (bytes) => { expected = bytes; });
   await guarded.checkExternal();
   return { ok: true, document: guarded as unknown as AnyDocument, pending: recoveredPending };
 }
-
 /** Recover a main-file backup: `recoverDocument` for the `.gam` kind. */
 export function recoverMainDocument(storage: DocumentStorage, identity: DocumentIdentity, backup: Uint8Array): Promise<BackupRecoveryResult> {
   return recoverDocument(kindById("main")!, storage, identity, backup);
@@ -294,9 +351,15 @@ class RecoveryDocument {
     if (result.ok) { this.#pending = false; this.#saveError = null; this.#publish(); }
     return result;
   }
-  saveReviewed(groupId: string, reviewedDisk: { readonly bytes: Uint8Array | null }, editId: string, hasReceipt: () => boolean): Promise<ReviewedSaveOutcome> {
-    if (!(this.#document instanceof BinaryDocument)) return Promise.resolve({ saved: { ok: false, failure: { document: this.identity.path, kind: "write", code: null, message: "This recovered document cannot safely save reviewed curation." } }, retirement: null });
-    return this.#document.saveReviewed(groupId, reviewedDisk, editId, hasReceipt);
+  async saveReviewed(groupId: string, reviewedDisk: { readonly bytes: Uint8Array | null }, editId: string, hasReceipt: () => boolean): Promise<ReviewedSaveOutcome> {
+    if (!(this.#document instanceof BinaryDocument)) return { saved: { ok: false, failure: { document: this.identity.path, kind: "write", code: null, message: "This recovered document cannot safely save reviewed curation." } }, retirement: null };
+    const outcome = await this.#document.saveReviewed(groupId, reviewedDisk, editId, hasReceipt);
+    if (outcome.saved.ok && hasReceipt()) {
+      this.#pending = false;
+      this.#saveError = null;
+      this.#publish();
+    }
+    return outcome;
   }
   saveAs(storage: DocumentStorage, target: DocumentIdentity): Promise<SaveResult> {
     if (this.#pending && target.projectId === this.identity.projectId && target.key === this.identity.key) {

@@ -237,6 +237,16 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   #restoreGroupId: string | null = null;
   #reviewedSave: (() => Promise<SaveResult>) | null = null;
   #reviewedRevert: { readonly run: () => Promise<RevertOutcome>; result: RevertOutcome | null } | null = null;
+  #nativeRevertCallbackDelivered = false;
+  get nativeRevertCallbackDelivered(): boolean { return this.#nativeRevertCallbackDelivered; }
+  async runInsideDeliveredNativeRevert<Result>(run: () => Promise<Result>): Promise<Result> {
+    this.#nativeRevertCallbackDelivered = true;
+    try {
+      return await run();
+    } finally {
+      this.#nativeRevertCallbackDelivered = false;
+    }
+  }
   #hasNativeUndoRedoEntries = false;
   /**
    * The hot-exit backup VS Code last asked for, until it deletes it. VS Code schedules backups from edit events, and a
@@ -370,7 +380,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     if (request === null) return false;
     const unsettled = await this.settleViews("query");
     if (unsettled !== null) throw new Error(`Could not discard ${this.model.identity.path}: ${unsettled}. Nothing was reverted.`);
-    const result = await request.run();
+    const result = await this.runInsideDeliveredNativeRevert(request.run);
     request.result = result;
     if (!result.ok) throw new Error(result.reason === "failed" ? result.failure.message : "The curation buffer was not discarded.");
     const refresh = await this.settleViews("revert");
@@ -845,7 +855,8 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       isExternalCustomEditorOpen: (path) => port.isCustomDocumentOpen?.(port.uriFor(folder, path)) === true,
       discardCurationPending: async (model, revertReviewed) => {
         const document = hostDocuments.get(model);
-        return document === undefined ? await revertReviewed() : await document.revertThroughWorkbench(revertReviewed);
+        if (document === undefined || document.nativeRevertCallbackDelivered) return await revertReviewed();
+        return await document.revertThroughWorkbench(revertReviewed);
       },
       validateCurationOpenDocument: (model) => hostDocuments.get(model)?.curationHistoryRefusal() ?? null,
       externalHistory: {
@@ -1228,8 +1239,14 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       const workspace = workspaceFor(folderOfDocument(document)).workspace;
       const pendingCuration = workspace.curationPending(document.model.identity.path);
       if (pendingCuration !== null) {
-        const discarded = await workspace.discardCurationPending(document.model.identity.path, pendingCuration.acceptedEditId);
+        const unsettled = await document.settleViews("query");
+        if (unsettled !== null) throw new Error(`Could not discard ${document.model.identity.path}: ${unsettled}. Nothing was reverted.`);
+        const discarded = await document.runInsideDeliveredNativeRevert(
+          () => workspace.discardCurationPending(document.model.identity.path, pendingCuration.acceptedEditId),
+        );
         if (!discarded.ok) throw new Error(discarded.reason === "failed" ? discarded.failure.message : "The curation buffer was not discarded.");
+        const refresh = await document.settleViews("revert");
+        if (refresh !== null) throw new Error(`The curation buffer was discarded, but its editor could not be refreshed: ${refresh}.`);
         return;
       }
       const unsettled = await document.settleViews("query");

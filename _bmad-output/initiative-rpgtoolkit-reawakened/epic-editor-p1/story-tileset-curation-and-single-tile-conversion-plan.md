@@ -10,8 +10,8 @@ route_source: auto
 risk: high
 review: thorough
 review_source: pinned
-lenses_ran: [CurationLifeBlind, CurationLifeEdges, CurationLifeProof, CurationLifeIntent, CurationFormatsBlind, CurationFormatsEdges, CurationFormatsProof, CurationFormatsIntent, CurationFinalLifetime, CurationFinalFormats-2, CurationFinalSurface-2, CurationFinalAcceptance, CurationCorrectiveBlind, CurationCorrectiveEdges, CurationCorrectiveProof, CurationCorrectiveIntent]
-review_loop_iteration: 4
+lenses_ran: [CurationLifeBlind, CurationLifeEdges, CurationLifeProof, CurationLifeIntent, CurationFormatsBlind, CurationFormatsEdges, CurationFormatsProof, CurationFormatsIntent, CurationFinalLifetime, CurationFinalFormats-2, CurationFinalSurface-2, CurationFinalAcceptance, CurationCorrectiveBlind, CurationCorrectiveEdges, CurationCorrectiveProof, CurationCorrectiveIntent, CurationClosureBlind, CurationClosureEdges, CurationClosureProof, CurationClosureIntent]
+review_loop_iteration: 5
 context:
   - "{project-root}/docs/spec/editor/tileset-curation.md"
   - "{project-root}/docs/spec/formats/native-tileset.md"
@@ -372,3 +372,51 @@ The full packaged VS Code journey passes (`bg_1106`): warm board refresh, hot ex
 Additional linked verification defects: #4518–#4523 strengthen native/legacy assertions without pinning incidental spelling; #4524 permits explicit fresh review of a recovered buffer after old save authority is revoked; #4525 makes the real proof resolve its mandatory hot-exit conflict. Existing #4444 and #4499 also cover retained-frame visibility and selecting the actual visible failed recovery row.
 
 #4526 replaces an incidental five-second native publication deadline with bounded polling and backoff. The packaged proof passes without bypassing any write or confirmation; no production deadlock workaround was added.
+
+### 2026-12-05 — Closure review at `cef66a19f1`
+
+**Code review complete.** 0 decision-needed, 13 patch groups, 0 deferred, 8 rejected. All four independent lenses completed; 28 observations retain individual verdicts in the review record. The owner’s standing autonomous-delivery instruction authorizes applying the corrections without changing frozen intent. PR #4473 remains draft.
+
+- [x] [Review][Patch] Recover a valid backup when its reviewed disk baseline is malformed — #4528 [packages/host-vscode/src/document-backup.ts:125–137]
+- [x] [Review][Patch] Store hot-exit pixel payloads in bounded binary sections — #4529 [packages/host-vscode/src/document-backup.ts:25–33]
+- [x] [Review][Patch] Avoid native Revert re-entry from its delivered callback — #4527 [packages/host-vscode/src/custom-editor.ts:1227–1233]
+- [x] [Review][Patch] Ignore replies from superseded curator ports — #4532 [packages/editor-ui/src/tileset-curation-panel.tsx:184–193]
+- [x] [Review][Patch] Reset the changed pane’s page input when its tileset changes — #4530 [packages/editor-ui/src/tileset-curation-panel.tsx:193–199]
+- [x] [Review][Patch] Refresh pane drafts and history after accepted-buffer discard — #4531 [packages/editor-model/src/tileset-curation.ts:731–739]
+- [x] [Review][Patch] Clear an individually failed pane refresh after durable publication — #4533 [packages/editor-model/src/tileset-curation.ts:614–633]
+- [x] [Review][Patch] Check generated outputs before the legitimate provider rebuild — #4535 [tools/editor-vscode-test/native-curation-journey.ts:94–103]
+- [x] [Review][Patch] Prove independent Undo through two real provider receivers — #4534 [packages/host-vscode/test/custom-editor-events.test.ts:46–56]
+- [x] [Review][Patch] Prove pending brush cancellation and subscription cleanup on close — #4537 [packages/host-vscode/src/native-terrain-text-editor.ts:230–245,456–459]
+- [x] [Review][Patch] Prove recovered discard stops after receiving-view revocation — #4536 [packages/host-vscode/src/document-backup.ts:291–295]
+- [x] [Review][Patch] Challenge generated claims after recovery protection is written — #4538 [packages/editor-model/test/tileset-curation.test.ts:553–575]
+- [x] [Review][Patch] Clear recovery conflict state after a receipted repair — #4539 [packages/host-vscode/src/document-backup.ts:297–299]
+
+#### Rejected observations
+
+- Blind 1 — false: BACKUP-2 belongs only to this unmerged PR. Pinned main `14fd5f8` writes bare/HELD-TEXT-1 backups, whose readability remains required; no shim for an unpublished checkpoint is required.
+- Blind 5 — false: explicit discard returns to valid current persisted content. The receiving Revert checks the current buffer revision and receiver before and after reading; newer disk bytes are retained, not overwritten.
+- Edge 1 — false: same unpublished-envelope boundary; the reviewer withdrew the compatibility claim.
+- Edge 3 — false: current valid disk is an allowed discard destination; the reviewer withdrew and found no lost-newer-buffer sequence.
+- Proof Other 1 — false: the comparison checkpoint’s BACKUP-2 is not a released backup contract; bare and HELD-TEXT-1 remain supported.
+- Intent 1 — false as a defect: native tab navigation is the actual VS Code return route; that host has no browser-only Return to board control.
+- Intent 2 — false as a defect: the approved capability boundary deliberately pairs browser positive managed-brush proof with packaged VS Code unchanged-file refusal.
+- Intent 3 — false as a defect: the hot-exit shape changes only within the unpublished feature, not a released authored format or schema-4 checkpoint contract.
+
+Fresh CI also found three type errors in the separate VS Code webview project (#4509). The retained ProjectLayout import, cross-project `.js` import and page-only close-message type are corrected; that exact webview project and both changed files’ ESLint pass. Future joined verification includes `tsconfig.webview.json`, not only the host project.
+
+Parent correction review also found the underlying explicit-Revert dirty-state bug (#4540) and rejected a path-scoped admission workaround that bypassed live held-draft and authoritative-text guards (#4541). Both are in scope rather than deferred:
+
+- [x] [Review][Patch] Clear rejected-buffer dirty state only after successful explicit Revert to valid persisted bytes — #4540 [packages/editor-model/src/binary-document.ts:960–987]
+- [x] [Review][Patch] Remove the discard-path admission exception and retain new held-draft/external-text refusals — #4541 [packages/editor-model/src/tileset-curation.ts:140–153]
+
+The UI corrections pass all 24 mounted panel tests, test TypeScript and focused ESLint. Removing the post-await receiver guard reproduced stale four-tile content replacing the current two-tile surface; removing the changed-set reset retained page `65` instead of `1`. Both mutations were restored before the passing checks. Joined real-host verification remains pending.
+
+The model corrections pass all 91 lifecycle and curation tests, test TypeScript and focused ESLint. Explicit Revert only clears failed-write uncertainty for a valid persisted version different from the exact unreceipted attempted bytes; identical failed bytes remain untrusted. Invalid, missing, read-failed and stale-receiver cases retain protection. The path-scoped admission workaround is removed: new held drafts and authoritative text still refuse structural review. Removing the late generated-claim receiving check made the new post-protection test incorrectly publish; the guard was restored before the passing checks.
+
+The native host slice passes 45 focused tests (each under one second), host source TypeScript and focused ESLint. Its new provider-level tests cover distinct Undo entries, mid-read receiver revocation, pending brush cancellation and receipted repair; negative-control evidence is being collected separately.
+
+The first joined run passed 159 of 160 affected tests and all scoped typechecks, but exposed a panel recovery-discard integration mismatch (#4542), subsequently corrected below. GitHub refused another native child on #1359 because the parent reached its 100-sub-issue limit; #4542 is linked via this plan, its BMAD ticket and the Project board.
+
+#4542 was a stale test expectation: explicit discard correctly exits recovery mode after restoring valid persisted content. The corrected panel test verifies the buffer and disk bytes, cleared recovery state, and a subsequent usable Blank action. Joined verification then passed all 160 affected model, UI and host tests, the separate VS Code webview project, production and test typechecks, and focused ESLint (`bg_1122`, 7.83s). Both real-host journeys passed after the generated-file negative control was restored (`bg_1116`, `bg_1124`).
+
+Both real hosts now verify generated TST/TAN/board outputs are absent before and after curator publication, before provider rebuild; the browser and freshly packaged VS Code journeys pass (`bg_1116`, `bg_1124`). Injecting a generated TST after curator copy made the real browser proof fail at the pre-rebuild assertion; the mutation was removed before the passing run. The three provider negative controls were performed in a separate disposable copy and restored: document-wide Undo scope produced one entry instead of two; unguarded recovered Revert discarded the protected buffer; and removing disposal cancellation left both reader subscriptions attached. All 45 host tests passed after restoration.
