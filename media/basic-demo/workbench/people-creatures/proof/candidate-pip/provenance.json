@@ -1,0 +1,67 @@
+{
+  "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip-front -i media/basic-demo/Bitmap/characters/hero/atlas.png -i media/basic-demo/Bitmap/characters/mum/atlas.png - < media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt.txt",
+  "designStatus": "proposal; role established, appearance/ancestry/class not established",
+  "agentModel": "gpt-6.1-terra",
+  "agentModelNote": "Codex CLI agent model; not evidence of the image backend version.",
+  "imageBackend": "gpt-image",
+  "imageBackendNote": "Identifier reported for the tool's image backend; the exact backend version is not exposed by the CLI.",
+  "session": "01a246be-6bc1-7452-99a4-37bf3258fbd1",
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt.txt",
+    "sha256": "e9f6dc3a7cfa954c9edd1238da7dea94d876d041934a046e0c1a3d5e85c88fab",
+    "bytes": 1465
+  },
+  "inputs": [
+    {
+      "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+      "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+      "bytes": 43408
+    },
+    {
+      "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+      "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11",
+      "bytes": 50073
+    }
+  ],
+  "output": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source.png",
+    "sha256": "a568daac880db8809c22150276bf72c408ea66f1631615c6fbc4c98fc2840db6",
+    "bytes": 1291853,
+    "width": 854,
+    "height": 1842
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source.png",
+    "sourceSize": [
+      854,
+      1842
+    ],
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-front-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      5,
+      10,
+      27,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0369,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.037 for the whole sheet, binary alpha, baseline 62."
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-front-32x64.png",
+    "sha256": "0a9859530eba59153fd1995312f4a2b54e138d1c8a2ce5cddb8d5a67c37fff49",
+    "bytes": 2957
+  },
+  "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content': the user owns the Output and OpenAI assigns its rights; output may not be unique. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T15:16:33+00:00"
+}
