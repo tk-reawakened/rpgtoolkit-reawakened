@@ -1,8 +1,8 @@
 # BASIC DEMO! — The Main MacGuffin Is Missin’!
 
-**Status:** Accepted creative direction; working names, dialogue and gameplay details below are a concept, not an implementation specification. Delivery is tracked as an unscheduled backlog epic.
+**Status:** Accepted creative direction. The [production contract](../../docs/design/basic-demo/starter-contract.md) records delegated inception decisions; dialogue below remains a working bank rather than a requirement to include every joke.
 **Captured:** 2026-12-03, from Jensen’s BMad party discussion.
-**Tracking:** [Epic 33 — BASIC DEMO and the reusable starter asset library](epic-basic-demo/epic-basic-demo.md), [GitHub #4036](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4036). Story breakdown and implementation have not started.
+**Tracking:** [Epic 33 — BASIC DEMO and the reusable starter asset library](epic-basic-demo/epic-basic-demo.md), [GitHub #4036](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4036). The [inception proposal](epic-basic-demo/discovery/inception-proposal.md) defines the story breakdown; runtime/content delivery is not claimed complete.
 
 A tiny, complete, sarcastic RPG that comes ready to play when a creator chooses demo content for a new TK Reawakened project. Its entrance is outrageously flashy; its adventure is deliberately modest. New creators can play it, understand it, and turn it into their own game.
 
@@ -16,7 +16,7 @@ A tiny, complete, sarcastic RPG that comes ready to play when a creator chooses 
 - The stolen MacGuffin is the local high-school mascot; the rival town took it.
 - A hero with a software-engineering background who lettered in Computer Science and did school fencing.
 - Destiny, an old high-school contact, literally calling or texting the hero.
-- A sarcastic lead with a contrasting companion dynamic inspired by Wednesday and her roommate. The companion is not decided; the previously liked rival-school alumnus remains a candidate.
+- A sarcastic lead contrasted with an upbeat rival-school alumnus, embarrassed by Darren and joining before the boss with healing/support abilities. Wednesday and her roommate remain a reference for contrasting energy, not characters to copy.
 - Mum downstairs doing yoga, announcing that she is a mighty warrior.
 - A phone interface as the game's menu, not merely a way to receive Destiny's messages.
 - The basic battle engine with visible enemies, not random encounters.
@@ -48,14 +48,16 @@ Fantasy grew up, got broadband, and now has a school board. Phones, magic, slime
 
 Recognisable small-town places carry the fantasy details. Potions sit in a drinks fridge. Enchanted fencing blades need a safety charm. Slimes wear rival-school colours. This is one world, not separate modern and fantasy zones.
 
-- **The hero:** a practical, sarcastic software engineer in an old Computer Science varsity jacket, with some school fencing experience. Name, appearance and pronouns are open.
+- **The hero:** a practical, sarcastic software engineer in an old Computer Science varsity jacket, with some school fencing experience. Delegated working name Rowan, they/them; preserve the archived Hero art.
 - **Destiny:** the hero's old schoolmate, not a mystical force. Her proposed council job makes her the quest contact, treating a desk like mission control and trying to close the recovery ticket before five.
 - **Mum:** warm, unimpressed and doing yoga downstairs. She gave Destiny the hero's number and supplies a packed lunch. Whether she really was a legendary warrior stays teasingly unexplained.
-- **The companion:** not decided. The rival-school alumnus remains a liked candidate: someone who thinks the theft is embarrassing and joins to sort it out, knowing the boss and puncturing his speeches. The desired dynamic takes a cue from Wednesday and her roommate: the sarcastic lead contrasted with a different energy. This is a relationship reference, not a decision to copy their identities, appearances, backstories or dialogue. Name, personality, abilities and joining point remain open.
+- **The companion:** an upbeat rival-school alumnus who thinks the theft is embarrassing and joins before the boss to sort it out, knowing Darren and puncturing his speeches. Healing/support complements the sarcastic fencer. Jensen selected this direction during inception on 2026-12-04; delegated working name Pip, they/them. Exact poses, moves and dialogue remain production work; the relationship reference does not authorize copying existing characters.
 - **The boss:** working name **Darren**, a rival-school alumnus styling himself **Lord Slightly Inconvenient, Regional Manager of Darkness**. Magnificent cape, questionable grievance, stolen mascot.
 - **The Main MacGuffin:** the school's ugly mascot trophy, depicting a creature nobody can identify. Its species matters less than its place in the display case.
 
 ## The unnecessarily spectacular title screen
+
+[Approved title animation, still and MIDI](../../docs/design/basic-demo-title/README.md). The rainbow moves against a black starfield and glints follow the arpeggios in the quieter TK-16 Classic mix.
 
 Working screen title: **BASIC DEMO!**
 Working adventure subtitle: **The Main MacGuffin Is Missin’!**
@@ -96,7 +98,7 @@ Suggested phone sections are messages from Destiny, quest objectives, party/stat
 
 **Accepted direction:** offer a genuinely **Blank** project or the option to add **Basic Demo** content.
 
-Blank means no sample story, cast, world or demo assets inserted by default—only the minimum structure needed for a valid project. The demo option supplies the playable adventure and its theme content. The wide reusable asset library remains available separately; its selection, download and installation flow is still to be designed. Neither a blank project nor the demo needs a copy of the entire library.
+Blank means no sample story, cast, world or demo assets inserted by default—only the minimum structure needed for a valid project. The demo option supplies the playable adventure and its theme content. Jensen chose offline delivery during inception on 2026-12-04: bundle the whole reusable library as well as the Demo with the editor, accepting larger editor downloads, but copy only explicitly selected content into each project. The library remains separately selectable; neither Blank nor Demo installs the entire library into the game.
 
 ## The adventure
 
@@ -240,9 +242,9 @@ Another accessory idea is a **Rubber Duck**: “A trusted colleague. Excellent l
 
 ### 3. An unlikely ally and minor opposition
 
-The current draft uses the rival-school alumnus joining partway through the adventure, before the boss, because Darren is embarrassing everyone—not because they have abandoned an evil town. Keep this scene provisional until the companion is chosen; it is not a settled character assignment.
+The upbeat rival-school alumnus joins before the boss because Darren is embarrassing everyone—not because they have abandoned an evil town. This companion direction is settled; the exact joining scene and dialogue remain to be written.
 
-The two-person party can demonstrate complementary abilities, ally targeting and healing someone other than yourself. Exact roles and the joining scene remain open.
+The two-person party demonstrates complementary abilities, ally targeting and healing someone other than yourself. The fencer/support roles are settled; the production contract places the joining scene before the second ordinary fight and boss.
 
 A possible scene if the player brings the companion home:
 
@@ -411,13 +413,15 @@ These are content goals, not claims that the current engine already implements e
 
 ## Default content and assets
 
+The [project artwork archive](../../media/basic-demo/README.md) holds the atlases, source art and placement data created for Epic 33. Add new atlases there with their sources as they are made.
+
 **Accepted art direction: lush modern-fantasy pixel art.** Jensen supplied the Brookvale editor screenshot as the concrete reference: “Style... but modern.” The reference is the game artwork inside the editor, not its surrounding dark UI. See the [connected editor mockup reference](../../docs/design/connected-editor/README.md).
 
 Preserve the scene's rich, closely shaded pixel-art detail, rounded leafy trees, colourful planting, textured roofs and paths, warm windows, small expressive characters and elevated top-down view. This is not a request for minimalist, coarse or deliberately low-detail pixel art.
 
 Modernise the subject matter rather than flattening the rendering style: contemporary homes, school buildings, a convenience shop, pavements, street furniture and everyday technology alongside the same lush nature and casual magic. These are suggested applications of the direction, not a fixed asset inventory. Keep the small-town warmth; “modern” does not mean a grey city or cyberpunk setting.
 
-Use the screenshot as a visual target, not as a tilesheet to extract or proof that its artwork is reusable. Produce or source the actual reusable assets under the agreed CC0/project licence policy. Exact dimensions, palette, animation conventions and an approved production sample remain open.
+Use the screenshot as a visual target, not as a tilesheet to extract or proof that its artwork is reusable. PR #4126 supplies working production samples in the [artwork archive](../../media/basic-demo/README.md): 32-pixel scenery grids and Hero/Mum movement in 32×64 cells. Build on those samples rather than restarting the direction; terrain seams, placement geometry, remaining cast/poses and release-quality checks still need work.
 
 **Accepted asset direction:** a wide variety of available assets, mostly polished and useful in other people's games, sourced from verified CC0 material or generated/created ourselves. The library is not limited to the few assets this short adventure needs.
 
@@ -428,13 +432,13 @@ Keep two clearly distinguishable sets:
 
 Polish means more than an attractive preview: usable tiles and loops, consistent animation frames and scale within a pack, readable icons, sensible names, and clearly identified variants. Generated output needs selection and cleanup before being presented as finished reusable material. The exact quality checks remain to be designed.
 
-The broad library and the demo-theme selection are separate content concepts; download, installation and project-copy behaviour remain open. A wide available library does not require copying every asset into every new project.
+The broad library and the demo-theme selection are separate content concepts, bundled with the editor for offline use. Project-copy selection, safe addition to existing projects and explicit version/update handling still need their own design; an editor update must not silently replace creator-owned project content. Packaging must distinguish usable release assets from reference art and production workbench files.
 
 Suggested demo-theme inventory:
 
 - Reusable natural terrain, small-town buildings and interiors: grass, paths, water, trees, walls, roofs, floors, doors, school/clubhouse details and basic furniture.
 - A small set of modern/fantasy props: phones, a potion fridge, a yoga mat, fencing gear and the mascot's display case—not two separate modern and fantasy art kits.
-- The hero in a Computer Science varsity jacket, Mum, Destiny, the eventual companion, townspeople, rival-colour slimes and Darren. The rival alumnus is still a candidate, not a locked asset commission.
+- The hero in a Computer Science varsity jacket, Mum, Destiny, the upbeat rival-school companion, townspeople, rival-colour slimes and Darren. Existing Hero/Mum movement sets are production inputs, not a request to redraw them.
 - Herb, potion, packed lunch, chest, accessory and mascot/MacGuffin art, plus basic item and skill icons.
 - Clear battle effects for attacks, specials, defending and healing.
 - Title music, modest exploration and combat music, a boss cue, an excessive victory fanfare and basic sound effects.
@@ -446,20 +450,18 @@ Check that source and tool terms allow the intended use and CC0 distribution, an
 
 **AI-generated assets are explicitly welcome.** “Generated/created ourselves” includes AI-assisted and AI-generated work; there is no requirement to make everything by hand. AI generation, procedural generation, manual creation and cleanup may be combined. Selection, consistency, polish and clear reuse rights matter more than the production method.
 
-The specific tools, workflow, asset dimensions and palettes remain undecided. Permission to use AI is settled; it does not imply that every raw output is ready to ship.
+PR #4126 records current source tools and production conventions; the production contract defines the remaining inventory and qualification checks. Permission to use AI is settled; it does not imply that every raw output is ready to ship.
 
-## Open decisions
+## Remaining production choices
 
-- Final title and spelling: BASIC DEMO! and The Main MacGuffin Is Missin’! are working names.
-- Final dialogue selection within the agreed PG-style tone; the dialogue bank is larger than the intended short opening.
-- Hero and companion names, appearances and pronouns; companion identity, personality, role, joining scene and abilities. The sarcastic-lead/contrasting-roommate dynamic is a reference; the rival alumnus remains a candidate.
-- Production samples matching the supplied Brookvale screenshot's lush pixel-art style, adapted to modern fantasy; dimensions, palette, animation conventions and map layout. The visual reference and direction are settled.
-- Specific generation tools and workflow, consistency/cleanup process, pack compatibility and quality checks. AI-generated assets are permitted; our assets are CC0 and follow existing project licence rules.
-- Stats, special-move resource, costs, boss balance, visible-enemy engagement behaviour and defeat/retry handling. The basic battle engine and no-random-encounters direction are settled.
-- Phone-menu layout, section labels and objective presentation. The menu being a phone is settled, not merely proposed for Destiny's messages.
-- Breadth and organisation of the reusable asset library, exact demo-theme inventory, packaging and distribution location. The broad library plus separate curated theme-set direction is settled.
-- How demo content is added and how library/theme assets are selected and installed. A genuinely blank project or optional demo content is settled.
-- Implementation coverage and any engine/editor gaps; none have been audited here.
+- BASIC DEMO! and The Main MacGuffin Is Missin’! remain working names; polish must preserve the agreed PG-style tone and modest adventure.
+- Final dialogue selection: the dialogue bank is intentionally larger than the intended short opening.
+- Companion design/poses, detailed scene staging, exact move costs and battle balance. Rowan/Pip and they/them are the delegated working choices; Hero/Mum art and the rival-school healer/support relationship are settled.
+- Qualify the archived assets and finish the contract's full reusable inventory, palette compatibility, map layouts and independent reuse samples.
+- Choose available generation/cleanup tools per asset while recording provenance and complying with CC0 and existing project licence rules.
+- Implement and verify the specified visible encounters, retry rules, real phone sections and shared preferences, rather than reopening those choices as undecided.
+- Deliver the specified full offline catalog, separate theme, selective copies and safe explicit imports/updates. Only demonstrably missing provider capabilities may gate their actual consumers.
+- The [provider audit](epic-basic-demo/discovery/provider-audit.md) and story dependencies distinguish delivered code from open acceptance; archived artwork alone is not a build-ready claim.
 
 ## Related planning
 

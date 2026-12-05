@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 33
+next_id = 40
 
 [[entry]]
 id = 2
@@ -122,13 +122,13 @@ id = 5
 tracker_id = "#1730"
 type = "story"
 title = "Tileset curation and single tile conversion"
-description = "Curate legacy sets and native stable-identity regions through the shared browser, retaining staged GPH conversion and two-set operations while disclosing known and uncertain reference effects."
+description = "Curate legacy sets and native standalone tiles through the shared browser, retaining staged GPH conversion and two-set operations while disclosing known and uncertain reference effects."
 verify = "Legacy import/export and index-sensitive curation retain their documented behavior, while native reorder, duplicate and transfer keep board, stamp and animation references correct and cancellation preserves both sources."
 covers = ["CAP-16"]
 after = [4, 23, "27.13", "12.16"]
 hitl = false
 risk = "high"
-references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/docs/1359-artwork-story-refinement/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-tileset-curation-and-single-tile-conversion-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md"]
+references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-tileset-curation-and-single-tile-conversion-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md", "Reviewed curation contract: docs/spec/editor/tileset-curation.md"]
 
 [[entry]]
 id = 6
@@ -403,3 +403,94 @@ after = [10]
 hitl = false
 risk = "medium"
 references = ["Bug details and base/PR CI evidence: https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3719", "Related but distinct native Save All/Close issues: #3385 and #3477"]
+
+[[entry]]
+id = 33
+tracker_id = "#4322"
+type = "bug"
+title = "Permit CSP-compliant Preact style props"
+description = "The editor UI source scanner rejected Preact CSSOM style props allowed by ADR 0025. Narrow the scanner so it still rejects raw style markup, setAttribute style writes and injected style elements."
+verify = "The nested-file regression permits compliant Preact style props and rejects each raw markup/style injection route; focused settings-view tests and protected PR #4321 CI pass."
+covers = ["CAP-16"]
+after = [23]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4322", "Fixed and merged by PR #4321."]
+
+[[entry]]
+id = 34
+tracker_id = "#4323"
+type = "bug"
+title = "Select named regions in the managed crop proof"
+description = "The browser proof attempted to apply crop geometry while the native artwork editor defaulted to Pixels mode, leaving Apply disabled. Exercise the supported Named regions route without weakening crop, refresh, saved-pixel or runner assertions."
+verify = "The real browser crop journey selects Named regions and proves the saved crop, refreshed bounds and runner output; protected PR #4321 CI passes."
+covers = ["CAP-16"]
+after = [23]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4323", "Fixed and merged by PR #4321."]
+
+[[entry]]
+id = 35
+tracker_id = "#4324"
+type = "bug"
+title = "Preserve monotonic artwork revision through Undo"
+description = "The generic kind-conformance test treated artwork editRevision as undoable data, although it is a stale-operation token that must advance on Undo."
+verify = "The conformance test confirms artwork content and serialization restore exactly while editRevision advances across Apply and Undo; focused kind-conformance tests and protected PR #4321 CI pass."
+covers = ["CAP-16"]
+after = [23]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4324", "Fixed and merged by PR #4321."]
+
+[[entry]]
+id = 36
+tracker_id = "#4325"
+type = "bug"
+title = "Assert checkpoint outcomes rather than guard call counts"
+description = "The checkpoint test pinned an obsolete number of revalidation calls instead of the ordered guarded-publication outcome, failing after correct final-write checks were added."
+verify = "Focused checkpoint and protected PR #4321 CI prove correct bytes, ordered final-write protection and cancellation outcomes without pinning an internal call count."
+covers = ["CAP-16"]
+after = [23]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4325", "Fixed and merged by PR #4321."]
+
+[[entry]]
+id = 37
+tracker_id = "#4330"
+type = "bug"
+title = "Detect inline styles in raw markup assignments"
+description = "The CSP scanner permitted compliant Preact style props but failed to detect literal inline style attributes passed through raw markup APIs such as outerHTML."
+verify = "Separate fixtures prove Preact style props remain allowed while inline-style raw markup and prohibited injection APIs are rejected; focused settings-view tests and protected PR #4321 CI pass."
+covers = ["CAP-16"]
+after = [23]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4330", "Fixed and merged by PR #4321."]
+
+[[entry]]
+id = 38
+tracker_id = "#4331"
+type = "bug"
+title = "Assert Undo advances from its immediate artwork revision"
+description = "The artwork revision regression compared Undo only with the original revision, so it could miss Undo failing to advance beyond the just-applied edit."
+verify = "Capture the pre-Undo revision and require a strict increase after Undo while restored artwork equals the original; focused conformance tests and protected PR #4321 CI pass."
+covers = ["CAP-16"]
+after = [23]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4331", "Fixed and merged by PR #4321."]
+
+[[entry]]
+id = 39
+tracker_id = "#4332"
+type = "bug"
+title = "Measure checkpoint validation marginal work"
+description = "The checkpoint budget test required exact doubling and did not isolate capture-phase checks, rejecting valid fixed setup overhead and potentially missing per-destination work."
+verify = "Equal destination increments bound marginal work while permitting fixed overhead; capture-phase validation is asserted separately, and protected PR #4321 CI passes."
+covers = ["CAP-16"]
+after = [23]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4332", "Fixed and merged by PR #4321."]

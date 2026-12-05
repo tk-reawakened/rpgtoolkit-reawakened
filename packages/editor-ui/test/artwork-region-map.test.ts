@@ -123,6 +123,7 @@ async function setup(artwork: Artwork) {
   return { root, inspected, created, edited, update, command, registered, enabled, frame, region, rect, viewBox, pointer, preparePointerMap, dispose };
 }
 
+
 test("region selection uses each frame's authored geometry and leaves the artwork unchanged", async () => {
   const artwork = source();
   const original = structuredClone(artwork);

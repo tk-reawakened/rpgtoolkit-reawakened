@@ -1,0 +1,135 @@
+# Existing GitHub parent #1097, previously labelled Epic 25; initiative 25 already belongs to #1347.
+# ID 34 reconciles identity without creating a second parent or child issue.
+# Tables follow real provider dependencies and shared cursor/tree/settings ownership, not numeric ID order.
+# Existing issue scope is preserved; the #1102/#1104 preference/query handoff is explicit for Epic 33.
+
+[[entry]]
+id = 1
+tracker_id = "#1098"
+type = "story"
+title = "Spec: action vocabulary, bindings, controller configuration and accessibility (ADR 0017)"
+description = "Record the existing action, input and accessibility contracts without changing legacy behaviour."
+verify = "The ADR and every ACT/A11Y rule have stable anchors and no conflicting guardrail or broken reference."
+covers = ["A1", "A2", "A3", "A4"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1098", "docs/spec/engine/accessibility.md", "docs/adr/0017-input-actions-devices-and-accessibility.md"]
+
+[[entry]]
+id = 2
+tracker_id = "#1100"
+type = "story"
+title = ".gam: TRKINP block for action bindings, controller enablement and locked actions"
+description = "Preserve the existing TRKINP reader/writer and its independent legacy settings."
+verify = "Absent, valid, malformed and opaque-residue inputs round-trip or refuse exactly as the main-file contract requires."
+covers = ["A1"]
+after = [1]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1100", "docs/spec/engine/accessibility.md", "docs/adr/0017-input-actions-devices-and-accessibility.md"]
+
+[[entry]]
+id = 3
+tracker_id = "#1099"
+type = "story"
+title = "Core: device-independent action layer and input save schema v3"
+description = "Deliver deterministic device-independent actions and compatible saved input state alongside the unchanged legacy key queue."
+verify = "Action-only and equivalent key-driven runs agree, mid-action restore agrees, and unbound legacy keys still reach wait/get without consuming action events."
+covers = ["A1"]
+after = [1, 2]
+hitl = false
+risk = "high"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1099", "docs/spec/engine/accessibility.md", "docs/adr/0017-input-actions-devices-and-accessibility.md"]
+
+[[entry]]
+id = 4
+tracker_id = "#1101"
+type = "story"
+title = "Menus and dialogs: one navigation cursor for keyboard, pointer and controller"
+description = "Use one navigation cursor and the ruled pointer cancellation semantics across stock menus, dialogs, cursor maps and stock battle, migrating its legacy key polling to the shared actions."
+verify = "Keyboard, actions/controller and pointer reach the same selections and activation sequence across stock menus, dialogs and battle, with visible focus, working cancel and no legacy-only battle navigation left outside the proof."
+covers = ["A3"]
+after = [3, "8.7", "8.8", "4.21", "4.25", "7.11"]
+hitl = false
+risk = "high"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1101", "docs/spec/engine/accessibility.md", "docs/adr/0017-input-actions-devices-and-accessibility.md"]
+
+[[entry]]
+id = 7
+tracker_id = "#1104"
+type = "story"
+title = "Accessibility: tree records, host bridges, contrast, focus, motion and target size"
+description = "Deliver plain-data accessibility trees, host bridges and shared preferences, plus a docs-first presentation-independent Settings model/action surface over the ui owner for stock and authored title/phone screens."
+verify = "Real supported hosts expose named focused controls including stock battle; stock and authored Settings actions update the same persisted ui preference owner and return its value without a second store or stock-screen detour. Query binding is proved later in entry 5."
+covers = ["A3"]
+after = [4, "9.16"]
+hitl = true
+risk = "high"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1104", "docs/spec/engine/accessibility.md", "docs/adr/0017-input-actions-devices-and-accessibility.md"]
+
+[[entry]]
+id = 5
+tracker_id = "#1102"
+type = "story"
+title = "RPGCode: action queries and remapping alongside the unchanged key queue"
+description = "Deliver the specified RPGCode action/remapping and accessibility query commands, including a11yPref over the preference owner from entry 7, without changing the legacy queue."
+verify = "Legacy and action-driven scripts preserve existing outputs, the catalogue is exhaustive, and a11yPref reports the same shared motion value before and after save/load rather than reading a second store."
+covers = ["A2"]
+after = [3, 7]
+hitl = false
+risk = "high"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1102", "docs/spec/engine/accessibility.md", "docs/adr/0017-input-actions-devices-and-accessibility.md"]
+
+[[entry]]
+id = 8
+tracker_id = "#1113"
+type = "story"
+title = "Core: custom-UI insertion point (uiBegin/uiItem/uiEnd) with engine-owned navigation and tree"
+description = "Complete the custom-UI insertion point using the same navigation and accessibility tree as stock surfaces."
+verify = "Keys, actions and pointer agree on an authored screen with a disabled item, stock/script tree shapes match, and malformed surfaces diagnose without stopping the script."
+covers = ["A3"]
+after = [4, 5, 7]
+hitl = false
+risk = "high"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1113", "docs/spec/engine/accessibility.md", "docs/adr/0017-input-actions-devices-and-accessibility.md"]
+
+[[entry]]
+id = 6
+tracker_id = "#1103"
+type = "story"
+title = "Options > Controls: remap UI, conflict detection and reset to game defaults"
+description = "Expose remapping, conflicts, locks and reset in game options and shared editor settings using the action owner."
+verify = "Each supported input device can rebind an action that works next tick and survives save/load and host changes while locked actions remain fixed."
+covers = ["A1", "A4"]
+after = [4, 5, 7, "11.6"]
+hitl = false
+risk = "high"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1103", "docs/spec/engine/accessibility.md", "docs/adr/0017-input-actions-devices-and-accessibility.md"]
+
+[[entry]]
+id = 9
+tracker_id = "#1114"
+type = "story"
+title = "Tool: accessibility report for a port (tier, labels, unlabelled surfaces, script location)"
+description = "Report the accessibility tier and labels of surfaces actually reached by an authored or legacy scenario without claiming unvisited coverage."
+verify = "The report locates an unlabelled canvas, marks unreached surfaces honestly, preserves state/draw hashes and produces matching JSON and human summaries."
+covers = ["A3"]
+after = [7, 8]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1114", "docs/spec/engine/accessibility.md", "docs/adr/0017-input-actions-devices-and-accessibility.md"]
+
+[[entry]]
+id = 10
+tracker_id = "#1111"
+type = "story"
+title = "Guide: building accessible games"
+description = "Publish the accessible-game author guide with correct good/bad examples, tool output and honest engine-versus-author responsibilities."
+verify = "A reader follows both examples, sees the matching harness diagnostics and can resolve every behavioural claim to its current specification anchor."
+covers = ["A4"]
+after = [5, 7, 8, 9]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1111", "docs/spec/engine/accessibility.md", "docs/adr/0017-input-actions-devices-and-accessibility.md"]
+

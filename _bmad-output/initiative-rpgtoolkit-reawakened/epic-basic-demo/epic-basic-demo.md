@@ -15,9 +15,9 @@ remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4036"
 
 Give a new creator a genuinely blank project or a small, complete, editable RPG with useful defaults already connected. **BASIC DEMO! — The Main MacGuffin Is Missin’!** is a working title: a sarcastic, PG-style modern-fantasy adventure about retrieving the local high school's stolen mascot. A deliberately extravagant rainbow/chiptune title screen introduces a modest adventure with quests, gathering, visible enemies, special moves and a boss.
 
-Deliver a broad, polished, reusable CC0 asset library alongside a separate curated demo-theme set. The library serves creators making their own worlds, not just this story. The full creative source is the [starter-game concept](../starter-game-concept.md); its dialogue is working copy and its open decisions remain open.
+Deliver a broad, polished, reusable CC0 asset library alongside a separate curated demo-theme set. The library serves creators making their own worlds, not just this story. The creative source is the [starter-game concept](../starter-game-concept.md); its dialogue is working copy. The [production contract](../../../docs/design/basic-demo/starter-contract.md) settles the delegated inception decisions.
 
-This is a **backlog epic envelope**, not a story breakdown or authorization to start implementation. Inception must verify provider capabilities and record any missing normative rules before creating build-ready stories.
+The [inception proposal](discovery/inception-proposal.md) breaks this outcome into sixteen stories, with [audited provider handoffs](discovery/provider-audit.md) and exact dependency pins. This is not a claim that the game or unfinished provider features are already implemented.
 
 ## Outcome
 
@@ -54,12 +54,14 @@ These IDs describe this epic's creator-facing contribution to the parent capabil
 - Epic 8's menu actions, inventory, equipment, party and save contracts; the phone is a game presentation over those operations.
 - Epic 9's game execution and packaging, Epic 12's editable artwork providers, and Epic 29's item-behaviour and enemy-definition editors (29.7/#1722 and 29.8/#1734) for the creator-edit proof. Existing actor, movement, rendering and audio providers remain owned by their runtime epics.
 - Epic 15's standalone editor integration and desktop creator acceptance (15.10/#1767) whenever desktop is in the shipped host set; Epic 11's VS Code/PWA integration is not a substitute.
-- The shared accessibility preference and script-query providers ([#1104](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1104) and [#1102](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1102)) for the title's reduced-motion choice; no second preference store or assumption that the engine suppresses script-drawn animation.
+- Epic 34's reconciled shared accessibility preference and script-query providers (34.7/[#1104](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1104), 34.5/[#1102](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1102)) and complete custom UI surface (34.8/#1113); no second preference store or assumption that the engine suppresses script-drawn animation.
 - Epic 17 retains the documentation website and CAP-19 publication. The starter ships its own short guide and supplies reusable examples to that owner; creative work and starter delivery do not wait for the whole website epic.
 
 **Out of scope:** the separately planned feature-length JRPG in its own repository; rebuilding the basic battle engine; random encounters; a general smartphone simulator; a new asset marketplace; redistributing the legacy demo or its assets; copying reference franchises' characters, dialogue, branding or artwork. The game's CC0 asset decision does not change the repository's code licence.
 
 ## References
+
+- Approved E3 title screen and music — [animation, still and editable MIDI](../../../docs/design/basic-demo-title/README.md).
 
 - Creative source — [starter-game concept](../starter-game-concept.md), including settled direction and open decisions.
 - Parent — [initiative](../initiative-rpgtoolkit-reawakened.md) and [CAP-15 and CAP-18](../spec-rpgtoolkit-reawakened/spec-rpgtoolkit-reawakened.md#capabilities).
@@ -77,11 +79,11 @@ These IDs describe this epic's creator-facing contribution to the parent capabil
 - Decision: Jensen, 2026-12-03, asked to create an epic if none already owned this work. This envelope captures the agreed concept without silently choosing unresolved details or inventing build-ready stories.
 - Decision: Jensen, 2026-12-03: the game menu is a phone; use the basic battle engine with visible enemies and no random encounters; offer Blank or optional Demo content; own assets are CC0 under existing project licence rules; AI-generated assets are welcome.
 - Decision: Jensen, 2026-12-03: use the lush Brookvale editor-POC art style, adapted to contemporary small-town fantasy; provide a wide reusable library plus a separate demo-theme set, not only the demo's own assets.
-- Decision: Jensen, 2026-12-03: companion identity remains undecided. The rival-school alumnus is a candidate; Wednesday and her roommate are a reference for contrasting energy, not characters to copy. Preserve the sarcastic lead, PG-style tone, chewing-gum mascot gag and Mum's yoga-warrior scene.
-- Open question: final companion, names, exact dialogue selection, phone layout, enemy engagement/retry behaviour, stats and move balance. Resolve before the affected story becomes build-ready.
-- Open question: concrete asset dimensions/palettes/animation conventions, production tool choices, pack compatibility, quality checks and the approved breadth/content manifest of the reusable library. Do not silently narrow the broad-library promise to a tiny demo bundle.
-- Open question: asset/starter storage and distribution location, download/install/update behaviour and how existing projects add demo content safely. A separate repository was requested for the feature-length game only, not automatically for this starter.
-- Unknown: current runtime/editor coverage and any missing interfaces have not been audited. Inception must inspect providers, supported formats, save paths and real-host verification before pinning child dependencies; missing rules go into docs first, never into a hidden fallback.
+- Historical decision, Jensen, 2026-12-03: the companion was initially undecided. This was superseded by the rival-school healer/support selection below. Wednesday and her roommate remain a reference for contrasting energy, not characters to copy.
+- Delegated design, 2026-12-04: the production contract chooses working names Rowan/Pip, complementary roles, phone sections, visible-enemy engagement and retry rules, six places and the short encounter route. Dialogue polish and balance tuning remain implementation work within those boundaries.
+- Delegated design, 2026-12-04: use the archived 32-pixel scenery and 32×64 actors; the contract fixes the broad five-family inventory, independent reuse examples and pack-quality/provenance checks. Raw generated output is not release-ready by default.
+- Delegated design, 2026-12-04: one versioned offline catalog and shared installer, explicit selective copying and updates, collision refusal and honest partial-write reporting. The separate repository remains the feature-length game's choice, not this starter's.
+- Provider audit completed against the PR #4126 merge baseline: reuse delivered battle/save/artwork/export paths; accessibility/query/custom-UI and item/enemy-definition acceptance remain real providers. Native clip playback and native project discovery are not assumed delivered or made speculative gates.
 - Capability handoffs: these are not whole-epic completion gates. The initiative entry records the owning epics; at inception, pin the exact delivered provider stories needed by each consumer. Creative work can start independently, and no reverse dependency on this starter is implied.
 - Waits on Epic 11 because: project creation, explicit starter selection and shared host integration must be available for implementation and acceptance; creative work can start independently.
 - Waits on Epic 7 because: configured visible encounters use its basic battle engine; this does not mean waiting for every unrelated parent closeout item.
@@ -89,6 +91,10 @@ These IDs describe this epic's creator-facing contribution to the parent capabil
 - Waits on Epic 9 because: a creator must run and distribute the starter and edited games through the normal execution/packaging path.
 - Waits on Epic 12 and Epic 29 because: artwork, item behaviour and enemy definitions must be editable and survive save/reopen through their actual authoring providers.
 - Waits on Epic 15 for desktop acceptance when that host ships; the standalone player from Epic 9 does not supply an editor proof.
-- Waits on #1102 and #1104 for the title's shared reduced-motion preference/query. Inception must verify their delivered interfaces and resolve their ticket-store identities before creating build-ready consumers.
+- Waits on 34.5/#1102, 34.7/#1104 and 34.8/#1113 for shared preferences, script queries and custom UI parity. These existing issues are mapped under their existing parent #1097, reconciled as Epic 34 rather than colliding with launcher Epic 25.
 - Evidence: duplicate/ownership check used origin/main `bf38e59f31cebc40279aa9500578874f141da536` and live GitHub searches on 2026-12-03. Existing starter-creation work belongs to Epic 11, while no existing epic was found owning this authored game plus reusable library. Epic 33 was unused in the initiative and GitHub title search.
-- Planning state: backlog, no sprint, no child breakdown yet. The next step is epic inception and provider/design audit, not autonomous implementation.
+- Planning state: sixteen scoped stories are published with native GitHub links and tracker IDs; independent contract and provider/dependency reviews passed. The inception PR fixes its separately tracked planning-review defects. Unstarted production stays backlog/no sprint; #4036 remains open until the complete E1–E6 closing proof.
+- Decision: Jensen, 2026-12-04, selected the upbeat rival-school alumnus as the companion, embarrassed by Darren and joining before the boss with healing/support.
+- Decision: Jensen, 2026-12-04, selected bundling the whole library and Demo with the editor for offline use, accepting larger editor downloads; projects receive only explicitly selected content. The no-silent-update rule is a delegated safe-delivery design choice.
+- Evidence: PR #4126 merged as `1cf071f79addfb1657ea6d71099c15ae0b23f59c` during inception. Its archived art, Hero/Mum movement sets and approved title reference are inputs to production, not proof of a playable starter or cleared title-media reuse.
+- Authority: Jensen, 2026-12-04, asked for autonomous overnight work, recommendations/design decisions and reviewed/merged PRs, permitting further original matching artwork and AI tools. No creative approval pause is pending; genuine rights/tool/provider blockers must still be reported.

@@ -2,14 +2,14 @@
 title: 'Sheet-first drawing and reusable region brushes'
 type: feature
 ticket: 23
-status: in-progress
+status: done
 baseline_revision: 28db4d0478de1ae6586811ef1cf30d9163f8b768
 route: full
 route_source: auto
 risk: high
 review: thorough
-review_source: auto
-slice_review_base: 27af682c4bbaa5b067d15cda2cc9d58a16e511b6
+review_source: pinned
+slice_review_base: 1cf071f79addfb1657ea6d71099c15ae0b23f59c
 lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 ---
 
@@ -512,7 +512,7 @@ Contract-first continuation from merged PR #4220 (`27af682c4bbaa5b067d15cda2cc9d
 - [x] Compose pending cels before layer opacity and final patches, including cels absent from YAML. Preflight the complete effective closure before structural insertion. A first input-free stroke and its preview remain filesystem-free. Metadata/growth/view changes retain accepted pixels; stale preparation and no-ops create no edit.
 - [x] Integrate the Frame → Layer target and Pixels/Named regions modes into the shared Connected Editor artwork hierarchy. Register pointer, keyboard, numeric, selection, view and effect actions. Emit one DocumentEdited per accepted result, including delayed acknowledgement after a view switch; preserve ordinary focus, pending-edit, second-view and remount behavior.
 - [x] Refuse serialization/save/checkpoint/conflict replacement of an unpublishable mixed revision through existing path-specific reports, including after awaited history writes. Preserve explicit Revert, dirty-close/unload behavior and the ordinary document instance. Keep VS Code manifest-only at the receiving authority.
-- [ ] Execute each frozen and clarified edge case with tiny fixtures; inspect every new unit duration and use meaningful negative controls. Run affected callers, real wide/compact browser journeys, actual Second view/remount and lifecycle refusal proofs. Obtain independent review, protected CI and merge evidence before closing #2322.
+- [ ] Complete the frozen and clarified edge-case set, including the bottom repeat/neighbor preview and proof it never dirties the source. The implemented native-pixel and legacy-sheet paths, scoped regressions, independent reviews and protected code CI passed; the neighbor-preview requirement remains open below.
 
 Implementation resource limits initially target 64 MiB of distinct retained verified base buffers, 64 MiB of retained changed-pixel buffers, 4,096 pixel commands and 65,536 captured spans. These are editor implementation limits, not new format limits. Account for backing allocations rather than small views; preparation and effect scratch have separate bounded reservations. A single per-document preparation/effect reservation prevents two views from allocating concurrent unaccounted scratch. Captured buffers are privately owned once; public readers copy rows into caller-owned storage.
 
@@ -535,4 +535,98 @@ Independent model and UI/host contract reviews approved these clarifications bef
 - Thirteen model perturbations fail at their guarded behavior: twelve assertion failures and the expected malformed-scope `TypeError` when validation order is reversed. A separate scaled transform permits exactly four changed spans under a four-span cap, refuses before the fourth allocation under a three-span cap, and fails its allocation assertion when the guard is removed. These scale the real algorithm, not a 64 MiB test allocation.
 - Twenty UI controls produced eighteen intended assertion failures. Removing either stale-preview defense alone stays green because the other independently suffices; removing both fails. Those two surviving controls are not claimed as isolated guard coverage.
 - Sixteen real-browser perturbations fail their intended assertions: seam clipping, pending-close ordering, mode-unmount acceptance, split picker, rectangular rotation footprint, new-layer targeting, numeric endpoint, selected-cell origin, zoom, grid, stale frame picture, outside release, shadow bounds and coordinate frame, Select availability, and duplicate host inspector.
-- The full ticket remains in progress until the original acceptance clauses are audited at the merged revision. These results neither publish new managed PNGs nor enable VS Code pixel editing; #3858 and #3742 remain separate.
+- Ticket acceptance has been audited at the merged revision below. This does not publish new managed PNGs or enable VS Code pixel editing; #3858 and #3742 remain separately owned.
+
+### Merged-revision acceptance closure
+
+Audit revision: `e85ae88e794c8689927efb8a228dab55b13aff4f`, merge commit for PR #4321.
+
+| Acceptance clause | Running test at the audited revision | Direct evidence |
+|---|---|---|
+| Draw continuously across cell boundaries | `tools/browser/tests/editor-artwork.spec.ts:2445` and `:4259` | The saved legacy sheet reads exact pixels on both sides of the 31/32 seam; a single Undo and Redo restore/reapply the whole cross-cell stroke. The native pixel canvas independently asserts seam pixels, untouched neighbors and one Undo/Redo. |
+| Move and transform a selected region | `tools/browser/tests/editor-artwork.spec.ts:2584` and `:4419`; `packages/editor-model/test/artwork-source-pixel.test.ts:125` | Selected-cell mirror and move assert exact source/destination pixels and Undo; native rectangular transforms assert bounded exact pixel operations, and the browser checks the nonsquare destination and out-of-bounds refusal. |
+| Reuse one brush on two boards without copying artwork | `tools/browser/tests/editor-artwork.spec.ts:2445` | The same saved `ridge.tbm` stamps both boards; saved board files retain only the original `art.tst1`/`art.tst2` references, and the runner renders expected pixels from those saved bytes. |
+| Grow the sheet without renumbering existing references | `tools/browser/tests/editor-artwork.spec.ts:2641` and `:1995` | Growth appends slots, keeps both prior board byte arrays and brush bytes unchanged, preserves native payload names, and retains exact rendered pixels. |
+| Save/reopen and check exact supported pixels | `tools/browser/tests/editor-artwork.spec.ts:2564` and `:2577`; packaged `TKR_VSCODE_SHEET_PROOF=1` | The sheet closes/reopens with exact stroke pixels and untouched source pixels; packaged VS Code verifies exact saved legacy TST pixels, in-place growth and Project recovery. |
+| Preserve one-stroke Undo and unchanged references | `tools/browser/tests/editor-artwork.spec.ts:2554`, `:2564`, `:2625` and `:2658`; packaged sheet proof | One Undo/Redo spans the stroke; both board files remain byte-identical after source growth, and runner frames rendered from saved bytes match expected tile pixels. |
+| Keep native pixel edits honest and the Connected Editor hierarchy | `tools/browser/tests/editor-artwork.spec.ts:1995`, `:2775`, `:4069`, `:4208`, `:4259`; packaged `TKR_VSCODE_NATIVE_ARTWORK_SOURCE_PROOF=1` | Browser tests exercise canvas growth, region gestures, accepted native pixels, refusal and lifecycle behavior; the native-source host proof verifies TextDocument authority, save/reopen and explicit refused writes. Wide and 560px actual surfaces were inspected against the Connected Editor artwork workspace. |
+
+At `e85ae88`, the focused `node --test` join over `artwork-source-pixel.test.ts`, `native-region-brush.test.ts`, `native-region-brush-create.test.ts`, `kind-conformance.test.ts`, and `artwork-pixel-editor.test.ts` passed **128/128** (1.29 s). Seven targeted Chromium journeys passed **7/7** (4 tests in 26.2 s; 3 in 13.0 s), including sheet close/reopen with exact stroke pixels. The two packaged VS Code Web proofs passed: native source TextDocument/checkpoint/save-refusal, and legacy sheet exact saved bytes, in-place growth and Project recovery after closing the tab. The PR's protected CI run [47439088873](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/47439088873) passed all jobs at reviewed PR head `53c83938deb2d5907e01aa6d2783ef803cae1e4c`; PR #4321 merged at the audited revision above.
+
+**Not claimed:** accepted native pixel edits are not durably published as new managed PNGs; Save/checkpoint refusal preserves the dirty working copy. That publication and reopen contract remains #3858. Native pixel editing in VS Code remains #3742, with its TextDocument authority preserved. The full Epic 30.3 shell/navigation remains outside #2322.
+
+## Completed repeat/neighbor preview requirement
+
+At the earlier audited merge, the frozen **Always** boundary's neighbour preview and the [Connected Editors artwork experience](../ux-connected-editors/EXPERIENCE.md#board-art-and-motion) bottom repeat/neighbor preview were unmet. PR #4339 completes that view-only surface at merge `4f9590b0cc11a996eb2f7b2a62e451e0736b2220`, after independent review and protected CI. This is separate from #3858 and #3742; it does not complete Epic 30.3 shell/navigation.
+
+### Repeat/neighbor preview continuation
+
+The corrected build invocation resumed this plan with scoped ticket `13.23`; store validation and stock identity agree. The behavior contract is committed at `ea293784b7c013fa7c6aee479a3910ca61a89512` before code, in [read-only seam previews](../../../docs/editor-features.md#read-only-repeat-and-neighbor-preview). The original baseline and frozen intent remain unchanged.
+
+- [x] Add `packages/editor-ui/src/artwork-repeat-preview.tsx`: a shared, command-scoped Repeat/Source neighbors panel. Reuse accepted canvases or existing accepted pixel buffers; draw at most nine clipped images or sample at most 288 × 288 presentation pixels. Never read canvas pixels back, duplicate a source frame, compose dependencies or mutate a document.
+- [x] Integrate the panel below legacy tile/sheet canvases and native pixel/region-map canvases. Use selected scope/crop, clear unavailable or obsolete sources, and label multi-cell bounding context without expanding editing coverage.
+- [x] Verify exact repeated and adjacent pixels, transparent sheet edges, nonsquare/bounded output, clean and dirty revisions, retained Redo, accepted edits/Undo refresh, and loading/frame changes. Cover component geometry, actual document callers and Chromium host behavior; inspect wide/560px screenshots.
+- [x] Obtain independent review and required CI: reviewed head `d9fa4c7b8ab59bf347a5c38d87456e94d0895af9`, protected run `47478309009`, merged PR #4339. #2322's acceptance is complete; its prerequisite gate for #1730 is released.
+
+Integration ownership: the parent owns the shared component, shared CSS, component tests and real browser proof. Independent legacy and native integrations own only their respective view files and existing unit tests. No checks run while these edits are in flight.
+
+Verification at implementation `b5c19e6c6a`: the scoped editor-ui build, UI/browser test typechecks and changed-file ESLint pass; 82 focused component/caller tests pass (all new unit cases below one second). The legacy sheet/two-board journey and native repeat/history journey both pass in Chromium (4.7 s and 2.6 s). The native journey checks unchanged saved bytes, clean/dirty state, exact repeat/neighbor pixels and retained Redo. The legacy journey also checks that a provisional stroke never appears in the accepted seam preview. Wide/560px screenshots were inspected; tiny crops are enlarged for readability without increasing backing-buffer work.
+
+An isolated negative-control copy omitted the Source neighbors activation: the accepted-buffer test failed with red pixels where transparent exterior context was required. The throwaway copy was deleted; production files were not perturbed. This proves that assertion distinguishes Repeat from Source neighbors, not every individual stale-preview guard.
+
+Continuation review is against the current-main slice base above; the original frozen baseline and prior merged acceptance evidence remain intact. Main was merged without source conflicts before review.
+
+### Review triage — preview continuation at acb748f969de98a0177edb73eae6b0d46c6dd966
+
+Four independent read-only lenses examined the implementation against base `1cf071f79addfb1657ea6d71099c15ae0b23f59c`. Each finding is classified below before duplicate consolidation. Corrections remain subject to focused checks, rereview and CI; this table is not closure evidence.
+
+| Lens / finding | Classification | Disposition |
+| --- | --- | --- |
+| Intent I1: Named regions preview is not at the bottom | medium / patch | #4352: move below the map and actions, spanning both columns; CI also observed intercepted controls. |
+| Intent I2: null source displays blank canvas | medium / patch | #4353: explicit unavailable state, stale-content clearing and recovery proof. |
+| Intent I3: Tile mode cannot show adjacent sheet cells | false positive | Tile mode's source is an isolated tile. Source neighbors outside that source are transparent; adjacent sheet cells are available in Sheet mode. No board-neighbor simulation is promised. |
+| Intent I4: board-placement neighbors absent | false positive | The frozen `read-only-repeat-and-neighbor-preview` contract explicitly distinguishes source context from board placements. Existing two-board brush proof remains separate. |
+| Intent I5: specification subsection placement | low / no change | The explicit four-surface contract is readable and normative at its existing anchor; moving it does not fix a behavior defect and would churn citations. |
+| Intent I6: unit refresh assertion observes the loader, not seam pixels | medium / verification gap | Real Pixels browser proof already checks accepted pixels and Undo/Redo. Named-region seam geometry was not proved; #4357 adds actual geometry/pixel assertions. |
+| Intent I7: every render repaints the preview | medium / patch | #4351: share Blind B3 correction and deterministic no-work assertions. |
+| Intent I8: empty source says Tile 0 | low / patch | #4354: omit the nonexistent tile preview; zero-tile fixture proof. |
+| Proof P1: Named-region geometry unobserved | medium / verification gap | #4357: replace the label-only mock test with real browser off-origin crop pixels and palette actions. Existing frame geometry tests remain. |
+| Proof P2: sheet selection and nonzero origin unobserved | medium / verification gap | #4358: exact pixels for cursor cell 1 and multi-cell selection. |
+| Proof P3: native pixel off-origin crop unobserved | medium / verification gap | #4359: exact pixels after moving the selected rectangle to (1,1). |
+| Proof P4: selected tile source unobserved | medium / verification gap | #4360: select a distinct tile, assert its unique pixel and absence of the old tile's pixel. |
+| Edge E1: hidden preview shadows palette commands | high / patch | #4350: mount preview command scopes only for the active native mode; real palette proofs in both modes. |
+| Edge E2: undefined transparency background token | low / patch | #4355: reuse the existing theme-aware checkerboard tokens. |
+| Edge E3: mock globals can leak on setup/cleanup failure | medium / patch | #4356: remove the redundant global-mocking preview test; its label-only assertions are replaced by the stronger real-browser crop proof in #4357. |
+| Blind B1: duplicate hidden command IDs | high / patch | Duplicate of Edge E1; #4350. |
+| Blind B2: extreme-aspect preview becomes thin | false positive | Preserving source aspect ratio is intentional. Stretching a thin crop would misrepresent seams; bounded backing dimensions are already enforced. |
+| Blind B3: allocation/resampling on pointer renders | medium / patch | #4351: accepted-source identity/version, geometry and mode invalidate; the bounded raster buffer is reused. |
+| Blind B4: empty Tile 0 | low / patch | Duplicate of Intent I8; #4354. |
+| Blind B5: Named-region seam only mocked | medium / verification gap | Duplicate of Proof P1; #4357. |
+
+CI run `47474640963` also failed three existing legacy artwork focus/effect-layout journeys, tracked in #4361. The new tile preview is moved outside the effect-layout flex row; all failed journeys must pass without weakening their existing assertions. Named-region pointer interception is tracked in #4352. Required aggregate CI was red, so PR #4339 remains draft and #2322 remains open.
+
+### Fix rereview — independent production and proof lenses
+
+| Finding | Classification | Disposition |
+| --- | --- | --- |
+| Production: cached pixels are not repainted after canvas context restoration | medium / patch | #4362: invalidate on context loss/restoration; show unavailable during loss and repaint current accepted pixels on restoration. |
+| Proof: Named regions fixture cannot catch hardcoding the first region | medium / verification gap | #4357: select a second differently shaped/color-valued region and assert both modes before returning to the first. |
+| Proof: multi-cell sheet selection starts at zero | medium / verification gap | #4358: also select cells 1–2 and assert their unique markers and absence of cell 0's marker. |
+| Proof: Pixels palette Repeat has no pixel postcondition | medium / verification gap | #4350: immediately assert the formerly transparent corner is pink again. |
+| Proof: same-source recovery only checks visibility | medium / verification gap | #4353: assert clearing and clipped source redraw when the same source/version returns. |
+
+Independent production rereview found no additional accepted-source cache, hidden palette, buffer reuse or bottom-layout defects. Two isolated compiled-module negative controls removed the cache early return and accepted-version comparison respectively: unchanged-render sampling and accepted-version redraw assertions failed as expected. Temporary mutants were deleted; production files were never mutated.
+
+The scoped fix rereviews closed all five findings with no further direct regressions: production reviewed context restoration; proof reviewed selected-region switching, off-origin multi-cell scope, palette Repeat and same-source recovery. These were static independent reviews, not duplicate test executions.
+
+After the final production correction: editor-ui build, UI/browser test typechecks, changed-file ESLint and all 82 focused component/caller tests pass (new unit cases below one second). The four previously failing browser journeys pass unchanged; the strengthened legacy sheet/two-board and native seam journeys pass at 4.7 s and 4.1 s after their last test edit. Wide/560px Pixels and Named regions screenshots show the preview below the editing area without control overlap. Store validation passes (669 tracker IDs, 507 plans, 37 folders). Required remote CI still gates merge and closure.
+
+### Final merged acceptance
+
+Audit revision: `4f9590b0cc11a996eb2f7b2a62e451e0736b2220` (PR #4339), containing reviewed head `d9fa4c7b8ab59bf347a5c38d87456e94d0895af9`. Protected [CI run 47478309009](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/47478309009) passed every job, including browser editor-web/VS Code, all unit shards, desktop hosts, mobile, goldens and the aggregate gate.
+
+| Remaining acceptance clause | Proof at the final revision | Result |
+| --- | --- | --- |
+| Bottom repeat/source-neighbor view for accepted artwork without document mutation | `artwork-repeat-preview.test.ts`; `editor-artwork.spec.ts` journeys “a cross-cell sheet stroke…” and “browser artwork seam preview…” | Exact repeated/adjacent pixels, transparent edges, changed tiles/regions, off-origin multi-cell selections, palette routing, unchanged saved bytes, clean/dirty state and retained Redo pass. Unavailable-source and context-restoration regressions pass; unchanged renders do no additional sampling. |
+
+The prior merged acceptance table remains valid and its revision-specific citations are preserved. All original acceptance clauses plus the previously missing preview are now complete. New managed-PNG publication (#3858), VS Code native pixel editing (#3742), and full Epic 30.3 navigation remain explicitly outside this closure.
