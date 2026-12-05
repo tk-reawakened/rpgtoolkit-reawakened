@@ -891,7 +891,7 @@ test("the shipped demo theme installs and exports exactly its complete selected 
 
   const tamperedText = JSON.stringify({
     ...JSON.parse(JSON.stringify(theme.manifest)),
-    selection: { ...theme.manifest.selection, "item-icons": [...theme.manifest.selection["item-icons"]!, "Bitmap/library/icons/missing.png"] },
+    selection: { ...selection, "item-icons": [...selection["item-icons"]!, "Bitmap/library/icons/missing.png"] },
   });
   const tampered = parsePackManifest(tamperedText);
   ok(tampered.ok, tampered.ok ? "" : tampered.problems.join(" "));
