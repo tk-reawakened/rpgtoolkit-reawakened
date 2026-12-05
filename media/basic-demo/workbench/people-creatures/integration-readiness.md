@@ -35,8 +35,13 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
   boots by their exact base colours (not front/rear screen position) for Destiny, Darren, Pip, Courier, Shopkeeper and
   Villager, and adds the configured advance in runtime order A,C,B,D. Every role has 0.0 px planted spread for near A-C-B
   and far B-D-next A (`proof/gait-anatomy.json`). Side soles no longer touch the cell edge; Courier's ankle sock bands are
-  separate (no run wider than 3 px). `proof/gait-roles.png` is the six-role art contact sheet. This is frame-plus-speed
-  evidence, not an engine-walk capture; the engine clock discrepancy is tracked in #4710.
+  separate (no run wider than 3 px). `proof/gait-roles.png` is the six-role art contact sheet.
+- `east-walk-pack-proof.mjs` runs a live engine board with the fixed archive cels/clips, captures the engine-rendered east
+  frames 01,02,03,04,01 at ticks 21,29,38,47,56, and matches every installed sprite pixel (0 mismatches). The near sole
+  holds screen x within 1 px across A-C-B and the far sole within 0 px across B-D-next A. `test-east-walk.mjs` re-runs and
+  asserts the five frames and spreads. Root cause of the earlier 3-tick cadence was a duplicate harness
+  `animationPhaseRegistration`: the engine already runs its own animation phase, so the custom registration advanced each
+  sprite twice per tick. The fixed harness registers movement only; the ANM delay and engine frame clock agree.
 - `pack-boot.mjs`, run against the **installed** pack, drives ENTER through the stock player command menu until the
   party attacks. `proof/playback/pack/pack-battle-party-fight.png` shows "Villager attacks Golem" with the party fight
   pose; the installed `bitmap/battle/townsperson-villager/fight-01.png` is matched at the engine blit position

@@ -13,36 +13,30 @@ const lock = `${dest}.lock`;
 const scratch = mkdtempSync(join(dirname(dest), ".people-creatures-build-"));
 const token = `${process.pid}-${randomUUID()}`;
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-const owner = (path) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch { return null; } };
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (error) { return error?.code === "EPERM"; } };
-let lockHeld = false;
-const candidate = join(scratch, `lock-${token}`);
-writeFileSync(candidate, JSON.stringify({ pid: process.pid, token }));
-for (let attempt = 0; attempt < 600 && !lockHeld; attempt += 1) {
-  try { linkSync(candidate, lock); lockHeld = true; break; }
-  catch (error) {
-    if (error?.code !== "EEXIST") throw error;
-    const held = owner(lock);
-    if (held !== null && Number.isSafeInteger(held.pid) && !alive(held.pid)) {
-      const stale = join(scratch, `stale-${token}-${attempt}`);
-      try { renameSync(lock, stale); rmSync(stale, { force: true }); } catch {}
-      continue;
-    }
-    sleep(100);
-  }
-}
-rmSync(candidate, { force: true });
-if (!lockHeld) throw new Error(`another publication still holds ${lock}`);
-if (process.env.TKR_PUBLISH_TEST_HOLD_MS !== undefined) sleep(Number(process.env.TKR_PUBLISH_TEST_HOLD_MS));
-const build = join(scratch, "build");
-const backup = `${dest}.old`;
-const previous = `${dest}.previous`;
+const holder = (path) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch { return null; } };
 const release = () => {
-  try { const held = owner(lock); if (held?.token === token) rmSync(lock, { force: true }); } catch {}
+  try { const held = holder(lock); if (held?.token === token) rmSync(lock, { force: true }); } catch {}
   rmSync(scratch, { recursive: true, force: true });
 };
 process.on("exit", release);
 process.on("SIGINT", () => { release(); process.exit(130); });
+let lockHeld = false;
+const candidate = join(scratch, `lock-${token}`);
+writeFileSync(candidate, JSON.stringify({ pid: process.pid, token }));
+const lockWaitMs = Number(process.env.TKR_PUBLISH_LOCK_WAIT_MS ?? 60000);
+for (let attempt = 0; attempt < Math.max(1, Math.ceil(lockWaitMs / 100)) && !lockHeld; attempt += 1) {
+  try { linkSync(candidate, lock); lockHeld = true; break; }
+  catch (error) {
+    if (error?.code !== "EEXIST") throw error;
+    sleep(100);
+  }
+}
+rmSync(candidate, { force: true });
+if (!lockHeld) throw new Error(`publication lock ${lock} is still held after the wait window. Fail closed: do not delete it automatically. Verify no publisher is running and remove that lock by hand, then retry.`);
+if (process.env.TKR_PUBLISH_TEST_HOLD_MS !== undefined) sleep(Number(process.env.TKR_PUBLISH_TEST_HOLD_MS));
+const build = join(scratch, "build");
+const backup = `${dest}.old`;
+const previous = `${dest}.previous`;
 if (!existsSync(dest) && existsSync(backup)) renameSync(backup, dest);
 if (!existsSync(staging)) throw new Error(`staging pack is missing: ${staging}`);
 rmSync(build, { recursive: true, force: true });
