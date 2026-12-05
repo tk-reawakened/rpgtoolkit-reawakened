@@ -1,0 +1,75 @@
+{
+  "designStatus": "proposal; generic role, no identity/ancestry/class established",
+  "command": "codex exec --skip-git-repo-check -C /tmp/tkr-shopkeeper -i <hero atlas> -i <mum atlas> -i <Destiny source-front.png> - < prompt-front.txt",
+  "agentModel": "gpt-6.1-terra",
+  "imageBackend": "gpt-image",
+  "session": "01a2471e-9018-71f0-bd15-c0ab42071ec7",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/prompt-front.txt",
+    "sha256": "0b1ddedb5dbacb3461f755ef389cc88926ebb895da454b9df4e8f7d2aca519a7",
+    "bytes": 941
+  },
+  "inputs": [
+    {
+      "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+      "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+      "bytes": 43408
+    },
+    {
+      "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+      "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11",
+      "bytes": 50073
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-front.png",
+      "sha256": "e8fbc84a2c278edf453af84ca344f6b825fd9d8cfe5ffe45695fcb05f9229c05",
+      "bytes": 1341438
+    }
+  ],
+  "output": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/source-front.png",
+    "sha256": "b3c965a0f4e14136589aeafe84b8fdee4008dd9479cdabae7f4aa4051ee5ba39",
+    "bytes": 1333682,
+    "width": 1024,
+    "height": 1536
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/source-front.png",
+    "sourceSize": [
+      1024,
+      1536
+    ],
+    "sourceCrop": null,
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/shopkeeper-front-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      2,
+      8,
+      29,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0439,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.044 for the whole sheet, binary alpha, baseline 62."
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/shopkeeper-front-32x64.png",
+    "sha256": "ccca8b71ae5c84e775e0bb58203dbc8102b2400499080c980b1784a600d37f95",
+    "bytes": 3853
+  },
+  "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content'. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T16:52:59+00:00"
+}

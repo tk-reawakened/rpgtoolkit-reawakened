@@ -1,0 +1,32 @@
+{
+  "designStatus": "proposal; creature brief from the family manifest; no identity/ancestry claims",
+  "command": "codex exec --skip-git-repo-check -C /tmp/tkr-bat -i <hero atlas> -i <bat atlas> - < prompt-front.txt",
+  "session": "01a2471e-fbb1-7040-be19-436f64a2487b",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/prompt-front.txt",
+    "sha256": "6836f4ad2f78623214dd512819ac25b6dc91f9b8e1b2c094e8bc56da440569cf",
+    "bytes": 890
+  },
+  "source": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/source-front.png",
+    "sha256": "cdd47295507e4d89de5501e3c0cc0f1d34e7e1bb126be827514b8a105d6d6432",
+    "bytes": 1153695
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-front-32x64.png",
+    "sha256": "f78a522280960bc91de124a33d919acc47d2a24f68984bb786eaf2fc94380502",
+    "bytes": 988
+  },
+  "plate": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/plate-compare.png",
+    "sha256": "a389313c8d96c53e6ab9803ff847ee7d6f6065ab0e6032986d442d83a0b70665",
+    "bytes": 7718
+  },
+  "note": "Ground-shadow component removed after derivation; final 14 px tall, 28 wide, margins 2/2; smaller than the existing 27 px procedural bat.",
+  "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T16:55:20+00:00"
+}
