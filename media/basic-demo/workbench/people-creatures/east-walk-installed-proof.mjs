@@ -15,6 +15,10 @@ import { rasterize } from "../../../../packages/core/src/raster/raster.ts";
 import { contentContribution, parsePackManifest, planContentInstall, verifyContentInstall } from "../../../../packages/editor-model/src/content-pack.ts";
 
 const sourcePack = process.argv[2] ?? "content/library/people-creatures";
+const role = process.argv[3] ?? "villager";
+const direction = process.argv[4] ?? "east";
+const family = role === "courier" ? "townsperson-courier" : "townsperson-villager";
+if (!["villager", "courier"].includes(role) || !["east", "west"].includes(direction)) throw new Error("usage: proof <pack> <villager|courier> <east|west>");
 const manifestText = readFileSync(join(sourcePack, "pack.json"), "utf8");
 const parsedManifest = parsePackManifest(manifestText);
 if (!parsedManifest.ok) throw new Error(parsedManifest.problems.join(" "));
@@ -39,7 +43,7 @@ put("Bitmap/playback-battle-bg.png", readFileSync("media/basic-demo/workbench/pe
 const empty = createEmptyBoard();
 put("Boards/start.brd", unwrap(writeBoard({ ...empty, sizeX: 40, sizeY: 20, sizeL: 1, tileMatrix: Array.from({ length: 800 }, () => 0), tileRuns: [{ lutIndex: 0, count: 800, marker: true }], layerTitles: ["",""], properties: { ...empty.properties, backgroundMusic: "", backgroundImage: "playback-battle-bg.png", enterPrg: "", start: { x: 32, y: 32, layer: 1 } } })));
 put("main.gam", unwrap(writeMainFile({ ...createEmptyMainFile(), major: 2, minor: 9, startupPrg: "", initBoard: "start.brd", initChar: "", packagePlugins: [] })));
-const character = unwrap(readCharacter(new BinaryReader(readFileSync(join(pack, "Chrs/people/townsperson-villager.tem")), "villager.tem")));
+const character = unwrap(readCharacter(new BinaryReader(readFileSync(join(pack, `Chrs/people/${family}.tem`)), "villager.tem")));
 const CRCTABLE = (() => { const table = new Uint32Array(256); for (let n = 0; n < 256; n += 1) { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; } return table; })();
 const crc32 = (bytes) => { let c = 0xffffffff; for (const b of bytes) c = CRCTABLE[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const chunk = (type, data) => { const t = new TextEncoder().encode(type); const body = new Uint8Array(t.length + data.length); body.set(t); body.set(data, t.length); const o = new Uint8Array(12 + data.length); const v = new DataView(o.buffer); v.setUint32(0, data.length); o.set(body, 4); v.setUint32(8 + data.length, crc32(body)); return o; };
@@ -50,13 +54,13 @@ const engine = createEngine({ seed: 23, assetIndex: createAssetIndex(paths), ass
   bundled: new Map([[assetKey("media/fonts/tkr-8x8.fnt"), readFileSync("media/fonts/tkr-8x8.fnt")]]),
   phaseRegistrations: [{ phase: "events", run: (state) => { latest = state; if (state.engine.boot?.stage !== "running") return;
     if (state.actors.actors.length === 0) {
-      const hero = addActor(state.actors, { kind: "party", source: "people/townsperson-villager.tem", name: "Villager", stats: { hp: 22, maxHp: 22, smp: 8, maxSmp: 8, dp: 3, fp: 4, level: 1 } });
+      const hero = addActor(state.actors, { kind: "party", source: `people/${family}.tem`, name: "Villager", stats: { hp: 22, maxHp: 22, smp: 8, maxSmp: 8, dp: 3, fp: 4, level: 1 } });
       registerActorObject(state.vm, state.events, state.actors, hero.id); state.party.members = [hero.id]; state.party.selected = hero.id; actorId = hero.id;
-      state.sprites = hydrateSprites({ board: state.world.board, players: [{ id: hero.id, kind: "player", source: "people/townsperson-villager.tem", character, x: 40, y: 96, layer: 1, controlled: true, actorId: hero.id }] });
+      state.sprites = hydrateSprites({ board: state.world.board, players: [{ id: hero.id, kind: "player", source: `people/${family}.tem`, character, x: direction === "east" ? 40 : 200, y: 96, layer: 1, controlled: true, actorId: hero.id }] });
     }
-    if (!queued && actorId !== null && state.time.tick >= 20) { queued = true; enqueueDirectionMove(state.sprites, actorId, "E"); }
+    if (!queued && actorId !== null && state.time.tick >= 20) { queued = true; enqueueDirectionMove(state.sprites, actorId, direction === "east" ? "E" : "W"); }
     const player = state.sprites.players[0];
-    if (queued && player !== undefined && player.state === "waiting" && player.x < 300) enqueueDirectionMove(state.sprites, actorId, "E");
+    if (queued && player !== undefined && player.state === "waiting" && player.x < 300) enqueueDirectionMove(state.sprites, actorId, direction === "east" ? "E" : "W");
   } }, movementPhaseRegistration()] });
 
 function render() {
@@ -68,7 +72,7 @@ function render() {
     const decoded = decodePng(bytes, command.source.asset); if (decoded.ok) assets.set(command.source.asset, decoded.value);
   }
   const rendered = rasterize(list, assets); if (rendered.error !== null) throw new Error(rendered.error);
-  const actor = list.commands.find((command) => command.kind === "blit" && command.dst.w === 32 && command.dst.h === 64 && "asset" in command.source && /townsperson-villager\/east-0/i.test(command.source.asset));
+  const actor = list.commands.find((command) => command.kind === "blit" && command.dst.w === 32 && command.dst.h === 64 && "asset" in command.source && new RegExp(`${family}/${direction}-0`, "i").test(command.source.asset));
   return actor === undefined ? null : { width: rendered.width, height: rendered.height, rgba: rendered.rgba, dst: actor.dst, asset: actor.source.asset };
 }
 const same = (rgb, target) => rgb[0] === target[0] && rgb[1] === target[1] && rgb[2] === target[2];
@@ -118,17 +122,17 @@ for (let i = 0; i < 1600 && transitions.length < 9; i += 1) {
   for (const x of xs) { if (runStart === null) { runStart = x; } else if (x !== previous + 1) { centres.push((runStart + previous) / 2); runStart = x; } previous = x; }
   if (runStart !== null) centres.push((runStart + previous) / 2);
   const nearLocal = centre(nearBoot), farLocal = centre(farBoot);
-  if (nearLocal === null || farLocal === null) throw new Error(`${frameName}: missing anatomical boot colour`);
+  if (nearLocal === null || farLocal === null || nearBoot.length === 0 || farBoot.length === 0) throw new Error(`${frameName}: missing anatomical boot colour`);
   transitions.push({
     frame: frameName, tick: latest.time.tick, actorX: player.x, screenDstX: shot.dst.x,
     bootClusters: centres, worldBootClusters: centres.map((centre) => Math.round((player.x - 16 + centre) * 10) / 10),
-    nearLocal, farLocal,
+    nearLocal, farLocal, nearPixels: nearBoot.length, farPixels: farBoot.length,
     nearWorld: Math.round((player.x - 16 + nearLocal) * 10) / 10,
     farWorld: Math.round((player.x - 16 + farLocal) * 10) / 10,
     opaque, mismatched, rgba: shot.rgba.slice(), width: shot.width, height: shot.height, shot,
   });
 }
-const expectedSequence = ["east-01", "east-02", "east-03", "east-04", "east-01", "east-02", "east-03", "east-04", "east-01"];
+const expectedSequence = Array.from({ length: 9 }, (_, index) => `${direction}-0${(index % 4) + 1}`);
 if (transitions.length !== 9) throw new Error(`expected nine actual transitions, got ${transitions.map((f) => f.frame).join(",")}`);
 for (let i = 0; i < 9; i += 1) if (transitions[i].frame !== expectedSequence[i]) throw new Error(`transition ${i} was ${transitions[i].frame}, expected ${expectedSequence[i]}`);
 const allCadence = transitions.slice(1).map((frame, index) => frame.tick - transitions[index].tick);
@@ -136,7 +140,8 @@ const steady = transitions.slice(4);
 const steadyCadence = steady.slice(1).map((frame, index) => frame.tick - steady[index].tick);
 const steadyActorDeltas = steady.slice(1).map((frame, index) => frame.actorX - steady[index].actorX);
 if (steadyCadence.some((gap) => gap !== 9)) throw new Error(`installed candidate cadence was unexpected: ${steadyCadence.join(",")}`);
-if (steadyActorDeltas.some((delta) => delta !== 12)) throw new Error(`installed candidate actor advance was unexpected: ${steadyActorDeltas.join(",")}`);
+const expectedDelta = direction === "east" ? 12 : -12;
+if (steadyActorDeltas.some((delta) => delta !== expectedDelta)) throw new Error(`installed candidate actor advance was unexpected: ${steadyActorDeltas.join(",")}`);
 const planted = {
   nearWorld: [steady[0].nearWorld, steady[1].nearWorld, steady[2].nearWorld],
   farWorld: [steady[2].farWorld, steady[3].farWorld, steady[4].farWorld],
@@ -144,10 +149,11 @@ const planted = {
 planted.nearSpreadPx = Math.max(...planted.nearWorld) - Math.min(...planted.nearWorld);
 planted.farSpreadPx = Math.max(...planted.farWorld) - Math.min(...planted.farWorld);
 if (planted.nearSpreadPx > 1 || planted.farSpreadPx > 1) throw new Error(`installed candidate planting failed: ${JSON.stringify(planted)}`);
-for (let i = 0; i < steady.length; i += 1) writeFileSync(`${out}/east-walk-installed-${i + 1}.png`, png(steady[i].width, steady[i].height, steady[i].rgba));
+for (let i = 0; i < steady.length; i += 1) writeFileSync(`${out}/east-walk-installed-${role}-${direction}-${i + 1}.png`, png(steady[i].width, steady[i].height, steady[i].rgba));
 const report = {
   pack: sourcePack, install: "planContentInstall + verifyContentInstall into a fresh project", direction: "east",
-  scope: "published installed candidate pack with manual lower-limb gait repair; anatomical near/far boots tracked by colour",
+  scope: `published installed candidate pack with manual lower-limb gait repair; ${role} ${direction}; anatomical near/far boots tracked by colour`,
+  role, direction,
   transitions: transitions.map(({ rgba, shot, ...rest }) => rest),
   frames: steady.map(({ rgba, shot, ...rest }) => rest),
   allTransitionCadenceTicks: transitions.slice(1).map((frame, index) => frame.tick - transitions[index].tick),
@@ -155,7 +161,7 @@ const report = {
   actorDeltasPx: steadyActorDeltas,
   planted,
   tickChecks: { ticksChecked, missingBlits, clippedBlits, tickPixelMismatches },
-  note: "Actual installed reference-guided candidate sprites and clips with manually authored lower limbs. Near/far boot colours are tracked to world planting; cadence 9 ticks and actor advance 12 px.",
+  plantingSampling: "frame transitions only; continuous sub-frame planting is not claimed",
 };
-writeFileSync(`${out}/east-walk-installed-report.json`, JSON.stringify(report, null, 2) + "\n");
+writeFileSync(`${out}/east-walk-installed-${role}-${direction}.json`, JSON.stringify(report, null, 2) + "\n");
 console.log(JSON.stringify({ cadence: steadyCadence, actorDeltas: steadyActorDeltas, planted }, null, 2));

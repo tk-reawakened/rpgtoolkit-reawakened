@@ -1,0 +1,385 @@
+{
+  "pack": "content/library/people-creatures",
+  "install": "planContentInstall + verifyContentInstall into a fresh project",
+  "direction": "west",
+  "scope": "published installed candidate pack with manual lower-limb gait repair; courier west; anatomical near/far boots tracked by colour",
+  "role": "courier",
+  "transitions": [
+    {
+      "frame": "west-01",
+      "tick": 21,
+      "actorX": 196,
+      "screenDstX": 184,
+      "bootClusters": [
+        7,
+        24.5
+      ],
+      "worldBootClusters": [
+        187,
+        204.5
+      ],
+      "nearLocal": 3.9,
+      "farLocal": 27.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 183.9,
+      "farWorld": 207.9,
+      "opaque": 830,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "west-02",
+      "tick": 29,
+      "actorX": 188,
+      "screenDstX": 173,
+      "bootClusters": [
+        12
+      ],
+      "worldBootClusters": [
+        184
+      ],
+      "nearLocal": 15.9,
+      "farLocal": 7.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 187.9,
+      "farWorld": 179.9,
+      "opaque": 729,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "west-03",
+      "tick": 38,
+      "actorX": 176,
+      "screenDstX": 161,
+      "bootClusters": [
+        8.5,
+        23.5
+      ],
+      "worldBootClusters": [
+        168.5,
+        183.5
+      ],
+      "nearLocal": 27.9,
+      "farLocal": 3.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 187.9,
+      "farWorld": 163.9,
+      "opaque": 825,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "west-04",
+      "tick": 47,
+      "actorX": 164,
+      "screenDstX": 149,
+      "bootClusters": [
+        9,
+        16.5
+      ],
+      "worldBootClusters": [
+        157,
+        164.5
+      ],
+      "nearLocal": 7.9,
+      "farLocal": 15.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 155.9,
+      "farWorld": 163.9,
+      "opaque": 763,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "west-01",
+      "tick": 56,
+      "actorX": 152,
+      "screenDstX": 137,
+      "bootClusters": [
+        7,
+        24.5
+      ],
+      "worldBootClusters": [
+        143,
+        160.5
+      ],
+      "nearLocal": 3.9,
+      "farLocal": 27.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 139.9,
+      "farWorld": 163.9,
+      "opaque": 830,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "west-02",
+      "tick": 65,
+      "actorX": 140,
+      "screenDstX": 125,
+      "bootClusters": [
+        12
+      ],
+      "worldBootClusters": [
+        136
+      ],
+      "nearLocal": 15.9,
+      "farLocal": 7.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 139.9,
+      "farWorld": 131.9,
+      "opaque": 729,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "west-03",
+      "tick": 74,
+      "actorX": 128,
+      "screenDstX": 113,
+      "bootClusters": [
+        8.5,
+        23.5
+      ],
+      "worldBootClusters": [
+        120.5,
+        135.5
+      ],
+      "nearLocal": 27.9,
+      "farLocal": 3.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 139.9,
+      "farWorld": 115.9,
+      "opaque": 825,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "west-04",
+      "tick": 83,
+      "actorX": 116,
+      "screenDstX": 101,
+      "bootClusters": [
+        9,
+        16.5
+      ],
+      "worldBootClusters": [
+        109,
+        116.5
+      ],
+      "nearLocal": 7.9,
+      "farLocal": 15.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 107.9,
+      "farWorld": 115.9,
+      "opaque": 763,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "west-01",
+      "tick": 92,
+      "actorX": 104,
+      "screenDstX": 89,
+      "bootClusters": [
+        7,
+        24.5
+      ],
+      "worldBootClusters": [
+        95,
+        112.5
+      ],
+      "nearLocal": 3.9,
+      "farLocal": 27.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 91.9,
+      "farWorld": 115.9,
+      "opaque": 830,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    }
+  ],
+  "frames": [
+    {
+      "frame": "west-01",
+      "tick": 56,
+      "actorX": 152,
+      "screenDstX": 137,
+      "bootClusters": [
+        7,
+        24.5
+      ],
+      "worldBootClusters": [
+        143,
+        160.5
+      ],
+      "nearLocal": 3.9,
+      "farLocal": 27.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 139.9,
+      "farWorld": 163.9,
+      "opaque": 830,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "west-02",
+      "tick": 65,
+      "actorX": 140,
+      "screenDstX": 125,
+      "bootClusters": [
+        12
+      ],
+      "worldBootClusters": [
+        136
+      ],
+      "nearLocal": 15.9,
+      "farLocal": 7.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 139.9,
+      "farWorld": 131.9,
+      "opaque": 729,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "west-03",
+      "tick": 74,
+      "actorX": 128,
+      "screenDstX": 113,
+      "bootClusters": [
+        8.5,
+        23.5
+      ],
+      "worldBootClusters": [
+        120.5,
+        135.5
+      ],
+      "nearLocal": 27.9,
+      "farLocal": 3.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 139.9,
+      "farWorld": 115.9,
+      "opaque": 825,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "west-04",
+      "tick": 83,
+      "actorX": 116,
+      "screenDstX": 101,
+      "bootClusters": [
+        9,
+        16.5
+      ],
+      "worldBootClusters": [
+        109,
+        116.5
+      ],
+      "nearLocal": 7.9,
+      "farLocal": 15.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 107.9,
+      "farWorld": 115.9,
+      "opaque": 763,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "west-01",
+      "tick": 92,
+      "actorX": 104,
+      "screenDstX": 89,
+      "bootClusters": [
+        7,
+        24.5
+      ],
+      "worldBootClusters": [
+        95,
+        112.5
+      ],
+      "nearLocal": 3.9,
+      "farLocal": 27.9,
+      "nearPixels": 8,
+      "farPixels": 8,
+      "nearWorld": 91.9,
+      "farWorld": 115.9,
+      "opaque": 830,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    }
+  ],
+  "allTransitionCadenceTicks": [
+    8,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9
+  ],
+  "steadyCadenceTicks": [
+    9,
+    9,
+    9,
+    9
+  ],
+  "actorDeltasPx": [
+    -12,
+    -12,
+    -12,
+    -12
+  ],
+  "planted": {
+    "nearWorld": [
+      139.9,
+      139.9,
+      139.9
+    ],
+    "farWorld": [
+      115.9,
+      115.9,
+      115.9
+    ],
+    "nearSpreadPx": 0,
+    "farSpreadPx": 0
+  },
+  "tickChecks": {
+    "ticksChecked": 72,
+    "missingBlits": 0,
+    "clippedBlits": 0,
+    "tickPixelMismatches": 0
+  },
+  "plantingSampling": "frame transitions only; continuous sub-frame planting is not claimed",
+  "note": "Actual installed courier west reference-guided candidate sprites and clips with manually authored lower limbs. Near/far boot colours are tracked to world planting; cadence 9 ticks and actor advance 12 px."
+}

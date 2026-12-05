@@ -1,0 +1,48 @@
+{
+  "roles": {
+    "villager": {
+      "a": {
+        "mirrorMismatch": 0,
+        "near": 16,
+        "far": 16
+      },
+      "c": {
+        "mirrorMismatch": 0,
+        "near": 16,
+        "far": 16
+      },
+      "b": {
+        "mirrorMismatch": 0,
+        "near": 16,
+        "far": 16
+      },
+      "d": {
+        "mirrorMismatch": 0,
+        "near": 16,
+        "far": 16
+      }
+    },
+    "courier": {
+      "a": {
+        "mirrorMismatch": 0,
+        "near": 16,
+        "far": 16
+      },
+      "c": {
+        "mirrorMismatch": 0,
+        "near": 16,
+        "far": 16
+      },
+      "b": {
+        "mirrorMismatch": 0,
+        "near": 16,
+        "far": 16
+      },
+      "d": {
+        "mirrorMismatch": 0,
+        "near": 16,
+        "far": 16
+      }
+    }
+  }
+}

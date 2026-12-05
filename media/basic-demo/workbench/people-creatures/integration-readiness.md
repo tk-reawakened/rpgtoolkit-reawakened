@@ -46,13 +46,12 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
   harness `animationPhaseRegistration`; the engine already runs its own animation phase. The fixed harness registers
   movement only, and the ANM delay and engine clock agree.
 - `east-walk-installed-proof.mjs` installs the current published pack through `planContentInstall` + `verifyContentInstall`
-  into a fresh project, then captures the actual repaired candidate Villager loop with no archive overlays. The candidate
-  upper body (apron/basket, jacket/parcel, head) is preserved; only the lower limbs are manually authored at 32 px. East/
-  west clips use 0.15 s while north/south keep .12 s. Installed loop: **9 ticks/12 px**; near boot world x **100.1** and
-  far **124.1** across their planted frames, both **0.0 px spread**, every checked tick present/unclipped/pixel-exact.
-  `proof/candidate-gait-loop.png` is the 4× visual loop; `test-east-walk-installed.mjs` asserts cadence, deltas, boot
-  colours/world planting, tick checks and scope. Per-file pack provenance records the immutable input hash, transform and
-  retiming (`candidate-gait-transform.json`).
+  into a fresh project and captures **Villager and Courier, east and west**. The candidate upper bodies (apron/basket,
+  jacket/parcel, head) are preserved; only lower limbs are manually authored at 32 px. East/west clips are 0.15 s;
+  north/south remain .12 s. Every trace: **9-tick/12 px**, near/far boot colours tracked with **0.0 px spread** at frame
+  transitions (99.1/123.1 east, 139.9/115.9 west), all 72 checked ticks present, unclipped and pixel-exact. Planting is
+  explicitly **transition-sampled, not continuous** across actor microsteps. `verify-candidate-gait-art.mjs` proves west
+  is the exact east mirror and boot colours stay off the native cell edges. `proof/candidate-gait-loop.png` is the 4× loop.
 - `verify-installed-identity.mjs` checks 32 world frames and 30 battle cells against the reviewed candidate sources
   (62 exact hashes) and refuses `procedural-archive` lineage. `proof/visual-regression-comparison.png` records the
   ee8c2 procedural substitution versus Hero/Mum and the reviewed candidate; the substitute pack was reverted.
