@@ -1,11 +1,13 @@
-"""Verify every legal cardinal adjacency using an independent reference painter.
+"""Verify legal cardinal pairs and omitted-diagonal invariance against an independent painter.
 
 The blob-8 contract reduces each cell to 47 neighbourhood states; an omitted diagonal is
-irrelevant rather than an empty cell. For both cardinal directions, pair all compatible
-states for transition cells and surrounding-material cells. Independently render each
-cell's 3x3 source neighbourhood, then compare the shared edge of that reference tile with
-the shipped tile. The reference painter and source-orientation selector do not call the
-production painter or selector.
+irrelevant rather than an empty cell. For both cardinal directions, merge compatible
+transition and surrounding-material states into one partial source board. Independently
+render the pair from each cell's 3x3 neighbourhood and compare both tiles with the shipped
+atlas. Render again with the unassigned board cells inverted; pair output must not change.
+The reference painter and source-orientation selector do not call the production painter
+or selector. This checks tile outputs and pair composition, not arbitrary whole-scene
+boundary continuity; diagnose-seam-contract.py records that separate limitation.
 
 Requires Python 3.10+, Pillow, NumPy and SciPy. Run from this folder:
 
@@ -449,10 +451,49 @@ def reference_tile(cell, tid: str, seed: int, style, A, B, variant: int, cache):
     return cache[key]
 
 
-def reference_pair(a, b, tid: str, seed: int, style, A, B, variants, direction: str, cache):
-    """Compare a legal neighbor pair while preserving each tile's authored local window."""
-    tiles = [reference_tile(cell, tid, seed, style, A, B, variant, cache)
-             for cell, variant in zip((a, b), variants)]
+def merge_pair_board(a, b, direction: str, unknown_value: bool) -> tuple[np.ndarray, tuple]:
+    """Merge two 47-state neighborhoods into one partial source board."""
+    board = np.zeros((4, 4), dtype=bool)
+    known = np.zeros_like(board)
+    centers = ((1, 1), (1, 2)) if direction == "east" else ((1, 1), (2, 1))
+    for cell, (row, column) in zip((a, b), centers):
+        inside, bits = cell
+        local = window(inside, bits)
+        local_known = np.ones((3, 3), dtype=bool)
+        for diagonal in bt.DIAG:
+            if diagonal not in bits:
+                dr, dc = bt.OFFSETS[diagonal]
+                local_known[1 + dr, 1 + dc] = False
+        rows = slice(row - 1, row + 2)
+        columns = slice(column - 1, column + 2)
+        overlap = known[rows, columns] & local_known
+        if np.any(board[rows, columns][overlap] != local[overlap]):
+            raise AssertionError(f"compatible {direction} states conflict in source board")
+        board[rows, columns][local_known] = local[local_known]
+        known[rows, columns] |= local_known
+    board[~known] = unknown_value
+    return board, centers
+
+
+def source_context(board: np.ndarray, center: tuple[int, int]):
+    """Read one cell from a joint board, then reduce it to the retained 47 states."""
+    row, column = center
+    local = board[row - 1:row + 2, column - 1:column + 2]
+    bits = {
+        name: int(local[1 + dr, 1 + dc])
+        for name, (dr, dc) in bt.OFFSETS.items()
+    }
+    return bool(local[1, 1]), situation(bits)
+
+
+def reference_pair(a, b, tid: str, seed: int, style, A, B, variants, direction: str,
+                   cache, unknown_value: bool = False):
+    """Paint a joined source board using only each cell's retained 47-state context."""
+    board, centers = merge_pair_board(a, b, direction, unknown_value)
+    tiles = [
+        reference_tile(source_context(board, center), tid, seed, style, A, B, variant, cache)
+        for center, variant in zip(centers, variants)
+    ]
     return np.concatenate(tiles, axis=1 if direction == "east" else 0)
 
 
@@ -460,6 +501,7 @@ def reference_pair(a, b, tid: str, seed: int, style, A, B, variants, direction: 
 
 def main() -> int:
     failures = 0
+    omitted_diagonal_differences = 0
     cells = all_cells()
     for tid, seed in (("dirt-on-grass", 101), ("water-on-grass", 202), ("road-on-paving", 303),
                       ("paving-on-grass", 505), ("floor-in-cave-wall", 404)):
@@ -496,6 +538,11 @@ def main() -> int:
                             actual_pair = np.concatenate(actual_tiles, axis=1 if direction == "east" else 0)
                             expected_pair = reference_pair(a, b, tid, seed, style, A, B,
                                                            (av, bv), direction, reference_cache)
+                            alternate_pair = reference_pair(a, b, tid, seed, style, A, B,
+                                                            (av, bv), direction, reference_cache,
+                                                            unknown_value=True)
+                            if not np.array_equal(expected_pair, alternate_pair):
+                                omitted_diagonal_differences += 1
                             error = int(np.abs(actual_pair.astype(int) - expected_pair.astype(int)).max())
                             if error > worst:
                                 worst, example = error, (a, b, (av, bv))
@@ -505,6 +552,9 @@ def main() -> int:
                   + (f"  e.g. {example}" if worst else ""))
             if worst:
                 failures += 1
+    print(f"omitted-diagonal source-board differences: {omitted_diagonal_differences}")
+    if omitted_diagonal_differences:
+        failures += 1
     failures += check_interior_wood_seams()
     print("independent tile-output proof:", "FAILED" if failures else
           "all reduced-neighborhood tile outputs and mixed wood-floor joins match source references")
