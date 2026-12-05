@@ -30,12 +30,27 @@ right, no stray pure-white pixels. Head is about one third of body height; legs 
 
 `plate-v2.png` shows Hero, Mum and Pip at **1× and 8×**.
 
+## Turnaround: side and rear (awaiting independent review)
+
+Two additional views from the same v2 design and reference, generated in one call (`prompt-turnaround.txt`, session
+`01a246d3…`, output `source-turnaround.png`, derived `pip-west-32x64.png` and `pip-north-32x64.png` at body 55 px):
+
+- **West (left profile, facing screen-left):** the near hip carries the flask.
+- **North (rear):** the same flask appears on the viewer's left.
+- **Hip rule:** the flask stays on the character's left hip and is never mirrored. Green-pixel centroids: south 21.1
+  (viewer's right), west 13.2 (near hip), north 9.9 (viewer's left) on the 32 px cell.
+- `plate-turnaround.png` (three views at 1x/8x) and `plate-cast-turnaround.png` (Hero, Mum, then the three views at
+  1x/8x) are the review surfaces. Proportions, palette and edges follow v2; the side/rear feet share baseline row 62.
+
+Only after this turnaround is independently reviewed should walk and support poses be derived. `#4660` tracks the
+proportion/edge review.
+
 ## Superseded v1 (evidence only)
 
 `prompt.txt`, `source.png`, session `01a246be…`, derived at 53 px: the head read smaller, the legs longer and the
 satchel/potion cluster collapsed into spots at 1× (#4660, #4661). Kept for comparison; not the candidate.
 
-## Next (only after independent review)
+## Next (only after independent review of the turnaround)
 
-Generate the four-direction standing/walk set and the healing/support poses from this front anchor, one reviewed slice at
-a time; keep Hero and Mum untouched. No batch, no acceptance, no family or manifest wiring until then.
+Derive south/east walk phases and the healing/support poses from the reviewed turnaround, one reviewed slice at a
+time; keep Hero and Mum untouched. No batch, no acceptance, no family or manifest wiring until then.

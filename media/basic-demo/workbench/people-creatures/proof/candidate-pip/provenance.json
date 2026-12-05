@@ -82,5 +82,117 @@
     "reason": "smaller head, longer legs, accessory illegible at 1x (#4660, #4661)"
   },
   "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content': the user owns the Output and OpenAI assigns its rights; output may not be unique. https://openai.com/policies/terms-of-use/",
-  "recordedAt": "2026-12-05T15:27:36+00:00"
+  "recordedAt": "2026-12-05T15:27:36+00:00",
+  "turnaround": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip3 -i <hero atlas> -i <mum atlas> -i <source-v2.png> - < prompt-turnaround.txt",
+    "session": "01a246d3-ca04-79b2-b00c-b2829f84d22e",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-turnaround.txt",
+      "sha256": "5559778ff7f2e2a26b960bb371155fc44132b851cdde792c9d2178a00937e834",
+      "bytes": 1547
+    },
+    "inputs": [
+      {
+        "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+        "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+        "bytes": 43408
+      },
+      {
+        "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+        "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11",
+        "bytes": 50073
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-v2.png",
+        "sha256": "82f37ce6155f6aea6c638ddf705b43ff5c39d84576c31913891b14ccdbb5b353",
+        "bytes": 1291939
+      }
+    ],
+    "output": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-turnaround.png",
+      "sha256": "bdad9ec8acb69c14de5837a0f21e79cfebe633c30bdae8897f1578a7be83ac40",
+      "bytes": 1315460,
+      "width": 1536,
+      "height": 1024
+    },
+    "derivations": [
+      {
+        "source": "/tmp/pip3-left.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-west-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          5,
+          8,
+          27,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.059,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.059 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "/tmp/pip3-rear.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-north-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          5,
+          8,
+          27,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0589,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.059 for the whole sheet, binary alpha, baseline 62."
+      }
+    ],
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-west-32x64.png",
+        "sha256": "d328cc11894cb1c54ef2efa74c1dd2d5a4d978d06463d5238c4580eca0b3255c",
+        "bytes": 2549
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-north-32x64.png",
+        "sha256": "e85dce85b7a6b85efaf42e7db2ecd98e568324d0126101065e652d0646ef6e18",
+        "bytes": 3081
+      }
+    ],
+    "flaskHip": {
+      "rule": "The flask stays on the character's left hip in every view; it is never mirrored.",
+      "greenCentroidX": {
+        "south": 21.1,
+        "west": 13.2,
+        "north": 9.9
+      },
+      "check": "South (viewer's right), west left-profile (near hip), north rear (viewer's left)."
+    },
+    "note": "Two generated views on one sheet, split at x=768 before derivation. Independent review requested before walk/support poses.",
+    "recordedAt": "2026-12-05T15:32:22+00:00"
+  }
 }
