@@ -60,6 +60,8 @@ test("wizard progress accepts only captured checkpoint dependencies", async () =
       schema,
       writeMode: schema === 3 ? "create-only" : "replace",
       creationPolicy: schema === 3 ? "native-region-brush" : null,
+      curationOwner: null,
+      curationPurpose: null,
       id: `group-${schema}`,
       reason: "before-wizard", time: "", name: "New project", restores: null, files: [before], uncovered: [],
     } as CheckpointGroup;

@@ -1,9 +1,16 @@
-import { autotileSource, createTileSourcePreviewer, kindForPath, LEGACY_AUTOTILE_SLOTS, legacyAutotileGaps, legacyAutotileShape, listCandidates, normalizeAutotileSource, type AssetCandidate, type ProjectLayout, type TilePreviewPixels } from "@tk-reawakened/editor-model";
+import { autotileSource, createTileSourcePreviewer, defineCommands, kindForPath, LEGACY_AUTOTILE_SLOTS, legacyAutotileGaps, legacyAutotileShape, listCandidates, normalizeAutotileSource, type AssetCandidate, type ProjectLayout, type TilePreviewPixels, type TilesetCurationPort } from "@tk-reawakened/editor-model";
 import type { TilesetSheetBrushAction, TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { BrowserSession, BrowserAssetKind, BrowserSelection } from "./brush.ts";
 import type { SourceVisit } from "./source-visit.ts";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { TilesetCurationPanel } from "./tileset-curation-panel.tsx";
+
+interface BrowserCurationContext { readonly path: string | null; readonly open: () => void; }
+const BROWSER_CURATION_COMMANDS = defineCommands<BrowserCurationContext>([
+  { id: "tilesetBrowser.curate", label: "Curate tilesets", description: "Open the two-pane tileset curation workspace for the current legacy tileset.", category: "View", enabled: (context) => context.path !== null || "Choose a tileset first", run: (context) => context.open() },
+]);
 
 let browsersMade = 0;
 
@@ -32,22 +39,19 @@ export interface TilesetBrowserContext {
   readonly session: BrowserSession;
   readonly fs: Pick<FileSystemService, "list" | "read">;
   readonly layout: ProjectLayout;
-  /**
-   * Open the source `visit` names in its own editor through the host (a tab, a linked visit). It resolves with `null` when
-   * the editor opened and with a reason otherwise. A host with no tab to open leaves it out, and the browser then says so.
-   */
+  readonly curationPort: TilesetCurationPort | null;
   readonly openSource?: (visit: SourceVisit) => Promise<string | null>;
-  /** Grow a saved sheet bound to the host's current tileset; only writable live views expose this action. */
   readonly growSheet?: TilesetSheetGrowthAction;
   readonly saveSheetBrush?: TilesetSheetBrushAction;
 }
 
 export interface TilesetBrowserProps {
   readonly context: TilesetBrowserContext;
+  readonly onPublished?: ((path: string) => void) | null;
 }
 
-/** T-24's shared board palette; its source editor remains unavailable until the P1 provider owns those writes. */
-export function TilesetBrowser({ context }: TilesetBrowserProps) {
+/** T-24's shared board palette; curation is the shared host-owned draft workflow. */
+export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserProps) {
   const { fs, layout, session } = context;
   const [ids] = useState(() => {
     browsersMade += 1;
@@ -73,6 +77,11 @@ export function TilesetBrowser({ context }: TilesetBrowserProps) {
   const sourceCache = useRef<readonly Source[]>([]);
   const observedPath = useRef(initial.path);
   const activeSource = sources.find((source) => source.path === path) ?? null;
+  const [curating, setCurating] = useState(false);
+  const curationCommands = useEditorCommands(BROWSER_CURATION_COMMANDS, {
+    path: activeSource !== null && [".tst", ".iso"].includes(suffix(activeSource.path)) ? activeSource.path : null,
+    open: () => setCurating(true),
+  });
 
   useEffect(() => session.subscribe(() => {
     const state = session.getSnapshot();
@@ -290,9 +299,17 @@ export function TilesetBrowser({ context }: TilesetBrowserProps) {
   const recognizedByName = tilesLoaded && autotileSource(items[0]!.reference) !== null;
   const markedHere = markKey !== null && autotileMarks.some((mark) => normalizeAutotileSource(mark) === markKey);
 
+  if (curating && context.curationPort !== null) {
+    return <TilesetCurationPanel port={context.curationPort} initialRequest={{ action: "open", path: activeSource?.path ?? "" }} onClose={() => setCurating(false)}
+      onPublished={(publishedPath) => {
+        onPublished?.(publishedPath);
+        if (publishedPath === path && activeSource !== null) void load(activeSource);
+      }} />;
+  }
   return (
-    <section class="tkr-tileset-browser" aria-label="Tileset browser" ref={root} onKeyDown={keyboard}>
+    <CommandScope as="section" class="tkr-tileset-browser" aria-label="Tileset browser" onKeyDown={keyboard} commands={curationCommands}>
       <h2 class="tkr-tileset-browser-heading">Tileset browser</h2>
+      {context.curationPort === null ? null : <CommandButton command="tilesetBrowser.curate" />}
       <label for={`${ids}-source`}>Source</label>
       <select id={`${ids}-source`} value={path ?? ""} onChange={(event) => {
         const source = sources.find((candidate) => candidate.path === event.currentTarget.value);
@@ -390,6 +407,6 @@ export function TilesetBrowser({ context }: TilesetBrowserProps) {
       </p>
       {activeSource === null ? <p class="tkr-tileset-browser-empty" role="status">No tilesets, animated tiles or tile bitmaps are available.</p> : null}
       {message === null ? null : <p class="tkr-tileset-browser-message" role="alert">{message}</p>}
-    </section>
+    </CommandScope>
   );
 }

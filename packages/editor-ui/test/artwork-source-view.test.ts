@@ -979,7 +979,7 @@ test("a completed host receipt stays visible when source change precedes its ack
       const completed = platformOk<NativeRegionBrushCreation>({
         tilesetPath: "Tiles/region-brush.tkrtst", artworkPath: "Tiles/region-brush/source.tkrart", width: 1, height: 1,
         checkpoint: {
-          schema: 3, writeMode: "create-only", creationPolicy: "native-region-brush", id: "late-complete", reason: "named", time: "2026-12-04T00:00:00Z", name: "brush",
+          schema: 3, writeMode: "create-only", creationPolicy: "native-region-brush", curationOwner: null, curationPurpose: null, id: "late-complete", reason: "named", time: "2026-12-04T00:00:00Z", name: "brush",
           restores: null, uncovered: [],
           files: [
             { path: "Tiles/region-brush/source.tkrart", before: null, after: "a".repeat(64), status: "written", message: null },

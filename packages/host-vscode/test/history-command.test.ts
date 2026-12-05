@@ -9,6 +9,7 @@ import { handleHistoryPreviewRequest } from "../src/document-bridge.ts";
 import { readFileSync } from "node:fs";
 
 const PATH = "Main/example.gam";
+const TILESET_PATH = "Tiles/Stone.tst";
 const SECOND_PATH = "Boards/example.brd";
 const exampleMain = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/main/main_minor9.gam", import.meta.url)));
 
@@ -118,4 +119,64 @@ test("the History command restores every file in the selected recovery group fro
   match(messages.at(-1)!, /Boards\/example\.brd: restored/);
   workspace.dispose();
 });
-
+test("History routes protected timeline versions through the shared curator without restoring bytes", async () => {
+  const older = new Uint8Array([1, 2, 3]);
+  const current = new Uint8Array([4, 5, 6]);
+  const host = createMemoryPlatformServices({ files: { [PATH]: exampleMain, [TILESET_PATH]: current } });
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
+  await workspace.history.keep(TILESET_PATH, older, "checkpoint");
+  await host.fs.writeProject("memory-project", TILESET_PATH, current);
+  await workspace.history.recordSave(TILESET_PATH, current, "manual");
+  const prepared = await workspace.checkpoints.prepareCuration(
+    [{ path: TILESET_PATH, bytes: new Uint8Array([7, 8]), checkpointBefore: new Uint8Array(current), expectedBefore: current }],
+    { mainPath: PATH, projectFolder: "" },
+    {
+      reviewId: "review-1", purpose: "initial", restores: null, unchangedPrerequisites: [],
+      isCurrent: () => true, validate: async () => null, guard: async () => null, onAccepted: null,
+    },
+  );
+  ok(prepared.ok, prepared.ok ? "" : prepared.error.message);
+  const opened: unknown[] = [];
+  let selectedEntryId: string | undefined;
+  await runHistoryCommand(workspace, TILESET_PATH, {
+    pick: async (items) => {
+      selectedEntryId = items.find((item) => item.id.startsWith("entry:"))?.id.slice("entry:".length);
+      return selectedEntryId === undefined ? undefined : `entry:${selectedEntryId}`;
+    },
+    tell: async () => undefined,
+    openCuration: async (request, owner) => { opened.push({ request, owner }); },
+  });
+  ok(selectedEntryId);
+  deepEqual(opened, [{
+    request: { action: "history-review", source: { kind: "timeline", entryId: selectedEntryId } },
+    owner: { mainPath: PATH, projectFolder: "" },
+  }]);
+  deepEqual(host.bytesOf(TILESET_PATH), current, "protected history must not write behind the shared curator");
+  workspace.dispose();
+});
+test("History routes curation checkpoint groups to inverse recovery in the shared curator", async () => {
+  const current = new Uint8Array([4, 5, 6]);
+  const host = createMemoryPlatformServices({ files: { [PATH]: exampleMain, [TILESET_PATH]: current } });
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
+  const prepared = await workspace.checkpoints.prepareCuration(
+    [{ path: TILESET_PATH, bytes: new Uint8Array([7, 8]), checkpointBefore: new Uint8Array(current), expectedBefore: current }],
+    { mainPath: PATH, projectFolder: "" },
+    {
+      reviewId: "review-2", purpose: "initial", restores: null, unchangedPrerequisites: [],
+      isCurrent: () => true, validate: async () => null, guard: async () => null, onAccepted: null,
+    },
+  );
+  ok(prepared.ok, prepared.ok ? "" : prepared.error.message);
+  let opened: unknown;
+  await runHistoryCommand(workspace, TILESET_PATH, {
+    pick: async () => `group:${prepared.value.id}`,
+    tell: async () => undefined,
+    openCuration: async (request, owner) => { opened = { request, owner }; },
+  });
+  deepEqual(opened, {
+    request: { action: "recover", groupId: prepared.value.id, mode: "inverse", repairPaths: [], adoptPaths: [] },
+    owner: { mainPath: PATH, projectFolder: "" },
+  });
+  deepEqual(host.bytesOf(TILESET_PATH), current, "History must not generically restore a curation checkpoint");
+  workspace.dispose();
+});

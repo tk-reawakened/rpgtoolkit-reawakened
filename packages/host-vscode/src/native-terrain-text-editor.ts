@@ -1,8 +1,8 @@
 import * as vscode from "vscode";
-import { applyNativeRegionBrushStamp, applyTerrainSceneEdit, createSceneBuildOwnership, createSceneBuildOwnershipStorage, loadTerrainSceneProjectInventory, prepareNativeRegionBrush, prepareTerrainSceneProject, previewTerrainSceneProject, projectLayoutOfMain, projectLayoutOwnerForDocumentPath, readScene, resolveReservedFolderPath, reviewTerrainSceneConflicts, terrainSceneAssets, writePreparedTerrainSceneProject, type BoardPicture, type Scene, type TerrainSceneConflictDialogs, type DocumentHistoryStore, type NativeRegionBrushPreparation, type TerrainSceneProjectInventory } from "@tk-reawakened/editor-model";
+import { applyNativeRegionBrushStamp, applyTerrainSceneEdit, createSceneBuildOwnership, createSceneBuildOwnershipStorage, loadTerrainSceneProjectInventory, prepareNativeRegionBrush, prepareTerrainSceneProject, previewTerrainSceneProject, readScene, reviewTerrainSceneConflicts, terrainSceneAssets, writePreparedTerrainSceneProject, type BoardPicture, type CurationOwner, type DocumentHistoryStore, type Scene, type TerrainSceneConflictDialogs, type NativeRegionBrushPreparation, type TerrainSceneProjectInventory, type TilesetCurationPort } from "@tk-reawakened/editor-model";
+import { platformError, platformOk, type PlatformResult, type RunService } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserSession } from "@tk-reawakened/editor-ui/browser-session";
 import type { NativeRegionBrushSelection, NativeRegionBrushStampRequest } from "@tk-reawakened/editor-ui";
-import { platformError, platformOk, type PlatformResult, type RunService } from "@tk-reawakened/platform-services";
 import { createVscodeFileSystem } from "./filesystem.ts";
 import { playVscodeTerrainScene } from "./terrain-scene-host.ts";
 import { relativeToWorkspace } from "./launch-prompts.ts";
@@ -10,22 +10,10 @@ import { applyNativeTextEdit } from "./native-text-edit.ts";
 import { createLatestRead, createTerrainAssetRefreshTrigger } from "./terrain-assets-trigger.ts";
 import { vscodeSceneInputCheck, vscodeSceneRead } from "./scene-input-state.ts";
 import { applyBrowserStatePatch, isBrowserStatePatch } from "./document-bridge.ts";
+import { handleTilesetCurationBridgeRequest } from "./tileset-curation-bridge.ts";
+import { resolveVscodeCurationOwner } from "./tileset-curation-host.ts";
 
 type Panel = { readonly panel: vscode.WebviewPanel; initialized: boolean; status: string | null; assetStatus: string | null; cancelBrushRequests?: () => void };
-
-async function owningSceneLayout(folder: vscode.WorkspaceFolder, scenePath: string): Promise<{ readonly mainPath: string; readonly projectFolder: string } | null> {
-  const fs = createVscodeFileSystem(folder.uri);
-  const mainFolder = await resolveReservedFolderPath(fs, "Main");
-  if (mainFolder.failure !== null) return null;
-  const listing = await fs.list(mainFolder.path);
-  if (!listing.ok) return null;
-  const owners = await Promise.all(listing.value.filter((entry) => entry.kind === "file" && /\.gam$/i.test(entry.name)).map(async (entry) => {
-    const mainPath = `${mainFolder.path}/${entry.name}`;
-    return { mainPath, layout: await projectLayoutOfMain(fs, folder.uri.toString(), mainPath) };
-  }));
-  const owner = projectLayoutOwnerForDocumentPath(scenePath, owners);
-  return owner === null || owner.mainPath === null || owner.layout.projectFolder === null ? null : { mainPath: owner.mainPath, projectFolder: owner.layout.projectFolder };
-}
 
 type NativeBrushHostRequest =
   | { readonly type: "native-brush-prepare"; readonly requestId: string; readonly tilesetPath: string }
@@ -62,6 +50,7 @@ export function createNativeTerrainTextEditorProvider(
   historyFor: (folder: vscode.WorkspaceFolder) => DocumentHistoryStore,
   runForProject: (root: vscode.Uri) => RunService,
   browserSessionFor: (folder: vscode.WorkspaceFolder, mainPath: string) => BrowserSession,
+  curationPortForOwner: (folder: vscode.WorkspaceFolder, owner: CurationOwner) => TilesetCurationPort,
 ): vscode.CustomTextEditorProvider {
   const panels = new Map<string, Set<Panel>>();
   /** Each open scene's asset re-read, called when a tileset document changes; a scene's own edits are not asset changes. */
@@ -168,7 +157,9 @@ export function createNativeTerrainTextEditorProvider(
       const target: Panel = { panel, initialized: false, status: null, assetStatus: null };
       const projectPath = folder === undefined ? null : relativeToWorkspace(folder.uri, document.uri) ?? null;
       let disposed = false;
-      const sceneOwner = folder === undefined || projectPath === null ? null : await owningSceneLayout(folder, projectPath);
+      const fs = folder === undefined ? null : createVscodeFileSystem(folder.uri);
+      const declared = folder === undefined || projectPath === null || fs === null ? null : await resolveVscodeCurationOwner(fs, folder.uri.toString(), projectPath);
+      const sceneOwner = declared === null || declared.mainPath === null ? null : { mainPath: declared.mainPath, projectFolder: declared.layout.projectFolder };
       const browserSession = folder !== undefined && sceneOwner !== null ? browserSessionFor(folder, sceneOwner.mainPath) : createBrowserSession();
       let applyingBrowserState = false;
       let preparedBrush: {
@@ -196,7 +187,7 @@ export function createNativeTerrainTextEditorProvider(
       });
       const set = panels.get(key) ?? new Set<Panel>(); set.add(target); panels.set(key, set);
       panel.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, "dist")] };
-      const fs = folder === undefined ? null : createVscodeFileSystem(folder.uri);
+      const curationPort = folder === undefined || sceneOwner === null ? undefined : curationPortForOwner(folder, sceneOwner);
       const checkInputState = projectPath === null || folder === undefined ? null : vscodeSceneInputCheck(folder.uri, projectPath);
       let inventory: TerrainSceneProjectInventory | null = null;
       let assets = terrainSceneAssets({ ok: false, problems: [] });
@@ -367,7 +358,12 @@ export function createNativeTerrainTextEditorProvider(
         } finally { active.finish(); }
       };
       panel.webview.onDidReceiveMessage(async (value: unknown) => {
-        if (typeof value !== "object" || value === null || !("type" in value)) return;
+        if (disposed || typeof value !== "object" || value === null || !("type" in value)) return;
+        if (value.type === "tileset-curation") {
+          const response = await handleTilesetCurationBridgeRequest(value, curationPort, () => !disposed && !document.isClosed);
+          if (response !== null) await panel.webview.postMessage(response);
+          return;
+        }
         const nativeBrushRequest = parseNativeBrushRequest(value);
         if (nativeBrushRequest !== null) { await handleNativeBrushRequest(nativeBrushRequest); return; }
         if (value.type === "browser-context" && "changes" in value && isBrowserStatePatch(value.changes)) {
@@ -392,6 +388,7 @@ export function createNativeTerrainTextEditorProvider(
           const initialize = panel.webview.postMessage({
             type: "initialize", snapshot: { scene: current.scene }, revision: document.version,
             nativeBrushAvailable: sceneOwner !== null, browserState: browserSession.getSnapshot(), assets,
+            curationAvailable: curationPort !== undefined,
           });
           target.initialized = true;
           await initialize;

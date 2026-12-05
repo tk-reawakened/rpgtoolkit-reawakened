@@ -1,14 +1,16 @@
 // The provider's own lifecycles carry the history sink (#2836): a recovered save and a Save As over an existing destination
 // both keep the version they replace, read back through the destination's timeline.
-import { deepEqual, equal, ok } from "node:assert/strict";
+import { deepEqual, equal, ok, rejects } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createEmptyMainFile, writeMainFile } from "@tk-reawakened/editor-model/testing";
 import { asMainDocument, createDocumentWorkspace } from "@tk-reawakened/editor-model";
+import { platformError } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { recoverMainDocument, resolveRecoveryConflict } from "@tk-reawakened/host-vscode/testing";
 import { createGameEditorProvider, type GameDocument, type GameEditEvent, type GameEditorPort, type GameEditorProvider, type UriLike } from "../src/custom-editor.ts";
 import { registerBoardUpgradeCommands } from "../src/board-upgrade-commands.ts";
+import { createVscodeTilesetCurationPort } from "../src/tileset-curation-host.ts";
 const boardExample = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/board/board_minor4.brd", import.meta.url)));
 
 const PATH = "Main/example.gam";
@@ -204,6 +206,216 @@ test("History restores an open custom editor through VS Code's edit and workbenc
   deepEqual(document.model.serialize(), savedWork, "VS Code's undo callback reverses the restore");
   document.dispose();
   workspace.dispose();
+});
+
+const curationPath = "Tiles/curation.tst";
+const copyPath = "Tiles/curation-copy.tst";
+const curationBefore = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail1.tst", import.meta.url)));
+const curationAfter = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail2.tst", import.meta.url)));
+
+function curationHarness(main: Uint8Array) {
+  const host = createMemoryPlatformServices({ files: { [PATH]: main, [curationPath]: curationBefore } });
+  const root = { path: "/project" };
+  const folder = { uri: root, key: "memory-project" };
+  const uri = (path: string) => ({ path: `/project/${path}` });
+  let nextTargetWrite: (() => Promise<void>) | null = null;
+  let refuse = false;
+  let bypassWorkbenchCallback = false;
+  let workbenchSaves = 0;
+  let contentChanges = 0;
+  const events: GameEditEvent<UriLike>[] = [];
+  let prompts = 0;
+  let provider: GameEditorProvider<UriLike>;
+  provider = createGameEditorProvider({
+    capabilities: host.capabilities,
+    folderOf: () => folder,
+    fileSystem: () => ({
+      ...host.fs,
+      writeProject: async (project, path, bytes) => {
+        if (path === curationPath && refuse) {
+          refuse = false;
+          return platformError("io-error", "simulated target storage failure");
+        }
+        if (path === curationPath && nextTargetWrite !== null) {
+          const beforeWrite = nextTargetWrite;
+          nextTargetWrite = null;
+          await beforeWrite();
+        }
+        return host.fs.writeProject(project, path, bytes);
+      },
+    }),
+    dialogs: () => ({ ...host.dialogs, ask: async () => { prompts += 1; throw new Error("Workbench already confirmed Revert"); } }),
+    readBackup: async () => new Uint8Array(),
+    writeBackup: async () => "",
+    deleteBackup: async () => undefined,
+    saveEditor: async (target) => {
+      workbenchSaves += 1;
+      const document = provider.openDocument(target);
+      if (document === undefined) return undefined;
+      if (!bypassWorkbenchCallback) await provider.saveCustomDocument(document);
+      return target;
+    },
+    markContentChanged: () => { contentChanges += 1; },
+    uriFor: (_folder, path) => uri(path),
+    openEditor: async () => undefined,
+    quickPick: async () => undefined,
+    createCurationPort: createVscodeTilesetCurationPort,
+  }, (event) => { events.push(event); });
+  const { workspace } = provider.workspaceFor(folder);
+  async function publishCuration() {
+    const authority = {
+      reviewId: "workbench", purpose: "initial" as const, restores: null, isCurrent: () => true,
+      unchangedPrerequisites: [], validate: async () => null, guard: async () => null, onAccepted: null,
+    };
+    const prepared = await workspace.checkpoints.prepareCuration(
+      [{ path: curationPath, bytes: curationAfter, expectedBefore: curationBefore, checkpointBefore: curationBefore }],
+      { mainPath: PATH, projectFolder: "" }, authority,
+    );
+    ok(prepared.ok);
+    const publication = await workspace.checkpoints.publishCuration(prepared.value.id, authority);
+    ok(publication.ok);
+    return publication.value.files[0]!;
+  }
+  async function failCuration() {
+    refuse = true;
+    const result = await publishCuration();
+    equal(result.status, "failed");
+    ok(result.message?.includes("simulated target storage failure"), result.message ?? "");
+    ok(workspace.curationPending(curationPath) !== null);
+  }
+  return {
+    host, provider, workspace, uri, events, publishCuration, failCuration,
+    skipWorkbenchCallback: () => { bypassWorkbenchCallback = true; },
+    pauseNextWrite: (beforeWrite: () => Promise<void>) => { nextTargetWrite = beforeWrite; },
+    get contentChanges() { return contentChanges; },
+    get workbenchSaves() { return workbenchSaves; },
+    get prompts() { return prompts; },
+  };
+}
+
+const rootMainResult = writeMainFile({ ...createEmptyMainFile(), major: 2, minor: 9, projectPath: "" });
+ok(rootMainResult.ok);
+const rootMain = rootMainResult.value;
+
+test("Workbench Save As refuses a pending curation source accepted during editor settlement", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  const asked = Promise.withResolvers<string>();
+  let first = true;
+  const detach = document.attachWebview(async (id, reason) => {
+    if (reason === "explicit" && first) {
+      first = false;
+      asked.resolve(id);
+    } else document.viewSettled(id);
+    return true;
+  });
+  const copying = f.provider.saveCustomDocumentAs(document, f.uri(copyPath));
+  const request = await Promise.race([asked.promise, copying.then(() => { throw new Error("Save As did not settle its views"); })]);
+  await f.failCuration();
+  document.viewSettled(request);
+  await rejects(copying, /fresh curation review/);
+  equal(f.workbenchSaves, 1, "failed structural Save still ran the workbench provider");
+  equal(f.contentChanges, 1, "the retained buffer is dirty in the workbench");
+  equal(f.events.length, 0, "structural acceptance does not create native Undo");
+  equal(f.host.bytesOf(copyPath), undefined);
+  deepEqual(f.host.bytesOf(curationPath), curationBefore);
+  deepEqual(document.model.serialize(), curationAfter, "the pending source remains open and intact");
+  detach();
+  document.dispose();
+  f.workspace.dispose();
+});
+
+test("Workbench Revert clears only the discarded curation guard and never asks again", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  const settlements: (string | undefined)[] = [];
+  const detach = document.attachWebview(async (id, reason) => {
+    settlements.push(reason);
+    document.viewSettled(id);
+    return true;
+  });
+  await f.provider.revertCustomDocument(document);
+  deepEqual(settlements, ["query", "revert"]);
+  equal(f.prompts, 0);
+  equal(f.workspace.curationPending(curationPath), null);
+  deepEqual(document.model.serialize(), curationBefore);
+  ok(document.model.restoreVersion(curationAfter).ok);
+  await f.provider.saveCustomDocument(document);
+  deepEqual(f.host.bytesOf(curationPath), curationAfter);
+  detach();
+  document.dispose();
+  f.workspace.dispose();
+});
+
+test("custom editor curation recognizes an explicitly declared root layout but not an invalid Main", async () => {
+  for (const main of [rootMain, Uint8Array.of(1)]) {
+    const f = curationHarness(main);
+    const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+    if (main === rootMain) {
+      ok(document.curationPort, "a readable root-layout Main enables the curator");
+      const result = await document.curationPort.dispatch({ action: "open", path: curationPath });
+      ok(result.ok);
+      equal(result.value.left?.path, curationPath);
+    } else equal(document.curationPort, undefined, "an invalid Main does not authorize the curator");
+    document.dispose();
+    f.workspace.dispose();
+  }
+});
+
+test("registered workbench curation uses its provider and retires obsolete Undo without saving a newer edit", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  const initial = document.model.restoreVersion(curationAfter);
+  ok(initial.ok);
+  document.didEdit(initial.editId);
+  const baseline = document.model.restoreVersion(curationBefore);
+  ok(baseline.ok);
+  document.didEdit(baseline.editId);
+  await f.provider.saveCustomDocument(document);
+  const obsolete = f.events.at(-1)!;
+  const writing = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  f.pauseNextWrite(async () => { writing.resolve(); await finish.promise; });
+  const publishing = f.publishCuration();
+  await Promise.race([writing.promise, publishing.then(() => { throw new Error("Workbench did not reach reviewed storage"); })]);
+  const newer = document.model.restoreVersion(curationBefore);
+  finish.resolve();
+  ok(newer.ok);
+  document.didEdit(newer.editId);
+  const file = await publishing;
+  equal(f.workbenchSaves, 1);
+  equal(f.contentChanges, 1);
+  equal(file.status, "written");
+  deepEqual(f.host.bytesOf(curationPath), curationAfter, "only the reviewed version reached disk");
+  equal(f.workspace.curationPending(curationPath), null);
+  ok(document.model.getSnapshot().dirty);
+  deepEqual(document.model.getSnapshot().edits.map((edit) => edit.editId), [newer.editId]);
+  f.events.at(-1)!.undo();
+  deepEqual(document.model.serialize(), curationAfter);
+  obsolete.undo();
+  deepEqual(document.model.serialize(), curationAfter, "obsolete workbench callbacks cannot undo across structural retirement");
+  f.events.at(-1)!.redo();
+  await f.provider.saveCustomDocument(document);
+  deepEqual(f.host.bytesOf(curationPath), curationBefore);
+  document.dispose();
+  f.workspace.dispose();
+});
+
+test("registration without a receiving provider invocation is not a curation receipt", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  f.skipWorkbenchCallback();
+  const file = await f.publishCuration();
+  equal(file.status, "failed");
+  ok(file.message?.includes("VS Code did not save"), file.message ?? "");
+  equal(f.workbenchSaves, 1);
+  equal(f.contentChanges, 1);
+  deepEqual(f.host.bytesOf(curationPath), curationBefore);
+  deepEqual(document.model.serialize(), curationAfter);
+  ok(f.workspace.curationPending(curationPath) !== null);
+  document.dispose();
+  f.workspace.dispose();
 });
 test("registered VS Code board command saves an edit through the workbench and native Undo survives close/reopen", async () => {
   const path = "Boards/Entry.brd";

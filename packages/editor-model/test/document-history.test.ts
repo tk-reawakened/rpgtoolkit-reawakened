@@ -1,8 +1,11 @@
 // Document history (ADR 0022 D12 and D12.10): what a creator can observe through a workspace, a store and the package
 // exporter. Every test drives the real documents and the real store over the memory host; nothing here fakes a save.
 import { readFile } from "node:fs/promises";
+import { readTileset as readLegacyTileset } from "@tk-reawakened/core";
 import { deepEqual, equal, match, notEqual, ok } from "node:assert/strict";
 import { test } from "node:test";
+import type { CurationPublicationAuthority } from "../src/checkpoint-groups.ts";
+import type { CurationRequest, CurationSnapshot } from "../src/tileset-curation-port.ts";
 import { platformError, type FileSystemService } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import {
@@ -26,9 +29,9 @@ import {
   type DocumentWorkspace,
   type HistoryPolicy,
 } from "../src/index.ts";
+import { createTilesetCurationSession } from "../src/tileset-curation.ts";
 import { producedArchiveViolations } from "../src/package-export.ts";
-import { exampleMain, titleOf, withTitle } from "./fixtures.ts";
-
+import { exampleMain, exampleTileset, titleOf, withTitle } from "./fixtures.ts";
 const PATH = "Main/example.gam";
 const OTHER = "Main/other.gam";
 
@@ -365,6 +368,413 @@ test("restoring into an open document is one accepted edit that undoes, asks bef
   host.answerQuestions("restore");
   const undone = await workspace.restoreHistoryGroup(done.restoreGroupId!);
   ok(undone.files.every((file) => file.result === "restored" || file.result === "already-as-wanted"));
+});
+test("accepted curation save failure blocks ordinary saves, preserves newer edits, and allows an exact fresh review", async () => {
+  const path = "Tiles/curation.tst";
+  const before = exampleTileset(1);
+  const accepted = exampleTileset(2);
+  const newer = exampleTileset(3);
+  const host = createMemoryPlatformServices({ files: { [path]: before } });
+  let failTargetSave = true;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, target, value) {
+      if (target === path && failTargetSave) {
+        failTargetSave = false;
+        return platformError("io-error", "simulated save failure");
+      }
+      return host.fs.writeProject(project, target, value);
+    },
+  };
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: { ...host, fs } });
+  const opened = await workspace.open(path);
+  ok(opened.ok);
+  const document = opened.document;
+  const evidence: { instance: object; beforeRevision: number; acceptedRevision: number; acceptedEditId: string }[] = [];
+  const authority = (reviewId: string, purpose: CurationPublicationAuthority["purpose"], restores: string | null): CurationPublicationAuthority => ({
+    reviewId, purpose, restores, isCurrent: () => true,
+    unchangedPrerequisites: [],
+    validate: async () => null,
+    guard: async () => null,
+    onAccepted: (_path, _before, _accepted, value) => { if (value !== null) evidence.push(value); },
+  });
+  const firstAuthority = authority("review-initial", "initial", null);
+  const first = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: accepted, expectedBefore: before, checkpointBefore: before }],
+    { mainPath: "Main/example.gam", projectFolder: "" }, firstAuthority,
+  );
+  ok(first.ok);
+  const firstResult = await workspace.checkpoints.publishCuration(first.value.id, firstAuthority);
+  ok(firstResult.ok);
+  equal(firstResult.value.files[0]?.status, "failed");
+  const pending = workspace.curationPending(path);
+  ok(pending !== null);
+  equal(pending.acceptedEditId, evidence[0]?.acceptedEditId);
+  equal(evidence[0]?.instance, document);
+  equal(evidence[0]?.acceptedRevision, evidence[0]!.beforeRevision + 1);
+  deepEqual(document.serialize(), accepted);
+  equal((await document.save("manual")).ok, false, "ordinary Save cannot bypass pending curation review");
+  equal((await workspace.saveAs(document)).ok, false, "Save As cannot bypass pending curation review");
+
+  ok(document.restoreVersion(newer).ok);
+  const refusedDiscard = await workspace.discardCurationPending(path, pending.acceptedEditId);
+  equal(refusedDiscard.ok, false);
+  deepEqual(document.serialize(), newer, "safe discard leaves newer edits untouched");
+
+  const freshAuthority = authority("review-remaining", "remaining", first.value.id);
+  const fresh = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: before, expectedBefore: newer, checkpointBefore: before }],
+    { mainPath: "Main/example.gam", projectFolder: "" }, freshAuthority,
+  );
+  ok(fresh.ok);
+  const freshResult = await workspace.checkpoints.publishCuration(fresh.value.id, freshAuthority);
+  ok(freshResult.ok);
+  equal(freshResult.value.files[0]?.status, "written");
+  equal(workspace.curationPending(path), null);
+  deepEqual(host.bytesOf(path), before);
+  workspace.dispose();
+});
+test("curation save reports its own saved-Undo revision before publishing the next target", async () => {
+  const firstPath = "Tiles/open-first.tst";
+  const secondPath = "Tiles/closed-second.tst";
+  const before = exampleTileset(1);
+  const firstAfter = exampleTileset(2);
+  const secondBefore = exampleTileset(3);
+  const secondAfter = exampleTileset(4);
+  const host = createMemoryPlatformServices({ files: { [firstPath]: before, [secondPath]: secondBefore } });
+  let publishing = false;
+  const order: string[] = [];
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, path, bytes) {
+      if (path === firstPath || path === secondPath) order.push(`write:${path}`);
+      return host.fs.writeProject(project, path, bytes);
+    },
+  };
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: { ...host, fs } });
+  const opened = await workspace.open(firstPath);
+  ok(opened.ok);
+  const transitions: { beforeRevision: number; acceptedRevision: number; beforeEditId: string | null; acceptedEditId: string }[] = [];
+  const authority: CurationPublicationAuthority = {
+    reviewId: "open-first", purpose: "initial", restores: null, isCurrent: () => true,
+    unchangedPrerequisites: [],
+    validate: async () => { if (publishing) order.push("validate"); return null; },
+    guard: async () => null,
+    onAccepted: (_path, _before, _accepted, evidence) => {
+      if (evidence === null) return;
+      transitions.push(evidence);
+      order.push(transitions.length === 1 ? "accepted" : "retired");
+    },
+  };
+  const prepared = await workspace.checkpoints.prepareCuration([
+    { path: firstPath, bytes: firstAfter, expectedBefore: before, checkpointBefore: before },
+    { path: secondPath, bytes: secondAfter, expectedBefore: secondBefore, checkpointBefore: secondBefore },
+  ], { mainPath: "Main/example.gam", projectFolder: "" }, authority);
+  ok(prepared.ok);
+  publishing = true;
+  const published = await workspace.checkpoints.publishCuration(prepared.value.id, authority);
+  ok(published.ok);
+  deepEqual(published.value.files.map((file) => file.status), ["written", "written"]);
+  equal(transitions.length, 2, "acceptance and owned Undo retirement both update the workspace pin");
+  equal(transitions[0]!.acceptedRevision, transitions[0]!.beforeRevision + 1);
+  equal(transitions[1]!.acceptedRevision, transitions[1]!.beforeRevision + 1);
+  equal(transitions[1]!.beforeEditId, transitions[1]!.acceptedEditId);
+  ok(order.indexOf("retired") < order.indexOf(`write:${secondPath}`), "the next target publishes only after the owned revision transition was reported");
+  const openWriteIndex = order.indexOf(`write:${firstPath}`);
+  equal(order[openWriteIndex - 1], "validate", "the queued open-document Save revalidates at the shared storage boundary");
+  const closedWriteIndex = order.indexOf(`write:${secondPath}`);
+  equal(order[closedWriteIndex - 1], "validate", "the closed-file authority is revalidated at the actual storage boundary");
+  deepEqual(host.bytesOf(firstPath), firstAfter);
+  deepEqual(host.bytesOf(secondPath), secondAfter);
+  workspace.dispose();
+});
+
+test("curation receipts an in-flight write, retires its saved prefix, and stops before the next target after a newer edit", async () => {
+  const first = "Tiles/in-flight.tst";
+  const second = "Tiles/not-yet-written.tst";
+  const before = exampleTileset(1);
+  const reviewed = exampleTileset(2);
+  const newer = exampleTileset(3);
+  const host = createMemoryPlatformServices({ files: { [first]: before, [second]: before } });
+  let markWriting!: () => void;
+  const writing = new Promise<void>((resolve) => { markWriting = resolve; });
+  let finish!: () => void;
+  const finished = new Promise<void>((resolve) => { finish = resolve; });
+  let pause = true;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, path, bytes) {
+      if (path === first && pause) {
+        pause = false;
+        markWriting();
+        await finished;
+      }
+      return host.fs.writeProject(project, path, bytes);
+    },
+  };
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: { ...host, fs } });
+  const document = await openDoc(workspace, first);
+  let pin = document.editRevision;
+  const authority: CurationPublicationAuthority = {
+    reviewId: "in-flight", purpose: "initial", restores: null, isCurrent: () => true,
+    unchangedPrerequisites: [],
+    validate: async () => document.editRevision === pin ? null : "The open tileset changed after review.",
+    guard: async () => null,
+    onAccepted: (_path, _before, _after, evidence) => {
+      if (evidence === null) return;
+      equal(evidence.beforeRevision, pin, "publication must not adopt a newer author's edit");
+      pin = evidence.acceptedRevision;
+    },
+  };
+  const prepared = await workspace.checkpoints.prepareCuration([
+    { path: first, bytes: reviewed, expectedBefore: before, checkpointBefore: before },
+    { path: second, bytes: reviewed, expectedBefore: before, checkpointBefore: before, dependsOn: [first] },
+  ], { mainPath: PATH, projectFolder: "" }, authority);
+  ok(prepared.ok);
+  const publishing = workspace.checkpoints.publishCuration(prepared.value.id, authority);
+  await Promise.race([writing, publishing.then(() => { throw new Error("Curation did not reach the target write"); })]);
+  const laterEdit = document.restoreVersion(newer);
+  finish();
+  ok(laterEdit.ok);
+  const published = await publishing;
+  ok(published.ok);
+  deepEqual(published.value.files.map((file) => file.status), ["written", "failed"]);
+  match(published.value.files[1]!.message ?? "", /changed after review/);
+  const durable = await workspace.checkpoints.list();
+  ok(durable.ok);
+  const recorded = durable.value.find((entry) => "schema" in entry && entry.id === prepared.value.id);
+  ok(recorded !== undefined && "schema" in recorded);
+  deepEqual(recorded.files.map((file) => file.status), ["written", "failed"]);
+  deepEqual(host.bytesOf(first), reviewed);
+  deepEqual(host.bytesOf(second), before);
+  equal(workspace.curationPending(first), null);
+  deepEqual(document.serialize(), newer);
+  ok(document.getSnapshot().dirty);
+  deepEqual(document.getSnapshot().edits.map((edit) => edit.editId), [laterEdit.editId]);
+  ok(document.undo(laterEdit.editId).ok);
+  deepEqual(document.serialize(), reviewed);
+  ok(document.redo(laterEdit.editId).ok);
+  ok((await document.save()).ok, "the later ordinary edit is not guarded by stale curation");
+  deepEqual(host.bytesOf(first), newer);
+  workspace.dispose();
+});
+
+test("curation does not receipt external equal bytes that arrive before the reviewed target write", async () => {
+  const path = "Tiles/external-equal.tst";
+  const before = exampleTileset(1);
+  const after = exampleTileset(2);
+  const host = createMemoryPlatformServices({ files: { [path]: before } });
+  let writes = 0;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, target, bytes) {
+      if (target === path) writes += 1;
+      return host.fs.writeProject(project, target, bytes);
+    },
+  };
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: { ...host, fs } });
+  const document = await openDoc(workspace, path);
+  const authority: CurationPublicationAuthority = {
+    reviewId: "external-equal", purpose: "initial", restores: null, isCurrent: () => true,
+    unchangedPrerequisites: [],
+    validate: async () => null,
+    guard: async () => null,
+    onAccepted: (_path, _before, _after, evidence) => {
+      if (evidence !== null) host.seed(path, after);
+    },
+  };
+  const prepared = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: after, expectedBefore: before, checkpointBefore: before }],
+    { mainPath: PATH, projectFolder: "" }, authority,
+  );
+  ok(prepared.ok);
+  const published = await workspace.checkpoints.publishCuration(prepared.value.id, authority);
+  ok(published.ok);
+  equal(published.value.files[0]?.status, "failed", "a byte match is not a reviewed write");
+  equal(writes, 0);
+  deepEqual(host.bytesOf(path), after);
+  ok(workspace.curationPending(path) !== null);
+  equal(document.getSnapshot().edits.length, 1, "an unreceipted replacement does not retire Undo");
+  workspace.dispose();
+});
+
+test("ordinary timeline restore refuses an edit accepted during its final host settlement", async () => {
+  const original = exampleMain(9);
+  const host = createMemoryPlatformServices({ files: { [PATH]: original } });
+  let settleCount = 0;
+  let reached!: () => void;
+  let release!: () => void;
+  const finalSettle = new Promise<void>((resolve) => { reached = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const workspace = createDocumentWorkspace({
+    projectId: "memory-project",
+    services: host,
+    settleOpenDocument: async () => {
+      settleCount += 1;
+      if (settleCount === 4) { reached(); await gate; }
+      return true;
+    },
+  });
+  const document = await openDoc(workspace);
+  retitle(document, "Restorable");
+  ok((await document.save("manual")).ok);
+  const originalEntry = (await workspace.history.documentTimeline(PATH)).find((entry) => entry.reason === "checkpoint")!;
+  retitle(document, "Current saved");
+  ok((await document.save("manual")).ok);
+  const restoring = workspace.restoreHistoryEntry(originalEntry.id);
+  await finalSettle;
+  retitle(document, "Typed in final settlement");
+  release();
+  const report = await restoring;
+  deepEqual(report.files.map((file) => file.result), ["failed"]);
+  match(report.files[0]!.message ?? "", /changed after the restore started/);
+  equal(gameTitleOf(document), "Typed in final settlement", "the final-settle edit is preserved");
+  equal(titleOf(host.bytesOf(PATH)!), "Current saved", "the disk version is not restored over the edit");
+  workspace.dispose();
+});
+
+test("failed curation buffers release their guard on Revert, exact discard, or document release", async () => {
+  const revertPath = "Tiles/revert-pending.tst";
+  const releasePath = "Tiles/release-pending.tst";
+  const discardPath = "Tiles/discard-pending.tst";
+  const revertBefore = exampleTileset(1);
+  const releaseBefore = exampleTileset(2);
+  const discardBefore = exampleTileset(3);
+  const revertAfter = exampleTileset(4);
+  const releaseAfter = exampleTileset(5);
+  const discardAfter = exampleTileset(6);
+  const host = createMemoryPlatformServices({ files: { [revertPath]: revertBefore, [releasePath]: releaseBefore, [discardPath]: discardBefore } });
+  const failOnce = new Set([revertPath, releasePath, discardPath]);
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, path, bytes) {
+      if (failOnce.delete(path)) return platformError("io-error", "first curation write refused");
+      return host.fs.writeProject(project, path, bytes);
+    },
+  };
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: { ...host, fs } });
+  const authorityFor = (reviewId: string): CurationPublicationAuthority => ({
+    reviewId, purpose: "initial", restores: null, isCurrent: () => true,
+    unchangedPrerequisites: [], validate: async () => null, guard: async () => null, onAccepted: null,
+  });
+  const failCuration = async (path: string, before: Uint8Array, after: Uint8Array): Promise<AnyDocument> => {
+    const document = await openDoc(workspace, path);
+    const authority = authorityFor(`review-${path}`);
+    const prepared = await workspace.checkpoints.prepareCuration(
+      [{ path, bytes: after, expectedBefore: before, checkpointBefore: before }],
+      { mainPath: "Main/example.gam", projectFolder: "" }, authority,
+    );
+    ok(prepared.ok);
+    const result = await workspace.checkpoints.publishCuration(prepared.value.id, authority);
+    ok(result.ok);
+    equal(result.value.files[0]?.status, "failed");
+    ok(workspace.curationPending(path) !== null);
+    return document;
+  };
+
+  const revertedDocument = await failCuration(revertPath, revertBefore, revertAfter);
+  host.answerQuestions("revert");
+  const reverted = await workspace.revert(revertedDocument);
+  ok(reverted.ok);
+  equal(workspace.curationPending(revertPath), null);
+  deepEqual(revertedDocument.serialize(), revertBefore);
+  const discardedDocument = await failCuration(discardPath, discardBefore, discardAfter);
+  const discardedPending = workspace.curationPending(discardPath);
+  ok(discardedPending !== null);
+  const discarded = await workspace.discardCurationPending(discardPath, discardedPending.acceptedEditId);
+  ok(discarded.ok);
+  equal(workspace.curationPending(discardPath), null);
+  workspace.release(discardedDocument);
+  const reopenedAfterDiscard = await openDoc(workspace, discardPath);
+  ok(reopenedAfterDiscard.restoreVersion(discardAfter).ok);
+  ok((await reopenedAfterDiscard.save("manual")).ok, "a reopened discarded buffer can save normally");
+  deepEqual(host.bytesOf(discardPath), discardAfter);
+
+  const releasedDocument = await failCuration(releasePath, releaseBefore, releaseAfter);
+  workspace.release(releasedDocument);
+  equal(workspace.curationPending(releasePath), null);
+  const reopened = await openDoc(workspace, releasePath);
+  ok(reopened.restoreVersion(releaseAfter).ok);
+  ok((await reopened.save("manual")).ok, "a reopened buffer does not inherit the released instance's save block");
+  deepEqual(host.bytesOf(releasePath), releaseAfter);
+  workspace.dispose();
+});
+
+test("Save As rechecks a pending curation source after its destination dialog", async () => {
+  const path = "Tiles/dialog-pending.tst";
+  const destination = "Tiles/dialog-copy.tst";
+  const before = exampleTileset(1);
+  const after = exampleTileset(2);
+  const host = createMemoryPlatformServices({ files: { [path]: before } });
+  let failCurationWrite = true;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, target, bytes) {
+      if (target === path && failCurationWrite) {
+        failCurationWrite = false;
+        return platformError("io-error", "curation write refused");
+      }
+      return host.fs.writeProject(project, target, bytes);
+    },
+  };
+  let answerPath!: (path: string | null) => void;
+  let pickerRequested!: () => void;
+  const pickerOpen = new Promise<void>((resolve) => { pickerRequested = resolve; });
+  const dialogs = {
+    ...host.dialogs,
+    async pickSavePath() {
+      pickerRequested();
+      return new Promise<string | null>((resolve) => { answerPath = resolve; });
+    },
+  };
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: { ...host, fs, dialogs } });
+  const document = await openDoc(workspace, path);
+  const copying = workspace.saveAs(document);
+  await pickerOpen;
+  const authority: CurationPublicationAuthority = {
+    reviewId: "dialog-review", purpose: "initial", restores: null, isCurrent: () => true,
+    unchangedPrerequisites: [], validate: async () => null, guard: async () => null, onAccepted: null,
+  };
+  const prepared = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: after, expectedBefore: before, checkpointBefore: before }],
+    { mainPath: "Main/example.gam", projectFolder: "" }, authority,
+  );
+  ok(prepared.ok);
+  const publication = await workspace.checkpoints.publishCuration(prepared.value.id, authority);
+  ok(publication.ok);
+  equal(publication.value.files[0]?.status, "failed");
+  answerPath(destination);
+  const result = await copying;
+  ok(!result.ok && result.reason === "failed");
+  match(result.failure.message, /fresh curation review/);
+  equal(host.bytesOf(destination), undefined, "the pending source was not copied");
+  equal(workspace.documents()[0], document, "the source stays open");
+  workspace.dispose();
+});
+test("old same-cardinality checkpoint restores route through structural curation protection", async () => {
+  const path = "Tiles/same.tst";
+  const original = exampleTileset(1);
+  const curatedAfter = exampleTileset(3);
+  const host = createMemoryPlatformServices({ files: { [path]: original } });
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
+  const old = await workspace.checkpoints.createNamedCheckpoint("same-count historical snapshot", [
+    { path, bytes: null, expectedBefore: original },
+  ]);
+  ok(old.ok);
+  const authority: CurationPublicationAuthority = {
+    reviewId: "same-cardinality", purpose: "initial", restores: null, isCurrent: () => true,
+    unchangedPrerequisites: [],
+    validate: async () => null, guard: async () => null, onAccepted: null,
+  };
+  const curation = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: curatedAfter, expectedBefore: original, checkpointBefore: original }],
+    { mainPath: "Main/example.gam", projectFolder: "" }, authority,
+  );
+  ok(curation.ok);
+  const refused = await workspace.restoreHistoryGroup(old.value.id);
+  equal(refused.files[0]?.result, "curation-review-required");
+  deepEqual(refused.files[0]?.curationGroups, [{ id: curation.value.id, owner: { mainPath: "Main/example.gam", projectFolder: "" } }]);
+  workspace.dispose();
 });
 test("open-document restores settle host views and use the host undo/save lifecycle", async () => {
   const host = createMemoryPlatformServices({ files: { [PATH]: exampleMain(9) } });
@@ -1116,5 +1526,55 @@ test("declining the checkpoint disclosure for new script copies writes nothing",
   const groups = await workspace.checkpoints.list();
   ok(groups.ok);
   deepEqual(groups.value, []);
+  workspace.dispose();
+});
+test("a protected timeline entry is reviewed through its owner and records the selected restore source", async () => {
+  const path = "Tiles/curated.tst";
+  const initial = exampleTileset(1);
+  const host = createMemoryPlatformServices({ files: { [PATH]: exampleMain(9), [path]: initial } });
+  const projectId = "memory-project";
+  const workspace = createDocumentWorkspace({ projectId, services: host });
+  const opened = await workspace.open(path);
+  ok(opened.ok);
+  const session = createTilesetCurationSession({
+    fs: host.fs, projectId, workspace, owner: { mainPath: PATH, projectFolder: "" },
+    resolveOwner: async () => ({ mainPath: PATH, layout: { projectFolder: "" } }),
+    isCurrent: () => true, externalDocuments: () => [],
+  });
+  const send = async (request: CurationRequest): Promise<CurationSnapshot> => {
+    const result = await session.dispatch(request);
+    ok(result.ok, result.ok ? "" : result.error.message);
+    return result.value;
+  };
+  const confirm = (review: NonNullable<CurationSnapshot["review"]>) => send({
+    action: "confirm", reviewId: review.id, acknowledgeIndices: true,
+    acknowledgeFootprint: true, acknowledgeNonAtomic: true,
+  });
+
+  await send({ action: "open", path });
+  await send({ action: "operate", operation: { kind: "move", position: 2 } });
+  const initialReview = (await send({ action: "review" })).review!;
+  await confirm(initialReview);
+  const timeline = await workspace.history.documentTimeline(path);
+  const selected = timeline.find((entry) => entry.reason === "checkpoint");
+  ok(selected !== undefined, "the publication keeps the replaced timeline bytes");
+  deepEqual((await workspace.history.preview(selected.id))?.bytes, initial);
+
+  const ordinary = await workspace.restoreHistoryEntry(selected.id);
+  equal(ordinary.files[0]?.result, "curation-review-required");
+  deepEqual(host.bytesOf(path), opened.document.serialize(), "generic restore did not replace the protected file");
+
+  const reviewed = await send({ action: "history-review", source: { kind: "timeline", entryId: selected.id } });
+  ok(reviewed.review !== null);
+  deepEqual(reviewed.review.refusals, []);
+  await confirm(reviewed.review);
+  const saved = readLegacyTileset(host.bytesOf(path)!, path);
+  const historical = readLegacyTileset(initial, path);
+  ok(saved.ok); ok(historical.ok);
+  deepEqual(saved.value.tiles.map((tile) => tile.pixels), historical.value.tiles.map((tile) => tile.pixels));
+
+  const groups = await workspace.checkpoints.list();
+  ok(groups.ok);
+  ok(groups.value.some((group) => "schema" in group && group.restores === selected.id), "the curation group names the exact timeline entry");
   workspace.dispose();
 });

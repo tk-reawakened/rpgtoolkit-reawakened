@@ -1,10 +1,13 @@
+import { readTileset, writeTileset } from "@tk-reawakened/core";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { platformError, type FileSystemService } from "@tk-reawakened/platform-services";
 import { createCheckpointGroups, withTilesetProjectWriteLock, type CheckpointEnvironment } from "../src/index.ts";
+import type { CurationPublicationAuthority } from "../src/checkpoint-groups.ts";
 import { withSceneBuildProjectWrite } from "../src/scene-build-ownership.ts";
+import { exampleTileset } from "./fixtures.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 function fixture() {
@@ -20,6 +23,478 @@ function fixture() {
   return { host, env, setConsent: (value: boolean) => { consent = value; }, setGuard: (value: string | null) => { guard = value; } };
 }
 const targets = [{ path: "Bitmap/frame.tbm", bytes: bytes("tile") }, { path: "Misc/a.anm", bytes: bytes("animation") }];
+const curationAuthority = (reviewId = "review-1", purpose: CurationPublicationAuthority["purpose"] = "initial",
+  restores: string | null = null): CurationPublicationAuthority => ({
+  reviewId, purpose, restores, isCurrent: () => true,
+  unchangedPrerequisites: [],
+  validate: async () => null,
+  guard: async () => null,
+  onAccepted: null,
+});
+
+test("curation schema 4 requires owner data, preserves legacy wire shapes, and refuses generic replay", async () => {
+  const { host, env } = fixture();
+  const groups = createCheckpointGroups(env);
+  const legacy = await groups.commit([{ path: "Misc/a.anm", bytes: bytes("legacy"), expectedBefore: bytes("original") }]);
+  ok(legacy.ok);
+  const legacyManifest = JSON.parse(new TextDecoder().decode(host.bytesOf(`.tkr-history/groups/${legacy.value.id}.json`)!)) as Record<string, unknown>;
+  equal(legacyManifest.schema, 1);
+  ok(!("curationOwner" in legacyManifest));
+  ok(!("curationPurpose" in legacyManifest));
+  const legacy2 = await groups.commit([
+    { path: "Tiles/prerequisite.gph", bytes: bytes("a"), expectedBefore: null },
+    { path: "Tiles/dependent.gph", bytes: bytes("b"), expectedBefore: null, dependsOn: ["Tiles/prerequisite.gph"] },
+  ]);
+  ok(legacy2.ok);
+  equal(legacy2.value.schema, 2);
+  const legacy2Manifest = JSON.parse(new TextDecoder().decode(host.bytesOf(`.tkr-history/groups/${legacy2.value.id}.json`)!)) as Record<string, unknown>;
+  ok(!("curationOwner" in legacy2Manifest));
+  ok(!("curationPurpose" in legacy2Manifest));
+  const legacy3 = await groups.createOnly([{ path: "Tiles/create-only.gph", bytes: bytes("created") }], async () => null, null, null);
+  ok(legacy3.ok);
+  equal(legacy3.value.schema, 3);
+  const legacy3Manifest = JSON.parse(new TextDecoder().decode(host.bytesOf(`.tkr-history/groups/${legacy3.value.id}.json`)!)) as Record<string, unknown>;
+  ok(!("curationOwner" in legacy3Manifest));
+  ok(!("curationPurpose" in legacy3Manifest));
+
+  const owner = { mainPath: "Project/main.tkp", projectFolder: "Project" };
+  const prepared = await groups.prepareCuration(
+    [{ path: "Tiles/curated.gph", bytes: bytes("after"), expectedBefore: null, checkpointBefore: null }],
+    owner, curationAuthority(),
+  );
+  ok(prepared.ok);
+  equal(prepared.value.schema, 4);
+  deepEqual(prepared.value.curationOwner, owner);
+  equal(prepared.value.curationPurpose, "initial");
+  const manifest = JSON.parse(new TextDecoder().decode(host.bytesOf(`.tkr-history/groups/${prepared.value.id}.json`)!)) as Record<string, unknown>;
+  deepEqual(manifest.curationOwner, owner);
+  for (const replay of [groups.apply(prepared.value.id), groups.retry(prepared.value.id), groups.restore(prepared.value.id)]) {
+    equal((await replay).ok, false);
+  }
+  const invalidOwner = await groups.prepareCuration(
+    [{ path: "Tiles/other.gph", bytes: bytes("after"), expectedBefore: null, checkpointBefore: null }],
+    { mainPath: "../outside.tkp", projectFolder: "Project" }, curationAuthority("review-2"),
+  );
+  equal(invalidOwner.ok, false);
+});
+
+test("curation protection survives group deletion and capture refuses over-cap or stale inputs", async () => {
+  const { host, env } = fixture();
+  const groups = createCheckpointGroups(env);
+  const legacy = await groups.begin(["Tiles/original.gph"]);
+  ok(legacy.ok);
+  host.seed("Tiles/original.gph", bytes("before"));
+  const owner = { mainPath: "Project/main.tkp", projectFolder: "Project" };
+  const authority = curationAuthority();
+  const prepared = await groups.prepareCuration([
+    { path: "Tiles/original.gph", bytes: bytes("after"), expectedBefore: bytes("before"), checkpointBefore: bytes("before") },
+  ], owner, authority);
+  ok(prepared.ok);
+  host.seed("Tiles/original.gph", bytes("concurrent"));
+  const stale = await groups.publishCuration(prepared.value.id, authority);
+  ok(stale.ok);
+  equal(stale.value.files[0]?.status, "failed");
+  deepEqual(host.bytesOf("Tiles/original.gph"), bytes("concurrent"));
+  equal((await groups.publishCuration(prepared.value.id, authority)).ok, false, "publication consumes its live approval even when validation fails");
+  const protection = await groups.curationProtection("Tiles/original.gph");
+  ok(protection.ok);
+  deepEqual(protection.value?.groups, [{ id: prepared.value.id, owner }]);
+  equal((await groups.apply(legacy.value.id)).ok, false, "an old-schema pending Apply cannot bypass structural protection");
+  equal((await groups.retry(legacy.value.id)).ok, false, "an old-schema pending Retry cannot bypass structural protection");
+  ok((await groups.deleteGroup(prepared.value.id)).ok);
+  const remains = await groups.curationProtection("Tiles/original.gph");
+  ok(remains.ok);
+  const genericTimelineBypass = await groups.restoreTargets([
+    { path: "Tiles/original.gph", bytes: bytes("older"), expectedBefore: bytes("concurrent") },
+  ]);
+  equal(genericTimelineBypass.ok, false);
+
+  const capped = createCheckpointGroups({ ...env, maxCurationFileBytes: () => 3 });
+  const tooLarge = await capped.prepareCuration([
+    { path: "Tiles/too-large.gph", bytes: bytes("after"), expectedBefore: null, checkpointBefore: null },
+  ], owner, curationAuthority("review-3"));
+  equal(tooLarge.ok, false);
+  equal(host.bytesOf("Tiles/too-large.gph"), undefined);
+  host.seed("Tiles/too-large-before.gph", bytes("saved before"));
+  const tooLargeBefore = await capped.prepareCuration([
+    { path: "Tiles/too-large-before.gph", bytes: bytes("ok"), expectedBefore: bytes("saved before"), checkpointBefore: bytes("saved before") },
+  ], owner, curationAuthority("review-large-before"));
+  equal(tooLargeBefore.ok, false);
+  deepEqual(host.bytesOf("Tiles/too-large-before.gph"), bytes("saved before"));
+  const staleBeforeAuthority: CurationPublicationAuthority = {
+    ...curationAuthority("review-before-capture"),
+    validate: async () => {
+      host.seed("Tiles/pre-capture.gph", bytes("appeared after review"));
+      return null;
+    },
+  };
+  const staleBefore = await groups.prepareCuration([
+    { path: "Tiles/pre-capture.gph", bytes: bytes("planned"), expectedBefore: null, checkpointBefore: null },
+  ], owner, staleBeforeAuthority);
+  equal(staleBefore.ok, false, "a change between first validation and snapshot capture refuses the group");
+  const staleProtection = await groups.curationProtection("Tiles/pre-capture.gph");
+  ok(staleProtection.ok);
+  equal(staleProtection.value, null, "a failed capture does not leave orphan protection");
+  const cancelled = await groups.prepareCuration([
+    { path: "Tiles/cancelled.gph", bytes: bytes("planned"), expectedBefore: null, checkpointBefore: null },
+  ], owner, { ...curationAuthority("review-cancelled"), validate: async () => "Review cancelled." });
+  equal(cancelled.ok, false);
+  const cancelledProtection = await groups.curationProtection("Tiles/cancelled.gph");
+  ok(cancelledProtection.ok);
+  equal(cancelledProtection.value, null, "cancellation does not publish structural protection");
+  const unreadableFs: FileSystemService = {
+    ...env.fs,
+    async readProject(project, path) {
+      if (path === "Tiles/unreadable.gph") return platformError("io-error", "unreadable target");
+      return env.fs.readProject(project, path);
+    },
+  };
+  const unreadable = await createCheckpointGroups({ ...env, fs: unreadableFs }).prepareCuration([
+    { path: "Tiles/unreadable.gph", bytes: bytes("planned"), expectedBefore: null, checkpointBefore: null },
+  ], owner, curationAuthority("review-unreadable"));
+  equal(unreadable.ok, false);
+});
+
+test("curation protection failure returns the retained checkpoint without publication authority", async () => {
+  const { host, env } = fixture();
+  const path = "Tiles/curated.gph";
+  const owner = { mainPath: "Project/main.tkp", projectFolder: "Project" };
+  const authority = curationAuthority();
+  const fs: FileSystemService = {
+    ...env.fs,
+    async writeProject(project, destination, value) {
+      if (destination === ".tkr-history/curation-protection.json") return platformError("io-error", "protection write interrupted");
+      return env.fs.writeProject(project, destination, value);
+    },
+  };
+  const groups = createCheckpointGroups({ ...env, fs });
+  const prepared = await groups.prepareCuration([
+    { path, bytes: bytes("intended"), expectedBefore: null, checkpointBefore: null },
+  ], owner, authority);
+  ok(!prepared.ok);
+  equal(prepared.error.message, "protection write interrupted");
+  const group = prepared.capturedGroup;
+  ok(group != null, "the caller can identify the captured group");
+  const listed = await createCheckpointGroups(env).list();
+  ok(listed.ok);
+  deepEqual(listed.value, [group], "the returned group is the durable recovery entry");
+  deepEqual(group.curationOwner, owner);
+  deepEqual(group.files.map((file) => [file.path, file.status]), [[path, "pending"]]);
+  equal((await groups.publishCuration(group.id, authority)).ok, false, "failed protection must not grant publication authority");
+  equal(host.bytesOf(path), undefined);
+  equal(host.bytesOf(".tkr-history/curation-protection.json"), undefined);
+});
+
+test("curation validates all durable Before and After snapshots before any target write", async (t) => {
+  for (const version of ["before", "after"] as const) {
+    for (const damage of ["missing", "corrupt"] as const) await t.test(`${version} ${damage}`, async () => {
+      const { host, env } = fixture();
+      const paths = ["Tiles/first.gph", "Tiles/second.gph"];
+      const targets = paths.map((path, index) => {
+        const before = bytes(`before ${index}`);
+        host.seed(path, before);
+        return { path, bytes: bytes(`after ${index}`), expectedBefore: before, checkpointBefore: before };
+      });
+      const authority = curationAuthority();
+      const targetWrites: string[] = [];
+      const fs: FileSystemService = {
+        ...env.fs,
+        async writeProject(project, destination, value) {
+          if (paths.includes(destination)) targetWrites.push(destination);
+          return env.fs.writeProject(project, destination, value);
+        },
+      };
+      const groups = createCheckpointGroups({ ...env, fs });
+      const prepared = await groups.prepareCuration(targets, { mainPath: "Project/main.tkp", projectFolder: "Project" }, authority);
+      ok(prepared.ok);
+      const key = prepared.value.files[1]![version];
+      ok(key !== null);
+      const snapshot = `.tkr-history/contents/${key}`;
+      if (damage === "missing") ok((await host.fs.deleteProject(env.projectId, snapshot)).ok);
+      else host.seed(snapshot, bytes("invalid snapshot contents"));
+
+      const published = await groups.publishCuration(prepared.value.id, authority);
+      deepEqual(targetWrites, [], "a bad later snapshot must prevent even the first target write");
+      ok(!published.ok);
+      const label = version === "before" ? "Before" : "After";
+      ok(published.error.message.startsWith(`${paths[1]} ${label} recovery snapshot could not be verified:`));
+      if (damage === "corrupt") ok(published.error.message.includes(`Corrupt recovery contents: ${key}`));
+      for (const target of targets) deepEqual(host.bytesOf(target.path), target.checkpointBefore);
+    });
+  }
+});
+
+test("curation records the palette receipt before dependent deletion and keeps partial failures honest", async () => {
+  const { host, env } = fixture();
+  const palette = "Animations/palette.gph";
+  const tileset = "Tiles/old.tst";
+  host.seed(palette, bytes("old palette"));
+  host.seed(tileset, bytes("old tiles"));
+  const events: string[] = [];
+  let groupId = "";
+  const fs: FileSystemService = {
+    ...env.fs,
+    async writeProject(project, path, value) {
+      if (path === palette) events.push("write:palette");
+      const result = await env.fs.writeProject(project, path, value);
+      if (result.ok && path.startsWith(`.tkr-history/progress/${groupId}/`)) {
+        const saved = JSON.parse(new TextDecoder().decode(value)) as { readonly file?: { readonly path: string; readonly status: string } };
+        if (saved.file?.path === palette && saved.file.status === "written") events.push("receipt:palette-written");
+      }
+      return result;
+    },
+    async deleteProject(project, path) {
+      if (path === tileset) {
+        const entries = await env.fs.listProject("memory-project", `.tkr-history/progress/${groupId}`);
+        ok(entries.ok);
+        const records = entries.value.filter((entry) => entry.kind === "file" && entry.name.endsWith(".json"));
+        let hasWrittenReceipt = false;
+        for (const record of records) {
+          const persisted = await env.fs.readProject("memory-project", `.tkr-history/progress/${groupId}/${record.name}`);
+          ok(persisted.ok);
+          const state = JSON.parse(new TextDecoder().decode(persisted.value)) as { readonly file?: { readonly path: string; readonly status: string } };
+          if (state.file?.path === palette && state.file.status === "written") hasWrittenReceipt = true;
+        }
+        equal(hasWrittenReceipt, true, "dependent deletion requires a persisted WRITTEN prerequisite receipt");
+        events.push("delete:tileset");
+        return platformError("io-error", "delete interrupted");
+      }
+      return env.fs.deleteProject(project, path);
+    },
+  };
+  const groups = createCheckpointGroups({ ...env, fs });
+  const authority = curationAuthority();
+  const prepared = await groups.prepareCuration([
+    { path: palette, bytes: bytes("new palette"), expectedBefore: bytes("old palette"), checkpointBefore: bytes("old palette") },
+    { path: tileset, bytes: null, expectedBefore: bytes("old tiles"), checkpointBefore: bytes("old tiles"), dependsOn: [palette] },
+  ], { mainPath: "Project/main.tkp", projectFolder: "Project" }, authority);
+  ok(prepared.ok);
+  groupId = prepared.value.id;
+  const published = await groups.publishCuration(groupId, authority);
+  ok(published.ok);
+  deepEqual(published.value.files.map((file) => file.status), ["written", "failed"], JSON.stringify(published.value.files));
+  deepEqual(host.bytesOf(palette), bytes("new palette"));
+  deepEqual(host.bytesOf(tileset), bytes("old tiles"));
+  const paletteWrite = events.indexOf("write:palette");
+  const deleteAttempt = events.indexOf("delete:tileset");
+  ok(paletteWrite >= 0 && deleteAttempt > paletteWrite);
+  ok(events.slice(paletteWrite + 1, deleteAttempt).includes("receipt:palette-written"), "the prerequisite's persisted WRITTEN receipt precedes dependent deletion");
+});
+
+test("dependent deletion is blocked when the prerequisite WRITTEN receipt cannot persist", async () => {
+  const { host, env } = fixture();
+  const palette = "Animations/receipt-failure.gph";
+  const tileset = "Tiles/receipt-failure.tst";
+  host.seed(palette, bytes("old palette"));
+  host.seed(tileset, bytes("old tiles"));
+  let groupId = "";
+  let deletes = 0;
+  const fs: FileSystemService = {
+    ...env.fs,
+    async writeProject(project, path, value) {
+      if (path.startsWith(`.tkr-history/progress/${groupId}/`)) {
+        const state = JSON.parse(new TextDecoder().decode(value)) as { readonly file?: { readonly path: string; readonly status: string } };
+        if (state.file?.path === palette && state.file.status === "written") {
+          return platformError("io-error", "written receipt storage failed");
+        }
+      }
+      return env.fs.writeProject(project, path, value);
+    },
+    async deleteProject(project, path) {
+      if (path === tileset) deletes += 1;
+      return env.fs.deleteProject(project, path);
+    },
+  };
+  const groups = createCheckpointGroups({ ...env, fs });
+  const authority = curationAuthority("review-receipt-failure");
+  const prepared = await groups.prepareCuration([
+    { path: palette, bytes: bytes("new palette"), expectedBefore: bytes("old palette"), checkpointBefore: bytes("old palette") },
+    { path: tileset, bytes: null, expectedBefore: bytes("old tiles"), checkpointBefore: bytes("old tiles"), dependsOn: [palette] },
+  ], { mainPath: "Project/main.tkp", projectFolder: "Project" }, authority);
+  ok(prepared.ok);
+  groupId = prepared.value.id;
+  const published = await groups.publishCuration(groupId, authority);
+  ok(published.ok);
+  equal(published.value.files[0]?.status, "failed");
+  equal(deletes, 0, "dependent deletion must not start without durable WRITTEN proof");
+  deepEqual(host.bytesOf(tileset), bytes("old tiles"));
+});
+
+test("curation waits for project locks before entering the checkpoint queue", async () => {
+  const { env } = fixture();
+  const groups = createCheckpointGroups(env);
+  const owner = { mainPath: "Project/main.tkp", projectFolder: "Project" };
+  const authority = curationAuthority("review-lock-order");
+  let enteredResolve!: () => void;
+  let unlockResolve!: () => void;
+  const entered = new Promise<void>((resolve) => { enteredResolve = resolve; });
+  const unlock = new Promise<void>((resolve) => { unlockResolve = resolve; });
+  const held = withTilesetProjectWriteLock(env.projectId, () => withSceneBuildProjectWrite(env.projectId, async () => {
+    enteredResolve();
+    await unlock;
+  }));
+  await entered;
+  const preparing = groups.prepareCuration([
+    { path: "Tiles/lock-order.gph", bytes: bytes("after"), expectedBefore: null, checkpointBefore: null },
+  ], owner, authority);
+  const listed = await groups.list();
+  ok(listed.ok);
+  deepEqual(listed.value, [], "unrelated checkpoint work must not queue behind a curation request waiting on project locks");
+  unlockResolve();
+  await held;
+  const prepared = await preparing;
+  ok(prepared.ok);
+  let publishEnteredResolve!: () => void;
+  let publishUnlockResolve!: () => void;
+  const publishEntered = new Promise<void>((resolve) => { publishEnteredResolve = resolve; });
+  const publishUnlock = new Promise<void>((resolve) => { publishUnlockResolve = resolve; });
+  const publishLocks = withTilesetProjectWriteLock(env.projectId, () => withSceneBuildProjectWrite(env.projectId, async () => {
+    publishEnteredResolve();
+    await publishUnlock;
+  }));
+  await publishEntered;
+  const publishing = groups.publishCuration(prepared.value.id, authority);
+  const listedWhilePublishingWaits = await groups.list();
+  ok(listedWhilePublishingWaits.ok);
+  publishUnlockResolve();
+  await publishLocks;
+  const published = await publishing;
+  ok(published.ok);
+});
+
+test("late inventory consumers found after the writing receipt block curation mutation", async () => {
+  const { host, env } = fixture();
+  const path = "Tiles/late-consumer.gph";
+  host.seed(path, bytes("saved"));
+  let groupId = "";
+  let lateConsumer = false;
+  const fs: FileSystemService = {
+    ...env.fs,
+    async writeProject(project, destination, value) {
+      const result = await env.fs.writeProject(project, destination, value);
+      if (result.ok && destination.startsWith(`.tkr-history/progress/${groupId}/`)) {
+        const state = JSON.parse(new TextDecoder().decode(value)) as { readonly file?: { readonly path: string; readonly status: string } };
+        if (state.file?.path === path && state.file.status === "writing") lateConsumer = true;
+      }
+      return result;
+    },
+  };
+  const authority: CurationPublicationAuthority = {
+    ...curationAuthority("review-late-consumer"),
+    validate: async () => lateConsumer ? "A newly added consumer makes this review stale." : null,
+  };
+  const groups = createCheckpointGroups({ ...env, fs });
+  const prepared = await groups.prepareCuration([
+    { path, bytes: bytes("curated"), expectedBefore: bytes("saved"), checkpointBefore: bytes("saved") },
+  ], { mainPath: "Project/main.tkp", projectFolder: "Project" }, authority);
+  ok(prepared.ok);
+  groupId = prepared.value.id;
+  const published = await groups.publishCuration(groupId, authority);
+  ok(published.ok);
+  equal(published.value.files[0]?.status, "failed");
+  ok(published.value.files[0]?.message?.includes("newly added consumer"), published.value.files[0]?.message ?? "missing failure message");
+  deepEqual(host.bytesOf(path), bytes("saved"));
+});
+
+test("curation Before records bounded persisted bytes separately from the reviewed open buffer", async () => {
+  const { host, env } = fixture();
+  const path = "Tiles/dirty-buffer.gph";
+  host.seed(path, bytes("saved disk bytes"));
+  const receiving = bytes("unsaved accepted buffer");
+  const groups = createCheckpointGroups({ ...env, current: async () => receiving });
+  const authority = curationAuthority("review-persisted-before");
+  const prepared = await groups.prepareCuration([
+    { path, bytes: bytes("curated"), expectedBefore: receiving, checkpointBefore: bytes("saved disk bytes") },
+  ], { mainPath: "Project/main.tkp", projectFolder: "Project" }, authority);
+  ok(prepared.ok, prepared.ok ? "" : prepared.error.message);
+  const before = await groups.preview(prepared.value.id, path, "before");
+  ok(before.ok);
+  deepEqual(before.value?.bytes, bytes("saved disk bytes"));
+  const published = await groups.publishCuration(prepared.value.id, authority);
+  ok(published.ok);
+  deepEqual(host.bytesOf(path), bytes("curated"));
+});
+
+test("failed curation manifest capture never publishes structural protection", async () => {
+  const { host, env } = fixture();
+  let markerWrites = 0;
+  const fs: FileSystemService = {
+    ...env.fs,
+    async writeProject(project, path, value) {
+      if (path === ".tkr-history/groups/group-1.json") return platformError("io-error", "manifest storage failed");
+      if (path === ".tkr-history/curation-protection.json") markerWrites += 1;
+      return env.fs.writeProject(project, path, value);
+    },
+  };
+  const groups = createCheckpointGroups({ ...env, fs });
+  const prepared = await groups.prepareCuration([
+    { path: "Tiles/no-orphan-marker.gph", bytes: bytes("curated"), expectedBefore: null, checkpointBefore: null },
+  ], { mainPath: "Project/main.tkp", projectFolder: "Project" }, curationAuthority("review-no-orphan"));
+  ok(!prepared.ok);
+  equal(prepared.capturedGroup, null);
+  equal(markerWrites, 0);
+  const protection = await groups.curationProtection("Tiles/no-orphan-marker.gph");
+  ok(protection.ok);
+  equal(protection.value, null);
+  equal(host.bytesOf("Tiles/no-orphan-marker.gph"), undefined);
+});
+
+test("only-selected restore ignores protected siblings in a mixed legacy group", async () => {
+  const { host, env } = fixture();
+  const protectedPath = "Tiles/protected.gph";
+  const selectedPath = "Tiles/unprotected.gph";
+  host.seed(protectedPath, bytes("protected before"));
+  host.seed(selectedPath, bytes("selected before"));
+  const groups = createCheckpointGroups(env);
+  const legacy = await groups.commit([
+    { path: protectedPath, bytes: bytes("protected legacy"), expectedBefore: bytes("protected before") },
+    { path: selectedPath, bytes: bytes("selected legacy"), expectedBefore: bytes("selected before") },
+  ]);
+  ok(legacy.ok);
+  const reviewed = await groups.prepareCuration([
+    { path: protectedPath, bytes: bytes("protected curated"), expectedBefore: bytes("protected legacy"), checkpointBefore: bytes("protected legacy") },
+  ], { mainPath: "Project/main.tkp", projectFolder: "Project" }, curationAuthority("review-protected-sibling"));
+  ok(reviewed.ok);
+  const restored = await groups.restore(legacy.value.id, { only: [selectedPath] });
+  ok(restored.ok);
+  deepEqual(host.bytesOf(selectedPath), bytes("selected before"));
+  deepEqual(host.bytesOf(protectedPath), bytes("protected legacy"));
+});
+test("initial curation may shrink a tileset while saved-version recovery retains the existing slot floor", async () => {
+  const source = readTileset(exampleTileset(1), "Tiles/source.tst"); ok(source.ok);
+  const tile = source.value.tiles[0];
+  ok(tile !== undefined);
+  const secondTile = { ...tile, pixels: tile.pixels.slice() };
+  secondTile.pixels[0] = (secondTile.pixels[0]! + 1) % 256;
+  const originalResult = writeTileset({ ...source.value, tiles: [tile, secondTile] }); ok(originalResult.ok);
+  const smallerResult = writeTileset({ ...source.value, tiles: [tile] }); ok(smallerResult.ok);
+  const original = originalResult.value;
+  const smaller = smallerResult.value;
+  const { host, env } = fixture();
+  const path = "Tiles/intentional-shrink.tst";
+  ok((await host.fs.writeProject("memory-project", path, original)).ok);
+  const authority = curationAuthority();
+  const groups = createCheckpointGroups(env);
+  const prepared = await groups.prepareCuration(
+    [{ path, bytes: smaller, expectedBefore: original, checkpointBefore: original }],
+    { mainPath: "Project/main.tkp", projectFolder: "Project" }, authority,
+  );
+  ok(prepared.ok, prepared.ok ? "" : prepared.error.message);
+  const published = await groups.publishCuration(prepared.value.id, authority);
+  ok(published.ok, published.ok ? "" : published.error.message);
+  const curated = readTileset(host.bytesOf(path)!, path); ok(curated.ok);
+  equal(curated.value.tiles.length, 1, "the initial reviewed operation is allowed to intentionally shrink");
+
+  const floorPath = "Tiles/saved-floor.tst";
+  ok((await host.fs.writeProject("memory-project", floorPath, original)).ok);
+  const restored = await createCheckpointGroups(env).restoreTargets([
+    { path: floorPath, bytes: smaller, expectedBefore: original },
+  ]);
+  ok(restored.ok);
+  ok(restored.value.files[0]?.message?.includes("Kept saved tile slot 2."));
+  const floor = readTileset(host.bytesOf(floorPath)!, floorPath); ok(floor.ok);
+  equal(floor.value.tiles.length, 2, "historical restoration retains newer saved slots");
+});
 
 test("named saved-revision checkpoints compare persisted bytes, not dirty editor buffers", async () => {
   const { host, env } = fixture();
@@ -497,6 +972,48 @@ test("Undo Restore ignores a generated copy refused by the late open-file guard"
   const reverse = await createCheckpointGroups(env).restore(restored.value.id); ok(reverse.ok);
   equal(reverse.value.files[0]?.status, "kept-changed");
   deepEqual(host.bytesOf(path), bytes("new work after refusal"));
+});
+
+test("script restore isolates a file changed between confirmation and capture", async () => {
+  const { host, env } = fixture();
+  const changedPath = "Prg/changed.prg";
+  const restoredPath = "Prg/unchanged.prg";
+  const original = bytes("original program");
+  const reviewed = bytes("reviewed output");
+  const intervening = bytes("new external edit");
+  host.seed(changedPath, original);
+  host.seed(restoredPath, original);
+  let confirmed = false;
+  let changedReads = 0;
+  const groups = createCheckpointGroups({
+    ...env,
+    async current(path) {
+      // The first read compares the confirmation; the next read captures the restore checkpoint.
+      if (confirmed && path === changedPath && ++changedReads === 2) host.seed(path, intervening);
+      return host.bytesOf(path) ?? null;
+    },
+  });
+  const source = await groups.prepareScripts(
+    [changedPath, restoredPath].map((path) => ({ path, bytes: reviewed, expectedBefore: original })),
+    "Update older syntax",
+  );
+  ok(source.ok);
+  for (const path of [changedPath, restoredPath]) {
+    host.seed(path, reviewed);
+    ok((await groups.registerWritten(source.value.id, path, reviewed)).ok);
+  }
+  const restored = await groups.restore(source.value.id, {
+    async confirmBefore(paths) {
+      deepEqual(paths, [changedPath, restoredPath]);
+      confirmed = true;
+      return new Map(paths.map((path) => [path, reviewed]));
+    },
+  });
+  ok(restored.ok);
+  deepEqual(restored.value.files.map((file) => [file.path, file.status]), [[changedPath, "failed"], [restoredPath, "written"]]);
+  equal(restored.value.files[0]?.message, `${changedPath} changed since review; choose the version again.`);
+  deepEqual(host.bytesOf(changedPath), intervening);
+  deepEqual(host.bytesOf(restoredPath), original);
 });
 
 test("Undo Restore does not reverse a pending checkpoint reopened before the first dispatch", async () => {

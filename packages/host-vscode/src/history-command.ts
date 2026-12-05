@@ -1,4 +1,4 @@
-import { HISTORY_FOLDER, type CheckpointGroup, type DocumentHistoryEntry, type DocumentWorkspace } from "@tk-reawakened/editor-model";
+import { HISTORY_FOLDER, type CheckpointGroup, type CurationOwner, type CurationRequest, type DocumentHistoryEntry, type DocumentWorkspace } from "@tk-reawakened/editor-model";
 
 /**
  * The VS Code History command (#2833): the shared workspace does the work (timeline, preview bytes, restore with its
@@ -11,6 +11,7 @@ export interface HistoryCommandUi {
   tell(message: string): Promise<void>;
   /** Open saved bytes in a read-only editor tab; resolves `false` when this host cannot. */
   showPreview?(path: string, bytes: Uint8Array, description: string): Promise<boolean>;
+  openCuration?(request: CurationRequest, owner: CurationOwner): Promise<void>;
 }
 
 const reasonWords: Readonly<Record<DocumentHistoryEntry["reason"], string>> = {
@@ -20,6 +21,31 @@ const reasonWords: Readonly<Record<DocumentHistoryEntry["reason"], string>> = {
 
 const labelOf = (entry: DocumentHistoryEntry, withPath: boolean): string =>
   `${new Date(entry.savedAt).toLocaleString()} · ${withPath ? `${entry.path} · ` : ""}${reasonWords[entry.reason]} · ${entry.size} bytes`;
+
+/** A protected older checkpoint has reviewed historical bytes, not schema-4 intent to retry. */
+export async function checkpointCurationRoute(checkpoints: DocumentWorkspace["checkpoints"], group: CheckpointGroup): Promise<{
+  readonly owner: CurationOwner;
+  readonly restore: CurationRequest;
+  readonly remaining: CurationRequest | null;
+} | null> {
+  if (group.curationOwner !== null) return {
+    owner: group.curationOwner,
+    restore: { action: "recover", groupId: group.id, mode: "inverse", repairPaths: [], adoptPaths: [] },
+    remaining: { action: "recover", groupId: group.id, mode: "remaining", repairPaths: [], adoptPaths: [] },
+  };
+  for (const { path } of group.files) {
+    if (path === "") continue;
+    const protection = await checkpoints.curationProtection(path);
+    if (!protection.ok) throw new Error(protection.error.message);
+    const owner = protection.value?.groups[0]?.owner;
+    if (owner !== undefined) return {
+      owner,
+      restore: { action: "history-review", source: { kind: "checkpoint", groupId: group.id, path } },
+      remaining: null,
+    };
+  }
+  return null;
+}
 
 /** Offer the active document's history (or the whole project when nothing is open), preview one entry and restore it. */
 export async function runHistoryCommand(workspace: DocumentWorkspace, activePath: string | null, ui: HistoryCommandUi): Promise<void> {
@@ -47,7 +73,13 @@ export async function runHistoryCommand(workspace: DocumentWorkspace, activePath
     if (chosen === undefined) return;
     if (chosen.startsWith("group:")) {
       const group = groups.find((candidate) => candidate.id === chosen.slice("group:".length));
-      if (group === undefined || !("files" in group)) return;
+      if (group === undefined) return;
+      const curation = await checkpointCurationRoute(workspace.checkpoints, group);
+      if (curation !== null) {
+        if (ui.openCuration === undefined) { await ui.tell("This recovery group requires review in the Tileset Curator and cannot be restored generically."); return; }
+        await ui.openCuration(curation.restore, curation.owner);
+        return;
+      }
       const report = await workspace.restoreHistoryGroup(group.id);
       const lines = report.files.map((file) => `${file.path === "" ? "Checkpoint" : file.path}: ${file.result}${file.message === undefined ? "" : ` (${file.message})`}`);
       await ui.tell(report.restoreGroupId === null ? `Nothing was restored. ${lines.join("; ")}` : `Recovery group restored. ${lines.join("; ")} Each file is reported separately; the restore is itself in history, so it can be undone.`);
@@ -55,6 +87,14 @@ export async function runHistoryCommand(workspace: DocumentWorkspace, activePath
     }
     const entry = newestFirst.find((candidate) => `entry:${candidate.id}` === chosen);
     if (entry === undefined) return;
+    const protection = entry.path === "" ? null : await workspace.checkpoints.curationProtection(entry.path);
+    if (protection !== null && !protection.ok) throw new Error(protection.error.message);
+    const protectedOwner = protection?.ok ? protection.value?.groups[0]?.owner : undefined;
+    if (protectedOwner !== undefined) {
+      if (ui.openCuration === undefined) { await ui.tell("This saved version is protected and must be reviewed in the Tileset Curator."); return; }
+      await ui.openCuration({ action: "history-review", source: { kind: "timeline", entryId: entry.id } }, protectedOwner);
+      return;
+    }
     const preview = await workspace.history.preview(entry.id);
     if (preview !== null && ui.showPreview !== undefined) await ui.showPreview(entry.path, preview.bytes, new Date(entry.savedAt).toLocaleString());
     const report = await workspace.restoreHistoryEntry(entry.id);

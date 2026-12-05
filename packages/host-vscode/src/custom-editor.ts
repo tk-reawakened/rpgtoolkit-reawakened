@@ -1,12 +1,15 @@
 import { createTileDestinationService, growTilesetSheet, saveTilesetSheetBrush, withTilesetProjectWriteLock, type TileDestinationService, type TilesetArtDocument, type TilesetSheetBrushAction, type TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
-import { boardPreviewRootForLayout, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ProjectLayout, createAnimationAuthoring, asAnimationDocument, asMainDocument, importSavedBoardAsScene, linkFor, projectLayoutOfMain, referencePath, type AnimationCommand, type AnimationBitmap, type CheckpointEntry, type CheckpointGroup, type CheckpointEnvironment, DEFAULT_EDITOR_PREFERENCES, createAssetPicker, createDocumentIdentity, createDocumentWorkspace, createVisits, kindForPath, previewBoard, previewTileBitmap, resolveDocumentPath, sameRevision, type AnyDocument, type BoardPicture, type BoardPreviewRequest, type ConflictChoice, type ConflictResult, type DocumentWorkspace, type EditorPreferences, type PickOutcome, type SaveResult, type Visits } from "@tk-reawakened/editor-model";
+import { boardPreviewRootForLayout, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ProjectLayout, createAnimationAuthoring, asAnimationDocument, asMainDocument, importSavedBoardAsScene, linkFor, projectLayoutOfMain, referencePath, type AnimationCommand, type AnimationBitmap, type CheckpointEntry, type CheckpointGroup, type CheckpointEnvironment, DEFAULT_EDITOR_PREFERENCES, createAssetPicker, createDocumentIdentity, createDocumentWorkspace, createVisits, kindForPath, previewBoard, previewTileBitmap, resolveDocumentPath, sameRevision, type AnyDocument, type BoardPicture, type BoardPreviewRequest, type ConflictChoice, type ConflictResult, type DocumentWorkspace, type EditorPreferences, type PickOutcome, type SaveResult, type Visits, type HistoryPolicy, type HistoryReason, type SettleFailureKind, type SettleReason } from "@tk-reawakened/editor-model";
+import type { AssetRoot } from "@tk-reawakened/core";
 import { platformOk, platformError, type Capability, type DialogService, type FileSystemService, type OutsideFile, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserSession } from "@tk-reawakened/editor-ui/browser-session";
 import { encodeBackup, recoverDocument, resolveRecoveryConflict } from "./document-backup.ts";
 import { handleEditorHostRequest, isEditorHostRequest, isNativeVisitPath, scopeEditorHostRequest, type AssetPickRequest, type BridgedDocument, type BridgeMessage, type ReturnOutcome, type VisitOutcome } from "./document-bridge.ts";
-import type { AssetRoot, HistoryPolicy, HistoryReason, SettleFailureKind, SettleReason } from "@tk-reawakened/editor-model";
+import type { CurationExternalDocument, ProjectLayoutOwner, TilesetCurationPort } from "@tk-reawakened/editor-model";
 import { createSceneBuildOwnershipReader, createWorkspaceSceneInputCheck } from "@tk-reawakened/editor-model";
 import { revalidateVscodeNativeRegionBrushCreation } from "./native-region-brush-recovery.ts";
+import { handleTilesetCurationBridgeRequest } from "./tileset-curation-bridge.ts";
+import { resolveVscodeCurationOwner } from "./tileset-curation-host.ts";
 
 /**
  * The custom editor of every registered document kind (ADR 0026) without the `vscode` module: the provider methods VS Code's workbench calls, written
@@ -15,8 +18,8 @@ import { revalidateVscodeNativeRegionBrushCreation } from "./native-region-brush
  * document per file in the extension host and answers the workbench's calls (ADR 0022 D2, AD-19).
  */
 
-type ProjectOwner = { readonly mainPath: string | null; readonly layout: ProjectLayout };
-async function owningProjectOwner(fs: FileSystemService, projectId: string, path: string, selectedMain?: string): Promise<ProjectOwner | null> {
+export type ProjectOwner = { readonly mainPath: string | null; readonly layout: ProjectLayout };
+export async function owningProjectOwner(fs: FileSystemService, projectId: string, path: string, selectedMain?: string): Promise<ProjectOwner | null> {
   const mainFolder = await resolveReservedFolderPath(fs, "Main");
   if (mainFolder.failure !== null) return null;
   const listing = await fs.list(mainFolder.path);
@@ -80,10 +83,13 @@ export interface GameEditorPort<Uri extends UriLike> {
   /** Snapshot and restore a normal VS Code text editor through its native buffer and undo stack. */
   nativeTextDocument?(uri: Uri): Promise<{ readonly bytes: Uint8Array; readonly dirty: boolean } | null>;
   restoreNativeTextDocument?(uri: Uri, bytes: Uint8Array | null, expected: Uint8Array | null, groupId: string): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string } | null>;
-  /** Ask VS Code to save the editor for this URI, regardless of which editor has focus. */
+  curationExternalDocuments?(folder: WorkspaceFolderLike<Uri>): readonly CurationExternalDocument[];
   saveEditor(uri: Uri): Promise<Uri | undefined>;
+  /** A structural replacement dirties the workbench without adding an Undo entry. */
+  markContentChanged?(document: GameDocument<Uri>): void;
   /** The URI of the project-relative `path` in `folder`. */
   uriFor(folder: WorkspaceFolderLike<Uri>, path: string): Uri;
+  createCurationPort?(options: { readonly fs: FileSystemService; readonly projectId: string; readonly workspace: DocumentWorkspace; readonly owner: { readonly mainPath: string; readonly projectFolder: string }; readonly resolveOwner: (path: string) => Promise<ProjectLayoutOwner | null>; readonly isCurrent: () => boolean; readonly externalDocuments: () => readonly CurationExternalDocument[] }): TilesetCurationPort;
   /**
    * Open the document at `uri` in an editor, as the workbench does for the file's own editor (a linked visit, a return,
    * the Game view). The workbench then asks the provider for the custom document, so the provider never opens a model for
@@ -204,6 +210,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   readonly model: AnyDocument;
   readonly capabilities: readonly Capability[];
   readonly browserSession: BrowserSession;
+  readonly curationPort?: TilesetCurationPort;
   readonly #workspace: DocumentWorkspace;
   readonly #fs: FileSystemService;
   readonly #previewRoot: AssetRoot;
@@ -226,6 +233,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   #lastHead: string | null = null;
   /** Explicit Save commands from this editor's own Save button that have not finished; their saves are never `auto`. */
   #restoreGroupId: string | null = null;
+  #reviewedSave: (() => Promise<SaveResult>) | null = null;
   #explicitSaves = 0;
   /**
    * The hot-exit backup VS Code last asked for, until it deletes it. VS Code schedules backups from edit events, and a
@@ -261,7 +269,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     return (this.#port.autoSaveMode?.(this.uri) ?? "off") === "off" ? "explicit" : "guard";
   }
 
-  constructor(uri: Uri, model: AnyDocument, workspace: DocumentWorkspace, fs: FileSystemService, navigation: DocumentNavigation<Uri>, port: GameEditorPort<Uri>, fire: (event: GameEditEvent<Uri>) => void, browserSession: BrowserSession, onDispose: () => void = () => undefined, sourceTile: number | null = null, layout: ProjectLayout = { projectFolder: "" }) {
+  constructor(uri: Uri, model: AnyDocument, workspace: DocumentWorkspace, fs: FileSystemService, navigation: DocumentNavigation<Uri>, port: GameEditorPort<Uri>, fire: (event: GameEditEvent<Uri>) => void, browserSession: BrowserSession, onDispose: () => void = () => undefined, sourceTile: number | null = null, layout: ProjectLayout = { projectFolder: "" }, curationPort?: TilesetCurationPort) {
     this.uri = uri;
     this.model = model;
     this.capabilities = port.capabilities;
@@ -274,7 +282,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     this.#fire = fire;
     this.#onDispose = onDispose;
     this.#sourceTile = sourceTile;
-    this.#lastEditAt = this.#now();
+    if (curationPort !== undefined) this.curationPort = curationPort;
     this.#lastHead = model.getSnapshot().edits.at(-1)?.editId ?? null;
     model.subscribe(() => {
       const head = model.getSnapshot().edits.at(-1)?.editId ?? null;
@@ -295,6 +303,11 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   didEdit(editId: string): void {
     const label = this.model.getSnapshot().edits.find((edit: { readonly editId: string; readonly label: string }) => edit.editId === editId)?.label ?? "Edit";
     this.#fire({ document: this, label, undo: () => { this.model.undo(editId); }, redo: () => { this.model.redo(editId); } });
+  }
+
+  /** Report structural acceptance as dirty, without putting that replacement in native Undo. */
+  didAcceptCuration(): void {
+    this.#port.markContentChanged?.(this);
   }
 
   /** VS Code took a backup at `destination`; later gestures refresh it until it is deleted. */
@@ -650,16 +663,26 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
       this.#lastSave = failed;
       return failed;
     }
-    const reason = this.#saveReason();
-    let result = await this.model.save(reason, { groupId: this.#restoreGroupId });
-    for (let round = 1; result.ok && this.model.getSnapshot().dirty && round < SAVE_ROUNDS; round += 1) {
+    const reviewed = this.#reviewedSave;
+    let result: SaveResult;
+    if (reviewed !== null) {
+      this.#reviewedSave = null;
+      // One receiving write is authorized: a later ordinary edit must not be saved in a second workbench round.
+      result = await reviewed();
+    } else {
+      const reason = this.#saveReason();
       result = await this.model.save(reason, { groupId: this.#restoreGroupId });
+      for (let round = 1; result.ok && this.model.getSnapshot().dirty && round < SAVE_ROUNDS; round += 1) {
+        result = await this.model.save(reason, { groupId: this.#restoreGroupId });
+      }
     }
     if (result.ok && this.model.getSnapshot().dirty) {
       const path = this.model.identity.path;
       result = {
         ok: false,
-        failure: { document: path, kind: "write", code: null, message: `Could not save ${path}: it was edited during each of ${SAVE_ROUNDS} writes. The latest edits are kept unsaved; save again.` },
+        failure: { document: path, kind: "write", code: null, message: reviewed === null
+          ? `Could not save ${path}: it was edited during each of ${SAVE_ROUNDS} writes. The latest edits are kept unsaved; save again.`
+          : `${path} was edited during curation Save. The reviewed bytes were written; the newer edits are kept unsaved.` },
       };
     }
     this.#saves += 1;
@@ -672,7 +695,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
    * `saveCustomDocument` (#2092). The result is that call's, so an edit made during the write is written by the same
    * save (see `save`), and a workbench that never called it is reported as not saving.
    */
-  async saveThroughWorkbench(groupId: string | null = null): Promise<SaveResult> {
+  async saveThroughWorkbench(groupId: string | null = null, reviewed: (() => Promise<SaveResult>) | null = null): Promise<SaveResult> {
     const path = this.model.identity.path;
     const before = this.#saves;
     const previousRestoreGroupId = this.#restoreGroupId;
@@ -680,6 +703,9 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     try {
       this.#restoreGroupId = groupId;
       this.#explicitSaves += 1;
+      if (reviewed !== null) {
+        this.#reviewedSave = reviewed;
+      }
       accepted = (await this.#port.saveEditor(this.uri)) !== undefined;
     } catch (error) {
       // The provider's own failure when it ran (a refused write, or edits that kept outrunning it); otherwise VS Code's.
@@ -693,6 +719,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
       } };
     } finally {
       this.#explicitSaves -= 1;
+      if (this.#reviewedSave === reviewed) this.#reviewedSave = null;
       this.#restoreGroupId = previousRestoreGroupId;
     }
     if (!accepted && this.#saves !== before && !this.#lastSave.ok) return this.#lastSave;
@@ -792,11 +819,12 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         const document = hostDocuments.get(model);
         return document === undefined || await document.settleViews("autosave") === null;
       },
-      restoreOpenDocument: async (model, editId, groupId) => {
+      markCurationAccepted: (model) => hostDocuments.get(model)?.didAcceptCuration(),
+      restoreOpenDocument: async (model, editId, groupId, saveReviewed) => {
         const document = hostDocuments.get(model);
-        if (document === undefined) return model.save("manual", { groupId });
-        document.didEdit(editId);
-        return document.saveThroughWorkbench(groupId);
+        if (document === undefined) return saveReviewed === null ? model.save("manual", { groupId }) : saveReviewed();
+        if (saveReviewed === null) document.didEdit(editId);
+        return document.saveThroughWorkbench(groupId, saveReviewed);
       },
     });
     workspace = created;
@@ -1038,6 +1066,20 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
     },
   };
 
+  const curationPortFor = async (folder: WorkspaceFolderLike<Uri>, fs: FileSystemService, workspace: DocumentWorkspace, path: string): Promise<TilesetCurationPort | undefined> => {
+    if (port.createCurationPort === undefined) return undefined;
+    const owner = await resolveVscodeCurationOwner(fs, folder.key, path);
+    if (owner === null || owner.mainPath === null) return undefined;
+    return port.createCurationPort({
+      fs,
+      projectId: folder.key,
+      workspace,
+      owner: { mainPath: owner.mainPath, projectFolder: owner.layout.projectFolder },
+      resolveOwner: (path) => resolveVscodeCurationOwner(fs, folder.key, path),
+      isCurrent: () => port.folderOf(folder.uri)?.key === folder.key,
+      externalDocuments: () => port.curationExternalDocuments?.(folder) ?? [],
+    });
+  };
   return {
     async openCustomDocument(uri, backupId) {
       const folder = port.folderOf(uri);
@@ -1059,9 +1101,11 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         const owner = await owningProjectOwner(fs, folder.key, recovered.document.identity.path, recovered.document.kind === "main" ? recovered.document.identity.path : undefined);
         const layout = owner?.layout ?? { projectFolder: "" };
         const browserSession = browserSessionFor(project, folder, owner?.mainPath ?? null);
+        const curationPort = await curationPortFor(folder, fs, workspace, recovered.document.identity.path);
         const document = new GameDocument(uri, recovered.document, workspace, fs, navigation, port, fire, browserSession, () => {
           if (openDocuments.get(recovered.document.identity.key)?.model === recovered.document) openDocuments.delete(recovered.document.identity.key);
-        }, sourceTile ?? null, layout);
+          hostDocuments.delete(recovered.document);
+        }, sourceTile ?? null, layout, curationPort);
         hostDocuments.set(document.model, document);
         openDocuments.set(document.model.identity.key, document);
         return document;
@@ -1080,10 +1124,11 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       const owner = await owningProjectOwner(fs, folder.key, opened.document.identity.path, opened.document.kind === "main" ? opened.document.identity.path : undefined);
       const layout = owner?.layout ?? { projectFolder: "" };
       const browserSession = browserSessionFor(project, folder, owner?.mainPath ?? null);
-      pendingSourceTiles.delete(opened.document.identity.key);
+      const curationPort = await curationPortFor(folder, fs, workspace, opened.document.identity.path);
       const document = new GameDocument(uri, opened.document, workspace, fs, navigation, port, fire, browserSession, () => {
         if (openDocuments.get(opened.document.identity.key)?.model === opened.document) openDocuments.delete(opened.document.identity.key);
-      }, sourceTile ?? null, layout);
+        hostDocuments.delete(opened.document);
+      }, sourceTile ?? null, layout, curationPort);
       hostDocuments.set(document.model, document);
       openDocuments.set(document.model.identity.key, document);
       return document;
@@ -1115,7 +1160,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
           }
           const copied = document.model.getSnapshot();
           // Workspace storage retains an existing destination's prior bytes in history (D12.10 items 4 and 6).
-          const result = await document.model.saveAs(project.workspace.storage, identity);
+          const result = await project.workspace.saveCopy(document.model, identity);
           if (!result.ok) throw new Error(result.failure.message);
           // VS Code replaces the source tab once this resolves. Late settlement can hand over an edit the copy lacks.
           const late = await document.settleViewsOutcome("guard", saveLock);
@@ -1133,8 +1178,8 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       // accepted edits; if that cannot be confirmed, leave the model untouched.
       const unsettled = await document.settleViews("query");
       if (unsettled !== null) throw new Error(`Could not revert ${document.model.identity.path}: ${unsettled}. Nothing was reverted.`);
-      const result = await document.model.revert();
-      if (!result.ok) throw new Error(result.failure.message);
+      const result = await workspaceFor(folderOfDocument(document)).workspace.revert(document.model, "confirmed");
+      if (!result.ok) throw new Error(result.reason === "failed" ? result.failure.message : "The document was not reverted.");
       // Only a revert that really reloaded the file discards what the author typed against the old version.
       await document.settleViews("revert");
     },
@@ -1191,7 +1236,14 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         ...(reason === undefined ? {} : { reason }),
         ...(saveLock === undefined ? {} : { saveLock }),
       }), (message) => { void webview.postMessage(message); });
+      let disposed = false;
       const messages = webview.onDidReceiveMessage(async (message: unknown) => {
+        if (disposed) return;
+        if (typeof message === "object" && message !== null && "type" in message && message.type === "tileset-curation") {
+          const response = await handleTilesetCurationBridgeRequest(message, document.curationPort, () => !disposed);
+          if (response !== null) await webview.postMessage(response);
+          return;
+        }
         if (!isEditorHostRequest(message)) return;
         const scopedMessage = scopeEditorHostRequest(message, coalesceScope);
         if (document.model.kind === "font" && (message.type === "edit" || message.type === "workbench-history")) {
@@ -1211,6 +1263,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         await handleEditorHostRequest(document, scopedMessage, (reply) => webview.postMessage(reply));
       });
       const disposal = webview.onDidDispose(() => {
+        disposed = true;
         subscription();
         detach();
         browserSubscription();

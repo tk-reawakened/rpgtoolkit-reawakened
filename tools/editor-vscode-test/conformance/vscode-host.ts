@@ -427,6 +427,7 @@ class Webview {
           session: remote.browserSession,
           fs: { list: (path) => remote.browserList(path), read: (path) => remote.browserRead(path) },
           layout: { projectFolder: "" },
+          curationPort: null,
           // As `webview.tsx` supplies it: a linked visit through the extension host, with its one-based tile.
           openSource: async (visit) => {
             const outcome = visit.tile === null ? await remote.visit(visit.path) : await remote.visitSource(visit.path, visit.tile);

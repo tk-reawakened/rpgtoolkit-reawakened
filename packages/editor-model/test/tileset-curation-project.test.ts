@@ -1,0 +1,248 @@
+import { deepEqual, equal, match, ok, rejects } from "node:assert/strict";
+import { test } from "node:test";
+import { utf8Decode, utf8Encode } from "@tk-reawakened/core";
+import { platformError, platformOk, type ReadSignal } from "@tk-reawakened/platform-services";
+import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import { createDocumentWorkspace } from "../src/workspace.ts";
+import { createCurationArtwork } from "../src/tileset-curation-artwork.ts";
+import { encodeScenePng } from "../src/scene-png.ts";
+import { captureCurationProject, curationOverlayFs, curationPathKey, type CurationExternalDocument, type TilesetCurationSessionOptions } from "../src/tileset-curation-project.ts";
+import { exampleMain, titleOf } from "./fixtures.ts";
+
+const MAIN = "Main/example.gam";
+const TILE = "Tiles/a.tkrtle";
+function setup() {
+  const host = createMemoryPlatformServices({ files: { [MAIN]: exampleMain(9), [TILE]: utf8Encode("tile before"), "Images/pixel.png": Uint8Array.of(1, 2, 3) } });
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
+  let external: readonly CurationExternalDocument[] = [];
+  let current = true;
+  const options: TilesetCurationSessionOptions = {
+    fs: host.fs, projectId: "memory-project", workspace,
+    owner: { mainPath: MAIN, projectFolder: "" },
+    resolveOwner: async () => ({ mainPath: MAIN, layout: { projectFolder: "" } }),
+    isCurrent: () => current,
+    externalDocuments: () => external,
+  };
+  const capture = () => captureCurationProject(options, new AbortController().signal);
+  return { host, workspace, options, capture, external: (value: readonly CurationExternalDocument[]) => { external = value; }, close: () => { current = false; } };
+}
+
+test("review sees authoritative unsaved consumers and edit-Undo invalidates equal bytes", async () => {
+  const f = setup();
+  const opened = await f.workspace.open(MAIN); ok(opened.ok);
+  const document = opened.document;
+  ok(document.apply({ type: "set-game-title", title: "Unsaved consumer" }).ok);
+  const input = await f.capture();
+  const file = input.files.get(curationPathKey(MAIN))!;
+  equal(file.origin, "unsaved");
+  equal(titleOf(file.bytes!), "Unsaved consumer");
+  equal(titleOf(file.savedBytes!), titleOf(exampleMain(9)));
+  equal(input.isCurrent(), true);
+  ok(document.apply({ type: "set-game-title", title: "Temporary edit" }).ok);
+  ok(document.undo().ok);
+  deepEqual(document.serialize(), file.bytes);
+  equal(input.isCurrent(), false);
+  match((await input.verify(new Map()))!, /changed|reopened/);
+  deepEqual(f.host.bytesOf(MAIN), exampleMain(9), "review never saves the accepted buffer");
+});
+
+test("inventory verification refuses case-only renames even when reads and completed receipts still match", async () => {
+  const f = setup();
+  const captured = await f.capture();
+  const bytes = f.host.bytesOf(TILE)!;
+  ok((await f.host.fs.rename(TILE, "Tiles/A.tkrtle")).ok);
+  deepEqual(f.host.bytesOf(TILE), bytes, "the old spelling remains a readable alias");
+  match((await captured.verify(new Map()))!, /renamed paths/);
+  match((await captured.verify(new Map([[TILE, bytes]])))!, /renamed paths/);
+  deepEqual(f.host.bytesOf("Tiles/A.tkrtle"), bytes);
+});
+
+test("same bytes in a reopened external buffer do not inherit review authority", async () => {
+  const f = setup();
+  const instance = {};
+  const source: CurationExternalDocument = { path: TILE, text: "tile before", version: 1, instance, dirty: false, saving: false, readOnly: false };
+  f.external([source]);
+  const input = await f.capture();
+  equal(input.isCurrent(), true);
+  match(input.savedRefusal(TILE)!, /Close the host text editor/);
+  f.external([{ ...source, instance: {} }]);
+  equal(input.isCurrent(), false);
+});
+
+test("receipted own writes advance expected membership while a new consumer requires review", async () => {
+  const f = setup();
+  const input = await f.capture();
+  const copy = "Tiles/copy.tkrtle";
+  const copied = utf8Encode("exact copied tile");
+  const changed = utf8Encode("tile after");
+  ok((await f.host.fs.writeProject("memory-project", copy, copied)).ok);
+  ok((await f.host.fs.writeProject("memory-project", TILE, changed)).ok);
+  match((await input.verify(new Map()))!, /inventory changed/);
+  const completed = new Map([[copy, copied], [TILE, changed]]);
+  equal(await input.verify(completed), null);
+  ok((await f.host.fs.writeProject("memory-project", "Boards/new.tkrscn", utf8Encode("new consumer"))).ok);
+  match((await input.verify(completed))!, /inventory changed/);
+});
+
+test("provider artwork reads become pinned inputs without eagerly loading every image", async () => {
+  const f = setup();
+  const input = await f.capture();
+  equal(input.files.get(curationPathKey("Images/pixel.png"))!.bytes, null);
+  const read = await input.fs.readProjectBounded("memory-project", "Images/pixel.png", 16, input.signal); ok(read.ok);
+  deepEqual(read.value, Uint8Array.of(1, 2, 3));
+  ok((await f.host.fs.writeProject("memory-project", "Images/pixel.png", Uint8Array.of(3, 2, 1))).ok);
+  match((await input.verify(new Map()))!, /Images\/pixel\.png changed/);
+});
+
+test("strict artwork evidence is reverified strictly after an ordinary read of the same bytes", async () => {
+  const f = setup();
+  const image = "Images/pixel.png";
+  const project = f.options.projectId;
+  let strictAvailable = true;
+  const fs = {
+    ...f.host.fs,
+    readProjectBounded: (requested: string, path: string, limit: number, signal: ReadSignal) => strictAvailable
+      ? f.host.fs.readProjectBounded(requested, path, limit, signal)
+      : Promise.resolve(platformError("unavailable", "Strict capability was withdrawn.")),
+  };
+  const input = await captureCurationProject({ ...f.options, fs }, new AbortController().signal);
+  ok((await input.fs.readProject(project, image)).ok);
+  ok((await input.fs.readProjectBounded(project, image, 3, input.signal)).ok);
+  equal(await input.verify(new Map()), null);
+  strictAvailable = false;
+  match((await input.verify(new Map()))!, /Images\/pixel\.png changed/);
+  deepEqual(f.host.bytesOf(image), Uint8Array.of(1, 2, 3), "disk bytes did not change; losing the strict read is what invalidates review");
+  f.workspace.dispose();
+});
+
+test("a draft overlay changes provider reads and membership, never source storage", async () => {
+  const f = setup();
+  const input = await f.capture();
+  const copy = "Tiles/copy.tkrtle";
+  const changes = new Map([
+    [curationPathKey(TILE), { path: TILE, bytes: null }],
+    [curationPathKey(copy), { path: copy, bytes: utf8Encode("copy") }],
+  ]);
+  const fs = curationOverlayFs(input.fs, "memory-project", changes, input.signal);
+  const removed = await fs.read(TILE); ok(!removed.ok); equal(removed.error.code, "not-found");
+  const inserted = await fs.read(copy); ok(inserted.ok); equal(utf8Decode(inserted.value), "copy");
+  const listing = await fs.list("Tiles"); ok(listing.ok);
+  deepEqual(listing.value.map(({ name }) => name), ["copy.tkrtle"]);
+  equal(utf8Decode(f.host.bytesOf(TILE)!), "tile before");
+  equal(f.host.bytesOf(copy), undefined);
+  f.close();
+  equal(input.isCurrent(), false);
+});
+
+test("a newly opened unsaved consumer invalidates review before it exists on disk", async () => {
+  const f = setup();
+  const input = await f.capture();
+  f.external([{ path: "Boards/new.tkrscn", text: "new unsaved consumer", version: 1, instance: {}, dirty: true, saving: false, readOnly: false }]);
+  equal(input.isCurrent(), false);
+  match((await input.verify(new Map()))!, /changed/);
+});
+
+test("neighboring games are excluded from the captured owner and cannot supply artwork reads", async () => {
+  const f = setup();
+  ok((await f.host.fs.writeProject("memory-project", "Neighbor/Tiles/foreign.tkrtle", utf8Encode("foreign tile"))).ok);
+  const input = await captureCurationProject({
+    ...f.options,
+    resolveOwner: async (path) => path.startsWith("Neighbor/")
+      ? { mainPath: "Neighbor/Main/other.gam", layout: { projectFolder: "Neighbor" } }
+      : { mainPath: MAIN, layout: { projectFolder: "" } },
+  }, new AbortController().signal);
+  equal(input.files.has(curationPathKey("Neighbor/Tiles/foreign.tkrtle")), false);
+  const refused = await input.fs.readProjectBounded("memory-project", "Neighbor/Tiles/foreign.tkrtle", 1024, input.signal);
+  ok(!refused.ok); equal(refused.error.code, "not-found");
+  equal(await input.verify(new Map()), null);
+});
+
+test("ordinary curation reads do not upgrade the host's strict artwork capability after warming the cache", async () => {
+  const f = setup();
+  const project = f.options.projectId;
+  const image = "Images/pixel.png";
+  const source = "Images/source.tkrart";
+  const rgba = Uint8Array.of(19, 53, 101, 255);
+  f.host.seed(image, encodeScenePng({ w: 1, h: 1, rgba }));
+  f.host.seed(source, utf8Encode("{}"));
+  const strictPaths: string[] = [];
+  const fs = {
+    ...f.host.fs,
+    async readProjectBounded(_requested: string, path: string) {
+      strictPaths.push(path);
+      return platformError("unavailable", "This host has no strict artwork reader.");
+    },
+  };
+  const input = await captureCurationProject({ ...f.options, fs }, new AbortController().signal);
+  const overlay = curationOverlayFs(input.fs, project, new Map([[curationPathKey(source), { path: source, bytes: input.files.get(curationPathKey(source))!.savedBytes }]]), input.signal);
+  const artwork = createCurationArtwork({ ...input, fs: overlay }, project);
+  deepEqual((await artwork.resolveCrop({ file: image, rect: [0, 0, 1, 1] })).image.rgba, rgba);
+  equal(input.savedRefusal(TILE), null, "ordinary manifests do not require a strict artwork reader");
+  const otherProject = await overlay.readProject("different-project", image);
+  ok(!otherProject.ok && otherProject.error.code === "unavailable");
+  const strict = await overlay.readProjectBounded(project, image, 1024, input.signal);
+  ok(!strict.ok);
+  match(strict.error.message, /no strict artwork reader/);
+  await rejects(artwork.resolveCrop({ source, frame: "still", region: "tile" }), /no strict artwork reader/);
+  deepEqual(strictPaths, [image, source], "neither captured ordinary bytes nor the overlay satisfy either strict read");
+  f.host.seed(image, encodeScenePng({ w: 1, h: 1, rgba: Uint8Array.of(101, 53, 19, 255) }));
+  match((await input.verify(new Map()))!, /Images\/pixel\.png changed/);
+  f.workspace.dispose();
+});
+
+test("curation captures zero-byte and exact-limit ordinary files but refuses oversized or size-changing input", async () => {
+  const f = setup();
+  const project = f.options.projectId;
+  const limit = 4 * 1024 * 1024;
+  const zero = "Tiles/zero.tkrtle";
+  const exact = "Tiles/exact.tkrtle";
+  const oversized = "Tiles/oversized.tkrtle";
+  const drift = "Tiles/drift.tkrtle";
+  f.host.seed(zero, new Uint8Array());
+  f.host.seed(exact, new Uint8Array(limit));
+  f.host.seed(oversized, Uint8Array.of(1));
+  f.host.seed(drift, Uint8Array.of(1));
+  const reads: string[] = [];
+  const fs = {
+    ...f.host.fs,
+    statProject: (requested: string, candidate: string) => candidate === oversized || candidate === drift
+      ? Promise.resolve(platformOk({ kind: "file" as const, size: candidate === oversized ? limit + 1 : 2, modifiedMs: 0 }))
+      : f.host.fs.statProject(requested, candidate),
+    readProject: (requested: string, candidate: string) => {
+      reads.push(candidate);
+      return f.host.fs.readProject(requested, candidate);
+    },
+  };
+  const input = await captureCurationProject({ ...f.options, fs }, new AbortController().signal);
+  equal(input.files.get(curationPathKey(zero))?.savedBytes?.byteLength, 0);
+  equal(input.files.get(curationPathKey(exact))?.savedBytes?.byteLength, limit);
+  equal(input.files.get(curationPathKey(oversized))?.savedBytes, null);
+  equal(input.files.get(curationPathKey(drift))?.savedBytes, null);
+  match(input.savedRefusal(oversized)!, /oversized\.tkrtle.*4194304-byte curation read limit/);
+  match(input.savedRefusal(drift)!, /drift\.tkrtle.*changed size/);
+  equal(reads.includes(oversized), false, "the oversized stat prevents a whole-file transfer");
+  const result = await input.fs.readProject(project, drift);
+  ok(!result.ok);
+  match(result.error.message, /drift\.tkrtle.*changed size/);
+  f.workspace.dispose();
+});
+
+test("an ordinary artwork transfer that completes after cancellation is never pinned or returned", async () => {
+  const f = setup();
+  const controller = new AbortController();
+  const image = "Images/pixel.png";
+  const fs = {
+    ...f.host.fs,
+    async readProject(requested: string, path: string) {
+      const result = await f.host.fs.readProject(requested, path);
+      if (path === image) controller.abort();
+      return result;
+    },
+  };
+  const input = await captureCurationProject({ ...f.options, fs }, controller.signal);
+  const cancelled = await input.fs.readProject(f.options.projectId, image);
+  ok(!cancelled.ok && cancelled.error.code === "unavailable");
+  match(cancelled.error.message, /pixel\.png.*cancelled/);
+  equal(input.isCurrent(), false);
+  f.workspace.dispose();
+});

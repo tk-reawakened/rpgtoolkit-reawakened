@@ -12,7 +12,6 @@
   "packages/editor-ui/src/board-properties-view.tsx": 4,
   "packages/editor-ui/src/board-view.tsx": 4,
   "packages/editor-ui/src/character-authoring-view.tsx": 5,
-  "packages/editor-ui/src/checkpoint-view.tsx": 8,
   "packages/editor-ui/src/creator-tests-view.tsx": 2,
   "packages/editor-ui/src/document-history-view.tsx": 1,
   "packages/editor-ui/src/empty-explorer-view.tsx": 3,

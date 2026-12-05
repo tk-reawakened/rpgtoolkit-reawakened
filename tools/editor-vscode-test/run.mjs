@@ -35,6 +35,8 @@ import { runVscodeFirstBoardTutorialProof } from "./first-board-tutorial-proof.t
 import { NATIVE_ARTWORK_SOURCE_FIXTURE, NATIVE_ARTWORK_SOURCE_PAYLOAD_BYTES, NATIVE_ARTWORK_SOURCE_PAYLOAD_PATH, NATIVE_ARTWORK_SOURCE_PROOF_PATH, runVscodeNativeArtworkCheckpointRefusalProof, runVscodeNativeArtworkSourceProof } from "./native-artwork-source-proof.ts";
 import { looseSceneProofFiles, runVscodeLooseSceneProof } from "./loose-scene-proof.ts";
 import { routeFetchWithRetry } from "./route-fetch-retry.mjs";
+import { curationFixtureFiles, nativeCurationFixtureFiles } from "./curation-fixture.ts";
+import { runVscodeCurationProof } from "./curation-proof.ts";
 
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const harness = resolve(root, "tools/editor-vscode-test");
@@ -133,8 +135,12 @@ const fontProof = process.env.TKR_VSCODE_FONT_PROOF === "1";
 const firstBoardTutorialProof = process.env.TKR_VSCODE_FIRST_BOARD_TUTORIAL_PROOF === "1";
 const battleDataProof = process.env.TKR_VSCODE_BATTLE_DATA_PROOF === "1";
 const skinProof = process.env.TKR_VSCODE_SKIN_PROOF === "1";
-if (designProof && (firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || looseSceneProof || connectedAuthoringProof || spriteProof || animationProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || launchProof || boardProof || programProof || guardProof || newProjectProof || autosaveCommandProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof)) {
+const curationProof = process.env.TKR_VSCODE_CURATION_PROOF === "1";
+if (designProof && (curationProof || firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || looseSceneProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || launchProof || boardProof || programProof || guardProof || newProjectProof || autosaveCommandProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof)) {
   throw new Error("TKR_VSCODE_DESIGN_PROOF cannot be combined with another VS Code proof mode");
+}
+if (curationProof && (firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || looseSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || launchProof || boardProof || programProof || guardProof || newProjectProof || autosaveCommandProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof)) {
+  throw new Error("TKR_VSCODE_CURATION_PROOF must be run by itself");
 }
 if (creatorTestsProof) await access(resolve(extension, "dist/creator-tests-webview.js"));
 if (visualFixturesProof) await access(resolve(extension, "dist/visual-fixtures-webview.js"));
@@ -142,9 +148,9 @@ if (visualEventsProof) {
   await access(resolve(extension, "dist/visual-events.js"));
   await access(resolve(extension, "dist/visual-events-webview.js"));
 }
-if ((firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || looseSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || launchProof || boardProof || guardProof || newProjectProof || autosaveCommandProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof) && game !== "Main/example.gam") throw new Error("The focused VS Code web proof requires docs/spec/examples/game and --game Main/example.gam");
+if ((firstBoardTutorialProof || curationProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || looseSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || connectedAuthoringProof || spriteProof || animationProof || launchProof || boardProof || guardProof || newProjectProof || autosaveCommandProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || battleDataProof || skinProof) && game !== "Main/example.gam") throw new Error("The focused VS Code web proof requires docs/spec/examples/game and --game Main/example.gam");
 const fullProofChoices = game === "Main/example.gam" && workspace === resolve(root, "docs/spec/examples/game") ? ["cancel", "keep", "connected"] : ["cancel", "keep"];
-for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || looseSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || spriteProof || animationProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || skinProof ? ["cancel"] : launchProof || boardProof || programProof || guardProof || newProjectProof ? ["cancel"] : fullProofChoices) {
+for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof || nativeArtworkSourceProof || nativeArtworkCheckpointRefusalProof || tileEffectsProof || sheetProof || nativeSceneProof || looseSceneProof || designProof || boardPropertiesProof || boardObjectsProof || boardOutlineProof || boardUpgradeProof || spriteProof || animationProof || historyProof || skipSpriteProof || workbenchSaveShortcutProof || creatorTestsProof || scriptWorkflowProof || fontProof || visualEventsProof || visualFixturesProof || skinProof ? ["cancel"] : launchProof || boardProof || programProof || guardProof || newProjectProof ? ["cancel"] : fullProofChoices) {
   const connectedPass = connectedAuthoringProof || choice === "connected";
   const { workspace: proofWorkspace, profile: browserProfile } = await createProofDirectories(gameFiles[0], game, undefined, undefined, assetWorkspace);
   if (looseSceneProof) await copyProofAssets(assetWorkspace, resolve(proofWorkspace, "Quest"));
@@ -697,7 +703,33 @@ for (const choice of firstBoardTutorialProof || nativeClipProof || nativeArtwork
       await rm(resolve(proofWorkspace, "Misc/invalid-utf8.tkranm"));
       console.log("vscode.dev native clip edit, one-line save and reopen proof passed");
     };
-    if (looseSceneProof) {
+    if (curationProof) {
+      for (const file of curationFixtureFiles()) {
+        await mkdir(dirname(resolve(proofWorkspace, `Game/Example/${file.path}`)), { recursive: true });
+        await writeBacking(`Game/Example/${file.path}`, file.bytes);
+      }
+      const nativeFixtures = nativeCurationFixtureFiles();
+      for (const file of nativeFixtures.ordinary) {
+        await mkdir(dirname(resolve(proofWorkspace, file.path)), { recursive: true });
+        await writeBacking(file.path, file.bytes);
+      }
+      const screenshotDirectory = process.env.TKR_VSCODE_CURATION_SCREENSHOT_DIR === undefined
+        ? await mkdtemp(join(tmpdir(), "tkr-1730-curation-shots-"))
+        : resolve(process.env.TKR_VSCODE_CURATION_SCREENSHOT_DIR);
+      if (!screenshotDirectory.startsWith("/") || resolve(screenshotDirectory) === root || resolve(screenshotDirectory).startsWith(`${root}/`)) {
+        throw new Error("TKR_VSCODE_CURATION_SCREENSHOT_DIR must be an absolute directory outside the repository root");
+      }
+      await mkdir(screenshotDirectory, { recursive: true });
+      await runVscodeCurationProof(page, expect, workbenchUrl, {
+        readBacking, readCheckpointGroups: checkpointGroups, screenshotDirectory,
+        failWritesUnder: persistentFs.failWritesUnder, allowWrites: persistentFs.allowWrites, withBackingWriteRefused, restart,
+        async installManagedFixture() {
+          for (const file of nativeFixtures.managed) await writeBacking(file.path, file.bytes);
+          return nativeFixtures.managed;
+        },
+      });
+      console.log(`vscode.dev tileset curation host proof passed; screenshots: ${screenshotDirectory}`);
+    } else if (looseSceneProof) {
       await runVscodeLooseSceneProof(page, expect, workbenchUrl);
       console.log("VS Code Web Play launched a declared Quest/Main blank game through its scene owner, with a neighboring game present");
     } else if (nativeRegionBrushProof) {

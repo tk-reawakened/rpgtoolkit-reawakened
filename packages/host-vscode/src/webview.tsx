@@ -1,10 +1,11 @@
 import { projectLayoutOwnerForDocumentPath, projectLayoutOfMain, resolveReservedFolderPath } from "@tk-reawakened/editor-model";
-import { clipboardFromApi, type Capability } from "@tk-reawakened/platform-services";
-import { mount, type SpriteViewDocument, type ViewContext, type ViewHandle } from "@tk-reawakened/editor-ui";
+import type { CurationRequest, CurationSnapshot, TilesetCurationPort } from "@tk-reawakened/editor-model";
+import { clipboardFromApi, platformError, type Capability, type PlatformResult } from "@tk-reawakened/platform-services";
+import { mount, mountTilesetCuration, type SpriteViewDocument, type ViewContext, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { RemoteDocument, canVisitPath, isSpriteSnapshot, type BridgeMessage } from "./document-bridge.js";
+import { parseTilesetCurationBridgeRequest } from "./tileset-curation-bridge.ts";
 import { boardCanvasPort, startBoardShelf, type EditorPageApi } from "./board-inspector-webview.js";
 import type { BoardCanvasMessage } from "./board-inspector-wire.js";
-import type { ProjectLayout } from "@tk-reawakened/editor-model";
 declare function acquireVsCodeApi(): EditorPageApi;
 async function layoutForDocument(remote: RemoteDocument): Promise<ProjectLayout> {
   // Standalone native-text providers do not handle browser-list requests; these views do not need a project layout.
@@ -31,7 +32,7 @@ type ViewMessage = BridgeMessage | BoardCanvasMessage | { readonly type: "activa
 const api = acquireVsCodeApi();
 const surface = documentRoot().dataset.surface;
 if (surface === "board-shelf") startBoardShelf(documentRoot(), api);
-
+else if (surface === "tileset-curation") startTilesetCurationPanel(documentRoot(), api);
 else {
 const boardWorkspace = surface === "board-canvas" ? boardCanvasPort(api) : undefined;
 let remoteDocument: RemoteDocument | undefined;
@@ -58,7 +59,7 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
     remoteDocument?.cancelNativeRegionBrushRequests();
     mountedView?.dispose();
     const readOnly = event.data.readOnly === true;
-    const remote = new RemoteDocument(event.data.kind, event.data.snapshot, event.data.browserState, api, event.data.boardPreferences, event.data.initialBoardPath, !readOnly, event.data.saveLocks, event.data.tileDestinationAvailable, event.data.revision);
+    const remote = new RemoteDocument(event.data.kind, event.data.snapshot, event.data.browserState, api, event.data.boardPreferences, event.data.initialBoardPath, !readOnly, event.data.saveLocks, event.data.tileDestinationAvailable, event.data.revision, event.data.curationAvailable);
     remoteDocument = remote;
     const fs = {
       readProject: (projectId: string, path: string) => remote.readProject(projectId, path),
@@ -107,6 +108,7 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
           session: remote.browserSession,
           fs: { list: (path) => remote.browserList(path), read: (path) => remote.browserRead(path) },
           layout: browserLayout,
+          curationPort: remote.curationPort ?? null,
           ...(remote.growSheet === undefined ? {} : { growSheet: remote.growSheet }),
           ...(remote.saveSheetBrush === undefined ? {} : { saveSheetBrush: remote.saveSheetBrush }),
           // A linked visit: the extension host opens the file in its own editor, remembers the way back, and selects the tile.
@@ -205,4 +207,80 @@ function documentRoot(): HTMLElement {
   const element = document.getElementById("root");
   if (!element) throw new Error("The editor webview has no root element.");
   return element;
+}
+function startTilesetCurationPanel(container: HTMLElement, api: EditorPageApi): void {
+  const pending = new Map<string, (result: PlatformResult<CurationSnapshot>) => void>();
+  let requestSequence = 0;
+  const requestScope = globalThis.crypto.randomUUID();
+  let view: ViewHandle | undefined;
+  let disposed = false;
+  const port: TilesetCurationPort = {
+    dispatch(request: CurationRequest): Promise<PlatformResult<CurationSnapshot>> {
+      if (disposed) return Promise.resolve(platformError("unavailable", "The curation panel was disposed."));
+      const requestId = `tileset-curation-${requestScope}-${++requestSequence}`;
+      let resolve!: (result: PlatformResult<CurationSnapshot>) => void;
+      const promise = new Promise<PlatformResult<CurationSnapshot>>((complete) => { resolve = complete; });
+      pending.set(requestId, resolve);
+      api.postMessage({ type: "tileset-curation", requestId, request });
+      return promise;
+    },
+  };
+  const receive = (event: MessageEvent<unknown>): void => {
+    const message = event.data;
+    if (typeof message !== "object" || message === null || !("type" in message)) return;
+    if (message.type === "tileset-curation-result" && "requestId" in message && typeof message.requestId === "string" && "result" in message) {
+      const resolve = pending.get(message.requestId);
+      pending.delete(message.requestId);
+      if (resolve !== undefined) resolve(curationResult(message.result));
+      return;
+    }
+    if (message.type !== "tileset-curation-initialize" || !("initialRequest" in message)) return;
+    const initial = parseTilesetCurationBridgeRequest({ type: "tileset-curation", requestId: "initial", request: message.initialRequest });
+    if (initial === null) return;
+    view?.dispose();
+    view = mountTilesetCuration(container, { port, initialRequest: initial.request, onClose: () => api.postMessage({ type: "tileset-curation-close" }) });
+  };
+  window.addEventListener("message", receive);
+  window.addEventListener("beforeunload", () => {
+    disposed = true;
+    window.removeEventListener("message", receive);
+    view?.dispose();
+    for (const resolve of pending.values()) resolve(platformError("unavailable", "The curation panel was disposed."));
+    pending.clear();
+  }, { once: true });
+  api.postMessage({ type: "ready" });
+}
+
+function curationResult(value: unknown): PlatformResult<CurationSnapshot> {
+  if (typeof value !== "object" || value === null || !("ok" in value) || typeof value.ok !== "boolean") {
+    return platformError("unavailable", "The host returned an invalid curation response.");
+  }
+  if (!value.ok) {
+    const error = "error" in value ? value.error : null;
+    const message = typeof error === "object" && error !== null && "message" in error && typeof error.message === "string" ? error.message : "Curation failed.";
+    return platformError("unavailable", message);
+  }
+  if (!("value" in value) || !isCurationSnapshot(value.value)) return platformError("unavailable", "The host returned an invalid curation snapshot.");
+  return { ok: true, value: value.value };
+}
+
+function isCurationSnapshot(value: unknown): value is CurationSnapshot {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  return "owner" in value && typeof value.owner === "object" && value.owner !== null
+    && "mainPath" in value.owner && typeof value.owner.mainPath === "string"
+    && "projectFolder" in value.owner && typeof value.owner.projectFolder === "string"
+    && "candidates" in value && Array.isArray(value.candidates)
+    && "left" in value && (value.left === null || typeof value.left === "object")
+    && "right" in value && (value.right === null || typeof value.right === "object")
+    && "activePane" in value && (value.activePane === "left" || value.activePane === "right")
+    && "columns" in value && typeof value.columns === "number" && Number.isSafeInteger(value.columns)
+    && "canUndo" in value && typeof value.canUndo === "boolean"
+    && "canRedo" in value && typeof value.canRedo === "boolean"
+    && "staged" in value && typeof value.staged === "boolean"
+    && "review" in value && (value.review === null || typeof value.review === "object")
+    && "recovery" in value && Array.isArray(value.recovery)
+    && "acceptedUnsaved" in value && Array.isArray(value.acceptedUnsaved)
+    && "message" in value && (value.message === null || typeof value.message === "string")
+    && "published" in value && typeof value.published === "boolean"
+    && "closed" in value && typeof value.closed === "boolean";
 }

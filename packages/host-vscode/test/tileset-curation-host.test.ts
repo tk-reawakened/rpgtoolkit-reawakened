@@ -1,0 +1,404 @@
+import { deepEqual, equal, match, ok } from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { test } from "node:test";
+import type * as vscode from "vscode";
+import { buildNewBoard, createDocumentWorkspace, type CurationRequest } from "@tk-reawakened/editor-model";
+import { createBrowserSession } from "@tk-reawakened/editor-ui/browser-session";
+import type { FileSystemService, PlatformResult } from "@tk-reawakened/platform-services";
+import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import type { TilesetCurationBridgeResponse } from "../src/tileset-curation-bridge.ts";
+import { createVscodeTilesetCurationPort, resolveVscodeCurationOwner } from "../src/tileset-curation-host.ts";
+import { createGameEditorProvider } from "../src/custom-editor.ts";
+import type { BridgeMessage } from "../src/document-bridge.ts";
+
+const projectId = "memory-project";
+const mainPath = "Main/example.gam";
+const path = "Tiles/Stone.tst";
+const owner = { mainPath, projectFolder: "" };
+const exampleMain = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/main/main_minor9.gam", import.meta.url)));
+const emptyTileset = Uint8Array.of(20, 0, 0, 0, 6, 0);
+
+// Drive the actual VS Code receivers. Only VS Code APIs are substituted; checkpoints and drafts use real project files.
+const fakeVscode = `
+export const state = { fs: null, open: true, commands: new Map(), picks: [], errors: [], choiceIndex: 0 };
+const disposable = { dispose() {} };
+const event = () => disposable;
+export class Uri {
+  constructor(path) { this.path = path; this.scheme = "file"; }
+  static joinPath(root, ...segments) { return new Uri([root.path, ...segments].join("/")); }
+  toString() { return "memory-project" + this.path.slice("/project".length); }
+}
+export const FileType = { File: 1, Directory: 2, SymbolicLink: 64 };
+export const ViewColumn = { Beside: 2 };
+export const UIKind = { Desktop: 1 };
+export const env = { uiKind: 1 };
+export class FileSystemError extends Error {
+  constructor(error) { super(error.message); this.code = { "not-found": "FileNotFound", "not-a-directory": "FileNotADirectory", "is-a-directory": "FileIsADirectory" }[error.code]; }
+}
+const unwrap = (result) => { if (!result.ok) throw new FileSystemError(result.error); return result.value; };
+const folder = { uri: new Uri("/project"), name: "Project", index: 0 };
+const relative = (uri) => uri.path.slice("/project/".length);
+const kind = { file: 1, directory: 2, link: 64 };
+export const workspace = {
+  getWorkspaceFolder: (uri) => state.open && (uri.path === "/project" || uri.path.startsWith("/project/")) ? folder : undefined,
+  get workspaceFolders() { return state.open ? [folder] : []; },
+  textDocuments: [],
+  onDidChangeTextDocument: event,
+  onDidChangeWorkspaceFolders: event,
+  onWillSaveTextDocument: event,
+  onDidSaveTextDocument: event,
+  createFileSystemWatcher: () => ({ ...disposable, onDidCreate: event, onDidChange: event, onDidDelete: event }),
+  fs: {
+    async readDirectory(uri) { return unwrap(await state.fs.list(relative(uri))).map((entry) => [entry.name, kind[entry.kind]]); },
+    async readFile(uri) { return unwrap(await state.fs.readProject("memory-project", relative(uri))); },
+    async stat(uri) {
+      const info = unwrap(await state.fs.statProject("memory-project", relative(uri)));
+      return { type: kind[info.kind], size: info.size, mtime: info.modifiedMs };
+    },
+  },
+};
+export function createPanel() {
+  let receive;
+  let onDispose;
+  const posted = [];
+  return {
+    webview: {
+      html: "",
+      onDidReceiveMessage(listener) { receive = listener; return disposable; },
+      async postMessage(value) { posted.push(value); return true; },
+    },
+    posted,
+    receive: async (message) => await receive(message),
+    onDidDispose(listener) { onDispose = listener; return disposable; },
+    dispose() { onDispose(); },
+  };
+}
+export const window = {
+  tabGroups: { all: [] },
+  createWebviewPanel: createPanel,
+  async showQuickPick(items) { state.picks.push(items); return items[state.picks.length === 1 ? state.choiceIndex : 0]; },
+  async showErrorMessage(message) { state.errors.push(message); },
+};
+export const commands = {
+  registerCommand(id, callback) { state.commands.set(id, callback); return disposable; },
+};
+`;
+const fakeUrl = `data:text/javascript;base64,${Buffer.from(fakeVscode).toString("base64")}`;
+
+interface ReadyMessage { readonly type: "tileset-curation-initialize"; readonly initialRequest: CurationRequest }
+interface SceneInitializeMessage { readonly type: "initialize"; readonly curationAvailable: boolean }
+interface BrushPrepareMessage { readonly type: "native-brush-prepare-result"; readonly requestId: string; readonly result: PlatformResult<unknown> }
+type TestMessage = ReadyMessage | SceneInitializeMessage | TilesetCurationBridgeResponse | BrushPrepareMessage | { readonly type: "status" };
+interface TestPanel extends vscode.WebviewPanel {
+  readonly posted: TestMessage[];
+  receive(message: unknown): Promise<void>;
+}
+const hooks = registerHooks({
+  resolve(specifier, context, next) {
+    return specifier === "vscode" ? { url: fakeUrl, shortCircuit: true } : next(specifier, context);
+  },
+});
+const [{ createNativeTerrainTextEditorProvider }, { openVscodeTilesetCurationPanel }, { registerAnimationCommands }, { createVscodeFileSystem }, fake] = await Promise.all([
+  import("../src/native-terrain-text-editor.ts"),
+  import("../src/tileset-curation-panel.ts"),
+  import("../src/animation-commands.ts"),
+  import("../src/filesystem.ts"),
+  import(fakeUrl) as Promise<{
+    readonly Uri: new (path: string) => vscode.Uri;
+    readonly createPanel: () => TestPanel;
+    readonly state: { fs: FileSystemService; open: boolean; commands: Map<string, () => Promise<void>>; picks: unknown[][]; errors: string[]; choiceIndex: number };
+  }>,
+]).finally(() => hooks.deregister());
+
+function fixture(files: Record<string, Uint8Array> = {}) {
+  const host = createMemoryPlatformServices({ files: { [mainPath]: exampleMain, [path]: emptyTileset, ...files } });
+  fake.state.fs = host.fs;
+  fake.state.open = true;
+  const workspace = createDocumentWorkspace({ projectId, services: host });
+  const context = { subscriptions: [] as vscode.Disposable[], extensionUri: new fake.Uri("/editor") } as vscode.ExtensionContext;
+  const fs = createVscodeFileSystem(new fake.Uri("/project"));
+  const gamePort = () => createVscodeTilesetCurationPort({
+    fs, workspace, projectId, owner,
+    resolveOwner: (candidate) => resolveVscodeCurationOwner(fs, projectId, candidate),
+    isCurrent: () => fake.state.open, externalDocuments: () => [],
+  });
+  return { host, workspace, context, fs, gamePort };
+}
+
+test("a custom board can select a saved donor through the VS Code filesystem adapter", async () => {
+  const nestedPath = `Game/Example/${path}`;
+  const donorPath = "Game/Example/Tiles/Donor.tst";
+  const boardPath = "Game/Example/Boards/Start.brd";
+  const board = buildNewBoard({ name: "Start", coordSystem: "2d", pixelCoordinates: false, width: 1, height: 1, layers: 1, backgroundImage: "", template: null });
+  ok(board.ok);
+  const donor = new Uint8Array(6 + 256);
+  donor.set([20, 0, 1, 0, 6, 0, 4]);
+  const { host, workspace, fs } = fixture({
+    [mainPath]: new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url))),
+    [nestedPath]: emptyTileset,
+    [donorPath]: donor,
+    [boardPath]: board.bytes,
+  });
+  const folder = { uri: new fake.Uri("/project"), key: projectId };
+  const uriFor = (_folder: typeof folder, candidate: string) => new fake.Uri(`/project/${candidate}`);
+  const provider = createGameEditorProvider({
+    capabilities: host.capabilities,
+    folderOf: () => folder,
+    fileSystem: () => fs,
+    dialogs: () => host.dialogs,
+    uriFor, createCurationPort: createVscodeTilesetCurationPort,
+    readBackup: async () => new Uint8Array(),
+    writeBackup: async () => "",
+    deleteBackup: async () => undefined,
+    saveEditor: async () => undefined,
+    openEditor: async () => undefined,
+    quickPick: async () => undefined,
+  }, () => undefined);
+  const openTileset = await provider.openCustomDocument(uriFor(folder, nestedPath), undefined);
+  const openBoard = await provider.openCustomDocument(uriFor(folder, boardPath), undefined);
+  let receive!: (message: unknown) => unknown;
+  let dispose!: () => void;
+  const replies: BridgeMessage[] = [];
+  provider.resolveCustomEditor(openBoard, {
+    onDidReceiveMessage: (listener) => { receive = listener; return { dispose() {} }; },
+    onDidDispose: (listener) => { dispose = listener; return { dispose() {} }; },
+    postMessage: async (message) => { replies.push(message); return true; },
+  });
+  await receive({ type: "tileset-curation", requestId: "open", request: { action: "open", path: nestedPath } });
+  const opened = replies.at(-1);
+  ok(opened?.type === "tileset-curation-result");
+  ok(opened.result.ok, opened.result.ok ? "" : opened.result.error.message);
+  deepEqual(opened.result.value.candidates.map(({ path: candidate }) => candidate), [donorPath, nestedPath]);
+  await receive({ type: "tileset-curation", requestId: "donor", request: { action: "choose", pane: "right", path: donorPath, discardDraft: false } });
+  const chosen = replies.at(-1);
+  ok(chosen?.type === "tileset-curation-result" && chosen.result.ok);
+  equal(chosen.result.value.right?.path, donorPath);
+  const strict = await fs.readProjectBounded(projectId, donorPath, donor.byteLength, new AbortController().signal);
+  ok(!strict.ok && strict.error.code === "unavailable");
+  equal(chosen.result.value.right?.tileCount, 1);
+  deepEqual(host.bytesOf(donorPath), donor);
+  dispose();
+  openBoard.dispose();
+  openTileset.dispose();
+  workspace.dispose();
+});
+
+async function protectedCheckpoint() {
+  // TST v20, one 16×16 indexed tile: the historical and current versions differ at the first pixel.
+  const prior = new Uint8Array(6 + 256);
+  prior.set([20, 0, 1, 0, 6, 0, 2]);
+  const updated = prior.slice();
+  updated[6] = 4;
+  const project = fixture({ [path]: prior });
+  const { host, workspace } = project;
+  const named = await workspace.checkpoints.createNamedCheckpoint("Saved tiles", [{ path, bytes: prior }]);
+  ok(named.ok, named.ok ? "" : named.error.message);
+  const written = await host.fs.writeProject(projectId, path, updated);
+  ok(written.ok);
+  const protectedVersion = await workspace.checkpoints.prepareCuration([{ path, bytes: prior, checkpointBefore: updated, expectedBefore: updated }], owner, {
+    reviewId: "protect-before-reopen", purpose: "initial", restores: null, unchangedPrerequisites: [], isCurrent: () => true,
+    validate: async () => null, guard: async () => null, onAccepted: null,
+  });
+  ok(protectedVersion.ok, protectedVersion.ok ? "" : protectedVersion.error.message);
+  return { ...project, named: named.value, updated };
+}
+
+const sceneText = `contract: scene
+version: 1.0.0-pre.2
+name: Reopened scene
+projection: 2d
+pixelCoordinates: true
+size: {width: 1, height: 1}
+floors: [{id: ground, tiles: [[1, 0]]}]
+tilePalette: [{}]
+`;
+
+async function send(panel: TestPanel, requestId: string, request: CurationRequest) {
+  await panel.receive({ type: "tileset-curation", requestId, request });
+  const reply = panel.posted.findLast((message) => message.type === "tileset-curation-result" && message.requestId === requestId);
+  ok(reply?.type === "tileset-curation-result", `No response for ${requestId}`);
+  return reply.result;
+}
+
+test("closing the first native scene preserves the owning game's staged edits for a second or reopened scene", async () => {
+  const { host, workspace, context, gamePort } = fixture({
+    "Boards/A.tkrscn": new TextEncoder().encode(sceneText),
+    "Boards/B.tkrscn": new TextEncoder().encode(sceneText),
+  });
+  const provider = createNativeTerrainTextEditorProvider(
+    context, () => "", () => workspace.history,
+    () => { throw new Error("This test does not run the game"); },
+    () => createBrowserSession(), gamePort,
+  );
+  const openScene = async (name: string): Promise<TestPanel> => {
+    const panel = fake.createPanel();
+    const document = { uri: new fake.Uri(`/project/Boards/${name}.tkrscn`), version: 1, isDirty: false, isClosed: false, getText: () => sceneText } as vscode.TextDocument;
+    await provider.resolveCustomTextEditor(document, panel, {} as vscode.CancellationToken);
+    await panel.receive({ type: "ready" });
+    const initialized = panel.posted.find((message) => message.type === "initialize");
+    ok(initialized?.type === "initialize" && initialized.curationAvailable);
+    return panel;
+  };
+  const first = await openScene("A");
+  const opened = await send(first, "open", { action: "open", path });
+  ok(opened.ok, opened.ok ? "" : opened.error.message);
+  const malformed = await send(first, "bad-duplicate", { action: "operate", operation: { kind: "duplicate", position: 1, newTilePath: "" } });
+  ok(!malformed.ok);
+  equal(malformed.error.code, "invalid-request");
+  const staged = await send(first, "blank", { action: "operate", operation: { kind: "blank" } });
+  ok(staged.ok, staged.ok ? "" : staged.error.message);
+  equal(staged.value.left?.tileCount, 1);
+  first.dispose();
+  const second = await openScene("B");
+  const reopened = await openScene("A");
+  const fromSecond = await send(second, "second", { action: "review" });
+  ok(fromSecond.ok, fromSecond.ok ? "" : fromSecond.error.message);
+  equal(fromSecond.value.review?.files[0]?.path, path);
+  const fromReopened = await send(reopened, "reopened", { action: "recovery-list" });
+  ok(fromReopened.ok, fromReopened.ok ? "" : fromReopened.error.message);
+  equal(fromReopened.value.review?.id, fromSecond.value.review?.id);
+  const postedBefore = first.posted.length;
+  await first.receive({ type: "tileset-curation", requestId: "closed", request: { action: "cancel" } });
+  equal(first.posted.length, postedBefore);
+  const stillStaged = await send(second, "still-staged", { action: "recovery-list" });
+  ok(stillStaged.ok && stillStaged.value.staged && !stillStaged.value.closed);
+  fake.state.open = false;
+  const removed = await send(second, "project-closed", { action: "recovery-list" });
+  ok(!removed.ok);
+  match(removed.error.message, /original project is closed/i);
+  deepEqual(host.bytesOf(path), emptyTileset);
+  second.dispose();
+  reopened.dispose();
+  for (const subscription of context.subscriptions) subscription.dispose();
+  workspace.dispose();
+});
+
+test("a loose native scene cannot advertise curation using invalid Main bytes", async () => {
+  const scenePath = "Boards/Loose.tkrscn";
+  const { workspace, context, gamePort } = fixture({
+    [mainPath]: Uint8Array.of(0),
+    [scenePath]: new TextEncoder().encode(sceneText),
+  });
+  const provider = createNativeTerrainTextEditorProvider(
+    context, () => "", () => workspace.history,
+    () => { throw new Error("This test does not run the game"); },
+    () => createBrowserSession(), gamePort,
+  );
+  const panel = fake.createPanel();
+  const document = { uri: new fake.Uri(`/project/${scenePath}`), version: 1, isDirty: false, isClosed: false, getText: () => sceneText } as vscode.TextDocument;
+  await provider.resolveCustomTextEditor(document, panel, {} as vscode.CancellationToken);
+  await panel.receive({ type: "ready" });
+  const initialized = panel.posted.find((message) => message.type === "initialize");
+  ok(initialized?.type === "initialize");
+  equal(initialized.curationAvailable, false);
+  const refused = await send(panel, "loose-scene", { action: "open", path });
+  ok(!refused.ok);
+  equal(refused.error.code, "unavailable");
+  panel.dispose();
+  for (const subscription of context.subscriptions) subscription.dispose();
+  workspace.dispose();
+});
+
+test("the VS Code scene host cannot issue a fresh managed brush token after ordinary curation reads", async () => {
+  const scenePath = "Boards/Brush.tkrscn";
+  const brushPath = "Tiles/Brush.tkrtst";
+  const tilePath = "Tiles/Member.tkrtle";
+  const artworkPath = "Art/Brush.tkrart";
+  const encoder = new TextEncoder();
+  const sceneBytes = encoder.encode(sceneText);
+  const { host, workspace, context, gamePort } = fixture({
+    [scenePath]: sceneBytes,
+    [brushPath]: encoder.encode(`contract: tileset
+version: 1.0.0-pre.2
+name: Brush
+expects: {projection: 2d, cellSize: [32, 32]}
+tiles: [{tile: ${tilePath}}]
+outputBinding: {target: Tiles/brush.tst, detail: 1, slots: [{slot: 1, tile: ${tilePath}}]}
+`),
+    [tilePath]: encoder.encode(`contract: tile
+version: 1.0.0-pre.1
+name: Member
+projection: 2d
+role: floor
+visual: {transparent: {mode: alpha}, sample: {source: ${artworkPath}, frame: still, region: tile}}
+`),
+    [artworkPath]: encoder.encode(JSON.stringify({
+      contract: "artwork-source", version: "1.0.0-pre.1", canvas: [32, 32],
+      layers: [{ id: "ink", name: "Ink", visible: true, opacity: 255 }],
+      regions: [{ id: "tile", name: "Tile" }],
+      frames: [{ id: "still", name: "Still", durationMs: 100, cels: [], regions: [{ region: "tile", rect: [0, 0, 32, 32] }], recipe: null, overrides: [] }],
+      retired: { layers: [], frames: [], regions: [] },
+    })),
+  });
+  const provider = createNativeTerrainTextEditorProvider(
+    context, () => "", () => workspace.history,
+    () => { throw new Error("This test does not run the game"); },
+    () => createBrowserSession(), gamePort,
+  );
+  const panel = fake.createPanel();
+  const document = {
+    uri: new fake.Uri(`/project/${scenePath}`), version: 1, isDirty: false, isClosed: false, getText: () => sceneText,
+  } as vscode.TextDocument;
+  await provider.resolveCustomTextEditor(document, panel, {} as vscode.CancellationToken);
+  await panel.receive({ type: "ready" });
+  const opened = await send(panel, "open-ordinary-palette", { action: "open", path });
+  ok(opened.ok, opened.ok ? "" : opened.error.message);
+  equal(opened.value.left?.path, path);
+  await panel.receive({ type: "native-brush-prepare", requestId: "fresh-brush", tilesetPath: brushPath });
+  const reply = panel.posted.findLast((message) => message.type === "native-brush-prepare-result" && message.requestId === "fresh-brush");
+  ok(reply?.type === "native-brush-prepare-result" && !reply.result.ok);
+  match(reply.result.error.message, /does not support safe bounded project reads/);
+  deepEqual(host.bytesOf(scenePath), sceneBytes);
+  panel.dispose();
+  for (const subscription of context.subscriptions) subscription.dispose();
+  workspace.dispose();
+});
+
+test("standalone curation waits for ready then remounts against the existing review", async () => {
+  const { workspace, context, gamePort, named } = await protectedCheckpoint();
+  const created = openVscodeTilesetCurationPanel(context, () => "", gamePort(), { action: "history-review", source: { kind: "checkpoint", groupId: named.id, path } }) as TestPanel;
+  deepEqual(created.posted, [], "the host waits for the webview to listen");
+  await created.receive({ type: "ready" });
+  const initial = created.posted.at(-1);
+  ok(initial?.type === "tileset-curation-initialize");
+  const initialReview = send(created, "initial", initial.initialRequest);
+  const readyAgain = created.receive({ type: "ready" });
+  const reviewed = await initialReview;
+  ok(reviewed.ok, reviewed.ok ? "" : reviewed.error.message);
+  ok(reviewed.value.review !== null);
+  equal(reviewed.value.review.files[0]?.action, "replace");
+  equal(reviewed.value.review.files[0]?.path, path);
+  equal(reviewed.value.review.purpose, "inverse");
+  await readyAgain;
+  const reload = created.posted.at(-1);
+  ok(reload?.type === "tileset-curation-initialize");
+  const resumed = await send(created, "resumed", reload.initialRequest);
+  ok(resumed.ok && resumed.value.review !== null);
+  equal(resumed.value.review.id, reviewed.value.review.id);
+  deepEqual(resumed.value.review.files, reviewed.value.review.files);
+  created.dispose();
+  workspace.dispose();
+});
+
+test("VS Code Project recovery sends a protected old named checkpoint to history review", async () => {
+  const { host, workspace, context, named, updated } = await protectedCheckpoint();
+  // Both registered command and workspace use the project's actual persistent checkpoint files.
+  const listed = await workspace.checkpoints.list();
+  ok(listed.ok);
+  const index = listed.value.findIndex((entry) => entry.id === named.id);
+  ok(index >= 0);
+  fake.state.picks = [];
+  fake.state.errors = [];
+  fake.state.choiceIndex = index;
+  const opened: unknown[] = [];
+  registerAnimationCommands(context, () => 0, (_folder, game, request) => opened.push({ owner: game, request }));
+  const command = fake.state.commands.get("tkr.animationRecovery");
+  ok(command !== undefined);
+  await command();
+  deepEqual(fake.state.errors, []);
+  deepEqual(fake.state.picks[1], ["Restore original with Tileset Curator", "Leave as is"]);
+  deepEqual(opened, [{ owner, request: { action: "history-review", source: { kind: "checkpoint", groupId: named.id, path } } }]);
+  deepEqual(host.bytesOf(path), updated);
+  workspace.dispose();
+});

@@ -419,6 +419,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   #keptLocalOverExternal = false;
   /** Saves asked for and not yet finished. */
   #pending = 0;
+  #reviewedSaveActive = false;
   #saveError: SaveFailure | null = null;
   #queue: Promise<unknown> = Promise.resolve();
   #snapshot: DocumentSnapshot<HistoryCommand> & Fields;
@@ -638,6 +639,32 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   }
 
   save(reason: HistoryReason = "manual", options: SaveOptions = {}): Promise<SaveResult> {
+    if (this.#reviewedSaveActive) {
+      const path = this.identity.path;
+      return Promise.resolve(this.#failNow({ document: path, kind: "write", code: null, message: `A reviewed curation save of ${path} is already in progress.` }));
+    }
+    return this.#save(reason, options, null);
+  }
+
+  /** @internal Use the checkpoint's reviewed disk baseline, never an unreviewed conflict resolution. */
+  async saveReviewed(groupId: string, reviewedDisk: { readonly bytes: Uint8Array | null }, editId: string, hasReceipt: () => boolean): Promise<{
+    readonly saved: SaveResult;
+    readonly retirement: { readonly beforeRevision: number; readonly afterRevision: number } | null;
+  }> {
+    this.#reviewedSaveActive = true;
+    try {
+      const saved = await this.#save("manual", { groupId }, reviewedDisk);
+      const beforeRevision = this.#generation;
+      const retirement = saved.ok && hasReceipt() && this.retireSavedUndo(editId)
+        ? { beforeRevision, afterRevision: this.#generation }
+        : null;
+      return { saved, retirement };
+    } finally {
+      this.#reviewedSaveActive = false;
+    }
+  }
+
+  #save(reason: HistoryReason, options: SaveOptions, reviewedDisk: { readonly bytes: Uint8Array | null } | null): Promise<SaveResult> {
     const path = this.identity.path;
     if (this.#readOnly !== null) {
       return Promise.resolve(
@@ -666,7 +693,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     this.#publish();
     // `#write` settles every outcome into a `SaveResult`, so the chain never holds a rejection and the next save runs.
     const groupId = options.groupId ?? null;
-    const run = this.#queue.then(() => this.#write(path, bytes, revision, head, reason, groupId));
+    const run = this.#queue.then(() => this.#write(path, bytes, revision, head, reason, groupId, reviewedDisk));
     this.#queue = run;
     return run;
   }
@@ -735,9 +762,18 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   }
 
   revert(expectedHead?: string | null): Promise<RevertResult> {
+    return this.#queueRevert(expectedHead, null);
+  }
+
+  /** @internal Recheck the curation discard receiver after the async disk read too. */
+  revertReviewed(expectedHead: string, isCurrent: () => boolean): Promise<RevertResult> {
+    return this.#queueRevert(expectedHead, isCurrent);
+  }
+
+  #queueRevert(expectedHead: string | null | undefined, isCurrent: (() => boolean) | null): Promise<RevertResult> {
     const head = expectedHead === undefined ? (this.#stack[this.#applied - 1]?.editId ?? null) : expectedHead;
     const generation = this.#generation;
-    const run = this.#queue.then(() => this.#revert(head, generation));
+    const run = this.#queue.then(() => this.#revert(head, generation, isCurrent));
     this.#queue = run;
     return run;
   }
@@ -787,12 +823,12 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     return { ok: true };
   }
 
-  async #write(path: string, bytes: Uint8Array, revision: number, head: string | null, reason: HistoryReason, groupId: string | null): Promise<SaveResult> {
+  async #write(path: string, bytes: Uint8Array, revision: number, head: string | null, reason: HistoryReason, groupId: string | null, reviewedDisk: { readonly bytes: Uint8Array | null } | null): Promise<SaveResult> {
     try {
       this.#saveError = null;
-      if (this.#savedAt === revision && this.#isRevision(revision, head)) return { ok: true };
+      if (reviewedDisk === null && this.#savedAt === revision && this.#isRevision(revision, head)) return { ok: true };
       // A change already waiting for the user's choice is never written over (D3.5).
-      if (this.#external !== null) return this.#fail(this.#conflictFailure(this.#external.change));
+      if (reviewedDisk === null && this.#external !== null) return this.#fail(this.#conflictFailure(this.#external.change));
       // A failed write may have changed the file, but the last known baseline remains the comparison point.
       const onDisk = await this.#readDisk();
       if (!onDisk.ok) {
@@ -803,10 +839,13 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
           message: `Could not save ${path}: the file on disk could not be checked first: ${onDisk.error.message}`,
         });
       }
-      // Seeing our failed write's bytes is not proof of durability: retry the host write.
-      const matchesFailedWrite = this.#failedWriteMatchesBaseline && onDisk.bytes !== null && this.#failedWrite !== null
-        && sameBytes(onDisk.bytes, this.#failedWrite);
-      if (!sameContent(onDisk.bytes, this.#disk) && !matchesFailedWrite) {
+      if (reviewedDisk !== null) {
+        if (!sameContent(onDisk.bytes, reviewedDisk.bytes)) {
+          return this.#fail(this.#conflictFailure(this.#raise(onDisk.bytes)));
+        }
+      // Seeing ordinary failed write bytes is not proof of durability: still call the host write.
+      } else if (!sameContent(onDisk.bytes, this.#disk)
+        && !(this.#failedWriteMatchesBaseline && onDisk.bytes !== null && this.#failedWrite !== null && sameBytes(onDisk.bytes, this.#failedWrite))) {
         if (this.#failedWrite === null && onDisk.bytes !== null && sameBytes(onDisk.bytes, bytes)) {
           // An equal external revision is a valid baseline, but recovery still needs its own successful write.
           this.#disk = onDisk.bytes;
@@ -837,6 +876,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       // A failed record leaves the file durable and the document clean, and is reported by the sink (D12.10 item 4).
       await this.#storage.history?.recorded(path, bytes, reason, groupId);
       this.#keptLocalOverExternal = false;
+      this.#external = null;
       this.#disk = bytes;
       this.#failedWrite = null;
       this.#failedWriteMatchesBaseline = false;
@@ -884,16 +924,16 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     return "conflict";
   }
 
-  async #revert(expectedHead: string | null, generation: number): Promise<RevertResult> {
+  async #revert(expectedHead: string | null, generation: number, isCurrent: (() => boolean) | null): Promise<RevertResult> {
     const path = this.identity.path;
-    if (this.#generation !== generation || (this.#stack[this.#applied - 1]?.editId ?? null) !== expectedHead) {
+    if (isCurrent?.() === false || this.#generation !== generation || (this.#stack[this.#applied - 1]?.editId ?? null) !== expectedHead) {
       return {
         ok: false,
         failure: { document: path, kind: "changed", code: null, message: `Could not revert ${path}: it was edited after the revert was chosen, so nothing was reverted.` },
       };
     }
     const onDisk = await this.#readDisk();
-    if (this.#generation !== generation || (this.#stack[this.#applied - 1]?.editId ?? null) !== expectedHead) {
+    if (isCurrent?.() === false || this.#generation !== generation || (this.#stack[this.#applied - 1]?.editId ?? null) !== expectedHead) {
       return {
         ok: false,
         failure: { document: path, kind: "changed", code: null, message: `Could not revert ${path}: it was edited after the revert was chosen, so nothing was reverted.` },

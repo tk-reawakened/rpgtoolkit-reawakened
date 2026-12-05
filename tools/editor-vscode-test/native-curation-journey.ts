@@ -1,0 +1,136 @@
+import { BinaryReader, readBoard, readTileset, type Tileset } from "@tk-reawakened/core";
+import { readTileset as readNativeTileset } from "@tk-reawakened/native-data";
+import type { expect as playwrightExpect, Locator } from "@playwright/test";
+import {
+  CURATION_NATIVE_ANIMATED, CURATION_NATIVE_ANIMATION, CURATION_NATIVE_BRUSH, CURATION_NATIVE_BRUSH_LEFT, CURATION_NATIVE_BRUSH_OUTPUT,
+  CURATION_NATIVE_COPY, CURATION_NATIVE_DUPLICATE, CURATION_NATIVE_OUTPUT, CURATION_NATIVE_SCENE, CURATION_NATIVE_TARGET, CURATION_NATIVE_TILE,
+} from "./curation-fixture.ts";
+
+type Expect = typeof playwrightExpect;
+type ReadBacking = (path: string) => Promise<Uint8Array>;
+function decodedTiles(bytes: Uint8Array, path: string): Tileset {
+  const decoded = readTileset(bytes, path);
+  if (!decoded.ok) throw new Error(decoded.error.message);
+  return decoded.value;
+}
+async function confirmSaved(panel: Locator, expect: Expect): Promise<void> {
+  await panel.getByRole("button", { name: "Confirm this review", exact: true }).click();
+  await expect(panel.getByRole("status").filter({ hasText: /^Curation saved\./ })).toBeVisible();
+}
+
+/** Exercise the same real native receiving route in both hosts. */
+export async function runNativeCurationCopyProof(scope: Locator, expect: Expect, readBacking: ReadBacking, saveScene: () => Promise<void>): Promise<void> {
+  const sceneView = scope.getByRole("region", { name: "Scene terrain editor", exact: true });
+  await expect(sceneView).toBeVisible();
+  const brushInventory = sceneView.getByRole("region", { name: "Native region brush", exact: true });
+  await expect(brushInventory.getByLabel("Saved native tileset")).toHaveValue("");
+  await sceneView.getByLabel("Native tileset to curate").selectOption(CURATION_NATIVE_ANIMATED);
+  await expect(sceneView.getByLabel("Native tileset to curate")).toHaveValue(CURATION_NATIVE_ANIMATED);
+  await sceneView.getByRole("button", { name: "Curate selected tileset", exact: true }).click();
+  const nativePanel = scope.getByRole("region", { name: "Curate tilesets", exact: true });
+  await expect(nativePanel).toBeVisible();
+  await expect(nativePanel).toHaveCSS("display", "grid");
+  await expect(nativePanel.getByRole("heading", { name: "Set A", exact: true })).toBeVisible();
+  const animationBytes = await readBacking(CURATION_NATIVE_ANIMATION);
+  const donorPaletteBefore = await readBacking(CURATION_NATIVE_ANIMATED);
+  const nativeTargetBefore = await readBacking(CURATION_NATIVE_TARGET);
+  await nativePanel.getByLabel("Choose right tileset").selectOption(CURATION_NATIVE_TARGET);
+  const nativeLeft = nativePanel.getByRole("region", { name: "Left tileset", exact: true });
+  const nativeRight = nativePanel.getByRole("region", { name: "Right tileset", exact: true });
+  await nativeLeft.getByRole("button", { name: CURATION_NATIVE_ANIMATION, exact: true }).click();
+  await nativeRight.getByRole("button", { name: CURATION_NATIVE_TILE, exact: true }).click();
+  await expect(nativeLeft.getByRole("button", { name: CURATION_NATIVE_ANIMATION, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(nativeRight.getByRole("button", { name: CURATION_NATIVE_TILE, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await nativePanel.getByLabel("Insert position").fill("2");
+  await nativePanel.getByLabel("Native transfer destination path").fill(CURATION_NATIVE_COPY);
+  await nativePanel.getByRole("button", { name: "Insert from other set", exact: true }).click();
+  await nativeRight.getByRole("button", { name: CURATION_NATIVE_COPY, exact: true }).click();
+  await nativePanel.getByRole("button", { name: "Review", exact: true }).click();
+  const nativeReview = nativePanel.getByRole("region", { name: "Review changes", exact: true });
+  await expect(nativeReview).toContainText(CURATION_NATIVE_COPY);
+  const nativeKnownUses = nativeReview.getByRole("heading", { name: "Known uses", exact: true }).locator("xpath=following-sibling::ul[1]");
+  await expect(nativeKnownUses.getByText(/Boards\/curation-native\.tkrscn.*tilePalette\[1\]/)).toBeVisible();
+  await expect(nativeKnownUses.getByText(/^Tiles\/curation-native-target\.tkrtst · outputBinding\.slots\[0\]: saved:/)).toBeVisible();
+  await expect(nativeKnownUses.getByText(/^Tiles\/curation-native-target\.tkrtst · outputBinding\.slots\[0\]: unsaved:/)).toBeVisible();
+  await nativeReview.getByLabel("I understand new-file creation is non-atomic").check();
+  await confirmSaved(nativePanel, expect);
+  expect(await readBacking(CURATION_NATIVE_COPY)).toEqual(animationBytes);
+  expect(await readBacking(CURATION_NATIVE_ANIMATED)).toEqual(donorPaletteBefore);
+  const targetAfterCopy = readNativeTileset(new TextDecoder().decode(await readBacking(CURATION_NATIVE_TARGET)));
+  if (!targetAfterCopy.ok) throw new Error(`Could not reopen native palette: ${targetAfterCopy.problems.map((problem) => problem.message).join("; ")}`);
+  expect(targetAfterCopy.tileset.tiles.map(({ tile }) => tile)).toEqual(["Tiles/curation-native-tile.tkrtle", CURATION_NATIVE_COPY]);
+  expect(targetAfterCopy.tileset.outputBinding.slots.map((slot) => slot.slot)).toEqual([1, 2, 3, 4]);
+  expect(await readBacking(CURATION_NATIVE_TARGET)).not.toEqual(nativeTargetBefore);
+  await nativeRight.getByRole("button", { name: CURATION_NATIVE_COPY, exact: true }).click();
+  await nativePanel.getByLabel("New native path").fill(CURATION_NATIVE_DUPLICATE);
+  await nativePanel.getByLabel("Insert position").fill("3");
+  await nativePanel.getByRole("button", { name: "Duplicate native tile", exact: true }).click();
+  await nativePanel.getByRole("button", { name: "Review", exact: true }).click();
+  await nativePanel.getByRole("region", { name: "Review changes", exact: true }).getByLabel("I understand new-file creation is non-atomic").check();
+  await confirmSaved(nativePanel, expect);
+  expect(await readBacking(CURATION_NATIVE_DUPLICATE)).toEqual(animationBytes);
+  const nativeTargetAfter = readNativeTileset(new TextDecoder().decode(await readBacking(CURATION_NATIVE_TARGET)));
+  if (!nativeTargetAfter.ok) throw new Error(`Could not reopen native palette after duplicate: ${nativeTargetAfter.problems.map((problem) => problem.message).join("; ")}`);
+  expect(nativeTargetAfter.tileset.tiles.map(({ tile }) => tile)).toEqual([
+    "Tiles/curation-native-tile.tkrtle", CURATION_NATIVE_COPY, CURATION_NATIVE_DUPLICATE,
+  ]);
+  expect(nativeTargetAfter.tileset.outputBinding.slots.map((slot) => slot.slot)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  await nativePanel.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(sceneView).toBeVisible();
+  await saveScene();
+  await expect(async () => {
+    const nativeOutput = decodedTiles(await readBacking(CURATION_NATIVE_OUTPUT), CURATION_NATIVE_OUTPUT);
+    expect(nativeOutput.tiles).toHaveLength(7);
+    expect(nativeOutput.tiles.map((tile) => [...tile.pixels.slice(0, 3)])).toEqual([
+      [207, 31, 47], [23, 151, 71], [31, 63, 215], [207, 31, 47],
+      [23, 151, 71], [31, 63, 215], [207, 31, 47],
+    ]);
+    const nativeBoardBytes = await readBacking("Boards/curation-native.brd");
+    const nativeBoard = readBoard(new BinaryReader(nativeBoardBytes, "Boards/curation-native.brd"));
+    if (!nativeBoard.ok) throw new Error(`Could not reopen generated native board: ${nativeBoard.error.message}`);
+    expect(nativeBoard.value.tileMatrix.map((index) => nativeBoard.value.lut[index])).toEqual([
+      "curation-native-output.tst1", "curation-native-output.tst1", "curation-native-output.tst1",
+    ]);
+  }).toPass({ timeout: 30_000, intervals: [100, 250, 500] });
+}
+
+/** Managed source preparation requires the host's genuine bounded reader. */
+export async function runManagedCurationBrushProof(scope: Locator, expect: Expect, readBacking: ReadBacking, saveScene: () => Promise<void>): Promise<void> {
+  const sceneView = scope.getByRole("region", { name: "Scene terrain editor", exact: true });
+  const brushInventory = sceneView.getByRole("region", { name: "Native region brush", exact: true });
+  await sceneView.getByLabel("Native tileset to curate").selectOption(CURATION_NATIVE_BRUSH);
+  await sceneView.getByRole("button", { name: "Curate selected tileset", exact: true }).click();
+  const brushPanel = scope.getByRole("region", { name: "Curate tilesets", exact: true });
+  const brushSet = brushPanel.getByRole("region", { name: "Left tileset", exact: true });
+  await brushSet.getByRole("button", { name: CURATION_NATIVE_BRUSH_LEFT, exact: true }).click();
+  await brushPanel.getByLabel("Insert position").fill("2");
+  await brushPanel.getByRole("button", { name: "Move", exact: true }).click();
+  await brushPanel.getByRole("button", { name: "Review", exact: true }).click();
+  await expect(brushPanel.getByRole("region", { name: "Review changes", exact: true })).toContainText(CURATION_NATIVE_BRUSH);
+  await confirmSaved(brushPanel, expect);
+  await brushPanel.getByRole("button", { name: "Cancel", exact: true }).click();
+  await brushInventory.getByLabel("Saved native tileset").selectOption(CURATION_NATIVE_BRUSH);
+  await brushInventory.getByRole("button", { name: "Select brush", exact: true }).click();
+  await expect(brushInventory.getByRole("img", { name: "Native region brush footprint 3 by 1", exact: true })).toBeVisible();
+  await sceneView.getByRole("radio", { name: "Native region brush", exact: true }).check();
+  await sceneView.getByRole("gridcell").first().getByRole("button").click();
+  await brushInventory.getByRole("button", { name: "Stamp brush", exact: true }).click();
+  await expect(brushInventory.getByRole("status")).toContainText("stamped");
+  await saveScene();
+  await expect.poll(async () => {
+    const board = readBoard(new BinaryReader(await readBacking("Boards/curation-native.brd"), "Boards/curation-native.brd"));
+    if (!board.ok) return [];
+    return board.value.tileMatrix.map((index) => board.value.lut[index]);
+  }, { timeout: 30_000, intervals: [100, 250, 500] }).toEqual([
+    "curation-native-brush-output.tst1", "curation-native-output.tst1", "curation-native-brush-output.tst2",
+  ]);
+  expect(new TextDecoder().decode(await readBacking(CURATION_NATIVE_SCENE))).toContain("tileOverrides");
+  const stampedBoard = readBoard(new BinaryReader(await readBacking("Boards/curation-native.brd"), "Boards/curation-native.brd"));
+  if (!stampedBoard.ok) throw new Error(`Could not reopen stamped board: ${stampedBoard.error.message}`);
+  expect(stampedBoard.value.tileMatrix.map((index) => stampedBoard.value.lut[index])).toEqual([
+    "curation-native-brush-output.tst1", "curation-native-output.tst1", "curation-native-brush-output.tst2",
+  ]);
+  const brushOutput = decodedTiles(await readBacking(CURATION_NATIVE_BRUSH_OUTPUT), CURATION_NATIVE_BRUSH_OUTPUT);
+  expect(brushOutput.tiles).toHaveLength(2);
+  expect(brushOutput.tiles.map((tile) => [...tile.pixels.slice(0, 3)])).toEqual([[207, 31, 47], [31, 63, 215]]);
+}

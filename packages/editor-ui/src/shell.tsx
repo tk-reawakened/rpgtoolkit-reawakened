@@ -15,12 +15,14 @@ import { TestsView } from "./tests-view.tsx";
 import { TilesetBrowser, type TilesetBrowserContext } from "./tileset-browser.tsx";
 import { WorkbenchCommandBar } from "./command-palette.tsx";
 import { DocumentHistoryView } from "./document-history-view.tsx";
+import type { OpenCurationReview } from "./curation-history.ts";
 import { Workbench } from "./workbench.tsx";
 
 interface ShellHistoryPanel {
   readonly files: Pick<FileSystemService, "list" | "read" | "write">;
   readonly mountPreview?: (element: HTMLElement, document: AnyDocument) => ViewHandle | Promise<ViewHandle>;
   readonly offer?: { readonly isEnabled: () => Promise<boolean>; readonly onNever: () => void };
+  readonly openCurationReview?: OpenCurationReview | null;
 }
 type ShellWorkspace = DocumentWorkspace & { readonly historyPanel?: ShellHistoryPanel };
 interface SplitPaneState {
@@ -264,7 +266,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
         game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} />,
         ...(browserForPrimary === undefined ? {} : { tileset: primaryOwnsInspector ? null : <TilesetBrowser context={browserForPrimary} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
-        ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
+        ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} openCurationReview={historyPanel.openCurationReview ?? null} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
       }}
     >
       {returnMessage === null ? null : <p class="tkr-visit-message" role="status">{returnMessage}</p>}

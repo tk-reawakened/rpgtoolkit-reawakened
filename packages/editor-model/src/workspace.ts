@@ -1,7 +1,7 @@
 import { foldPath, toSlashes } from "@tk-reawakened/core";
 import { platformError, platformOk, type Disposable, type DocumentService, type FileSystemService, type PlatformError, type PlatformServices } from "@tk-reawakened/platform-services";
-import { createDocumentIdentity } from "./identity.ts";
-import { retireSavedDocumentUndo, type DocumentHistorySink, type DocumentSnapshot, type DocumentStorage, type HistoryResult, type OpenError, type RevertFailure, type SaveFailure, type SaveResult } from "./binary-document.ts";
+import { createDocumentIdentity, type DocumentIdentity } from "./identity.ts";
+import { BinaryDocument, retireSavedDocumentUndo, type DocumentHistorySink, type DocumentSnapshot, type DocumentStorage, type HistoryResult, type OpenError, type RevertFailure, type SaveFailure, type SaveResult } from "./binary-document.ts";
 import { asTerrainSceneDocument, kindById, kindForPath, type AnyDocument } from "./kinds.ts";
 import { createPendingEdits, type PendingEdits } from "./pending-edits.ts";
 import { createDocumentHistoryStore, createMemoryHistoryStorage, sha256Hex, type DocumentHistoryOptions, type DocumentHistoryStore, type GroupRestoreReport, type HistoryPolicy, type HistoryReason, type HistoryRestorer } from "./document-history.ts";
@@ -114,6 +114,12 @@ export type SaveAsOutcome =
   | { readonly ok: true; readonly document: AnyDocument }
   | { readonly ok: false; readonly reason: "cancelled" }
   | { readonly ok: false; readonly reason: "failed"; readonly failure: SaveAsFailure };
+export interface CurationPendingState {
+  readonly path: string;
+  readonly groupId: string;
+  readonly acceptedEditId: string;
+  readonly acceptedRevision: number;
+}
 
 export interface DocumentWorkspace {
   /** The `document` service to give this host's views: every accepted edit it hears of is undone by its `editId` (AD-19). */
@@ -142,6 +148,10 @@ export interface DocumentWorkspace {
   readonly checkpoints: CheckpointGroups;
   /** The storage every document of this workspace is opened with; it carries the history sink, so a host that makes a document itself (a recovered backup) must use it. */
   readonly storage: DocumentStorage;
+  /** Accepted curation buffers whose save failed; ordinary save is blocked until fresh review or safe discard. */
+  curationPending(path: string): CurationPendingState | null;
+  /** Discard only the exact failed curation revision, and only when no later edit or Undo changed its head. */
+  discardCurationPending(path: string, acceptedEditId: string, isReceivingCurrent?: (() => boolean) | null): Promise<RevertOutcome>;
   /** Restore one saved timeline entry as an accepted edit and a canonical before-restore group. */
   restoreHistoryEntry(entryId: string): Promise<GroupRestoreReport>;
   /** Restore one canonical checkpoint group, reporting every member independently. */
@@ -159,9 +169,11 @@ export interface DocumentWorkspace {
   /** Forget a document without asking: the host has already asked (VS Code's workbench), or nothing can be lost. */
   release(document: AnyDocument): void;
   /** Go back to the file on disk, asking first when that discards unsaved work (D3.6). */
-  revert(document: AnyDocument): Promise<RevertOutcome>;
+  revert(document: AnyDocument, confirmation?: "ask" | "confirmed"): Promise<RevertOutcome>;
   /** Save a copy under a new name chosen through `dialogs`, open it as a new identity, and close the source (D1.3, D3.4). */
   saveAs(document: AnyDocument): Promise<SaveAsOutcome>;
+  /** Copy to an already confirmed destination while enforcing the same source guard as workspace Save As. */
+  saveCopy(document: AnyDocument, target: DocumentIdentity): Promise<SaveResult>;
   /** Stop watching and forget every document. */
   dispose(): void;
 }
@@ -187,8 +199,10 @@ export interface WorkspaceOptions {
   readonly historyStorage?: { readonly fs: DocumentHistoryOptions["storage"]; readonly description: string };
   /** Settle host-owned views before a shared History restore reads or changes an open document. */
   readonly settleOpenDocument?: (document: AnyDocument) => Promise<boolean>;
+  /** An accepted structural edit dirties the host without creating a workbench Undo entry. */
+  readonly markCurationAccepted?: (document: AnyDocument) => void;
   /** Route an accepted History restore through the host's undo and save lifecycle. */
-  readonly restoreOpenDocument?: (document: AnyDocument, editId: string, groupId: string) => Promise<SaveResult>;
+  readonly restoreOpenDocument?: (document: AnyDocument, editId: string, groupId: string, saveReviewed: (() => Promise<SaveResult>) | null) => Promise<SaveResult>;
   /** Keep ordinary host-owned text editors authoritative during History and wizard restores. */
   readonly externalHistory?: ExternalHistoryAdapter;
   /** Refuse ordered checkpoint writes to custom tabs the Toolkit workspace does not own. */
@@ -243,6 +257,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   const { fs, dialogs } = services;
   const historyConfiguration = historyOptions(options);
   const historyStore = createDocumentHistoryStore(historyConfiguration);
+  const pendingCuration = new Map<string, { readonly state: CurationPendingState; readonly document: AnyDocument }>();
   const sink: DocumentHistorySink = {
     async keepBeforeWrite(path, previous, reason, groupId) {
       if (previous === null) return { ok: true };
@@ -266,7 +281,77 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       }
     },
   };
-  const documentStorage: DocumentStorage = { readProject: fs.readProject.bind(fs), writeProject: fs.writeProject.bind(fs), history: sink };
+  const curationSaveAuthority = new Map<string, {
+    readonly document: AnyDocument;
+    readonly acceptedEditId: string;
+    readonly revision: number;
+    readonly bytes: Uint8Array;
+    readonly validateBeforeWrite: () => Promise<string | null>;
+    readonly reviewedDisk: Uint8Array | null;
+    readonly isCurrent: () => boolean;
+    used: boolean;
+    written: boolean;
+  }>();
+  const documentStorage: DocumentStorage = {
+    readProject: fs.readProject.bind(fs),
+    async writeProject(targetProject, path, bytes) {
+      const key = createDocumentIdentity(projectId, path).key;
+      const pending = targetProject === projectId ? pendingCuration.get(key) : undefined;
+      if (pending !== undefined) {
+        const authority = curationSaveAuthority.get(key);
+        const isExactSave = (): boolean => authority !== undefined && !authority.used
+          && pendingCuration.get(key) === pending
+          && authority.isCurrent()
+          && authority.document === pending.document
+          && authority.acceptedEditId === pending.state.acceptedEditId
+          && pending.state.acceptedRevision === authority.revision
+          && documents.get(key) === pending.document
+          && authority.document.editRevision === authority.revision
+          && sameBytes(bytes, authority.bytes);
+        if (authority === undefined || !isExactSave()) {
+          return platformError("io-error", `${path} contains an accepted but unsaved curation replacement; request fresh curation review or explicitly discard that exact revision before saving.`);
+        }
+        let invalid: string | null;
+        try {
+          invalid = await authority.validateBeforeWrite();
+        } catch (error) {
+          invalid = error instanceof Error ? error.message : String(error);
+        }
+        if (invalid !== null) return platformError("io-error", invalid);
+        const persisted = await fs.readProject(targetProject, path);
+        if (!persisted.ok && persisted.error.code !== "not-found") return persisted;
+        if (!sameBytes(persisted.ok ? persisted.value : null, authority.reviewedDisk)) {
+          return platformError("io-error", `${path} no longer matches its reviewed persisted Before.`);
+        }
+        if (!isExactSave()) return platformError("io-error", `${path} changed while its curation save was being validated.`);
+        authority.used = true;
+        try {
+          const written = await fs.writeProject(targetProject, path, bytes);
+          authority.written = written.ok;
+          return written;
+        } finally {
+          if (curationSaveAuthority.get(key) === authority) curationSaveAuthority.delete(key);
+        }
+      }
+      return fs.writeProject(targetProject, path, bytes);
+    },
+    history: sink,
+  };
+  const copyRefusal = (document: AnyDocument): string | null => pendingCuration.get(document.identity.key)?.document === document
+    ? "This accepted curation replacement needs fresh curation review or explicit discard before saving or copying it."
+    : pixelSaveRefusalMessage(document);
+  const saveCopy = (document: AnyDocument, target: DocumentIdentity): Promise<SaveResult> => {
+    const refused = copyRefusal(document);
+    if (refused !== null) return Promise.resolve({ ok: false, failure: { document: document.identity.path, kind: "write", code: null, message: refused } });
+    // Save As can await destination history before actual I/O. Never write around a pending source that appeared then.
+    return document.saveAs({
+      ...documentStorage,
+      writeProject(project, path, bytes) {
+        const latestRefusal = copyRefusal(document);
+        return latestRefusal === null ? documentStorage.writeProject(project, path, bytes) : Promise.resolve(platformError("io-error", latestRefusal));
+      },
+    }, target);
+  };
   const documents = new Map<string, AnyDocument>();
   const register = (document: AnyDocument): void => {
     if (document.kind === "terrain-scene") connectTerrainSceneSave(asTerrainSceneDocument(document), fs, historyStore, projectId,
@@ -297,6 +382,17 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       histories.set(key, history);
     }
     return history;
+  };
+  const rememberCurationFailure = (document: AnyDocument, groupId: string, acceptedEditId: string): void => {
+    pendingCuration.set(document.identity.key, {
+      document,
+      state: {
+        path: document.identity.path,
+        groupId,
+        acceptedEditId,
+        acceptedRevision: document.editRevision,
+      },
+    });
   };
 
   // Only a host that declares `fileWatch` is asked to watch; the others detect a change when they save (D3.5, D11.3).
@@ -358,6 +454,8 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     if (documents.get(key) !== document) return;
     documents.delete(key);
     histories.delete(key);
+    const pendingCurationEntry = pendingCuration.get(key);
+    if (pendingCurationEntry?.document === document) pendingCuration.delete(key);
     pendingByDocument.delete(document);
   };
 
@@ -446,14 +544,124 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         if (!isCurrent()) return projectChanged();
         const pixelRefusal = pixelSaveRefusalMessage(open);
         if (pixelRefusal !== null) return { ok: false, message: pixelRefusal };
-        if (context.discardHistory === true && open.getSnapshot().dirty) return { ok: false, message: `${path} has unsaved changes; save or discard them before ordered checkpoint recovery.` };
-        if (!sameBytes(open.serialize(), context.expected)) return changed();
+        const reviewedDisk = context.reviewedDisk;
+        const curationDocument = reviewedDisk !== null && open instanceof BinaryDocument ? open : null;
+        if (reviewedDisk !== null && curationDocument === null) {
+          return { ok: false, message: `${path} is open in an editor that cannot safely reset structural Undo; close it before curation publication.` };
+        }
+        if (!sameBytes(open.serialize(), context.expected)) {
+          return context.discardHistory === true && open.getSnapshot().dirty
+            ? { ok: false, message: `${path} has unsaved changes outside the exact reviewed curation version; preserve them and review again before recovery.` }
+            : changed();
+        }
+        if (context.discardHistory === true && reviewedDisk === null && open.getSnapshot().dirty) {
+          return { ok: false, message: `${path} has unsaved changes; save or discard them before ordered checkpoint recovery.` };
+        }
+        const beforeSnapshot = open.getSnapshot();
+        const beforeRevision = open.editRevision;
+        const beforeEditId = beforeSnapshot.edits.at(-1)?.editId ?? null;
         const edits = historyOf(open.identity.key);
         const priorIds = context.discardHistory === true ? new Set([...edits.undo, ...edits.redo]) : null;
         const applied = open.restoreVersion(bytes);
         if (!applied.ok) return { ok: false, message: applied.rejection.message };
+        if (reviewedDisk !== null) {
+          rememberCurationFailure(open, context.groupId, applied.editId);
+          options.markCurationAccepted?.(open);
+          const acceptedHead = open.getSnapshot().edits.at(-1)?.editId ?? null;
+          if (open.editRevision !== beforeRevision + 1 || acceptedHead !== applied.editId) {
+            return { ok: false, message: `${path} changed during accepted curation replacement; review the current version before saving.` };
+          }
+          await context.onAccepted?.({
+            instance: open,
+            beforeRevision,
+            acceptedRevision: open.editRevision,
+            beforeEditId,
+            acceptedEditId: applied.editId,
+          });
+        }
         if (priorIds !== null) {
           if (!isCurrent()) return projectChanged();
+          if (reviewedDisk !== null && curationDocument !== null) {
+            const acceptedHead = open.getSnapshot().edits.at(-1)?.editId ?? null;
+            if (open.editRevision !== beforeRevision + 1 || acceptedHead !== applied.editId) {
+              return { ok: false, message: `${path} changed after curation acceptance; newer edits are retained and need fresh review.` };
+            }
+            if (context.validateBeforeWrite === null) {
+              return { ok: false, message: `${path} has no current curation write validation; nothing was saved.` };
+            }
+            if (open.getSnapshot().saving) {
+              return { ok: false, message: `${path} already has a save in progress; retry curation after it settles.` };
+            }
+            const key = open.identity.key;
+            const authority = {
+              document: open,
+              acceptedEditId: applied.editId,
+              revision: open.editRevision,
+              bytes: open.serialize(),
+              reviewedDisk: reviewedDisk.bytes,
+              isCurrent,
+              validateBeforeWrite: async (): Promise<string | null> => {
+                const invalid = await context.validateBeforeWrite!();
+                return invalid ?? (isCurrent() ? null : "The reviewed curation authority changed before the save.");
+              },
+              used: false,
+              written: false,
+            };
+            if (!sameBytes(authority.bytes, bytes)) return { ok: false, message: `${path} no longer matches its accepted curation bytes; review it again.` };
+            curationSaveAuthority.set(key, authority);
+            const outcome: { retirement: { readonly beforeRevision: number; readonly afterRevision: number } | null } = { retirement: null };
+            const saveReviewed = async (): Promise<SaveResult> => {
+              if (curationSaveAuthority.get(key) !== authority || open.editRevision !== authority.revision
+                || open.getSnapshot().saving || !isCurrent()) {
+                return { ok: false, failure: { document: path, kind: "write", code: null, message: "The reviewed curation save is no longer current." } };
+              }
+              const result = await curationDocument.saveReviewed(context.groupId, reviewedDisk, applied.editId, () => authority.written);
+              outcome.retirement = result.retirement;
+              return result.saved;
+            };
+            let saved: SaveResult;
+            try {
+              saved = options.restoreOpenDocument === undefined
+                ? await saveReviewed()
+                : await options.restoreOpenDocument(open, applied.editId, context.groupId, saveReviewed);
+            } catch (error) {
+              saved = { ok: false, failure: { document: path, kind: "write", code: null, message: error instanceof Error ? error.message : String(error) } };
+            } finally {
+              if (curationSaveAuthority.get(key) === authority) curationSaveAuthority.delete(key);
+            }
+            if (!authority.written) {
+              const reason = saved.ok ? "the reviewed storage write was never received." : saved.failure.message;
+              return { ok: false, message: `The restored version of ${path} is applied in the editor but could not be saved: ${reason}` };
+            }
+            // The actual write is receipted even when newer edits prevent the workbench from reporting a clean save.
+            const pending = pendingCuration.get(key);
+            if (pending?.document === open && pending.state.acceptedEditId === applied.editId) pendingCuration.delete(key);
+            const retired = outcome.retirement;
+            if (retired === null) {
+              historyStore.reportProblem(path, `${path} was saved, but the saved Undo prefix was no longer available to retire.`);
+              return { ok: true };
+            }
+            // A newer edit is never adopted into the review's authority for later targets.
+            if (retired.beforeRevision === authority.revision && retired.afterRevision === retired.beforeRevision + 1) {
+              try {
+                await context.onAccepted?.({
+                  instance: open,
+                  beforeRevision: retired.beforeRevision,
+                  acceptedRevision: retired.afterRevision,
+                  beforeEditId: applied.editId,
+                  acceptedEditId: applied.editId,
+                });
+              } catch (error) {
+                historyStore.reportProblem(path, `${path} was saved, but its review is no longer current: ${error instanceof Error ? error.message : String(error)}`);
+              }
+            }
+            for (const stack of [edits.undo, edits.redo]) {
+              let kept = 0;
+              for (const id of stack) if (!priorIds.has(id)) stack[kept++] = id;
+              stack.length = kept;
+            }
+            return { ok: true };
+          }
           const saved = await open.save("manual", { groupId: context.groupId });
           if (!saved.ok) return { ok: false, message: `The restored version of ${path} is applied in the editor but could not be saved: ${saved.failure.message}` };
           if (!retireSavedDocumentUndo(open, applied.editId)) {
@@ -471,12 +679,20 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         if (!isCurrent()) return projectChanged();
         const saved = options.restoreOpenDocument === undefined
           ? await open.save("manual", { groupId: context.groupId })
-          : await options.restoreOpenDocument(open, applied.editId, context.groupId);
+          : await options.restoreOpenDocument(open, applied.editId, context.groupId, null);
         return saved.ok ? { ok: true } : { ok: false, message: `The restored version of ${path} is applied in the editor but could not be saved: ${saved.failure.message}` };
       }
       if (context.discardHistory !== true && context.isCurrent === null) {
-        const external = await options.externalHistory?.apply(path, bytes, context.expected, context.groupId);
-        if (external !== null && external !== undefined) return external;
+        if (context.validateBeforeWrite !== null) {
+          const external = await options.externalHistory?.current(path);
+          if (!isCurrent()) return projectChanged();
+          if (external !== null && external !== undefined) {
+            return { ok: false, message: `${path} is open in an editor this workspace cannot safely publish to; close it before curation publication.` };
+          }
+        } else {
+          const external = await options.externalHistory?.apply(path, bytes, context.expected, context.groupId);
+          if (external !== null && external !== undefined) return external;
+        }
       }
       const onDisk = await fs.readProject(projectId, path);
       if (!isCurrent()) return projectChanged();
@@ -493,11 +709,17 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       if (bytes === null) {
         if (!isCurrent()) return projectChanged();
         context.onTargetWriteStart?.();
+        const invalid = await context.validateBeforeWrite?.();
+        if (invalid !== null && invalid !== undefined) return { ok: false, message: invalid };
+        if (!isCurrent()) return projectChanged();
         const removed = await fs.deleteProject(projectId, path);
         return removed.ok ? { ok: true } : { ok: false, message: removed.error.message };
       }
       if (!isCurrent()) return projectChanged();
       context.onTargetWriteStart?.();
+      const invalid = await context.validateBeforeWrite?.();
+      if (invalid !== null && invalid !== undefined) return { ok: false, message: invalid };
+      if (!isCurrent()) return projectChanged();
       const written = await fs.writeProject(projectId, path, bytes);
       if (!written.ok) return { ok: false, message: written.error.message };
       try {
@@ -542,6 +764,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     hash: sha256Hex,
     newId: () => `history-${Date.now().toString(36)}-${(++checkpointSequence).toString(36)}`,
     time: () => new Date().toISOString(),
+    maxCurationFileBytes: () => historyConfiguration.policy().maxCoveredBytes,
     ...(options.revalidateCheckpointCreation === undefined ? {} : { revalidateCreation: options.revalidateCheckpointCreation }),
     async guard(path, removing, _intended, context) {
       const open = documents.get(createDocumentIdentity(projectId, path).key);
@@ -558,8 +781,12 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       if (pixelRefusal !== null) return pixelRefusal;
       const snapshot = open.getSnapshot();
       if (snapshot.readOnly !== null) return `${path} is read-only and cannot be restored.`;
-      if (snapshot.conflict !== null) return `${path} has an external change; resolve it before restoring.`;
-      if (context?.discardHistory === true && snapshot.dirty) {
+      const pending = pendingCuration.get(open.identity.key);
+      const exactReviewedPending = context?.curation !== undefined && pending?.document === open
+        && pending.state.acceptedRevision === open.editRevision && pending.state.acceptedEditId === snapshot.edits.at(-1)?.editId
+        && sameBytes(open.serialize(), context.curation.expectedBuffer);
+      if (snapshot.conflict !== null && !exactReviewedPending) return `${path} has an external change; resolve it before restoring.`;
+      if (context?.discardHistory === true && snapshot.dirty && context.curation === undefined) {
         return `${path} has unsaved changes; save or discard them before ordered checkpoint recovery.`;
       }
       if (removing) return `${path} is open. Close it, then retry the restore to remove it.`;
@@ -616,6 +843,18 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       const preview = await historyStore.preview(entryId);
       if (preview === null) return { groupId: entryId, restoreGroupId: null, files: [{ path: "", result: "failed", message: `History entry ${entryId} does not exist.` }] };
       const path = preview.entry.path;
+      const protection = await checkpoints.curationProtection(path);
+      if (!protection.ok) return { groupId: entryId, restoreGroupId: null, files: [{ path, result: "failed", message: protection.error.message }] };
+      if (protection.value !== null) return {
+        groupId: entryId,
+        restoreGroupId: null,
+        files: [{
+          path,
+          result: "curation-review-required",
+          message: `${path} is protected by prior structural curation and must be routed through its recorded owner for fresh review.`,
+          curationGroups: protection.value.groups,
+        }],
+      };
       const open = documents.get(createDocumentIdentity(projectId, path).key);
       const initialRefusal = open === undefined ? null : pixelSaveRefusalMessage(open);
       if (initialRefusal !== null) return { groupId: entryId, restoreGroupId: null, files: [{ path, result: "failed", message: initialRefusal }] };
@@ -652,8 +891,26 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       const source = listed.value.find((entry) => entry.id === groupId);
       if (source === undefined || !("files" in source)) return { groupId, restoreGroupId: null, files: [{ path: "", result: "failed", message: "Checkpoint group does not exist or is unreadable." }] };
       const selected = source.files.map((file) => file.path).filter((path) => restoreOptions?.only === undefined || restoreOptions.only.includes(path));
+      for (const path of selected) {
+        const protection = await checkpoints.curationProtection(path);
+        if (!protection.ok) return { groupId, restoreGroupId: null, files: [{ path, result: "failed", message: protection.error.message }] };
+        if (protection.value !== null) return {
+          groupId,
+          restoreGroupId: null,
+          files: [{
+            path,
+            result: "curation-review-required",
+            message: `${path} is protected by prior structural curation and must be routed through its recorded owner for fresh review.`,
+            curationGroups: protection.value.groups,
+          }],
+        };
+      }
       const result = await checkpoints.restore(groupId, { ...restoreOptions, confirmBefore: confirmUnsaved });
-      return result.ok ? checkpointReport(groupId, result.value) : { groupId, restoreGroupId: null, files: selected.map((path) => ({ path, result: "failed" as const, message: result.error.message })) };
+      return result.ok ? checkpointReport(groupId, result.value) : {
+        groupId,
+        restoreGroupId: null,
+        files: selected.map((path) => ({ path, result: "failed" as const, message: result.error.message })),
+      };
     },
     async createNamedCheckpoint(name) {
       const targets: CheckpointTarget[] = [];
@@ -702,6 +959,27 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     },
     documents: () => [...documents.values()],
     pendingEdits: pendingEditsOf,
+    curationPending(path) {
+      return pendingCuration.get(createDocumentIdentity(projectId, path).key)?.state ?? null;
+    },
+    async discardCurationPending(path, acceptedEditId, isReceivingCurrent = null) {
+      const pending = pendingCuration.get(createDocumentIdentity(projectId, path).key);
+      if (pending === undefined || pending.state.acceptedEditId !== acceptedEditId) return { ok: false, reason: "failed", failure: { document: path, kind: "changed", code: null, message: "The pending curation revision is no longer current; newer work was kept." } };
+      const { document, state } = pending;
+      const settled = await pendingEditsOf(document).settle("query");
+      if (!settled.ok) return { ok: false, reason: "failed", failure: { document: path, kind: "changed", code: null, message: settled.message } };
+      const head = document.getSnapshot().edits.at(-1)?.editId ?? null;
+      if (isReceivingCurrent?.() === false || documents.get(document.identity.key) !== document || document.editRevision !== state.acceptedRevision || head !== state.acceptedEditId) {
+        return { ok: false, reason: "failed", failure: { document: path, kind: "changed", code: null, message: "The document changed after curation was accepted; newer edits were kept." } };
+      }
+      const reverted = document instanceof BinaryDocument && isReceivingCurrent !== null
+        ? await document.revertReviewed(state.acceptedEditId, isReceivingCurrent)
+        : await document.revert(state.acceptedEditId);
+      if (!reverted.ok) return { ok: false, reason: "failed", failure: reverted.failure };
+      if (pendingCuration.get(document.identity.key) === pending) pendingCuration.delete(document.identity.key);
+      await pendingEditsOf(document).settle("revert");
+      return { ok: true };
+    },
     undo(document) {
       const history = historyOf(document.identity.key);
       // An id that is no longer in force (a revert dropped it, a reload started a new history) is skipped, never undone.
@@ -775,14 +1053,15 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       return lease;
     },
     release,
-    async revert(document) {
+    async revert(document, confirmation = "ask") {
+      const pending = pendingCuration.get(document.identity.key);
       // Ask about the version in force without touching the author's field text; the revert reason is sent only once the
       // user confirmed and the document was actually reverted, so a Cancel keeps the drafts.
       await pendingEditsOf(document).settle("query");
       const snapshot = document.getSnapshot();
       // The edit in force when the user answers: an edit accepted while the question was open is not silently dropped.
       let head = snapshot.edits.at(-1)?.editId ?? null;
-      if (snapshot.dirty || snapshot.conflict !== null || pendingEditsOf(document).holdsDraft() || pixelSaveRefusal(document) !== null) {
+      if (confirmation === "ask" && (snapshot.dirty || snapshot.conflict !== null || pendingEditsOf(document).holdsDraft() || pixelSaveRefusal(document) !== null)) {
         const answer = await dialogs.ask({
           message: `Revert ${document.identity.path} to the version on disk?`,
           detail: "Your unsaved changes are discarded.",
@@ -797,19 +1076,26 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       }
       const reverted = await document.revert(head);
       if (!reverted.ok) return { ok: false, reason: "failed", failure: reverted.failure };
+      if (pending?.document === document && pendingCuration.get(document.identity.key) === pending) {
+        pendingCuration.delete(document.identity.key);
+      }
       await pendingEditsOf(document).settle("revert");
       return reverted;
     },
+    saveCopy,
     async saveAs(document) {
-      // A field the file cannot store refuses the copy too: nothing is written from a document whose settlement failed.
+      const refused = copyRefusal(document);
+      if (refused !== null) return { ok: false, reason: "failed", failure: { document: document.identity.path, message: refused } };
       const settled = await pendingEditsOf(document).settle("explicit");
       if (!settled.ok) return { ok: false, reason: "failed", failure: { document: document.identity.path, message: settled.message } };
-      const pixelRefusal = pixelSaveRefusalMessage(document);
-      if (pixelRefusal !== null) return { ok: false, reason: "failed", failure: { document: document.identity.path, message: pixelRefusal } };
+      const afterSettlement = copyRefusal(document);
+      if (afterSettlement !== null) return { ok: false, reason: "failed", failure: { document: document.identity.path, message: afterSettlement } };
       const source = document.identity.path;
       const requested = await dialogs.pickSavePath({ document: source, suggested: source });
       if (requested === null) return { ok: false, reason: "cancelled" };
       const failed = (path: string, message: string): SaveAsOutcome => ({ ok: false, reason: "failed", failure: { document: path, message } });
+      const afterDialog = copyRefusal(document);
+      if (afterDialog !== null) return failed(source, afterDialog);
       const target = toSlashes(requested);
       if (target === "" || target.startsWith("/") || target.split("/").some((part) => part === "" || part === "." || part === "..")) {
         return failed(requested, `${requested} is not a path inside the project.`);
@@ -821,8 +1107,8 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         if (identity.key === document.identity.key) {
           // The destination lookup took time: settle any new work immediately before saving the same document.
           const settled = await pendingEditsOf(document).settle("explicit");
-          const pixelRefusal = pixelSaveRefusalMessage(document);
-          if (pixelRefusal !== null) return failed(source, pixelRefusal);
+          const refusal = copyRefusal(document);
+          if (refusal !== null) return failed(source, refusal);
           if (!settled.ok) return failed(source, settled.message);
           const saved = await document.save();
           return saved.ok ? { ok: true, document } : failed(source, saved.failure.message);
@@ -853,10 +1139,8 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
           // A lookup or confirmation can leave time for new field edits. Settle them before copying.
           const settled = await pendingEditsOf(document).settle("explicit");
           if (!settled.ok) return failed(resolved.path, settled.message);
-          const pixelRefusal = pixelSaveRefusalMessage(document);
-          if (pixelRefusal !== null) return failed(resolved.path, pixelRefusal);
           const copied = document.getSnapshot();
-          const written = await document.saveAs(documentStorage, identity);
+          const written = await saveCopy(document, identity);
           if (!written.ok) return failed(resolved.path, written.failure.message);
           // Read the copy without registering it. A failed Save As must not strand an invisible open destination.
           const reopened = await (kindById(document.kind)?.open(documentStorage, identity) ?? Promise.resolve<ReopenFailure>(UNKNOWN_KIND));

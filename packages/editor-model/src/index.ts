@@ -524,7 +524,7 @@ export {
   type ThinningCandidate,
   type UncoveredFile,
 } from "./document-history.ts";
-export { createCheckpointGroups, type CheckpointEntry, type CheckpointEnvironment, type CheckpointFile, type CheckpointGroup, type CheckpointGroups, type CheckpointProblem, type CheckpointTarget, type CheckpointUncovered } from "./checkpoint-groups.ts";
+export { createCheckpointGroups, type CheckpointEntry, type CheckpointEnvironment, type CheckpointFile, type CheckpointGroup, type CheckpointGroups, type CheckpointProblem, type CheckpointTarget, type CurationCheckpointTarget, type CurationPrepareResult, type CheckpointUncovered } from "./checkpoint-groups.ts";
 export { DEFAULT_HISTORY_POLICY, HISTORY_DEFAULTS, HISTORY_SETTING_IDS, historyPolicyFrom } from "./history-policy.ts";
 export { createProjectWizardHistory, createWizardHistory, type WizardHistory } from "./wizard-history.ts";
 export {
@@ -788,3 +788,10 @@ export {
   type NativeRegionBrushPreparation, type PrepareNativeRegionBrushOptions,
 } from "./native-region-brush.ts";
 export { createNativeRegionBrush, planNativeRegionBrushLayout, revalidateNativeRegionBrushCreation, type NativeRegionBrushCreation, type NativeRegionBrushCreationOptions } from "./native-region-brush-create.ts";
+export type {
+  CurationPaneId, CurationAssetKind, CurationCandidate, CurationTilePicture, CurationTileRow,
+  CurationPane, CurationInsertionPreview, CurationUse, CurationReviewFile, CurationReview, CurationReceipt,
+  CurationRecoveryEntry, CurationSnapshot, CurationOperation, CurationRequest, TilesetCurationPort,
+} from "./tileset-curation-port.ts";
+export type { CurationExternalDocument, TilesetCurationSessionOptions } from "./tileset-curation-project.ts";
+export { createTilesetCurationSession } from "./tileset-curation.ts";

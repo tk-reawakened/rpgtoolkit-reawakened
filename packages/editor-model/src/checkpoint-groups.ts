@@ -1,9 +1,9 @@
 import { foldPath, readTileset, utf8Decode, utf8Encode, writeTileset } from "@tk-reawakened/core";
-import { platformError, platformOk, type FileSystemService, type PlatformResult, type ReadSignal } from "@tk-reawakened/platform-services";
+import { platformError, platformOk, type FileSystemService, type PlatformError, type PlatformResult, type ReadSignal } from "@tk-reawakened/platform-services";
 import { withTilesetProjectWriteLock } from "./project-path-write-lock.ts";
 import { withSceneBuildProjectWrite } from "./scene-build-ownership.ts";
-import type { HistoryWriteContext } from "./document-history.ts";
-
+import type { AcceptedRevisionEvidence, HistoryWriteContext } from "./document-history.ts";
+import { DEFAULT_HISTORY_POLICY } from "./history-policy.ts";
 type RetainedSlots = readonly [first: number, last: number];
 
 /** docs/spec/editor-animation-authoring.md#persistent-checkpoint-groups */
@@ -20,18 +20,50 @@ export interface CheckpointFile {
 }
 export interface CheckpointUncovered { readonly path: string; readonly reason: "type" | "size"; readonly size: number }
 export interface CheckpointGroup {
-  schema: 1 | 2 | 3;
+  schema: 1 | 2 | 3 | 4;
   /** Legacy schema 1/2 manifests decode as replacement mode. */
   writeMode: "replace" | "create-only";
   /** Domain authority required when recovering policy-bound creation groups. */
   creationPolicy: CheckpointCreationPolicy | null;
   id: string;
-  reason: "before-wizard" | "before-script" | "before-restore" | "named";
+  reason: "before-wizard" | "before-script" | "before-restore" | "before-curation" | "named";
   time: string;
   name: string | null;
   restores: string | null;
   files: CheckpointFile[];
   uncovered: CheckpointUncovered[];
+  curationOwner: CurationOwner | null;
+  curationPurpose: CurationPurpose | null;
+}
+/** A failed preparation can still leave a durable, non-publishable checkpoint for fresh review. */
+export type CurationPrepareResult =
+  | { readonly ok: true; readonly value: CheckpointGroup }
+  | { readonly ok: false; readonly error: PlatformError; readonly capturedGroup: CheckpointGroup | null };
+export interface CurationOwner {
+  readonly mainPath: string;
+  readonly projectFolder: string;
+}
+export type CurationPurpose = "initial" | "remaining" | "inverse";
+export interface CurationPublicationAuthority {
+  readonly reviewId: string;
+  readonly purpose: CurationPurpose;
+  readonly restores: string | null;
+  /** Reviewed existing prerequisites to verify on disk without writing or retiring their Undo history. */
+  readonly unchangedPrerequisites: readonly string[];
+  readonly isCurrent: () => boolean;
+  /** Revalidates the original owner, inventory, and reviewed current versions/receipts. */
+  readonly validate: (group: CheckpointGroup | null, pending: readonly CheckpointTarget[]) => Promise<string | null>;
+  /** Rechecks target ownership and open-document eligibility at each receiving boundary. */
+  readonly guard: (path: string, before: Uint8Array | null, after: Uint8Array | null) => Promise<string | null>;
+  /** Advance authority only for this exact accepted replacement or its verified saved-Undo retirement. */
+  readonly onAccepted: ((
+    path: string, before: Uint8Array | null, accepted: Uint8Array | null, evidence: AcceptedRevisionEvidence | null,
+  ) => Promise<void> | void) | null;
+}
+export interface CurationProtection {
+  readonly protected: true;
+  readonly reason: "curation-review-required";
+  readonly groups: readonly { readonly id: string; readonly owner: CurationOwner }[];
 }
 /** A directory entry that cannot supply trustworthy group metadata. Never usable for retry or restore. */
 export interface CheckpointProblem {
@@ -47,6 +79,10 @@ export interface CheckpointCreationAuthority {
   readonly isCurrent: (() => boolean) | null;
 }
 export interface CheckpointTarget { readonly path: string; readonly bytes: Uint8Array | null; readonly expectedBefore?: Uint8Array | null; readonly dependsOn?: readonly string[] }
+export interface CurationCheckpointTarget extends CheckpointTarget {
+  /** Persisted bytes shown as Before, distinct from an accepted unsaved buffer used for receiving checks. */
+  readonly checkpointBefore: Uint8Array | null;
+}
 export interface CheckpointEnvironment {
   readonly fs: FileSystemService;
   /** Optional history location; project paths still use `fs`, only `.tkr-history` is written here. */
@@ -56,7 +92,7 @@ export interface CheckpointEnvironment {
   readonly newId: () => string;
   readonly time: () => string;
   /** Refuse unsafe open-document replacement/removal. Called before capture and again before every target write. */
-  readonly guard: (path: string, removing: boolean, intended?: Uint8Array | null, context?: { readonly discardHistory?: boolean }) => Promise<string | null>;
+  readonly guard: (path: string, removing: boolean, intended?: Uint8Array | null, context?: { readonly discardHistory?: boolean; readonly curation?: { readonly expectedBuffer: Uint8Array | null } }) => Promise<string | null>;
   readonly consent: (paths: readonly string[], purpose?: "reviewed-scripts") => Promise<boolean>;
   /** Read authoritative open-document state instead of stale bytes on disk. */
   readonly current?: (path: string) => Promise<Uint8Array | null>;
@@ -67,16 +103,28 @@ export interface CheckpointEnvironment {
     policy: CheckpointCreationPolicy,
     targets: readonly CheckpointTarget[],
   ) => Promise<CheckpointCreationAuthority | null>;
+  /** Existing per-file history limit; required curation snapshots never become uncovered. */
+  readonly maxCurationFileBytes?: () => number;
+  /** Optional receiving-boundary exclusive writer; null means the provider is non-atomic. */
+  readonly writeExclusive?: (path: string, bytes: Uint8Array) => Promise<PlatformResult<void>> | null;
 }
 const ROOT = ".tkr-history";
+const CURATION_PROTECTION = `${ROOT}/curation-protection.json`;
 const digestPattern = /^[a-f0-9]{64}$/;
 const idPattern = /^[a-zA-Z0-9-]+$/;
-const checkpointRecord = (group: CheckpointGroup): CheckpointGroup | Omit<CheckpointGroup, "writeMode" | "creationPolicy"> => {
-  if (group.schema === 3) return group;
-  const { writeMode, creationPolicy, ...legacy } = group;
+const checkpointRecord = (group: CheckpointGroup):
+  | Omit<CheckpointGroup, "writeMode" | "creationPolicy" | "curationOwner" | "curationPurpose">
+  | Omit<CheckpointGroup, "curationOwner" | "curationPurpose">
+  | CheckpointGroup => {
+  if (group.schema === 4) return group;
+  const { curationOwner, curationPurpose, ...withoutCuration } = group;
+  void curationOwner;
+  void curationPurpose;
+  if (group.schema === 3) return withoutCuration as Omit<CheckpointGroup, "curationOwner" | "curationPurpose">;
+  const { writeMode, creationPolicy, ...legacy } = withoutCuration;
   void writeMode;
   void creationPolicy;
-  return legacy;
+  return legacy as Omit<CheckpointGroup, "writeMode" | "creationPolicy" | "curationOwner" | "curationPurpose">;
 };
 const neverAbortedRead: ReadSignal = {
   aborted: false,
@@ -115,7 +163,7 @@ export async function checkpointFilePath(list: FileSystemService["list"], path: 
 
 type RestoreNoOp = { readonly status: "failed" | "kept-changed" | "kept-uncertain" | "already-as-wanted"; readonly message: string };
 type CheckpointReceipt = { readonly before: Uint8Array | null; readonly after: Uint8Array | null };
-type CaptureTarget = CheckpointTarget | { readonly path: string; readonly noOp: RestoreNoOp; readonly dependsOn?: readonly string[]; readonly receipt?: CheckpointReceipt };
+type CaptureTarget = CheckpointTarget | CurationCheckpointTarget | { readonly path: string; readonly noOp: RestoreNoOp; readonly dependsOn?: readonly string[]; readonly receipt?: CheckpointReceipt };
 const noOp = (path: string, status: RestoreNoOp["status"], message: string, dependsOn?: readonly string[], receipt?: CheckpointReceipt): CaptureTarget => ({
   path,
   noOp: { status, message },
@@ -309,6 +357,30 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     if (bytes.error.code === "not-found") return null;
     throw new Error(bytes.error.message);
   };
+  const curationProtections = async (): Promise<{ path: string; groupId: string; owner: CurationOwner }[]> => {
+    const stored = await history.read(CURATION_PROTECTION);
+    if (!stored.ok) {
+      if (stored.error.code === "not-found") return [];
+      throw new Error(stored.error.message);
+    }
+    const value: unknown = JSON.parse(utf8Decode(stored.value));
+    if (!Array.isArray(value) || value.some((row) =>
+      typeof row !== "object" || row === null || typeof row.path !== "string" || !validPath(row.path)
+      || typeof row.groupId !== "string" || !idPattern.test(row.groupId)
+      || typeof row.owner !== "object" || row.owner === null
+      || typeof row.owner.mainPath !== "string" || !validPath(row.owner.mainPath)
+      || typeof row.owner.projectFolder !== "string" || row.owner.projectFolder !== "" && !validPath(row.owner.projectFolder))) {
+      throw new Error("Invalid curation structural-review protection record.");
+    }
+    return value as { path: string; groupId: string; owner: CurationOwner }[];
+  };
+  const protectCurationPaths = async (groupId: string, owner: CurationOwner, paths: readonly string[]): Promise<void> => {
+    const existing = await curationProtections();
+    const keys = new Set(existing.map((entry) => `${foldPath(entry.path)}|${entry.groupId}`));
+    for (const path of paths) if (!keys.has(`${foldPath(path)}|${groupId}`)) existing.push({ path, groupId, owner: { ...owner } });
+    await ensureHistory(ROOT);
+    unwrap(await history.write(CURATION_PROTECTION, utf8Encode(JSON.stringify(existing))));
+  };
   const savedCurrent = async (path: string): Promise<Uint8Array | null> => {
     const read = await fs.readProject(projectId, path);
     if (read.ok) return read.value;
@@ -327,6 +399,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     return listed.value.some((entry) => foldPath(entry.name) === foldPath(name));
   };
   const currentHash = async (path: string): Promise<string | null> => { const bytes = await current(path); return bytes === null ? null : hash(bytes); };
+  const hashNullable = async (bytes: Uint8Array | null): Promise<string | null> => bytes === null ? null : hash(bytes);
   const diskHash = async (path: string): Promise<string | null> => {
     const bytes = await savedCurrent(path);
     return bytes === null ? null : hash(bytes);
@@ -346,6 +419,21 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     if (read.value.byteLength !== expectedLength) return null;
     return hash(read.value);
   };
+  const persistedBytesMatch = async (path: string, expected: Uint8Array | null): Promise<boolean> => {
+    if (expected === null) return !(await fileEntryExists(path));
+    const stat = await fs.statProject(projectId, path);
+    if (!stat.ok) {
+      if (stat.error.code === "not-found") return false;
+      throw new Error(stat.error.message);
+    }
+    if (stat.value.kind !== "file" || stat.value.size !== expected.byteLength) return false;
+    const read = await fs.readProjectBounded(projectId, path, expected.byteLength, neverAbortedRead);
+    if (!read.ok) {
+      if (read.error.code === "not-found") return false;
+      throw new Error(read.error.message);
+    }
+    return read.value.byteLength === expected.byteLength && sameBytes(read.value, expected);
+  };
   const load = async (id: string): Promise<CheckpointGroup> => {
     if (!idPattern.test(id)) throw new Error("Invalid recovery group identity.");
     const value: unknown = JSON.parse(utf8Decode(unwrap(await history.read(manifestPath(id)))));
@@ -353,19 +441,28 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     const raw = value as Partial<CheckpointGroup>;
     const group: CheckpointGroup = {
       ...raw,
-      writeMode: raw.schema === 3 ? raw.writeMode as CheckpointGroup["writeMode"] : "replace",
-      creationPolicy: raw.schema === 3 ? raw.creationPolicy as CheckpointGroup["creationPolicy"] : null,
+      writeMode: raw.schema === 3 || raw.schema === 4 ? raw.writeMode as CheckpointGroup["writeMode"] : "replace",
+      creationPolicy: raw.schema === 3 || raw.schema === 4 ? raw.creationPolicy as CheckpointGroup["creationPolicy"] : null,
       name: raw.name ?? null,
       restores: raw.restores ?? null,
       uncovered: raw.uncovered ?? [],
+      curationOwner: raw.schema === 4 ? raw.curationOwner ?? null : null,
+      curationPurpose: raw.schema === 4 ? raw.curationPurpose ?? null : null,
     } as CheckpointGroup;
-    if ((group.schema !== 1 && group.schema !== 2 && group.schema !== 3)
-      || (group.schema === 3
+    if ((group.schema !== 1 && group.schema !== 2 && group.schema !== 3 && group.schema !== 4)
+      || (group.schema === 3 || group.schema === 4
         ? group.writeMode !== "replace" && group.writeMode !== "create-only"
           || group.creationPolicy !== null && group.creationPolicy !== "native-region-brush"
           || group.creationPolicy !== null && group.writeMode !== "create-only"
         : "writeMode" in raw || "creationPolicy" in raw)
-      || group.id !== id || !["before-wizard", "before-script", "before-restore", "named"].includes(group.reason) || typeof group.time !== "string"
+      || (group.schema === 4
+        ? group.reason !== "before-curation" || group.curationOwner === null
+          || typeof group.curationOwner.mainPath !== "string" || !validPath(group.curationOwner.mainPath)
+          || typeof group.curationOwner.projectFolder !== "string" || group.curationOwner.projectFolder !== "" && !validPath(group.curationOwner.projectFolder)
+          || group.writeMode !== "replace" || group.creationPolicy !== null
+          || !["initial", "remaining", "inverse"].includes(group.curationPurpose ?? "")
+        : "curationOwner" in raw || "curationPurpose" in raw)
+      || group.id !== id || !["before-wizard", "before-script", "before-restore", "before-curation", "named"].includes(group.reason) || typeof group.time !== "string"
       || !(group.name === null || typeof group.name === "string") || !(group.restores === null || typeof group.restores === "string")
       || !Array.isArray(group.files) || (group.files.length === 0 && group.reason !== "named") || !Array.isArray(group.uncovered)) throw new Error("Invalid recovery manifest.");
     const seen = new Set<string>();
@@ -485,6 +582,8 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     readonly restores?: string | null;
     readonly uncovered?: readonly CheckpointUncovered[];
     readonly isolateRefusals?: boolean;
+    readonly curationOwner?: CurationOwner;
+    readonly curationPurpose?: CurationPurpose;
   } = {}, isCurrent?: (() => boolean) | null, creation?: {
     readonly guard: (path: string, bytes: Uint8Array) => Promise<string | null>;
     readonly isCurrent: (() => boolean) | null;
@@ -514,7 +613,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         continue;
       }
       const path = restoring ? target.path : await canonical(target.path);
-      if ((reason === "before-script" || creation !== undefined) && path !== target.path) throw new Error(spellingChanged(target.path, path));
+      if ((reason === "before-script" || reason === "before-curation" || creation !== undefined) && path !== target.path) throw new Error(spellingChanged(target.path, path));
       // Pre-save checkpoints compare persisted bytes instead of an editor's deliberately dirty buffer.
       if (creation !== undefined) {
         requireCurrentProject(creation.isCurrent);
@@ -522,9 +621,19 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         requireCurrentProject(creation.isCurrent);
       }
       // Creation-only capture proves absence from the namespace; it must not read existing destination bytes.
-      const before = creation !== undefined ? null
-        : reason === "named" && "expectedBefore" in target ? await savedCurrent(path) : await current(path);
-      const changed = "expectedBefore" in target && !sameBytes(before, target.expectedBefore);
+      let before: Uint8Array | null;
+      if (reason === "before-curation" && "checkpointBefore" in target) {
+        before = target.checkpointBefore?.slice() ?? null;
+        if (!await persistedBytesMatch(path, before)) throw new Error(`${path} persisted Before changed during curation capture.`);
+      } else {
+        // Pre-save checkpoints compare persisted bytes instead of an editor's deliberately dirty buffer.
+        before = creation !== undefined ? null
+          : reason === "named" && "expectedBefore" in target ? await savedCurrent(path) : await current(path);
+      }
+      const changed = reason === "before-curation" && "expectedBefore" in target
+        ? !sameBytes(await current(path), target.expectedBefore ?? null)
+        : "expectedBefore" in target && !sameBytes(before, target.expectedBefore);
+      if (changed && reason === "before-curation") throw new Error(`${path} changed since curation review; review the current file again.`);
       let bytes = target.bytes;
       let retainedSlots: RetainedSlots | undefined;
       if (!changed && restoring && isTileset(path)) {
@@ -541,7 +650,10 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         }
       }
       const refused = changed ? `${path} changed since review; choose the version again.`
-        : reason !== "named" && !sameBytes(before, bytes) ? await env.guard(path, bytes === null, bytes, discardHistory ? { discardHistory: true } : undefined) : null;
+        : reason !== "named" && !sameBytes(before, bytes) ? await env.guard(path, bytes === null, bytes,
+          reason === "before-curation" && "checkpointBefore" in target
+            ? { discardHistory: true, curation: { expectedBuffer: target.expectedBefore ?? null } }
+            : discardHistory ? { discardHistory: true } : undefined) : null;
       if (refused !== null) {
         if (options.isolateRefusals !== true) throw new Error(refused);
         prepared.push({ path, before: null, after: null, noOp: { status: "failed", message: refused }, dependsOn });
@@ -583,11 +695,13 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     requireCurrentProject(currentRequest);
     if (known.ok || known.error.code !== "not-found") throw new Error("Could not reserve a new checkpoint identity.");
     const group: CheckpointGroup = {
-      schema: creation !== undefined ? 3 : prepared.some((file) => file.dependsOn.length > 0) ? 2 : 1,
+      schema: options.curationOwner !== undefined ? 4 : creation !== undefined ? 3 : prepared.some((file) => file.dependsOn.length > 0) ? 2 : 1,
       writeMode: creation === undefined ? "replace" : "create-only",
       creationPolicy: creation?.policy ?? null,
       id, reason, time: env.time(), name: options.name ?? null, restores: options.restores ?? null,
       files: [], uncovered: [...(options.uncovered ?? [])],
+      curationOwner: options.curationOwner === undefined ? null : { ...options.curationOwner },
+      curationPurpose: options.curationPurpose ?? null,
     };
     for (const file of prepared) group.files.push({
       path: file.path,
@@ -746,6 +860,9 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
             expected: null,
             isCurrent: request?.isCurrent ?? null,
             onTargetWriteStart: () => { writeInvoked = true; },
+            reviewedDisk: null,
+            onAccepted: null,
+            validateBeforeWrite: null,
           });
         }
         unwrap(result);
@@ -786,6 +903,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     readonly guard: (path: string, bytes: Uint8Array) => Promise<string | null>;
     readonly isCurrent: (() => boolean) | null;
   }): Promise<CheckpointGroup> => {
+    if (group.schema === 4) throw new Error("Curation checkpoints require fresh reviewed recovery; generic Apply and Retry are disabled.");
     if (group.writeMode === "create-only") return executeCreationOnly(group, request);
     if (group.reason === "before-script") throw new Error("Script checkpoints are restore-only. Review the current programs to apply again.");
     const ordered = group.schema === 2 ? { discardHistory: true } : undefined;
@@ -813,6 +931,14 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     // Validate ALL referenced bytes before even the first destructive operation.
     const intended = await Promise.all(group.files.map((file) => contents(file.after)));
     await Promise.all(group.files.map((file) => contents(file.before)));
+    const protectedPaths = new Set((await curationProtections()).map((entry) => foldPath(entry.path)));
+    const protectedTarget = group.files.find((file) =>
+      protectedPaths.has(foldPath(file.path))
+      && file.status !== "written" && file.status !== "uncovered"
+      && !(group.reason === "before-restore" && notRestored(file)));
+    if (protectedTarget !== undefined) {
+      throw new Error(`${protectedTarget.path} is structurally protected by curation; route this replacement through fresh curation review.`);
+    }
     for (let index = 0; index < group.files.length; index++) {
       const file = group.files[index]!;
       if (file.status === "written" || file.status === "uncovered" || (group.reason === "before-restore" && notRestored(file))) continue;
@@ -880,6 +1006,9 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
           expected,
           isCurrent: null,
           onTargetWriteStart: null,
+          reviewedDisk: null,
+          onAccepted: null,
+          validateBeforeWrite: null,
           ...ordered,
         }));
         else if (bytes !== null) unwrap(await fs.writeProject(projectId, file.path, bytes));
@@ -897,6 +1026,157 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     }
     return group;
   };
+  const curationSessions = new Map<string, {
+    readonly authority: WeakRef<CurationPublicationAuthority>;
+    readonly unchanged: ReadonlySet<string>;
+    readonly targets: readonly CurationCheckpointTarget[];
+  }>();
+  const curationTarget = (path: string): boolean => /\.(?:tst|iso|gph|tkrtst|tkrtle)$/i.test(path);
+  const curationBytesFor = async (group: CheckpointGroup): Promise<CurationCheckpointTarget[]> => {
+    const session = curationSessions.get(group.id);
+    if (session === undefined || group.files.length !== session.targets.length) throw new Error("The live curation review targets are unavailable.");
+    const targets: CurationCheckpointTarget[] = [];
+    for (let index = 0; index < session.targets.length; index++) {
+      const target = session.targets[index]!;
+      const file = group.files[index]!;
+      if (file.path !== target.path
+        || JSON.stringify(file.dependsOn ?? []) !== JSON.stringify(target.dependsOn ?? [])) {
+        throw new Error("The loaded curation manifest differs from the frozen reviewed paths or dependencies.");
+      }
+      // Check the durable recovery contents for every row before any target can be changed.
+      for (const [version, key, reviewed] of [
+        ["Before", file.before, target.checkpointBefore],
+        ["After", file.after, target.bytes],
+      ] as const) {
+        try {
+          if (!sameBytes(await contents(key), reviewed)) throw new Error("Stored bytes differ from the frozen review.");
+        } catch (error) {
+          throw new Error(`${file.path} ${version} recovery snapshot could not be verified: ${message(error)}`);
+        }
+      }
+      targets.push(target);
+    }
+    return targets;
+  };
+  const requireCurationAuthority = async (
+    group: CheckpointGroup, authority: CurationPublicationAuthority, pending: readonly CheckpointTarget[],
+  ): Promise<void> => {
+    if (group.schema !== 4 || group.reason !== "before-curation" || group.curationOwner === null
+      || curationSessions.get(group.id)?.authority.deref() !== authority || authority.purpose !== group.curationPurpose
+      || authority.restores !== group.restores) throw new Error("This curation publication no longer has its original live review authority.");
+    requireCurrentProject(authority.isCurrent);
+    const refused = await authority.validate(group, pending);
+    requireCurrentProject(authority.isCurrent);
+    if (refused !== null) throw new Error(refused);
+  };
+  const curationOrder = (group: CheckpointGroup): CheckpointFile[] => {
+    const ordered: CheckpointFile[] = [];
+    const visited = new Set<string>();
+    const visit = (file: CheckpointFile): void => {
+      const key = foldPath(file.path);
+      if (visited.has(key)) return;
+      for (const dependency of file.dependsOn ?? []) {
+        const prerequisite = group.files.find((candidate) => foldPath(candidate.path) === foldPath(dependency));
+        if (prerequisite === undefined) throw new Error(`Curation dependency ${dependency} is outside the checkpoint.`);
+        visit(prerequisite);
+      }
+      visited.add(key);
+      ordered.push(file);
+    };
+    for (const file of group.files) visit(file);
+    return ordered;
+  };
+  const executeCuration = async (group: CheckpointGroup, authority: CurationPublicationAuthority): Promise<CheckpointGroup> => {
+    if (group.schema !== 4 || group.reason !== "before-curation") throw new Error("Not a curation checkpoint.");
+    const targets = await curationBytesFor(group);
+    await requireCurationAuthority(group, authority, targets.filter((target) =>
+      group.files.find((file) => file.path === target.path)?.status !== "written"));
+    const snapshots = new Map(targets.map((target) => [target.path, target]));
+    const unchanged = curationSessions.get(group.id)!.unchanged;
+    for (const file of curationOrder(group)) {
+      if (file.status === "written") {
+        const actual = await current(file.path);
+        if (await hashNullable(actual) !== file.after) throw new Error(`${file.path} no longer matches its durable curation receipt.`);
+        continue;
+      }
+      const target = snapshots.get(file.path)!;
+      const before = target.expectedBefore ?? null;
+      const after = target.bytes ?? null;
+      try {
+        requireCurrentProject(authority.isCurrent);
+        const actual = await current(file.path);
+        if (!sameBytes(actual, before)) throw new Error(`${file.path} changed since curation review; review the current file again.`);
+        if (before === null && await fileEntryExists(file.path)) throw new Error(`Curation destination already exists: ${file.path}`);
+        const refused = await authority.guard(file.path, before, after);
+        if (refused !== null) throw new Error(refused);
+        await requireCurationAuthority(group, authority, targets.filter((candidate) =>
+          group.files.find((entry) => entry.path === candidate.path)?.status !== "written"));
+        if (unchanged.has(file.path)) {
+          const persisted = unwrap(await fs.readProjectBounded(projectId, file.path, after!.byteLength, neverAbortedRead));
+          if (!sameBytes(persisted, after)) throw new Error(`${file.path} no longer matches its reviewed unchanged prerequisite.`);
+          await requireCurationAuthority(group, authority, targets.filter((candidate) =>
+            group.files.find((entry) => entry.path === candidate.path)?.status !== "written"));
+          file.status = "written";
+          file.message = "Unchanged prerequisite verified on disk; no file write or Undo reset.";
+          await persist(group, file);
+          continue;
+        }
+        file.status = "writing";
+        file.message = null;
+        await persist(group, file);
+        let acceptedThroughWorkspace = false;
+        const validateBeforeWrite = async (): Promise<string | null> => {
+          try {
+            await requireCurationAuthority(group, authority, targets.filter((candidate) =>
+              group.files.find((entry) => entry.path === candidate.path)?.status !== "written"));
+            return null;
+          } catch (error) { return message(error); }
+        };
+        if (env.write !== undefined) {
+          unwrap(await env.write(file.path, after, {
+            groupId: group.id,
+            expected: before,
+            isCurrent: authority.isCurrent,
+            onTargetWriteStart: null,
+            discardHistory: true,
+            reviewedDisk: { bytes: target.checkpointBefore },
+            onAccepted: async (evidence) => {
+              acceptedThroughWorkspace = true;
+              await authority.onAccepted?.(file.path, before, after, evidence);
+            },
+            validateBeforeWrite,
+          }));
+        } else if (after === null) {
+          if (actual !== null) {
+            const refusal = await validateBeforeWrite();
+            if (refusal !== null) throw new Error(refusal);
+            unwrap(await fs.deleteProject(projectId, file.path));
+          }
+        } else {
+          const refusal = await validateBeforeWrite();
+          if (refusal !== null) throw new Error(refusal);
+          const exclusive = env.writeExclusive?.(file.path, after);
+          if (exclusive === null || exclusive === undefined) {
+            const refusal = await validateBeforeWrite();
+            if (refusal !== null) throw new Error(refusal);
+            unwrap(await fs.writeProject(projectId, file.path, after));
+          } else unwrap(await exclusive);
+        }
+        if (!acceptedThroughWorkspace) await authority.onAccepted?.(file.path, before, after, null);
+        file.status = "written";
+        file.message = before === null && env.writeExclusive == null
+          ? "Written; creation uses the single-user, non-atomic check-then-write path."
+          : "Written";
+        await persist(group, file);
+      } catch (error) {
+        file.status = "failed";
+        file.message = message(error);
+        try { await persist(group, file); } catch (historyError) { file.message += `; recovery progress could not be saved: ${message(historyError)}`; }
+        break;
+      }
+    }
+    return group;
+  };
   const api = {
     async begin(paths: readonly string[], name: string | null = null): Promise<PlatformResult<CheckpointGroup>> {
       try {
@@ -907,6 +1187,79 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     async prepareScripts(targets: readonly CheckpointTarget[], name: string, isCurrent?: () => boolean): Promise<PlatformResult<CheckpointGroup>> {
       try { return platformOk(await capture(targets, "before-script", { name }, isCurrent)); }
       catch (error) { return platformError("io-error", message(error)); }
+    },
+    async prepareCuration(
+      targets: readonly CurationCheckpointTarget[], owner: CurationOwner, authority: CurationPublicationAuthority,
+    ): Promise<CurationPrepareResult> {
+      let capturedGroup: CheckpointGroup | null = null;
+      try {
+        if ((authority.purpose === "initial") !== (authority.restores === null)) throw new Error("Curation recovery purpose and restores link do not agree.");
+        if (!validPath(owner.mainPath) || owner.projectFolder !== "" && !validPath(owner.projectFolder)) throw new Error("Curation owner paths must be project-relative.");
+        if (targets.length === 0) throw new Error("Curation publication needs at least one target.");
+        const frozen: CurationCheckpointTarget[] = targets.map((target) => {
+          if (!curationTarget(target.path)) throw new Error(`Unsupported curation target: ${target.path}`);
+          if (target.expectedBefore === undefined) throw new Error(`Curation target ${target.path} needs an exact reviewed before-version.`);
+          return Object.freeze({
+            path: target.path,
+            bytes: target.bytes?.slice() ?? null,
+            expectedBefore: target.expectedBefore?.slice() ?? null,
+            checkpointBefore: target.checkpointBefore?.slice() ?? null,
+            ...(target.dependsOn === undefined ? {} : { dependsOn: Object.freeze([...target.dependsOn]) }),
+          });
+        });
+        Object.freeze(frozen);
+        const unchanged = new Set(authority.unchangedPrerequisites);
+        let verifiedPrerequisites = 0;
+        for (const target of frozen) if (unchanged.has(target.path)) {
+          if (target.bytes === null || !sameBytes(target.expectedBefore ?? null, target.bytes)) throw new Error(`${target.path} is not an unchanged existing prerequisite.`);
+          verifiedPrerequisites += 1;
+        }
+        if (verifiedPrerequisites !== unchanged.size) throw new Error("An unchanged prerequisite is outside the reviewed targets.");
+        const cap = env.maxCurationFileBytes?.() ?? DEFAULT_HISTORY_POLICY.maxCoveredBytes;
+        for (const target of frozen) {
+          const before = target.expectedBefore ?? null;
+          const checkpointBefore = target.checkpointBefore;
+          if ((checkpointBefore !== null && checkpointBefore.byteLength > cap)
+            || (target.bytes !== null && target.bytes.byteLength > cap)) throw new Error(`${target.path} cannot be captured within the per-file history size limit (${cap} bytes).`);
+          const actual = await current(target.path);
+          if (!sameBytes(actual, before)) throw new Error(`${target.path} changed before curation capture; review the current file again.`);
+          if (!await persistedBytesMatch(target.path, checkpointBefore)) throw new Error(`${target.path} persisted Before does not match the reviewed disk version.`);
+        }
+        requireCurrentProject(authority.isCurrent);
+        const refused = await authority.validate(null, frozen);
+        requireCurrentProject(authority.isCurrent);
+        if (refused !== null) throw new Error(refused);
+        const group = await capture(frozen, "before-curation", {
+          restores: authority.restores,
+          curationOwner: Object.freeze({ ...owner }),
+          curationPurpose: authority.purpose,
+        }, authority.isCurrent);
+        capturedGroup = group;
+        await protectCurationPaths(group.id, owner, group.files.map((file) => file.path));
+        curationSessions.set(group.id, { authority: new WeakRef(authority), unchanged, targets: frozen });
+        return { ok: true, value: group };
+      } catch (error) {
+        return { ok: false, error: { code: "io-error", message: message(error) }, capturedGroup };
+      }
+    },
+    async publishCuration(id: string, authority: CurationPublicationAuthority): Promise<PlatformResult<CheckpointGroup>> {
+      try {
+        const group = await load(id);
+        const result = await executeCuration(group, authority);
+        return platformOk(result);
+      } catch (error) { return platformError("io-error", message(error)); }
+      finally { curationSessions.delete(id); }
+    },
+    async curationProtection(path: string): Promise<PlatformResult<CurationProtection | null>> {
+      try {
+        const matches = (await curationProtections()).filter((entry) => foldPath(entry.path) === foldPath(path));
+        const groups = new Map(matches.map((entry) => [entry.groupId, { id: entry.groupId, owner: entry.owner }]));
+        return platformOk(matches.length === 0 ? null : {
+          protected: true,
+          reason: "curation-review-required",
+          groups: [...groups.values()],
+        });
+      } catch (error) { return platformError("io-error", message(error)); }
     },
     async createOnly(
       targets: readonly CheckpointTarget[],
@@ -947,7 +1300,12 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       try { return platformOk(await execute(await capture(targets, "before-wizard"))); } catch (error) { return platformError("io-error", message(error)); }
     },
     async restoreTargets(targets: readonly CheckpointTarget[], restores: string | null = null, uncovered: readonly CheckpointUncovered[] = []): Promise<PlatformResult<CheckpointGroup>> {
-      try { return platformOk(await execute(await capture(targets, "before-restore", { restores, uncovered }))); }
+      try {
+        const protections = await curationProtections();
+        const blocked = targets.find((target) => protections.some((entry) => foldPath(entry.path) === foldPath(target.path)));
+        if (blocked !== undefined) throw new Error(`curation-review-required: ${blocked.path} is protected by structural curation; route to its recorded owner for fresh review.`);
+        return platformOk(await execute(await capture(targets, "before-restore", { restores, uncovered })));
+      }
       catch (error) { return platformError("io-error", message(error)); }
     },
     async createNamedCheckpoint(name: string, targets: readonly CheckpointTarget[], uncovered: readonly CheckpointUncovered[] = []): Promise<PlatformResult<CheckpointGroup>> {
@@ -970,11 +1328,15 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     async restore(id: string, options: RestoreOptions = {}): Promise<PlatformResult<CheckpointGroup>> {
       try {
         const source = await load(id);
+        if (source.schema === 4) throw new Error("Curation checkpoints require fresh reviewed recovery; generic Restore is disabled.");
         const isolateRefusals = source.reason === "before-script";
         const only = options.only === undefined ? null : new Set(options.only.map(foldPath));
         const deleteUncertain = new Set(options.deleteUncertain?.map(foldPath) ?? []);
         const selected = restoreOrder(source.files.filter((file) => only === null || only.has(foldPath(file.path))), source);
         if (selected.length === 0) throw new Error("No checkpoint files were selected for restore.");
+        const protectedPaths = new Set((await curationProtections()).map((entry) => foldPath(entry.path)));
+        const protectedFile = selected.find((file) => protectedPaths.has(foldPath(file.path)));
+        if (protectedFile !== undefined) throw new Error(`${protectedFile.path} is structurally protected by curation; route this replacement through fresh curation review.`);
         if (source.schema >= 2 && selected.length !== source.files.length) {
           throw new Error("Ordered checkpoint dependencies must be restored as a complete group.");
         }
@@ -1060,6 +1422,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       } catch (error) { return platformError("io-error", message(error)); }
     },
     async deleteGroup(id: string): Promise<PlatformResult<void>> {
+      curationSessions.delete(id);
       try {
         if (!idPattern.test(id)) return platformError("invalid-path", "Invalid recovery group identity.");
         return await history.delete(manifestPath(id));
@@ -1099,6 +1462,22 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       }));
       return serial(() => api.createOnly(snapshot, guard, isCurrent, creationPolicy));
     },
+    prepareCuration: (targets: readonly CurationCheckpointTarget[], owner: CurationOwner, authority: CurationPublicationAuthority) => {
+      const snapshot = targets.map((target) => ({
+        path: target.path,
+        bytes: target.bytes?.slice() ?? null,
+        expectedBefore: target.expectedBefore?.slice() ?? null,
+        checkpointBefore: target.checkpointBefore?.slice() ?? null,
+        ...(target.dependsOn === undefined ? {} : { dependsOn: [...target.dependsOn] }),
+      }));
+      const frozenOwner = { ...owner };
+      return withTilesetProjectWriteLock(projectId, () => withSceneBuildProjectWrite(projectId,
+        () => serial(() => api.prepareCuration(snapshot, frozenOwner, authority))));
+    },
+    publishCuration: (id: string, authority: CurationPublicationAuthority) =>
+      withTilesetProjectWriteLock(projectId, () => withSceneBuildProjectWrite(projectId,
+        () => serial(() => api.publishCuration(id, authority)))),
+    curationProtection: (path: string) => serial(() => api.curationProtection(path)),
     begin: (paths: readonly string[], name?: string | null) => serial(() => api.begin(paths, name)),
     prepareScripts: (targets: readonly CheckpointTarget[], name: string, isCurrent?: () => boolean) => serial(() => api.prepareScripts(targets, name, isCurrent)),
     registerWritten: (id: string, path: string, bytes: Uint8Array | null) => serial(() => api.registerWritten(id, path, bytes)),

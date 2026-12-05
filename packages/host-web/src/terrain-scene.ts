@@ -1,8 +1,9 @@
 import { buildTerrainSceneLaunch, createWorkspaceSceneInputCheck, loadTerrainSceneProjectInventory, prepareNativeRegionBrush, previewTerrainSceneProject, registerTerrainSceneConflictReview, reviewTerrainSceneConflicts, terrainSceneAssets, type ApplyResult, type BoardPicture, type NativeRegionBrushPreparation, type ProjectLayoutOwner, type TerrainSceneDocument, type TerrainSceneConflictDialogs } from "@tk-reawakened/editor-model";
+import type { WebProject } from "./index.ts";
 import { createTerrainSceneAssets, mountTerrainScene, type NativeBrushStampSignal, type NativeSceneBrushPort, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createTerrainSceneMount } from "./terrain-scene-mount.ts";
-import type { WebProject } from "./index.ts";
+import { webTilesetCurationPort } from "./tileset-curation.ts";
 
 /**
  * Mount the native scene editor. The fifth argument is the game's asset folder; the native brush
@@ -25,6 +26,7 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
   let previewRead: AbortController | null = null;
   let busy = false;
   let refreshInventory = (): void => {};
+  let inventory: Awaited<ReturnType<typeof loadTerrainSceneProjectInventory>> | null = null;
   retry.addEventListener("click", () => {
     retry.hidden = true;
     status.textContent = "Retrying terrain assets…";
@@ -85,7 +87,6 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
     inventoryRead?.abort();
     const controller = new AbortController();
     inventoryRead = controller;
-    let inventory: Awaited<ReturnType<typeof loadTerrainSceneProjectInventory>>;
     try { inventory = await loadTerrainSceneProjectInventory({
       fs, projectId: project.project.id, scenePath: document.identity.path, sceneText: document.getSnapshot().text,
       signal: AbortSignal.any([lifetime.signal, controller.signal]), checkInputState,
@@ -110,6 +111,7 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
     readonly preparation: Extract<NativeRegionBrushPreparation, { readonly ok: true }>;
   } | null = null;
   const browserSession = project.browserSessionForGame(main);
+  const curationPort = webTilesetCurationPort(project, projectOwner, resolveOwner);
   const scopeCurrent = async (): Promise<boolean> => {
     if (projectOwner === null || projectOwner.mainPath === null || resolveOwner === undefined) return false;
     const current = await resolveOwner(document.identity.path);
@@ -186,6 +188,10 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
       document,
       assets: assets.source,
       nativeBrushes,
+      curationPort,
+      onCurateTileset: curationPort === null ? null : (path: string) => {
+        if (disposed || inventory?.ok !== true || !inventory.tilesets.has(path)) report(`${path} is not a current native tileset candidate for this scene.`);
+      },
       onRefreshAssets: () => { void load(); },
       ...(openSource === undefined ? {} : { onOpenAsset: (path: string) => {
         if (!owners.has(path) && preparedBrush?.preparation.brush.sourcePath !== path) { report(`${path} is not a native tile, pack or prepared artwork source in this project.`); return; }

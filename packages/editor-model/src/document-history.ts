@@ -76,13 +76,16 @@ export interface HistoryLocation {
   readonly description: string;
 }
 
-export type FileRestoreResult = "restored" | "already-as-wanted" | "kept-uncertain" | "kept-changed" | "uncovered" | "failed";
+export type FileRestoreResult = "restored" | "already-as-wanted" | "kept-uncertain" | "kept-changed" | "uncovered" | "failed" | "curation-review-required";
 
-export interface FileRestoreReport {
-  readonly path: string;
-  readonly result: FileRestoreResult;
-  readonly message?: string;
-}
+export type FileRestoreReport =
+  | { readonly path: string; readonly result: Exclude<FileRestoreResult, "curation-review-required">; readonly message?: string }
+  | {
+    readonly path: string;
+    readonly result: "curation-review-required";
+    readonly message: string;
+    readonly curationGroups: readonly { readonly id: string; readonly owner: { readonly mainPath: string; readonly projectFolder: string } }[];
+  };
 
 export interface GroupRestoreReport {
   readonly groupId: string;
@@ -91,6 +94,13 @@ export interface GroupRestoreReport {
   readonly files: readonly FileRestoreReport[];
 }
 
+export interface AcceptedRevisionEvidence {
+  readonly instance: object;
+  readonly beforeRevision: number;
+  readonly acceptedRevision: number;
+  readonly beforeEditId: string | null;
+  readonly acceptedEditId: string;
+}
 export interface HistoryWriteContext {
   readonly groupId: string;
   readonly expected: Uint8Array | null;
@@ -100,6 +110,11 @@ export interface HistoryWriteContext {
   readonly onTargetWriteStart: (() => void) | null;
   /** Ordered structural writes establish a new saved baseline, not an independent Undo entry. */
   readonly discardHistory?: boolean;
+  /** The exact persisted Before verified by curation, separate from the authoritative editor buffer in expected. */
+  readonly reviewedDisk: { readonly bytes: Uint8Array | null } | null;
+  readonly onAccepted: ((evidence: AcceptedRevisionEvidence) => Promise<void> | void) | null;
+  /** Revalidate reviewed authority at the actual storage boundary, after any queued save or host settlement. */
+  readonly validateBeforeWrite: (() => Promise<string | null>) | null;
 }
 
 /** What the restore loop needs from the editor: current content (open documents included) and an accepted way to change it. */

@@ -189,6 +189,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const snapshot = useDocumentSnapshot(doc);
   const importAsScene = doc.importAsScene;
   const assetRevision = useContext(AssetRefreshContext);
+  const [publicationRevision, setPublicationRevision] = useState(0);
   const [ids] = useState(() => {
     viewsMade += 1;
     return `tkr-board-${viewsMade}`;
@@ -489,7 +490,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     );
     return () => { current = false; };
   // Object art and visual board data affect composition; region-only edits need no asset work.
-  }, [doc, snapshot.tileMatrix, snapshot.lut, snapshot.shadeLayers, snapshot.lights, snapshot.sprites, snapshot.images, snapshot.properties.backgroundImage, snapshot.properties.backgroundDrawType, snapshot.properties.backgroundColour, snapshot.properties.ambient, requestKey, assetRevision]);
+  }, [doc, snapshot.tileMatrix, snapshot.lut, snapshot.shadeLayers, snapshot.lights, snapshot.sprites, snapshot.images, snapshot.properties.backgroundImage, snapshot.properties.backgroundDrawType, snapshot.properties.backgroundColour, snapshot.properties.ambient, requestKey, assetRevision, publicationRevision]);
 
   // Move focus only after the new roving tab stop is committed, not in an older passive effect.
   useLayoutEffect(() => {
@@ -1176,7 +1177,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       )}
       </div>
       {state.mode === "tiles" && browser !== undefined
-        ? <div ref={browserRoot} class="tkr-board-browser"><TilesetBrowser context={browser} /></div> : null}
+        ? <div ref={browserRoot} class="tkr-board-browser"><TilesetBrowser context={browser} onPublished={() => setPublicationRevision((revision) => revision + 1)} /></div> : null}
       {workspace === undefined ? <div class="tkr-board-browser" hidden={state.mode === "tiles"}>
         <BoardObjectsView doc={doc} snapshot={snapshot} mode={objectMode.current}
           selection={state.objectSelection} pointSelection={state.pointSelection} disabled={readOnly || state.busy || state.mode === "tiles"}
