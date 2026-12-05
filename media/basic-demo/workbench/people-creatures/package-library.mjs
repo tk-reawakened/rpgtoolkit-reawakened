@@ -15,7 +15,13 @@ const files = [];
 function copy(dir) { for (const name of readdirSync(join(root, dir))) { const from = join(root, dir, name); const to = join(pack, dir, name); if (statSync(from).isDirectory()) { mkdirSync(to, { recursive: true }); copy(join(dir, name)); } else { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to); } } }
 for (const dir of dirs) { mkdirSync(join(pack, dir), { recursive: true }); copy(dir); }
 function hash(bytes) { return createHash("sha256").update(bytes).digest("hex"); }
-function collect(dir) { for (const name of readdirSync(join(pack, dir))) { const p = join(pack, dir, name); if (statSync(p).isDirectory()) collect(join(dir, name)); else { const bytes = readFileSync(p); files.push({ path: relative(pack, p).replaceAll("\\", "/"), bytes: bytes.length, sha256: hash(bytes) }); } } }
+function sourceFor(path) {
+  if (path.endsWith(".png")) return { source: "generated-image-tools", licence: "cc0-project", purpose: "generated world/battle frame or atlas" };
+  if (path.endsWith(".anm")) return { source: "clip-and-actor-writers", licence: "cc0-project", purpose: "world or held battle animation clip" };
+  if (path.endsWith(".tem") || path.endsWith(".ene")) return { source: "clip-and-actor-writers", licence: "cc0-project", purpose: "starter character or opponent definition" };
+  return { source: "clip-and-actor-writers", licence: "cc0-project", purpose: "family metadata" };
+}
+function collect(dir) { for (const name of readdirSync(join(pack, dir))) { const p = join(pack, dir, name); if (statSync(p).isDirectory()) collect(join(dir, name)); else { const bytes = readFileSync(p); const path = relative(pack, p).replaceAll("\\", "/"); files.push({ path, bytes: bytes.length, sha256: hash(bytes), ...sourceFor(path) }); } } }
 for (const dir of dirs) collect(dir);
 const roles = [
   ["townsperson-villager", "person", "Villager"], ["townsperson-courier", "person", "Courier"],
