@@ -46,18 +46,20 @@ no exact match is claimed.
 The phone-side of the derived front cel reaches x=1, a 1 px margin. Any walk/battle animation must keep room for the
 phone (or a pose that brings it inward); do not crop it at the cell edge.
 
-## South walk and runtime ANMs (slice; B->D sole limitation)
+## South walk and runtime ANMs (corrected pairing)
 
-- Walk sheet session `01a246fd…` (`prompt-walk.txt`, `source-walk.png`); frames derived with `--split 4 --body-height 55`,
-  giving A/C/B/D at 32x64, baseline 62. Side margins are 4-5 px, so the phone keeps clearance.
-- Runtime assets: `candidate-walk-south.anm` (4 frames, 0.15 s) and `candidate-idle-south.anm` (the front cel, 0.15 s),
-  both written with the project writer and read back with `readAnimation` (`destiny-anim.json`).
-- `plate-walk-cycle.png` (1x/8x) and `plate-walk-cadence.gif` (150 ms/frame) show the slice.
-- Measured (`walk-cadence.json`): head top drift 0 px, head-centre drift **0.99 px**; sole left-edge delta A->C **-1 px**,
-  **B->D 0 px**. The B->D slide was fixed by a cel-level cleanup: rows 52-63 of the D frame were shifted +4 px so its
-  planted sole matches B; the head/body, phone and coat are unchanged and the pre-clean cel is kept. #4668 stays open
-  until this is reviewed and merged. East/west/north directions and story poses remain.
-- These ANMs are candidate proof assets under `proof/`; nothing is installed in `Misc/` or the manifest.
+- Redrawn walk sheet session `01a24706…` (`prompt-walk.txt`, `source-walk.png`); frames derived with `--split 4
+  --body-height 55`, giving four 32x64 cels at baseline 62 with 2 px side margins (phone clearance).
+- **Same-foot pairs, not coordinate matching:** the generated second and third poses were swapped into the cycle so
+  A/C share the left-foot stance (planted sole screen-right at x 14..19) and B/D share the right-foot stance (planted
+  sole screen-left at x 9..15 and 10..16). No manual pixel shift; the earlier shifted-D hack was discarded.
+- **Phone in one hand:** the phone is held in the viewer-left hand in all four poses (the envelope in the other);
+  checked visually in `plate-walk-cycle.png` and the 1x GIF.
+- Runtime assets: `candidate-walk-south.anm` (4 frames, 0.15 s) and `candidate-idle-south.anm`, written with the project
+  writer and read back (`destiny-anim.json`). `plate-walk-cadence.gif` (150 ms) shows the actual 1x gait.
+- Measured: head-centre drift 0.98 px; sole left delta A/C 0, B/D -1 px; side margins 2 px. This is a real pairing, not
+  a numeric-only re-pin; #4668 stays open until independent visual review of the 1x gait.
+- East/west/north walk cycles and recursive story animation remain.
 
 ## Next (only after independent review)
 

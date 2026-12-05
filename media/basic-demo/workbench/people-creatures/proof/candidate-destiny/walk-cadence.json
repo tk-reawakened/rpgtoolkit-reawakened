@@ -5,78 +5,78 @@
     {
       "frame": "A",
       "bbox": [
-        4,
+        2,
         8,
-        28,
+        29,
         63
       ],
       "headTop": 8,
-      "headCenterX": 14.91,
+      "headCenterX": 14.09,
       "bottomRow": 62,
       "soleX": [
-        15,
-        21
+        14,
+        19
       ]
     },
     {
       "frame": "C",
       "bbox": [
-        4,
+        2,
         8,
-        27,
+        29,
         63
       ],
       "headTop": 8,
-      "headCenterX": 14.88,
+      "headCenterX": 14.12,
       "bottomRow": 62,
       "soleX": [
         14,
-        20
+        19
       ]
     },
     {
       "frame": "B",
       "bbox": [
-        5,
+        2,
         8,
-        27,
+        29,
         63
       ],
       "headTop": 8,
-      "headCenterX": 15.56,
+      "headCenterX": 14.19,
       "bottomRow": 62,
       "soleX": [
-        15,
-        21
+        9,
+        15
       ]
     },
     {
       "frame": "D",
       "bbox": [
-        4,
+        3,
         8,
-        27,
+        29,
         63
       ],
       "headTop": 8,
-      "headCenterX": 14.57,
+      "headCenterX": 15.07,
       "bottomRow": 62,
       "soleX": [
-        15,
-        20
+        10,
+        16
       ]
     }
   ],
   "checks": {
     "baselineAll62": true,
-    "headTopDriftPx": 0,
-    "headCenterDriftPx": 0.99,
-    "solePairLeftDeltaPx": {
-      "AtoC": -1,
-      "BtoD": 0
+    "headCenterDriftPx": 0.98,
+    "sameFootPairSides": {
+      "A/C": 0,
+      "B/D": -1
     },
-    "minSideMarginPx": 4
+    "bothFeetPresentOnRightForAC": true,
+    "bothFeetPresentOnLeftForBD": true,
+    "minSideMarginPx": 2
   },
-  "cleanup": "D lower band (rows 52-63) shifted +4 px after derivation to align the planted sole with B; head/body unchanged. Pre-clean cel kept as destiny-walk-d-32x64-preclean.png.",
-  "note": "B->D sole left delta is now 0 px; A->C is -1 px. Head drift 0.99 px. Phone-side margins >=4 px."
+  "note": "Regenerated sheet; the produced second/third poses were swapped into the cycle so A/C share the left-foot stance (screen-right plant) and B/D share the right-foot stance (screen-left plant). Phone is held in the viewer-left hand in all four poses (phone-hand consistency checked visually in plate-walk-cycle/gif). No manual pixel shift: the sole delta within each pair is 0 (A/C) and 1 (B/D) from the drawings."
 }
