@@ -85,6 +85,8 @@ Rules:
 8. A dependency requested in full by **any** route wins over a subset: an explicitly selected root, or a dependency edge whose theme does not name that dependency, installs the whole pack. Only when every route is a subset does the plan union those subsets. Root order must not change the write set.
 9. A selected `.anm` must include the frame images its frames reference, compared with the same ASCII-folded path rules. A clip whose referenced frames are absent cannot play, so the plan refuses it and names the missing frame.
 10. The offline catalog generator runs the same selection checks against the complete catalog before writing; a freshly generated but invalid catalog must fail the freshness gate.
+11. A theme may depend only on `library` packs. It cannot curate a demo, so a theme can never drop a demo's launch assets (`start` files); a plan with a missing launch asset is invalid content.
+12. Planning never reads file bytes. Animation closure is checked once on the immutable verified snapshots that are handed to the project writer (and by the generator on the bytes it already verified), using the runtime's typed asset resolver: pictures, `.gph`/`.tbm` and indexed `.tst`/`.iso` tile references must resolve exactly as playback resolves them. A wrong-folder basename match is not a match.
 
 ## References
 
