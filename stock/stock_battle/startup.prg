@@ -1214,9 +1214,6 @@ stockBattleUi = {
         stockBattleUi.backgroundCount = 0
         stockBattleUi.overlayScratch = createcanvas(w, h)
         stockBattleUi.on = 1
-        stockBattleUi.effectPending = 0
-        stockBattleUi.effectId = 0
-        stockBattleUi.effectFile = ""
         stockBattleUi.refresh()
         return 1
     },

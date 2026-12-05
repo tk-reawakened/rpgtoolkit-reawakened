@@ -74,10 +74,11 @@ Run results at the time of writing:
 - `packages/core/test/battle-action-effects.test.ts` uses legal Special/Items menus for attack, heal
   and support, asserts the exact slot x/y, and compares against the same resolved action with the
   effect hidden. Captures are opt-in with `BATTLE_ACTION_EFFECTS_RECORD=1`. Individual durations are
-  attack 1.88 s, heal 1.60 s, support 1.67 s, stance-only 0.78 s, replacement+finish 1.54 s. The
-  above-one-second cases are logged in `docs/guardrails.md` under Current logged exceptions
-  (fast-test, bound 2.5 s, enhancement #4667); the identical action is booted twice to isolate effect
-  visibility at the same tick, plus legal menus and lifecycle teardown. Fast probes cover a stale
+  attack 1.02 s, heal 0.89 s, support 0.88 s, stance-only 0.80 s, replacement+finish 1.56 s. The
+  attack and replacement cases are logged in `docs/guardrails.md` under Current logged exceptions
+  (fast-test, bound 2.5 s, enhancement #4667). The attack comparison now recomposes the same resolved
+  state through the draw-list path with only effect visibility changed; the remainder is real battle
+  boot and legal menus. Core test typecheck passes. Fast probes cover a stale
   target cursor, inactive rejection, begin reset queued after finish, and a real AI dispatcher special
   after a real player target menu, asserting the exact damaged actor's slot (0.51–0.75 s). Core test
   typecheck passes.
