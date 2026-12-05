@@ -55,5 +55,77 @@
   },
   "note": "18 px tall/29 wide, margins 1/2; 1-px transparent gaps carved between the six legs for 1x readability.",
   "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
-  "recordedAt": "2026-12-05T17:04:56+00:00"
+  "recordedAt": "2026-12-05T17:04:56+00:00",
+  "turnaround": {
+    "session": "01a24736-2742-7df0-8c03-37fde5823c56",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "sha256": "36036a0b300398bdfc36b092cb8954b0eca76488de1f66f240cf36e6cfc2b6e6",
+      "bytes": 468
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/source-turnaround.png",
+      "sha256": "4c6015b97e61a3a8b5529dc9bebc11e852e1d593c868afcab2ed12a9ce525a85",
+      "bytes": 1297982
+    },
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-west-32x64.png",
+        "sha256": "2d7790ce9a344e8e2dbfda70b0eae5d24c2f6046a1d62c44f33f5484dc92c88b",
+        "bytes": 1209
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-east-32x64.png",
+        "sha256": "50caf3a2f34904951745f5efa3d8740bcc9f83bdacb568011bcd51d1838906b6",
+        "bytes": 1015
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-north-32x64.png",
+        "sha256": "6d4745031bc15e6d6aacee482ef1c07af2926a3db0e827a4665569e14269154c",
+        "bytes": 1226
+      }
+    ],
+    "idleAnms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-idle-west.anm",
+        "sha256": "1f8d3ff7f6483ea37aeb3d344e4476e8255f5d3f7fb5a450428b9cfe7420140a",
+        "bytes": 65
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-idle-east.anm",
+        "sha256": "5ad410b8715be7fecca6b856501630f5ba0c54e1a00cd35838cbf0c6c0ebc624",
+        "bytes": 65
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-idle-north.anm",
+        "sha256": "9f8d455efdd676de8573a07243f6099bfa18f8c89644e11ddcb71a505ed0a087",
+        "bytes": 66
+      }
+    ],
+    "readback": {
+      "directions": {
+        "west": {
+          "file": "candidate-idle-west.anm",
+          "frames": [
+            "beetle-west-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "east": {
+          "file": "candidate-idle-east.anm",
+          "frames": [
+            "beetle-east-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "north": {
+          "file": "candidate-idle-north.anm",
+          "frames": [
+            "beetle-north-32x64.png"
+          ],
+          "delay": 0.15
+        }
+      }
+    }
+  }
 }
