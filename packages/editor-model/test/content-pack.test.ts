@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BinaryReader, readBoard, readCharacter, readItem, readMainFile, readZip, utf8Decode, utf8Encode } from "@tk-reawakened/core";
+import { BinaryReader, readAnimation, readBoard, readCharacter, readItem, readMainFile, readZip, utf8Decode, utf8Encode, writeAnimation } from "@tk-reawakened/core";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { platformOk } from "@tk-reawakened/platform-services";
 import {
@@ -191,22 +191,89 @@ test("bytes are verified before anything is written; a tampered file writes no p
   const clip = OPENING.read("Misc/characters/hero/walk-east.anm");
   const east1 = OPENING.read("Bitmap/characters/hero/east-01.png");
   const east2 = OPENING.read("Bitmap/characters/hero/east-02.png");
-  if (clip === undefined || east1 === undefined || east2 === undefined) throw new Error("the opening pack must carry the hero walk clip");
+  const east3 = OPENING.read("Bitmap/characters/hero/east-03.png");
+  const east4 = OPENING.read("Bitmap/characters/hero/east-04.png");
+  if (clip === undefined || east1 === undefined || east2 === undefined || east3 === undefined || east4 === undefined) throw new Error("the opening pack must carry the hero walk clip");
   const animations = fixturePack("anim-library", "library", [
     { path: "Misc/characters/hero/walk-east.anm", bytes: clip, purpose: "real hero walk clip" },
     { path: "Bitmap/characters/hero/east-01.png", bytes: east1, purpose: "frame one" },
     { path: "Bitmap/characters/hero/east-02.png", bytes: east2, purpose: "frame two" },
+    { path: "Bitmap/characters/hero/east-03.png", bytes: east3, purpose: "frame three" },
+    { path: "Bitmap/characters/hero/east-04.png", bytes: east4, purpose: "frame four" },
     { path: "Notices/anim-library.md", bytes: utf8Encode("# anim-library\n"), purpose: "notice" },
   ]);
   const animationTheme = fixturePack("anim-theme", "theme", [
     { path: "Bitmap/theme/anim.png", bytes: utf8Encode("anim theme"), purpose: "theme asset" },
     { path: "Notices/anim-theme.md", bytes: utf8Encode("# anim-theme\n"), purpose: "notice" },
   ], [{ id: "anim-library", version: "1.0.0" }], { "anim-library": ["Misc/characters/hero/walk-east.anm", "Bitmap/characters/hero/east-01.png"] });
-  const missingFrame = planContentInstall({ release: "anim-test", packs: [animations, animationTheme] }, ["anim-theme"]);
-  ok(!missingFrame.ok);
-  if (!missingFrame.ok) match(missingFrame.problems.join(" "), /characters\/hero\/east-02\.png/);
-  const completeAnimation = planContentInstall({ release: "anim-test", packs: [animations, animationTheme] }, ["anim-theme", "anim-library"]);
+  let animationReads = 0;
+  const countedAnimations = { ...animations, read: (path: string) => { animationReads += 1; return animations.read(path); } };
+  const missingFrame = planContentInstall({ release: "anim-test", packs: [countedAnimations, animationTheme] }, ["anim-theme"]);
+  ok(missingFrame.ok, missingFrame.ok ? "" : missingFrame.problems.join(" "));
+  equal(animationReads, 0, "planning is metadata-only and reads no animation bytes");
+  if (missingFrame.ok) {
+    const missingCheck = await verifyContentInstall(missingFrame.plan);
+    ok(!missingCheck.ok);
+    if (!missingCheck.ok) match(missingCheck.message, /characters\/hero\/east-02\.png/);
+  }
+  const completeTheme = fixturePack("anim-complete", "theme", [
+    { path: "Bitmap/theme/complete.png", bytes: utf8Encode("complete theme"), purpose: "theme asset" },
+    { path: "Notices/anim-complete.md", bytes: utf8Encode("# anim-complete\n"), purpose: "notice" },
+  ], [{ id: "anim-library", version: "1.0.0" }], { "anim-library": ["Misc/characters/hero/walk-east.anm", "Bitmap/characters/hero/east-01.png", "Bitmap/characters/hero/east-02.png", "Bitmap/characters/hero/east-03.png", "Bitmap/characters/hero/east-04.png"] });
+  const completeAnimation = planContentInstall({ release: "anim-test", packs: [animations, completeTheme] }, ["anim-complete"]);
   ok(completeAnimation.ok, completeAnimation.ok ? "" : completeAnimation.problems.join(" "));
+  if (completeAnimation.ok) {
+    const completeCheck = await verifyContentInstall(completeAnimation.plan);
+    ok(completeCheck.ok, completeCheck.ok ? "" : completeCheck.message);
+  }
+
+  const wrongFolder = fixturePack("wrong-library", "library", [
+    { path: "Misc/characters/hero/walk-east.anm", bytes: clip, purpose: "real hero walk clip" },
+    { path: "Bitmap/other/east-01.png", bytes: east1, purpose: "wrong-folder frame" },
+    { path: "Bitmap/other/east-02.png", bytes: east2, purpose: "wrong-folder frame" },
+    { path: "Bitmap/other/east-03.png", bytes: east3, purpose: "wrong-folder frame" },
+    { path: "Bitmap/other/east-04.png", bytes: east4, purpose: "wrong-folder frame" },
+    { path: "Notices/wrong-library.md", bytes: utf8Encode("# wrong-library\n"), purpose: "notice" },
+  ]);
+  const wrongTheme = fixturePack("wrong-theme", "theme", [
+    { path: "Bitmap/theme/wrong.png", bytes: utf8Encode("wrong theme"), purpose: "theme asset" },
+    { path: "Notices/wrong-theme.md", bytes: utf8Encode("# wrong-theme\n"), purpose: "notice" },
+  ], [{ id: "wrong-library", version: "1.0.0" }], { "wrong-library": ["Misc/characters/hero/walk-east.anm", "Bitmap/other/east-01.png", "Bitmap/other/east-02.png", "Bitmap/other/east-03.png", "Bitmap/other/east-04.png"] });
+  const wrongFolderPlan = planContentInstall({ release: "wrong-test", packs: [wrongFolder, wrongTheme] }, ["wrong-theme"]);
+  ok(wrongFolderPlan.ok, wrongFolderPlan.ok ? "" : wrongFolderPlan.problems.join(" "));
+  if (wrongFolderPlan.ok) {
+    const wrongCheck = await verifyContentInstall(wrongFolderPlan.plan);
+    ok(!wrongCheck.ok, "a wrong-folder basename match is not accepted");
+    if (!wrongCheck.ok) match(wrongCheck.message, /characters\/hero\/east-0[12]\.png/);
+  }
+
+  const clipModel = readAnimation(new BinaryReader(clip, "walk-east.anm"));
+  if (!clipModel.ok) throw new Error(clipModel.error.message);
+  const tileClip = writeAnimation({ ...clipModel.value, frames: clipModel.value.frames.map((frame) => ({ ...frame, image: "hero.tst1" })) });
+  if (!tileClip.ok) throw new Error(tileClip.error.message);
+  const tileLibrary = fixturePack("tile-library", "library", [
+    { path: "Misc/characters/hero/tile.anm", bytes: tileClip.value, purpose: "real tile animation" },
+    { path: "Notices/tile-library.md", bytes: utf8Encode("# tile-library\n"), purpose: "notice" },
+  ]);
+  const tileTheme = fixturePack("tile-theme", "theme", [
+    { path: "Bitmap/theme/tile.png", bytes: utf8Encode("tile theme"), purpose: "theme asset" },
+    { path: "Notices/tile-theme.md", bytes: utf8Encode("# tile-theme\n"), purpose: "notice" },
+  ], [{ id: "tile-library", version: "1.0.0" }], { "tile-library": ["Misc/characters/hero/tile.anm"] });
+  const tilePlan = planContentInstall({ release: "tile-test", packs: [tileLibrary, tileTheme] }, ["tile-theme"]);
+  ok(tilePlan.ok, tilePlan.ok ? "" : tilePlan.problems.join(" "));
+  if (tilePlan.ok) {
+    const tileCheck = await verifyContentInstall(tilePlan.plan);
+    ok(!tileCheck.ok, "an indexed tile reference needs its tileset");
+    if (!tileCheck.ok) match(tileCheck.message, /hero\.tst/);
+  }
+
+  const demoTheme = fixturePack("demo-theme", "theme", [
+    { path: "Bitmap/theme/demo.png", bytes: utf8Encode("demo theme"), purpose: "theme asset" },
+    { path: "Notices/demo-theme.md", bytes: utf8Encode("# demo-theme\n"), purpose: "notice" },
+  ], [{ id: OPENING.manifest.id, version: OPENING.manifest.version }], { [OPENING.manifest.id]: ["Prg/start.prg"] });
+  const demoRefused = planContentInstall({ release: "demo-test", packs: [OPENING, demoTheme] }, ["demo-theme"]);
+  ok(!demoRefused.ok);
+  if (!demoRefused.ok) match(demoRefused.problems.join(" "), /only on library packs/);
 
   const host = createMemoryPlatformServices({ files: {} });
   const refused = await createNewProject(host.fs, { gameName: "Demo", mainFile: "Demo.gam", starters: ["tampered"] }, [starter]);
@@ -430,6 +497,25 @@ test("a theme selection installs only its named dependency files through creatio
     const shared = planContentInstall({ release: "theme-test", packs: [library, theme, wrapper] }, order);
     ok(shared.ok, shared.ok ? "" : shared.problems.join(" "));
     if (shared.ok) ok(shared.plan.files.some((file) => file.path === "Bitmap/library/icons/b.png"), `an unrestricted transitive request wins in order ${order.join(",")}`);
+  }
+
+  const inheritedLibrary = fixturePack("constructor", "library", [
+    { path: "Bitmap/library/icons/a.png", bytes: iconA, purpose: "selected icon" },
+    { path: "Bitmap/library/icons/b.png", bytes: iconB, purpose: "unselected icon" },
+    { path: "Notices/constructor.md", bytes: utf8Encode("# constructor\n"), purpose: "notice" },
+  ]);
+  const emptySelection = fixturePack("empty-selection", "theme", [
+    { path: "Bitmap/theme/empty.png", bytes: utf8Encode("empty theme"), purpose: "theme asset" },
+    { path: "Notices/empty-selection.md", bytes: utf8Encode("# empty-selection\n"), purpose: "notice" },
+  ], [{ id: "constructor", version: "1.0.0" }], {});
+  const subsetSelection = fixturePack("subset-selection", "theme", [
+    { path: "Bitmap/theme/subset.png", bytes: utf8Encode("subset theme"), purpose: "theme asset" },
+    { path: "Notices/subset-selection.md", bytes: utf8Encode("# subset-selection\n"), purpose: "notice" },
+  ], [{ id: "constructor", version: "1.0.0" }], { constructor: ["Bitmap/library/icons/a.png"] });
+  for (const order of [["empty-selection", "subset-selection"], ["subset-selection", "empty-selection"]]) {
+    const inherited = planContentInstall({ release: "theme-test", packs: [inheritedLibrary, emptySelection, subsetSelection] }, order);
+    ok(inherited.ok, inherited.ok ? "" : inherited.problems.join(" "));
+    if (inherited.ok) ok(inherited.plan.files.some((file) => file.path === "Bitmap/library/icons/b.png"), `an empty selection accepts an inherited key in order ${order.join(",")}`);
   }
 
   const editorOnly = fixturePack("theme-icons", "library", [

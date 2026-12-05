@@ -12,7 +12,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 // The model's source is imported directly so the first run does not need an editor build that already embeds content.
-import { parsePackManifest, planContentInstall } from "../../packages/editor-model/src/content-pack.ts";
+import { animationClosureProblems, parsePackManifest, planContentInstall } from "../../packages/editor-model/src/content-pack.ts";
 
 const checkOnly = process.argv.includes("--check");
 const rootFlag = process.argv.indexOf("--root");
@@ -75,10 +75,14 @@ export function loadPacks() {
 /** Check every theme selection against the complete set of loaded packs before anything is written. */
 export function validateSelections(packs) {
   const catalog = { release: RELEASE, packs: packs.map((pack) => ({ manifest: pack.manifest, read: (path) => pack.files.get(path) })) };
+  const bytesByPath = new Map();
+  for (const pack of packs) for (const [path, bytes] of pack.files) bytesByPath.set(path, bytes);
   for (const pack of packs) {
     if (pack.manifest.kind !== "theme") continue;
     const planned = planContentInstall(catalog, [pack.manifest.id]);
     if (!planned.ok) throw new Error(`theme ${pack.manifest.id} selection is invalid: ${planned.problems.join(" ")}`);
+    const closure = animationClosureProblems(planned.plan.files.map((file) => file.path), (path) => bytesByPath.get(path));
+    if (closure.length > 0) throw new Error(`theme ${pack.manifest.id} animation selection is invalid: ${closure.join(" ")}`);
   }
 }
 

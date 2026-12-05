@@ -1,4 +1,4 @@
-import { ASSET_FOLDERS, BinaryReader, classifyImageReference, foldPath, readAnimation, stripTypeFolder } from "@tk-reawakened/core";
+import { ASSET_FOLDERS, BinaryReader, PACKAGE_ROOT, classifyImageReference, createAssetIndex, foldPath, readAnimation, resolveAsset, resolveTileReference, stripTypeFolder } from "@tk-reawakened/core";
 import { exporterExcludesPath } from "./packaging-exclusions.ts";
 import type { StarterContribution, StarterDefinition } from "./new-project.ts";
 import { sha256Hex } from "./document-history.ts";
@@ -357,6 +357,12 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
   const subsets = new Map<string, Set<string>>();
   const full = new Set<string>(selection);
   for (const pack of ordered) {
+    if (pack.manifest.kind === "theme") {
+      for (const dependency of pack.manifest.dependsOn) {
+        const found = byId.get(dependency.id);
+        if (found !== undefined && found.manifest.kind !== "library") problems.push(`${pack.manifest.id} may depend only on library packs; ${dependency.id} is ${found.manifest.kind}.`);
+      }
+    }
     const chosen = pack.manifest.selection;
     const direct = new Set(pack.manifest.dependsOn.map((dependency) => dependency.id));
     if (chosen !== undefined) {
@@ -387,7 +393,7 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
       }
     }
     // An edge the owning theme does not restrict asks for the whole dependency, whatever other routes request.
-    for (const dependency of pack.manifest.dependsOn) if (chosen === undefined || chosen[dependency.id] === undefined) full.add(dependency.id);
+    for (const dependency of pack.manifest.dependsOn) if (chosen === undefined || !Object.hasOwn(chosen, dependency.id)) full.add(dependency.id);
   }
   if (problems.length > 0) return { ok: false, problems };
 
@@ -406,41 +412,6 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
     }
   }
 
-  // A curated animation is unusable if its frames point at pictures the write set does not contain. Check only packs
-  // whose files a theme curated (or the theme's own files); full library/demo installs already carry every file.
-  const installed = new Set(merged.keys());
-  const checkedAnimations = new Set<string>();
-  for (const pack of ordered) {
-    const subset = subsetFor(pack.manifest.id);
-    if (subset === undefined && pack.manifest.selection === undefined) continue;
-    for (const file of pack.manifest.files) {
-      if (!foldPath(file.path).endsWith(".anm") || (subset !== undefined && !subset.has(file.path))) continue;
-      const key = foldPath(file.path);
-      if (checkedAnimations.has(key)) continue;
-      checkedAnimations.add(key);
-      const bytes = pack.read(file.path);
-      if (bytes === undefined) {
-        problems.push(`${pack.manifest.id} selects ${file.path}, but its bytes are missing.`);
-        continue;
-      }
-      const parsed = readAnimation(new BinaryReader(bytes, file.path));
-      if (!parsed.ok) {
-        problems.push(`${pack.manifest.id} selects ${file.path}, which is not a readable animation: ${parsed.error.message}`);
-        continue;
-      }
-      if (parsed.value.frames.length === 0) {
-        problems.push(`${pack.manifest.id} selects ${file.path}, which has no playable frames.`);
-        continue;
-      }
-      for (const frame of parsed.value.frames) {
-        const reference = classifyImageReference(frame.image);
-        if (reference.kind === "empty" || reference.kind === "tile") continue;
-        const wanted = foldPath(reference.path.replaceAll("\\", "/"));
-        const present = [...installed].some((path) => path === wanted || path.endsWith(`/${wanted}`));
-        if (!present) problems.push(`${pack.manifest.id} selects ${file.path}, but its frame references ${reference.path}, which the selection does not include.`);
-      }
-    }
-  }
   const starts = ordered.filter((pack) => pack.manifest.start !== undefined);
   if (starts.length > 1) problems.push(`${starts.map((pack) => pack.manifest.id).join(" and ")} both set the game's start. Choose one.`);
   if (problems.length > 0) return { ok: false, problems };
@@ -457,6 +428,44 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
 
 export type VerifiedWriteSet = { readonly ok: true; readonly files: ReadonlyMap<string, Uint8Array> } | { readonly ok: false; readonly message: string };
 
+/**
+ * Check every installed `.anm` against the same typed resolver playback uses (`resolveAsset`/`resolveTileReference`),
+ * over the final write set. Runs on the verified immutable snapshots the writer receives, never on a planner read.
+ */
+export function animationClosureProblems(paths: readonly string[], read: (path: string) => Uint8Array | undefined): string[] {
+  const problems: string[] = [];
+  const index = createAssetIndex(paths);
+  for (const path of paths) {
+    if (!foldPath(path).endsWith(".anm")) continue;
+    const bytes = read(path);
+    if (bytes === undefined) {
+      problems.push(`${path}: its bytes are missing.`);
+      continue;
+    }
+    const parsed = readAnimation(new BinaryReader(bytes, path));
+    if (!parsed.ok) {
+      problems.push(`${path}: it is not a readable animation: ${parsed.error.message}`);
+      continue;
+    }
+    if (parsed.value.frames.length === 0) {
+      problems.push(`${path}: it has no playable frames.`);
+      continue;
+    }
+    for (const frame of parsed.value.frames) {
+      const reference = classifyImageReference(frame.image);
+      if (reference.kind === "empty") continue;
+      let resolved = false;
+      if (reference.kind === "tile") resolved = resolveAsset(index, PACKAGE_ROOT, "tiles", reference.tileset).ok;
+      else if (reference.kind === "singleTile") {
+        const single = resolveTileReference(index, PACKAGE_ROOT, reference.path);
+        resolved = single.ok && single.value.kind === "singleTile";
+      } else resolved = resolveAsset(index, PACKAGE_ROOT, "bitmaps", reference.path).ok;
+      if (!resolved) problems.push(`${path}: frame "${frame.image}" does not resolve against the installed assets.`);
+    }
+  }
+  return problems;
+}
+
 /** Read every file, copy it, and compare the copy's size and hash with the manifest; the returned bytes belong to this verification. */
 export async function verifyContentInstall(plan: ContentInstallPlan): Promise<VerifiedWriteSet> {
   const kept = new Map<string, Uint8Array>();
@@ -469,6 +478,8 @@ export async function verifyContentInstall(plan: ContentInstallPlan): Promise<Ve
     if (await sha256Hex(copy) !== file.sha256) return { ok: false, message: `${file.path} does not match the SHA-256 its pack records.` };
     kept.set(file.path, copy);
   }
+  const closure = animationClosureProblems([...kept.keys()], (path) => kept.get(path));
+  if (closure.length > 0) return { ok: false, message: closure[0]! };
   return { ok: true, files: kept };
 }
 
