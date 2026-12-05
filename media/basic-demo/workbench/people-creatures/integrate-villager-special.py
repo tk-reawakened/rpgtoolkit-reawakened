@@ -9,7 +9,10 @@ SRC=ARCHIVE/'Bitmap/characters/townsperson-villager'; BST=ARCHIVE/'Bitmap/battle
 # world: reviewed candidate, east A/C/B/D and west mirrored
 for d in ('south','north'):
     for i,l in enumerate('abcd',1): Image.open(CAND/f'villager-walk-{d}-{l}-32x64.png').convert('RGBA').save(SRC/f'{d}-0{i}.png')
-east=[Image.open(CAND/f'villager-walk-east-{l}-32x64.png').convert('RGBA') for l in 'acbd']
+raw_east=[Image.open(CAND/f'villager-walk-east-{l}-32x64.png').convert('RGBA') for l in 'acbd']
+def planted(im):
+    out=Image.new('RGBA',(32,64)); out.alpha_composite(im,(0,2)); return out
+east=[planted(x) for x in raw_east]
 west=[ImageOps.mirror(x) for x in east]
 for i,im in enumerate(east,1): im.save(SRC/f'east-0{i}.png')
 for i,im in enumerate(west,1): im.save(SRC/f'west-0{i}.png')

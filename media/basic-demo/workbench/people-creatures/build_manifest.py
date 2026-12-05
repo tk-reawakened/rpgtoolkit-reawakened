@@ -158,7 +158,7 @@ def main():
         world_map = f"workbench/character-walk/{ident}-atlas.json" if ident in ("hero", "mum") else f"workbench/people-creatures/atlases/{ident}-world.json"
         battle_map = f"workbench/people-creatures/atlases/{ident}-battle.json"
         assets.append({
-            "id": ident, "name": name, "kind": "person", "role": role, "existingArt": existing, "purpose": note, **({"reviewedWest": True} if ident == "darren" else {}),
+            "id": ident, "name": name, "kind": "person", "role": role, "existingArt": existing, "purpose": note, **({"reviewedWest": True} if ident == "darren" else {}), **({"reviewedIdle": True} if ident == "townsperson-villager" else {}),
             "designAuthority": ("supplied reference; preserved, not redrawn" if existing
                                else ("name and role are established; appearance is NOT established - provisional library art, not a depiction" if ident in ("destiny", "pip", "darren")
                                      else "generic library archetype; no established identity")),

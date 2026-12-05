@@ -695,6 +695,7 @@
       "role": "townsperson",
       "existingArt": false,
       "purpose": "A generic villager in a green dress. A library archetype with no established identity.",
+      "reviewedIdle": true,
       "designAuthority": "generic library archetype; no established identity",
       "source": {
         "world": "reviewed-villager-candidate",
@@ -3727,6 +3728,34 @@
       "source": "reviewed-villager-candidate"
     },
     {
+      "path": "Bitmap/characters/townsperson-villager/idle-east-01.png",
+      "bytes": 3106,
+      "sha256": "6fede2fc6249ce7db5ed0cbcac0bead8f32717043f8eae7c04cdefbbc7f6f867",
+      "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
+      "source": "reviewed-villager-candidate"
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/idle-north-01.png",
+      "bytes": 3157,
+      "sha256": "4c50efed3db3204314cf786dd7096f17967eb9199ef0474a9ea5c5131b70df21",
+      "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
+      "source": "reviewed-villager-candidate"
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/idle-south-01.png",
+      "bytes": 3427,
+      "sha256": "e7877538c1e539f93b9d1191f61ba75c21e05166a7c579fdebbe062d6425f709",
+      "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
+      "source": "reviewed-villager-candidate"
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/idle-west-01.png",
+      "bytes": 2969,
+      "sha256": "c1c2055942e4892ae28dda72b7d9b228cc0c768ab95873d664bcf1d63892b54f",
+      "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
+      "source": "reviewed-villager-candidate"
+    },
+    {
       "path": "Bitmap/characters/townsperson-villager/north-01.png",
       "bytes": 3288,
       "sha256": "4f1c520720dfb9e6d5156372cb3a7c5944193d15c9ace2f470f2f924e215d3c4",
@@ -5534,29 +5563,29 @@
     },
     {
       "path": "Misc/characters/townsperson-villager/idle-east.anm",
-      "bytes": 87,
-      "sha256": "774a2bb83f43c71d5c83f6f96020b2fa63f625cd3cc2fcdbf021d2369dbb9e03",
+      "bytes": 92,
+      "sha256": "2b5747af7eb3b3d5d7ce0c48fc31307e0e11de047c0bc8f03d3777f3519d7c4a",
       "purpose": "Villager walk or idle clip",
       "source": "clip-and-actor-writers"
     },
     {
       "path": "Misc/characters/townsperson-villager/idle-north.anm",
-      "bytes": 88,
-      "sha256": "c077989d8f610fe65f11dae45988b8133e8e207e4212fb676f469d57ade35078",
+      "bytes": 93,
+      "sha256": "a23722568ca6fc15a17d55b50bc06b651b0d1fa1383937f141e29f40028a78ac",
       "purpose": "Villager walk or idle clip",
       "source": "clip-and-actor-writers"
     },
     {
       "path": "Misc/characters/townsperson-villager/idle-south.anm",
-      "bytes": 88,
-      "sha256": "760d34883f62dc230ce4a55926e08fd77d0c8363d62cc017b5e540a7b788ef63",
+      "bytes": 93,
+      "sha256": "b4ce9a0c1e8ce3529a2322206407d86a04081f2bf66071307a3298bf442033ba",
       "purpose": "Villager walk or idle clip",
       "source": "clip-and-actor-writers"
     },
     {
       "path": "Misc/characters/townsperson-villager/idle-west.anm",
-      "bytes": 87,
-      "sha256": "98618d665932c7706f022c5a574235928d2bdb6255fbdd35d3f2eac796a796b7",
+      "bytes": 92,
+      "sha256": "fb7bc4256e10e911897c239aa65eb38a01fa473d70c3c5f45a695d6eb75bcd78",
       "purpose": "Villager walk or idle clip",
       "source": "clip-and-actor-writers"
     },
@@ -5570,14 +5599,14 @@
     {
       "path": "Misc/characters/townsperson-villager/walk-north.anm",
       "bytes": 238,
-      "sha256": "d69792a6d06a77bfb6bfe6e8f3f8205d91521afa1bfc25d389b0224ca7e7db84",
+      "sha256": "494384de8fea2868a3a1ae604d600da64cbf2da38381d566e97ff2f7e9114d31",
       "purpose": "Villager walk or idle clip",
       "source": "clip-and-actor-writers"
     },
     {
       "path": "Misc/characters/townsperson-villager/walk-south.anm",
       "bytes": 238,
-      "sha256": "9668330720f9cf8fea3886f7dafdf13bd5bfeae24e18d42ad95098678a14fd1a",
+      "sha256": "357fef99687b532cd04f03e836fdbd6e5b1802db359a01a706351d1d89486521",
       "purpose": "Villager walk or idle clip",
       "source": "clip-and-actor-writers"
     },

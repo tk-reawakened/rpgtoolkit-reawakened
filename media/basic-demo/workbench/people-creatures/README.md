@@ -20,18 +20,13 @@ Hero and Mum keep the supplied walking art. Their battle stances are new files d
 
 ## Rebuilding
 
-From the repository root:
+From the repository root, use the promoted-input rebuild, not the retired procedural generator:
 
 ```bash
-python3 media/basic-demo/workbench/people-creatures/build.py          # frames and atlases from the drawing code
-node   media/basic-demo/workbench/people-creatures/write-animations.mjs  # .anm clips
-node   media/basic-demo/workbench/people-creatures/write-actors.mjs      # .tem and .ene starter files
-python3 media/basic-demo/workbench/people-creatures/build_manifest.py    # manifest and notice, with real hashes
-node   media/basic-demo/workbench/people-creatures/proof-images.mjs      # real battle-screen proof
-python3 media/basic-demo/workbench/people-creatures/review.py            # world and battle contact sheets
+bash media/basic-demo/workbench/people-creatures/rebuild-reviewed-archive.sh
 ```
 
-`build.py` refuses a frame that is empty, soft-alpha, outside its cell or off the baseline, so a broken pose cannot be committed silently.
+That script re-applies the reviewed Darren north/south derived cels from their committed raw source, the reviewed pfleged wolf/Darren archive bytes, the reviewed Villager identity and its approved additional special pose, then regenerates the manifest. It hashes the complete archive, maps, manifest and notice before and after and fails unless the rerun is byte-identical. `build.py` is retired and must not be run; it would overwrite the reviewed promoted art with placeholders.
 
 ## Format decisions
 

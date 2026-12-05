@@ -59,6 +59,7 @@ type Asset = {
   readonly kind: "person" | "creature";
   readonly existingArt: boolean;
   readonly reviewedWest?: boolean;
+  readonly reviewedIdle?: boolean;
   readonly source: { readonly world: string; readonly battle: string };
   readonly world: { readonly clips: Readonly<Record<string, string>> };
   readonly battle: { readonly facing: string; readonly stances: Readonly<Record<string, string>> };
@@ -200,7 +201,7 @@ test("every person and creature has all four directions as 32x64 clips on one ba
         ok(box.count > 40 && box.left >= 0 && box.right <= 31 && box.top >= 0, `${frame.path} is a drawn figure inside its cell`);
       }
       // The standing frame is the first walk frame, and its feet (or base) sit on the shared baseline row 62.
-      equal(idle.frames[0]!.path, walk.frames[0]!.path, `${where} ${direction} idle reuses the first walking frame`);
+      if (!asset.reviewedIdle) equal(idle.frames[0]!.path, walk.frames[0]!.path, `${where} ${direction} idle reuses the first walking frame`);
       equal(extent(walk.frames[0]!).bottom, 62, `${where} ${direction} standing baseline`);
       if (asset.kind === "person") for (const frame of walk.frames) equal(extent(frame).bottom, 62, `${frame.path} walking baseline`);
     }
