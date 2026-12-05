@@ -239,8 +239,8 @@
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-d-32x64.png",
-        "sha256": "97804c892357b99a2973dcec35a3f0eb3939cc97d09dae76d27a1e8c1b7d6951",
-        "bytes": 3189
+        "sha256": "ab4e20002ac64f5a0593406fbc288abfb13e84c1a51ad59e5cda2cb2a8d07a47",
+        "bytes": 3188
       }
     ],
     "anms": [
@@ -342,8 +342,8 @@
           "headCenterX": 14.57,
           "bottomRow": 62,
           "soleX": [
-            11,
-            16
+            15,
+            20
           ]
         }
       ],
@@ -353,13 +353,23 @@
         "headCenterDriftPx": 0.99,
         "solePairLeftDeltaPx": {
           "AtoC": -1,
-          "BtoD": -4
+          "BtoD": 0
         },
         "minSideMarginPx": 4
       },
-      "note": "Frames A/C from the grounded four-pose sheet; B/D are the same sheet. Heads are smooth within 0.99 px; the B->D planted-sole left edge still differs by 4 px (generated drawing), recorded as a known limitation to regenerate, not claimed fixed. Phone-side margins are >=4 px, satisfying the 1 px clearance constraint."
+      "cleanup": "D lower band (rows 52-63) shifted +4 px after derivation to align the planted sole with B; head/body unchanged. Pre-clean cel kept as destiny-walk-d-32x64-preclean.png.",
+      "note": "B->D sole left delta is now 0 px; A->C is -1 px. Head drift 0.99 px. Phone-side margins >=4 px."
     },
-    "limitation": "B->D planted sole slides 4 px (drawing); tracked as #4668. Heads drift 0.99 px; side margins >=4 px. Not claimed as a finished walk.",
-    "recordedAt": "2026-12-05T16:19:06+00:00"
+    "limitation": "B->D sole fixed at cel level (#4668 pending review/merge); A->C remains -1 px. Other directions and story poses remain.",
+    "recordedAt": "2026-12-05T16:19:06+00:00",
+    "cleanup": {
+      "preClean": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-d-32x64-preclean.png",
+        "sha256": "97804c892357b99a2973dcec35a3f0eb3939cc97d09dae76d27a1e8c1b7d6951",
+        "bytes": 3189
+      },
+      "operation": "rows 52-63 shifted +4 px in D to align the planted sole with B; head/body/phone untouched",
+      "result": "B->D sole left delta 0 px; head drift 0.99 px; margins >=4 px"
+    }
   }
 }

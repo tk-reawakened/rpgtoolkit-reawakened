@@ -54,8 +54,9 @@ phone (or a pose that brings it inward); do not crop it at the cell edge.
   both written with the project writer and read back with `readAnimation` (`destiny-anim.json`).
 - `plate-walk-cycle.png` (1x/8x) and `plate-walk-cadence.gif` (150 ms/frame) show the slice.
 - Measured (`walk-cadence.json`): head top drift 0 px, head-centre drift **0.99 px**; sole left-edge delta A->C **-1 px**,
-  **B->D -4 px**. The B->D slide is a known drawing limitation tracked as **#4668**; a second generation did not fix it,
-  so this slice does not claim a finished walk. East/west/north directions and story poses remain.
+  **B->D 0 px**. The B->D slide was fixed by a cel-level cleanup: rows 52-63 of the D frame were shifted +4 px so its
+  planted sole matches B; the head/body, phone and coat are unchanged and the pre-clean cel is kept. #4668 stays open
+  until this is reviewed and merged. East/west/north directions and story poses remain.
 - These ANMs are candidate proof assets under `proof/`; nothing is installed in `Misc/` or the manifest.
 
 ## Next (only after independent review)

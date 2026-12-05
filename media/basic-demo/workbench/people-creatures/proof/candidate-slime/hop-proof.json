@@ -1,0 +1,65 @@
+{
+  "clip": "candidate-hop-south.anm",
+  "cadenceSeconds": 0.15,
+  "frames": [
+    {
+      "pose": "rest",
+      "bbox": [
+        2,
+        43,
+        29,
+        63
+      ],
+      "margins": [
+        2,
+        3
+      ],
+      "height": 20,
+      "width": 27,
+      "darkFacePixels": 27
+    },
+    {
+      "pose": "hop",
+      "bbox": [
+        3,
+        27,
+        29,
+        50
+      ],
+      "margins": [
+        3,
+        3
+      ],
+      "height": 23,
+      "width": 26,
+      "darkFacePixels": 34
+    },
+    {
+      "pose": "squash",
+      "bbox": [
+        2,
+        50,
+        30,
+        63
+      ],
+      "margins": [
+        2,
+        2
+      ],
+      "height": 13,
+      "width": 28,
+      "darkFacePixels": 19
+    }
+  ],
+  "checks": {
+    "insideCell": true,
+    "minMarginPx": 2,
+    "eyesReadable": true,
+    "squashWithinCellAtMax": [
+      2,
+      2
+    ],
+    "airborneBaseLifted": true
+  },
+  "note": "Four-frame hop (rest, air, squash, rest) at 0.15 s. The air frame is lifted 12 px; squash keeps 2 px side margins and 19 dark face pixels; hop 34; rest 27."
+}
