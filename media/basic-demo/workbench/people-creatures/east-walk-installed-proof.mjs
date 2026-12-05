@@ -150,6 +150,7 @@ const planted = {
 };
 planted.nearSpreadPx = Math.max(...planted.nearWorld) - Math.min(...planted.nearWorld);
 planted.farSpreadPx = Math.max(...planted.farWorld) - Math.min(...planted.farWorld);
+if (planted.nearSpreadPx > 2 || planted.farSpreadPx > 2) throw new Error(`installed candidate planting failed: ${JSON.stringify(planted)}`);
 for (let i = 0; i < steady.length; i += 1) writeFileSync(`${out}/east-walk-installed-${role}-${direction}-${i + 1}.png`, png(steady[i].width, steady[i].height, steady[i].rgba));
 const report = {
   pack: sourcePack, install: "planContentInstall + verifyContentInstall into a fresh project", direction: "east",
