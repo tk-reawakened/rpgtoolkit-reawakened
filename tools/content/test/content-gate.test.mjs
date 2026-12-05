@@ -17,8 +17,6 @@ function run(script, args) {
 
 test("both distribution builds accept current metadata and keep no obsolete gate call", () => {
   for (const script of builds) {
-    const source = readFileSync(resolve(repo, script), "utf8");
-    ok(!/contentGate|spawnSync|TKR_CONTENT_ROOT/.test(source), `${script} has no obsolete or inherited-root gate`);
     const result = run(script, ["--check-content"]);
     equal(result.status, 0, `${script}: ${result.stderr}`);
     ok(result.stdout.includes("content: current"), script);

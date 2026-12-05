@@ -68,3 +68,20 @@ test("a later symlinked destination is refused before the manifest is replaced",
   equal(readFileSync(join(target, "pack.json"), "utf8"), manifestBefore, "the manifest was not replaced");
   equal(readFileSync(outside, "utf8"), "outside", "the linked target was not written");
 });
+
+test("a later destination of the wrong type is refused before any earlier asset is replaced", () => {
+  const target = temp("tkr-pack-shape-");
+  const first = spawnSync(process.execPath, [AUTHOR], { env: { ...process.env, TKR_CONTENT_PACK_DIR: target }, encoding: "utf8" });
+  equal(first.status, 0, first.stderr);
+  const earlier = join(target, "files", "Boards", "home.brd");
+  writeFileSync(earlier, "distinct earlier bytes");
+  const manifestBefore = readFileSync(join(target, "pack.json"), "utf8");
+  const later = join(target, "files", "Tiles", "home-interior.tst");
+  rmSync(later);
+  mkdirSync(later);
+  const again = spawnSync(process.execPath, [AUTHOR], { env: { ...process.env, TKR_CONTENT_PACK_DIR: target }, encoding: "utf8" });
+  equal(again.status, 1, again.stderr);
+  ok(/not a file/.test(again.stderr), again.stderr);
+  equal(readFileSync(earlier, "utf8"), "distinct earlier bytes", "the distinct earlier asset was not replaced");
+  equal(readFileSync(join(target, "pack.json"), "utf8"), manifestBefore, "the manifest was not replaced");
+});

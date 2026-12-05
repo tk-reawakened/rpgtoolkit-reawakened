@@ -471,3 +471,16 @@ test("a leaky inventory cannot hand the author an archive holding an excluded fi
   // Nothing was handed out: no package, no descriptor.
   deepEqual(Object.keys(outcome).includes("value"), false);
 });
+
+test("export refuses a launch reference it cannot resolve exactly", async () => {
+  // The manifest validator rejects this spelling; export independently resolves literally, so prove that too.
+  const { workspace, services } = packageHost({
+    "Main/demo.gam": authoredMain("./boot.prg", "start.brd"),
+    "Prg/boot.prg": utf8Encode("END\n"),
+    "Boards/start.brd": exampleBoard(4),
+  });
+  const outcome = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace, services, mainPath: "Main/demo.gam", version: "1.0.0" });
+  workspace.dispose();
+  ok(!outcome.ok);
+  if (!outcome.ok) match(outcome.message, /startup program/);
+});

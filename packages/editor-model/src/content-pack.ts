@@ -116,7 +116,7 @@ export function packPathProblem(path: string): string | null {
 
 /** The project path a launch reference resolves to, using the exporter's own type-folder stripping; null when unusable. */
 function launchAssetPath(folder: "Prg" | "Boards" | "Chrs", kind: "programs" | "boards" | "characters", reference: string): string | null {
-  const stripped = stripTypeFolder(kind, reference).replaceAll("\\", "/").replace(/^\.\/+/, "");
+  const stripped = stripTypeFolder(kind, reference).replaceAll("\\", "/");
   if (stripped === "" || stripped.startsWith("/") || stripped.split("/").some((part) => part === "" || part === "." || part === "..")) return null;
   return `${folder}/${stripped}`;
 }

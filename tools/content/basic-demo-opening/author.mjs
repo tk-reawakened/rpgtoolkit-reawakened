@@ -58,6 +58,25 @@ function assertNoSymlinkComponents(root, path) {
   return file;
 }
 
+/** Refuse a destination that is not a file, or whose existing ancestor is not a directory, before any write (#4581). */
+function assertDestinationShape(root, path) {
+  const file = contained(root, path);
+  let current = root;
+  const parts = relative(root, file).split(sep);
+  for (let index = 0; index < parts.length; index += 1) {
+    current = join(current, parts[index]);
+    if (!existsSync(current)) continue;
+    const stat = lstatSync(current);
+    if (stat.isSymbolicLink()) throw new Error(`refusing symlinked path component ${relative(root, current)}`);
+    if (index === parts.length - 1) {
+      if (!stat.isFile()) throw new Error(`refusing ${path}: the destination is not a file`);
+    } else if (!stat.isDirectory()) {
+      throw new Error(`refusing ${path}: ${relative(root, current)} is not a directory`);
+    }
+  }
+  return file;
+}
+
 /** Read a file under `root` after refusing symlinks on the file or any parent, so a link cannot redirect the read (#4584). */
 export function readContained(root, path) {
   return new Uint8Array(readFileSync(assertNoSymlinkComponents(root, path)));
@@ -406,7 +425,7 @@ function main(argv) {
     return 0;
   }
   // Preflight every destination before replacing anything, so a later bad path cannot leave a new manifest beside old assets.
-  for (const [path] of tree) assertNoSymlinkComponents(PACK_DIRECTORY, path);
+  for (const [path] of tree) assertDestinationShape(PACK_DIRECTORY, path);
   const ordered = [...tree].filter(([path]) => path !== "pack.json");
   ordered.push(["pack.json", tree.get("pack.json")]);
   for (const [path, bytes] of ordered) {
