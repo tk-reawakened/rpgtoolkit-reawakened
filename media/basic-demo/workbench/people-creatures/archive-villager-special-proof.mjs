@@ -106,6 +106,7 @@ for (let tick = 0; tick < 900 && resolved === null; tick += 1) {
         if (shown.rgba[screen] !== specialFrame.value.rgba[at] || shown.rgba[screen + 1] !== specialFrame.value.rgba[at + 1] || shown.rgba[screen + 2] !== specialFrame.value.rgba[at + 2]) mismatch += 1;
       }
       if (opaque > 40 && mismatch === 0) pose = shown;
+    }
   }
   const partyNow = actorBy("hero.tem"), wolfNow = actorBy("wolf.ene");
   if (resolvedAt === null && partyNow !== undefined && wolfNow !== undefined && partyNow.stats.smp < startSmp && wolfNow.stats.hp < startWolfHp) resolvedAt = tick;
