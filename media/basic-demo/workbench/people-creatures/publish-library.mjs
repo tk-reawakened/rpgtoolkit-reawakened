@@ -1,16 +1,19 @@
 /** Publish people-creatures as the accepted tkr.content-pack: payload files/, strict manifest, provenance payload file. */
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { BinaryReader, readAnimation } from "../../../../packages/core/src/index.ts";
+import { parsePackManifest } from "../../../../packages/editor-model/src/content-pack.ts";
 
 const staging = resolve(process.argv[2] ?? "/tmp/tkr-people-creatures-pack/packs/people-creatures");
 const dest = resolve("content/library/people-creatures");
 const proof = "media/basic-demo/workbench/people-creatures/proof";
+if (!existsSync(staging)) throw new Error(`staging pack is missing: ${staging}`);
+const build = `${dest}.tmp`;
+rmSync(build, { recursive: true, force: true });
 const roles = [["villager","townsperson-villager","person"],["courier","townsperson-courier","person"],["beetle","beetle","creature"],["wolf","wolf","creature"],["wisp","wisp","creature"],["golem","golem","creature"]];
 const familyOf = new Map(roles.map(([id,family]) => [family,id]));
-rmSync(dest, { recursive: true, force: true });
-const filesRoot = join(dest, "files");
+const filesRoot = join(build, "files");
 mkdirSync(filesRoot, { recursive: true });
 function copyDir(dir) { for (const name of readdirSync(join(staging, dir))) { const from = join(staging, dir, name); const to = join(filesRoot, dir, name); if (statSync(from).isDirectory()) { mkdirSync(to, { recursive: true }); copyDir(join(dir, name)); } else { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to); } } }
 for (const dir of ["Bitmap", "Misc", "Chrs", "Enemy"]) copyDir(dir);
@@ -85,6 +88,11 @@ const pack = {
   sources,
   files: all.map((path) => { const bytes = readFileSync(join(filesRoot, path)); return { path, bytes: bytes.length, sha256: hash(bytes), purpose: purposeFor(path), source: sourceFor(path) }; }),
 };
-writeFileSync(join(dest, "pack.json"), JSON.stringify(pack, null, 2) + "\n");
-writeFileSync(join(dest, "pack.sha256"), pack.files.map((f) => `${f.sha256}  ${f.path}`).join("\n") + "\n");
+const packText = JSON.stringify(pack, null, 2) + "\n";
+const parsed = parsePackManifest(packText);
+if (!parsed.ok) throw new Error(`publisher produced an invalid pack: ${parsed.problems.join(" ")}`);
+writeFileSync(join(build, "pack.json"), packText);
+writeFileSync(join(build, "pack.sha256"), pack.files.map((f) => `${f.sha256}  ${f.path}`).join("\n") + "\n");
+rmSync(dest, { recursive: true, force: true });
+renameSync(build, dest);
 console.log(JSON.stringify({ dest, files: pack.files.length, sources: pack.sources.length }, null, 2));
