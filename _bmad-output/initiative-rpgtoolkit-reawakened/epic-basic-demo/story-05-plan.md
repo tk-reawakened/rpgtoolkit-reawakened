@@ -466,3 +466,9 @@ editor discovery and omitted from the runtime ZIP. The demo theme now authoring-
 stamp packs (vehicles, street props, lighting, world-props additions); the BUNDLED_CATALOG integration
 test asserts exact install bytes including the stamps, exact runtime ZIP bytes excluding them, and their
 presence on disk. Theme-only projects can place the named props; #4672 remains the 33.11 selector gap.
+
+Second PropsPackReview pass: the BUNDLED_CATALOG test now fails when `selection` is absent and checks
+the intended inventory independently (twelve icons, eight clips, 48 frames, four atlases, four stamps),
+so dropping a clip or icon cannot pass. The theme index now states that installed stamp collections are
+the complete released pack documents and its named vehicle/prop lists are recommendations, not an editor
+filter. Integration is held pending a corrected opening provider head (native tkrpack/atlas validation).
