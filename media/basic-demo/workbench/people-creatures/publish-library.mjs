@@ -45,9 +45,6 @@ if (!existsSync(staging)) throw new Error(`staging pack is missing: ${staging}`)
 rmSync(build, { recursive: true, force: true });
 const roles = [["villager","townsperson-villager","person"],["courier","townsperson-courier","person"],["beetle","beetle","creature"],["wolf","wolf","creature"],["wisp","wisp","creature"],["golem","golem","creature"]];
 const familyOf = new Map(roles.map(([id,family]) => [family,id]));
-const gaitRepair = JSON.parse(readFileSync("media/basic-demo/workbench/people-creatures/proof/candidate-gait-transform.json", "utf8"));
-const gaitBySource = new Map(gaitRepair.records.map((record) => [record.path.split("/").at(-1), record]));
-const gaitExpected = new Map();
 const filesRoot = join(build, "files");
 mkdirSync(filesRoot, { recursive: true });
 function copyDir(dir) { for (const name of readdirSync(join(staging, dir))) { const from = join(staging, dir, name); const to = join(filesRoot, dir, name); if (statSync(from).isDirectory()) { mkdirSync(to, { recursive: true }); copyDir(join(dir, name)); } else { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to); } } }
@@ -89,9 +86,8 @@ function lineage(path) {
   if (dirName === "Bitmap" && parts[1] === "battle") { const stance = name.match(/^(rest|fight|defend|special|die)-0\d\.png$/); if (stance) return { candidateSource: `${source}/${id}-battle-${stance[1]}-64x64.png`, prompt: promptOf(recorded(id), recorded(id).battle, `${source}/prompt-battle.txt`), derivation: "reviewed battle cel duplicated into held frames" }; }
   if (dirName === "Bitmap") {
     const m = name.match(/^(south|west|east|north)-0(\d)\.png$/);
-    if (m) { const anmPath = `${source}/candidate-walk-${m[1]}.anm`; const anm = readAnimation(new BinaryReader(readFileSync(anmPath), anmPath)); const frame = anm.ok ? anm.value.frames[Number(m[2]) - 1]?.image : null; const prov = recorded(id); const gait = frame === null ? null : gaitBySource.get(frame);
-      if (gait) gaitExpected.set(path, gait.outputSha256);
-      return { candidateSource: frame ? `${source}/${frame}` : anmPath, candidateAnm: anmPath, prompt: promptOf(prov, walkSection(prov, m[1]), `${source}/prompt-walk-${m[1]}.txt`), derivation: `reviewed ${m[1]} ANM slot ${Number(m[2])} in reviewed order` + (gait ? `; gait repair input ${gait.input} (${gait.inputSha256}) -> output ${gait.outputSha256}; ${gait.transform}; timing ${JSON.stringify(gait.timing)}` : ""), ...(gait ? { gaitInput: gait.input, gaitInputSha256: gait.inputSha256, gaitOutputSha256: gait.outputSha256, gaitTransform: gait.transform, gaitTiming: gait.timing } : {}) }; }
+    if (m) { const anmPath = `${source}/candidate-walk-${m[1]}.anm`; const anm = readAnimation(new BinaryReader(readFileSync(anmPath), anmPath)); const frame = anm.ok ? anm.value.frames[Number(m[2]) - 1]?.image : null; const prov = recorded(id);
+      return { candidateSource: frame ? `${source}/${frame}` : anmPath, candidateAnm: anmPath, prompt: promptOf(prov, walkSection(prov, m[1]), `${source}/prompt-walk-${m[1]}.txt`), derivation: `reviewed ${m[1]} ANM slot ${Number(m[2])} in reviewed order` }; }
     const idle = name.match(/^idle-(south|west|east|north)-0\d\.png$/); if (idle) return idleLineage(id, idle[1]);
   }
   if (dirName === "Misc" && name.endsWith(".anm")) {
@@ -125,25 +121,31 @@ const pack = {
   sources,
   files: all.map((path) => { const bytes = readFileSync(join(filesRoot, path)); return { path, bytes: bytes.length, sha256: hash(bytes), purpose: purposeFor(path), source: sourceFor(path) }; }),
 };
-for (const [path, expected] of gaitExpected) { const entry = pack.files.find((file) => file.path === path); if (entry === undefined || entry.sha256 !== expected) throw new Error(`staged gait output mismatch for ${path}`); }
-for (const clip of gaitRepair.clips) {
-  const entry = pack.files.find((file) => file.path === clip.path);
-  const bytes = entry === undefined ? undefined : readFileSync(join(filesRoot, entry.path));
-  const sourceFamily = clip.path.split("/")[2];
-  const sourceRole = sourceFamily === "townsperson-courier" ? "courier" : "villager";
-  const sourceDir = clip.path.match(/walk-(east|west)\.anm$/)[1];
-  const sourceClip = `media/basic-demo/workbench/people-creatures/proof/candidate-${sourceRole}/candidate-walk-${sourceDir}.anm`;
-  const sourceHash = createHash("sha256").update(readFileSync(sourceClip)).digest("hex");
-  if (sourceHash !== clip.outputSha256) throw new Error(`candidate gait clip mismatch for ${clip.path}`);
-  if (entry === undefined) throw new Error(`staged gait clip missing for ${clip.path}`);
-  const parsedClip = readAnimation(new BinaryReader(bytes, clip.path));
-  if (!parsedClip.ok || parsedClip.value.delay !== clip.delay) throw new Error(`staged gait clip delay mismatch for ${clip.path}`);
-  const sourceAnm = readAnimation(new BinaryReader(readFileSync(sourceClip), sourceClip));
-  if (!sourceAnm.ok || sourceAnm.value.frames.length !== parsedClip.value.frames.length) throw new Error(`staged gait clip frame count mismatch for ${clip.path}`);
-  for (const [index, frame] of parsedClip.value.frames.entries()) {
-    const expectedPath = join("media/basic-demo/workbench/people-creatures/proof", `candidate-${sourceRole}`, sourceAnm.value.frames[index].image);
-    const stagedPath = join(filesRoot, "Bitmap", frame.image);
-    if (!readFileSync(expectedPath).equals(readFileSync(stagedPath))) throw new Error(`staged gait clip frame order mismatch for ${clip.path} frame ${index + 1}`);
+for (const [id, family, kind] of roles) {
+  const source = `media/basic-demo/workbench/people-creatures/proof/candidate-${id}`;
+  for (const dir of ["south", "west", "east", "north"]) {
+    const clipPath = `Misc/${kind === "person" ? "characters" : "creatures"}/${family}/walk-${dir}.anm`;
+    const entry = pack.files.find((file) => file.path === clipPath);
+    if (entry === undefined) throw new Error(`staged walk clip missing for ${clipPath}`);
+    const stagedAnm = readAnimation(new BinaryReader(readFileSync(join(filesRoot, entry.path)), clipPath));
+    const sourceAnm = readAnimation(new BinaryReader(readFileSync(join(source, `candidate-walk-${dir}.anm`)), `${id}-walk-${dir}`));
+    if (!stagedAnm.ok || !sourceAnm.ok || stagedAnm.value.frames.length !== sourceAnm.value.frames.length) throw new Error(`staged walk clip frame count mismatch for ${clipPath}`);
+    for (const [index, frame] of stagedAnm.value.frames.entries()) {
+      const expectedPath = join(source, sourceAnm.value.frames[index].image);
+      const stagedPath = join(filesRoot, "Bitmap", frame.image);
+      if (!readFileSync(expectedPath).equals(readFileSync(stagedPath))) throw new Error(`staged clip frame order mismatch for ${clipPath} frame ${index + 1}`);
+    }
+  }
+  for (const stance of ["rest", "fight", "defend", "special", "die"]) {
+    const clipPath = `Misc/battle/${family}/${stance}.anm`;
+    const entry = pack.files.find((file) => file.path === clipPath);
+    if (entry === undefined) throw new Error(`staged battle clip missing for ${clipPath}`);
+    const stagedAnm = readAnimation(new BinaryReader(readFileSync(join(filesRoot, entry.path)), clipPath));
+    if (!stagedAnm.ok) throw new Error(stagedAnm.error.message);
+    for (const [index, frame] of stagedAnm.value.frames.entries()) {
+      const expected = join(source, `${id}-battle-${stance}-64x64.png`);
+      if (!readFileSync(expected).equals(readFileSync(join(filesRoot, "Bitmap", frame.image)))) throw new Error(`staged battle cel mismatch for ${clipPath} frame ${index + 1}`);
+    }
   }
 }
 const packText = JSON.stringify(pack, null, 2) + "\n";

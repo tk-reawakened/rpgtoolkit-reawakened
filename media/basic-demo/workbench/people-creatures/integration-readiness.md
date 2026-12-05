@@ -52,10 +52,15 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
   transitions (near 99.7→99.1→98.3 east and 139.3→139.9→140.7 west; far 124.2→123.6→123.0 east and 114.8→115.4→116.0 west), all 72 checked ticks present, unclipped and pixel-exact. Planting is
   explicitly **transition-sampled, not continuous** across actor microsteps. `verify-candidate-gait-art.mjs` proves west
   is the exact east mirror and boot colours stay off the native cell edges. `proof/candidate-gait-loop.png` is the 4× loop.
-- `verify-installed-identity.mjs` checks all six installed roles: **96 world frames** and **90 battle cells** against the
-  reviewed candidate sources (**186 exact hashes**) and refuses `procedural-archive` lineage. `candidate-cast-alignment.png`
-  places Hero/Mum with the four creature candidates and two townspeople for 1× style comparison. `proof/visual-regression-comparison.png` records the
-  ee8c2 procedural substitution versus Hero/Mum and the reviewed candidate; the substitute pack was reverted.
+- `verify-installed-identity.mjs` installs the verified published pack through the real `createNewProject` boundary and
+  then checks all six installed roles: **96 world frames** and **90 battle cells** against the reviewed candidate
+  sources (**186 exact hashes**). Each receipt line records the installed path, expected and installed SHA-256, the pack
+  manifest's source/method and the installed provenance entry; no `procedural-archive` source is accepted.
+  `candidate-cast-alignment-1x.png` is a **native 1×** composite of all fourteen family sources (Hero/Mum preserved and
+  the current installed pack bytes for the six published roles); `candidate-cast-alignment-4x.png` is the separate
+  labelled enlargement. `candidate-cast-alignment.json` pins every source digest and both output digests, so a stale
+  crop fails the freshness check. `proof/visual-regression-comparison.png` records the ee8c2 procedural substitution
+  versus Hero/Mum and the reviewed candidate; the substitute pack was reverted.
 - `pack-boot.mjs`, run against the **installed** pack, drives ENTER through the stock player command menu until the
   party attacks. `proof/playback/pack/pack-battle-party-fight.png` shows "Villager attacks Golem" with the party fight
   pose; the installed `bitmap/battle/townsperson-villager/fight-01.png` is matched at the engine blit position

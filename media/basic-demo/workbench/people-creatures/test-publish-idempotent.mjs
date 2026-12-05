@@ -51,16 +51,16 @@ const refusal = (stage) => {
   catch (error) { return String(error.stderr ?? ""); }
   return null;
 };
-const brokenStage = mkdtempSync(`${tmpdir()}/tkr-stage-broken-`);
+const brokenStage = join(testRoot, "stage-broken");
+mkdirSync(brokenStage);
 cpSync(staging, brokenStage, { recursive: true });
 rmSync(`${brokenStage}/Bitmap/characters/townsperson-villager/south-01.png`);
-let brokenFrameRefused = false;
-try { execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", brokenStage], { encoding: "utf8", stdio: "pipe", env: { ...process.env, ...destEnv } }); }
-catch { brokenFrameRefused = true; }
+const brokenFrameRefusal = refusal(brokenStage);
+const brokenFrameRefused = brokenFrameRefusal !== null;
 const afterBrokenFrame = treeHash();
 if (!brokenFrameRefused || preserved !== afterBrokenFrame) throw new Error("broken frame did not preserve the existing pack");
-rmSync(brokenStage, { recursive: true, force: true });
-const reorderedStage = mkdtempSync("/tmp/tkr-stage-reordered-");
+const reorderedStage = join(testRoot, "stage-reordered");
+mkdirSync(reorderedStage);
 cpSync(staging, reorderedStage, { recursive: true });
 const reorderPath = `${reorderedStage}/Misc/characters/townsperson-villager/walk-east.anm`;
 const reorderAnm = readAnimation(new BinaryReader(readFileSync(reorderPath), reorderPath));
@@ -68,10 +68,25 @@ if (!reorderAnm.ok) throw new Error(reorderAnm.error.message);
 const reversed = writeAnimation({ ...reorderAnm.value, frames: [...reorderAnm.value.frames].reverse(), residue: new Uint8Array() });
 if (!reversed.ok) throw new Error(reversed.error.message);
 writeFileSync(reorderPath, reversed.value);
-let reorderedRefused = false;
-try { execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", reorderedStage], { encoding: "utf8", stdio: "pipe", env: { ...process.env, ...destEnv } }); }
-catch { reorderedRefused = true; }
+const reorderedRefusal = refusal(reorderedStage);
 const afterReordered = treeHash();
+if (reorderedRefusal === null || preserved !== afterReordered) throw new Error("reordered staged frames were not rejected");
+const reorderedDiagnostic = "staged clip frame order mismatch for Misc/characters/townsperson-villager/walk-east.anm frame 1";
+if (!reorderedRefusal.includes(reorderedDiagnostic)) throw new Error(`reordered frames failed for the wrong reason: ${reorderedRefusal}`);
+const duplicateStage = join(testRoot, "stage-duplicated");
+mkdirSync(duplicateStage);
+cpSync(staging, duplicateStage, { recursive: true });
+const duplicatePath = `${duplicateStage}/Misc/characters/townsperson-villager/walk-east.anm`;
+const duplicateAnm = readAnimation(new BinaryReader(readFileSync(duplicatePath), duplicatePath));
+if (!duplicateAnm.ok) throw new Error(duplicateAnm.error.message);
+const duplicated = writeAnimation({ ...duplicateAnm.value, frames: [duplicateAnm.value.frames[0], duplicateAnm.value.frames[0], ...duplicateAnm.value.frames.slice(2)], residue: new Uint8Array() });
+if (!duplicated.ok) throw new Error(duplicated.error.message);
+writeFileSync(duplicatePath, duplicated.value);
+const duplicateRefusal = refusal(duplicateStage);
+const afterDuplicate = treeHash();
+if (duplicateRefusal === null || preserved !== afterDuplicate) throw new Error("duplicated staged frames were not rejected");
+const duplicateDiagnostic = "staged clip frame order mismatch for Misc/characters/townsperson-villager/walk-east.anm frame 2";
+if (!duplicateRefusal.includes(duplicateDiagnostic)) throw new Error(`duplicated frames failed for the wrong reason: ${duplicateRefusal}`);
 if (!reorderedRefused || preserved !== afterReordered) throw new Error("reordered staged frames were not rejected");
 rmSync(reorderedStage, { recursive: true, force: true });
 const runExit = (env = {}) => new Promise((resolve, reject) => {
@@ -134,7 +149,7 @@ const parsed = parsePackManifest(second.toString("utf8"));
 execFileSync(process.execPath, ["tools/content/generate.mjs", "--root", testRoot], { encoding: "utf8" });
 const gate = execFileSync(process.execPath, ["tools/content/generate.mjs", "--check", "--root", testRoot], { encoding: "utf8" });
 if (gate.trim() !== "content:generate ok") throw new Error(`private fixture generator check failed: ${gate}`);
-const report = { firstSha256: sha(first), secondSha256: sha(second), identical: first.equals(second), parser: parsed.ok ? "ok" : parsed.problems, generatorCheck: gate.trim().split("\n").at(-1), missingStageRefused, missingStagePreserved: preserved === preservedAfter, actualRenameFailureRefused: renameFailureRefused, actualRenameFailurePreserved: preserved === afterRenameFailure, interruptedRecovered: preserved === afterInterrupted, brokenFrameRefused, brokenFramePreserved: preserved === afterBrokenFrame, reorderedRefused, reorderedPreserved: preserved === afterReordered, staleLockRefused, staleLockPreserved, staleLockRecovered, contenderRefusedWhileHeld, contenderSucceededAfterRelease, concurrentPublication: concurrent.ok ? "valid" : concurrent.problems };
+const report = { firstSha256: sha(first), secondSha256: sha(second), identical: first.equals(second), parser: parsed.ok ? "ok" : parsed.problems, generatorCheck: gate.trim().split("\n").at(-1), missingStageRefused, missingStagePreserved: preserved === preservedAfter, actualRenameFailureRefused: renameFailureRefused, actualRenameFailurePreserved: preserved === afterRenameFailure, interruptedRecovered: preserved === afterInterrupted, brokenFrameRefused, brokenFramePreserved: preserved === afterBrokenFrame, reorderedRefused: reorderedRefusal !== null, reorderedPreserved: preserved === afterReordered, reorderedDiagnostic: reorderedRefusal?.includes(reorderedDiagnostic) ?? false, duplicatedRefused: duplicateRefusal !== null, duplicatedPreserved: preserved === afterDuplicate, duplicatedDiagnostic: duplicateRefusal?.includes(duplicateDiagnostic) ?? false, staleLockRefused, staleLockPreserved, staleLockRecovered, contenderRefusedWhileHeld, contenderSucceededAfterRelease, concurrentPublication: concurrent.ok ? "valid" : concurrent.problems };
 mkdirSync("media/basic-demo/workbench/people-creatures/proof/install", { recursive: true });
 writeFileSync("media/basic-demo/workbench/people-creatures/proof/install/publish-idempotent.json", JSON.stringify(report, null, 2) + "\n");
 if (!first.equals(second) || !parsed.ok) throw new Error(JSON.stringify(report));
