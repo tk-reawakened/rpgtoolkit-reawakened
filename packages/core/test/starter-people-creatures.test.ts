@@ -285,7 +285,7 @@ function encounterProgram(): string {
     "    readFighters()",
     "}",
     "registerplugin({ name: \"generic_encounter\", commands: { battle: (next) => { return readFighters() } } })",
-    `fightenemy(${GENERIC_ENCOUNTER.map((name) => `"${name}.ene"`).join(", ")}, "forest.bkg")`,
+    `fightenemy(${GENERIC_ENCOUNTER.map((name) => `"creatures/${name}.ene"`).join(", ")}, "forest.bkg")`,
   ].join("\n");
 }
 

@@ -121,6 +121,8 @@ def main():
         enemy = f"Enemy/people/{ident}.ene" if (ARCHIVE / f"Enemy/people/{ident}.ene").exists() else None
         if enemy:
             files.append(entry(ARCHIVE / enemy, f"{name} starter opponent definition", "clip-and-actor-writers"))
+        world_map = f"workbench/character-walk/{ident}-atlas.json" if ident in ("hero", "mum") else f"workbench/people-creatures/atlases/{ident}-world.json"
+        battle_map = f"workbench/people-creatures/atlases/{ident}-battle.json"
         assets.append({
             "id": ident, "name": name, "kind": "person", "role": role, "existingArt": existing, "purpose": note,
             "designAuthority": ("supplied reference; preserved, not redrawn" if existing
@@ -132,6 +134,12 @@ def main():
             "battle": {"cell": [64, 64], "facing": "west", "stances": {s: f"Misc/battle/{ident}/{s}.anm" for s in STANCES}},
             **({"opponentBattle": {"cell": [64, 64], "facing": "east", "stances": {s: f"Misc/battle/darren-enemy/{s}.anm" for s in STANCES}}} if ident == "darren" else {}),
             "actor": actor, "enemy": enemy,
+            "atlases": {"world": f"Bitmap/characters/{ident}/atlas.png", "worldMap": world_map, "battle": f"Bitmap/battle/{ident}/atlas.png", "battleMap": battle_map},
+            "dependsOn": [p for p in [actor, enemy] if p]
+                + [f"Misc/characters/{ident}/{k}-{d}.anm" for k in ("walk", "idle") for d in DIRS]
+                + [f"Misc/battle/{ident}/{s}.anm" for s in STANCES]
+                + ([f"Misc/battle/darren-enemy/{s}.anm" for s in STANCES] if ident == "darren" else [])
+                + [f"Bitmap/characters/{ident}/atlas.png", world_map, f"Bitmap/battle/{ident}/atlas.png", battle_map],
         })
     for ident, name, note in CREATURES:
         for p in files_of([f"Bitmap/creatures/{ident}/*.png"]):
@@ -143,6 +151,8 @@ def main():
         for p in files_of([f"Misc/battle/{ident}/*.anm"]):
             files.append(entry(p, f"{name} battle stance clip", "clip-and-actor-writers"))
         files.append(entry(ARCHIVE / f"Enemy/creatures/{ident}.ene", f"{name} starter opponent definition", "clip-and-actor-writers"))
+        world_map = f"workbench/people-creatures/atlases/{ident}-world.json"
+        battle_map = f"workbench/people-creatures/atlases/{ident}-battle.json"
         assets.append({
             "id": ident, "name": name, "kind": "creature", "role": "opponent", "existingArt": False, "purpose": note,
             "designAuthority": "generic library creature type; the release manifest names the type, not a specific appearance",
@@ -151,7 +161,21 @@ def main():
                       "clips": {f"{k}-{d}": f"Misc/creatures/{ident}/{k}-{d}.anm" for k in ("walk", "idle") for d in DIRS}},
             "battle": {"cell": [64, 64], "facing": "east", "stances": {s: f"Misc/battle/{ident}/{s}.anm" for s in STANCES}},
             "actor": None, "enemy": f"Enemy/creatures/{ident}.ene",
+            "atlases": {"world": f"Bitmap/creatures/{ident}/atlas.png", "worldMap": world_map, "battle": f"Bitmap/battle/{ident}/atlas.png", "battleMap": battle_map},
+            "dependsOn": [f"Enemy/creatures/{ident}.ene"]
+                + [f"Misc/creatures/{ident}/{k}-{d}.anm" for k in ("walk", "idle") for d in DIRS]
+                + [f"Misc/battle/{ident}/{s}.anm" for s in STANCES]
+                + [f"Bitmap/creatures/{ident}/atlas.png", world_map, f"Bitmap/battle/{ident}/atlas.png", battle_map],
         })
+    for map_path, source in (
+        [(f"workbench/people-creatures/atlases/{a['id']}-world.json", a["source"]["world"]) for a in assets]
+        + [(f"workbench/people-creatures/atlases/{a['id']}-battle.json", a["source"]["battle"]) for a in assets]
+        + [("workbench/character-walk/hero-atlas.json", "supplied-hero-mum"), ("workbench/character-walk/mum-atlas.json", "supplied-hero-mum"),
+           ("workbench/people-creatures/atlases/darren-enemy-battle.json", "procedural-battle-poses-new-people")]
+    ):
+        target = ARCHIVE / map_path
+        if target.exists():
+            files.append(entry(target, "Frame and pivot map for the named atlas (slicing dependency)", source))
     NOTICE.parent.mkdir(exist_ok=True)
     NOTICE.write_text(notice(), encoding="utf-8")
     files.append(entry(NOTICE, "Plain-language licence and provenance notice that travels with the family", "clip-and-actor-writers"))
