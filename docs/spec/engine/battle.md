@@ -314,12 +314,11 @@ screen, which excludes attack and effect animations. With no effect assigned the
    program still runs after the animation ([special moves](#bat-3), [items](#bat-3)). An empty
    `file` makes no call and starts nothing. A package or authored game MAY assign the hook; the
    shipping default remains a no-op unless a battle presentation binds it.
-2. **Position.** The effect is anchored over the resolved target's battle slot: the animation's
-   top-left is the target slot's top-left plus `(spriteWidth - effectWidth) / 2, (spriteHeight -
-   effectHeight) / 2`, rounded toward zero. A 48×48 released effect over a 64×64 slot therefore
-   starts at `(+8, +8)` from the slot. Slot coordinates come from the existing battle layout
-   (`stockBattleUi.slotX`/`slotY`); an authored binding that cannot resolve a target slot MUST not
-   draw rather than guess a screen position.
+2. **Position.** The effect's top-left is the resolved target's battle-slot top-left. No documented
+   API exposes an animation's rendered size to a script, so the stock binding does not guess a
+   centring offset; effect art carries its own transparent padding. Slot coordinates come from the
+   existing battle layout (`stockBattleUi.slotX`/`slotY`); an authored binding that cannot resolve a
+   target slot MUST not draw rather than guess a screen position.
 3. **Layer and timing.** The binding draws the effect with `pinnedanimation(file, x, y, false)`:
    one-shot, above the render-now canvas and below the text/debug layers, using the animation's
    stored frame delay and frame count ([pinnedanimation](rpgcode-functions.md#reawakened-pinnedanimation),
