@@ -207,6 +207,18 @@ tiles:
   - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
   - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
   - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/supplied-sidewalk-grass-curb.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/supplied-sidewalk-brick-curb.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/grass-5.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/grass-6.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/grass-7.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/grass-8.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-3.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-4.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-2.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-3.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-4.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/asphalt-2.tkrtle}
 terrains:
   - id: dirt-on-grass
     name: "Dirt on grass"
@@ -356,7 +368,7 @@ terrains:
       - id: n1e1s1w1-ne1-se1-sw1-nw1
         when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: same}
         variants:
-          - {tile: Tiles/library/scenery/terrain-outdoor/dirt-1.tkrtle, weight: 1}
+          - {tile: Tiles/library/scenery/terrain-outdoor/dirt-2.tkrtle, weight: 1}
   - id: paving-on-grass
     name: "Paving on grass"
     resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}
@@ -505,8 +517,8 @@ terrains:
       - id: n1e1s1w1-ne1-se1-sw1-nw1
         when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: same}
         variants:
-          - {tile: Tiles/library/scenery/terrain-outdoor/paving-1.tkrtle, weight: 1}
-          - {tile: Tiles/library/scenery/terrain-outdoor/paving-2.tkrtle, weight: 1}
+          - {tile: Tiles/library/scenery/terrain-outdoor/paving-3.tkrtle, weight: 1}
+          - {tile: Tiles/library/scenery/terrain-outdoor/paving-4.tkrtle, weight: 1}
   - id: road-on-paving
     name: "Road on paving"
     resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}
@@ -655,7 +667,7 @@ terrains:
       - id: n1e1s1w1-ne1-se1-sw1-nw1
         when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: same}
         variants:
-          - {tile: Tiles/library/scenery/terrain-outdoor/asphalt-1.tkrtle, weight: 1}
+          - {tile: Tiles/library/scenery/terrain-outdoor/asphalt-2.tkrtle, weight: 1}
   - id: water-on-grass
     name: "Water on grass"
     resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}
@@ -804,8 +816,8 @@ terrains:
       - id: n1e1s1w1-ne1-se1-sw1-nw1
         when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: same}
         variants:
-          - {tile: Tiles/library/scenery/terrain-outdoor/water-1.tkrtle, weight: 1}
-          - {tile: Tiles/library/scenery/terrain-outdoor/water-2.tkrtle, weight: 1}
+          - {tile: Tiles/library/scenery/terrain-outdoor/water-3.tkrtle, weight: 1}
+          - {tile: Tiles/library/scenery/terrain-outdoor/water-4.tkrtle, weight: 1}
 outputBinding:
   target: Tiles/library/scenery/terrain-outdoor.tst
   detail: 1
@@ -1014,3 +1026,15 @@ outputBinding:
     - {slot: 202, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
     - {slot: 203, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
     - {slot: 204, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+    - {slot: 205, tile: Tiles/library/scenery/terrain-outdoor/supplied-sidewalk-grass-curb.tkrtle}
+    - {slot: 206, tile: Tiles/library/scenery/terrain-outdoor/supplied-sidewalk-brick-curb.tkrtle}
+    - {slot: 207, tile: Tiles/library/scenery/terrain-outdoor/grass-5.tkrtle}
+    - {slot: 208, tile: Tiles/library/scenery/terrain-outdoor/grass-6.tkrtle}
+    - {slot: 209, tile: Tiles/library/scenery/terrain-outdoor/grass-7.tkrtle}
+    - {slot: 210, tile: Tiles/library/scenery/terrain-outdoor/grass-8.tkrtle}
+    - {slot: 211, tile: Tiles/library/scenery/terrain-outdoor/paving-3.tkrtle}
+    - {slot: 212, tile: Tiles/library/scenery/terrain-outdoor/paving-4.tkrtle}
+    - {slot: 213, tile: Tiles/library/scenery/terrain-outdoor/dirt-2.tkrtle}
+    - {slot: 214, tile: Tiles/library/scenery/terrain-outdoor/water-3.tkrtle}
+    - {slot: 215, tile: Tiles/library/scenery/terrain-outdoor/water-4.tkrtle}
+    - {slot: 216, tile: Tiles/library/scenery/terrain-outdoor/asphalt-2.tkrtle}
