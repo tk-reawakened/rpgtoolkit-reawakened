@@ -499,5 +499,223 @@
     "note": "Support/heal cue only: one hand presents the same green bottle forward, the other hand is open. No weapon or magic effect.",
     "state": "awaiting independent review with the footfalls",
     "recordedAt": "2026-12-05T15:40:09+00:00"
+  },
+  "walkPassing": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip-passing2 -i <absolute hero atlas> -i <absolute mum atlas> -i <source-v2.png> -i <source-walk.png> -i <source-passing.png> - < prompt-passing.txt",
+    "session": "01a246e3-5dcc-71d1-8eb7-9f81e608aa4e",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-passing.txt",
+      "sha256": "4531fe25411730320a7967125fdb3835a67e9707a86b2e6ba21e100fcb8bb3e0",
+      "bytes": 1540
+    },
+    "output": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-passing.png",
+      "sha256": "c8f614f8e0ae9e1ade3e282610786caee5d6a5ecc6a3302acbfbe87d42755ae9",
+      "bytes": 1414804,
+      "width": 1536,
+      "height": 1024
+    },
+    "derivations": [
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-passing.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "sourceCrop": [
+          0,
+          0,
+          768,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-c-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          3,
+          8,
+          28,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0604,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.060 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-passing.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "sourceCrop": [
+          768,
+          0,
+          1536,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-d-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          3,
+          8,
+          28,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0604,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.060 for the whole sheet, binary alpha, baseline 62."
+      }
+    ],
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-c-32x64.png",
+        "sha256": "022716bb37c503f9de34d3c8a0a91e7789ae9800663a9ae103d31ee42b0bc580",
+        "bytes": 3288
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-d-32x64.png",
+        "sha256": "78f77b674b684557ddb8a2c16a700b46dea88f92f1bca37edc86764e0171ccf4",
+        "bytes": 3223
+      }
+    ],
+    "note": "The first passing sheet leaned the body sideways (head centre drift ~5 px at cadence); this regenerated sheet keeps the torso centred. Cadence metrics: head top row 8 in all four frames, head-centre drift 2.17 px, centroid drift 1.52 px, baseline row 62.",
+    "recordedAt": "2026-12-05T15:48:40+00:00"
+  },
+  "supportSequence": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip-reach -i <absolute hero atlas> -i <absolute mum atlas> -i <source-v2.png> -i <source-walk.png> - < prompt-reach.txt",
+    "session": "01a246e0-8b98-7461-81c0-f68f8dd6f525",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-reach.txt",
+      "sha256": "15f5dc7ce0400745e4fb68e0211796da89449eb525ba5c92fd8ee3a7cfbd3317",
+      "bytes": 1382
+    },
+    "output": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-reach.png",
+      "sha256": "afabec9a13a70d4919dce12ee0ef2e95fb4a6f6a58cb5ea8f68ca659e7963cf9",
+      "bytes": 1394260,
+      "width": 1536,
+      "height": 1024
+    },
+    "derivations": [
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-reach.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "sourceCrop": [
+          0,
+          0,
+          768,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-support-r-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          4,
+          8,
+          27,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0603,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.060 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-reach.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "sourceCrop": [
+          768,
+          0,
+          1536,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-support-d-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          4,
+          8,
+          28,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0603,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.060 for the whole sheet, binary alpha, baseline 62."
+      }
+    ],
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-support-r-32x64.png",
+        "sha256": "d18e7ebe6c696e38ed64efc7112117c858c68cd700306918616a186c1de7a6bc",
+        "bytes": 3269
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-support-d-32x64.png",
+        "sha256": "1551f512d10c1710b0a21df4bc1ab1eb670186cab7da54267d54e0a19345ebb2",
+        "bytes": 3380
+      }
+    ],
+    "bottlePath": {
+      "reach": {
+        "greenCentroidX": 19.9,
+        "location": "left hip, viewer right"
+      },
+      "draw": {
+        "greenCentroidX": 12.8,
+        "location": "right hand at waist, crossing the body"
+      },
+      "offer": {
+        "greenCentroidX": 9.2,
+        "location": "right hand raised forward"
+      }
+    },
+    "note": "First reach derivation used tolerance 26 and kept a background gradient edge (bottom 58, edge contact); re-derived at tolerance 40 with baseline 62. The three poses show a draw across the body, not a teleport.",
+    "recordedAt": "2026-12-05T15:48:40+00:00"
   }
 }

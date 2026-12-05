@@ -1,0 +1,87 @@
+{
+  "clip": "walk-south candidate",
+  "cadenceSeconds": 0.15,
+  "frames": [
+    {
+      "frame": "A",
+      "bbox": [
+        4,
+        8,
+        28,
+        63
+      ],
+      "headTop": 8,
+      "headCenterX": 14.43,
+      "bodyCentroidX": 14.95,
+      "bottomRow": 62,
+      "bottomX": [
+        14,
+        20
+      ]
+    },
+    {
+      "frame": "C",
+      "bbox": [
+        3,
+        8,
+        28,
+        63
+      ],
+      "headTop": 8,
+      "headCenterX": 15.81,
+      "bodyCentroidX": 15.8,
+      "bottomRow": 62,
+      "bottomX": [
+        16,
+        22
+      ]
+    },
+    {
+      "frame": "B",
+      "bbox": [
+        3,
+        8,
+        28,
+        63
+      ],
+      "headTop": 8,
+      "headCenterX": 16.32,
+      "bodyCentroidX": 15.72,
+      "bottomRow": 62,
+      "bottomX": [
+        10,
+        16
+      ]
+    },
+    {
+      "frame": "D",
+      "bbox": [
+        3,
+        8,
+        28,
+        63
+      ],
+      "headTop": 8,
+      "headCenterX": 14.15,
+      "bodyCentroidX": 14.28,
+      "bottomRow": 62,
+      "bottomX": [
+        8,
+        14
+      ]
+    }
+  ],
+  "checks": {
+    "baselineAll62": true,
+    "headTopDriftPx": 0,
+    "headCenterDriftPx": 2.17,
+    "centroidDriftPx": 1.52
+  },
+  "cycle": [
+    "A",
+    "C",
+    "B",
+    "D"
+  ],
+  "note": "Four frames at the project walk delay (0.15 s). Every planted foot sits on baseline row 62 and every head top is row 8. Head centres vary by 2.2 px and the opaque centroid by 1.5 px across the cycle; both are recorded for review, not asserted as perfect."
+}

@@ -30,10 +30,11 @@ right, no stray pure-white pixels. Head is about one third of body height; legs 
 
 `plate-v2.png` shows Hero, Mum and Pip at **1× and 8×**.
 
-## Turnaround: side and rear (awaiting independent review)
+## Turnaround: side and rear (accepted as draft reference)
 
-Two additional views from the same v2 design and reference, generated in one call (`prompt-turnaround.txt`, session
-`01a246d3…`, output `source-turnaround.png`, derived `pip-west-32x64.png` and `pip-north-32x64.png` at body 55 px):
+Two additional views generated in one **prompt-guided** call (`prompt-turnaround.txt`, session `01a246d3…`, output
+`source-turnaround.png`; the CLI did not load the specified reference images — see the reference-load note below).
+Derived `pip-west-32x64.png` and `pip-north-32x64.png` at body 55 px:
 
 - **West (left profile, facing screen-left):** the near hip carries the flask.
 - **North (rear):** the same flask appears on the viewer's left.
@@ -68,14 +69,22 @@ generation prompts use "chibi proportions" and no age wording.
 `prompt.txt`, `source.png`, session `01a246be…`, derived at 53 px: the head read smaller, the legs longer and the
 satchel/potion cluster collapsed into spots at 1× (#4660, #4661). Kept for comparison; not the candidate.
 
-## Walk/support slice (awaiting review)
+## Walk/support slice (footfalls accepted as draft extension; passing poses and support sequence under review)
 
 - **East** (above) is separately drawn and reference-guided; the far flask is fully occluded.
-- **Walk footfalls:** `pip-walk-a-32x64.png` and `pip-walk-b-32x64.png` (opposite foot phases; both pass
-  `check-frames.py`, and `--walk` confirms they differ). Flask stays on the character's left hip (viewer's right):
-  green centroid x 19.6 / 21.1. `plate-footfalls.png` is the review surface at 1x and 8x.
-- **Support:** `pip-support-32x64.png` presents the same green bottle forward with one hand and keeps the other open;
-  no weapon or effect. `plate-support.png` shows 1x/8x.
+- **Walk cycle (A, C, B, D):** contact A/B plus regenerated passing C/D. At the project walk delay (0.15 s), all four
+  frames keep the planted foot on baseline row 62 and the head top on row 8; head-centre drift is 2.17 px and opaque
+  centroid drift 1.52 px (recorded in `walk-cadence.json`). The first passing sheet leaned ~5 px sideways and was
+  regenerated. `plate-walk-cycle.png` (1x/8x) and `plate-walk-cadence.gif` (150 ms/frame) are the review surfaces.
+  Flask stays on the character's left hip (viewer's right) throughout; footfalls A/B centroid x 19.6 / 21.1.
+- **Support (reach, draw, offer):** the bottle starts on the left hip (`pip-support-r`: green centroid x 19.9), crosses
+  to the right hand at the waist (`pip-support-d`: x 12.8), then is offered forward (`pip-support`: x 9.2).
+  `plate-support-sequence.png` shows the three poses at 1x/8x. The motion is a draw across the body, not a teleport.
+- **Battle healing is engine-owned, not sprite-owned.** The support animation is a visual cue only. Actual battle
+  healing was exercised separately in the real battle VM (`battle-ai.test.ts`, `battle-actions.test.ts`,
+  `battle-api.test.ts`) with `node --test --test-name-pattern="heal" ...` -> 3 passed, 0 failed: a healing special
+  targets a living ally and restores HP (stopping at max), and `givehp` applies the damage/heal transition. No starter
+  Pip-specific battle ability exists yet, so this record claims engine healing, not a Pip battle action.
 - Both sources were reference-guided with absolute input paths; their logs record no image-load errors.
 
 Review both footfalls at 1x before the full walk set is derived. Hero and Mum stay untouched; no family/manifest
