@@ -1,9 +1,11 @@
 """Battle poses for the human roles (64x64 pictures, party facing west).
 
-Poses are built from each person's west-facing standing cell with whole-pixel operations only:
-shifts, row removal for crouching, a stepped lean, and a 90 degree turn for the fall. Raised
-arms, weapons and effects are drawn on top with solid pixels. Hero and Mum keep their supplied
-art untouched; their poses reuse the supplied standing frame.
+Each stance starts from the already chosen west standing and walking cells. The lower body comes
+from a walking cel (front/back leg split), while the torso is leaned and shifted over those planted
+feet. A crouch lowers only the upper body; the fall uses the widest walking stride before its quarter
+turn, so the knees stay bent. Arms, weapons and effects are drawn on top with solid pixels, at chest
+height rather than across the face. Hero and Mum keep their supplied walking art untouched; their
+battle poses are derived from it.
 """
 from PIL import Image, ImageDraw
 
@@ -43,16 +45,6 @@ def lean(cell, amount, top=41):
                 dst[x + shift, y] = p
             elif p[3]:
                 pass
-    return out
-
-
-def crouch(cell, rows, at=30):
-    """Remove `rows` pixel rows at `at` and drop everything above, keeping the feet where they are."""
-    out = Image.new("RGBA", cell.size, (0, 0, 0, 0))
-    upper = cell.crop((0, 0, cell.size[0], at))
-    lower = cell.crop((0, at + rows, cell.size[0], cell.size[1]))
-    out.alpha_composite(upper, (0, rows))
-    out.alpha_composite(lower, (0, at + rows))
     return out
 
 
@@ -170,17 +162,41 @@ def arc_guard(img, x, y0, y1, colour=(160, 214, 255), inner=(224, 244, 255)):
 
 
 # ---- poses -------------------------------------------------------------------------------------------
+def widest(walk):
+    """The walking cel with the widest lower silhouette: the most front/back leg split."""
+    def width(im):
+        box = im.getchannel("A").crop((0, 52, im.width, im.height)).getbbox()
+        return 0 if box is None else box[2] - box[0]
+    return max(walk, key=width)
+
+
+def weighted(cell, walk, cut, phase, lean_amount=0, dx=0, dy=0, crouch_rows=0):
+    """Put the chosen legs under the torso, then lean or sink the torso over them.
+
+    `cut` is the hip row. The lower body comes from walking cel `phase`; the upper body comes from
+    `cell` and may lean, shift and sink. Nothing is scaled or rotated, and the feet stay on the cell.
+    """
+    out = canvas()
+    upper = cell.crop((0, 0, cell.width, cut))
+    if lean_amount:
+        upper = lean(upper, lean_amount, top=cut)
+    out.alpha_composite(upper, (CELL_X + dx, dy + crouch_rows))
+    out.alpha_composite(walk[phase].crop((0, cut, walk[phase].width, walk[phase].height)), (CELL_X, cut))
+    return out
+
+
 def humans_poses(cell, c):
     """Return {stance: [64x64 frames]} for the west-facing standing `cell` and config `c`."""
     sleeve, skin, line = c["sleeve"], c["skin"], c["line"]
     sh = c.get("shoulder", (15, 31))
+    walk = c.get("walk", [cell] * 4)
+    cut = c.get("cut", 46)
     P = {}
 
     # rest: two quiet frames
     P["rest"] = [place(cell), place(breathe(cell))]
 
-    # fight: wind-up, strike, recover
-    def with_weapon(img, dx, handpos, tip, kind):
+    def with_weapon(img, handpos, tip, kind):
         if kind == "foil":
             foil(img, handpos, tip)
         elif kind == "broom":
@@ -191,43 +207,47 @@ def humans_poses(cell, c):
             parcel(img, handpos)
 
     kind = c.get("weapon")
-    f0 = place(lean(cell, 2), 1, 0)
-    sx = CELL_X + 1 + sh[0]
-    arm(f0, (sx, sh[1] + 2), (sx + 6, sh[1] - 6), sleeve, skin, line)
-    with_weapon(f0, 1, (sx + 6, sh[1] - 6), (sx + 16, sh[1] - 18), kind)
-    f1 = place(lean(cell, -2), -7, 0)
-    sx = CELL_X - 7 + sh[0]
-    arm(f1, (sx, sh[1] + 2), (sx - 11, sh[1] + 3), sleeve, skin, line)
-    with_weapon(f1, -7, (sx - 11, sh[1] + 3), (sx - 19 if kind == "foil" else sx - 20, sh[1] + 2 if kind == "foil" else sh[1] - 1), kind)
-    f2 = place(lean(cell, -1), -4, 0)
-    sx = CELL_X - 4 + sh[0]
-    arm(f2, (sx, sh[1] + 2), (sx - 8, sh[1] + 8), sleeve, skin, line)
-    with_weapon(f2, -4, (sx - 8, sh[1] + 8), (sx - 20, sh[1] + 14), kind)
-    P["fight"] = [f0, f1, f2]
 
-    # defend: crouch behind a guard arc
-    d0 = place(crouch(lean(cell, -1), 4))
-    arm(d0, (CELL_X + sh[0] - 1, sh[1] + 6), (CELL_X + sh[0] - 9, sh[1] + 5), sleeve, skin, line)
-    arc_guard(d0, CELL_X - 6, 22, 54)
-    d1 = place(crouch(lean(cell, -2), 6), -1, 0)
-    arm(d1, (CELL_X - 1 + sh[0] - 1, sh[1] + 8), (CELL_X - 1 + sh[0] - 10, sh[1] + 7), sleeve, skin, line)
-    arc_guard(d1, CELL_X - 8, 22, 54)
-    P["defend"] = [d0, d1]
+    # fight: rear-loaded wind-up, a lunge over the forward leg, and a settle on the other leg.
+    fight = []
+    for phase, lean_amount, dx, hand, tip in (
+        (1, 2, 0, (6, -6), (16, -18)),
+        (0, -2, -1, (-11, 3), (-19, 2)),
+        (2, -1, -1, (-8, 8), (-20, 14)),
+    ):
+        img = weighted(cell, walk, cut, phase, lean_amount, dx)
+        sx = CELL_X + dx + sh[0] - 7
+        hx, hy = sx + hand[0], sh[1] + hand[1]
+        arm(img, (sx, sh[1] + 2), (hx, hy), sleeve, skin, line)
+        with_weapon(img, (hx, hy), (max(4, sx + tip[0]), sh[1] + tip[1]), kind)
+        fight.append(img)
+    P["fight"] = fight
 
-    # special: arms up, effect builds
-    s_frames = []
+    # defend: braced strides with the torso sunk over bent knees and a low guard.
+    defend = []
+    for phase, rows, lean_amount, dx in ((0, 3, -1, -1), (2, 5, -2, -2)):
+        img = weighted(cell, walk, cut, phase, lean_amount, dx, crouch_rows=rows)
+        sx = CELL_X + dx + sh[0] - 7
+        arm(img, (sx, sh[1] + 3 + rows), (sx - 7, sh[1] + 2 + rows), sleeve, skin, line)
+        arc_guard(img, CELL_X - 5 + dx, 30 + rows, 58 + rows)
+        defend.append(img)
+    P["defend"] = defend
+
+    # special: stable width, hands gather at chest height, effect beyond them and below the face.
+    special = []
     for i in range(3):
-        img = place(lean(cell, 1 if i else 0), 0, 0)
-        reach = (-3 - i, -22 - 2 * i)
-        arm(img, (CELL_X + sh[0] - 1, sh[1] + 1), (CELL_X + sh[0] + reach[0] - 1, sh[1] + reach[1] // 2 - 1), sleeve, skin, line)
-        arm(img, (CELL_X + sh[0] + 2, sh[1] + 1), (CELL_X + sh[0] + reach[0] + 6, sh[1] + reach[1] // 2 - 2), sleeve, skin, line)
-        c["fx"](img, i, (CELL_X + sh[0] + reach[0] + 2, sh[1] + reach[1] // 2 - 4))
-        s_frames.append(img)
-    P["special"] = s_frames
+        img = weighted(cell, walk, cut, 0, 1 if i else 0)
+        sx = CELL_X + sh[0] - 7
+        hand = (CELL_X + 3 - i * 2, sh[1] + 5)
+        arm(img, (sx, sh[1] + 2), hand, sleeve, skin, line)
+        arm(img, (sx + 5, sh[1] + 4), (hand[0] + 4, hand[1] + 2), sleeve, skin, line)
+        c["fx"](img, i, (hand[0] + 1, hand[1]))
+        special.append(img)
+    P["special"] = special
 
-    # die: stagger, kneel, lie
-    a0 = flash(place(lean(cell, 3), 3, 0), 0.35)
-    a1 = place(crouch(lean(cell, 4), 13, 22), 5, 0)
-    a2 = lying(cell)
+    # die: hit reaction with the weight thrown back, a knee buckle, then a fall on the widest stride.
+    a0 = flash(weighted(cell, walk, cut, 1, 3, 2), 0.35)
+    a1 = weighted(cell, walk, cut, 0, 4, 2, crouch_rows=12)
+    a2 = lying(widest(walk))
     P["die"] = [a0, a1, a2]
     return P

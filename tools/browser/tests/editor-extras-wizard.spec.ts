@@ -1,11 +1,15 @@
+// This drives the real web host in Chromium. The folder picker is replaced by an OPFS directory handle, so it proves the
+// wizard surface and the app's writes, but NOT the browser-native picker's permission prompt or grant.
+// Real-browser integration test, about 3-4 s locally rather than an ordinary unit test: it stops before the 373-file
+// extras install because the fast model test installs and hashes that whole manifest independently.
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
-import type { Browser, Page } from "@playwright/test";
+import { copyFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 
 interface ProofWindow extends Window {
   __tkrTestFolder?: FileSystemDirectoryHandle;
 }
-type PickerInput = { readonly path: string; readonly bytes: readonly number[] };
 
 async function installPicker(page: Page): Promise<void> {
   const folderName = `TkrExtras-${randomUUID()}`;
@@ -35,7 +39,13 @@ async function listProjectFiles(page: Page): Promise<string[]> {
   });
 }
 
-async function openWizard(page: Page): Promise<void> {
+async function proof(wizard: Locator, testInfo: TestInfo, name: string): Promise<void> {
+  const path = testInfo.outputPath(name);
+  await wizard.screenshot({ path });
+  if (process.env.TKR_RECORD_PROOFS === "1") copyFileSync(path, join("media/basic-demo/workbench/people-creatures/proof", name));
+}
+
+async function openWizard(page: Page): Promise<Locator> {
   await page.goto("/tools/browser/editor-web/index.html");
   await page.waitForFunction(() => Reflect.get(window, "__tkrPickerReady") === true);
   await page.getByRole("button", { name: "New project…" }).click();
@@ -44,60 +54,36 @@ async function openWizard(page: Page): Promise<void> {
   await wizard.getByLabel("Game name").fill("Quest");
   await wizard.getByRole("button", { name: "Choose folder…" }).click();
   await expect(wizard.getByRole("status").filter({ hasText: /^TkrExtras-/ })).toBeVisible();
+  return wizard;
 }
 
-test("real browser wizard keeps extras unchecked and independent of Blank and Demo", async ({ browser }) => {
-  test.setTimeout(300_000);
-  // Blank: extras unchecked, nothing else ticked, only the main file written.
-  {
-    const page = await browser.newPage();
-    await installPicker(page);
-    await openWizard(page);
-    const wizard = page.getByRole("dialog", { name: "New project" });
-    await expect(wizard.getByLabel("People and creatures extras")).not.toBeChecked();
-    await wizard.screenshot({ path: "media/basic-demo/workbench/people-creatures/proof/wizard-extras-unchecked.png" });
-    await wizard.getByRole("button", { name: "Create project" }).click();
-    await expect(page.getByLabel("Game title")).toHaveValue("Quest", { timeout: 120_000 });
-    const files = await listProjectFiles(page);
-    expect(files).toEqual(["Main/Quest.gam"]);
-    await page.close();
-  }
+test("real browser wizard keeps extras unchecked and independent of Blank and Demo", async ({ browser }, testInfo) => {
+  const blankPage = await browser.newPage();
+  await installPicker(blankPage);
+  const blankWizard = await openWizard(blankPage);
+  await expect(blankWizard.getByLabel("People and creatures extras")).not.toBeChecked();
+  await proof(blankWizard, testInfo, "wizard-extras-unchecked.png");
+  await blankWizard.getByRole("button", { name: "Create project" }).click();
+  await expect(blankPage.getByLabel("Game title")).toHaveValue("Quest");
+  expect(await listProjectFiles(blankPage)).toEqual(["Main/Quest.gam"]);
+  await blankPage.close();
 
-  // Selected extras: the real wizard installs the extra pack, not Demo content.
-  {
-    const page = await browser.newPage();
-    page.on("console", (message) => console.log("BROWSER", message.type(), message.text()));
-    page.on("pageerror", (error) => console.log("PAGEERROR", error.message));
-    await installPicker(page);
-    await openWizard(page);
-    const wizard = page.getByRole("dialog", { name: "New project" });
-    await wizard.getByLabel("People and creatures extras").check();
-    await wizard.screenshot({ path: "media/basic-demo/workbench/people-creatures/proof/wizard-extras-selected.png" });
-    await wizard.getByRole("button", { name: "Create project" }).click();
-    await expect(page.getByLabel("Game title")).toHaveValue("Quest", { timeout: 120_000 });
-    const files = await listProjectFiles(page);
-    expect(files.filter((path) => path.startsWith("Bitmap/")).length).toBeGreaterThan(300);
-    expect(files).toContain("Bitmap/characters/extra-amber-bomber-puffs/south-01.png");
-    expect(files).toContain("Notices/people-creatures-extras.md");
-    expect(files).not.toContain("Boards/home.brd");
-    expect(files).not.toContain("Chrs/people/rowan.tem");
-    await page.close();
-  }
-
-  // Demo: extras stays unchecked and Demo does not copy it.
-  {
-    const page = await browser.newPage();
-    await installPicker(page);
-    await openWizard(page);
-    const wizard = page.getByRole("dialog", { name: "New project" });
-    await expect(wizard.getByLabel("People and creatures extras")).not.toBeChecked();
-    await wizard.getByLabel("BASIC DEMO! opening").check();
-    await wizard.screenshot({ path: "media/basic-demo/workbench/people-creatures/proof/wizard-demo-no-extras.png" });
-    await wizard.getByRole("button", { name: "Create project" }).click();
-    await expect(page.getByLabel("Game title")).toHaveValue("Quest", { timeout: 120_000 });
-    const files = await listProjectFiles(page);
-    expect(files).toContain("Boards/home.brd");
-    expect(files.some((path) => path.startsWith("Bitmap/") && path.includes("extra-"))).toBe(false);
-    await page.close();
-  }
+  const page = await browser.newPage();
+  await installPicker(page);
+  const wizard = await openWizard(page);
+  await wizard.getByLabel("People and creatures extras").check();
+  await expect(wizard.getByText("Writes: 373 files (1.0 MB) in Bitmap (372), Notices (1).", { exact: false })).toBeVisible();
+  await proof(wizard, testInfo, "wizard-extras-selected.png");
+  await wizard.getByLabel("People and creatures extras").uncheck();
+  await expect(wizard.getByLabel("People and creatures extras")).not.toBeChecked();
+  await wizard.getByLabel("BASIC DEMO! opening").check();
+  await expect(wizard.getByLabel("People and creatures extras")).not.toBeChecked();
+  await proof(wizard, testInfo, "wizard-demo-no-extras.png");
+  await wizard.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByLabel("Game title")).toHaveValue("Quest");
+  const files = await listProjectFiles(page);
+  expect(files).toContain("Boards/home.brd");
+  expect(files.some((path) => path.startsWith("Bitmap/") && path.includes("extra-"))).toBe(false);
+  expect(files).not.toContain("Notices/people-creatures-extras.md");
+  await page.close();
 });

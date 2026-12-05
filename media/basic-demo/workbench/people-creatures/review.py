@@ -1,7 +1,7 @@
 """Write the review contact sheets into proof/ (PIL only; run after build.py).
 
 - proof/world-scale.png: every new person and creature in its four directions, at the shipped 1x size and 3x.
-- proof/battle-poses.png: the five battle stances of each of the eight people and six creatures at 2x.
+- proof/battle-poses.png: the five battle stances of all eight people (including Hero and Mum) and six creatures at 2x.
 """
 from pathlib import Path
 from PIL import Image
@@ -49,7 +49,7 @@ def style_side_by_side():
 
 
 def battle_poses():
-    rows = PEOPLE + CREATURES
+    rows = ["hero", "mum"] + PEOPLE + CREATURES
     columns = sum(count for _, count in STANCES)
     sheet = Image.new("RGBA", (columns * 64 * 2, len(rows) * 64 * 2), SKY)
     for index, ident in enumerate(rows):
