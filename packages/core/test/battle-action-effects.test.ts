@@ -172,11 +172,12 @@ test("a second action replaces the one-shot and battle finish clears it", () => 
     const held = state.fx.animations.find((animation) => animation.id === firstId);
     return held !== undefined && held.frame === held.frames.length - 1;
   }, 300);
-  const stillHeld = rig.state().fx.animations.find((animation) => animation.id === firstId);
-  ok(stillHeld !== undefined && stillHeld.loop !== true && stillHeld.hidden !== true, "the first one-shot is still present before replacement");
-  equal(stillHeld.frame, stillHeld.frames.length - 1, "the first one-shot holds its final frame before replacement");
   rig.mutateNextTick((state) => { state.battle!.parties[1]![0]!.charge = 100; });
   rig.until(() => ui(rig)?.[ "mode" ] === "command", 300);
+  const stillHeld = rig.state().fx.animations.find((animation) => animation.id === firstId);
+  ok(stillHeld !== undefined && stillHeld.loop !== true && stillHeld.hidden !== true, "the first one-shot survives until the next command");
+  equal(stillHeld.frame, stillHeld.frames.length - 1, "the first one-shot still holds its final frame at the next command");
+  ok(rig.state().time.tick >= stillHeld.originTick + stillHeld.frames.length * stillHeld.delayTicks, "its normal duration has elapsed");
   attack();
   const second = activatedAnimations(rig);
   equal(second.length, 1, "replacement leaves one action effect");
