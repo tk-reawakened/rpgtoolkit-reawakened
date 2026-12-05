@@ -188,6 +188,26 @@ test("bytes are verified before anything is written; a tampered file writes no p
   match(broken.ok ? "" : broken.message, /Chrs\/rowan\.tem is 3 bytes but its pack records/);
 
   const starter: StarterDefinition = { ...packStarter(BUNDLED_CATALOG, "basic-demo-opening", { id: "tampered", excludes: [] }), verify: async () => "pretend the bundle changed" };
+  const clip = OPENING.read("Misc/characters/hero/walk-east.anm");
+  const east1 = OPENING.read("Bitmap/characters/hero/east-01.png");
+  const east2 = OPENING.read("Bitmap/characters/hero/east-02.png");
+  if (clip === undefined || east1 === undefined || east2 === undefined) throw new Error("the opening pack must carry the hero walk clip");
+  const animations = fixturePack("anim-library", "library", [
+    { path: "Misc/characters/hero/walk-east.anm", bytes: clip, purpose: "real hero walk clip" },
+    { path: "Bitmap/characters/hero/east-01.png", bytes: east1, purpose: "frame one" },
+    { path: "Bitmap/characters/hero/east-02.png", bytes: east2, purpose: "frame two" },
+    { path: "Notices/anim-library.md", bytes: utf8Encode("# anim-library\n"), purpose: "notice" },
+  ]);
+  const animationTheme = fixturePack("anim-theme", "theme", [
+    { path: "Bitmap/theme/anim.png", bytes: utf8Encode("anim theme"), purpose: "theme asset" },
+    { path: "Notices/anim-theme.md", bytes: utf8Encode("# anim-theme\n"), purpose: "notice" },
+  ], [{ id: "anim-library", version: "1.0.0" }], { "anim-library": ["Misc/characters/hero/walk-east.anm", "Bitmap/characters/hero/east-01.png"] });
+  const missingFrame = planContentInstall({ release: "anim-test", packs: [animations, animationTheme] }, ["anim-theme"]);
+  ok(!missingFrame.ok);
+  if (!missingFrame.ok) match(missingFrame.problems.join(" "), /characters\/hero\/east-02\.png/);
+  const completeAnimation = planContentInstall({ release: "anim-test", packs: [animations, animationTheme] }, ["anim-theme", "anim-library"]);
+  ok(completeAnimation.ok, completeAnimation.ok ? "" : completeAnimation.problems.join(" "));
+
   const host = createMemoryPlatformServices({ files: {} });
   const refused = await createNewProject(host.fs, { gameName: "Demo", mainFile: "Demo.gam", starters: ["tampered"] }, [starter]);
   ok(!refused.ok && refused.reason === "failed");
@@ -361,7 +381,7 @@ test("a theme selection installs only its named dependency files through creatio
   const library = fixturePack("theme-icons", "library", [
     { path: "Bitmap/library/icons/a.png", bytes: iconA, purpose: "selected icon" },
     { path: "Bitmap/library/icons/b.png", bytes: iconB, purpose: "unselected icon" },
-    { path: "Notices/theme-icons.md", bytes: utf8Encode("# theme-icons\n"), purpose: "notice" },
+    { path: "Notices/Theme-Icons.md", bytes: utf8Encode("# Theme-Icons\n"), purpose: "notice" },
   ]);
   const projectFrame = utf8Encode("theme-frame-exact-bytes");
   const theme = fixturePack("round-theme", "theme", [
@@ -375,7 +395,7 @@ test("a theme selection installs only its named dependency files through creatio
   if (!planned.ok) return;
   const paths = planned.plan.files.map((file) => file.path);
   ok(paths.includes("Bitmap/library/icons/a.png"));
-  ok(paths.includes("Notices/theme-icons.md"), "the dependency notice travels with its selected file");
+  ok(paths.includes("Notices/Theme-Icons.md"), "the dependency notice is matched case-insensitively and keeps its manifest spelling");
   ok(paths.includes("Bitmap/theme/frame.png"));
   ok(!paths.includes("Bitmap/library/icons/b.png"), "an unselected dependency file is not installed");
   const verified = await verifyContentInstall(planned.plan);
@@ -397,9 +417,24 @@ test("a theme selection installs only its named dependency files through creatio
   ok(!notDirect.ok);
   if (!notDirect.ok) match(notDirect.problems.join(" "), /not one of its direct dependencies/);
 
+  const wrapper = fixturePack("wrapper", "library", [
+    { path: "Bitmap/wrapper.png", bytes: utf8Encode("wrapper"), purpose: "wrapper asset" },
+    { path: "Notices/wrapper.md", bytes: utf8Encode("# wrapper\n"), purpose: "notice" },
+  ], [{ id: "theme-icons", version: "1.0.0" }]);
+  for (const order of [["round-theme", "theme-icons"], ["theme-icons", "round-theme"]]) {
+    const fullRoot = planContentInstall({ release: "theme-test", packs: [library, theme] }, order);
+    ok(fullRoot.ok, fullRoot.ok ? "" : fullRoot.problems.join(" "));
+    if (fullRoot.ok) ok(fullRoot.plan.files.some((file) => file.path === "Bitmap/library/icons/b.png"), `an explicit library root wins in order ${order.join(",")}`);
+  }
+  for (const order of [["round-theme", "wrapper"], ["wrapper", "round-theme"]]) {
+    const shared = planContentInstall({ release: "theme-test", packs: [library, theme, wrapper] }, order);
+    ok(shared.ok, shared.ok ? "" : shared.problems.join(" "));
+    if (shared.ok) ok(shared.plan.files.some((file) => file.path === "Bitmap/library/icons/b.png"), `an unrestricted transitive request wins in order ${order.join(",")}`);
+  }
+
   const editorOnly = fixturePack("theme-icons", "library", [
     { path: "Bitmap/library/icons/a.png", bytes: iconA, purpose: "selected icon" },
-    { path: "Notices/theme-icons.md", bytes: utf8Encode("# theme-icons\n"), purpose: "notice" },
+    { path: "Notices/Theme-Icons.md", bytes: utf8Encode("# Theme-Icons\n"), purpose: "notice" },
     { path: "Tiles/editor.tkrTst", bytes: utf8Encode("editor only"), purpose: "editor tiles" },
   ]);
   const strips = fixturePack("round-theme", "theme", [
@@ -447,5 +482,7 @@ test("a theme selection installs only its named dependency files through creatio
   if (exportedA !== undefined) ok(Buffer.from(exportedA).equals(Buffer.from(iconA)), "its bytes and path are unchanged, so references stay valid");
   ok(!exported.has("Bitmap/library/icons/b.png"));
   ok(exported.has("Bitmap/theme/frame.png"));
-  ok(exported.has("Notices/theme-icons.md"));
+  const notice = exported.get("Notices/Theme-Icons.md");
+  ok(notice !== undefined, "the accepted notice spelling is exported");
+  if (notice !== undefined) ok(Buffer.from(notice).equals(Buffer.from(utf8Encode("# Theme-Icons\n"))), "its exact bytes are exported");
 });

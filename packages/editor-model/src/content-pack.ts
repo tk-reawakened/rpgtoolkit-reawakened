@@ -1,4 +1,4 @@
-import { ASSET_FOLDERS, foldPath, stripTypeFolder } from "@tk-reawakened/core";
+import { ASSET_FOLDERS, BinaryReader, classifyImageReference, foldPath, readAnimation, stripTypeFolder } from "@tk-reawakened/core";
 import { exporterExcludesPath } from "./packaging-exclusions.ts";
 import type { StarterContribution, StarterDefinition } from "./new-project.ts";
 import { sha256Hex } from "./document-history.ts";
@@ -351,51 +351,94 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
   for (const id of selection) visit(id, null);
   if (problems.length > 0) return { ok: false, problems };
 
-  // Theme selection: aggregate the dependency subsets named by every selected theme. A key must be a direct
-  // dependency and every path must exist in that dependency's manifest; the notice always travels with its files.
+  // Theme selection: collect the dependency subsets named by every selected theme, and every route that needs a
+  // dependency in full. A full request from any route wins; otherwise the subsets union. A selection key must be a
+  // direct dependency and every path must exist in that dependency's manifest; the notice always travels.
   const subsets = new Map<string, Set<string>>();
+  const full = new Set<string>(selection);
   for (const pack of ordered) {
     const chosen = pack.manifest.selection;
-    if (chosen === undefined) continue;
     const direct = new Set(pack.manifest.dependsOn.map((dependency) => dependency.id));
-    for (const [dependencyId, paths] of Object.entries(chosen)) {
-      if (!direct.has(dependencyId)) {
-        problems.push(`${pack.manifest.id} selection names ${dependencyId}, which is not one of its direct dependencies.`);
-        continue;
-      }
-      const dependency = byId.get(dependencyId);
-      if (dependency === undefined) continue;
-      let subset = subsets.get(dependencyId);
-      if (subset === undefined) {
-        subset = new Set<string>();
-        subsets.set(dependencyId, subset);
-      }
-      for (const path of paths) {
-        const file = dependency.manifest.files.find((entry) => entry.path === path);
-        if (file === undefined) {
-          problems.push(`${pack.manifest.id} selection names ${path}, which ${dependencyId} does not contain.`);
+    if (chosen !== undefined) {
+      for (const [dependencyId, paths] of Object.entries(chosen)) {
+        if (!direct.has(dependencyId)) {
+          problems.push(`${pack.manifest.id} selection names ${dependencyId}, which is not one of its direct dependencies.`);
           continue;
         }
-        if (exporterExcludesPath(file.path)) {
-          problems.push(`${pack.manifest.id} selection names ${path}, which the exporter strips; a theme selects playable files.`);
-          continue;
+        const dependency = byId.get(dependencyId);
+        if (dependency === undefined) continue;
+        let subset = subsets.get(dependencyId);
+        if (subset === undefined) {
+          subset = new Set<string>();
+          subsets.set(dependencyId, subset);
         }
-        subset.add(file.path);
+        for (const path of paths) {
+          const file = dependency.manifest.files.find((entry) => entry.path === path);
+          if (file === undefined) {
+            problems.push(`${pack.manifest.id} selection names ${path}, which ${dependencyId} does not contain.`);
+            continue;
+          }
+          if (exporterExcludesPath(file.path)) {
+            problems.push(`${pack.manifest.id} selection names ${path}, which the exporter strips; a theme selects playable files.`);
+            continue;
+          }
+          subset.add(file.path);
+        }
       }
     }
+    // An edge the owning theme does not restrict asks for the whole dependency, whatever other routes request.
+    for (const dependency of pack.manifest.dependsOn) if (chosen === undefined || chosen[dependency.id] === undefined) full.add(dependency.id);
   }
   if (problems.length > 0) return { ok: false, problems };
 
+  const subsetFor = (id: string): Set<string> | undefined => (full.has(id) ? undefined : subsets.get(id));
   const merged = new Map<string, { file: PackFile; packs: string[]; pack: ContentPack }>();
   for (const pack of ordered) {
-    const subset = subsets.get(pack.manifest.id);
-    const files = subset === undefined ? pack.manifest.files : pack.manifest.files.filter((file) => subset.has(file.path) || file.path === `${NOTICE_FOLDER}/${pack.manifest.id}.md`);
+    const subset = subsetFor(pack.manifest.id);
+    const notice = foldPath(`${NOTICE_FOLDER}/${pack.manifest.id}.md`);
+    const files = subset === undefined ? pack.manifest.files : pack.manifest.files.filter((file) => subset.has(file.path) || foldPath(file.path) === notice);
     for (const file of files) {
       const key = foldPath(file.path);
       const existing = merged.get(key);
       if (existing === undefined) merged.set(key, { file, packs: [pack.manifest.id], pack });
       else if (existing.file.path === file.path && existing.file.sha256 === file.sha256) existing.packs.push(pack.manifest.id);
       else problems.push(`${existing.packs[0]} and ${pack.manifest.id} both write ${file.path} with different contents. Remove one of them from the selection.`);
+    }
+  }
+
+  // A curated animation is unusable if its frames point at pictures the write set does not contain. Check only packs
+  // whose files a theme curated (or the theme's own files); full library/demo installs already carry every file.
+  const installed = new Set(merged.keys());
+  const checkedAnimations = new Set<string>();
+  for (const pack of ordered) {
+    const subset = subsetFor(pack.manifest.id);
+    if (subset === undefined && pack.manifest.selection === undefined) continue;
+    for (const file of pack.manifest.files) {
+      if (!foldPath(file.path).endsWith(".anm") || (subset !== undefined && !subset.has(file.path))) continue;
+      const key = foldPath(file.path);
+      if (checkedAnimations.has(key)) continue;
+      checkedAnimations.add(key);
+      const bytes = pack.read(file.path);
+      if (bytes === undefined) {
+        problems.push(`${pack.manifest.id} selects ${file.path}, but its bytes are missing.`);
+        continue;
+      }
+      const parsed = readAnimation(new BinaryReader(bytes, file.path));
+      if (!parsed.ok) {
+        problems.push(`${pack.manifest.id} selects ${file.path}, which is not a readable animation: ${parsed.error.message}`);
+        continue;
+      }
+      if (parsed.value.frames.length === 0) {
+        problems.push(`${pack.manifest.id} selects ${file.path}, which has no playable frames.`);
+        continue;
+      }
+      for (const frame of parsed.value.frames) {
+        const reference = classifyImageReference(frame.image);
+        if (reference.kind === "empty" || reference.kind === "tile") continue;
+        const wanted = foldPath(reference.path.replaceAll("\\", "/"));
+        const present = [...installed].some((path) => path === wanted || path.endsWith(`/${wanted}`));
+        if (!present) problems.push(`${pack.manifest.id} selects ${file.path}, but its frame references ${reference.path}, which the selection does not include.`);
+      }
     }
   }
   const starts = ordered.filter((pack) => pack.manifest.start !== undefined);

@@ -12,7 +12,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 // The model's source is imported directly so the first run does not need an editor build that already embeds content.
-import { parsePackManifest } from "../../packages/editor-model/src/content-pack.ts";
+import { parsePackManifest, planContentInstall } from "../../packages/editor-model/src/content-pack.ts";
 
 const checkOnly = process.argv.includes("--check");
 const rootFlag = process.argv.indexOf("--root");
@@ -72,6 +72,16 @@ export function loadPacks() {
   });
 }
 
+/** Check every theme selection against the complete set of loaded packs before anything is written. */
+export function validateSelections(packs) {
+  const catalog = { release: RELEASE, packs: packs.map((pack) => ({ manifest: pack.manifest, read: (path) => pack.files.get(path) })) };
+  for (const pack of packs) {
+    if (pack.manifest.kind !== "theme") continue;
+    const planned = planContentInstall(catalog, [pack.manifest.id]);
+    if (!planned.ok) throw new Error(`theme ${pack.manifest.id} selection is invalid: ${planned.problems.join(" ")}`);
+  }
+}
+
 export function generate() {
   const packs = loadPacks();
   const ids = new Set();
@@ -80,6 +90,7 @@ export function generate() {
     ids.add(pack.manifest.id);
   }
   packs.sort((a, b) => (a.manifest.id < b.manifest.id ? -1 : 1));
+  validateSelections(packs);
   const catalog = { schema: "tkr.content-catalog", schemaVersion: 1, release: RELEASE, packs: packs.map((pack) => ({ id: pack.manifest.id, version: pack.manifest.version, manifestSha256: sha256(Buffer.from(pack.manifestText)) })) };
   const entries = packs.map((pack) => {
     const files = Object.fromEntries([...pack.files].map(([path, bytes]) => [path, Buffer.from(bytes).toString("base64")]));
