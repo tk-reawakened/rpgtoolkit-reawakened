@@ -24,7 +24,9 @@ import {
   type StarterDefinition,
 } from "../src/index.ts";
 
-const AVAILABLE = STARTER_ITEMS.filter((item) => item.unavailable === null).map((item) => item.id);
+// The Demo sets the first board, character and start-up program itself, so it is exclusive with three plain items and has
+// its own tests (content-pack.test.ts); "every available item" means every plain one.
+const AVAILABLE = STARTER_ITEMS.filter((item) => item.unavailable === null && item.id !== "basic-demo").map((item) => item.id);
 const settings = (overrides: Partial<NewProjectSettings> = {}): NewProjectSettings => ({ gameName: "My Quest", mainFile: "MyQuest.gam", starters: [], ...overrides });
 
 function mainOf(bytes: Uint8Array | undefined): MainFile {
@@ -61,7 +63,7 @@ test("validation names the field to blame and refuses unusable names", () => {
 });
 
 test("the catalogue lists every item with provenance, and the unavailable ones with their reason and nothing to build", () => {
-  deepEqual(STARTER_ITEMS.map((item) => item.id), ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "system-programs", "music"]);
+  deepEqual(STARTER_ITEMS.map((item) => item.id), ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "system-programs", "music", "basic-demo"]);
   for (const item of STARTER_ITEMS) {
     ok(item.provenance.length > 0, `${item.id} states its provenance`);
     ok(item.writes.length > 0 && item.description.length > 0 && item.label.length > 0);

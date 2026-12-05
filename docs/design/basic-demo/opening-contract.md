@@ -1,0 +1,77 @@
+# BASIC DEMO opening scene contract
+
+Status: normative content boundary for story 33.2, written before the content under Jensen's delegated authority (2026-12-05). Names, jokes and numbers are working copy and stay ordinary editable game content; the file names, the persisted keys and the behaviour below are the contract other stories rely on.
+
+## In plain words
+
+The first playable piece of the Demo is the home interior. The player (Rowan, they/them) starts wearing a varsity jacket and carrying a fencing foil, both real items in the inventory and equipped. Mum is doing yoga on a mat. A message from Destiny arrives and the game records it, together with the main objective, in ordinary saved game state. Mum can be talked to for a joke and hands over exactly one Packed Lunch. Nothing here pretends to be later work: there is no door out, no battle, no title screen and no phone screen yet, and nothing in the scene says there is.
+
+Why the content is this small: it is the first slice that has to travel the whole path (create a project, edit a line, save, reopen, export, play the exact exported bytes). The later stories add places and presentation to these same files instead of replacing them.
+
+## The pack
+
+The opening is the pack `basic-demo-opening` (kind `demo`, version `1.0.0`) described by the [release manifest](release-manifest.md). It writes these project files:
+
+| Path | What it is |
+|---|---|
+| `Boards/home.brd` | The home interior: 20×15 cells of 32 px (a 640×480 view), two tile layers, solid collision for walls and furniture, the start position, Mum's sprite, and `home-enter.prg` as the enter program. Random battles are off on this board. |
+| `Tiles/home-interior.tst` | The 32×32 interior tiles the board uses. |
+| `Chrs/rowan.tem` | The first character: Rowan, using the archived Hero art (32×64 cells, bottom-centre anchor). |
+| `Item/fencing-foil.itm`, `Item/varsity-jacket.itm` | Ordinary equipment definitions (below). |
+| `Item/packed-lunch.itm` | A usable item that restores health from the menu and in battle. |
+| `Item/mum.itm` | Mum as a board sprite; her activation program is `mum.prg`. |
+| `Prg/home-enter.prg`, `Prg/mum.prg` | The opening and Mum's conversation, as plain editable programs. |
+| `Misc/characters/hero/*.anm`, `Misc/characters/mum/*.anm`, `Bitmap/characters/**/*.png` | The Hero and Mum clips and frames, unchanged from the archived artwork. |
+| `Notices/basic-demo-opening.md` | The licence and provenance notice that travels with the game. |
+
+The main file the wizard writes sets `initBoard = home.brd`, `initChar = rowan.tem`, no start-up program, the built-in menu and battle, and the **global random-battle disable flag on**. The creator's own game name is kept as the game title.
+
+## Starting equipment
+
+- **Fencing Foil** is equippable in the right-hand slot and adds a small attack bonus. **Varsity Jacket** is equippable in the body slot and adds a small defence bonus. Both are ordinary `.itm` files with their equip data in the item, so the stock equipment screen, the phone and a creator's own edits work on them exactly like any other equipment.
+- Rowan's `.tem` enables the hand and body slots.
+- The first time the home board is entered, `home-enter.prg` gives both items and equips them with the ordinary `giveitem` and `equip` commands. Nothing is special-cased: the result is inventory and equipment state, which a save already stores and a load restores.
+
+## The opening sequence
+
+1. Entering the board for the first time (`demo_opening_done` is `0`): the gear is issued, Mum holds a yoga pose and announces she is a mighty warrior, the phone buzzes and Destiny's message appears. The game then records the message and the main objective (keys below), sets `demo_opening_done` to `1` and returns control to the player.
+2. Free movement. Entering the board again, including after a load, does not repeat the sequence.
+3. Talking to Mum (activation key, facing her) before she has given lunch: a short exchange, then one Packed Lunch is given and `demo_lunch_given` becomes `1`. Later conversations only give optional banter; no second lunch is ever given, however often she is talked to or the game is saved and loaded.
+
+Only the Mum banter is optional. The entire dialogue bank is never forced before the player may move.
+
+## Persisted keys
+
+These are ordinary global script variables, so a save stores them with the rest of the script state and a load restores them. Names are case-insensitive in RPGCode and are written here in lower case. The phone (33.8) reads the message and objective keys; later content (33.9 onward) advances `quest_main_stage`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `demo_opening_done` | number | `0` before the opening has run, `1` once it has. |
+| `demo_lunch_given` | number | `1` once Mum has handed over the Packed Lunch. |
+| `demo_mum_chats` | number | How many optional banter lines Mum has said, so she does not repeat until the bank runs out. |
+| `phone_msg_count` | number | How many phone messages exist; message `n` uses the next two keys. |
+| `phone_msg_<n>_from$` | string | The sender of message `n` (`Destiny` for message 1). |
+| `phone_msg_<n>_text$` | string | The text of message `n`. |
+| `quest_main_stage` | number | `0` no objective yet, `1` the objective Destiny gives in the opening. Later stories use higher values. |
+| `quest_main_title$` | string | A short title for the main objective. |
+| `quest_main_objective$` | string | The next step in plain language, as the phone's Quests screen shows it. |
+
+The same keys are listed in the pack's `state` field so tools can read them without parsing this page.
+
+## What this story proves, and what it does not
+
+- Proven here: creation through the ordinary new-project wizard, an edited line in the saved project, a reopen, an export through the ordinary packaging path, and the exact exported archive played with no access to the source project; gear and message/objective state surviving save and load; Blank staying empty.
+- Not proven here, and not claimed: a way out of the house, the town, battles, the companion, the title screen, the phone screens, music and sound. Those belong to later Epic 33 stories and must extend these files and keys.
+
+## Title and audio are supplied owner decisions
+
+The approved title screen and its music are already-chosen creative assets, not references to recreate and not options to replace. This story contains no title or audio files, generates none and substitutes none. The title story must use the supplied assets through the documented runtime, keeping the upper rainbow section exactly as supplied and deriving only the minimal parts playability requires. They are not part of this library's CC0 dedication: their release is governed by their own recorded terms, which must be established from those records. Being outside the CC0 designation is not a finding that they are unsuitable; assuming their clearance or their unusability would both be wrong.
+
+## References
+
+- [Release manifest](release-manifest.md) — pack and installer contract.
+- [Production contract](starter-contract.md) — settled direction, presentation, playable content and rights.
+- [Item format](../../spec/formats/item.md) and [character format](../../spec/formats/character.md) — equipment and body-slot fields.
+- [RPGCode functions](../../spec/engine/rpgcode-functions.md#items-inventory-shop--gold-28) — `giveitem` and `equip`.
+- [Start-up sequence](../../spec/engine/main-loop-and-startup.md#e-02) — board enter program and first-board rules.
+- Epic 33 story 33.2 (#4380); later consumers 33.8 (#4386) and 33.9 (#4387).

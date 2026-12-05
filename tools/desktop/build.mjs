@@ -8,11 +8,29 @@ import { build } from "esbuild";
 import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertContentCurrent } from "../content/gate.mjs";
 
 import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
+// The shipped content must be the committed source of truth before a distribution is built (#4579). Both the ordinary
+// build and the cheap --check-content probe run this same gate on the root being shipped.
+const gateRootIndex = process.argv.indexOf("--gate-root");
+const gateRoot = process.argv.includes("--check-content") && gateRootIndex !== -1 && process.argv[gateRootIndex + 1] !== undefined
+  ? resolve(process.argv[gateRootIndex + 1])
+  : root;
+try {
+  assertContentCurrent(gateRoot, "distribution build");
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
+if (process.argv.includes("--check-content")) {
+  console.log("content: current");
+  process.exit(0);
+}
+// The shipped content must be the committed source of truth before a distribution is built (#4579).
 assertNoBuildOutputCollisions();
 const desktop = join(root, "packages", "runner-desktop");
 
