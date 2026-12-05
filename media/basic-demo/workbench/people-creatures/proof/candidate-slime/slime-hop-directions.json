@@ -1,0 +1,32 @@
+{
+  "west": {
+    "file": "candidate-hop-west.anm",
+    "frames": [
+      "slime-west-32x64.png",
+      "slime-west-hop-32x64.png",
+      "slime-west-squash-32x64.png",
+      "slime-west-32x64.png"
+    ],
+    "delay": 0.15
+  },
+  "east": {
+    "file": "candidate-hop-east.anm",
+    "frames": [
+      "slime-east-32x64.png",
+      "slime-east-hop-32x64.png",
+      "slime-east-squash-32x64.png",
+      "slime-east-32x64.png"
+    ],
+    "delay": 0.15
+  },
+  "north": {
+    "file": "candidate-hop-north.anm",
+    "frames": [
+      "slime-north-32x64.png",
+      "slime-north-hop-32x64.png",
+      "slime-north-squash-32x64.png",
+      "slime-north-32x64.png"
+    ],
+    "delay": 0.15
+  }
+}

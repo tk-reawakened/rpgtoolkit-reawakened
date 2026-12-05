@@ -29,9 +29,10 @@
   "special": {
     "file": "candidate-special.anm",
     "frames": [
-      "slime-special-64x64.png"
+      "slime-special-windup-64x64.png",
+      "slime-special-release-64x64.png"
     ],
-    "delay": 0.2,
+    "delay": 0.15,
     "width": 64,
     "height": 64
   },

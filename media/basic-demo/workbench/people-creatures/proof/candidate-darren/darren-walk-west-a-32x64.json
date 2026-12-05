@@ -1,0 +1,28 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-walk-west.png",
+  "sourceSize": [
+    1774,
+    887
+  ],
+  "sourceCrop": null,
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-1.png",
+  "cellIndex": 0,
+  "cell": [
+    32,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    2,
+    8,
+    30,
+    63
+  ],
+  "pixelBlock": 0,
+  "scale": 0.0767,
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.077 for the whole sheet, binary alpha, baseline 62."
+}
