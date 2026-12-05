@@ -9,7 +9,7 @@ This notice travels with the files of the `basic-demo-opening` pack. It is copie
 
 ## Sources
 
-- **interior-recipe** (procedural, licence cc0-art): Drawn by integer rules with fixed hashed texture and sliced into unique 32 by 32 tiles; no third-party image is used.
+- **interior-recipe** (procedural, licence cc0-art): PLACEHOLDER STUDY, not release art. Drawn by integer rules with fixed hashed texture and sliced into unique 32 by 32 tiles; no third-party image is used. Owner review (2026-12-05) found it does not visually match the Hero/Mum/Brookvale reference, so it must be replaced by reviewed interior art before the opening claims polished acceptance.
   - Tool: tools/content/basic-demo-opening/home-scene.mjs (this repository)
 - **hero-mum-archive** (imported, licence cc0-art): None. Only the clips and frames this scene uses are included.
   - Terms: Copied unchanged from media/basic-demo. That folder records Jensen's corrected Hero and Mum directional sheets and an OpenAI image-generation study for Mum (OpenAI Terms of Use); generation details for the corrected sheets are not recorded there, so tool terms are not verified here.

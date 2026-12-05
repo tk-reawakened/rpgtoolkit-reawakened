@@ -209,7 +209,7 @@ const SOURCES = [
     tool: "tools/content/basic-demo-opening/home-scene.mjs (this repository)",
     terms: null,
     inputs: [],
-    modifications: "Drawn by integer rules with fixed hashed texture and sliced into unique 32 by 32 tiles; no third-party image is used.",
+    modifications: "PLACEHOLDER STUDY, not release art. Drawn by integer rules with fixed hashed texture and sliced into unique 32 by 32 tiles; no third-party image is used. Owner review (2026-12-05) found it does not visually match the Hero/Mum/Brookvale reference, so it must be replaced by reviewed interior art before the opening claims polished acceptance.",
     licence: "cc0-art",
   },
   {

@@ -32,7 +32,7 @@
       "tool": "tools/content/basic-demo-opening/home-scene.mjs (this repository)",
       "terms": null,
       "inputs": [],
-      "modifications": "Drawn by integer rules with fixed hashed texture and sliced into unique 32 by 32 tiles; no third-party image is used.",
+      "modifications": "PLACEHOLDER STUDY, not release art. Drawn by integer rules with fixed hashed texture and sliced into unique 32 by 32 tiles; no third-party image is used. Owner review (2026-12-05) found it does not visually match the Hero/Mum/Brookvale reference, so it must be replaced by reviewed interior art before the opening claims polished acceptance.",
       "licence": "cc0-art"
     },
     {
@@ -336,8 +336,8 @@
     },
     {
       "path": "Notices/basic-demo-opening.md",
-      "bytes": 1677,
-      "sha256": "fc231ec705099a03f7e3425de2ebd3a62a59a6ff8f9f243d62376b62e8da5e06",
+      "bytes": 1901,
+      "sha256": "48049ae3ac8d7f36ff712c5e55c0c23ed12ea93f203bd554e3ba83def06d4168",
       "purpose": "Licence and provenance notice that travels with the game.",
       "source": "authored-programs"
     },
