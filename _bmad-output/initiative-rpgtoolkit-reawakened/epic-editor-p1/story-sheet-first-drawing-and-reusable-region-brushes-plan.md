@@ -557,4 +557,15 @@ At `e85ae88`, the focused `node --test` join over `artwork-source-pixel.test.ts`
 
 ## Remaining in-scope requirement
 
-The frozen **Always** boundary includes a neighbour preview that never dirties the source, and the [Connected Editors artwork experience](../ux-connected-editors/EXPERIENCE.md#board-art-and-motion) calls for a bottom repeat/neighbor preview. The current `TilesetArtView` renders 1:1 and isometric thumbnails only (`packages/editor-ui/src/tileset-art-view.tsx:1338-1347`); it does not provide the repeat/neighbor preview. This acceptance clause remains unmet, so #2322 stays in progress. Complete it with a view-only preview and prove it does not change document revision, dirty state, or Undo history. This is separate from #3858 and #3742; it does not complete Epic 30.3 shell/navigation.
+At the audited merge above, the frozen **Always** boundary's neighbour preview and the [Connected Editors artwork experience](../ux-connected-editors/EXPERIENCE.md#board-art-and-motion) bottom repeat/neighbor preview were unmet. The continuation below implements that view-only surface. #2322 remains open until the integrated change passes independent review and protected CI. This is separate from #3858 and #3742; it does not complete Epic 30.3 shell/navigation.
+
+### Repeat/neighbor preview continuation
+
+The corrected build invocation resumed this plan with scoped ticket `13.23`; store validation and stock identity agree. The behavior contract is committed at `ea293784b7c013fa7c6aee479a3910ca61a89512` before code, in [read-only seam previews](../../../docs/editor-features.md#read-only-repeat-and-neighbor-preview). The original baseline and frozen intent remain unchanged.
+
+- [x] Add `packages/editor-ui/src/artwork-repeat-preview.tsx`: a shared, command-scoped Repeat/Source neighbors panel. Reuse accepted canvases or existing accepted pixel buffers; draw at most nine clipped images or sample at most 288 × 288 presentation pixels. Never read canvas pixels back, duplicate a source frame, compose dependencies or mutate a document.
+- [x] Integrate the panel below legacy tile/sheet canvases and native pixel/region-map canvases. Use selected scope/crop, clear unavailable or obsolete sources, and label multi-cell bounding context without expanding editing coverage.
+- [ ] Verify exact repeated and adjacent pixels, transparent sheet edges, nonsquare/bounded output, clean and dirty revisions, retained Redo, accepted edits/Undo refresh, and loading/frame changes. Cover component geometry, actual document callers and Chromium host behavior; inspect wide/560px screenshots.
+- [ ] Obtain independent review of the final integrated revision and required CI before merging. Keep #2322 open until its acceptance table includes this requirement; #1730 still waits for #2322.
+
+Integration ownership: the parent owns the shared component, shared CSS, component tests and real browser proof. Independent legacy and native integrations own only their respective view files and existing unit tests. No checks run while these edits are in flight.

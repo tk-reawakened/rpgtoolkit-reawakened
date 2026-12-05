@@ -2478,6 +2478,12 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await page.getByRole("button", { name: "Open project folder" }).click();
   await openFile(page, tilePath);
   const main = primary(page);
+  const tileSeams = main.getByRole("region", { name: "Repeat and neighbor preview" });
+  await expectPixel(page, tileSeams.locator("canvas"), 87, 21, pink, [288, 288]);
+  await tileSeams.getByRole("button", { name: "Source neighbors", exact: true }).click();
+  await expectPixel(page, tileSeams.locator("canvas"), 87, 21, [0, 0, 0, 0], [288, 288]);
+  await expectPixel(page, tileSeams.locator("canvas"), 183, 117, pink, [288, 288]);
+  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
   const showSheet = async () => {
     await main.getByRole("button", { name: "Sheet", exact: true }).click();
     await main.getByRole("combobox", { name: "Sheet layout", exact: true }).selectOption(bitmapPath, { timeout: 5000 });
@@ -2486,6 +2492,12 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
     return canvas;
   };
   const canvas = await showSheet();
+  const sheetSeams = main.getByRole("region", { name: "Repeat and neighbor preview" });
+  const seamCanvas = sheetSeams.locator("canvas");
+  await expectPixel(page, seamCanvas, 87, 21, pink, [288, 288]);
+  await sheetSeams.getByRole("button", { name: "Source neighbors", exact: true }).click();
+  await expectPixel(page, seamCanvas, 198, 120, green, [288, 288]);
+  await sheetSeams.getByRole("button", { name: "Repeat", exact: true }).click();
   const cellGrid = main.getByRole("button", { name: "Cell grid", exact: true });
   await expect(cellGrid).toHaveAttribute("aria-pressed", "true");
   const fitWidth = (await canvas.boundingBox())!.width;
@@ -2512,9 +2524,11 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await canvas.press("ArrowRight");
   await canvas.press("ArrowRight");
   await expect.poll(() => visiblePixel(2, 0)).toEqual(blue);
+  await expectPixel(page, seamCanvas, 6, 0, [0, 0, 0, 0], [288, 288]);
   await canvas.press("Enter");
   await expect(main.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
   expect(await visiblePixel(0, 0)).toEqual(blue);
+  await expectPixel(page, seamCanvas, 6, 0, blue, [288, 288]);
   await canvas.press("Enter");
   await canvas.press("ArrowRight");
   await canvas.press("ArrowRight");
@@ -2522,6 +2536,12 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await canvas.press("ControlOrMeta+z");
   await expect.poll(() => visiblePixel(2, 0)).toEqual([0, 0, 0, 0]);
   expect(await visiblePixel(0, 0)).toEqual([0, 0, 0, 0]);
+  await sheetSeams.getByRole("button", { name: "Source neighbors", exact: true }).click();
+  await sheetSeams.getByRole("button", { name: "Repeat", exact: true }).click();
+  await canvas.press("ControlOrMeta+Shift+z");
+  await expectPixel(page, seamCanvas, 6, 0, blue, [288, 288]);
+  await canvas.press("ControlOrMeta+z");
+  await expectPixel(page, seamCanvas, 6, 0, [0, 0, 0, 0], [288, 288]);
   await canvas.press("Enter");
   await canvas.press("ArrowRight");
   await expect.poll(() => visiblePixel(5, 0)).toEqual(blue);
@@ -4297,6 +4317,57 @@ test("browser native pixel pencil crosses the x31/x32 seam as one edit and one U
   await runWorkbenchCommand(page, "Redo");
   await expectPixel(page, canvas, 31, 0, [49, 192, 152, 255], [64, 2]);
   await expectPixel(page, canvas, 32, 0, [49, 192, 152, 255], [64, 2]);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
+test("browser artwork seam preview repeats exact pixels and preserves clean dirty and redo state", async ({ page }, testInfo) => {
+  // Permanent fast-test exception (#2322): verifies real canvas pixels, command focus and document history.
+  // A component-only test cannot prove the host preserves Redo. Bound to 20s.
+  test.setTimeout(20_000);
+  const errors = observeErrors(page);
+  const fixture = nativePixelFixture({ ink: x => x < 2 ? pink : blue });
+  const folder = await installProject(page, fixture.files);
+  await openArtworkEditorOffline(page);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, fixture.path);
+  const pixels = page.locator(".tkr-artwork-pixel-editor");
+  const controls = pixels.locator(".tkr-artwork-pixel-controls").first();
+  await controls.getByLabel("X", { exact: true }).fill("0");
+  await controls.getByLabel("Y", { exact: true }).fill("0");
+  await controls.getByLabel("Width", { exact: true }).fill("2");
+  await controls.getByLabel("Height", { exact: true }).fill("2");
+  const seam = pixels.getByRole("region", { name: "Repeat and neighbor preview" });
+  const repeated = seam.locator("canvas");
+  await expectPixel(page, repeated, 0, 0, pink, [18, 18]);
+  await expectPixel(page, repeated, 12, 6, pink, [18, 18]);
+  await seam.getByRole("button", { name: "Source neighbors", exact: true }).click();
+  await expectPixel(page, repeated, 0, 0, [0, 0, 0, 0], [18, 18]);
+  await expectPixel(page, repeated, 6, 6, pink, [18, 18]);
+  await expectPixel(page, repeated, 12, 6, blue, [18, 18]);
+  await expect(page.getByRole("tab", { name: fixture.path, exact: true })).toBeVisible();
+  await pixels.getByRole("combobox", { name: "Layer", exact: true }).selectOption("ink");
+  await pixels.getByLabel("Color").fill("#31c098");
+  await pixels.getByRole("button", { name: "Pencil", exact: true }).click();
+  const canvas = pixels.locator(".tkr-artwork-pixel-canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  await pixelPosition(page, canvas, 0, 0);
+  await expectPixel(page, repeated, 6, 6, [49, 192, 152, 255], [18, 18]);
+  await seam.getByRole("button", { name: "Repeat", exact: true }).click();
+  await expectPixel(page, repeated, 0, 0, [49, 192, 152, 255], [18, 18]);
+  await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes`, exact: true })).toBeVisible();
+  await runWorkbenchCommand(page, "Undo");
+  await expectPixel(page, repeated, 0, 0, pink, [18, 18]);
+  await seam.getByRole("button", { name: "Source neighbors", exact: true }).click();
+  await seam.getByRole("button", { name: "Repeat", exact: true }).click();
+  await runWorkbenchCommand(page, "Redo");
+  await expectPixel(page, repeated, 0, 0, [49, 192, 152, 255], [18, 18]);
+  expect(await storedBytes(page, folder, fixture.path)).toEqual(fixture.files.find(file => file.path === fixture.path)?.bytes);
+  await seam.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("artwork-repeat-wide.png"), fullPage: true });
+  await page.setViewportSize({ width: 560, height: 1000 });
+  await seam.scrollIntoViewIfNeeded();
+  await expect.poll(() => seam.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("artwork-repeat-compact.png"), fullPage: true });
   await assertCleanSurface(page, errors, testInfo);
 });
 

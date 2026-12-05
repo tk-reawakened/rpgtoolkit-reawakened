@@ -1,3 +1,4 @@
+import { ArtworkRepeatPreview } from "./artwork-repeat-preview.tsx";
 import { TileGrabberPanel } from "./tile-grabber-panel.tsx";
 import { TilesetArtBatchDestinationInspector } from "./tileset-art-batch-destination-inspector.tsx";
 import { TILESET_ART_COMMANDS, convertTilesetArtToIso, createEditTracker, decodeTilesetImport, defineCommands, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ArtworkEffectRaster, type ConflictChoice, type PendingEdits, type TileDestinationBatchItem, type TileDestinationService, type TileGrabGrid, type TileGrabOptions, type TileGrabResult, type TilesetArtCommand, type TilesetArtCommandContext, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform, type TilesetSheetPixelChange } from "@tk-reawakened/editor-model";
@@ -1347,6 +1348,11 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         </div>
         <p id={`${ids}-instructions`} class="tkr-tileset-art-instructions">{active.width} × {active.height} pixels, enlarged for editing. Arrows move the cursor; Space or Enter activates the selected tool; shape tools use two clicks/presses. Escape cancels.</p>
       </div> : null}
+      {surface === "tile" ? <ArtworkRepeatPreview
+        source={() => active === undefined ? null : { width: active.width, height: active.height, data: active.pixels }}
+        rect={active === undefined ? null : [0, 0, active.width, active.height]}
+        label={`Tile ${selectedTile + 1}`}
+      /> : null}
       {previewOrigin === null ? null : <div id={`${ids}-preview`} class="tkr-tileset-art-effect-panel" ref={previewPanel}>
         {previewOrigin.kind === "effects"
           ? <TilesetArtEffectsPanel id={`${ids}-effect`} tiles={previewOrigin.tiles} tile={previewOrigin.tile}
