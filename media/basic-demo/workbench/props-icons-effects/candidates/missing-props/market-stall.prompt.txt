@@ -1,0 +1,7 @@
+Use your image generation tool to create ONE image. Do not write code, do not describe it, do not explain; just generate the image, then reply with the single word DONE.
+
+Task: a production pixel-art sprite of ONE small-town market stall, viewed from the front at the same three-quarter angle as the attached reference props. It stands on the ground with a timber counter, four posts, a striped cloth awning in muted red-and-cream, and a few produce crates on the counter (green apples, orange fruit). No characters, no text, no signage lettering.
+
+Match EXACTLY the art style, pixel density, outline treatment, palette warmth, light direction (upper left) and detail density of the attached reference sprites. Do not invent a different style; this must read as the same artist's next prop.
+
+Composition: one object, centred, occupying about 60% of the frame width, plain flat solid dark slate-blue background (#3a4252), at least 120 px of empty margin on every side, no grid, no labels, no border, no shadow ground plane beyond a small contact shadow.

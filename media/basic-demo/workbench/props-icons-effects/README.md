@@ -1,0 +1,126 @@
+# Props, icons, effects and vehicles (story 33.5)
+
+> **Procedural set withdrawn.** Owner review rejected the flat procedural art as not matching the
+> supplied work. Its generated release packs were removed from `content/`; the drawing sources and
+> previews stay here as draft history and must not be merged as release assets. The owner-supplied
+> street-prop, lighting and vehicle art is the source of truth and is published as the `archived-*`
+> packs. Missing families are produced only as reference-conditioned additions, with the executed
+> tool call and hashes recorded; nothing supplied is replaced.
+
+## What ships
+
+| Pack | Kind | Contents |
+|---|---|---|
+| `archived-vehicles` | library | Five supplied vehicle designs and seven colour variants, four parked views each, preserved as supplied |
+| `archived-street-props` | library | The supplied street-prop set (bench, mailbox, potion vending, recycling, posts, signs, hydrants), preserved as supplied |
+| `archived-lighting` | library | The supplied lighting set, preserved as supplied |
+| `world-props-additions` | library | Twelve reference-conditioned market-street props (stall, well, cart, noticeboard, planter, cafe table, bicycle rack, crate, barrel, arch, tool shed, laundry line) with anchors, footprints and walk-behind |
+| `item-icons` | library | 25 reference-conditioned 32×32 item, equipment, action and chest icons, including the Demo's herbs, lunch, potion, pendant and mascot |
+| `combat-effects` | library | Eight reference-conditioned 48×48 effects as frames and `.anm` clips, one per advertised combat/interaction role |
+| `demo-theme-props` | theme | The Demo's named selection over the released packs; it copies no artwork |
+
+The audited inventory is 43 distinct world-prop designs (31 supplied designs plus 12 additions), five
+vehicle designs with colour variants, 25 icons and eight effects. Every pack lives at
+`content/library/<pack>/` or `content/theme/<pack>/` as `pack.json` + `files/`.
+`content/library/archived-art.family.json` is this family's manifest: it lists each pack, the
+inventory requirement status, the per-icon/per-effect proof inputs and the supplied-art provenance.
+
+## Rebuild and checks
+
+```bash
+# regenerate the reference-conditioned releases, .anm clips, theme selection and family manifest
+pnpm exec tsc -b packages/core
+python3 media/basic-demo/workbench/props-icons-effects/build_icons_effects.py
+
+# pack hashes/notices, tkrpack parsing, atlas crops and family consistency
+python3 media/basic-demo/workbench/props-icons-effects/check_packs.py
+
+# non-demo scene: the archived packs plus two additions through buildScene and the real engine
+node media/basic-demo/workbench/props-icons-effects/check_scene.mjs
+
+# declared proof inputs: every clip decodes and its frame references/count/delay match
+node media/basic-demo/workbench/props-icons-effects/verify_family_proofs.mjs
+
+# real inventory over released icons, light and dark, with a use action that changes the screen
+node media/basic-demo/workbench/props-icons-effects/candidates/icons-1/inventory_check.mjs
+
+# every released effect clip played by the engine over light and dark backgrounds
+node media/basic-demo/workbench/props-icons-effects/candidates/effects-1/effects_check.mjs
+```
+
+The archived packs are rebuilt by `build_archived.py`; the procedural `build.py`, `check.py` and
+`proof.mjs` describe the withdrawn set and are not the current release path.
+
+Run results at the time of writing:
+
+- `check_packs.py`: OK — six library packs and the theme selection keep their recorded sizes and
+  hashes; `check_tkrpack.mjs` parses all four scene packs (48 + 30 + 22 + 12 assets).
+- `check_scene.mjs`: eight placements (six supplied, two additions), 19,972/19,972 engine pixels
+  exactly match the released atlases, 15 vectors, zero diagnostics.
+- `verify_family_proofs.mjs`: 25 icons and 8 effects verified; every clip decodes with six frames at
+  0.08 s and the declared frame references.
+- `inventory_check.mjs`: twelve representative released icons rendered from real stacks on light and
+  dark panels. The stock `itemmenu()` opens, its Use action consumes the potion, the HP bar grows from
+  101 to 201 painted pixels, and every other icon stays. This covers twelve of the 25 released icons,
+  not all of them.
+- `effects_check.mjs`: all eight clips play through the engine on both backgrounds; every source frame
+  is checked over both panels for at least 8 visible pixels and average contrast ≥ 20; sampled engine
+  frames keep positive changed area and average contrast. Attack, heal and support are labelled
+  compared against the same scene with clips disabled. Sparse tails are preserved and the source check
+  asserts a single peak with non-increasing fade (no peak-copy rebound).
+- `docs/spec/engine/battle.md#optional-action-effect-presentation` specifies the optional
+  new-product contract, and `stock/stock_battle/startup.prg` binds `actionEffect` to one-shot pinned
+  playback at the fighter's resolved slot; legacy `animate` remains the stance/action callback.
+- `demo-theme-props/pack.json` now carries a provider `selection` mapping direct dependency ids to
+  exact manifest file paths. `packages/editor-model/test/content-pack.test.ts` proves the shipped
+  theme installs its 12 selected icons and effect clips, omits unselected icons, includes dependency
+  notices, and refuses an unknown path.
+- `packages/core/test/battle-action-effects.test.ts` uses legal Special/Items menus for attack, heal
+  and support, asserts the exact slot x/y, and compares against the same resolved action with the
+  effect hidden. Captures are opt-in with `BATTLE_ACTION_EFFECTS_RECORD=1`. Individual durations are
+  attack 1.02 s, heal 0.89 s, support 0.88 s, stance-only 0.80 s, replacement+finish 1.56 s. The
+  attack and replacement cases are logged in `docs/guardrails.md` under Current logged exceptions
+  (fast-test, bound 2.5 s, enhancement #4667). The attack comparison now recomposes the same resolved
+  state through the draw-list path with only effect visibility changed; the remainder is real battle
+  boot and legal menus, and going below 1 s would need a breaking per-test battle-rig ownership change
+  (#4667). Core test typecheck passes. Fast probes cover a stale
+  target cursor, inactive rejection, begin reset queued after finish, and a real AI dispatcher special
+  after a real player target menu, asserting the exact damaged actor's slot (0.51–0.75 s). Core test
+  typecheck passes.
+- `packages/core/test/battle-actions.test.ts` (focused test, 101 ms) asserts exact action dispatch
+  order for direct calls; it is instrumentation, not the visual claim.
+- `geometry_occlusion.mjs`: actor-only control differences are asserted; the rune lamp, stall, well and
+  cart are checked on both sides.
+- `geometry_check.mjs`: real movement-phase cases block a vehicle from the front and back and block a
+  tall rune lamp; a blocked case must name a solid vector (not a board edge) within 40 px of the
+  footprint. The garden arch run must clear the far edge (y < 260), not merely cross y=300, and the
+  actor must stay inside the 34 px opening while crossing the posts.
+
+Captures are beside those scripts: `inventory-before.png`, `inventory-after.png`,
+`effects-t20.png`, `effects-t36.png`, and the scene capture in `previews/archived-scene-1x.png`.
+
+## Placements inside a project
+
+The `.tkrpack` files are written to `Bitmap/library/packs/`. The scene contract names a pack by its
+project path and does not constrain the folder; `Bitmap/` is one of the reserved project folders the
+release manifest permits. `.tkrpack` is authoring-only and is excluded from exported packages by the
+existing packaging rule; a scene is lowered to its `.brd` and generated images before play or export.
+Put a tall prop and its under vector together on a tile-free objects layer above the ground-tile
+layer, with the actor on that layer (E-30), or the prop draws over the actor even when in front.
+
+## Rights and provenance
+
+The archived packs record owner-supplied sheets: upstream generator, model and terms are not
+recorded in the archive and remain unverified; the project dedicates only to the extent it holds
+rights and claims no independent clearance. The icon, effect and addition packs record the executed
+OpenAI image-tool call (session, date, agent model, image backend), the prompt file, attachment
+SHA-256 digests, the raw output hash and every modification. They cite the OpenAI Terms of Use and
+make the same rights-only dedication. No missing evidence is described as verified clearance.
+
+## Archived art
+
+The archived vehicle, street-prop and lighting sheets are released as the three `archived-*` packs,
+preserved as supplied, with the provenance position above. Their collision authoring is described in
+`archived-art.family.json`; the additions add footprints and walk-behind for their own frames. The
+2026-12-05 owner correction and the rejected procedural history remain above so the branch history is
+not rewritten.

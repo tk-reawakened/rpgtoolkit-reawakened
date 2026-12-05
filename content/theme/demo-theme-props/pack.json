@@ -1,0 +1,186 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "demo-theme-props",
+  "version": "1.0.0",
+  "kind": "theme",
+  "title": "BASIC DEMO Theme Props",
+  "summary": "A selection over released packs. It copies no artwork; the Demo's current screens remain the reference for presentation. Installed prop stamp collections are the complete released pack documents; the named vehicle and prop lists are recommendations, not an editor filter.",
+  "dependsOn": [
+    {
+      "id": "archived-vehicles",
+      "version": "1.0.6"
+    },
+    {
+      "id": "archived-street-props",
+      "version": "1.0.6"
+    },
+    {
+      "id": "archived-lighting",
+      "version": "1.0.6"
+    },
+    {
+      "id": "world-props-additions",
+      "version": "1.0.0"
+    },
+    {
+      "id": "item-icons",
+      "version": "1.0.0"
+    },
+    {
+      "id": "combat-effects",
+      "version": "1.0.0"
+    }
+  ],
+  "compatibility": {
+    "tileSize": 32,
+    "actorCell": "32x64",
+    "view": "640x480",
+    "notes": "The selected packs keep their own 32-pixel-cell, 32x64-actor, 640x480 scale."
+  },
+  "licences": [
+    {
+      "id": "project-dedication",
+      "spdx": "CC0-1.0",
+      "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Upstream model output and terms are recorded where known; no independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance."
+    }
+  ],
+  "sources": [
+    {
+      "id": "selection",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [
+        "the five released packs at the versions in dependsOn"
+      ],
+      "modifications": "Names of existing assets only; no image is copied, cropped or recoloured.",
+      "licence": "project-dedication"
+    },
+    {
+      "id": "notice",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Written by hand from this pack's recorded provenance.",
+      "licence": "project-dedication"
+    }
+  ],
+  "files": [
+    {
+      "path": "Media/demo-theme-props.json",
+      "bytes": 2176,
+      "sha256": "10fbd7f1d25841b0b2f704c00392bd505ddbd2e9a98bd3ef5074b6bcaa54f360",
+      "purpose": "The Demo's named selection over the released packs; contains no image data.",
+      "source": "selection"
+    },
+    {
+      "path": "Notices/demo-theme-props.md",
+      "bytes": 804,
+      "sha256": "8c963201925b01bd9bde5ba7bdc439c4d6a6f85317d33f4951568ef0b83488d4",
+      "purpose": "Licence and provenance notice for the selection.",
+      "source": "notice"
+    }
+  ],
+  "selection": {
+    "archived-vehicles": [
+      "Bitmap/library/props/vehicles.png"
+    ],
+    "archived-street-props": [
+      "Bitmap/library/props/street-props.png"
+    ],
+    "archived-lighting": [
+      "Bitmap/library/props/lighting.png"
+    ],
+    "world-props-additions": [
+      "Bitmap/library/props/world-props-additions.png"
+    ],
+    "item-icons": [
+      "Bitmap/library/icons/action-attack.png",
+      "Bitmap/library/icons/action-heal.png",
+      "Bitmap/library/icons/chest-treasure.png",
+      "Bitmap/library/icons/herb-moonleaf.png",
+      "Bitmap/library/icons/herb-redcap.png",
+      "Bitmap/library/icons/herb-sunbell.png",
+      "Bitmap/library/icons/lunch-packed.png",
+      "Bitmap/library/icons/mascot-trophy.png",
+      "Bitmap/library/icons/pendant-potential.png",
+      "Bitmap/library/icons/potion-antidote.png",
+      "Bitmap/library/icons/potion-health.png",
+      "Bitmap/library/icons/potion-magic.png"
+    ],
+    "combat-effects": [
+      "Bitmap/library/effects/arcane-ward/arcane-ward-01.png",
+      "Bitmap/library/effects/arcane-ward/arcane-ward-02.png",
+      "Bitmap/library/effects/arcane-ward/arcane-ward-03.png",
+      "Bitmap/library/effects/arcane-ward/arcane-ward-04.png",
+      "Bitmap/library/effects/arcane-ward/arcane-ward-05.png",
+      "Bitmap/library/effects/arcane-ward/arcane-ward-06.png",
+      "Bitmap/library/effects/blossom-bloom/blossom-bloom-01.png",
+      "Bitmap/library/effects/blossom-bloom/blossom-bloom-02.png",
+      "Bitmap/library/effects/blossom-bloom/blossom-bloom-03.png",
+      "Bitmap/library/effects/blossom-bloom/blossom-bloom-04.png",
+      "Bitmap/library/effects/blossom-bloom/blossom-bloom-05.png",
+      "Bitmap/library/effects/blossom-bloom/blossom-bloom-06.png",
+      "Bitmap/library/effects/bubble-burst/bubble-burst-01.png",
+      "Bitmap/library/effects/bubble-burst/bubble-burst-02.png",
+      "Bitmap/library/effects/bubble-burst/bubble-burst-03.png",
+      "Bitmap/library/effects/bubble-burst/bubble-burst-04.png",
+      "Bitmap/library/effects/bubble-burst/bubble-burst-05.png",
+      "Bitmap/library/effects/bubble-burst/bubble-burst-06.png",
+      "Bitmap/library/effects/focus-sparks/focus-sparks-01.png",
+      "Bitmap/library/effects/focus-sparks/focus-sparks-02.png",
+      "Bitmap/library/effects/focus-sparks/focus-sparks-03.png",
+      "Bitmap/library/effects/focus-sparks/focus-sparks-04.png",
+      "Bitmap/library/effects/focus-sparks/focus-sparks-05.png",
+      "Bitmap/library/effects/focus-sparks/focus-sparks-06.png",
+      "Bitmap/library/effects/poison-recovery/poison-recovery-01.png",
+      "Bitmap/library/effects/poison-recovery/poison-recovery-02.png",
+      "Bitmap/library/effects/poison-recovery/poison-recovery-03.png",
+      "Bitmap/library/effects/poison-recovery/poison-recovery-04.png",
+      "Bitmap/library/effects/poison-recovery/poison-recovery-05.png",
+      "Bitmap/library/effects/poison-recovery/poison-recovery-06.png",
+      "Bitmap/library/effects/rune-seal/rune-seal-01.png",
+      "Bitmap/library/effects/rune-seal/rune-seal-02.png",
+      "Bitmap/library/effects/rune-seal/rune-seal-03.png",
+      "Bitmap/library/effects/rune-seal/rune-seal-04.png",
+      "Bitmap/library/effects/rune-seal/rune-seal-05.png",
+      "Bitmap/library/effects/rune-seal/rune-seal-06.png",
+      "Bitmap/library/effects/stun-stars/stun-stars-01.png",
+      "Bitmap/library/effects/stun-stars/stun-stars-02.png",
+      "Bitmap/library/effects/stun-stars/stun-stars-03.png",
+      "Bitmap/library/effects/stun-stars/stun-stars-04.png",
+      "Bitmap/library/effects/stun-stars/stun-stars-05.png",
+      "Bitmap/library/effects/stun-stars/stun-stars-06.png",
+      "Bitmap/library/effects/sunburst-heal/sunburst-heal-01.png",
+      "Bitmap/library/effects/sunburst-heal/sunburst-heal-02.png",
+      "Bitmap/library/effects/sunburst-heal/sunburst-heal-03.png",
+      "Bitmap/library/effects/sunburst-heal/sunburst-heal-04.png",
+      "Bitmap/library/effects/sunburst-heal/sunburst-heal-05.png",
+      "Bitmap/library/effects/sunburst-heal/sunburst-heal-06.png",
+      "Misc/library/effects/arcane-ward.anm",
+      "Misc/library/effects/blossom-bloom.anm",
+      "Misc/library/effects/bubble-burst.anm",
+      "Misc/library/effects/focus-sparks.anm",
+      "Misc/library/effects/poison-recovery.anm",
+      "Misc/library/effects/rune-seal.anm",
+      "Misc/library/effects/stun-stars.anm",
+      "Misc/library/effects/sunburst-heal.anm"
+    ]
+  },
+  "authoring": {
+    "archived-vehicles": [
+      "Bitmap/library/packs/epic-33-vehicles.tkrpack"
+    ],
+    "archived-street-props": [
+      "Bitmap/library/packs/epic-33-street-props.tkrpack"
+    ],
+    "archived-lighting": [
+      "Bitmap/library/packs/epic-33-lighting.tkrpack"
+    ],
+    "world-props-additions": [
+      "Bitmap/library/packs/world-props-additions.tkrpack"
+    ]
+  }
+}
