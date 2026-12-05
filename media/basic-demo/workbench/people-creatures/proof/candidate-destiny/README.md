@@ -91,6 +91,14 @@ A redraw explicitly asking for a 12-px treadmill stride was generated (`source-w
 `01a2472f…`). Measurement: the contact/pass sole left edges moved 5→6 px, not the required -12 px, so the sheet is
 **not used**; the previous east walk stays. #4670 remains open.
 
+### Speed-relation result (#4670)
+
+Because the actor speed can be chosen, `proof/gait-speed-relation.json` solves the required advance per stance pair.
+It shows the pairs disagree or even require a **negative** advance (the foot moves with the body, not against it):
+Darren east needs −2 px/frame on both pairs (negative is impossible for an east mover); Darren west needs 3 and 10 px;
+Destiny east needs 10 and −4 px; Destiny west needs 2 and 12 px. No single actor speed makes both pairs world-stable,
+so the fix must be a native redraw of the planted foot/leg (contact forward, pass back), not a speed or frame-shift hack.
+
 ## Next (only after independent review)
 
 Side/rear turnaround, then walk and battle poses as reviewed slices. No family manifest, `Misc/` clip or project wiring
