@@ -17,3 +17,25 @@ This notice travels with the files of the `basic-demo-opening` pack. It is copie
 - **authored-data** (procedural, licence mit-content): Layout, stats, collision and item data written from the opening contract.
   - Tool: tools/content/basic-demo-opening/author.mjs with the repository's board, character, item and tileset writers
 - **authored-programs** (manual, licence mit-content): Supplied opening lines (Mum/Rowan and Destiny) are kept verbatim from the starter-game concept. Mum's lunch wording, the objective sentence and the optional banter are added production copy pending owner review; they assert no character identity, ancestry or appearance.
+
+## Full MIT licence text (game data and programs)
+
+Copyright (c) the RPG Toolkit Reawakened contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

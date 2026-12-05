@@ -207,6 +207,7 @@ export function parsePackManifest(text: string): ManifestResult {
     if (typeof entry["source"] !== "string" || !sourceIds.has(entry["source"])) problems.push(`${where}.source must name a source in sources, so every file has provenance.`);
   });
 
+  if (typeof id === "string" && ID.test(id) && !filePaths.has(foldPath(`Notices/${id}.md`))) problems.push(`files must include the pack's distributable notice at Notices/${id}.md.`);
   const start = parsed["start"];
   if (start !== undefined) {
     if (kind !== "demo") problems.push('start is only for kind "demo".');
@@ -214,6 +215,8 @@ export function parsePackManifest(text: string): ManifestResult {
     else {
       exactKeys(start, START_FIELDS, "start", problems);
       for (const field of ["startupPrg", "initBoard", "initChar", "menuPlugin", "fightPlugin"] as const) if (start[field] !== undefined && typeof start[field] !== "string") problems.push(`start.${field} must be text.`);
+      const startup = start["startupPrg"];
+      if (typeof startup === "string" && /\.spec\.prg$/i.test(startup)) problems.push("start.startupPrg cannot be a *.spec.prg file: the exporter strips creator tests, so the game would not start.");
       if (start["fightingDisabled"] !== undefined && start["fightingDisabled"] !== 0 && start["fightingDisabled"] !== 1) problems.push("start.fightingDisabled must be 0 or 1.");
       for (const [field, folder] of [["startupPrg", ASSET_FOLDERS.programs], ["initBoard", ASSET_FOLDERS.boards], ["initChar", ASSET_FOLDERS.characters]] as const) {
         const value = start[field];
@@ -313,14 +316,23 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
   return { ok: true, plan: { packs: ordered.map((pack) => pack.manifest), files, totalBytes: files.reduce((sum, file) => sum + file.bytes, 0), start: starts[0]?.manifest.start ?? {} } };
 }
 
+/**
+ * The bytes that passed verification, by plan. Project creation writes these copies, never a second read, so a reader that
+ * changed between the check and the write cannot get unverified bytes onto disk (#4586).
+ */
+const verifiedBytes = new WeakMap<ContentInstallPlan, ReadonlyMap<string, Uint8Array>>();
+
 /** Read every file and compare its size and hash with the manifest; the first problem, or `null` when all match. */
 export async function verifyContentInstall(plan: ContentInstallPlan): Promise<string | null> {
+  const kept = new Map<string, Uint8Array>();
   for (const file of plan.files) {
     const bytes = file.read();
     if (bytes === undefined) return `${file.path} (from ${file.packs.join(", ")}) is missing from the content bundle.`;
     if (bytes.byteLength !== file.bytes) return `${file.path} is ${bytes.byteLength} bytes but its pack records ${file.bytes}.`;
     if (await sha256Hex(bytes) !== file.sha256) return `${file.path} does not match the SHA-256 its pack records.`;
+    kept.set(file.path, bytes.slice());
   }
+  verifiedBytes.set(plan, kept);
   return null;
 }
 
@@ -328,7 +340,9 @@ export async function verifyContentInstall(plan: ContentInstallPlan): Promise<st
 export function contentContribution(plan: ContentInstallPlan): StarterContribution {
   return {
     files: plan.files.map((file) => {
-      const bytes = file.read();
+      // The verified copy when the caller verified first (project creation always does); a direct caller that skipped
+      // verification reads afresh, which is why the production path verifies immediately before contributing.
+      const bytes = verifiedBytes.get(plan)?.get(file.path) ?? file.read();
       if (bytes === undefined) throw new Error(`${file.path} is missing from the content bundle.`);
       return { path: file.path, bytes };
     }),

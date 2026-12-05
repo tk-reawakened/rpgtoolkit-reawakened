@@ -336,8 +336,8 @@
     },
     {
       "path": "Notices/basic-demo-opening.md",
-      "bytes": 2079,
-      "sha256": "37fd88ef0b0573b5c2c799ea1ee3601f30c92031e4c650a8fd9890bac7172b18",
+      "bytes": 3209,
+      "sha256": "608c13ebaa24de2e48a31d9051837fb482c7532b5eccd5bc4d27efba87dac620",
       "purpose": "Licence and provenance notice that travels with the game.",
       "source": "authored-programs"
     },

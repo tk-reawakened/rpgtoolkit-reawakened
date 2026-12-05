@@ -230,6 +230,7 @@ test("the wizard's Demo plays with real gear and a saved message; an edited line
   if (!archive.ok) return;
   const exported = new Map(archive.value.files.map((file) => [file.path, file.bytes]));
   ok(![...exported.keys()].some((path) => path.endsWith(".tkrpack") || path.endsWith(".tkrscn")), "the archive holds only game files");
+  ok(exported.has("Notices/basic-demo-opening.md"), "the required notice travels in the package");
   match(utf8Decode(exported.get("Prg/home-enter.prg") ?? new Uint8Array()), /Namaste/, "the exported bytes are the edited, reviewed bytes");
   const isolated = await startGameSession({ files: exported, mainFile: mainPath, bundled: BUNDLED });
   await isolated.advance(30);
