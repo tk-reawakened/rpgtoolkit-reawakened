@@ -425,7 +425,7 @@ export type RigOptions = {
   readonly hud?: "on" | "off";
   /** The experience and level at which the party's special moves are learned (default: from the start). */
   readonly learnSpecialsAt?: { readonly minExp: number; readonly minLevel: number };
-  readonly party?: readonly { readonly key: "hero" | "mage" | "rogue"; readonly hp: number; readonly smp: number; readonly name?: string }[];
+  readonly party?: readonly { readonly key: "hero" | "mage" | "rogue"; readonly hp: number; readonly smp: number; readonly name?: string; readonly source?: string }[];
   /** Project files added after the authored ones, by project path; a path the rig already writes is replaced. */
   readonly extraFiles?: ReadonlyMap<string, Uint8Array>;
   readonly inventory?: readonly { readonly source: string; readonly handle: string; readonly quantity: number }[];
@@ -440,7 +440,7 @@ export type RigOptions = {
   readonly watchFastPathCompletion?: boolean;
 };
 
-const DEFAULT_PARTY: readonly { readonly key: "hero" | "mage" | "rogue"; readonly hp: number; readonly smp: number; readonly name?: string }[] = [
+const DEFAULT_PARTY: readonly { readonly key: "hero" | "mage" | "rogue"; readonly hp: number; readonly smp: number; readonly name?: string; readonly source?: string }[] = [
   { key: "hero", hp: 42, smp: 12 },
   { key: "mage", hp: 30, smp: 3 },
   { key: "rogue", hp: 0, smp: 6 },
@@ -667,7 +667,7 @@ export function bootUiRig(options: RigOptions = {}): UiRig {
         for (const member of party) {
           const record = addActor(state.actors, {
             kind: "party",
-            source: `${member.key}.tem`,
+            source: member.source ?? `${member.key}.tem`,
             name: member.name ?? NAMES[member.key],
             stats: { experience: 0, hp: member.hp, maxHp: member.key === "mage" ? 30 : 42, smp: member.smp, maxSmp: member.key === "mage" ? 20 : 12, fp: 8, dp: 2, level: 1, criticalOn: -1, criticalBy: -1 },
           });

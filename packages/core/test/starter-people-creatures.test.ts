@@ -53,6 +53,8 @@ type Manifest = {
 };
 type Asset = {
   readonly id: string;
+  readonly atlases: { readonly world: string; readonly worldMap: string; readonly battle: string; readonly battleMap: string };
+  readonly dependsOn: readonly string[];
   readonly name: string;
   readonly kind: "person" | "creature";
   readonly existingArt: boolean;
@@ -87,9 +89,14 @@ function clip(path: string): { readonly width: number; readonly height: number; 
 }
 
 type Picture = { readonly path: string; readonly w: number; readonly h: number; readonly rgba: Uint8Array };
+const pictureCache = new Map<string, Picture>();
 function picture(path: string): Picture {
+  const cached = pictureCache.get(path);
+  if (cached !== undefined) return cached;
   const decoded = unwrap(decodePng(bytesOf(path), path));
-  return { path, w: decoded.w, h: decoded.h, rgba: decoded.rgba };
+  const result = { path, w: decoded.w, h: decoded.h, rgba: decoded.rgba };
+  pictureCache.set(path, result);
+  return result;
 }
 
 /** Rows and columns holding any opaque pixel, plus the opaque count. */
@@ -119,8 +126,9 @@ const DIRECTIONS = ["south", "west", "east", "north"] as const;
 const POSE_FRAMES: Readonly<Record<string, number>> = { rest: 2, fight: 3, defend: 2, special: 3, die: 3 };
 
 test("the manifest names every family file once, with its real size and hash", () => {
-  const roots = ["Bitmap/characters", "Bitmap/creatures", "Bitmap/battle", "Misc/characters", "Misc/creatures", "Misc/battle", "Chrs/people", "Enemy/creatures", "Enemy/people", "Notices"];
-  const onDisk = roots.flatMap((root) => (existsSync(join(archive, root)) ? walk(join(archive, root)) : []))
+  const roots = ["Bitmap/characters", "Bitmap/creatures", "Bitmap/battle", "Misc/characters", "Misc/creatures", "Misc/battle", "Chrs/people", "Enemy/creatures", "Enemy/people", "Notices", "workbench/people-creatures/atlases"];
+  const extraMaps = ["workbench/character-walk/hero-atlas.json", "workbench/character-walk/mum-atlas.json"];
+  const onDisk = [...roots.flatMap((root) => (existsSync(join(archive, root)) ? walk(join(archive, root)) : [])), ...extraMaps.map((path) => join(archive, path))]
     .map((path) => relative(archive, path).split("\\").join("/"))
     .filter((path) => !path.startsWith("Notices/") || path === "Notices/people-creatures.md")
     .sort();
@@ -129,6 +137,21 @@ test("the manifest names every family file once, with its real size and hash", (
     const bytes = bytesOf(file.path);
     equal(bytes.length, file.bytes, `${file.path} size`);
     equal(createHash("sha256").update(bytes).digest("hex"), file.sha256, `${file.path} hash`);
+  }
+});
+
+test("every selectable asset declares its dependency closure, and each clip's frames are in the release list", () => {
+  const listed = new Set(manifest.files.map((file) => file.path));
+  for (const asset of manifest.assets) {
+    const closure = [...asset.dependsOn, asset.atlases.world, asset.atlases.worldMap, asset.atlases.battle, asset.atlases.battleMap];
+    for (const path of closure) ok(listed.has(path), `${asset.id} depends on ${path}, which is not a release file`);
+    // A clip is only usable with the pictures it names; those must be shipped too.
+    for (const clipPath of asset.dependsOn.filter((path) => path.endsWith(".anm"))) {
+      const animation = unwrap(readAnimation(new BinaryReader(bytesOf(clipPath))));
+      for (const frame of animation.frames.filter((entry) => entry.image !== "")) {
+        ok(listed.has(`Bitmap/${frame.image}`), `${clipPath} names ${frame.image}, which is not a release file`);
+      }
+    }
   }
 });
 
@@ -294,7 +317,7 @@ test("a generic party and encounter assemble from the family alone and play the 
   const party = GENERIC_PARTY.map((id) => {
     const character = unwrap(readCharacter(new BinaryReader(bytesOf(`Chrs/people/${id}.tem`))));
     const actor = addActor(state.actors, {
-      kind: "party", source: `${id}.tem`, name: character.name,
+      kind: "party", source: `people/${id}.tem`, name: character.name,
       stats: { experience: 0, hp: character.stats.hp, maxHp: character.stats.maxHp, smp: character.stats.smp, maxSmp: character.stats.maxSmp, fp: character.stats.fp, dp: character.stats.dp, level: 1, criticalOn: -1, criticalBy: -1 },
     });
     registerActorObject(state.vm, state.events, state.actors, actor.id);
@@ -309,9 +332,11 @@ test("a generic party and encounter assemble from the family alone and play the 
   const background = unwrap(writeBattleBackground({
     magic: BATTLE_BACKGROUND_MAGIC, major: 2, minor: 2, image: "", music: "", menuMoveSound: "", menuChooseSound: "", readySound: "", cantDoSound: "", residue: new Uint8Array(),
   }));
-  const assets = new Map<string, Uint8Array>([["forest.bkg", background]]);
-  for (const id of GENERIC_PARTY) assets.set(`${id}.tem`, bytesOf(`Chrs/people/${id}.tem`));
-  for (const id of GENERIC_ENCOUNTER) assets.set(`${id}.ene`, bytesOf(`Enemy/creatures/${id}.ene`));
+  // Only the published paths: the resolver keeps the subfolder, so a basename alias cannot satisfy these requests.
+  const assets = new Map<string, Uint8Array>([["bkrounds/forest.bkg", background]]);
+  const unanswered: string[] = [];
+  for (const id of GENERIC_PARTY) assets.set(`chrs/people/${id}.tem`, bytesOf(`Chrs/people/${id}.tem`));
+  for (const id of GENERIC_ENCOUNTER) assets.set(`enemy/creatures/${id}.ene`, bytesOf(`Enemy/creatures/${id}.ene`));
 
   const services = createScriptServices(
     state,
@@ -322,8 +347,11 @@ test("a generic party and encounter assemble from the family alone and play the 
     if (wait.kind !== "request") return defaultWaitPoll(view, wait);
     const request = state.vm.effects.find((effect) => effect.request?.reqId === wait.reqId)?.request;
     if (request === null || request === undefined) return defaultWaitPoll(view, wait);
-    const name = typeof request.path === "string" ? request.path.toLowerCase().split("/").at(-1) ?? "" : "";
+    // The request carries the area separately; the published path is the area's folder plus the reference.
+    const folder = request.area === "enemies" ? "Enemy" : request.area === "characters" ? "Chrs" : "Bkrounds";
+    const name = typeof request.path === "string" ? `${folder}/${request.path}`.toLowerCase() : "";
     const bytes = assets.get(name);
+    if (bytes === undefined) unanswered.push(name);
     return bytes === undefined ? { ok: false, value: null } : { ok: true, value: Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("") };
   };
   startThread(state.vm, { ref: { kind: "inline", text: encounterProgram(), ir: IR_VERSION }, kind: "board", owner: "world" });
@@ -333,11 +361,12 @@ test("a generic party and encounter assemble from the family alone and play the 
     runEventsPhase(state, services, STEP_BUDGET);
     state.time.tick += 1;
   }
+  deepEqual(unanswered, [], "every asset request was answered at its published path");
   deepEqual(services.diagnostics.map(({ code, message }) => `${code}: ${message}`), [], "no asset, format or stance error");
   const seen = state.vm.globals;
   equal(seen.readcalls, 1, "the program's own battle handler ran once");
   equal(state.battle?.outcome, 2);
-  deepEqual(state.actors.actors.filter((actor) => actor.kind === "enemy").map((actor) => actor.source), GENERIC_ENCOUNTER.map((id) => `${id}.ene`));
+  deepEqual(state.actors.actors.filter((actor) => actor.kind === "enemy").map((actor) => actor.source), GENERIC_ENCOUNTER.map((id) => `creatures/${id}.ene`));
 
   const lookup = new Map(manifest.assets.map((asset) => [asset.id, asset]));
   GENERIC_PARTY.forEach((id, index) => {
@@ -358,71 +387,89 @@ test("a generic party and encounter assemble from the family alone and play the 
  * pictures actually reaching the stock slots, and it cannot be replaced by reading the clips: the data tests above
  * already cover the files, and a faster test cannot prove the screen composition.
  */
+/*
+ * Logged exception to the fast-test rule (AGENTS.md, "Tests stay fast", 2026-10-28; docs/guardrails.md logging rules).
+ * This is the real 640x480 stock-battle proof, not an ordinary unit test: it boots the whole game and the stock
+ * battle package, which costs ~0.7 s before the menu and ~0.8 s to play one attack through to the command box.
+ * Limit: it must finish under 3 s (measured ~1.7 s on an M-series laptop; the 3 s cap leaves CI headroom).
+ * Resolution: replace the full boot with a fixture-only battle screen, which no current test seam offers; until that
+ * enhancement exists this is the smallest real-host proof that the family's pixels reach the stock slots.
+ */
 test("the family draws in the stock battle slots on a real 640x480 screen, and its fight stance plays", () => {
-  // A generic party on the left and four generic creatures opposite, with no Demo content: the party files replace
-  // the rig's authored ones and the enemies are the family's own `.ene` files.
+  // Only the family's own files, at their published project paths: no renaming into the rig's slots, no moved
+  // encounters. The party's `source` names the subfolder the manifest publishes, and the stock battle loads it.
   const extraFiles = new Map<string, Uint8Array>();
   for (const file of manifest.files.filter((entry) => entry.path.startsWith("Bitmap/") || entry.path.startsWith("Misc/"))) {
     extraFiles.set(file.path, bytesOf(file.path));
   }
-  const party: readonly [string, string, number][] = [
-    ["hero", "townsperson-shopkeeper", 24], ["mage", "townsperson-villager", 22], ["rogue", "townsperson-courier", 24],
-  ];
-  for (const [slot, id] of party) extraFiles.set(`Chrs/${slot}.tem`, bytesOf(`Chrs/people/${id}.tem`));
-  const encounter = ["wolf", "wisp", "bat", "golem"];
-  for (const id of encounter) extraFiles.set(`Enemy/${id}.ene`, bytesOf(`Enemy/creatures/${id}.ene`));
+  const party = GENERIC_PARTY.map((id) => ({ source: `people/${id}.tem`, id }));
+  for (const member of party) extraFiles.set(`Chrs/${member.source}`, bytesOf(`Chrs/${member.source}`));
+  for (const id of GENERIC_ENCOUNTER) extraFiles.set(`Enemy/creatures/${id}.ene`, bytesOf(`Enemy/creatures/${id}.ene`));
   const rig = bootUiRig({
-    enemies: encounter,
+    enemies: GENERIC_ENCOUNTER.map((id) => `creatures/${id}`),
     extraFiles,
-    party: party.map(([slot, id, hp]) => ({ key: slot as "hero", hp, smp: 6, name: manifest.assets.find((asset) => asset.id === id)!.name })),
+    party: party.map((member, index) => ({
+      key: (["hero", "mage", "rogue"] as const)[index]!,
+      hp: [24, 22, 24][index]!,
+      smp: 6,
+      name: manifest.assets.find((asset) => asset.id === member.id)!.name,
+      source: member.source,
+    })),
   });
   awaitMenu(rig);
   equal(rig.diagnostics.length, 0, "the real screen ran with no diagnostic");
 
   /** How many of the picture's opaque pixels appear exactly as drawn in the screen rectangle. */
-  const matching = (frame: { readonly rgba: Uint8Array; readonly w: number }, x: number, y: number, picture: Picture): { readonly drawn: number; readonly opaque: number } => {
+  const matching = (frame: { readonly rgba: Uint8Array; readonly w: number }, x: number, y: number, image: Picture): { readonly drawn: number; readonly opaque: number } => {
     let drawn = 0, opaque = 0;
-    for (let row = 0; row < picture.h; row += 1) {
-      for (let column = 0; column < picture.w; column += 1) {
-        const at = (row * picture.w + column) * 4;
-        if (picture.rgba[at + 3] !== 255) continue;
+    for (let row = 0; row < image.h; row += 1) {
+      for (let column = 0; column < image.w; column += 1) {
+        const at = (row * image.w + column) * 4;
+        if (image.rgba[at + 3] !== 255) continue;
         opaque += 1;
         const screen = ((y + row) * frame.w + x + column) * 4;
-        if (frame.rgba[screen] === picture.rgba[at] && frame.rgba[screen + 1] === picture.rgba[at + 1] && frame.rgba[screen + 2] === picture.rgba[at + 2]) drawn += 1;
+        if (frame.rgba[screen] === image.rgba[at] && frame.rgba[screen + 1] === image.rgba[at + 1] && frame.rgba[screen + 2] === image.rgba[at + 2]) drawn += 1;
       }
     }
     return { drawn, opaque };
   };
+  /** The best match of a stance's frames at a slot, as a fraction of the expected picture's opaque pixels. */
+  const stanceMatch = (x: number, y: number, id: string, stance: string, count: number, frame = rig.frame()): number => {
+    let best = 0;
+    for (let n = 1; n <= count; n += 1) {
+      const { drawn, opaque } = matching(frame, x, y, picture(`Bitmap/battle/${id}/${stance}-0${n}.png`));
+      if (opaque > 80) best = Math.max(best, drawn / opaque);
+    }
+    return best;
+  };
   // The stock layout (docs/spec/engine/battle.md#bat-11): enemies top-left, players top-right; pictures are 64x64.
-  const rest = rig.frame();
   const slots = [[536, 24], [536, 100], [536, 176], [40, 40], [160, 40], [40, 152], [160, 152]];
-  const ids = [...party.map(([, id]) => id), ...encounter];
-  const lookup = new Map(manifest.assets.map((asset) => [asset.id, asset]));
+  const ids = [...party.map((member) => member.id), ...GENERIC_ENCOUNTER];
+  const restFrame = rig.frame();
   ids.forEach((id, index) => {
     const [x, y] = slots[index]!;
     // The rest clip breathes between two frames, so either may be the one on screen when the menu opens.
-    const best = [1, 2].map((n) => matching(rest, x!, y!, picture(`Bitmap/battle/${id}/rest-0${n}.png`)))
-      .reduce((a, b) => (b.opaque === 0 ? a : b.drawn / b.opaque > a.drawn / a.opaque ? b : a));
-    ok(best.opaque > 80 && best.drawn / best.opaque > 0.95, `${id} rest picture is drawn at battle slot ${index} (${best.drawn}/${best.opaque} pixels match)`);
+    ok(stanceMatch(x!, y!, id, "rest", 2, restFrame) > 0.95, `${id} rest picture is drawn at battle slot ${index}`);
   });
 
-  // Pick Fight and the first target, then watch the acting member's slot: its fight frames must reach the screen.
+  // Fight, then the target; whichever member's charge lets it act, its own slot must show its fight frames.
   rig.press("ENTER", 1);
   rig.press("ENTER", 1);
-  const restPicture = picture("Bitmap/battle/townsperson-shopkeeper/rest-01.png");
-  let best = { drawn: 0, opaque: 0, frame: -1, stance: "" };
-  for (let step = 0; step < 40; step += 1) {
-    rig.tick(3);
+  let acting = -1;
+  let seen = 0;
+  for (let step = 0; step < 20 && acting < 0; step += 1) {
+    rig.tick(2);
     const frame = rig.frame();
-    for (const stance of ["fight", "rest"] as const) {
-      for (let n = 1; n <= (stance === "fight" ? 3 : 2); n += 1) {
-        const candidate = picture(`Bitmap/battle/townsperson-shopkeeper/${stance}-0${n}.png`);
-        const { drawn, opaque } = matching(frame, 536, 24, candidate);
-        if (stance === "fight" && drawn > best.drawn) best = { drawn, opaque, frame: step, stance: `${stance}-0${n}` };
-      }
+    for (let index = 0; index < party.length; index += 1) {
+      const score = stanceMatch(slots[index]![0]!, slots[index]![1]!, party[index]!.id, "fight", 3, frame);
+      if (score > 0.95) { acting = index; seen = score; break; }
     }
   }
-  ok(best.frame >= 0 && best.opaque > 0 && best.drawn / best.opaque > 0.95, `a fight-stance frame reached the screen (${best.stance}, ${best.drawn}/${best.opaque} pixels, tick group ${best.frame})`);
-  ok(matching(rig.frame(), 536, 24, restPicture).opaque > 0, "the slot is still a real drawn picture afterwards");
+  ok(acting >= 0, `a fighter's fight stance reached its slot (best ${Math.round(seen * 100)}% of its pixels)`);
+  // Play the turn out (bounded), then assert the rendered slot holds a rest frame again, not just a non-empty one.
+  for (let tick = 0; tick < 260 && rig.ui()?.["mode"] !== "command"; tick += 4) rig.tick(4);
+  equal(rig.ui()?.["mode"], "command", "the attack finished and the command box returned");
+  ok(stanceMatch(slots[acting]![0]!, slots[acting]![1]!, party[acting]!.id, "rest", 2) > 0.95, `slot ${acting} shows a rest frame again after the attack`);
   equal(rig.diagnostics.length, 0, "no diagnostic while the stance played");
 });
+
