@@ -56,8 +56,8 @@
   "files": [
     {
       "path": "Bitmap/library/scenery/terrain-outdoor.png",
-      "bytes": 78473,
-      "sha256": "b49916affc3af27d90c9fc9273051e1df1e30dcbdb44594506044052d9e63c87",
+      "bytes": 83512,
+      "sha256": "adc4f971b5dd1504ff34c005dd445ed62128eee342852fb16bf3cc241dad411e",
       "purpose": "Atlas image.",
       "source": "terrain-supplied-and-generated"
     },
