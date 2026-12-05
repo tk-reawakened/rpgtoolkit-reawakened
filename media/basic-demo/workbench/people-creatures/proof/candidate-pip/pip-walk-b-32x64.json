@@ -24,10 +24,10 @@
     63
   ],
   "pixelBlock": 0,
-  "scale": 0.06,
+  "scale": 0.0606,
   "alphaValues": [
     0,
     255
   ],
-  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.060 for the whole sheet, binary alpha, baseline 62."
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.061 for the whole sheet, binary alpha, baseline 62."
 }

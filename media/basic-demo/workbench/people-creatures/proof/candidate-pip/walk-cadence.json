@@ -7,33 +7,33 @@
       "bbox": [
         4,
         8,
-        28,
+        29,
         63
       ],
       "headTop": 8,
-      "headCenterX": 14.43,
-      "bodyCentroidX": 14.95,
+      "headCenterX": 14.96,
+      "bodyCentroidX": 15.53,
       "bottomRow": 62,
-      "bottomX": [
+      "soleX": [
         14,
-        20
+        21
       ]
     },
     {
       "frame": "C",
       "bbox": [
-        3,
+        1,
         8,
-        28,
+        26,
         63
       ],
       "headTop": 8,
-      "headCenterX": 15.81,
-      "bodyCentroidX": 15.8,
+      "headCenterX": 13.81,
+      "bodyCentroidX": 13.8,
       "bottomRow": 62,
-      "bottomX": [
-        16,
-        22
+      "soleX": [
+        14,
+        20
       ]
     },
     {
@@ -45,37 +45,49 @@
         63
       ],
       "headTop": 8,
-      "headCenterX": 16.32,
-      "bodyCentroidX": 15.72,
+      "headCenterX": 15.84,
+      "bodyCentroidX": 15.49,
       "bottomRow": 62,
-      "bottomX": [
+      "soleX": [
         10,
-        16
+        17
       ]
     },
     {
       "frame": "D",
       "bbox": [
-        3,
+        5,
         8,
-        28,
+        30,
         63
       ],
       "headTop": 8,
-      "headCenterX": 14.15,
-      "bodyCentroidX": 14.28,
+      "headCenterX": 16.15,
+      "bodyCentroidX": 16.28,
       "bottomRow": 62,
-      "bottomX": [
-        8,
-        14
+      "soleX": [
+        10,
+        16
       ]
     }
   ],
   "checks": {
     "baselineAll62": true,
     "headTopDriftPx": 0,
-    "headCenterDriftPx": 2.17,
-    "centroidDriftPx": 1.52
+    "soleLeftEdgeSlidePx": {
+      "AtoC": 0,
+      "BtoD": 0
+    },
+    "soleRightEdgeDeltaPx": {
+      "AtoC": -1,
+      "BtoD": -1
+    },
+    "headCenterPairDriftPx": {
+      "AtoC": -1.15,
+      "BtoD": 0.31,
+      "AtoB": 0.88
+    },
+    "centroidDriftPx": 2.48
   },
   "cycle": [
     "A",
@@ -83,5 +95,5 @@
     "B",
     "D"
   ],
-  "note": "Four frames at the project walk delay (0.15 s). Every planted foot sits on baseline row 62 and every head top is row 8. Head centres vary by 2.2 px and the opaque centroid by 1.5 px across the cycle; both are recorded for review, not asserted as perfect."
+  "note": "Four frames at the project walk delay (0.15 s), derived with --front-foot-x so each contact/passing pair shares the planted sole left edge (A/C 14, B/D 10). Head top is row 8 in all frames. The remaining head-centre pair drifts are measured above (max 1.16 px A->C); the right sole edge differs by 1 px because the boot silhouettes differ. This is measured stability, not a claim of a perfectly rigid body."
 }
