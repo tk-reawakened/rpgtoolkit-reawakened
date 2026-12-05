@@ -68,11 +68,40 @@ For each macOS Safari version to be measured, run the server and Safari on that 
 pnpm mobile:apple-proof:serve
 ```
 
-Use the unique URL printed by the server. Apple Events checks whether frontmost Safari owns the page nonce before capture; this is preflight, not capture-bound authentication. Enable Safari’s **Develop → Allow JavaScript from Apple Events** and allow the terminal to control Safari and System Events in macOS Automation settings. A failed preflight cannot establish a Safari row.
+Open that URL in real Safari, click **Start compressed audio proof**, press Enter until the board appears, then press **P**. Download the report. Record the report's SHA-256, successful preflight, and operator confirmation that the capture was made in that same Safari session. The `AppleWebKit` user-agent token is not an independently measured engine build.
 
-Open that URL in real Safari, click **Start compressed audio proof**, press Enter until the board appears, then press **P**. Download the report. Record its hash, the preflight, and operator confirmation of the same Safari session and actual app/OS builds. The AppleWebKit user-agent token is not an independently measured engine build. The current validator still reports Apple acceptance as failed until the new evidence contract is implemented.
+Review the saved, **unaltered private report** offline from the repository root with:
 
-Incomplete reports retain the last successful events and PCM captures for diagnosis, but cannot satisfy an acceptance row. Do not publish report files without redacting their run tokens and other sensitive fields; retain the original hash.
+```sh
+node tools/mobile/review-apple-audio-attestation.mjs <report.json> <operator-attestation.json>
+```
+
+Create `operator-attestation.json` separately. It must contain `host` (`macos-safari` or `capacitor-ios`), `operator` (non-empty name/identifier), `confirmed` (`true`), `reportSha256` (lowercase SHA-256 of the exact report bytes), `osVersion` (exact numeric version), `osBuild` (exact OS build), `appVersion`, and `appBuild`. For `capacitor-ios`, also provide `model` and `target` (`device` or `simulator`). For example:
+
+```json
+{
+  "host": "capacitor-ios",
+  "operator": "Operator Name",
+  "confirmed": true,
+  "reportSha256": "<64 lowercase hex characters>",
+  "osVersion": "18.4",
+  "osBuild": "<exact OS build>",
+  "appVersion": "1.2.3",
+  "appBuild": "456",
+  "model": "iPhone model",
+  "target": "device"
+}
+```
+
+For macOS Safari use `"host": "macos-safari"` and omit `model` and `target`. Attestation records operator testimony; it is not cryptographic authentication or capture-bound host identity. Preserve the original private report unchanged because redaction or any other byte change changes its digest and invalidates the attestation. If sharing is needed, make a separate sanitized copy; calculate and attest the digest of the original, never the sanitized copy.
+
+Old exports that lack raw inputs needed for executable/resource verification cannot be reviewed to acceptance; recollect them with the current proof flow. Incomplete exports remain diagnostic only.
+
+**iOS artifact verification is pending integration.** Do not claim that an iOS artifact-verification path or verified iOS artifact exists. Keep iOS acceptance pending until the verification integration is implemented and an actual report passes review.
+
+The local offline reviewer requires and retains `osBuild` along with the other fields above. The iOS artifact-verification integration is still pending, so this guide is not evidence that it is complete.
+
+Incomplete reports retain the last successful events and PCM captures for diagnosis, but cannot satisfy an acceptance row.
 
 For each required Capacitor iOS version, from `packages/runner-mobile/` generate the native project once, sync the proof build, and open it in Xcode:
 
