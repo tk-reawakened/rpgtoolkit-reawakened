@@ -22,9 +22,7 @@ Four generated poses (`source-walk-south.png`, session `01a2473b…`), derived a
 
 ## Battle stances
 
-Five generated side-view poses facing left (`source-battle.png`, session `01a2473c…`), derived at 44 px in 64×64
-cells with margins ≥12, written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back.
-Plate `plate-battle.png`.
+Five battle poses in 64×64 cells, re-cropped per source figure run after review (no neighbour fragments or cut edges; wide die poses fitted smaller with ≥1 px margins), written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.
 
 ## East/west walk
 
@@ -33,3 +31,7 @@ Four generated facing-right side poses at 32 px (diff 15–112; margins ≥8), e
 ## North walk
 
 Four generated rear-view walking poses (diff 18–54), north clip, plate `plate-walk-north.png`.
+
+## Standing-scale walk repair
+
+All four walk directions were re-derived at the idle standing scale (not the earlier 32 px), so the villager no longer shrinks when walking. Frames, clips and plates rebuilt.

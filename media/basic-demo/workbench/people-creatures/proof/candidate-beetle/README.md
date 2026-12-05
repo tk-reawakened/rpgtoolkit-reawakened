@@ -22,7 +22,7 @@ Four generated side-view walk poses facing right at 17 px; west frames are the m
 
 ## Battle stances
 
-Five generated facing-right battle poses at 26 px in 64×64 cells (margins ≥13), written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.
+Five battle poses in 64×64 cells, re-cropped per source figure run after review (no neighbour fragments or cut edges; wide die poses fitted smaller with ≥1 px margins), written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.
 
 ## South/north walk
 

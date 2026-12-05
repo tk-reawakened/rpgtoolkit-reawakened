@@ -159,13 +159,107 @@
     "note": "All three views lifted 8 px for the hover gap."
   },
   "movement": {
-    "anm": {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-south.anm",
-      "sha256": "1428abf77c3f1dc957756e2fac7e0c5902ce2eed7b426f24e1c0e45ee92d462a",
-      "bytes": 95
+    "frames": {
+      "south": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-a-32x64.png",
+          "sha256": "ef01568b0e79f792597578c4529b09b4c19201e064d47a7a2680896a0d70f629",
+          "bytes": 1414
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-c-32x64.png",
+          "sha256": "d7f4d5757ffa371bde33779ee09fb0ca1fe9a343b2b014a8320437845773bd6f",
+          "bytes": 1419
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-b-32x64.png",
+          "sha256": "90d33ea2f9b26a1cd9876c1eb00af77a4445ff95b2d95935b1f6203f4b598d79",
+          "bytes": 1435
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-d-32x64.png",
+          "sha256": "e191ef6e295d65ae9105e038a1c603869da39599ec8cdc12c7beeda10bc835d3",
+          "bytes": 1415
+        }
+      ],
+      "east": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-a-32x64.png",
+          "sha256": "4944f248780a2a9756434f82290bd3b0f253051a8c87d502700e22cdf4463a39",
+          "bytes": 1580
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-c-32x64.png",
+          "sha256": "625a3d7040710e117e4c25357c9fddbd8e161af71f1ed39f261a197d8f5598cf",
+          "bytes": 1556
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-b-32x64.png",
+          "sha256": "dce447cd9d7b0369943e92c74448aeed7d49b0eeace8c223a58726d565cc6125",
+          "bytes": 1559
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-d-32x64.png",
+          "sha256": "422029df4318e49fcce7c22d51bb27d3082c4fdd0937e3fe8ff036468a101181",
+          "bytes": 1525
+        }
+      ],
+      "west": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-west-a-32x64.png",
+          "sha256": "aac566025c9f682c4a19759544fde85eb76c704e3a130816536287176aff2f56",
+          "bytes": 1415
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-west-c-32x64.png",
+          "sha256": "bcfaf4be7181183da1ec154c70cb91fd10edd945af6f4bd9676eea58106617d7",
+          "bytes": 1415
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-west-b-32x64.png",
+          "sha256": "784087172225ee9bf2cdbc5a5b154ec990d4df99af8b6a21a6c9336622cf4057",
+          "bytes": 1381
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-west-d-32x64.png",
+          "sha256": "7232fac37aa29fe25a9dd23f5f2bc1ff52801f2da2a5b122c95e1eb6b892fc9d",
+          "bytes": 1422
+        }
+      ],
+      "north": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-north-a-32x64.png",
+          "sha256": "6071e9ee4be13ffecc767fd39154c1270dd47840c8b8769f6882dfc4947e0693",
+          "bytes": 1324
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-north-c-32x64.png",
+          "sha256": "ee6c41fc8f3e0a1afe00ba68601a5d697d3643eac1ec10367dc3d63d7e6ffc5c",
+          "bytes": 1335
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-north-b-32x64.png",
+          "sha256": "4cffddc4c7b2f1e811739e6595b17952ab79ef4b920eeca07cb0e6505416f20e",
+          "bytes": 1311
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-north-d-32x64.png",
+          "sha256": "71a855433c8f66a217aec4b20f2d39d809b986a06f254231b0693180679edb3c",
+          "bytes": 1340
+        }
+      ]
     },
-    "frames": null,
-    "note": "The wisp has no legs; its two-frame hover bob (0.15 s/frame) is its movement animation, reused as the walk-south clip and read back."
+    "anms": {
+      "south": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-south.anm",
+        "sha256": "1428abf77c3f1dc957756e2fac7e0c5902ce2eed7b426f24e1c0e45ee92d462a",
+        "bytes": 95
+      },
+      "east": null,
+      "west": null,
+      "north": null
+    },
+    "note": "Four-frame directional hover cycles generated for all four directions; each frame lifted 8 px for the hover gap; 0.15 s/frame."
   },
   "battle": {
     "session": "01a24741-9964-7cd1-851e-a79ec11e39b8",
@@ -182,28 +276,28 @@
     "frames": [
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-rest-64x64.png",
-        "sha256": "643ca1a5cecd04f57f1b00a8ed9aa21a4eded0f8db1cf6a5d5a96481d9b6013e",
-        "bytes": 972
+        "sha256": "208b58c10cd72a3796d7b51bff7275fa96cf56e4dacfc38eeaee051c17b63178",
+        "bytes": 1413
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-fight-64x64.png",
-        "sha256": "72f62db39544dd3b9e25c12309c1fe0800e921bf03376e826ffe0fc8123476e5",
-        "bytes": 1251
+        "sha256": "f1e7f5a33c709c2ac79603e30d20e514e5712e2f871eacf7f4e784a6d0664c04",
+        "bytes": 1797
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-defend-64x64.png",
-        "sha256": "ed70ff76d610922fdb58473bb16e8e8879e265361fbe9e3fbe624757a9a58bd1",
-        "bytes": 659
+        "sha256": "4047f8aad8110f81b7a24f15157cdf1fcc8933200b08d6085417e2f0a96cbb1a",
+        "bytes": 1555
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-special-64x64.png",
-        "sha256": "4ed821a007bd90045e6652019fd3d58f71c8fe18f0cb95ada87543175c942dad",
-        "bytes": 1657
+        "sha256": "7231aebfa0bcc06eab928bfa99f9906e5b807dfcab259c6d174916602ea8b130",
+        "bytes": 1648
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-die-64x64.png",
-        "sha256": "e6b40158bd4df3d620f33f56e9ff71664041ac12e494f83be61b31c35fc96a20",
-        "bytes": 576
+        "sha256": "ba92e8427b78f889c92dcdb2d5d657b4734b970f05187caac6c2486c98650dc6",
+        "bytes": 1201
       }
     ],
     "anms": [
@@ -233,6 +327,29 @@
         "bytes": 69
       }
     ],
-    "note": "Five battle poses at 30 px in 64x64 cells with margins >=17."
+    "note": "Re-cropped after independent review; no neighbor fragments or cut edges remain.",
+    "cropMethod": "Each of the five source figures is cropped from its own column run (gaps between figures), not an equal-fifths split; pads are 12 px. Human and wolf die poses are fitted at 24 px so the wide fallen body keeps >=1 px margins."
+  },
+  "directionalHover": {
+    "south": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-a-32x64.png",
+      "sha256": "ef01568b0e79f792597578c4529b09b4c19201e064d47a7a2680896a0d70f629",
+      "bytes": 1414
+    },
+    "east": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-a-32x64.png",
+      "sha256": "4944f248780a2a9756434f82290bd3b0f253051a8c87d502700e22cdf4463a39",
+      "bytes": 1580
+    },
+    "west": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-west-a-32x64.png",
+      "sha256": "aac566025c9f682c4a19759544fde85eb76c704e3a130816536287176aff2f56",
+      "bytes": 1415
+    },
+    "north": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-north-a-32x64.png",
+      "sha256": "6071e9ee4be13ffecc767fd39154c1270dd47840c8b8769f6882dfc4947e0693",
+      "bytes": 1324
+    }
   }
 }

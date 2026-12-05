@@ -21,7 +21,7 @@ Four generated front walk poses (session `01a2473c-b126…`), derived at 32 px, 
 
 ## Battle stances
 
-Five generated side-view poses facing left (`source-battle.png`, session `01a2473d…`), derived at 44 px in 64×64 cells with margins ≥15, written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.
+Five battle poses in 64×64 cells, re-cropped per source figure run after review (no neighbour fragments or cut edges; wide die poses fitted smaller with ≥1 px margins), written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.
 
 ## East/west walk
 
@@ -30,3 +30,7 @@ Four generated facing-right side poses (diff 11–125), east clip and mirrored w
 ## North walk
 
 Four generated rear-view walking poses, north clip, plate `plate-walk-north.png`.
+
+## Mustard authority and standing scale
+
+The idle courier (mustard-yellow jacket, large brown parcel backpack) is the authority. Walks and battle were regenerated to keep that outfit and prop, at the idle standing scale (55 px; the side walk fits at 55 px with 2 px margins). The earlier blue-coat/hip-satchel blue battle art is superseded. Battle figures were re-cropped per source figure run.

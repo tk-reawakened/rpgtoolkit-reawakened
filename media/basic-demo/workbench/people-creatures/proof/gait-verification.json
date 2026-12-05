@@ -5,8 +5,7 @@
     "ticksPerFrame": 9,
     "ticksPerAdvanceAtSpeed005": 3,
     "pxPerAdvance": 4,
-    "advancePerFramePx": 12,
-    "source": "readAnimation on candidate-walk ANMs; engine ticksPerAdvance/secondsToTicks; R-50 movement test"
+    "advancePerFramePx": 12
   },
   "directions": {
     "darren-east": {
@@ -90,16 +89,16 @@
           4
         ],
         "c": [
-          2,
-          6
+          3,
+          7
         ],
         "b": [
           3,
           3
         ],
         "d": [
-          5,
-          5
+          8,
+          3
         ]
       },
       "rawDeltasPx": [
@@ -124,8 +123,8 @@
           3
         ],
         "c": [
-          4,
-          1
+          1,
+          7
         ],
         "b": [
           2,

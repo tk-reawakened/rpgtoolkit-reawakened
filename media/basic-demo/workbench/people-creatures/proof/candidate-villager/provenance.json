@@ -183,28 +183,28 @@
     "frames": [
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png",
-        "sha256": "0d1bfe5ddcc3cbb853e98cef900cc78487928f4e61903a8bfa4030d563cc40cb",
-        "bytes": 2305
+        "sha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+        "bytes": 2303
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-fight-64x64.png",
-        "sha256": "28a7b06930b4c35981d87932250733ad567de196dfa5261b7c2c5f3bacd688eb",
-        "bytes": 2763
+        "sha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
+        "bytes": 3074
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
-        "sha256": "481fa43235f73b1d2bb72120612274d43576565ced45b8e16662ce8c56a13d66",
-        "bytes": 2941
+        "sha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+        "bytes": 3529
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-special-64x64.png",
-        "sha256": "4cf76fc53ec8d05391e0115a580c292c503587dd4583544f0fdffacb50069dbb",
-        "bytes": 3165
+        "sha256": "072c18314d9a388bdff7e4a60cf9bfadef7a3db69838b052f3a25631a44ca300",
+        "bytes": 3388
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-die-64x64.png",
-        "sha256": "153ae60220ab2cb1105f821dc5929089a1f3bacdcabde6c3b87b9dfc5fba96d8",
-        "bytes": 2020
+        "sha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
+        "bytes": 2739
       }
     ],
     "anms": [
@@ -234,7 +234,8 @@
         "bytes": 73
       }
     ],
-    "note": "Five generated side-view battle poses facing left at 44 px in 64x64 cells with wide margins."
+    "note": "Re-cropped after independent review; no neighbor fragments or cut edges remain.",
+    "cropMethod": "Each of the five source figures is cropped from its own column run (gaps between figures), not an equal-fifths split; pads are 12 px. Human and wolf die poses are fitted at 24 px so the wide fallen body keeps >=1 px margins."
   },
   "walkEastWest": {
     "session": "01a24743-aa2c-7aa0-b6ab-b93e9f7fd2f8",
@@ -327,5 +328,100 @@
     ],
     "anm": null,
     "note": "Four generated rear-view walking poses; pose diffs 18-54 px; 0.12 s/frame."
-  }
+  },
+  "walkSouthNote": "Re-derived at the idle standing scale: frame a bbox (4, 8, 28, 63); frames rebuilt and clips rewritten at 0.12 s.",
+  "walkEastNote": "Re-derived at the idle standing scale: frame a bbox (2, 8, 30, 63); frames rebuilt and clips rewritten at 0.12 s.",
+  "walkWestNote": "Re-derived at the idle standing scale: frame a bbox (2, 8, 30, 63); frames rebuilt and clips rewritten at 0.12 s.",
+  "walkNorthNote": "Re-derived at the idle standing scale: frame a bbox (3, 8, 29, 63); frames rebuilt and clips rewritten at 0.12 s.",
+  "standingScaleRepair": {
+    "south": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-a-32x64.png",
+        "sha256": "3c1736c91e26657ae47e03e2c046e15ab607a8a4796821ed24dfe4419cfcdaab",
+        "bytes": 3513
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-c-32x64.png",
+        "sha256": "cb769f9dafa5277fd22039ffe967e9515e3ce1c08aa7fed9d37920e6b8aaeee1",
+        "bytes": 3345
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-b-32x64.png",
+        "sha256": "c9a3a19e91ed3b4ae682541a886f43a1247e5d68d967c63446c158b93323489a",
+        "bytes": 3391
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-d-32x64.png",
+        "sha256": "ee0e0c1c81123def754ddb44c1792483c8ae40860abd259d55f1ceb8394fccf4",
+        "bytes": 3306
+      }
+    ],
+    "east": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-a-32x64.png",
+        "sha256": "f62d6d5935aa66dc14fd4a3745b6c937a8635b4a9624ca74b2023dd912fdad83",
+        "bytes": 3537
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-c-32x64.png",
+        "sha256": "ad8b3f4e9ba5c115b307a19e7d96a53d51e5d70fac7676c3175f25385951a547",
+        "bytes": 3071
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-b-32x64.png",
+        "sha256": "3368f8d61422508ad2d96bb6d964d8a68e0ba1e8c3682124a2c8668b89a88fa8",
+        "bytes": 3436
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-d-32x64.png",
+        "sha256": "4b6b44a5771cb2f1213533990c77f3712a31e861815b8ae0fa841ad70b3d8405",
+        "bytes": 3128
+      }
+    ],
+    "west": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-a-32x64.png",
+        "sha256": "3afc79f65483a25f23f8a0727abab348033dda9e6f20492f273fb10957dabe6f",
+        "bytes": 3512
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-c-32x64.png",
+        "sha256": "41f5557904cd84f98f7cb95d763cb3bac651b55b63722e27e98a014bb00b054c",
+        "bytes": 3080
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-b-32x64.png",
+        "sha256": "15c27eaab9cc6c6f42ff767b88691fdcddfada0952ab8b92d50c5868f2126207",
+        "bytes": 3415
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-d-32x64.png",
+        "sha256": "d72be3f57a81a3226d948197727f55a52b343dbe3e9e12633da7e487fda2e596",
+        "bytes": 3132
+      }
+    ],
+    "north": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-a-32x64.png",
+        "sha256": "4f1c520720dfb9e6d5156372cb3a7c5944193d15c9ace2f470f2f924e215d3c4",
+        "bytes": 3288
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-c-32x64.png",
+        "sha256": "d7135cfd2870e8130c92fe9e197a00bcd88fe1cf8c4b51ef9cf9194845adf14f",
+        "bytes": 3166
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-b-32x64.png",
+        "sha256": "392087eec0b7eb72eabfc7d8fbbdb44b64257a0cc022f58964295ea446fd2d57",
+        "bytes": 3270
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-d-32x64.png",
+        "sha256": "468bafc91d7a26a554e6fb4b91dfa1105dca12a7c41c50c22015804f9d67a675",
+        "bytes": 3201
+      }
+    ]
+  },
+  "standingScaleRepairNote": "All walk directions re-derived at the 55 px idle standing scale (courier side regenerated compact at 55 px). Frames and clips rebuilt; old 32 px derivations superseded."
 }
