@@ -299,6 +299,7 @@ Cancel leaves both files unchanged. Save checks the source and destination again
 * Single-tile conversion: add `.gph` files to a set by wildcard; view a set tile by tile; export a tile to `.gph`; remove duplicates.
 * **Advanced mode:** two tilesets side by side (`.tst ↔ .tst`, `.tst → .iso`, `.iso ↔ .iso`). Insert a tile from the other set, delete, insert blank, move up/down, drag to reorder, set the display width. Edits are made on copies until OK.
 * A warning that reordering breaks existing references.
+* Reawakened's [staged curation rules](spec/editor/tileset-curation.md) define conversion limits, native identity, impact review and recoverable publication without claiming undocumented old-editor behavior.
 
 **T-39 Animated tile editor.** Build a `.tan` from a sequence of tiles and set its frames per second. Preview playback.
 

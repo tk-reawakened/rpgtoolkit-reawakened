@@ -31,6 +31,14 @@ Undo Restore reverses only entries with a durable `written` receipt, and only wh
 
 Group manifests and their referenced contents remain until the author explicitly deletes the group. This scoped provider does not select an autosave merge window, retention floor, capacity cap or thinning policy. The editor offers to ignore its history folder without silently changing ignore files. Distribution export excludes all history manifests and contents.
 
+## Reviewed curation groups
+
+Tileset curation uses the same checkpoint store with schema 4 and `reason: "before-curation"`. It retains the existing prior-content, intended-content, dependency and receipt fields and requires `curationOwner: {mainPath, projectFolder}`, preserving the original declared game's exact project-relative paths. Its write mode is `replace` and its creation policy is `null`; the mixed batch refuses observed new-file collisions, serializes same-editor claims and uses exclusive creation where available. Otherwise disclose the single-user, non-atomic limitation: external creation between check and write may be replaced. Schemas 1–3 keep their existing wire shapes. Older readers refuse schema 4 without changing its files or history.
+
+Generic Retry, Apply and Restore must not replay a curation group. **Review remaining** and **Review restore** stage fresh proposals against current files, references, authoritative open documents and the recorded game owner, then require confirmation. Recovery records another schema-4 curation group linked through `restores`. It preserves saved legacy slots and native allocation high-water marks instead of promising exact rollback; a new consumer protects the copied tile, membership and allocations together. See the [curation rules](editor/tileset-curation.md#confirmation-failure-and-recovery) for live revision guards, structural Undo, damaged targets and per-file reporting.
+
+Schema 4 covers its reviewed curation targets regardless of document-kind registration, within the existing history size limit; missing required capture refuses target writes. Canonical history also retains per-path structural-review protection so timeline and named-checkpoint replacement cannot bypass review after a curation group is deleted. Ordinary history coverage remains unchanged. Recovery preserves unrelated intervening edits or refuses the dependent portion, and receipts palette removal before deleting a created tile.
+
 ## References
 
 - [Animation layout](formats/animation.md#layout).
