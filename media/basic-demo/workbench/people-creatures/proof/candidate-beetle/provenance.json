@@ -1,0 +1,59 @@
+{
+  "designStatus": "proposal; creature brief from the family manifest",
+  "session": "01a24729-14a1-71c3-acab-184de3ce84de",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-side.txt",
+    "sha256": "6f4810bef266627c53c01e17d838397d9bd4c858fa45f7b7da89c858fbcfab9f",
+    "bytes": 751
+  },
+  "source": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/source-side.png",
+    "sha256": "9c9b26522abba893b688f62a3cb60d0897f63bd26888185fb1b042afbcd8b5d9",
+    "bytes": 1182724
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-side-32x64.png",
+    "sha256": "0a6b5ecfbb005008c76d193824fd08791ec0cec05c72356f1c5c759dca581a26",
+    "bytes": 1177
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/source-side.png",
+    "sourceSize": [
+      1536,
+      1024
+    ],
+    "sourceCrop": null,
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-side-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      3,
+      47,
+      28,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0352,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.035 for the whole sheet, binary alpha, baseline 62."
+  },
+  "plate": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/plate-compare.png",
+    "sha256": "3b548fc0ecc77d6c7d3a77cc830b1ea6c32604062c801d1a663948df0deddf8e",
+    "bytes": 7612
+  },
+  "note": "Side-on design; 16 px tall, 25 wide, margins 3/4; existing beetle 20 tall.",
+  "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T17:04:56+00:00"
+}

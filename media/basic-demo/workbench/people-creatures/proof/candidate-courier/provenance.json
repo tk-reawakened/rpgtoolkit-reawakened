@@ -1,0 +1,58 @@
+{
+  "designStatus": "proposal; generic role, no identity/ancestry/class",
+  "session": "01a24728-a1e3-78e0-93de-5ab31e3445a6",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-front.txt",
+    "sha256": "b8032349b90c6459206561dd357c4950ad71d4bfbecc748e72b6c36ba67bc207",
+    "bytes": 903
+  },
+  "source": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/source-front.png",
+    "sha256": "a66bdd00a6944e24bc48f025a2557d948183f8d9ed405e4554467b8541c98bfa",
+    "bytes": 1380434
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-front-32x64.png",
+    "sha256": "afda4295068c8da1730b53be15cbeaee52cd09f13fc29958a72d396d28c464a0",
+    "bytes": 3620
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/source-front.png",
+    "sourceSize": [
+      1210,
+      1300
+    ],
+    "sourceCrop": null,
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-front-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      2,
+      8,
+      29,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0539,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.054 for the whole sheet, binary alpha, baseline 62."
+  },
+  "plate": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/plate-cast.png",
+    "sha256": "c0d3d4cc3612eab9448c7f0560315ba2b4802dedd080c763eb60f6ecc322f2cf",
+    "bytes": 17739
+  },
+  "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T17:04:56+00:00"
+}

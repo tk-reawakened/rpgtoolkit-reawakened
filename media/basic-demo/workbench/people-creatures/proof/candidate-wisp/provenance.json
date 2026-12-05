@@ -1,0 +1,58 @@
+{
+  "designStatus": "proposal; creature brief from the family manifest",
+  "session": "01a24729-c1f7-7090-941b-2c9efa4f8f2e",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-front.txt",
+    "sha256": "2d4ca6b695a7176ddc4d89ab3e04381af041f82f4b38b203371c778a240c147f",
+    "bytes": 787
+  },
+  "source": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/source-front.png",
+    "sha256": "532065dfef327493f004bc936980563428bfafca4bd303b0c010df9596c2a857",
+    "bytes": 1094500
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-front-32x64.png",
+    "sha256": "a6aea935e915d9863400a48d32d12532bd37e5ac707ddae36c94f5f87730be5d",
+    "bytes": 1368
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/source-front.png",
+    "sourceSize": [
+      1024,
+      1536
+    ],
+    "sourceCrop": null,
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-front-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      7,
+      33,
+      25,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0493,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.049 for the whole sheet, binary alpha, baseline 62."
+  },
+  "plate": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/plate-compare.png",
+    "sha256": "eeb164d5d8743d73e45a1154d0b1ea932127e1e6e8f0c7c96faf868effb11e83",
+    "bytes": 7652
+  },
+  "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T17:05:59+00:00"
+}
