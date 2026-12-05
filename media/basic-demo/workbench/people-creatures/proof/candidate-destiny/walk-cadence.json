@@ -1,0 +1,81 @@
+{
+  "clip": "destiny walk-south",
+  "cadenceSeconds": 0.15,
+  "frames": [
+    {
+      "frame": "A",
+      "bbox": [
+        4,
+        8,
+        28,
+        63
+      ],
+      "headTop": 8,
+      "headCenterX": 14.91,
+      "bottomRow": 62,
+      "soleX": [
+        15,
+        21
+      ]
+    },
+    {
+      "frame": "C",
+      "bbox": [
+        4,
+        8,
+        27,
+        63
+      ],
+      "headTop": 8,
+      "headCenterX": 14.88,
+      "bottomRow": 62,
+      "soleX": [
+        14,
+        20
+      ]
+    },
+    {
+      "frame": "B",
+      "bbox": [
+        5,
+        8,
+        27,
+        63
+      ],
+      "headTop": 8,
+      "headCenterX": 15.56,
+      "bottomRow": 62,
+      "soleX": [
+        15,
+        21
+      ]
+    },
+    {
+      "frame": "D",
+      "bbox": [
+        4,
+        8,
+        27,
+        63
+      ],
+      "headTop": 8,
+      "headCenterX": 14.57,
+      "bottomRow": 62,
+      "soleX": [
+        11,
+        16
+      ]
+    }
+  ],
+  "checks": {
+    "baselineAll62": true,
+    "headTopDriftPx": 0,
+    "headCenterDriftPx": 0.99,
+    "solePairLeftDeltaPx": {
+      "AtoC": -1,
+      "BtoD": -4
+    },
+    "minSideMarginPx": 4
+  },
+  "note": "Frames A/C from the grounded four-pose sheet; B/D are the same sheet. Heads are smooth within 0.99 px; the B->D planted-sole left edge still differs by 4 px (generated drawing), recorded as a known limitation to regenerate, not claimed fixed. Phone-side margins are >=4 px, satisfying the 1 px clearance constraint."
+}

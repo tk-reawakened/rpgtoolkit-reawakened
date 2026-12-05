@@ -65,18 +65,18 @@
       ],
       "baseline": 62,
       "bbox": [
-        5,
-        47,
-        27,
+        2,
+        43,
+        29,
         63
       ],
       "pixelBlock": 0,
-      "scale": 0.0236,
+      "scale": 0.0295,
       "alphaValues": [
         0,
         255
       ],
-      "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.024 for the whole sheet, binary alpha, baseline 62."
+      "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.029 for the whole sheet, binary alpha, baseline 62."
     },
     {
       "source": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/source-rest.png",
@@ -110,8 +110,8 @@
   "derived": [
     {
       "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-world-32x64.png",
-      "sha256": "1b911cab9af29597465ad503db118c81d1ab90138a931ed876e7ba17eff846d1",
-      "bytes": 1035
+      "sha256": "a589338909f93f5cb12ce781b49a3f2928181fc272b7794a77ac3bb0419c55cf",
+      "bytes": 1395
     },
     {
       "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-battle-64x64.png",
@@ -121,5 +121,23 @@
   ],
   "note": "--fit-height was rejected for the world cel because place() re-scales to the cell and clipped the puddle; --body-height 16/32 keeps the intended scale.",
   "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content'. https://openai.com/policies/terms-of-use/",
-  "recordedAt": "2026-12-05T16:12:52+00:00"
+  "recordedAt": "2026-12-05T16:16:06+00:00",
+  "reviewConstraint": "World face read faint at 16 px; world body raised to 20 px for eye readability (band/base keep 2 px margins). At maximum squash the band and base must stay inside the cell.",
+  "plates": {
+    "design": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/plate-design.png",
+      "sha256": "df8689fe3c2a5846502d202d68651414c96478b5fc82c367218132db64bd8541",
+      "bytes": 12083
+    },
+    "compare": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/plate-compare.png",
+      "sha256": "e75a7dcb0c4242ada5e025aa4934bd5b21abd7a243b01204bbbadf93e60fe8cd",
+      "bytes": 9670
+    },
+    "cast": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/plate-cast.png",
+      "sha256": "1584175e1d027f5169483ff33b6a874d449e3eed9d6351f9bbd3a348d9ce31b9",
+      "bytes": 27581
+    }
+  }
 }

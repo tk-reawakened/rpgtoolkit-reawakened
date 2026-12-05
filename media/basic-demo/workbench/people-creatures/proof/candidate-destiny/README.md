@@ -46,6 +46,18 @@ no exact match is claimed.
 The phone-side of the derived front cel reaches x=1, a 1 px margin. Any walk/battle animation must keep room for the
 phone (or a pose that brings it inward); do not crop it at the cell edge.
 
+## South walk and runtime ANMs (slice; B->D sole limitation)
+
+- Walk sheet session `01a246fd…` (`prompt-walk.txt`, `source-walk.png`); frames derived with `--split 4 --body-height 55`,
+  giving A/C/B/D at 32x64, baseline 62. Side margins are 4-5 px, so the phone keeps clearance.
+- Runtime assets: `candidate-walk-south.anm` (4 frames, 0.15 s) and `candidate-idle-south.anm` (the front cel, 0.15 s),
+  both written with the project writer and read back with `readAnimation` (`destiny-anim.json`).
+- `plate-walk-cycle.png` (1x/8x) and `plate-walk-cadence.gif` (150 ms/frame) show the slice.
+- Measured (`walk-cadence.json`): head top drift 0 px, head-centre drift **0.99 px**; sole left-edge delta A->C **-1 px**,
+  **B->D -4 px**. The B->D slide is a known drawing limitation tracked as **#4668**; a second generation did not fix it,
+  so this slice does not claim a finished walk. East/west/north directions and story poses remain.
+- These ANMs are candidate proof assets under `proof/`; nothing is installed in `Misc/` or the manifest.
+
 ## Next (only after independent review)
 
 Side/rear turnaround, then walk and battle poses as reviewed slices. No family manifest, `Misc/` clip or project wiring
