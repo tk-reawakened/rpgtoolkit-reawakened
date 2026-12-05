@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="48" viewBox="0 0 384 48">
+  <title>Glint frames: a four-point sparkle growing and fading</title>
+  <defs><radialGradient id="halo"><stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="1" stop-color="#9cc7ff" stop-opacity="0"/></radialGradient></defs>
+  <g>
+    <circle cx="24" cy="24" r="2.42" fill="url(#halo)"/>
+    <polygon points="25.09,22.91 24.42,24.00 25.09,25.09 24.00,24.42 22.91,25.09 23.58,24.00 22.91,22.91 24.00,23.58" fill="#bcd7ff" fill-opacity="0.55"/>
+    <polygon points="24.00,21.24 24.60,23.40 26.76,24.00 24.60,24.60 24.00,26.76 23.40,24.60 21.24,24.00 23.40,23.40" fill="#ffffff"/>
+    <circle cx="24" cy="24" r="0.80" fill="#ffffff"/>
+  </g>
+  <g>
+    <circle cx="72" cy="24" r="7.66" fill="url(#halo)"/>
+    <polygon points="75.46,20.54 72.59,24.00 75.46,27.46 72.00,24.59 68.54,27.46 71.41,24.00 68.54,20.54 72.00,23.41" fill="#bcd7ff" fill-opacity="0.55"/>
+    <polygon points="72.00,15.26 72.84,23.16 80.74,24.00 72.84,24.84 72.00,32.74 71.16,24.84 63.26,24.00 71.16,23.16" fill="#ffffff"/>
+    <circle cx="72" cy="24" r="1.68" fill="#ffffff"/>
+  </g>
+  <g>
+    <circle cx="120" cy="24" r="13.71" fill="url(#halo)"/>
+    <polygon points="126.19,17.81 121.05,24.00 126.19,30.19 120.00,25.05 113.81,30.19 118.95,24.00 113.81,17.81 120.00,22.95" fill="#bcd7ff" fill-opacity="0.55"/>
+    <polygon points="120.00,8.36 121.50,22.50 135.64,24.00 121.50,25.50 120.00,39.64 118.50,25.50 104.36,24.00 118.50,22.50" fill="#ffffff"/>
+    <circle cx="120" cy="24" r="2.68" fill="#ffffff"/>
+  </g>
+  <g>
+    <circle cx="168" cy="24" r="20.16" fill="url(#halo)"/>
+    <polygon points="177.11,14.89 169.54,24.00 177.11,33.11 168.00,25.54 158.89,33.11 166.46,24.00 158.89,14.89 168.00,22.46" fill="#bcd7ff" fill-opacity="0.55"/>
+    <polygon points="168.00,1.00 170.20,21.80 191.00,24.00 170.20,26.20 168.00,47.00 165.80,26.20 145.00,24.00 165.80,21.80" fill="#ffffff"/>
+    <circle cx="168" cy="24" r="3.76" fill="#ffffff"/>
+  </g>
+  <g>
+    <circle cx="216" cy="24" r="16.53" fill="url(#halo)"/>
+    <polygon points="223.47,16.53 217.26,24.00 223.47,31.47 216.00,25.26 208.53,31.47 214.74,24.00 208.53,16.53 216.00,22.74" fill="#bcd7ff" fill-opacity="0.55"/>
+    <polygon points="216.00,5.14 217.80,22.20 234.86,24.00 217.80,25.80 216.00,42.86 214.20,25.80 197.14,24.00 214.20,22.20" fill="#ffffff"/>
+    <circle cx="216" cy="24" r="3.16" fill="#ffffff"/>
+  </g>
+  <g>
+    <circle cx="264" cy="24" r="11.29" fill="url(#halo)"/>
+    <polygon points="269.10,18.90 264.86,24.00 269.10,29.10 264.00,24.86 258.90,29.10 263.14,24.00 258.90,18.90 264.00,23.14" fill="#bcd7ff" fill-opacity="0.55"/>
+    <polygon points="264.00,11.12 265.23,22.77 276.88,24.00 265.23,25.23 264.00,36.88 262.77,25.23 251.12,24.00 262.77,22.77" fill="#ffffff"/>
+    <circle cx="264" cy="24" r="2.28" fill="#ffffff"/>
+  </g>
+  <g>
+    <circle cx="312" cy="24" r="6.45" fill="url(#halo)"/>
+    <polygon points="314.91,21.09 312.49,24.00 314.91,26.91 312.00,24.49 309.09,26.91 311.51,24.00 309.09,21.09 312.00,23.51" fill="#bcd7ff" fill-opacity="0.55"/>
+    <polygon points="312.00,16.64 312.70,23.30 319.36,24.00 312.70,24.70 312.00,31.36 311.30,24.70 304.64,24.00 311.30,23.30" fill="#ffffff"/>
+    <circle cx="312" cy="24" r="1.48" fill="#ffffff"/>
+  </g>
+  <g>
+    <circle cx="360" cy="24" r="2.02" fill="url(#halo)"/>
+    <polygon points="360.91,23.09 360.42,24.00 360.91,24.91 360.00,24.42 359.09,24.91 359.58,24.00 359.09,23.09 360.00,23.58" fill="#bcd7ff" fill-opacity="0.55"/>
+    <polygon points="360.00,21.70 360.60,23.40 362.30,24.00 360.60,24.60 360.00,26.30 359.40,24.60 357.70,24.00 359.40,23.40" fill="#ffffff"/>
+    <circle cx="360" cy="24" r="0.74" fill="#ffffff"/>
+  </g>
+</svg>
