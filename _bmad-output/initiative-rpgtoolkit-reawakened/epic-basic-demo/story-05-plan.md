@@ -453,3 +453,9 @@ unrestricted dependency edge still wins over the subset. Added a provider-level 
 test using the shipped content: selected icon present, unselected icon absent, dependency notice
 present, theme Media file present, verification succeeds, unknown path refused. The missing shipped
 creator selector is #4672 for 33.11 and is not faked here.
+
+StarterOpening independently reviewed coordinated commit 4e6270905a (descendant of accepted provider
+8ae7432e6b): generate --check ok, content-pack tests 14/14, editor-model test typecheck clean; actual
+shipped theme creates/exports selected icons and rune-seal.anm, omits duck-rubber, includes notices and
+Media. No scoped provider defect. PR #4560 stays draft and retargeted to feat/4380-starter-opening;
+landing order is the parent's call; #4672 remains 33.11.
