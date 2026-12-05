@@ -1,0 +1,81 @@
+{
+  "actualClipTiming": {
+    "clipDelaySeconds": 0.15,
+    "framesPerClip": 4,
+    "ticksPerFrame": 9,
+    "ticksPerAdvanceAtSpeed005": 3,
+    "pxPerAdvance": 4,
+    "advancePerFramePx": 12,
+    "source": "readAnimation on candidate-walk-{east,west}.anm + engine ticksPerAdvance/secondsToTicks; movement rate confirmed by the engine R-50 test"
+  },
+  "directions": {
+    "darren-east": {
+      "leadingFoot": {
+        "a": 28,
+        "c": 17,
+        "b": 29,
+        "d": 18
+      },
+      "rawDeltasPx": [
+        -11,
+        -11
+      ],
+      "intendedAdvancePxPerFrame": 12,
+      "worldSlidesPx": [
+        1,
+        1
+      ]
+    },
+    "darren-west": {
+      "leadingFoot": {
+        "a": 2,
+        "c": 5,
+        "b": 1,
+        "d": 11
+      },
+      "rawDeltasPx": [
+        3,
+        10
+      ],
+      "intendedAdvancePxPerFrame": 12,
+      "worldSlidesPx": [
+        -9,
+        -2
+      ]
+    },
+    "destiny-east": {
+      "leadingFoot": {
+        "a": 22,
+        "c": 16,
+        "b": 28,
+        "d": 17
+      },
+      "rawDeltasPx": [
+        -6,
+        -11
+      ],
+      "intendedAdvancePxPerFrame": 12,
+      "worldSlidesPx": [
+        6,
+        1
+      ]
+    },
+    "destiny-west": {
+      "leadingFoot": {
+        "a": 2,
+        "c": 4,
+        "b": 2,
+        "d": 14
+      },
+      "rawDeltasPx": [
+        2,
+        12
+      ],
+      "intendedAdvancePxPerFrame": 12,
+      "worldSlidesPx": [
+        -10,
+        0
+      ]
+    }
+  }
+}
