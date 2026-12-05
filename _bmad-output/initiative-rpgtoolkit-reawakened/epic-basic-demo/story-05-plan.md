@@ -346,3 +346,9 @@ Durations: 1.15 s attack, 0.94 s heal, 0.94 s support; the attack is a recorded 
 exception for full battle boot. #4664 is implemented and remains open for independent review/merge.
 
 Theme installer/#4585 and supplied-art upstream rights remain open. PR #4560 stays draft.
+
+Fast-test rule: attack screen proof remains above 1 s after reducing every menu tick to the minimum
+that still resolves the action and render. Logged exception in `battle-action-effects.test.ts`:
+`guardrail-exception: fast-test #4667`, bound 1.5 s, reason that any cheaper recorder/unit proof would
+miss the legal-menu→target→action→refresh→pinned-render path. Enhancement #4667 tracks a shared/faster
+battle rig. Heal/support screen cases are under 1 s individually.
