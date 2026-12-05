@@ -73,8 +73,10 @@ Run results at the time of writing:
   side and an item heal after resolution (ally SMP 10→15; heal HP 10→15). It overrides the hook with a recorder and does **not**
   prove visible battle feedback: the production default `animate` is a no-op
   (`stock/stock_battle/startup.prg:482–485`) and `docs/spec/engine/battle.md:303` explicitly excludes
-  attack/effect animations from the approved default battle UI. Visible action-triggered playback is
-  therefore a docs-first feature gap, filed as #4664 and not claimed.
+  attack/effect animations from the approved default battle UI. No normative doc defines
+  `stockBattle.animate` or an authored battle-presentation extension; only the test fixture assigns
+  it. Visible action-triggered playback is therefore a docs-first feature gap, filed as #4664 and not
+  claimed.
 - `geometry_occlusion.mjs`: actor-only control differences are asserted; the rune lamp, stall, well and
   cart are checked on both sides.
 - `geometry_check.mjs`: real movement-phase cases block a vehicle from the front and back and block a
