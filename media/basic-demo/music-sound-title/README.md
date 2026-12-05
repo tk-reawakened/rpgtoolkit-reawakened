@@ -83,11 +83,17 @@ review aid for fit, not the title screen: it has no menu, motion or input.
   step across the wrap no larger than the music's own), and that the restarted pass has the first pass's loudness shape.
   Measured values are in [`reports/audio-levels.json`](reports/audio-levels.json); regenerate with
   `node packages/synth/test/starter-audio-report.ts`.
-- **Release hygiene.** The same test checks every asset's size and hash against the manifest, that no asset has a
+- **Real engine playback.** [`starter-audio-engine.test.ts`](../../../packages/core/test/starter-audio-engine.test.ts)
+  plays every cue and effect in a game that contains nothing else, through a one-line script. The engine resolves the
+  file under `Media/`, decodes it with its built-in decoders, and the audio state must show it on `music` or `sfx`,
+  looping exactly when the music does, at the manifest's length, with no diagnostic — so reuse is proved without the
+  demo's programs.
+- **Release hygiene.** The same synth test checks every asset's size and hash against the manifest, that no asset has a
   third-party input, that no reference file (path or bytes) is in the release, and that the title cue shares no
   eight-interval note run with the supplied-stem MIDI on any channel.
 - **Rebuild.** The test rebuilds every MIDI and WAV file from the scripts and compares bytes.
-- **Title elements.** Seamless tiling was checked by comparing the wrap column with its neighbours; the composite was
+- **Title elements.** The wave's wrap column was compared with its neighbours (a difference no larger than between
+  neighbouring interior columns); no star crosses a tile edge, so the star layers tile by construction; the composite was
   inspected by eye at 640×480.
 
 **Not done, and not claimed:** nobody has listened to the cues yet. Level and loop correctness are measured, not
