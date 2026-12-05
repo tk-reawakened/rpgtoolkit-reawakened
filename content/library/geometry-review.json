@@ -9,7 +9,7 @@
       "blocked": true,
       "x": 256,
       "solidVectors": 1,
-      "underVectors": 1
+      "underVectors": 0
     },
     {
       "asset": "potion-vending-front",
@@ -17,7 +17,7 @@
       "blocked": true,
       "x": 260,
       "solidVectors": 1,
-      "underVectors": 1
+      "underVectors": 0
     },
     {
       "asset": "rune-lamp-single",
@@ -41,7 +41,7 @@
       "blocked": true,
       "x": 256,
       "solidVectors": 1,
-      "underVectors": 1
+      "underVectors": 0
     }
   ]
 }

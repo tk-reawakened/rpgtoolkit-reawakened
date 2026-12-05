@@ -18,6 +18,11 @@ const PACKS = {
 const parsed = new Map();
 for (const [path, id] of Object.entries(PACKS)) parsed.set(path, unwrap(readAssetPack(readFileSync(join(root, `content/library/${id}/files`, path), "utf8")), "assetPack"));
 const hero = unwrap(decodeTexture(read("media/basic-demo/Bitmap/characters/hero/south-01.png")));
+const underTotal = [...parsed.values()].reduce((sum, pack) => sum + pack.assets.reduce((n, asset) => n + (asset.under?.length ?? 0), 0), 0);
+if (underTotal === 0) {
+  console.log("BLOCKED: no authored walk-behind regions (withheld pending #4651); occlusion proof is not applicable");
+  process.exit(2);
+}
 
 async function check(asset, packPath) {
   const scene = { contract: "scene", version: "1.0.0-pre.2", projection: "2d", size: { width: 20, height: 15 },

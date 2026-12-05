@@ -98,12 +98,15 @@ frames. Follow-up classification after the owner's warning not to rewrite suppli
 - **Anchors (was #4642):** every frame's anchor differs from the last opaque row by exactly 1 px
   (2 px for four vehicle frames). That is deliberate outline padding inside the cell, not a
   consumer-visible float; the item is closed as not a defect and no anchor was moved.
-- **Collision (was #4641):** the packs shipped zero vectors. Solid footprints were authored from
-  each frame's bottom silhouette for ground-standing assets (vehicles 48, street props 30,
-  lighting 15; wall-mounted/string assets intentionally none), with the art and anchors unchanged.
-  A movement-phase check now blocks a step at a supplied bench (`check_collision.mjs`), and the
-  engine scene renders all six placements exactly (14,978/14,978). Walk-behind authoring is still
-  absent and recorded as a limitation, not disguised as done.
+- **Collision (was #4641):** solid footprints were authored from each frame's bottom silhouette for
+  ground-standing assets (vehicles 48, street props 30, lighting 15; wall-mounted/string assets
+  intentionally none), with art and anchors unchanged; a movement-phase check blocks at a supplied
+  bench and the engine scene still matches 14,978/14,978. Walk-behind was added and then withdrawn:
+  independent review showed the compositor redraws same-layer tiles across any under polygon, so on
+  a populated tile layer it can cover an actor through transparent prop pixels (#4651). Packs are
+  1.0.4 with zero under vectors; `geometry_occlusion.mjs` now exits 2 BLOCKED, and
+  `geometry_tiles.mjs` records the residual (transparentOverdraw 0 without under, opaqueCovered 614
+  showing the ordering question). #4641 stays open for the tiled-layer case, tall lamps and fore/aft.
 - 22 lighting frames carry partial alpha (baked glow, recorded as a property); no duplicates or
   edge-touching art. Heuristic grouping gives 42 world-prop design groups, still `needs-audit`.
   Vehicles remain the known five supplied designs. Packs bumped to 1.0.2 with a

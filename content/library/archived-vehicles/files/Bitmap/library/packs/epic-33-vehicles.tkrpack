@@ -16,11 +16,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-26, -10], [26, -10], [26, 0], [-26, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-30, -62], [29, -62], [29, -10], [-30, -10]]
-        attributes: 0
   - id: mums-hatchback-north
     name: "Mum’s teal hatchback north"
     category: "Mum’s teal hatchback"
@@ -31,11 +26,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-28, -10], [27, -10], [27, 0], [-28, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-30, -62], [29, -62], [29, -10], [-30, -10]]
-        attributes: 0
   - id: mums-hatchback-west
     name: "Mum’s teal hatchback west"
     category: "Mum’s teal hatchback"
@@ -46,11 +36,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-43, -10], [44, -10], [44, 0], [-43, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-46, -59], [45, -59], [45, -10], [-46, -10]]
-        attributes: 0
   - id: mums-hatchback-east
     name: "Mum’s teal hatchback east"
     category: "Mum’s teal hatchback"
@@ -61,11 +46,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-45, -10], [42, -10], [42, 0], [-45, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-47, -59], [45, -59], [45, -10], [-47, -10]]
-        attributes: 0
   - id: plum-hatchback-south
     name: "Plum hatchback south"
     category: "Plum hatchback"
@@ -76,11 +56,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-26, -10], [26, -10], [26, 0], [-26, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-30, -62], [29, -62], [29, -10], [-30, -10]]
-        attributes: 0
   - id: plum-hatchback-north
     name: "Plum hatchback north"
     category: "Plum hatchback"
@@ -91,11 +66,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-28, -10], [27, -10], [27, 0], [-28, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-30, -62], [29, -62], [29, -10], [-30, -10]]
-        attributes: 0
   - id: plum-hatchback-west
     name: "Plum hatchback west"
     category: "Plum hatchback"
@@ -106,11 +76,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-43, -10], [44, -10], [44, 0], [-43, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-46, -59], [45, -59], [45, -10], [-46, -10]]
-        attributes: 0
   - id: plum-hatchback-east
     name: "Plum hatchback east"
     category: "Plum hatchback"
@@ -121,11 +86,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-45, -10], [42, -10], [42, 0], [-45, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-47, -59], [45, -59], [45, -10], [-47, -10]]
-        attributes: 0
   - id: terracotta-hatchback-south
     name: "Terracotta hatchback south"
     category: "Terracotta hatchback"
@@ -136,11 +96,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-26, -10], [26, -10], [26, 0], [-26, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-30, -62], [29, -62], [29, -10], [-30, -10]]
-        attributes: 0
   - id: terracotta-hatchback-north
     name: "Terracotta hatchback north"
     category: "Terracotta hatchback"
@@ -151,11 +106,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-28, -10], [27, -10], [27, 0], [-28, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-30, -62], [29, -62], [29, -10], [-30, -10]]
-        attributes: 0
   - id: terracotta-hatchback-west
     name: "Terracotta hatchback west"
     category: "Terracotta hatchback"
@@ -166,11 +116,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-43, -10], [44, -10], [44, 0], [-43, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-46, -59], [45, -59], [45, -10], [-46, -10]]
-        attributes: 0
   - id: terracotta-hatchback-east
     name: "Terracotta hatchback east"
     category: "Terracotta hatchback"
@@ -181,11 +126,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-45, -10], [42, -10], [42, 0], [-45, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-47, -59], [45, -59], [45, -10], [-47, -10]]
-        attributes: 0
   - id: touring-suv-south
     name: "Teal touring SUV south"
     category: "Teal touring SUV"
@@ -196,11 +136,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-27, -10], [26, -10], [26, 0], [-27, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-29, -71], [28, -71], [28, -10], [-29, -10]]
-        attributes: 0
   - id: touring-suv-north
     name: "Teal touring SUV north"
     category: "Teal touring SUV"
@@ -211,11 +146,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-28, -10], [27, -10], [27, 0], [-28, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-30, -69], [29, -69], [29, -10], [-30, -10]]
-        attributes: 0
   - id: touring-suv-east
     name: "Teal touring SUV east"
     category: "Teal touring SUV"
@@ -226,11 +156,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-44, -10], [43, -10], [43, 0], [-44, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-46, -68], [45, -68], [45, -10], [-46, -10]]
-        attributes: 0
   - id: touring-suv-west
     name: "Teal touring SUV west"
     category: "Teal touring SUV"
@@ -241,11 +166,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-44, -10], [43, -10], [43, 0], [-44, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-46, -68], [44, -68], [44, -10], [-46, -10]]
-        attributes: 0
   - id: forest-touring-suv-south
     name: "Forest touring SUV south"
     category: "Forest touring SUV"
@@ -256,11 +176,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-27, -10], [26, -10], [26, 0], [-27, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-29, -71], [28, -71], [28, -10], [-29, -10]]
-        attributes: 0
   - id: forest-touring-suv-north
     name: "Forest touring SUV north"
     category: "Forest touring SUV"
@@ -271,11 +186,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-28, -10], [27, -10], [27, 0], [-28, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-30, -69], [29, -69], [29, -10], [-30, -10]]
-        attributes: 0
   - id: forest-touring-suv-east
     name: "Forest touring SUV east"
     category: "Forest touring SUV"
@@ -286,11 +196,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-44, -10], [43, -10], [43, 0], [-44, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-46, -68], [45, -68], [45, -10], [-46, -10]]
-        attributes: 0
   - id: forest-touring-suv-west
     name: "Forest touring SUV west"
     category: "Forest touring SUV"
@@ -301,11 +206,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-44, -10], [43, -10], [43, 0], [-44, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-46, -68], [44, -68], [44, -10], [-46, -10]]
-        attributes: 0
   - id: navy-touring-suv-south
     name: "Navy touring SUV south"
     category: "Navy touring SUV"
@@ -316,11 +216,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-27, -10], [26, -10], [26, 0], [-27, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-29, -71], [28, -71], [28, -10], [-29, -10]]
-        attributes: 0
   - id: navy-touring-suv-north
     name: "Navy touring SUV north"
     category: "Navy touring SUV"
@@ -331,11 +226,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-28, -10], [27, -10], [27, 0], [-28, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-30, -69], [29, -69], [29, -10], [-30, -10]]
-        attributes: 0
   - id: navy-touring-suv-east
     name: "Navy touring SUV east"
     category: "Navy touring SUV"
@@ -346,11 +236,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-44, -10], [43, -10], [43, 0], [-44, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-46, -68], [45, -68], [45, -10], [-46, -10]]
-        attributes: 0
   - id: navy-touring-suv-west
     name: "Navy touring SUV west"
     category: "Navy touring SUV"
@@ -361,11 +246,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-44, -10], [43, -10], [43, 0], [-44, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-46, -68], [44, -68], [44, -10], [-46, -10]]
-        attributes: 0
   - id: school-shuttle-south
     name: "Yellow school shuttle south"
     category: "Yellow school shuttle"
@@ -376,11 +256,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-27, -10], [25, -10], [25, 0], [-27, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-31, -74], [28, -74], [28, -10], [-31, -10]]
-        attributes: 0
   - id: school-shuttle-north
     name: "Yellow school shuttle north"
     category: "Yellow school shuttle"
@@ -391,11 +266,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-27, -10], [26, -10], [26, 0], [-27, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-30, -74], [29, -74], [29, -10], [-30, -10]]
-        attributes: 0
   - id: school-shuttle-west
     name: "Yellow school shuttle west"
     category: "Yellow school shuttle"
@@ -406,11 +276,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-50, -10], [49, -10], [49, 0], [-50, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-53, -70], [51, -70], [51, -10], [-53, -10]]
-        attributes: 0
   - id: school-shuttle-east
     name: "Yellow school shuttle east"
     category: "Yellow school shuttle"
@@ -421,11 +286,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-51, -10], [48, -10], [48, 0], [-51, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-53, -70], [51, -70], [51, -10], [-53, -10]]
-        attributes: 0
   - id: blue-town-shuttle-south
     name: "Blue town shuttle south"
     category: "Blue town shuttle"
@@ -436,11 +296,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-27, -10], [25, -10], [25, 0], [-27, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-31, -74], [28, -74], [28, -10], [-31, -10]]
-        attributes: 0
   - id: blue-town-shuttle-north
     name: "Blue town shuttle north"
     category: "Blue town shuttle"
@@ -451,11 +306,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-27, -10], [26, -10], [26, 0], [-27, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-30, -74], [29, -74], [29, -10], [-30, -10]]
-        attributes: 0
   - id: blue-town-shuttle-west
     name: "Blue town shuttle west"
     category: "Blue town shuttle"
@@ -466,11 +316,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-50, -10], [49, -10], [49, 0], [-50, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-53, -70], [51, -70], [51, -10], [-53, -10]]
-        attributes: 0
   - id: blue-town-shuttle-east
     name: "Blue town shuttle east"
     category: "Blue town shuttle"
@@ -481,11 +326,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-51, -10], [48, -10], [48, 0], [-51, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-53, -70], [51, -70], [51, -10], [-53, -10]]
-        attributes: 0
   - id: red-moped-south
     name: "Red moped south"
     category: "Red moped"
@@ -496,11 +336,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-11, -10], [11, -10], [11, 0], [-11, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-17, -59], [17, -59], [17, -10], [-17, -10]]
-        attributes: 0
   - id: red-moped-north
     name: "Red moped north"
     category: "Red moped"
@@ -511,11 +346,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-12, -10], [11, -10], [11, 0], [-12, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-18, -59], [17, -59], [17, -10], [-18, -10]]
-        attributes: 0
   - id: red-moped-east
     name: "Red moped east"
     category: "Red moped"
@@ -526,11 +356,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-34, -10], [34, -10], [34, 0], [-34, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-35, -57], [34, -57], [34, -10], [-35, -10]]
-        attributes: 0
   - id: red-moped-west
     name: "Red moped west"
     category: "Red moped"
@@ -541,11 +366,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-35, -10], [33, -10], [33, 0], [-35, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-35, -57], [34, -57], [34, -10], [-35, -10]]
-        attributes: 0
   - id: mint-moped-south
     name: "Mint moped south"
     category: "Mint moped"
@@ -556,11 +376,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-11, -10], [11, -10], [11, 0], [-11, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-17, -59], [17, -59], [17, -10], [-17, -10]]
-        attributes: 0
   - id: mint-moped-north
     name: "Mint moped north"
     category: "Mint moped"
@@ -571,11 +386,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-12, -10], [11, -10], [11, 0], [-12, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-18, -59], [17, -59], [17, -10], [-18, -10]]
-        attributes: 0
   - id: mint-moped-east
     name: "Mint moped east"
     category: "Mint moped"
@@ -586,11 +396,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-34, -10], [34, -10], [34, 0], [-34, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-35, -57], [34, -57], [34, -10], [-35, -10]]
-        attributes: 0
   - id: mint-moped-west
     name: "Mint moped west"
     category: "Mint moped"
@@ -601,11 +406,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-35, -10], [33, -10], [33, 0], [-35, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-35, -57], [34, -57], [34, -10], [-35, -10]]
-        attributes: 0
   - id: rune-bicycle-south
     name: "Green rune bicycle south"
     category: "Green rune bicycle"
@@ -616,11 +416,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-5, -10], [4, -10], [4, 0], [-5, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-16, -61], [15, -61], [15, -10], [-16, -10]]
-        attributes: 0
   - id: rune-bicycle-north
     name: "Green rune bicycle north"
     category: "Green rune bicycle"
@@ -631,11 +426,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-7, -10], [6, -10], [6, 0], [-7, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-18, -61], [17, -61], [17, -10], [-18, -10]]
-        attributes: 0
   - id: rune-bicycle-east
     name: "Green rune bicycle east"
     category: "Green rune bicycle"
@@ -646,11 +436,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-38, -10], [36, -10], [36, 0], [-38, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-40, -57], [39, -57], [39, -10], [-40, -10]]
-        attributes: 0
   - id: rune-bicycle-west
     name: "Green rune bicycle west"
     category: "Green rune bicycle"
@@ -661,11 +446,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-37, -10], [37, -10], [37, 0], [-37, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-39, -56], [39, -56], [39, -10], [-39, -10]]
-        attributes: 0
   - id: plum-rune-bicycle-south
     name: "Plum rune bicycle south"
     category: "Plum rune bicycle"
@@ -676,11 +456,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-5, -10], [4, -10], [4, 0], [-5, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-16, -61], [15, -61], [15, -10], [-16, -10]]
-        attributes: 0
   - id: plum-rune-bicycle-north
     name: "Plum rune bicycle north"
     category: "Plum rune bicycle"
@@ -691,11 +466,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-7, -10], [6, -10], [6, 0], [-7, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-18, -61], [17, -61], [17, -10], [-18, -10]]
-        attributes: 0
   - id: plum-rune-bicycle-east
     name: "Plum rune bicycle east"
     category: "Plum rune bicycle"
@@ -706,11 +476,6 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-38, -10], [36, -10], [36, 0], [-38, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-40, -57], [39, -57], [39, -10], [-40, -10]]
-        attributes: 0
   - id: plum-rune-bicycle-west
     name: "Plum rune bicycle west"
     category: "Plum rune bicycle"
@@ -721,8 +486,3 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-37, -10], [37, -10], [37, 0], [-37, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-39, -56], [39, -56], [39, -10], [-39, -10]]
-        attributes: 0

@@ -8,21 +8,21 @@
   "packs": [
     {
       "id": "archived-lighting",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "kind": "library",
       "files": 3,
       "bytes": 140656
     },
     {
       "id": "archived-street-props",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "kind": "library",
       "files": 3,
       "bytes": 79494
     },
     {
       "id": "archived-vehicles",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "kind": "library",
       "files": 3,
       "bytes": 386315
@@ -117,12 +117,12 @@
           "archived-lighting": 15
         },
         "underVectors": {
-          "archived-vehicles": 48,
-          "archived-street-props": 30,
+          "archived-vehicles": 0,
+          "archived-street-props": 0,
           "archived-lighting": 0
         },
         "issue": 4641,
-        "note": "Solid footprints authored from the bottom silhouette with per-asset horizontal offsets; walk-behind authored for vehicles and street props with a full-art-width region. Wall fixtures intentionally have no ground geometry. Lighting walk-behind is still missing (#4641 open)."
+        "note": "Solid footprints authored from the bottom silhouette with per-asset offsets. Walk-behind is withheld: the compositor redraws same-layer tiles across under polygons, covering actors through transparent prop pixels on tiled boards (#4651). Lighting/fore-aft also unproven; #4641 open."
       },
       "anchors": {
         "frames": 100,
