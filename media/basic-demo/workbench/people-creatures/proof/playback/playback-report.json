@@ -1,0 +1,145 @@
+{
+  "party": "villager",
+  "enemy": "golem",
+  "stances": [
+    "fight",
+    "defend",
+    "special",
+    "die",
+    "rest"
+  ],
+  "candidateAssetsRequested": [
+    "misc/battle/villager/fight.anm",
+    "misc/battle/villager/defend.anm",
+    "misc/battle/villager/special.anm",
+    "misc/battle/villager/die.anm",
+    "misc/battle/villager/rest.anm",
+    "bitmap/villager-battle-fight-64x64.png",
+    "bitmap/villager-battle-defend-64x64.png",
+    "bitmap/villager-battle-special-64x64.png",
+    "bitmap/villager-battle-die-64x64.png",
+    "bitmap/villager-battle-rest-64x64.png",
+    "enemy/golem.ene",
+    "misc/battle/golem/rest.anm",
+    "bitmap/golem-battle-rest-64x64.png",
+    "misc/battle/golem/fight.anm",
+    "bitmap/golem-battle-fight-64x64.png"
+  ],
+  "battleActiveTicks": 1413,
+  "bootStage": "running",
+  "requested": [
+    "main.gam",
+    "prg/start.prg",
+    "prg/enter.prg",
+    "chrs/hero.tem",
+    "misc/battle/villager/fight.anm",
+    "misc/battle/villager/defend.anm",
+    "misc/battle/villager/special.anm",
+    "misc/battle/villager/die.anm",
+    "misc/battle/villager/rest.anm",
+    "bitmap/villager-battle-fight-64x64.png",
+    "bitmap/villager-battle-defend-64x64.png",
+    "bitmap/villager-battle-special-64x64.png",
+    "bitmap/villager-battle-die-64x64.png",
+    "bitmap/villager-battle-rest-64x64.png",
+    "boards/start.brd",
+    "enemy/golem.ene",
+    "bkrounds/night.bkg",
+    "bitmap/playback-battle-bg.png",
+    "misc/battle/golem/rest.anm",
+    "bitmap/golem-battle-rest-64x64.png",
+    "misc/battle/golem/fight.anm",
+    "bitmap/golem-battle-fight-64x64.png"
+  ],
+  "captures": [
+    {
+      "label": "battle-012",
+      "tick": 12,
+      "stateHash": "9bd672a02672f2e2",
+      "width": 320,
+      "height": 240,
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-013",
+      "tick": 13,
+      "stateHash": "0c119b88457067e3",
+      "width": 320,
+      "height": 240,
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-018",
+      "tick": 18,
+      "stateHash": "55538b1f1c2cbedc",
+      "width": 320,
+      "height": 240,
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-023",
+      "tick": 23,
+      "stateHash": "60053c86ce5177b7",
+      "width": 320,
+      "height": 240,
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-028",
+      "tick": 28,
+      "stateHash": "98404e46fa25ccea",
+      "width": 320,
+      "height": 240,
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-033",
+      "tick": 33,
+      "stateHash": "e9a685111aa15322",
+      "width": 320,
+      "height": 240,
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-038",
+      "tick": 38,
+      "stateHash": "b130c8466ab3379f",
+      "width": 320,
+      "height": 240,
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-039",
+      "tick": 39,
+      "stateHash": "23ac327ccba34eba",
+      "width": 320,
+      "height": 240,
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    }
+  ],
+  "diagnostics": []
+}
