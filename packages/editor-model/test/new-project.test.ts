@@ -42,27 +42,40 @@ test("the optional extras pack is selectable, installs all its files, and is nev
   const unselected = planNewProject(settings());
   ok(unselected.ok);
   if (unselected.ok) deepEqual(unselected.plan.files.map((file) => file.path), ["Main/MyQuest.gam"]);
-  const planned = planNewProject(settings({ starters: ["people-creatures-extras"] }));
-  ok(planned.ok, planned.ok ? "" : planned.message);
-  if (!planned.ok) return;
-  ok(planned.plan.files.length > 300, "all extras files are planned");
-  ok(planned.plan.files.some((file) => file.path.startsWith("Bitmap/characters/extra-")));
-  ok(planned.plan.files.some((file) => file.path === "Notices/people-creatures-extras.md"));
+  const extrasDefinition = STARTER_DEFINITIONS.find((item) => item.id === "people-creatures-extras")!;
+  const expectedExtras = extrasDefinition.contribute!();
+  ok(expectedExtras.files.length > 300, "the extras pack carries all of its files");
+  ok(expectedExtras.files.some((file) => file.path === "Notices/people-creatures-extras.md"));
   const host = createMemoryPlatformServices({ files: {} });
   const created = await createNewProject(host.fs, settings({ starters: ["people-creatures-extras"] }));
   ok(created.ok, created.ok ? "" : created.message);
   if (created.ok) {
-    ok(created.written.some((path) => path.startsWith("Bitmap/battle/extra-")));
-    equal(host.bytesOf("Main/MyQuest.gam") === undefined, false);
+    deepEqual(created.written.slice().sort(), [...expectedExtras.files.map((file) => file.path), "Main/MyQuest.gam"].sort(), "every extras file and no other payload is written");
+    for (const file of expectedExtras.files) deepEqual([...host.bytesOf(file.path) ?? []], [...file.bytes], `${file.path} is the selected bytes`);
   }
   const blank = createMemoryPlatformServices({ files: {} });
   const blankCreated = await createNewProject(blank.fs, settings());
   ok(blankCreated.ok);
-  if (blankCreated.ok) deepEqual(blankCreated.written, ["Main/MyQuest.gam"]);
+  if (blankCreated.ok) {
+    deepEqual(blankCreated.written, ["Main/MyQuest.gam"]);
+    equal(blank.bytesOf("Notices/people-creatures-extras.md"), undefined);
+  }
   const demo = createMemoryPlatformServices({ files: {} });
   const demoCreated = await createNewProject(demo.fs, settings({ starters: ["basic-demo"] }));
   ok(demoCreated.ok, demoCreated.ok ? "" : demoCreated.message);
-  if (demoCreated.ok) ok(!demoCreated.written.some((path) => path.includes("extra-")), "Demo does not select extras");
+  if (demoCreated.ok) {
+    ok(demoCreated.written.includes("Boards/home.brd"));
+    ok(!demoCreated.written.some((path) => path.includes("extra-")), "Demo does not select extras");
+    equal(demo.bytesOf("Notices/people-creatures-extras.md"), undefined, "Demo does not carry the extras notice");
+  }
+  const both = createMemoryPlatformServices({ files: {} });
+  const bothCreated = await createNewProject(both.fs, settings({ starters: ["basic-demo", "people-creatures-extras"] }));
+  ok(bothCreated.ok, bothCreated.ok ? "" : bothCreated.message);
+  if (bothCreated.ok) {
+    ok(bothCreated.written.includes("Boards/home.brd"));
+    ok(bothCreated.written.includes("Notices/people-creatures-extras.md"));
+    ok(bothCreated.written.some((path) => path.includes("extra-grey-wolfkin")));
+  }
 });
 
 test("names: the folder-safe form drops the legacy characters and the main file gets .gam", () => {

@@ -570,105 +570,105 @@
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/defend-01.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/defend-01.png",
       "bytes": 3343,
       "sha256": "7eda0fb8d61efea67e612b97b292956b1485e160cedad75886e4dd155d44ce1e",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/defend-02.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/defend-02.png",
       "bytes": 3343,
       "sha256": "7eda0fb8d61efea67e612b97b292956b1485e160cedad75886e4dd155d44ce1e",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/defend-03.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/defend-03.png",
       "bytes": 3343,
       "sha256": "7eda0fb8d61efea67e612b97b292956b1485e160cedad75886e4dd155d44ce1e",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/die-01.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/die-01.png",
       "bytes": 2585,
       "sha256": "793f468a178b6dbeb15107c69ee1cd62af55cf4a3578d6ab03fb78438c904941",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/die-02.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/die-02.png",
       "bytes": 2585,
       "sha256": "793f468a178b6dbeb15107c69ee1cd62af55cf4a3578d6ab03fb78438c904941",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/die-03.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/die-03.png",
       "bytes": 2585,
       "sha256": "793f468a178b6dbeb15107c69ee1cd62af55cf4a3578d6ab03fb78438c904941",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/fight-01.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/fight-01.png",
       "bytes": 3553,
       "sha256": "e41896fedf5e8c814d74b8d3e87e77134a6dbd5e556d7d91b2e56fad3888dccb",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/fight-02.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/fight-02.png",
       "bytes": 3553,
       "sha256": "e41896fedf5e8c814d74b8d3e87e77134a6dbd5e556d7d91b2e56fad3888dccb",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/fight-03.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/fight-03.png",
       "bytes": 3553,
       "sha256": "e41896fedf5e8c814d74b8d3e87e77134a6dbd5e556d7d91b2e56fad3888dccb",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/rest-01.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/rest-01.png",
       "bytes": 3177,
       "sha256": "f69b3ff6d1c914e5784d16f54aa83ed39af07aca119c2d1262932da3640e9a16",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/rest-02.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/rest-02.png",
       "bytes": 3177,
       "sha256": "f69b3ff6d1c914e5784d16f54aa83ed39af07aca119c2d1262932da3640e9a16",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/rest-03.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/rest-03.png",
       "bytes": 3177,
       "sha256": "f69b3ff6d1c914e5784d16f54aa83ed39af07aca119c2d1262932da3640e9a16",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/special-01.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/special-01.png",
       "bytes": 3728,
       "sha256": "4b683ed3e09b5b7c33f6385d63f4494ffef29a8e9aac00848eefd4f6f38e77e7",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/special-02.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/special-02.png",
       "bytes": 3728,
       "sha256": "4b683ed3e09b5b7c33f6385d63f4494ffef29a8e9aac00848eefd4f6f38e77e7",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/battle/extra-grey-quadruped/special-03.png",
+      "path": "Bitmap/battle/extra-grey-wolfkin-battle/special-03.png",
       "bytes": 3728,
       "sha256": "4b683ed3e09b5b7c33f6385d63f4494ffef29a8e9aac00848eefd4f6f38e77e7",
       "purpose": "Optional extra character art; not curated Demo art.",
@@ -1977,112 +1977,112 @@
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/east-01.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/east-01.png",
       "bytes": 2915,
       "sha256": "45f03c83bffde7b564d864afbee07f928d501dd6531d2ddd9484ab007431383f",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/east-02.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/east-02.png",
       "bytes": 2675,
       "sha256": "5bc115a8a216019163b39b0c295a9f4a8de35b125bab650dd1459def8e38d4da",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/east-03.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/east-03.png",
       "bytes": 2911,
       "sha256": "0dfc53ef94a0b1dcf7bac1397355df098fe4d2bd4146ad4f8d9d1ac2a781ccef",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/east-04.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/east-04.png",
       "bytes": 2600,
       "sha256": "5172d3968c59243968d744ff1593864bb92466d6f875ef8b6da36391438d7e5a",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/north-01.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/north-01.png",
       "bytes": 2789,
       "sha256": "b7adf5879c71a654e36d59466ca6ba33db36e9fa716ab8819657aca874f871e3",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/north-02.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/north-02.png",
       "bytes": 2753,
       "sha256": "73142bd421d41c95a7cef71c169386d5676183336223b8f2c06af235ec0a94b4",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/north-03.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/north-03.png",
       "bytes": 2841,
       "sha256": "5113dd33eef6c6fa778d4d099a2a9f1ea87b585d0a89684a2ff3aea8cbd5bca8",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/north-04.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/north-04.png",
       "bytes": 2887,
       "sha256": "8c629df8befcac256ee60c7c3f9c77fcb5ceb2129c614acb8ba1ac47b3fe5d9b",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/south-01.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/south-01.png",
       "bytes": 3037,
       "sha256": "e30f354dd5d523777e36bcc30c6517d114559467f53c955869618817fa4ea2ab",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/south-02.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/south-02.png",
       "bytes": 2921,
       "sha256": "6310de43d3aeab7ee76ac86002b62ec81f05061e04774f7865771726f0c5ff64",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/south-03.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/south-03.png",
       "bytes": 3000,
       "sha256": "a0da28014976989b18b1ee33ffc30d6a0ea5931688ff10058d68617ef7ca7784",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/south-04.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/south-04.png",
       "bytes": 2971,
       "sha256": "e0f5036435357825ca8461a4d1d785f7de5dcd5aa90847e437d0efc715611b84",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/west-01.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/west-01.png",
       "bytes": 2928,
       "sha256": "f898dc8654ca4a7e48ca905203c0fe65e52090f211987904cab0b13744064698",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/west-02.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/west-02.png",
       "bytes": 2702,
       "sha256": "d13d4773c99b74357dc7e5102707816960d2687c75a542799e6db4bf89768547",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/west-03.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/west-03.png",
       "bytes": 2939,
       "sha256": "c14ed199bd73cea04eac79b52feb559e7071f4d5ba83f7c741787247517d9375",
       "purpose": "Optional extra character art; not curated Demo art.",
       "source": "generated-extras"
     },
     {
-      "path": "Bitmap/creatures/extra-grey-quadruped/west-04.png",
+      "path": "Bitmap/creatures/extra-grey-wolfkin/west-04.png",
       "bytes": 2616,
       "sha256": "961dd0303aea64a055e395829b9cba20afc2b37d245511b123baf8b50b7f59f7",
       "purpose": "Optional extra character art; not curated Demo art.",
