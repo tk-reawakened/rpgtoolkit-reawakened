@@ -1,3 +1,5 @@
+> Superseded by `../candidate-hero-attack4/` (margins, continuous sequence, CS legibility). Kept for history.
+
 # Candidate 3: complete hero attack, four phases (reference-guided, additional poses)
 
 One generated four-phase attack for the existing hero, derived to a four-frame battle clip and played on the real stock
