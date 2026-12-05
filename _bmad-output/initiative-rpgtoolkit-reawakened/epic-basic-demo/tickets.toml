@@ -1,0 +1,410 @@
+# Epic 33 inception under delegated design/publication authority, 2026-12-04.
+# No game implementation is claimed by this breakdown. Entry 1 lands the docs contract.
+# Artwork lanes 3-6 may run in parallel; shared runtime content follows 2 -> 7/8 -> 9 -> 10 -> 11.
+# Desktop acceptance is conditional on the shipped host matrix, not an unconditional Epic15 gate.
+# Entries 17-31 track individual inception-review defects, fixed by the inception PR.
+# They add no game scope; the sixteen delivery stories remain 1-16.
+
+[[entry]]
+id = 17
+tracker_id = "#4364"
+type = "bug"
+title = "Gathering story depends on a later woodland route"
+description = "The draft made 33.9's herb quest depend on woodland supplied by its own dependent 33.10. Assign the gathering route, pickups and chest to 33.9."
+verify = "Independent re-review confirms the gathering acceptance uses only declared earlier providers."
+covers = ["E2"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-17-inception-plan.md"]
+
+[[entry]]
+id = 18
+tracker_id = "#4365"
+type = "bug"
+title = "Phone restore proof lacks an earlier real quest record"
+description = "The draft phone needed message/objective records first authored by a later story. Supply real saved records in 33.2 and require normal in-world phone activation."
+verify = "Re-review confirms real message/objective data precedes the phone and its normal activation is exercised."
+covers = ["E2", "E3"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-18-inception-plan.md"]
+
+[[entry]]
+id = 19
+tracker_id = "#4366"
+type = "bug"
+title = "Demo import acceptance omits complete startup activation"
+description = "Successful copying was treated as sufficient. Require explicit complete launch-configuration activation and a playable boot from a previously Blank project."
+verify = "Re-review confirms initial character, board, program and other launch settings are covered while unrelated existing files stay unchanged."
+covers = ["E1", "E6"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-19-inception-plan.md"]
+
+[[entry]]
+id = 20
+tracker_id = "#4367"
+type = "bug"
+title = "Offline acceptance can pass with an incomplete catalog"
+description = "The draft only proved Demo caching and an error message. Require interrupted non-Demo content, not-ready state, retry, whole-manifest verification and independent offline import."
+verify = "Re-review confirms complete-release availability and recovery, not just the Demo's cache."
+covers = ["E1", "E4", "E6"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-20-inception-plan.md"]
+
+[[entry]]
+id = 21
+tracker_id = "#4368"
+type = "bug"
+title = "Theme-only reuse is absent from starter acceptance"
+description = "Generic-pack reuse did not prove the separate theme reusable without its story. Add a theme-only Blank import and independent scene proof."
+verify = "The corrected acceptance checks exact theme dependency closure with no story programs, startup mutation or unrelated family assets."
+covers = ["E4"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-21-inception-plan.md"]
+
+[[entry]]
+id = 22
+tracker_id = "#4369"
+type = "bug"
+title = "Creator proof skips normal Run after reopening"
+description = "The draft jumped from save/reopen to isolated export. Observe each edit through normal editor Run first, then repeat against exact exported bytes."
+verify = "Both execution routes observe item behaviour, enemy data and encounter membership separately."
+covers = ["E5"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-22-inception-plan.md"]
+
+[[entry]]
+id = 23
+tracker_id = "#4370"
+type = "bug"
+title = "Starter graph serializes unrelated asset and guide work"
+description = "Remove the title's unrelated props-library wait and the guide's wait for creator-acceptance evidence; retain their actual asset/build/editor providers."
+verify = "Dependency validation and re-review confirm independent lanes still join before final closure."
+covers = ["E3", "E6"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-23-inception-plan.md"]
+
+[[entry]]
+id = 24
+tracker_id = "#4371"
+type = "bug"
+title = "Custom Settings has no shared preference write handoff"
+description = "The draft treated a read-only preference query as sufficient for real Settings. Assign the docs-first presentation-independent owner action and authored-screen routing to 34.7."
+verify = "Re-review confirms both read and user-activated write ownership without a second store or stock-screen detour."
+covers = ["E3"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-24-inception-plan.md"]
+
+[[entry]]
+id = 25
+tracker_id = "#4372"
+type = "bug"
+title = "Starter assumes an unsupported stock Defend action"
+description = "Replace the unrequested unsupported Defend action with supported attack/healing Specials and pin 7.11's stock UI rather than 7.12's replacement program."
+verify = "Every advertised battle action is grounded in the consumed stock contract."
+covers = ["E2"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-25-inception-plan.md"]
+
+[[entry]]
+id = 26
+tracker_id = "#4373"
+type = "bug"
+title = "Accessibility mapping leaves stock battle navigation unowned"
+description = "Assign required stock battle action/cursor migration to 34.4 and host/tree proof to 34.7, pin 7.11 and declare Epic 7 ownership."
+verify = "The corrected mapping cannot close on menu-only proof while leaving stock battle on legacy key polling."
+covers = ["E2", "E3"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-26-inception-plan.md"]
+
+[[entry]]
+id = 27
+tracker_id = "#4374"
+type = "bug"
+title = "Accessibility pins schema and seams instead of actual surfaces"
+description = "Pin cursor maps 4.25, default menu screens 8.8 and live presentation loop 9.16; preserve protocol 9.2 as a reference unless actually changed."
+verify = "Store and source-based re-review confirm actual delivered surface/loop dependencies and matching initiative owners."
+covers = ["E3"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-27-inception-plan.md"]
+
+[[entry]]
+id = 28
+tracker_id = "#4375"
+type = "bug"
+title = "Continue assumes a non-mutating valid-save preflight"
+description = "The draft required an unavailable valid-save preflight. Enable for candidate filenames, validate through normal activation, and explicitly handle corrupt/incompatible-only candidates."
+verify = "No state-mutating probe or missing validity API is assumed; refusal preserves save bytes and a usable title."
+covers = ["E3"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-28-inception-plan.md"]
+
+[[entry]]
+id = 29
+tracker_id = "#4376"
+type = "bug"
+title = "Phone equipment proof lacks starting gear"
+description = "Supply real fencing foil/jacket equipment and its saved-state handoff in 33.2 before the phone needs to equip and restore it."
+verify = "The phone proof consumes real earlier equipment plus declared inventory/save providers, not later content or fake state."
+covers = ["E2", "E3"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-29-inception-plan.md"]
+
+[[entry]]
+id = 30
+tracker_id = "#4377"
+type = "bug"
+title = "Review evidence references are not directly navigable"
+description = "Replace plain planning labels in review-defect references with canonical evidence-plan URLs and preserve evidence in published issue bodies."
+verify = "Each review defect has a valid, navigable canonical evidence link after merge."
+covers = ["E6"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-30-inception-plan.md"]
+
+[[entry]]
+id = 31
+tracker_id = "#4378"
+type = "bug"
+title = "Preference provider verification depends on its later query"
+description = "Keep Settings owner/action proof in 34.7, query proof in 34.5 and title-animation proof in 33.7 so acceptance follows provider order."
+verify = "Independent re-review finds no semantic verification cycle or reverse dependency."
+covers = ["E3"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-31-inception-plan.md"]
+
+[[entry]]
+id = 1
+tracker_id = "#4379"
+type = "story"
+title = "Record the starter production and delivery contract"
+description = "Settle the delegated creative, offline-distribution, rights, gameplay and provider decisions in docs before dependent implementation."
+verify = "Independent review confirms E1–E6 coverage, the preserved title/art references, explicit licence exclusions, safe-copy rules and exact delivered versus blocked provider handoffs."
+covers = ["E1", "E2", "E3", "E4", "E5", "E6"]
+after = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
+hitl = false
+risk = "medium"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 2
+tracker_id = "#4380"
+type = "story"
+title = "Open and export the first portable demo scene"
+description = "Deliver the complete Mum-and-Packed-Lunch opening through ordinary creation/export, with real starting fencing foil/jacket equipment, saved Destiny-message/main-objective records, the shared manifest/installer and proof harness."
+verify = "A creator plays the opening with real gear, received Destiny message and main objective, changes a line, saves/reopens and runs those exact exported bytes in isolation; gear and quest/message records survive restore for the phone while Blank remains unchanged."
+covers = ["E1", "E2", "E4", "E5", "E6"]
+after = [1, "11.10", "11.7", "9.7", "12.9", "8.4", "8.5", "8.9", "8.10"]
+hitl = false
+risk = "high"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 3
+tracker_id = "#4381"
+type = "story"
+title = "Finish reusable terrain buildings and interiors"
+description = "Qualify the archived scenery and deliver the contract’s nature, terrain, building and interior inventory as independently usable packs with complete seams, anchors and placement metadata."
+verify = "The released packs build woodland, cave, modern-shop and non-demo cottage/inn samples with correct seams, collision, walk-behind and door placement and verified provenance."
+covers = ["E4"]
+after = [1, "12.17"]
+hitl = false
+risk = "medium"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 4
+tracker_id = "#4382"
+type = "story"
+title = "Finish reusable people creatures and character poses"
+description = "Preserve Hero/Mum movement and complete the eight human roles, six creature designs and needed battle poses in the contract’s compatible character family."
+verify = "Every released actor has the advertised directional clips and baselines, actual fighters have readable battle poses, and a different generic party and encounter can be assembled without Demo scripts."
+covers = ["E2", "E4"]
+after = [1, "12.4"]
+hitl = false
+risk = "medium"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 5
+tracker_id = "#4383"
+type = "story"
+title = "Finish reusable props icons and effects"
+description = "Complete the contract’s vehicle, world-prop, item/action-icon and effect inventory while retaining useful archived variants and separating the Demo theme selection."
+verify = "A non-demo inventory and scene use the released props and icons at game size, and all advertised effects read correctly on light and dark backgrounds with valid bounds and provenance."
+covers = ["E3", "E4"]
+after = [1]
+hitl = false
+risk = "medium"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 6
+tracker_id = "#4384"
+type = "story"
+title = "Deliver cleared music sound and title elements"
+description = "Produce the eight cues, eighteen effects and editable original title elements, preserving the approved direction while clearing or replacing material excluded from the CC0 archive."
+verify = "All release assets have verified source and CC0 records, audible loop and level checks in the shipped audio path, and no reference MP4 or uncleared stem arrangement enters a release pack."
+covers = ["E3", "E4"]
+after = [1]
+hitl = false
+risk = "medium"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 7
+tracker_id = "#4385"
+type = "story"
+title = "Implement the extravagant editable title screen"
+description = "Build the approved chrome-starfield-rainbow presentation as editable game resources with real New Game, Continue, Settings and host-appropriate Quit actions and shared preferences."
+verify = "On shipped players all controls work immediately; Continue is disabled without candidates, and corrupt-only or incompatible-only candidates are clearly refused on activation without damaging saves or trapping the title; shared Settings actions, volume, gesture-gated audio and readable reduced-motion composition work."
+covers = ["E3", "E5"]
+after = [2, 6, "34.5", "34.7", "34.8", "8.9", "8.10"]
+hitl = false
+risk = "high"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 8
+tracker_id = "#4386"
+type = "story"
+title = "Implement the phone as the actual game menu"
+description = "Present messages, quests, party, item use, equipment, save/load and settings through one editable phone UI over the existing game-state owners."
+verify = "Players open the phone through the normal in-world menu action, complete every phone action with supported input, invoke the shared Settings owner, and restore the real opening's message/objective plus inventory/equipment across cancel and failed saves/loads without duplicate state or a stock-menu visual detour."
+covers = ["E2", "E3", "E5"]
+after = [2, 5, "8.3", "8.4", "8.5", "8.7", "8.9", "8.10", "34.5", "34.7", "34.8"]
+hitl = false
+risk = "high"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 9
+tracker_id = "#4387"
+type = "story"
+title = "Build home town shop and the gathering quest"
+description = "Complete the opening, linked home/town/shop and woodland gathering route, Destiny messages, Mum’s lunch, potion shop, three distinct herb pickups/exchange and one-time accessory chest as editable saved game content; combat progression follows in 33.10."
+verify = "A player can leave the opening promptly, shop and complete the optional objective once, and travel/save/load without duplicating lunch, herbs, chest contents or rewards."
+covers = ["E2", "E5"]
+after = [2, 3, 4, 5, 6, 8, "8.6"]
+hitl = false
+risk = "medium"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 10
+tracker_id = "#4388"
+type = "story"
+title = "Complete the woodland companion battles and ending"
+description = "Finish the woodland/clubhouse/display-room route, recruit Pip, configure two visible stock encounters and Darren’s boss, and return the mascot through the scope-creep ending."
+verify = "A reproducible complete playthrough uses stock Fight, Special, Items and Run, equipment, ally targeting and distinct attack/healing specials; escape/defeat and save/load preserve the ruled encounter state, and every playable board plus the global setting explicitly disables random encounters."
+covers = ["E2", "E5"]
+after = [9, "7.5", "7.9", "7.11", "8.3", "34.4"]
+hitl = false
+risk = "high"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 11
+tracker_id = "#4389"
+type = "story"
+title = "Offer the full offline catalog and safe selected imports"
+description = "Extend the shared content installer with all released library families and the separate theme, including previewed dependency-complete additions to existing projects and explicit version adoption."
+verify = "Offline creators import only selected dependency-complete content; theme-only import into Blank contains no story programs or startup changes; a separately activated Demo boots from a formerly Blank project using its complete launch configuration while other files stay unchanged; conflict/cancel, partial failure and explicit updates preserve the documented safeguards."
+covers = ["E1", "E4", "E5", "E6"]
+after = [2, 3, 4, 5, 6, 7, 10]
+hitl = false
+risk = "high"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 12
+tracker_id = "#4390"
+type = "story"
+title = "Ship Blank and Demo across installed editor hosts"
+description = "Bundle the complete catalog with each shipped editor and finish Blank/Demo creation plus PWA offline-cache readiness without copying the whole library into projects."
+verify = "Installed PWA and VS Code create Blank and the complete Demo offline with contents matching the preview; interruption on a non-Demo pack keeps offline readiness false, retry verifies the entire release manifest and that pack then imports offline; quota failures stay explicit, and any shipped desktop editor passes the same journey through its provider."
+covers = ["E1", "E4", "E6"]
+after = [11, "11.10", "11.24"]
+hitl = false
+risk = "high"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 13
+tracker_id = "#4391"
+type = "story"
+title = "Prove creator edits in the exact exported game"
+description = "Exercise title/dialogue/map edits, usable-item behaviour, enemy combat data and visible-encounter script edits through real authoring surfaces and isolated exported playback."
+verify = "In each shipped editor a creator saves and reopens representative edits, launches the reopened project through normal Run and observes each change, then observes them again in the exact exported archive without source/repository access; item behaviour, enemy data and encounter membership remain separately observable."
+covers = ["E5"]
+after = [12, "29.7", "29.8", "11.7", "12.14", "9.7"]
+hitl = false
+risk = "high"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 14
+tracker_id = "#4392"
+type = "story"
+title = "Ship the fresh-creator guide with the offline content"
+description = "Deliver concise instructions alongside the starter for Blank, Demo, independent packs, editing, safe additions and export using the actual shipped labels and examples."
+verify = "A fresh creator follows the packaged guide offline through a new project, an independent pack, a game edit and isolated export without missing files or links to repository-only intermediates."
+covers = ["E6"]
+after = [12, "11.7"]
+hitl = false
+risk = "medium"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 15
+tracker_id = "#4393"
+type = "story"
+title = "Refactor sweep"
+description = "Remove duplicate content plumbing, stale examples and deferred cleanup discovered across the epic without adding or postponing features."
+verify = "An independent review confirms one content installer and catalog owner, no title/phone state duplicates, correct notices, and no unresolved cleanup hidden behind the final acceptance."
+covers = ["E1", "E2", "E3", "E4", "E5", "E6"]
+after = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+hitl = false
+risk = "low"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 16
+tracker_id = "#4394"
+type = "story"
+title = "Prove the complete starter and reusable library"
+description = "Verify all six Epic33 acceptance clauses together on the shipped distributions, complete adventure, independent packs and exact exported game."
+verify = "Paced host walkthroughs and focused deterministic checks cover offline creation, all game branches and no-random settings, shared accessibility preferences, broad-library reuse, creator edits, source-isolated exports and the packaged guide, with failures tracked rather than waived."
+covers = ["E1", "E2", "E3", "E4", "E5", "E6"]
+after = [15]
+hitl = false
+risk = "high"
+references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
