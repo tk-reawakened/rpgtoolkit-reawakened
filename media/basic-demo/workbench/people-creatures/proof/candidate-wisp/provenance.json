@@ -36,9 +36,9 @@
     "baseline": 62,
     "bbox": [
       7,
-      33,
       25,
-      63
+      25,
+      55
     ],
     "pixelBlock": 0,
     "scale": 0.0493,
@@ -46,12 +46,12 @@
       0,
       255
     ],
-    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.049 for the whole sheet, binary alpha, baseline 62."
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.049 for the whole sheet, binary alpha, baseline 62. Lifted 8 px for a visible hover gap (bottom row 54)."
   },
   "plate": {
     "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/plate-compare.png",
-    "sha256": "eeb164d5d8743d73e45a1154d0b1ea932127e1e6e8f0c7c96faf868effb11e83",
-    "bytes": 7652
+    "sha256": "78965fb165924ed33b6daafc5f74f5b5e7119c895d2221f1b879eec4c08dabf3",
+    "bytes": 7659
   },
   "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
   "recordedAt": "2026-12-05T17:05:59+00:00",
@@ -68,5 +68,21 @@
     ],
     "delay": 0.15
   },
-  "note": "Lifted 8 px for a visible hover gap (bottom row 54); second frame lifted 12 px for the 2-frame hover clip."
+  "note": "Lifted 8 px for a visible hover gap (bottom row 54); second frame lifted 12 px for the 2-frame hover clip.",
+  "bounds": {
+    "rawDerivedBbox": [
+      7,
+      33,
+      25,
+      63
+    ],
+    "finalLiftedBbox": [
+      7,
+      25,
+      25,
+      55
+    ],
+    "liftPx": 8,
+    "note": "The raw derivation plants the flame on row 62; the final cel is lifted 8 px (bottom row 54) for a visible hover gap, and the second hover frame is lifted 12 px."
+  }
 }

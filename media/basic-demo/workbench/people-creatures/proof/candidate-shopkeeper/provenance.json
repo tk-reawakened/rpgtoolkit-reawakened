@@ -72,5 +72,78 @@
   },
   "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content'. https://openai.com/policies/terms-of-use/",
   "recordedAt": "2026-12-05T16:52:59+00:00",
-  "cleanup": "Enclosed neutral-gray background keyed transparent (19 px) between broom and apron; bbox unchanged."
+  "cleanup": "Enclosed neutral-gray background keyed transparent (19 px) between broom and apron; bbox unchanged.",
+  "turnaround": {
+    "session": "01a24733-8f47-74c1-aa40-dce8055e8a03",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/prompt-turnaround.txt",
+      "sha256": "787236b32dc879c16affc2ace60a28f9bb3eb0d6792532386c6071d258290bbf",
+      "bytes": 946
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/source-turnaround.png",
+      "sha256": "8d7fc5d6ba368add499812e1dee63a7a601810c411ccd9980a1596b500912d88",
+      "bytes": 1548720
+    },
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/shopkeeper-west-32x64.png",
+        "sha256": "96b1355ad5cc0ff76d4704ebf73b7fdb541ec31f7e099453c83716e743db2f3a",
+        "bytes": 3231
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/shopkeeper-east-32x64.png",
+        "sha256": "5823a4fcdec98c83f17f778e23af4e3d1be42efe7d88c051642491c96e2c7613",
+        "bytes": 3167
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/shopkeeper-north-32x64.png",
+        "sha256": "30482bfa8faef913ace154059ca18ae5aeeacd52c0c1ed9791a4f844771c85c6",
+        "bytes": 3495
+      }
+    ],
+    "idleAnms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/candidate-idle-west.anm",
+        "sha256": "8cf07e2b56ffe67584472464e3f99ab472dbbc3cf8f438b72af1e4ce20233864",
+        "bytes": 69
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/candidate-idle-east.anm",
+        "sha256": "9c1e7a8610471815f99e89fd32aaa00d45890e9bf7f6efe5309373729a7b07a8",
+        "bytes": 69
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/candidate-idle-north.anm",
+        "sha256": "6b7c93fd9b337df807f03252a38f5eae08a0ac646eb32bb2666eb0cb33892d1e",
+        "bytes": 70
+      }
+    ],
+    "readback": {
+      "directions": {
+        "west": {
+          "file": "candidate-idle-west.anm",
+          "frames": [
+            "shopkeeper-west-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "east": {
+          "file": "candidate-idle-east.anm",
+          "frames": [
+            "shopkeeper-east-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "north": {
+          "file": "candidate-idle-north.anm",
+          "frames": [
+            "shopkeeper-north-32x64.png"
+          ],
+          "delay": 0.15
+        }
+      }
+    },
+    "note": "Rear distinguishes the shopkeeper (short hair/apron ties/broom) from the villager (ponytail/basket)."
+  }
 }

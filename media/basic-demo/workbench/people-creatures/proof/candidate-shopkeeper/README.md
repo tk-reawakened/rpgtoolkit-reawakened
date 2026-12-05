@@ -26,6 +26,13 @@ family art are untouched.
 - Agent model `gpt-6.1-terra`; image backend reported as `gpt-image` (version not exposed).
 - Terms: OpenAI Terms of Use, effective 2026-01-01 ("Ownership of content"). No clearance beyond that is claimed.
 
+## Turnaround and idles
+
+- Session `01a24733…` (turnaround): west/east/north at 32x64, margins 3/3; the rear shows **short hair, apron ties and the
+  broom**, clearly distinct from the villager candidate's long ponytail and basket. `plate-directions.png` at 1x/8x.
+- Idle ANMs `candidate-idle-{west,east,north}.anm` (1 frame, 0.15 s) written and read back
+  (`shopkeeper-directions.json`).
+
 ## Next
 
 Turnaround, walk and any battle set only after design review. No manifest/`Misc/` wiring.
