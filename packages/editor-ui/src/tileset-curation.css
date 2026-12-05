@@ -1,5 +1,7 @@
 .tkr-curation { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: .625rem; min-inline-size: 0; min-block-size: 0; overflow: auto; padding: .75rem; container: tileset-curator / inline-size; color: var(--tkr-fg-primary); background: var(--tkr-bg-app); }
-dialog:has(> .tkr-curation) { inline-size: min(75rem, calc(100% - 2rem)); max-block-size: calc(100% - 2rem); padding: 0; }
+dialog:has(> .tkr-curation) { box-sizing: border-box; inline-size: min(90rem, calc(100% - 1rem)); block-size: min(60rem, calc(100dvh - 1rem)); max-block-size: calc(100dvh - 1rem); padding: 0; border: 1px solid var(--tkr-border-subtle); border-radius: var(--tkr-radius-md); color: var(--tkr-fg-primary); background: var(--tkr-bg-app); }
+dialog:modal:has(> .tkr-curation) { overscroll-behavior: contain; }
+dialog:has(> .tkr-curation)::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .tkr-curation > header, .tkr-curation > footer, .tkr-curation-toolbar, .tkr-curation-pages { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-inline-size: 0; }
 .tkr-curation > header { justify-content: space-between; border-block-end: 1px solid var(--tkr-border-subtle); }
 .tkr-curation h1, .tkr-curation h2, .tkr-curation h3, .tkr-curation p { margin-block: .25rem .5rem; }
@@ -20,10 +22,11 @@ dialog:has(> .tkr-curation) { inline-size: min(75rem, calc(100% - 2rem)); max-bl
 .tkr-curation-pane button[aria-pressed=true]:not(.tkr-curation-tile) { outline: 2px solid var(--tkr-selection-border); }
 .tkr-curation-pane .tkr-curation-pages { justify-self: stretch; }
 .tkr-curation-path { overflow-wrap: anywhere; color: var(--tkr-fg-muted); font-family: var(--tkr-font-mono); font-size: var(--tkr-text-xs); }
-.tkr-curation-grid, .tkr-curation-preview-grid { display: grid; grid-template-columns: repeat(var(--curation-columns, 8), minmax(1.625rem, 1fr)); gap: .25rem; min-inline-size: 0; overflow-x: auto; padding: .375rem; background: var(--tkr-bg-app); }
-.tkr-curation-grid { justify-self: stretch; min-block-size: 6rem; align-content: start; }
-.tkr-curation-tile { display: grid; justify-items: center; align-content: start; gap: .2rem; min-inline-size: 0; padding: .125rem; overflow-wrap: anywhere; font-size: var(--tkr-text-xs); }
-.tkr-curation-tile canvas { display: block; inline-size: min(100%, 5rem); aspect-ratio: 1; object-fit: contain; image-rendering: pixelated; background: repeating-conic-gradient(var(--tkr-bg-control) 0% 25%, var(--tkr-bg-surface) 0% 50%) 50% / .5rem .5rem; }
+.tkr-curation-grid, .tkr-curation-preview-grid { display: grid; grid-template-columns: repeat(var(--curation-columns, 8), 5rem); gap: .25rem; inline-size: 100%; min-inline-size: 0; overflow: auto; padding: .375rem; background: var(--tkr-bg-app); }
+.tkr-curation-grid { justify-self: stretch; max-block-size: min(40vh, 26rem); min-block-size: 6rem; align-content: start; }
+.tkr-curation .tkr-curation-tile { display: grid; justify-items: center; align-content: start; gap: .2rem; inline-size: 5rem; min-inline-size: 5rem; padding: .25rem; overflow: hidden; font-size: var(--tkr-text-xs); }
+.tkr-curation-tile canvas { display: block; inline-size: 4rem; block-size: 4rem; object-fit: contain; image-rendering: pixelated; background: repeating-conic-gradient(var(--tkr-bg-control) 0% 25%, var(--tkr-bg-surface) 0% 50%) 50% / .5rem .5rem; }
+.tkr-curation-tile > span, .tkr-curation-tile > small { display: block; max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tkr-curation-tile[aria-pressed=true] { outline: 2px solid var(--tkr-selection-border); }
 .tkr-curation-pages { justify-content: space-between; padding-block-start: .5rem; }
 .tkr-curation-inspector { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; overflow-wrap: anywhere; }
@@ -36,3 +39,4 @@ dialog:has(> .tkr-curation) { inline-size: min(75rem, calc(100% - 2rem)); max-bl
 .tkr-curation-preview-grid { margin: 0; list-style: none; }
 .tkr-curation-preview-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding-block-start: .75rem; }
 .tkr-curation-recovery-warning { padding: .625rem; border-inline-start: .25rem solid var(--tkr-selection-border); background: var(--tkr-bg-panel); }
+.tkr-curation-dialog > .tkr-curation { block-size: 100%; min-block-size: 0; overflow: auto; }

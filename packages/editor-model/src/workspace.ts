@@ -130,7 +130,7 @@ export interface DocumentWorkspace {
    * Make a document created outside `open` (a recovered backup) the one model of its identity. `false`, and nothing
    * registered, when another model already holds that identity (D1.2).
    */
-  adopt(document: AnyDocument): boolean;
+  adopt(document: AnyDocument, pending: CurationPendingState | null): boolean;
   /** The open documents, in the order they were opened. */
   documents(): readonly AnyDocument[];
   /**
@@ -203,6 +203,12 @@ export interface WorkspaceOptions {
   readonly markCurationAccepted?: (document: AnyDocument) => void;
   /** Route an accepted History restore through the host's undo and save lifecycle. */
   readonly restoreOpenDocument?: (document: AnyDocument, editId: string, groupId: string, saveReviewed: (() => Promise<SaveResult>) | null) => Promise<SaveResult>;
+  /** Refuse curation replacement when the exact native adapter has preexisting Undo/Redo entries. */
+  readonly validateCurationOpenDocument?: (document: AnyDocument) => string | null;
+  /** Route pending curation discard through a native receiving Revert, if this host owns that lifecycle. */
+  readonly discardCurationPending?: (
+    document: AnyDocument, revertReviewed: () => Promise<RevertOutcome>,
+  ) => Promise<RevertOutcome>;
   /** Keep ordinary host-owned text editors authoritative during History and wizard restores. */
   readonly externalHistory?: ExternalHistoryAdapter;
   /** Refuse ordered checkpoint writes to custom tabs the Toolkit workspace does not own. */
@@ -323,6 +329,13 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         if (!sameBytes(persisted.ok ? persisted.value : null, authority.reviewedDisk)) {
           return platformError("io-error", `${path} no longer matches its reviewed persisted Before.`);
         }
+        let boundaryInvalid: string | null;
+        try {
+          boundaryInvalid = await authority.validateBeforeWrite();
+        } catch (error) {
+          boundaryInvalid = error instanceof Error ? error.message : String(error);
+        }
+        if (boundaryInvalid !== null) return platformError("io-error", boundaryInvalid);
         if (!isExactSave()) return platformError("io-error", `${path} changed while its curation save was being validated.`);
         authority.used = true;
         try {
@@ -562,6 +575,10 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         const beforeEditId = beforeSnapshot.edits.at(-1)?.editId ?? null;
         const edits = historyOf(open.identity.key);
         const priorIds = context.discardHistory === true ? new Set([...edits.undo, ...edits.redo]) : null;
+        if (context.discardHistory === true && reviewedDisk !== null) {
+          const refusal = options.validateCurationOpenDocument?.(open) ?? null;
+          if (refusal !== null) return { ok: false, message: refusal };
+        }
         const applied = open.restoreVersion(bytes);
         if (!applied.ok) return { ok: false, message: applied.rejection.message };
         if (reviewedDisk !== null) {
@@ -723,8 +740,13 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       const written = await fs.writeProject(projectId, path, bytes);
       if (!written.ok) return { ok: false, message: written.error.message };
       try {
-        await historyStore.recordSave(path, bytes, "manual", context.groupId);
-      } catch (error) { return { ok: false, message: `${path} was restored, but its history could not be recorded: ${error instanceof Error ? error.message : String(error)}` }; }
+        const recorded = await historyStore.recordSave(path, bytes, "manual", context.groupId);
+        if (recorded.outcome === "uncovered") {
+          historyStore.reportProblem(path, `${path} was restored, but its history could not be recorded (${recorded.reason}).`);
+        }
+      } catch (error) {
+        historyStore.reportProblem(path, `${path} was restored, but its history could not be recorded: ${error instanceof Error ? error.message : String(error)}`);
+      }
       return { ok: true };
     },
   });
@@ -950,9 +972,15 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       },
     },
     open,
-    adopt(document) {
+    adopt(document, pending) {
       const key = document.identity.key;
       if (document.identity.projectId !== projectId || documents.has(key) || opening.has(key)) return false;
+      if (pending !== null) {
+        pendingCuration.set(key, {
+          document,
+          state: { ...pending, acceptedRevision: document.editRevision },
+        });
+      }
       documents.set(key, document);
       startWatching();
       return true;
@@ -966,19 +994,29 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       const pending = pendingCuration.get(createDocumentIdentity(projectId, path).key);
       if (pending === undefined || pending.state.acceptedEditId !== acceptedEditId) return { ok: false, reason: "failed", failure: { document: path, kind: "changed", code: null, message: "The pending curation revision is no longer current; newer work was kept." } };
       const { document, state } = pending;
-      const settled = await pendingEditsOf(document).settle("query");
-      if (!settled.ok) return { ok: false, reason: "failed", failure: { document: path, kind: "changed", code: null, message: settled.message } };
-      const head = document.getSnapshot().edits.at(-1)?.editId ?? null;
-      if (isReceivingCurrent?.() === false || documents.get(document.identity.key) !== document || document.editRevision !== state.acceptedRevision || head !== state.acceptedEditId) {
-        return { ok: false, reason: "failed", failure: { document: path, kind: "changed", code: null, message: "The document changed after curation was accepted; newer edits were kept." } };
+      const revertReviewed = async (): Promise<RevertOutcome> => {
+        if (pendingCuration.get(document.identity.key) !== pending) {
+          return { ok: false, reason: "failed", failure: { document: path, kind: "changed", code: null, message: "The pending curation revision is no longer current; newer work was kept." } };
+        }
+        const settled = await pendingEditsOf(document).settle("query");
+        if (!settled.ok) return { ok: false, reason: "failed", failure: { document: path, kind: "changed", code: null, message: settled.message } };
+        const head = document.getSnapshot().edits.at(-1)?.editId ?? null;
+        if (isReceivingCurrent?.() === false || documents.get(document.identity.key) !== document || document.editRevision !== state.acceptedRevision || head !== state.acceptedEditId) {
+          return { ok: false, reason: "failed", failure: { document: path, kind: "changed", code: null, message: "The document changed after curation was accepted; newer edits were kept." } };
+        }
+        const reverted = document instanceof BinaryDocument && isReceivingCurrent !== null
+          ? await document.revertReviewed(state.acceptedEditId, isReceivingCurrent)
+          : await document.revert(state.acceptedEditId);
+        if (!reverted.ok) return { ok: false, reason: "failed", failure: reverted.failure };
+        if (pendingCuration.get(document.identity.key) === pending) pendingCuration.delete(document.identity.key);
+        await pendingEditsOf(document).settle("revert");
+        return { ok: true };
+      };
+      if (options.discardCurationPending === undefined) return revertReviewed();
+      try { return await options.discardCurationPending(document, revertReviewed); }
+      catch (error) {
+        return { ok: false, reason: "failed", failure: { document: path, kind: "read", code: null, message: error instanceof Error ? error.message : String(error) } };
       }
-      const reverted = document instanceof BinaryDocument && isReceivingCurrent !== null
-        ? await document.revertReviewed(state.acceptedEditId, isReceivingCurrent)
-        : await document.revert(state.acceptedEditId);
-      if (!reverted.ok) return { ok: false, reason: "failed", failure: reverted.failure };
-      if (pendingCuration.get(document.identity.key) === pending) pendingCuration.delete(document.identity.key);
-      await pendingEditsOf(document).settle("revert");
-      return { ok: true };
     },
     undo(document) {
       const history = historyOf(document.identity.key);

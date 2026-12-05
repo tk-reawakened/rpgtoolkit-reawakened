@@ -982,9 +982,9 @@ test("a completed host receipt stays visible when source change precedes its ack
           schema: 3, writeMode: "create-only", creationPolicy: "native-region-brush", curationOwner: null, curationPurpose: null, id: "late-complete", reason: "named", time: "2026-12-04T00:00:00Z", name: "brush",
           restores: null, uncovered: [],
           files: [
-            { path: "Tiles/region-brush/source.tkrart", before: null, after: "a".repeat(64), status: "written", message: null },
-            { path: "Tiles/region-brush/cell-1-1.tkrtle", before: null, after: "b".repeat(64), status: "written", message: null },
-            { path: "Tiles/region-brush.tkrtst", before: null, after: "c".repeat(64), status: "written", message: null },
+            { path: "Tiles/region-brush/source.tkrart", before: null, after: "a".repeat(64), status: "written", writeReceipt: true, message: null },
+            { path: "Tiles/region-brush/cell-1-1.tkrtle", before: null, after: "b".repeat(64), status: "written", writeReceipt: true, message: null },
+            { path: "Tiles/region-brush.tkrtst", before: null, after: "c".repeat(64), status: "written", writeReceipt: true, message: null },
           ],
         },
       });

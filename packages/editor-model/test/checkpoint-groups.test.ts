@@ -3,7 +3,7 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { platformError, type FileSystemService } from "@tk-reawakened/platform-services";
+import { platformError, platformOk, type FileSystemService } from "@tk-reawakened/platform-services";
 import { createCheckpointGroups, withTilesetProjectWriteLock, type CheckpointEnvironment } from "../src/index.ts";
 import type { CurationPublicationAuthority } from "../src/checkpoint-groups.ts";
 import { withSceneBuildProjectWrite } from "../src/scene-build-ownership.ts";
@@ -66,8 +66,18 @@ test("curation schema 4 requires owner data, preserves legacy wire shapes, and r
   equal(prepared.value.schema, 4);
   deepEqual(prepared.value.curationOwner, owner);
   equal(prepared.value.curationPurpose, "initial");
-  const manifest = JSON.parse(new TextDecoder().decode(host.bytesOf(`.tkr-history/groups/${prepared.value.id}.json`)!)) as Record<string, unknown>;
+  const manifest = JSON.parse(new TextDecoder().decode(host.bytesOf(`.tkr-history/groups/${prepared.value.id}.json`)!)) as Record<string, unknown> & { files: Record<string, unknown>[] };
   deepEqual(manifest.curationOwner, owner);
+  const oldSchemaFour = manifest;
+  delete oldSchemaFour.files[0]!.writeReceipt;
+  oldSchemaFour.files[0]!.status = "written";
+  oldSchemaFour.files[0]!.message = "Written";
+  host.seed(`.tkr-history/groups/${prepared.value.id}.json`, bytes(JSON.stringify(oldSchemaFour)));
+  const listedAfterLegacySchemaFour = await groups.list();
+  ok(listedAfterLegacySchemaFour.ok);
+  const legacySchemaFour = listedAfterLegacySchemaFour.value.find((entry) => "files" in entry && entry.id === prepared.value.id);
+  ok(legacySchemaFour !== undefined && "files" in legacySchemaFour);
+  equal(legacySchemaFour.files[0]?.writeReceipt, false, "missing schema-four receipts never infer authority from status or prose");
   for (const replay of [groups.apply(prepared.value.id), groups.retry(prepared.value.id), groups.restore(prepared.value.id)]) {
     equal((await replay).ok, false);
   }
@@ -76,6 +86,78 @@ test("curation schema 4 requires owner data, preserves legacy wire shapes, and r
     { mainPath: "../outside.tkp", projectFolder: "Project" }, curationAuthority("review-2"),
   );
   equal(invalidOwner.ok, false);
+});
+
+test("ordinary curation confirmation uses ordinary project reads on adapters without bounded art reads", async () => {
+  const { host, env } = fixture();
+  const prerequisite = "Tiles/unchanged.gph";
+  const path = "Tiles/ordinary.gph";
+  const before = bytes("before");
+  host.seed(prerequisite, before);
+  let boundedReads = 0;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async readProjectBounded(_project, _target, _maxBytes, _signal) {
+      boundedReads++;
+      return platformError("io-error", "bounded reads are reserved for managed artwork");
+    },
+  };
+  const authority: CurationPublicationAuthority = {
+    ...curationAuthority(),
+    unchangedPrerequisites: [prerequisite],
+  };
+  const groups = createCheckpointGroups({ ...env, fs });
+  const prepared = await groups.prepareCuration([
+    { path: prerequisite, bytes: before, expectedBefore: before, checkpointBefore: before },
+    { path, bytes: bytes("after"), expectedBefore: null, checkpointBefore: null },
+  ], { mainPath: "Main/main.tkp", projectFolder: "" }, authority);
+  ok(prepared.ok);
+  const published = await groups.publishCuration(prepared.value.id, authority);
+  ok(published.ok);
+  deepEqual(published.value.files.map((file) => file.writeReceipt), [false, true]);
+  deepEqual(host.bytesOf(path), bytes("after"));
+  equal(boundedReads, 0);
+});
+
+test("curation rechecks the reviewed owner after durable write intent", async () => {
+  const { host, env } = fixture();
+  const path = "Tiles/late-owner.gph";
+  const before = bytes("before");
+  host.seed(path, before);
+  let ownerStillClaimsTarget = true;
+  let revokeOnIntent = false;
+  let receivingWriteCalls = 0;
+  const storage = {
+    ...host.fs,
+    async write(target: string, content: Uint8Array) {
+      if (revokeOnIntent && target.startsWith(".tkr-history/progress/")) ownerStillClaimsTarget = false;
+      return host.fs.write(target, content);
+    },
+  };
+  const authority: CurationPublicationAuthority = {
+    ...curationAuthority(),
+    validate: async () => null,
+    guard: async () => ownerStillClaimsTarget ? null : "A new Main claimed the target folder.",
+  };
+  const groups = createCheckpointGroups({
+    ...env,
+    storage,
+    write: async () => {
+      receivingWriteCalls++;
+      return platformOk(undefined);
+    },
+  });
+  const prepared = await groups.prepareCuration([
+    { path, bytes: bytes("after"), expectedBefore: before, checkpointBefore: before },
+  ], { mainPath: "Main/original.tkp", projectFolder: "Tiles" }, authority);
+  ok(prepared.ok);
+  revokeOnIntent = true;
+  const published = await groups.publishCuration(prepared.value.id, authority);
+  ok(published.ok);
+  equal(published.value.files[0]?.status, "failed");
+  equal(published.value.files[0]?.writeReceipt, false);
+  equal(receivingWriteCalls, 0, "ownership is checked before the receiving replacement callback");
+  deepEqual(host.bytesOf(path), before);
 });
 
 test("curation protection survives group deletion and capture refuses over-cap or stale inputs", async () => {

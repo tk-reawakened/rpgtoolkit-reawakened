@@ -12,6 +12,8 @@ export interface CheckpointFile {
   before: string | null;
   after: string | null;
   status: "pending" | "writing" | "written" | "failed" | "already-as-wanted" | "kept-uncertain" | "kept-changed" | "uncovered";
+  /** True only after this operation durably changed its target; unchanged prerequisites never carry a write receipt. */
+  writeReceipt: boolean;
   message: string | null;
   /** Files that must already be at their recorded after-version before this file is safe to write. */
   dependsOn?: string[];
@@ -427,7 +429,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       throw new Error(stat.error.message);
     }
     if (stat.value.kind !== "file" || stat.value.size !== expected.byteLength) return false;
-    const read = await fs.readProjectBounded(projectId, path, expected.byteLength, neverAbortedRead);
+    const read = await fs.readProject(projectId, path);
     if (!read.ok) {
       if (read.error.code === "not-found") return false;
       throw new Error(read.error.message);
@@ -441,6 +443,15 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     const raw = value as Partial<CheckpointGroup>;
     const group: CheckpointGroup = {
       ...raw,
+      files: Array.isArray(raw.files) ? raw.files.map((file) => {
+        const candidate = file as CheckpointFile;
+        return {
+          ...candidate,
+          writeReceipt: typeof candidate.writeReceipt === "boolean"
+            ? candidate.writeReceipt
+            : raw.schema !== 4 && raw.reason !== "named" && candidate.status === "written",
+        };
+      }) : raw.files,
       writeMode: raw.schema === 3 || raw.schema === 4 ? raw.writeMode as CheckpointGroup["writeMode"] : "replace",
       creationPolicy: raw.schema === 3 || raw.schema === 4 ? raw.creationPolicy as CheckpointGroup["creationPolicy"] : null,
       name: raw.name ?? null,
@@ -469,6 +480,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     for (const file of group.files) {
       if (typeof file !== "object" || file === null || typeof file.path !== "string" || !validPath(file.path)
         || ![file.before, file.after].every((key) => key === null || typeof key === "string" && digestPattern.test(key))
+        || typeof file.writeReceipt !== "boolean"
         || (file.retainedSlots !== undefined && !describesSlots(file.retainedSlots))
         || (file.dependsOn !== undefined && (!Array.isArray(file.dependsOn) || file.dependsOn.some((path) => typeof path !== "string" || !validPath(path))))
         || !["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "kept-changed", "uncovered"].includes(file.status)
@@ -516,9 +528,15 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
           if (value.version !== 1 || value.id !== id || value.schema !== group.schema
             || value.writeMode !== group.writeMode || value.creationPolicy !== group.creationPolicy
             || typeof candidate !== "object" || candidate === null) return null;
-          const file = candidate as CheckpointFile;
+          const file = {
+            ...(candidate as CheckpointFile),
+            writeReceipt: typeof (candidate as CheckpointFile).writeReceipt === "boolean"
+              ? (candidate as CheckpointFile).writeReceipt
+              : group.schema !== 4 && group.reason !== "named" && (candidate as CheckpointFile).status === "written",
+          };
           if (typeof file.path !== "string" || !validPath(file.path)
             || ![file.before, file.after].every((key) => key === null || typeof key === "string" && digestPattern.test(key))
+            || typeof file.writeReceipt !== "boolean"
             || (file.retainedSlots !== undefined && !describesSlots(file.retainedSlots))
             || (file.dependsOn !== undefined && (!Array.isArray(file.dependsOn) || file.dependsOn.some((path) => typeof path !== "string" || !validPath(path))))
             || !["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "kept-changed", "uncovered"].includes(file.status)
@@ -537,6 +555,15 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         const rawUpdate = decoded as Partial<CheckpointGroup>;
         const update = {
           ...rawUpdate,
+          files: Array.isArray(rawUpdate.files) ? rawUpdate.files.map((candidate) => {
+            const file = candidate as CheckpointFile;
+            return {
+              ...file,
+              writeReceipt: typeof file.writeReceipt === "boolean"
+                ? file.writeReceipt
+                : rawUpdate.schema !== 4 && rawUpdate.reason !== "named" && file.status === "written",
+            };
+          }) : rawUpdate.files,
           writeMode: rawUpdate.schema === 3 ? rawUpdate.writeMode : "replace",
           creationPolicy: rawUpdate.schema === 3 ? rawUpdate.creationPolicy : null,
         } as CheckpointGroup;
@@ -548,6 +575,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
           && (group.writeMode === "create-only" ? file.before === null && file.after === capturedFiles[index]!.after
             : group.reason === "before-wizard" || file.after === capturedFiles[index]!.after)
           && JSON.stringify(file.dependsOn ?? []) === JSON.stringify(capturedFiles[index]!.dependsOn ?? [])
+          && typeof file.writeReceipt === "boolean"
           && file.retainedSlots?.[0] === capturedFiles[index]!.retainedSlots?.[0]
           && file.retainedSlots?.[1] === capturedFiles[index]!.retainedSlots?.[1]
           && ["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "kept-changed", "uncovered"].includes(file.status)
@@ -708,6 +736,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       before: file.before === null ? null : await store(file.before, currentRequest),
       after: file.after === null ? null : await store(file.after, currentRequest),
       status: file.noOp?.status ?? (reason === "named" ? "written" : "pending"),
+      writeReceipt: false,
       message: file.noOp?.message ?? null,
       ...(file.dependsOn.length === 0 ? {} : { dependsOn: file.dependsOn }),
       ...(file.retainedSlots === undefined ? {} : { retainedSlots: file.retainedSlots }),
@@ -888,6 +917,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         break;
       }
       file.status = "written";
+      file.writeReceipt = true;
       file.message = "Written";
       try {
         await persist(group, file);
@@ -1014,6 +1044,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         else if (bytes !== null) unwrap(await fs.writeProject(projectId, file.path, bytes));
         else if (now !== null) unwrap(await fs.deleteProject(projectId, file.path));
         file.status = "written";
+        file.writeReceipt = true;
         file.message = file.retainedSlots !== undefined ? `Restored earlier pixels. ${keptSlots(file.retainedSlots)}`
           : group.reason === "before-restore" ? "Restored" : "Written";
         await persist(group, file);
@@ -1112,11 +1143,11 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         await requireCurationAuthority(group, authority, targets.filter((candidate) =>
           group.files.find((entry) => entry.path === candidate.path)?.status !== "written"));
         if (unchanged.has(file.path)) {
-          const persisted = unwrap(await fs.readProjectBounded(projectId, file.path, after!.byteLength, neverAbortedRead));
-          if (!sameBytes(persisted, after)) throw new Error(`${file.path} no longer matches its reviewed unchanged prerequisite.`);
+          if (!await persistedBytesMatch(file.path, after)) throw new Error(`${file.path} no longer matches its reviewed unchanged prerequisite.`);
           await requireCurationAuthority(group, authority, targets.filter((candidate) =>
             group.files.find((entry) => entry.path === candidate.path)?.status !== "written"));
           file.status = "written";
+          file.writeReceipt = false;
           file.message = "Unchanged prerequisite verified on disk; no file write or Undo reset.";
           await persist(group, file);
           continue;
@@ -1124,12 +1155,17 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         file.status = "writing";
         file.message = null;
         await persist(group, file);
+        await requireCurationAuthority(group, authority, targets.filter((candidate) =>
+          group.files.find((entry) => entry.path === candidate.path)?.status !== "written"));
+        const postIntentGuard = await authority.guard(file.path, before, after);
+        if (postIntentGuard !== null) throw new Error(postIntentGuard);
         let acceptedThroughWorkspace = false;
         const validateBeforeWrite = async (): Promise<string | null> => {
           try {
             await requireCurationAuthority(group, authority, targets.filter((candidate) =>
               group.files.find((entry) => entry.path === candidate.path)?.status !== "written"));
-            return null;
+            const receivingGuard = await authority.guard(file.path, before, after);
+            return receivingGuard;
           } catch (error) { return message(error); }
         };
         if (env.write !== undefined) {
@@ -1162,6 +1198,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
             unwrap(await fs.writeProject(projectId, file.path, after));
           } else unwrap(await exclusive);
         }
+        file.writeReceipt = after !== null || actual !== null;
         if (!acceptedThroughWorkspace) await authority.onAccepted?.(file.path, before, after, null);
         file.status = "written";
         file.message = before === null && env.writeExclusive == null
@@ -1288,6 +1325,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
           file.after = bytes === null ? null : await store(bytes);
         }
         file.status = "written";
+        file.writeReceipt = true;
         file.message = "Written";
         await persist(group, file);
         return platformOk(group);

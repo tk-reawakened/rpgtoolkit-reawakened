@@ -177,7 +177,7 @@ test("TST to ISO uses permanent asymmetric conversion and reports the actual don
   if (refusal.ok) throw new Error("expected opaque ISO key collision refusal");
   equal(refusal.error.donorPath, "Tiles/asymmetric.tst");
   equal(refusal.error.donorIndex, 2);
-  equal(refusal.error.path, "Tiles/dest.iso");
+  equal(refusal.error.path, "Tiles/asymmetric.tst");
 
   const isoDonor = draft("Tiles/source.iso", bytes(30, 150, [tile(150, [7, 8, 9])]));
   const isoCopy = insertLegacyTile(target, isoDonor, 1, 1);
@@ -253,6 +253,33 @@ test("uncompressed GPH diagnostics locate the extra token or physical end of inp
     ok(!repaired.ok);
     match(repaired.error.message, problem);
   }
+});
+
+test("GPH batch conversion errors identify the actual incompatible donor", () => {
+  const target = draft("Tiles/destination.tst", bytes(20, 1, [tile(1)]));
+  const donors: readonly LegacyGphDonor[] = [
+    { path: "Tiles/first.gph", bytes: gph(1, 1_024, -1) },
+    { path: "Tiles/incompatible.gph", bytes: gph(2, 256, -1) },
+  ];
+  const result = importLegacyGphBatch(target, donors, 2);
+  ok(!result.ok);
+  equal(result.error.path, "Tiles/incompatible.gph");
+  equal(result.error.donorPath, "Tiles/incompatible.gph");
+  equal(result.error.donorIndex, 1);
+  match(result.error.message, /destination Tiles\/destination\.tst/);
+  deepEqual(output(target), bytes(20, 1, [tile(1)]));
+});
+
+test("truncated RLE GPH diagnostics report the physical EOF line", () => {
+  const target = draft("Tiles/destination.tst", bytes(20, 2, [tile(2)]));
+  const path = "Tiles/truncated.gph";
+  const truncated = new TextEncoder().encode("RPGTLKIT TILE\r\n2\r\n0\r\n2\r\n1\r\n256\r\n");
+  const result = importLegacyGphBatch(target, [{ path, bytes: truncated }], 1);
+  ok(!result.ok);
+  equal(result.error.path, path);
+  equal(result.error.donorPath, path);
+  equal(result.error.offset, 7);
+  match(result.error.message, /missing RLE value after line 6 at end of input at line 7/);
 });
 test("16×16 GPH imports retain asymmetric diamond positions and transparency in ISO", () => {
   const target = draft("Tiles/single.iso", bytes(30, 150, []));

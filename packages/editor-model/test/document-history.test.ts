@@ -386,7 +386,15 @@ test("accepted curation save failure blocks ordinary saves, preserves newer edit
       return host.fs.writeProject(project, target, value);
     },
   };
-  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: { ...host, fs } });
+  let receivingDiscardCalls = 0;
+  const workspace = createDocumentWorkspace({
+    projectId: "memory-project",
+    services: { ...host, fs },
+    discardCurationPending: async (_document, revertReviewed) => {
+      receivingDiscardCalls++;
+      return revertReviewed();
+    },
+  });
   const opened = await workspace.open(path);
   ok(opened.ok);
   const document = opened.document;
@@ -415,10 +423,16 @@ test("accepted curation save failure blocks ordinary saves, preserves newer edit
   deepEqual(document.serialize(), accepted);
   equal((await document.save("manual")).ok, false, "ordinary Save cannot bypass pending curation review");
   equal((await workspace.saveAs(document)).ok, false, "Save As cannot bypass pending curation review");
+  workspace.release(document);
+  ok(workspace.adopt(document, { ...pending, acceptedRevision: 0 }), "restored model adopts its pending curation provenance");
+  equal(workspace.curationPending(path)?.acceptedRevision, document.editRevision, "adoption rebases the guard to the recovered model revision");
+  equal((await document.save("manual")).ok, false, "restored pending provenance still blocks ordinary Save");
+  equal((await workspace.saveAs(document)).ok, false, "restored pending provenance still blocks Save As");
 
   ok(document.restoreVersion(newer).ok);
   const refusedDiscard = await workspace.discardCurationPending(path, pending.acceptedEditId);
   equal(refusedDiscard.ok, false);
+  equal(receivingDiscardCalls, 1, "host discard routes through the guarded callback");
   deepEqual(document.serialize(), newer, "safe discard leaves newer edits untouched");
 
   const freshAuthority = authority("review-remaining", "remaining", first.value.id);
@@ -432,6 +446,79 @@ test("accepted curation save failure blocks ordinary saves, preserves newer edit
   equal(freshResult.value.files[0]?.status, "written");
   equal(workspace.curationPending(path), null);
   deepEqual(host.bytesOf(path), before);
+  workspace.dispose();
+});
+
+test("curation open-document validation runs against the current model before structural replacement", async () => {
+  const path = "Tiles/native-history.tst";
+  const before = exampleTileset(1);
+  const after = exampleTileset(2);
+  const host = createMemoryPlatformServices({ files: { [path]: before } });
+  let validationCalls = 0;
+  const workspace = createDocumentWorkspace({
+    projectId: "memory-project",
+    services: host,
+    validateCurationOpenDocument: (document) => {
+      validationCalls++;
+      deepEqual(document.serialize(), before, "the hook observes the exact model immediately before replacement");
+      return "Native Undo/Redo history prevents safe curation replacement.";
+    },
+  });
+  const opened = await workspace.open(path);
+  ok(opened.ok);
+  const authority: CurationPublicationAuthority = {
+    reviewId: "open-native-history",
+    purpose: "initial",
+    restores: null,
+    isCurrent: () => true,
+    unchangedPrerequisites: [],
+    validate: async () => null,
+    guard: async () => null,
+    onAccepted: null,
+  };
+  const prepared = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: after, expectedBefore: before, checkpointBefore: before }],
+    { mainPath: "Main/owner.tkp", projectFolder: "" },
+    authority,
+  );
+  ok(prepared.ok);
+  const published = await workspace.checkpoints.publishCuration(prepared.value.id, authority);
+  ok(published.ok);
+  equal(published.value.files[0]?.status, "failed");
+  equal(published.value.files[0]?.writeReceipt, false);
+  equal(validationCalls, 1);
+  deepEqual(opened.document.serialize(), before, "refusal leaves the open model unchanged");
+  deepEqual(host.bytesOf(path), before, "refusal leaves the target file unchanged");
+  workspace.dispose();
+});
+
+test("a durable closed curation write keeps its receipt when timeline recording fails", async () => {
+  const path = "Tiles/closed-curation.gph";
+  const before = new TextEncoder().encode("before");
+  const after = new TextEncoder().encode("after");
+  const { host, workspace } = setUp({ files: { [path]: before }, fault: { mode: "entries" } });
+  const authority: CurationPublicationAuthority = {
+    reviewId: "closed-history-failure",
+    purpose: "initial",
+    restores: null,
+    isCurrent: () => true,
+    unchangedPrerequisites: [],
+    validate: async () => null,
+    guard: async () => null,
+    onAccepted: null,
+  };
+  const prepared = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: after, expectedBefore: before, checkpointBefore: before }],
+    { mainPath: "Main/owner.tkp", projectFolder: "" },
+    authority,
+  );
+  ok(prepared.ok);
+  const published = await workspace.checkpoints.publishCuration(prepared.value.id, authority);
+  ok(published.ok);
+  equal(published.value.files[0]?.status, "written");
+  equal(published.value.files[0]?.writeReceipt, true);
+  deepEqual(host.bytesOf(path), after);
+  ok(workspace.history.problems().some((problem) => problem.path === path && /history could not be recorded/.test(problem.message)));
   workspace.dispose();
 });
 test("curation save reports its own saved-Undo revision before publishing the next target", async () => {

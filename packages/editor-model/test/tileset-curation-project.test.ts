@@ -1,4 +1,6 @@
 import { deepEqual, equal, match, ok, rejects } from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { deflateSync } from "node:zlib";
 import { test } from "node:test";
 import { utf8Decode, utf8Encode } from "@tk-reawakened/core";
 import { platformError, platformOk, type ReadSignal } from "@tk-reawakened/platform-services";
@@ -11,6 +13,36 @@ import { exampleMain, titleOf } from "./fixtures.ts";
 
 const MAIN = "Main/example.gam";
 const TILE = "Tiles/a.tkrtle";
+
+const rgbaPng = (rgba: readonly [number, number, number, number]): Uint8Array => {
+  const crc32 = (bytes: Uint8Array): number => {
+    let crc = 0xffffffff;
+    for (const byte of bytes) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ ((crc & 1) !== 0 ? 0xedb88320 : 0);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Uint8Array): Uint8Array => {
+    const result = new Uint8Array(12 + data.length);
+    const view = new DataView(result.buffer);
+    view.setUint32(0, data.length, false);
+    for (let i = 0; i < 4; i += 1) result[4 + i] = type.charCodeAt(i);
+    result.set(data, 8);
+    view.setUint32(8 + data.length, crc32(result.subarray(4, 8 + data.length)), false);
+    return result;
+  };
+  const header = new Uint8Array(13);
+  const view = new DataView(header.buffer);
+  view.setUint32(0, 1, false); view.setUint32(4, 1, false);
+  header[8] = 8; header[9] = 6;
+  const chunks = [chunk("IHDR", header), chunk("IDAT", new Uint8Array(deflateSync(Uint8Array.of(0, ...rgba)))), chunk("IEND", new Uint8Array())];
+  const output = new Uint8Array(8 + chunks.reduce((sum, bytes) => sum + bytes.length, 0));
+  output.set([137, 80, 78, 71, 13, 10, 26, 10]);
+  let offset = 8;
+  for (const bytes of chunks) { output.set(bytes, offset); offset += bytes.length; }
+  return output;
+};
 function setup() {
   const host = createMemoryPlatformServices({ files: { [MAIN]: exampleMain(9), [TILE]: utf8Encode("tile before"), "Images/pixel.png": Uint8Array.of(1, 2, 3) } });
   const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
@@ -112,6 +144,46 @@ test("strict artwork evidence is reverified strictly after an ordinary read of t
   strictAvailable = false;
   match((await input.verify(new Map()))!, /Images\/pixel\.png changed/);
   deepEqual(f.host.bytesOf(image), Uint8Array.of(1, 2, 3), "disk bytes did not change; losing the strict read is what invalidates review");
+  f.workspace.dispose();
+});
+
+test("nested curation strictly pins canonical shared artwork payloads without admitting arbitrary root files", async () => {
+  const f = setup();
+  const mainPath = "Games/Nested/Main/game.gam";
+  const owner = { mainPath, projectFolder: "Games/Nested" };
+  ok((await f.host.fs.writeProject(f.options.projectId, mainPath, exampleMain(9))).ok);
+  const imageBytes = rgbaPng([91, 37, 205, 255]);
+  const payload = `.tkr-artwork-pixels/${createHash("sha256").update(imageBytes).digest("hex")}.png`;
+  f.host.seed(payload, imageBytes);
+  const sourcePath = "Games/Nested/Art/sheet.tkrart";
+  f.host.seed(sourcePath, utf8Encode(JSON.stringify({
+    contract: "artwork-source", version: "1.0.0-pre.1", canvas: [1, 1],
+    layers: [{ id: "ink", name: "Ink", visible: true, opacity: 255 }],
+    regions: [{ id: "tile", name: "Tile" }],
+    frames: [{ id: "still", name: "Still", durationMs: 100, cels: [{ layer: "ink", png: payload, offset: [0, 0] }], regions: [{ region: "tile", rect: [0, 0, 1, 1] }], recipe: null, overrides: [] }],
+    retired: { layers: [], frames: [], regions: [] },
+  })));
+  const input = await captureCurationProject({
+    ...f.options, owner,
+    resolveOwner: async (path) => path === mainPath || path.startsWith("Games/Nested/")
+      ? { mainPath, layout: { projectFolder: owner.projectFolder } }
+      : { mainPath: MAIN, layout: { projectFolder: "" } },
+  }, new AbortController().signal);
+  ok(!input.files.has(curationPathKey(payload)), "the shared payload is not added to the writable game inventory");
+  const artwork = createCurationArtwork(input, f.options.projectId);
+  const crop = await artwork.resolveCrop({ source: sourcePath, frame: "still", region: "tile" });
+  ok(crop !== null, "the nested managed source resolves its canonical shared payload");
+  deepEqual(crop.image.rgba, Uint8Array.of(91, 37, 205, 255));
+  artwork.release();
+  const read = await input.fs.readProjectBounded(f.options.projectId, payload, imageBytes.length, input.signal);
+  ok(read.ok);
+  deepEqual(read.value, imageBytes);
+  const arbitrary = await input.fs.readProjectBounded(f.options.projectId, ".tkr-artwork-pixels/notes.txt", 16, input.signal);
+  ok(!arbitrary.ok);
+  equal(await input.verify(new Map()), null);
+  f.host.seed(payload, Uint8Array.of(8, 6, 7, 4));
+  match((await input.verify(new Map()))!, /changed since review/);
+  equal(input.files.has(curationPathKey(payload)), false);
   f.workspace.dispose();
 });
 

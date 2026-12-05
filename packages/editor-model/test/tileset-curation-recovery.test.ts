@@ -33,12 +33,15 @@ function project(entries: readonly { path: string; bytes: Uint8Array; savedBytes
     savedRefusal: () => null, isCurrent: () => true, accepted: () => true, verify: async () => null,
   };
 }
-function group(files: CheckpointGroup["files"][number] | readonly CheckpointGroup["files"][number][], curationOwner = owner): CheckpointGroup {
+type TestCheckpointFile = Omit<CheckpointGroup["files"][number], "writeReceipt"> & { readonly writeReceipt?: boolean };
+function group(files: TestCheckpointFile | readonly TestCheckpointFile[], curationOwner = owner): CheckpointGroup {
+  const entries = Array.isArray(files) ? files : [files];
   return {
     schema: 4, writeMode: "replace", creationPolicy: null, id: "curation-1", reason: "before-curation", time: "fixed", name: null,
-    restores: null, files: Array.isArray(files) ? [...files] : [files], uncovered: [], curationOwner, curationPurpose: "initial",
+    restores: null, files: entries.map((file) => ({ ...file, writeReceipt: file.writeReceipt ?? false })), uncovered: [], curationOwner, curationPurpose: "initial",
   };
 }
+
 
 test("remaining proposal preserves valid later legacy slots while applying the receipted append", async () => {
   const a = tile(1); const b = tile(2); const later = tile(3);
@@ -139,7 +142,7 @@ test("legacy inverse preserves the later saved slot floor when removing a receip
   const original = tile(1); const copied = tile(2); const later = tile(3);
   const before = set([original]); const after = set([original, copied]); const current = set([original, copied, later], [7]);
   const plan = await planCurationRecovery({
-    source: group({ path, before: "before", after: "after", status: "written", message: null }),
+    source: group({ path, before: "before", after: "after", status: "written", writeReceipt: true, message: null }),
     versions: [{ path, before, after }], current: project([{ path, bytes: current }]),
     mode: "inverse", repairPaths: [], adoptPaths: [],
   });
@@ -192,8 +195,8 @@ visual: {transparent: {mode: alpha}, sample: {file: Tiles/sheet.png, rect: [0, 0
   const originalTileBytes = utf8Encode(new TextDecoder().decode(tileBytes).replace("name: Copy", "name: Old"));
   const planned = await planCurationRecovery({
     source: group([
-      { path: palettePath, before: "p-before", after: "p-after", status: "written", message: null, dependsOn: [copiedTile] },
-      { path: copiedTile, before: null, after: "tile-after", status: "written", message: null },
+      { path: palettePath, before: "p-before", after: "p-after", status: "written", writeReceipt: true, message: null, dependsOn: [copiedTile] },
+      { path: copiedTile, before: null, after: "tile-after", status: "written", writeReceipt: true, message: null },
     ]),
     versions: [{ path: palettePath, before, after }, { path: copiedTile, before: null, after: tileBytes }],
     current: project([{ path: palettePath, bytes: current }, { path: originalTile, bytes: originalTileBytes }, { path: copiedTile, bytes: tileBytes }]),
@@ -210,6 +213,70 @@ visual: {transparent: {mode: alpha}, sample: {file: Tiles/sheet.png, rect: [0, 0
   deepEqual(parsed.tileset.outputBinding.slots, [{ slot: 1, tile: originalTile }, { slot: 2, reserved: true }]);
   match(new TextDecoder().decode(paletteTarget.bytes!), /intervening author comment/);
   match(new TextDecoder().decode(paletteTarget.bytes!), /vendor: retain-me/);
+  const missingPaletteReceipt = await planCurationRecovery({
+    source: group([
+      { path: palettePath, before: "p-before", after: "p-after", status: "written", writeReceipt: false, message: null, dependsOn: [copiedTile] },
+      { path: copiedTile, before: null, after: "tile-after", status: "written", writeReceipt: true, message: null },
+    ]),
+    versions: [{ path: palettePath, before, after }, { path: copiedTile, before: null, after: tileBytes }],
+    current: project([{ path: palettePath, bytes: current }, { path: originalTile, bytes: originalTileBytes }, { path: copiedTile, bytes: tileBytes }]),
+    mode: "inverse", repairPaths: [], adoptPaths: [],
+  });
+  ok(!missingPaletteReceipt.targets.some((target) => target.path === copiedTile));
+  ok(missingPaletteReceipt.notices.some((entry) => entry.path === palettePath && /durable receipt/i.test(entry.message)));
+});
+
+test("remaining recovery requires a real palette receipt before a dependent deletion", async () => {
+  const palettePath = "Tiles/set.tkrtst"; const copiedTile = "Tiles/copy.tkrtle";
+  const before = utf8Encode(`contract: tileset
+version: 1.0.0-pre.2
+name: Kept
+expects: {projection: 2d, cellSize: [32, 32]}
+tiles:
+  - {tile: Tiles/old.tkrtle}
+  - {tile: Tiles/copy.tkrtle}
+outputBinding:
+  target: Tiles/set.tst
+  detail: 1
+  slots:
+    - {"slot":1,"tile":"Tiles/old.tkrtle"}
+    - {"slot":2,"tile":"Tiles/copy.tkrtle"}
+`);
+  const after = utf8Encode(`contract: tileset
+version: 1.0.0-pre.2
+name: Kept
+expects: {projection: 2d, cellSize: [32, 32]}
+tiles:
+  - {tile: Tiles/old.tkrtle}
+outputBinding:
+  target: Tiles/set.tst
+  detail: 1
+  slots:
+    - {"slot":1,"tile":"Tiles/old.tkrtle"}
+    - {"slot":2,"reserved":true}
+`);
+  const copy = utf8Encode(`contract: tile
+version: 1.0.0-pre.1
+name: Copy
+projection: 2d
+role: floor
+visual: {transparent: {mode: alpha}, sample: {file: Tiles/sheet.png, rect: [0, 0, 32, 32]}}
+`);
+  const original = utf8Encode(new TextDecoder().decode(copy).replace("name: Copy", "name: Old"));
+  const plan = await planCurationRecovery({
+    source: group([
+      { path: palettePath, before: "palette-before", after: "palette-after", status: "failed", writeReceipt: false, message: null },
+      { path: copiedTile, before: "tile-before", after: null, status: "pending", writeReceipt: false, message: null, dependsOn: [palettePath] },
+    ]),
+    versions: [{ path: palettePath, before, after }, { path: copiedTile, before: copy, after: null }],
+    current: project([{ path: palettePath, bytes: after }, { path: "Tiles/old.tkrtle", bytes: original }, { path: copiedTile, bytes: copy }]),
+    mode: "remaining", repairPaths: [], adoptPaths: [],
+  });
+  const palette = plan.targets.find((target) => target.path === palettePath)!;
+  const tileTarget = plan.targets.find((target) => target.path === copiedTile)!;
+  deepEqual(palette.bytes, after);
+  equal(tileTarget.bytes, null);
+  deepEqual(tileTarget.dependsOn, [palettePath]);
 });
 
 test("recovery validates both saved and authoritative-unsaved versions of unrelated legacy documents", async () => {
@@ -217,7 +284,7 @@ test("recovery validates both saved and authoritative-unsaved versions of unrela
   const after = set([tile(1), tile(2)]);
   const malformed = Uint8Array.of(0);
   const plan = await planCurationRecovery({
-    source: group({ path, before: "before", after: "after", status: "written", message: null }),
+    source: group({ path, before: "before", after: "after", status: "written", writeReceipt: true, message: null }),
     versions: [{ path, before, after }],
     current: project([
       { path, bytes: after },
@@ -281,7 +348,7 @@ test("legacy inverse preserves the appended saved slot without any intervening e
   const consumer = writeBoard({ ...createEmptyBoard(), lut: ["", "main.tst2"] });
   ok(consumer.ok);
   const plan = await planCurationRecovery({
-    source: group({ path, before: "before", after: "after", status: "written", message: null }),
+    source: group({ path, before: "before", after: "after", status: "written", writeReceipt: true, message: null }),
     versions: [{ path, before, after }], current: project([{ path, bytes: after }, { path: "Boards/room.brd", bytes: consumer.value }]),
     mode: "inverse", repairPaths: [], adoptPaths: [],
   });
@@ -292,7 +359,7 @@ test("legacy inverse preserves the appended saved slot without any intervening e
 test("legacy inverse refuses an incompatible later slot but restores a compatible deletion", async () => {
   const before = set([tile(1), tile(2)]);
   const after = set([tile(1)]);
-  const source = group({ path, before: "before", after: "after", status: "written", message: null });
+  const source = group({ path, before: "before", after: "after", status: "written", writeReceipt: true, message: null });
   const versions = [{ path, before, after }];
   for (const [current, expected] of [[after, [1, 2]], [set([tile(1), tile(2), tile(3)]), [1, 2, 3]]] as const) {
     const plan = await planCurationRecovery({ source, versions, current: project([{ path, bytes: current }]), mode: "inverse", repairPaths: [], adoptPaths: [] });
@@ -346,8 +413,8 @@ visual: {transparent: {mode: alpha}, sample: {file: Art/sheet.png, rect: [0, 0, 
   const aBytes = tileDocument("A"); const bBytes = tileDocument("B"); const newBytes = tileDocument("New"); const copyBytes = tileDocument("Copy");
   const before = palette([a, b]); const after = palette([a, b, copy]); const current = palette([a, newer, b, copy]);
   const source = group([
-    { path: palettePath, before: "p-before", after: "p-after", status: "written", message: null },
-    { path: copy, before: null, after: "tile-after", status: "written", message: null },
+    { path: palettePath, before: "p-before", after: "p-after", status: "written", writeReceipt: true, message: null },
+    { path: copy, before: null, after: "tile-after", status: "written", writeReceipt: true, message: null },
   ]);
   const versions = [{ path: palettePath, before, after }, { path: copy, before: null, after: copyBytes }];
   const inventory = (copyDocument: Uint8Array) => project([
@@ -467,8 +534,8 @@ visual: {transparent: {mode: alpha}, sample: {file: Art/sheet.png, rect: [0, 0, 
   ok(generated.ok);
   const baseBytes = tileDoc("Base"); const copyBytes = tileDoc("Animated", true);
   const source = group([
-    { path: palettePath, before: "before", after: "after", status: "written", message: null, dependsOn: [animated] },
-    { path: animated, before: null, after: "copy", status: "written", message: null },
+    { path: palettePath, before: "before", after: "after", status: "written", writeReceipt: true, message: null, dependsOn: [animated] },
+    { path: animated, before: null, after: "copy", status: "written", writeReceipt: true, message: null },
   ], { mainPath: `${game}/Main/game.gam`, projectFolder: game });
   const versions = [{ path: palettePath, before, after }, { path: animated, before: null, after: copyBytes }];
   const entries = [
@@ -544,10 +611,10 @@ visual: {transparent: {mode: alpha}, sample: {file: Art/sheet.png, rect: [0, 0, 
   const copyBytes = tileDoc("Copy"); const baseBytes = tileDoc("Base");
   const safeBefore = palette([safeBase], "safe"); const safeAfter = palette([safeBase, safeCopy], "safe");
   const source = group([
-    { path: palettePath, before: "p-before", after: "p-after", status: "written", message: null },
-    { path: copy, before: null, after: "copy-after", status: "written", message: null },
-    { path: safePalette, before: "safe-before", after: "safe-after", status: "written", message: null, dependsOn: [safeCopy] },
-    { path: safeCopy, before: null, after: "safe-copy", status: "written", message: null },
+    { path: palettePath, before: "p-before", after: "p-after", status: "written", writeReceipt: true, message: null },
+    { path: copy, before: null, after: "copy-after", status: "written", writeReceipt: true, message: null },
+    { path: safePalette, before: "safe-before", after: "safe-after", status: "written", writeReceipt: true, message: null, dependsOn: [safeCopy] },
+    { path: safeCopy, before: null, after: "safe-copy", status: "written", writeReceipt: true, message: null },
   ]);
   const versions = [
     { path: palettePath, before, after }, { path: copy, before: null, after: copyBytes },
@@ -604,7 +671,7 @@ test("explicit native palette repair uses the proposed owner graph but retains t
   const before = palette([base]); const after = palette([base, copy]);
   const damaged = utf8Encode("contract: tileset\r\nversion: 1.0.0-pre.2\r\ntiles: [\r\n");
   const source = group([
-    { path: copy, before: null, after: "copy", status: "written", message: null },
+    { path: copy, before: null, after: "copy", status: "written", writeReceipt: true, message: null },
     { path: palettePath, before: "before", after: "after", status: "failed", message: null, dependsOn: [copy] },
   ]);
   const versions = [{ path: palettePath, before, after }, { path: copy, before: null, after: document }];

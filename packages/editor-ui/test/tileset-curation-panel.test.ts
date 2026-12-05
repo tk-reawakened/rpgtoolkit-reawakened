@@ -2,7 +2,7 @@ import { after, before, mock, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { commandScopeRegistry as CommandScopeRegistry } from "@tk-reawakened/editor-ui";
-import { platformError } from "@tk-reawakened/platform-services";
+import { platformError, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { createDocumentWorkspace, createTilesetCurationSession, type CurationRequest, type CurationSnapshot } from "@tk-reawakened/editor-model";
 import { readTileset, tilesetDetail, utf8Decode, utf8Encode, writeTileset } from "@tk-reawakened/core";
@@ -143,9 +143,9 @@ async function mountPanel(sessionPort: TilesetCurationPanelProps["port"], entry:
   const snapshots: CurationSnapshot[] = [];
   const requests: CurationRequest[] = [];
   const port: TilesetCurationPanelProps["port"] = {
-    dispatch: (request) => {
+    dispatch: (request, receivesCurrent) => {
       requests.push(request);
-      const result = sessionPort.dispatch(request);
+      const result = sessionPort.dispatch(request, receivesCurrent);
       pending = result.then((response) => { if (response.ok) snapshots.push(response.value); });
       return result;
     },
@@ -160,6 +160,43 @@ async function mountPanel(sessionPort: TilesetCurationPanelProps["port"], entry:
   await flush(view);
   return view;
 }
+
+test("unmount invalidates an in-flight confirmation receiver before it can publish", async () => {
+  const f = fixture();
+  const original = f.services.bytesOf(A)!;
+  let beginConfirm!: () => void;
+  const confirming = new Promise<void>((resolve) => { beginConfirm = resolve; });
+  let resumeConfirm!: () => void;
+  const receiverState: { current: (() => boolean) | null } = { current: null };
+  const delayedPort: TilesetCurationPanelProps["port"] = {
+    dispatch: (request, receivesCurrent) => {
+      if (request.action !== "confirm") return f.port.dispatch(request, receivesCurrent);
+      receiverState.current = receivesCurrent ?? null;
+      let resolveConfirm!: (result: PlatformResult<CurationSnapshot>) => void;
+      const resultPromise = new Promise<PlatformResult<CurationSnapshot>>((resolve) => { resolveConfirm = resolve; });
+      resumeConfirm = () => { void f.port.dispatch(request, receivesCurrent).then(resolveConfirm); };
+      beginConfirm();
+      return resultPromise;
+    },
+  };
+  const view = await mountPanel(delayedPort);
+  try {
+    await click(view, "Blank");
+    await click(view, "Review");
+    await acknowledge(view);
+    await act(() => { button(view.root, "Confirm this review").click(); });
+    await confirming;
+    const receiverIsCurrent = receiverState.current;
+    ok(receiverIsCurrent, "confirmation receives the mounted panel's current-receiver predicate");
+    equal(receiverIsCurrent(), true);
+    view.dispose();
+    equal(receiverState.current?.(), false, "disposing the panel synchronously revokes its receiver");
+    resumeConfirm();
+    await flush(view);
+    deepEqual(f.services.bytesOf(A), original, "a stale confirmation must not write the reviewed target");
+    deepEqual(view.publications, [], "stale snapshots must not publish UI refresh notifications");
+  } finally { view.dispose(); }
+});
 
 test("draft commands use the real session and cancellation preserves source bytes and history", async () => {
   const f = fixture(); const original = f.services.bytesOf(A)!;
@@ -295,6 +332,28 @@ test("paging away from a selection disables edits that require the hidden tile",
     await flush(view);
     equal(view.snapshots.at(-1)?.left?.selected, 65);
     ok(!button(view.root, "Delete").disabled);
+  } finally { view.dispose(); }
+});
+test("each pane keeps its own pending page start and registered page action", async () => {
+  const tiles = Array.from({ length: 70 }, (_, index) => index + 10);
+  const f = fixture({ [A]: sheet(tiles), [B]: sheet(tiles) });
+  const view = await mountPanel(f.port);
+  try {
+    const right = view.root.querySelector<HTMLElement>('[aria-label="Right tileset"]')!;
+    await enter(right.querySelector<HTMLSelectElement>("select")!, B);
+    await flush(view);
+    await enter(view.root.querySelector<HTMLElement>('[aria-label="Left tileset"]')!.querySelector<HTMLInputElement>(".tkr-curation-pages input")!, "65");
+    await enter(view.root.querySelector<HTMLElement>('[aria-label="Right tileset"]')!.querySelector<HTMLInputElement>(".tkr-curation-pages input")!, "33");
+    const rightAfterInput = view.root.querySelector<HTMLElement>('[aria-label="Right tileset"]')!;
+    await act(() => button(rightAfterInput, "Show page").click());
+    await flush(view);
+    deepEqual(view.requests.at(-1), { action: "page", pane: "right", start: 33 });
+    const leftAfterRightPage = view.root.querySelector<HTMLElement>('[aria-label="Left tileset"]')!;
+    await act(() => button(leftAfterRightPage, "Show page").click());
+    await flush(view);
+    deepEqual(view.requests.at(-1), { action: "page", pane: "left", start: 65 });
+    equal(view.snapshots.at(-1)?.left?.pageStart, 65);
+    equal(view.snapshots.at(-1)?.right?.pageStart, 33);
   } finally { view.dispose(); }
 });
 

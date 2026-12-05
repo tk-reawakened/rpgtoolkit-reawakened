@@ -3,15 +3,15 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 import type * as vscode from "vscode";
-import { buildNewBoard, createDocumentWorkspace, type CurationRequest } from "@tk-reawakened/editor-model";
+import { buildNewBoard, createDocumentWorkspace, type AnyDocument, type CurationRequest } from "@tk-reawakened/editor-model";
 import { createBrowserSession } from "@tk-reawakened/editor-ui/browser-session";
 import type { FileSystemService, PlatformResult } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { TilesetCurationBridgeResponse } from "../src/tileset-curation-bridge.ts";
-import { createVscodeTilesetCurationPort, resolveVscodeCurationOwner } from "../src/tileset-curation-host.ts";
-import { createGameEditorProvider } from "../src/custom-editor.ts";
+import { createVscodeTilesetCurationPort, releaseVscodeTilesetCurationPort, resolveVscodeCurationOwner } from "../src/tileset-curation-host.ts";
+import { GameDocument, createGameEditorProvider } from "../src/custom-editor.ts";
 import type { BridgeMessage } from "../src/document-bridge.ts";
-
+import { decodeBackup, encodeBackup } from "../src/document-backup.ts";
 const projectId = "memory-project";
 const mainPath = "Main/example.gam";
 const path = "Tiles/Stone.tst";
@@ -111,11 +111,14 @@ const [{ createNativeTerrainTextEditorProvider }, { openVscodeTilesetCurationPan
   }>,
 ]).finally(() => hooks.deregister());
 
-function fixture(files: Record<string, Uint8Array> = {}) {
+function fixture(files: Record<string, Uint8Array> = {}, validateCurationOpenDocument?: (document: AnyDocument) => string | null) {
   const host = createMemoryPlatformServices({ files: { [mainPath]: exampleMain, [path]: emptyTileset, ...files } });
   fake.state.fs = host.fs;
   fake.state.open = true;
-  const workspace = createDocumentWorkspace({ projectId, services: host });
+  const workspace = createDocumentWorkspace({
+    projectId, services: host,
+    ...(validateCurationOpenDocument === undefined ? {} : { validateCurationOpenDocument }),
+  });
   const context = { subscriptions: [] as vscode.Disposable[], extensionUri: new fake.Uri("/editor") } as vscode.ExtensionContext;
   const fs = createVscodeFileSystem(new fake.Uri("/project"));
   const gamePort = () => createVscodeTilesetCurationPort({
@@ -125,6 +128,162 @@ function fixture(files: Record<string, Uint8Array> = {}) {
   });
   return { host, workspace, context, fs, gamePort };
 }
+
+test("a refused second curator cannot cancel the first live panel's draft", async () => {
+  const { workspace, gamePort } = fixture();
+  const first = gamePort();
+  const second = gamePort();
+  const opened = await first.dispatch({ action: "open", path });
+  ok(opened.ok, opened.ok ? "" : opened.error.message);
+  const refused = await second.dispatch({ action: "cancel" });
+  ok(!refused.ok);
+  equal(refused.error.code, "unavailable");
+  const retained = await first.dispatch({ action: "recovery-list" });
+  ok(retained.ok, retained.ok ? "" : retained.error.message);
+  equal(retained.value.left?.path, path);
+  releaseVscodeTilesetCurationPort(first);
+  const resumed = await second.dispatch({ action: "recovery-list" });
+  ok(resumed.ok, resumed.ok ? "" : resumed.error.message);
+  equal(resumed.value.left?.path, path, "disposing the first receiving view preserves the shared draft for a resumed view");
+  releaseVscodeTilesetCurationPort(second);
+  workspace.dispose();
+});
+test("successful Cancel releases the curator lease for another panel", async () => {
+  const { workspace, gamePort } = fixture();
+  const first = gamePort();
+  const second = gamePort();
+  ok((await first.dispatch({ action: "open", path })).ok);
+  const cancelled = await first.dispatch({ action: "cancel" });
+  ok(cancelled.ok && cancelled.value.closed);
+  const opened = await second.dispatch({ action: "open", path });
+  ok(opened.ok, opened.ok ? "" : opened.error.message);
+  equal(opened.value.left?.path, path);
+  releaseVscodeTilesetCurationPort(second);
+  workspace.dispose();
+});
+
+test("releasing a receiving lease during confirmation invalidates its publication authority", async () => {
+  const { host, workspace, gamePort } = fixture();
+  const first = gamePort();
+  const second = gamePort();
+  const opened = await first.dispatch({ action: "open", path });
+  ok(opened.ok, opened.ok ? "" : opened.error.message);
+  const staged = await first.dispatch({ action: "operate", operation: { kind: "blank" } });
+  ok(staged.ok, staged.ok ? "" : staged.error.message);
+  const reviewed = await first.dispatch({ action: "review" });
+  ok(reviewed.ok && reviewed.value.review !== null);
+
+  const checkpoints = workspace.checkpoints as unknown as { publishCuration: typeof workspace.checkpoints.publishCuration };
+  const publish = checkpoints.publishCuration.bind(workspace.checkpoints);
+  const atPublish = Promise.withResolvers<void>();
+  const publishGate = Promise.withResolvers<void>();
+  let authorityCurrentAfterRelease: boolean | null = null;
+  Object.defineProperty(checkpoints, "publishCuration", {
+    configurable: true,
+    value: async (...args: Parameters<typeof publish>) => {
+      atPublish.resolve();
+      await publishGate.promise;
+      authorityCurrentAfterRelease = args[1].isCurrent();
+      return await publish(...args);
+    },
+  });
+  const confirming = first.dispatch({
+    action: "confirm", reviewId: reviewed.value.review.id,
+    acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true,
+  });
+  await atPublish.promise;
+  releaseVscodeTilesetCurationPort(first);
+  const resumed = second.dispatch({ action: "recovery-list" });
+  publishGate.resolve();
+  const result = await confirming;
+  const resumedResult = await resumed;
+  ok(result.ok ? result.value.needsRecovery : true);
+  equal(authorityCurrentAfterRelease, false);
+  ok(resumedResult.ok, resumedResult.ok ? "" : resumedResult.error.message);
+  deepEqual(host.bytesOf(path), emptyTileset, "a disposed receiver cannot publish after its confirmation is pending");
+  releaseVscodeTilesetCurationPort(second);
+  workspace.dispose();
+});
+
+test("an open document with no native edit history accepts reviewed structural curation", async () => {
+  const { host, workspace, gamePort } = fixture();
+  const openedDocument = await workspace.open(path);
+  ok(openedDocument.ok, openedDocument.ok ? "" : openedDocument.error.message);
+  const port = gamePort();
+  ok((await port.dispatch({ action: "open", path })).ok);
+  ok((await port.dispatch({ action: "operate", operation: { kind: "blank" } })).ok);
+  const reviewed = await port.dispatch({ action: "review" });
+  ok(reviewed.ok && reviewed.value.review !== null);
+  const applied = await port.dispatch({
+    action: "confirm", reviewId: reviewed.value.review.id,
+    acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true,
+  });
+  ok(applied.ok, applied.ok ? "" : applied.error.message);
+  ok(host.bytesOf(path)?.some((byte, index) => byte !== emptyTileset[index]));
+  releaseVscodeTilesetCurationPort(port);
+  workspace.dispose();
+});
+
+test("curation replacement refuses at the receiving boundary for the exact adapter with native history", async () => {
+  let unsafeDocument: AnyDocument | null = null;
+  const refusal = "The open custom adapter has existing native Undo/Redo history.";
+  const { host, workspace, gamePort } = fixture({}, (document) => document === unsafeDocument ? refusal : null);
+  const openedDocument = await workspace.open(path);
+  ok(openedDocument.ok, openedDocument.ok ? "" : openedDocument.error.message);
+  unsafeDocument = openedDocument.document;
+  const port = gamePort();
+  ok((await port.dispatch({ action: "open", path })).ok);
+  ok((await port.dispatch({ action: "operate", operation: { kind: "blank" } })).ok);
+  const reviewed = await port.dispatch({ action: "review" });
+  ok(reviewed.ok && reviewed.value.review !== null);
+  const rejected = await port.dispatch({
+    action: "confirm", reviewId: reviewed.value.review.id,
+    acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true,
+  });
+  match(rejected.ok ? rejected.value.message ?? "" : rejected.error.message, /existing native Undo\/Redo history/);
+  deepEqual(host.bytesOf(path), emptyTileset);
+  releaseVscodeTilesetCurationPort(port);
+  workspace.dispose();
+});
+
+test("native edit history stays unsafe for replacement after save and Undo", async () => {
+  const { workspace, fs } = fixture();
+  const opened = await workspace.open(mainPath);
+  ok(opened.ok, opened.ok ? "" : opened.error.message);
+  ok(opened.document.kind === "main");
+  const main = opened.document;
+  let undoNative: (() => void) | null = null;
+  const adapter = new GameDocument(
+    new fake.Uri(`/project/${mainPath}`), opened.document, workspace, fs, {} as never,
+    { capabilities: [] } as never, (event) => { undoNative = event.undo; }, createBrowserSession(),
+  );
+  equal(adapter.hasNativeUndoRedoEntries(), false);
+  equal(adapter.curationHistoryRefusal(), null);
+  const applied = main.apply({ type: "set-game-title", title: "Native history" });
+  ok(applied.ok, applied.ok ? "" : applied.rejection.message);
+  adapter.didEdit(applied.editId);
+  ok((await main.save()).ok);
+  undoNative?.();
+  equal(adapter.hasNativeUndoRedoEntries(), true);
+  match(adapter.curationHistoryRefusal() ?? "", /existing native Undo\/Redo history/);
+  adapter.dispose();
+  workspace.dispose();
+});
+
+
+test("hot-exit backups retain pending curation provenance and decode ordinary backups as absent", async () => {
+  const { workspace } = fixture();
+  const opened = await workspace.open(path);
+  ok(opened.ok, opened.ok ? "" : opened.error.error.message);
+  const pending = { path, groupId: "curation-group", acceptedEditId: "accepted-edit", acceptedRevision: opened.document.editRevision };
+  const recovered = decodeBackup(encodeBackup(opened.document, pending));
+  deepEqual(recovered.pending, pending);
+  deepEqual(recovered.bytes, emptyTileset);
+  const ordinary = decodeBackup(encodeBackup(opened.document));
+  equal(ordinary.pending, null);
+  deepEqual(ordinary.bytes, emptyTileset);
+  workspace.dispose();
+});
 
 test("a custom board can select a saved donor through the VS Code filesystem adapter", async () => {
   const nestedPath = `Game/Example/${path}`;
@@ -251,24 +410,24 @@ test("closing the first native scene preserves the owning game's staged edits fo
   equal(staged.value.left?.tileCount, 1);
   first.dispose();
   const second = await openScene("B");
-  const reopened = await openScene("A");
   const fromSecond = await send(second, "second", { action: "review" });
   ok(fromSecond.ok, fromSecond.ok ? "" : fromSecond.error.message);
   equal(fromSecond.value.review?.files[0]?.path, path);
+  second.dispose();
+  const reopened = await openScene("A");
   const fromReopened = await send(reopened, "reopened", { action: "recovery-list" });
   ok(fromReopened.ok, fromReopened.ok ? "" : fromReopened.error.message);
   equal(fromReopened.value.review?.id, fromSecond.value.review?.id);
   const postedBefore = first.posted.length;
   await first.receive({ type: "tileset-curation", requestId: "closed", request: { action: "cancel" } });
   equal(first.posted.length, postedBefore);
-  const stillStaged = await send(second, "still-staged", { action: "recovery-list" });
+  const stillStaged = await send(reopened, "still-staged", { action: "recovery-list" });
   ok(stillStaged.ok && stillStaged.value.staged && !stillStaged.value.closed);
   fake.state.open = false;
-  const removed = await send(second, "project-closed", { action: "recovery-list" });
+  const removed = await send(reopened, "project-closed", { action: "recovery-list" });
   ok(!removed.ok);
   match(removed.error.message, /original project is closed/i);
   deepEqual(host.bytesOf(path), emptyTileset);
-  second.dispose();
   reopened.dispose();
   for (const subscription of context.subscriptions) subscription.dispose();
   workspace.dispose();
@@ -397,8 +556,46 @@ test("VS Code Project recovery sends a protected old named checkpoint to history
   ok(command !== undefined);
   await command();
   deepEqual(fake.state.errors, []);
-  deepEqual(fake.state.picks[1], ["Restore original with Tileset Curator", "Leave as is"]);
+  deepEqual(fake.state.picks[1], ["Restore original with Tileset Curator", "Delete recovery group", "Leave as is"]);
   deepEqual(opened, [{ owner, request: { action: "history-review", source: { kind: "checkpoint", groupId: named.id, path } } }]);
   deepEqual(host.bytesOf(path), updated);
+  workspace.dispose();
+});
+test("Project recovery asks which protected file to review in a multi-file checkpoint", async () => {
+  const otherPath = "Tiles/Other.tst";
+  const prior = Uint8Array.of(20, 0, 1, 0, 6, 0, 2);
+  const current = prior.slice();
+  current[6] = 4;
+  const { host, workspace, context } = fixture({ [path]: current, [otherPath]: current });
+  const named = await workspace.checkpoints.createNamedCheckpoint("Two protected tilesets", [
+    { path, bytes: prior }, { path: otherPath, bytes: prior },
+  ]);
+  ok(named.ok, named.ok ? "" : named.error.message);
+  for (const target of [path, otherPath]) {
+    const protectedVersion = await workspace.checkpoints.prepareCuration(
+      [{ path: target, bytes: prior, checkpointBefore: current, expectedBefore: current }],
+      owner,
+      {
+        reviewId: `protect-${target}`, purpose: "initial", restores: null, unchangedPrerequisites: [],
+        isCurrent: () => true, validate: async () => null, guard: async () => null, onAccepted: null,
+      },
+    );
+    ok(protectedVersion.ok, protectedVersion.ok ? "" : protectedVersion.error.message);
+  }
+  const groups = await workspace.checkpoints.list();
+  ok(groups.ok);
+  fake.state.picks = [];
+  fake.state.errors = [];
+  fake.state.choiceIndex = groups.value.findIndex((group) => group.id === named.value.id);
+  const opened: unknown[] = [];
+  registerAnimationCommands(context, () => 0, (_folder, game, request) => opened.push({ owner: game, request }));
+  const command = fake.state.commands.get("tkr.animationRecovery");
+  ok(command !== undefined);
+  await command();
+  deepEqual(fake.state.picks[1], [path, otherPath]);
+  deepEqual(opened, [{
+    owner,
+    request: { action: "history-review", source: { kind: "checkpoint", groupId: named.value.id, path } },
+  }]);
   workspace.dispose();
 });

@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 const PATH = "Main/example.gam";
 const TILESET_PATH = "Tiles/Stone.tst";
 const SECOND_PATH = "Boards/example.brd";
+const SECOND_TILESET_PATH = "Tiles/Other.tst";
 const exampleMain = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/main/main_minor9.gam", import.meta.url)));
 
 
@@ -178,5 +179,38 @@ test("History routes curation checkpoint groups to inverse recovery in the share
     owner: { mainPath: PATH, projectFolder: "" },
   });
   deepEqual(host.bytesOf(TILESET_PATH), current, "History must not generically restore a curation checkpoint");
+  workspace.dispose();
+});
+test("History routes a multi-file protected checkpoint through the active document's protected path", async () => {
+  const prior = Uint8Array.of(20, 0, 1, 0, 6, 0, 2);
+  const current = prior.slice();
+  current[6] = 4;
+  const host = createMemoryPlatformServices({ files: { [PATH]: exampleMain, [TILESET_PATH]: current, [SECOND_TILESET_PATH]: current } });
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
+  const named = await workspace.checkpoints.createNamedCheckpoint("Two tilesets", [
+    { path: TILESET_PATH, bytes: prior }, { path: SECOND_TILESET_PATH, bytes: prior },
+  ]);
+  ok(named.ok, named.ok ? "" : named.error.message);
+  for (const path of [TILESET_PATH, SECOND_TILESET_PATH]) {
+    const protectedVersion = await workspace.checkpoints.prepareCuration(
+      [{ path, bytes: prior, checkpointBefore: current, expectedBefore: current }],
+      { mainPath: PATH, projectFolder: "" },
+      {
+        reviewId: `protect-${path}`, purpose: "initial", restores: null, unchangedPrerequisites: [],
+        isCurrent: () => true, validate: async () => null, guard: async () => null, onAccepted: null,
+      },
+    );
+    ok(protectedVersion.ok, protectedVersion.ok ? "" : protectedVersion.error.message);
+  }
+  let opened: unknown;
+  await runHistoryCommand(workspace, SECOND_TILESET_PATH, {
+    pick: async () => `group:${named.value.id}`,
+    tell: async () => undefined,
+    openCuration: async (request, owner) => { opened = { request, owner }; },
+  });
+  deepEqual(opened, {
+    request: { action: "history-review", source: { kind: "checkpoint", groupId: named.value.id, path: SECOND_TILESET_PATH } },
+    owner: { mainPath: PATH, projectFolder: "" },
+  });
   workspace.dispose();
 });

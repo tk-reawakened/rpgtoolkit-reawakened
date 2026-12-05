@@ -1,6 +1,8 @@
 import { createTilesetCurationSession, declaredProjectLayoutOfMainFromBytes, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type CurationExternalDocument, type DocumentWorkspace, type ProjectLayoutOwner, type TilesetCurationPort } from "@tk-reawakened/editor-model";
-import type { FileSystemService } from "@tk-reawakened/platform-services";
-const sessions = new WeakMap<DocumentWorkspace, Map<string, TilesetCurationPort>>();
+import { platformError, type FileSystemService } from "@tk-reawakened/platform-services";
+const sessions = new WeakMap<DocumentWorkspace, Map<string, { readonly port: TilesetCurationPort; activeLease: symbol | null }>>();
+const leaseFork = new WeakMap<TilesetCurationPort, () => TilesetCurationPort>();
+const leaseRelease = new WeakMap<TilesetCurationPort, () => void>();
 
 /** Unlike navigation's loose-layout fallback, curation requires a readable declared Main. */
 export async function resolveVscodeCurationOwner(fs: FileSystemService, projectId: string, path: string): Promise<ProjectLayoutOwner | null> {
@@ -34,10 +36,41 @@ export function createVscodeTilesetCurationPort(options: {
     sessions.set(options.workspace, byOwner);
   }
   const key = `${options.projectId}\u0000${options.owner.mainPath}\u0000${options.owner.projectFolder}`;
-  let port = byOwner.get(key);
-  if (port === undefined) {
-    port = createTilesetCurationSession(options);
-    byOwner.set(key, port);
+  let session = byOwner.get(key);
+  if (session === undefined) {
+    session = { port: createTilesetCurationSession(options), activeLease: null };
+    byOwner.set(key, session);
   }
-  return port;
+  const lease = Symbol(key);
+  const wrapper: TilesetCurationPort = {
+    async dispatch(request, isReceivingCurrent) {
+      if (session!.activeLease !== null && session!.activeLease !== lease) {
+        return platformError("unavailable", "Another live editor is using this game's Tileset Curator. Close or return from that curator before sending commands here.");
+      }
+      const acquired = session!.activeLease === null;
+      session!.activeLease = lease;
+      const receivesCurrent = () => session!.activeLease === lease && (isReceivingCurrent?.() ?? true);
+      const result = await session!.port.dispatch(request, receivesCurrent);
+      if (result.ok && result.value.closed) {
+        if (session!.activeLease === lease) session!.activeLease = null;
+      } else if (!result.ok && acquired && session!.activeLease === lease) {
+        session!.activeLease = null;
+      }
+      return result;
+    },
+  };
+  leaseRelease.set(wrapper, () => {
+    if (session!.activeLease === lease) session!.activeLease = null;
+  });
+  leaseFork.set(wrapper, () => createVscodeTilesetCurationPort(options));
+  return wrapper;
+}
+
+/** Release a receiving view's lease without destroying the shared draft; the next view can resume it. */
+export function releaseVscodeTilesetCurationPort(port: TilesetCurationPort | undefined): void {
+  if (port !== undefined) leaseRelease.get(port)?.();
+}
+/** Create an independent receiving-view lease over the same game session. */
+export function createVscodeTilesetCurationReceiver(port: TilesetCurationPort | undefined): TilesetCurationPort | undefined {
+  return port === undefined ? undefined : leaseFork.get(port)?.() ?? port;
 }

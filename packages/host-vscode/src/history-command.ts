@@ -23,7 +23,7 @@ const labelOf = (entry: DocumentHistoryEntry, withPath: boolean): string =>
   `${new Date(entry.savedAt).toLocaleString()} · ${withPath ? `${entry.path} · ` : ""}${reasonWords[entry.reason]} · ${entry.size} bytes`;
 
 /** A protected older checkpoint has reviewed historical bytes, not schema-4 intent to retry. */
-export async function checkpointCurationRoute(checkpoints: DocumentWorkspace["checkpoints"], group: CheckpointGroup): Promise<{
+export async function checkpointCurationRoute(checkpoints: DocumentWorkspace["checkpoints"], group: CheckpointGroup, preferredPath: string | null = null): Promise<{
   readonly owner: CurationOwner;
   readonly restore: CurationRequest;
   readonly remaining: CurationRequest | null;
@@ -33,7 +33,9 @@ export async function checkpointCurationRoute(checkpoints: DocumentWorkspace["ch
     restore: { action: "recover", groupId: group.id, mode: "inverse", repairPaths: [], adoptPaths: [] },
     remaining: { action: "recover", groupId: group.id, mode: "remaining", repairPaths: [], adoptPaths: [] },
   };
-  for (const { path } of group.files) {
+  const paths = group.files.map(({ path }) => path).filter((path) => path !== "");
+  const ordered = preferredPath === null ? paths : [...paths.filter((path) => path === preferredPath), ...paths.filter((path) => path !== preferredPath)];
+  for (const path of ordered) {
     if (path === "") continue;
     const protection = await checkpoints.curationProtection(path);
     if (!protection.ok) throw new Error(protection.error.message);
@@ -45,6 +47,17 @@ export async function checkpointCurationRoute(checkpoints: DocumentWorkspace["ch
     };
   }
   return null;
+}
+/** Paths in an older group that require curator routing; project recovery uses this to make the target explicit. */
+export async function checkpointCurationPaths(checkpoints: DocumentWorkspace["checkpoints"], group: CheckpointGroup): Promise<readonly string[]> {
+  const paths: string[] = [];
+  for (const { path } of group.files) {
+    if (path === "") continue;
+    const protection = await checkpoints.curationProtection(path);
+    if (!protection.ok) throw new Error(protection.error.message);
+    if (protection.value?.groups[0]?.owner !== undefined) paths.push(path);
+  }
+  return paths;
 }
 
 /** Offer the active document's history (or the whole project when nothing is open), preview one entry and restore it. */
@@ -74,7 +87,7 @@ export async function runHistoryCommand(workspace: DocumentWorkspace, activePath
     if (chosen.startsWith("group:")) {
       const group = groups.find((candidate) => candidate.id === chosen.slice("group:".length));
       if (group === undefined) return;
-      const curation = await checkpointCurationRoute(workspace.checkpoints, group);
+      const curation = await checkpointCurationRoute(workspace.checkpoints, group, activePath);
       if (curation !== null) {
         if (ui.openCuration === undefined) { await ui.tell("This recovery group requires review in the Tileset Curator and cannot be restored generically."); return; }
         await ui.openCuration(curation.restore, curation.owner);

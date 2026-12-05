@@ -627,6 +627,7 @@ export {
   resolveDocumentPath,
   sameRevision,
   type CloseResult,
+  type CurationPendingState,
   type DocumentViewLease,
   type DocumentWorkspace,
   type PathResolution,

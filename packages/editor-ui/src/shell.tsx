@@ -84,6 +84,8 @@ export interface ShellProps {
   readonly onOpenPreferences?: () => void;
   /** Shared tileset browser context for the right inspector dock (T-24). */
   readonly browser?: TilesetBrowserContext;
+  /** Resolve the curation session for the game that owns the primary inspector shelf. */
+  readonly browserCurationPortForPath?: (path: string | null) => TilesetBrowserContext["curationPort"];
   /** Changes when the project's files may have, so the Game panel reads them again. */
   readonly version?: unknown;
   /** Starts runs through the host's `run` service; with it the header has a Run button (T-07, T-41; ADR 0022 D8.7). */
@@ -161,7 +163,7 @@ const PROJECT_MENU = ["project.packageGame", "project.recovery"] as const;
  * navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so the
  * New menu, the project menu and the palette all run the same commands.
  */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, fs, projectName, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onNewProgram, onNewFont, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onNewProgram, onNewFont, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
@@ -175,7 +177,11 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const primaryOwnsInspector = primary !== null && /\.(brd|tbm|tkrart)$/i.test(primary);
   const activeLayout = projectLayoutForPath?.(active) ?? projectLayout;
   const activeMain = mainForPath === undefined ? main ?? null : mainForPath(active);
-  const browserForPrimary = browser === undefined ? undefined : { ...browser, layout: projectLayoutForPath?.(primary) ?? projectLayout };
+  const browserForPrimary = browser === undefined ? undefined : {
+    ...browser,
+    layout: projectLayoutForPath?.(primary) ?? projectLayout,
+    ...(browserCurationPortForPath === undefined ? {} : { curationPort: browserCurationPortForPath(primary) }),
+  };
   const runLayout = activeMain === null ? projectLayout : activeLayout;
   const runMain = activeMain ?? main ?? null;
   const [returnMessage, setReturnMessage] = useState<string | null>(null);

@@ -23,16 +23,25 @@ export async function validateCurationNativeProposal(options: {
   readonly projectId: string;
   readonly projectFolder: string;
   readonly targets: readonly { readonly path: string; readonly bytes: Uint8Array | null }[];
+  readonly validateGeneratedOutput: (path: string, producer: string, inputs: CurationProjectInputs, proposedPaths: ReadonlySet<string>) => Promise<string | null>;
 }): Promise<{ readonly problems: readonly { readonly path: string; readonly message: string }[]; readonly footprintChanged: boolean }> {
   const { current, projectId, projectFolder, targets } = options;
   const proposed = proposedCurationInputs(current, projectId, targets);
+  const proposedPaths = new Set(targets.map((target) => curationPathKey(target.path)));
   const palette = [...proposed.files.values()].find((file) => /\.tkrtst$/i.test(file.path));
   if (palette === undefined || palette.bytes === null) return { problems: [{ path: "(native ownership)", message: "The proposed graph has no readable native palette." }], footprintChanged: false };
   const parsed = readTileset(utf8Decode(palette.bytes));
   if (!parsed.ok) return { problems: parsed.problems.map((problem) => ({ path: palette.path, message: problem.message })), footprintChanged: false };
   const artwork = createCurationArtwork(proposed, projectId);
   try {
-    const planned = await planNativeTilesetCuration({ inventory: proposed, projectId, projectFolder, signal: current.signal, operation: { kind: "reorder", tilesetPath: palette.path, members: parsed.tileset.tiles.map((member) => member.tile) }, ports: artwork });
+    const planned = await planNativeTilesetCuration({
+      inventory: proposed, projectId, projectFolder, signal: current.signal,
+      operation: { kind: "reorder", tilesetPath: palette.path, members: parsed.tileset.tiles.map((member) => member.tile) },
+      ports: {
+        resolveCrop: artwork.resolveCrop,
+        validateGeneratedOutput: (path, producer) => options.validateGeneratedOutput(path, producer, proposed, proposedPaths),
+      },
+    });
     if (!planned.ok) return { problems: planned.problems, footprintChanged: false };
   } finally { artwork.release(); }
   const problems: { path: string; message: string }[] = [];

@@ -220,6 +220,28 @@ test("browser workbench History stages the selected timeline entry for the origi
   deepEqual(f.order(path), [3, 2, 1]);
   deepEqual((await f.linked(saved.id)).files.map(({ path }) => path), [path]);
 });
+test("Escape cancels the registered recovery review and closing its owner revokes the receiving dialog", async (t) => {
+  const f = fixture(t);
+  const pendingId = await f.reorder(path, true);
+  const recovery = await f.recovery();
+  const pending = await until(() => recovery.querySelector<HTMLElement>(`article[aria-label="Recovery ${pendingId}"]`), "pending curation recovery");
+  await click(pending, "Review remaining");
+  const first = await f.proposal("Review remaining changes");
+  const cancel = new Event("cancel", { cancelable: true });
+  first.dialog.dispatchEvent(cancel);
+  equal(cancel.defaultPrevented, true, "native cancellation is intercepted while the registered Cancel action runs");
+  await until(() => !first.dialog.isConnected, "registered review cancellation");
+  deepEqual(f.order(path), [1, 2, 3], "Escape must not publish the hidden proposal");
+
+  const reopened = await until(() => recovery.querySelector<HTMLElement>(`article[aria-label="Recovery ${pendingId}"]`), "refreshed recovery group");
+  await click(reopened, "Review remaining");
+  const second = await f.proposal("Review remaining changes");
+  recovery.close();
+  await until(() => !second.dialog.isConnected, "receiving review disposal with its recovery owner");
+  ok(!f.el.querySelector('dialog[aria-label="Project recovery"][open]'));
+  deepEqual(f.order(path), [1, 2, 3], "closing the receiving view must not leave publication authority behind");
+});
+
 
 test("a different game that inherits a protected path cannot open its historical review", async (t) => {
   const f = fixture(t);

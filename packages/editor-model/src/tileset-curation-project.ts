@@ -45,7 +45,7 @@ export interface CurationProjectInputs {
   readonly problems: readonly string[];
   readonly signal: ReadSignal;
   readonly fs: CurationReadFs;
-  savedRefusal(path: string): string | null;
+  savedRefusal(path: string, allowAcceptedSave?: boolean, allowAcceptedConflict?: boolean): string | null;
   isCurrent(): boolean;
   accepted(path: string, instance: object, beforeRevision: number, acceptedRevision: number): boolean;
   verify(completed: ReadonlyMap<string, Uint8Array | null>): Promise<string | null>;
@@ -187,16 +187,25 @@ export async function captureCurationProject(options: TilesetCurationSessionOpti
     for (const [key, document] of currentExternal) if (!external.has(key) && REVIEW_FILE.test(document.path) && mayBelongToOwner(document.path)) return false;
     return true;
   };
-  const savedRefusal = (path: string): string | null => {
+  const savedRefusal = (path: string, allowAcceptedSave = false, allowAcceptedConflict = false): string | null => {
     const key = curationPathKey(path);
     const document = openDocuments().get(key);
     if (document !== undefined) {
       const snapshot = document.getSnapshot();
-      const pending = workspace.pendingEdits(document);
+      const edits = workspace.pendingEdits(document);
+      const pending = allowAcceptedSave ? workspace.curationPending(path) : null;
+      const pin = pins.get(key);
+      const acceptedHead = pending !== null
+        && curationPathKey(pending.path) === key
+        && pending.acceptedRevision === document.editRevision
+        && snapshot.edits.at(-1)?.editId === pending.acceptedEditId
+        && pin !== undefined && !pin.external && pin.instance === document
+        && pin.revision === pending.acceptedRevision;
       if (snapshot.readOnly !== null) return `${path} is read-only.`;
-      if (snapshot.saving || pending.busy()) return `${path} is still saving or settling an edit.`;
-      if (snapshot.conflict !== null) return `Resolve the external conflict in ${path} first.`;
-      if (snapshot.dirty || pending.holdsDraft()) return `Save or discard the pending edits in ${path} first.`;
+      if (edits.busy()) return `${path} is still saving or settling an edit.`;
+      if (snapshot.saving && !acceptedHead) return `${path} is still saving or settling an edit.`;
+      if (snapshot.conflict !== null && !(allowAcceptedConflict && acceptedHead)) return `Resolve the external conflict in ${path} first.`;
+      if ((snapshot.dirty && !acceptedHead) || edits.holdsDraft()) return `Save or discard the pending edits in ${path} first.`;
     }
     const text = externalDocuments().get(key);
     if (text !== undefined) return `Close the host text editor for ${path} before structurally curating it; its buffer cannot accept this exact-byte history transition.`;
@@ -227,7 +236,10 @@ export async function captureCurationProject(options: TilesetCurationSessionOpti
     async readProjectBounded(requested, path, limit, readSignal) {
       if (requested !== projectId || readSignal.aborted || !isCurrent()) return platformError("unavailable", "The curation input review is no longer current.");
       const key = curationPathKey(path);
-      const file = files.get(key);
+      let file = files.get(key);
+      if (file === undefined && options.owner.projectFolder !== "" && /^\.tkr-artwork-pixels\/[a-f0-9]{64}\.png$/.test(path)) {
+        file = { path, bytes: null, savedBytes: null, origin: "saved", readProblem: null };
+      }
       if (file === undefined) return platformError("not-found", `${path} is outside the captured owning-game inventory.`);
       if (file.readProblem !== null) return platformError("io-error", file.readProblem);
       const pinned = reads.get(key);

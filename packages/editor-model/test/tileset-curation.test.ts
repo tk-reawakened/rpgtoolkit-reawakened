@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { test } from "node:test";
 import { readTileset, tilesetDetail, utf8Decode, utf8Encode, writeTileset } from "@tk-reawakened/core";
@@ -35,8 +36,13 @@ function fixture(extra: Record<string, Uint8Array> = {}) {
   let externalDocuments: readonly CurationExternalDocument[] = [];
   let current = true;
   let mainPath = MAIN;
+  const fileReads = new Map<string, number>();
   const fs = {
     ...host.fs,
+    read: async (path: string) => {
+      fileReads.set(path, (fileReads.get(path) ?? 0) + 1);
+      return host.fs.read(path);
+    },
     writeProject: async (project: string, path: string, bytes: Uint8Array) => {
       if (failProgress && path.startsWith(".tkr-history/progress/")) return platformError("io-error", "Checkpoint progress write refused");
       if (path === ".tkr-history/curation-protection.json") {
@@ -66,7 +72,7 @@ function fixture(extra: Record<string, Uint8Array> = {}) {
   const confirm = (review: NonNullable<CurationSnapshot["review"]>) => send({ action: "confirm", reviewId: review.id, acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true });
   const groups = async () => { const result = await workspace.checkpoints.list(); ok(result.ok); return result.value.filter((entry) => "schema" in entry); };
   return {
-    host, fs, workspace, port, send, confirm, groups,
+    host, fs, workspace, port, send, confirm, groups, readCount: (path: string) => fileReads.get(path) ?? 0,
     refuse: (path: string | null, partial: Uint8Array | null = null) => { failPath = path; failedBytes = partial; },
     refuseProgress: (value: boolean) => { failProgress = value; },
     refuseProtection: (value: boolean) => { failProtection = value; },
@@ -247,11 +253,13 @@ test("a case-only rename of the next target after the first write stops publicat
   });
   const stopped = await f.confirm(review);
   equal(stopped.needsRecovery, true);
-  equal(stopped.published, false);
+  equal(stopped.published, true);
   deepEqual(reds(f.host.bytesOf(A)!), [20, 30, 10]);
   deepEqual(reds(f.host.bytesOf("Tiles/B.TST")!), [70, 80]);
   const receipt = (await f.groups())[0]!;
-  equal(receipt.files.find((file) => file.path === A)?.status, "written");
+  const firstWrite = receipt.files.find((file) => file.path === A);
+  equal(firstWrite?.status, "written");
+  equal(firstWrite?.writeReceipt, true);
   ok(receipt.files.find((file) => file.path === B)?.status !== "written");
 });
 
@@ -286,6 +294,22 @@ test("failed accepted Save leaves an honest receipt and blocks ordinary Save unt
   const ordinary = await opened.document.save(); ok(!ordinary.ok); deepEqual(reds(f.host.bytesOf(A)!), [10, 20, 30]);
   await f.send({ action: "discard-accepted", path: A }); equal(f.workspace.curationPending(A), null);
   deepEqual(reds(opened.document.serialize()), [10, 20, 30]);
+});
+
+test("durable publication stays successful when pane refresh refuses a newer dirty edit", async () => {
+  const f = fixture(); const opened = await f.workspace.open(A); ok(opened.ok);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  f.afterAuthoredWrite(async (path) => {
+    if (path === A) ok(opened.document.apply({ type: "append-tileset-tile", size: 32, rgba: Array(32 * 32 * 4).fill(0) }).ok);
+  });
+  const result = await f.confirm((await f.send({ action: "review" })).review!);
+  equal(result.published, true);
+  match(result.message!, /^Curation saved\./);
+  match(result.message!, /Could not refresh/);
+  equal(opened.document.getSnapshot().dirty, true);
+  deepEqual(reds(opened.document.serialize()), [20, 30, 10, 0]);
+  deepEqual(reds(f.host.bytesOf(A)!), [20, 30, 10]);
 });
 
 test("failed progress persistence retains the draft and permits fresh reviewed recovery", async () => {
@@ -393,6 +417,53 @@ const nativeFiles = () => {
   } };
 };
 
+const generatedOutputRecordPath = (output: string) =>
+  `.tkr-history/scene-build/${createHash("sha256").update(output.replace(/[A-Z]/g, (letter) => letter.toLowerCase())).digest("hex")}.json`;
+
+test("native curation accepts a structurally valid same-producer claim without requiring stale output freshness", async () => {
+  const native = nativeFiles(), output = "Tiles/generated-donor.tst";
+  const record = { version: 2, scene: MAIN, producer: native.donor.toUpperCase(), output: output.toUpperCase(), sha256: "f".repeat(64) };
+  const f = fixture({ ...native.files, [output]: utf8Encode("stale generated output"), [generatedOutputRecordPath(output)]: utf8Encode(JSON.stringify(record)) });
+  await f.send({ action: "open", path: native.donor });
+  await f.send({ action: "choose", pane: "right", path: native.destination, discardDraft: false });
+  const inserted = await f.port.dispatch({ action: "operate", operation: { kind: "insert", position: 1, newTilePath: "Tiles/copy.tkrtle" } });
+  ok(inserted.ok, inserted.ok ? "" : inserted.error.message);
+  equal(inserted.value.staged, true);
+  equal(f.readCount(output), 0);
+  deepEqual(f.host.bytesOf(output), utf8Encode("stale generated output"));
+});
+
+test("native curation refuses malformed or mismatched generated-output ownership records", async () => {
+  const native = nativeFiles(), output = "Tiles/generated-donor.tst";
+  const valid = { version: 2, scene: MAIN, producer: native.donor, output, sha256: "f".repeat(64) };
+  const records = [
+    utf8Encode("{"),
+    utf8Encode(JSON.stringify({ ...valid, producer: "Tiles/other.tkrtst" })),
+    utf8Encode(JSON.stringify({ ...valid, output: "Tiles/other-output.tst" })),
+  ];
+  for (const recordBytes of records) {
+    const f = fixture({ ...native.files, [output]: utf8Encode("stale generated output"), [generatedOutputRecordPath(output)]: recordBytes });
+    await f.send({ action: "open", path: native.donor });
+    await f.send({ action: "choose", pane: "right", path: native.destination, discardDraft: false });
+    const refused = await f.port.dispatch({ action: "operate", operation: { kind: "insert", position: 1, newTilePath: "Tiles/copy.tkrtle" } });
+    ok(!refused.ok);
+    match(refused.error.message, /ownership record|another generated-output producer/);
+    equal(f.host.bytesOf("Tiles/copy.tkrtle"), undefined);
+  }
+});
+
+test("native curation refuses a case-aliased generated-output pending marker", async () => {
+  const native = nativeFiles(), output = "Tiles/generated-donor.tst";
+  const hash = createHash("sha256").update(output.toLowerCase()).digest("hex");
+  const f = fixture({ ...native.files, [`.tkr-history/scene-build/${hash}.PENDING`]: utf8Encode("pending\n") });
+  await f.send({ action: "open", path: native.donor });
+  await f.send({ action: "choose", pane: "right", path: native.destination, discardDraft: false });
+  const refused = await f.port.dispatch({ action: "operate", operation: { kind: "insert", position: 1, newTilePath: "Tiles/copy.tkrtle" } });
+  ok(!refused.ok);
+  match(refused.error.message, /unresolved generated-output claim/);
+  equal(f.host.bytesOf("Tiles/copy.tkrtle"), undefined);
+});
+
 test("native curation refuses unsaved source changes outside its publication targets", async () => {
   const native = nativeFiles(); const f = fixture(native.files);
   f.setExternal([{ path: native.tile, text: utf8Decode(native.animated).replace("name: Authored", "name: Unsaved source"), version: 1, instance: {}, dirty: true, saving: false, readOnly: false }]);
@@ -456,8 +527,10 @@ test("copy receipt survives a palette failure and fresh remaining review never r
   const native = nativeFiles(); const f = fixture(native.files);
   await f.send({ action: "open", path: native.donor }); await f.send({ action: "choose", pane: "right", path: native.destination, discardDraft: false });
   await f.send({ action: "operate", operation: { kind: "insert", position: 2, newTilePath: "Tiles/copy.tkrtle" } });
-  const review = (await f.send({ action: "review" })).review!; f.refuse(native.destination); await f.confirm(review);
+  const review = (await f.send({ action: "review" })).review!; f.refuse(native.destination);
+  const partial = await f.confirm(review); equal(partial.published, true);
   const original = (await f.groups())[0]!;
+  equal(original.files.find((file) => file.path === "Tiles/copy.tkrtle")?.writeReceipt, true);
   equal(original.files.find((file) => file.path === "Tiles/copy.tkrtle")?.status, "written");
   equal(original.files.find((file) => file.path === native.destination)?.status, "failed");
   deepEqual(f.host.bytesOf("Tiles/copy.tkrtle"), native.animated);
@@ -469,6 +542,7 @@ test("copy receipt survives a palette failure and fresh remaining review never r
   const groups = await f.groups(); equal(groups.length, 2);
   const recovery = groups.find((group) => group.id !== original.id)!; equal(recovery.restores, original.id);
   ok(recovery.files.every((file) => file.status === "written"));
+  equal(recovery.files.find((file) => file.path === "Tiles/copy.tkrtle")?.writeReceipt, false);
   deepEqual(f.host.bytesOf("Tiles/copy.tkrtle"), native.animated);
 });
 

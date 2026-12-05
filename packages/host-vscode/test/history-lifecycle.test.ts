@@ -363,17 +363,9 @@ test("custom editor curation recognizes an explicitly declared root layout but n
   }
 });
 
-test("registered workbench curation uses its provider and retires obsolete Undo without saving a newer edit", async () => {
+test("registered workbench curation retains a newer native edit while saving reviewed bytes", async () => {
   const f = curationHarness(rootMain);
   const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
-  const initial = document.model.restoreVersion(curationAfter);
-  ok(initial.ok);
-  document.didEdit(initial.editId);
-  const baseline = document.model.restoreVersion(curationBefore);
-  ok(baseline.ok);
-  document.didEdit(baseline.editId);
-  await f.provider.saveCustomDocument(document);
-  const obsolete = f.events.at(-1)!;
   const writing = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();
   f.pauseNextWrite(async () => { writing.resolve(); await finish.promise; });
@@ -393,8 +385,6 @@ test("registered workbench curation uses its provider and retires obsolete Undo 
   deepEqual(document.model.getSnapshot().edits.map((edit) => edit.editId), [newer.editId]);
   f.events.at(-1)!.undo();
   deepEqual(document.model.serialize(), curationAfter);
-  obsolete.undo();
-  deepEqual(document.model.serialize(), curationAfter, "obsolete workbench callbacks cannot undo across structural retirement");
   f.events.at(-1)!.redo();
   await f.provider.saveCustomDocument(document);
   deepEqual(f.host.bytesOf(curationPath), curationBefore);

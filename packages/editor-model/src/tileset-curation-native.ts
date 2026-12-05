@@ -6,7 +6,8 @@ import {
 import type { ReadSignal } from "@tk-reawakened/platform-services";
 import { sha256Hex } from "./document-history.ts";
 import { prepareNativeRegionBrush, type NativeRegionBrush, type NativeRegionBrushEvidence } from "./native-region-brush.ts";
-import { planSceneTileSlots, type SceneTileCrop } from "./scene-tile-slots.ts";
+import { planSceneTileSlots, sceneTileAnimationNames, type SceneTileCrop, type SceneTileSlotPlan } from "./scene-tile-slots.ts";
+import { linkFor, reservedFolder } from "./reserved-folders.ts";
 import { curationOverlayFs, curationPathKey, type CurationProjectInputs, type CurationReadFs } from "./tileset-curation-project.ts";
 
 const MAX_NATIVE_DOCUMENT_BYTES = 4 * 1024 * 1024;
@@ -76,6 +77,8 @@ export type NativeTilesetCurationResult =
 export type NativeTilesetCurationPorts = {
   /** The existing project asset resolver used by native scene output preparation. */
   readonly resolveCrop: (sample: NativeTileSample) => Promise<SceneTileCrop | null>;
+  /** Refuse a generated path with a conflicting filesystem entry or scene-output claim. */
+  readonly validateGeneratedOutput: (path: string, producerTilesetPath: string) => Promise<string | null>;
 };
 export type PlanNativeTilesetCurationOptions = {
   readonly inventory: CurationProjectInputs;
@@ -160,55 +163,115 @@ function snapshotOverlay(
   for (const record of extra) changes.set(curationPathKey(record.path), { path: record.path, bytes: record.bytes });
   return curationOverlayFs(input.fs, projectId, changes, signal);
 }
+type OutputPhase = { readonly tilesets: ReadonlyMap<string, TilesetRecord>; readonly tiles: ReadonlyMap<string, TileRecord> };
+type PlannedOutputSet = {
+  readonly phase: number;
+  readonly set: TilesetRecord;
+  readonly plan: Extract<SceneTileSlotPlan, { readonly ok: true }>;
+  readonly order: number;
+  readonly expectedPaths: readonly string[];
+};
 async function validateOutputs(
-  proposedTilesets: ReadonlyMap<string, TilesetRecord>,
-  proposedTiles: ReadonlyMap<string, TileRecord>,
+  phases: readonly OutputPhase[],
   projectFolder: string,
-  resolveCrop: NativeTilesetCurationPorts["resolveCrop"],
-): Promise<{ readonly ok: true; readonly outputs: readonly NativeTilesetOutputEvidence[] } | Failure> {
+  ports: NativeTilesetCurationPorts,
+): Promise<{ readonly ok: true; readonly before: readonly NativeTilesetOutputEvidence[]; readonly after: readonly NativeTilesetOutputEvidence[] } | Failure> {
   const targets = new Map<string, string>();
-  const outputEvidence: NativeTilesetOutputEvidence[] = [];
-  for (const set of proposedTilesets.values()) {
-    const target = identity(set.tileset.outputBinding.target);
-    const previous = targets.get(target);
-    if (previous !== undefined) return failure(`${set.path}.outputBinding.target`, `Generated output also belongs to ${previous}.`);
-    targets.set(target, set.path);
+  const planned: PlannedOutputSet[] = [];
+  const outputOwners = new Map<string, { readonly path: string; readonly producer: string }>();
+  const evidence: NativeTilesetOutputEvidence[][] = phases.map(() => []);
+  const addOutput = (path: string, producer: string): Failure | null => {
+    const key = identity(path);
+    const previous = outputOwners.get(key);
+    if (previous !== undefined && identity(previous.producer) !== identity(producer)) {
+      return failure(path, `Generated output also belongs to ${previous.producer}.`);
+    }
+    outputOwners.set(key, { path, producer });
+    return null;
+  };
+  for (const [phase, input] of phases.entries()) {
+    for (const set of input.tilesets.values()) {
+      const target = identity(set.tileset.outputBinding.target);
+      const previous = targets.get(target);
+      if (previous !== undefined && identity(previous) !== identity(set.path)) return failure(`${set.path}.outputBinding.target`, `Generated output also belongs to ${previous}.`);
+      targets.set(target, set.path);
+    }
+    let order = 0;
+    for (const set of input.tilesets.values()) {
+      const producerOrder = order;
+      order += 1;
+      const members: { readonly path: string; readonly tile: NativeTile }[] = [];
+      for (const member of set.tileset.tiles) {
+        const record = input.tiles.get(identity(member.tile));
+        if (record === undefined) return failure(`${set.path}.tiles`, `Member ${member.tile} has no standalone document.`);
+        if (record.tile.projection !== set.tileset.expects.projection) return failure(`${set.path}.tiles.${member.tile}`, "Tile projection differs from the owning palette.");
+        const samples = record.tile.visual.sample === undefined ? record.tile.visual.cels.map(({ sample }) => sample) : [record.tile.visual.sample];
+        if (samples.some((sample) => "file" in sample && (sample.rect[2] !== set.tileset.expects.cellSize[0] || sample.rect[3] !== set.tileset.expects.cellSize[1]))) {
+          return failure(`${set.path}.tiles.${member.tile}`, "Raster sample size differs from the owning palette cell size.");
+        }
+        members.push({ path: member.tile, tile: record.tile });
+      }
+      const detail = tilesetDetail(set.tileset.outputBinding.detail);
+      if (detail === undefined || detail.isometric || tileDimensions(detail).width !== set.tileset.expects.cellSize[0] || tileDimensions(detail).height !== set.tileset.expects.cellSize[1]) {
+        return failure(`${set.path}.outputBinding.detail`, "The direct generated output detail cannot represent the palette cell size.");
+      }
+      const plan = planSceneTileSlots(set.tileset.outputBinding, members, projectFolder);
+      if (!plan.ok) return { ok: false, problems: plan.problems.map((problem) => ({ path: `${set.path}:${problem.path}`, message: problem.message })) };
+      const link = linkFor({ projectFolder: "" }, "tiles", set.tileset.outputBinding.target);
+      if (!link.inside) return failure(`${set.path}.outputBinding.target`, "Generated tilesets must have a .tst destination under Tiles/.");
+      const tstPath = `${reservedFolder({ projectFolder }, "tiles")}/${link.reference}`;
+      const expectedPaths = [tstPath];
+      for (const member of members) {
+        if (member.tile.visual.timeline === undefined) continue;
+        const names = await sceneTileAnimationNames(tstPath, link.reference, member.path);
+        expectedPaths.push(names.path);
+      }
+      for (const path of expectedPaths) {
+        const conflict = addOutput(path, set.path);
+        if (conflict !== null) return conflict;
+      }
+      planned.push({ phase, set, plan, order: producerOrder, expectedPaths });
+    }
   }
-  for (const set of proposedTilesets.values()) {
-    const members: { readonly path: string; readonly tile: NativeTile }[] = [];
-    for (const member of set.tileset.tiles) {
-      const record = proposedTiles.get(identity(member.tile));
-      if (record === undefined) return failure(`${set.path}.tiles`, `Member ${member.tile} has no standalone document.`);
-      if (record.tile.projection !== set.tileset.expects.projection) return failure(`${set.path}.tiles.${member.tile}`, "Tile projection differs from the owning palette.");
-      const samples = record.tile.visual.sample === undefined ? record.tile.visual.cels.map(({ sample }) => sample) : [record.tile.visual.sample];
-      if (samples.some((sample) => "file" in sample && (sample.rect[2] !== set.tileset.expects.cellSize[0] || sample.rect[3] !== set.tileset.expects.cellSize[1]))) {
-        return failure(`${set.path}.tiles.${member.tile}`, "Raster sample size differs from the owning palette cell size.");
-      }
-      members.push({ path: member.tile, tile: record.tile });
+  for (const { path, producer } of outputOwners.values()) {
+    const refusal = await ports.validateGeneratedOutput(path, producer);
+    if (refusal !== null) return failure(path, refusal);
+  }
+  const jobs = planned.flatMap((entry) => entry.plan.jobs.map((job) => ({ entry, job })));
+  jobs.sort((a, b) => {
+    const aManaged = a.job.group.startsWith("managed:");
+    const bManaged = b.job.group.startsWith("managed:");
+    if (aManaged !== bManaged) return aManaged ? -1 : 1;
+    if (a.job.group !== b.job.group) return a.job.group < b.job.group ? -1 : 1;
+    return a.entry.phase - b.entry.phase || a.entry.order - b.entry.order || a.job.slot - b.job.slot;
+  });
+  for (const { entry, job } of jobs) {
+    const { set } = entry;
+    let crop: SceneTileCrop | null;
+    try { crop = await ports.resolveCrop(job.sample); }
+    catch (error) { return failure(`${set.path}:${job.path}`, `Cannot resolve output sample: ${describe(error)}`); }
+    if (crop !== null && (crop.rect[2] !== set.tileset.expects.cellSize[0] || crop.rect[3] !== set.tileset.expects.cellSize[1])) {
+      return failure(`${set.path}:${job.path}`, "Resolved sample dimensions differ from the owning palette cell size.");
     }
-    const detail = tilesetDetail(set.tileset.outputBinding.detail);
-    if (detail === undefined || detail.isometric || tileDimensions(detail).width !== set.tileset.expects.cellSize[0] || tileDimensions(detail).height !== set.tileset.expects.cellSize[1]) {
-      return failure(`${set.path}.outputBinding.detail`, "The direct generated output detail cannot represent the palette cell size.");
+    const result = job.resolve(crop);
+    if (!result.ok) return failure(`${set.path}:${result.problem.path}`, result.problem.message);
+  }
+  for (const entry of planned) {
+    const built = await entry.plan.finish();
+    if (!built.ok) return { ok: false, problems: built.problems.map((problem) => ({ path: `${entry.set.path}:${problem.path}`, message: problem.message })) };
+    const actualPaths = new Set(built.outputs.map(({ path }) => identity(path)));
+    if (actualPaths.size !== entry.expectedPaths.length || entry.expectedPaths.some((path) => !actualPaths.has(identity(path)))) {
+      return failure(entry.set.path, "Generated output paths changed after validation.");
     }
-    const plan = planSceneTileSlots(set.tileset.outputBinding, members, projectFolder);
-    if (!plan.ok) return { ok: false, problems: plan.problems.map((problem) => ({ path: `${set.path}:${problem.path}`, message: problem.message })) };
-    for (const job of plan.jobs) {
-      let crop: SceneTileCrop | null;
-      try { crop = await resolveCrop(job.sample); }
-      catch (error) { return failure(`${set.path}:${job.path}`, `Cannot resolve output sample: ${describe(error)}`); }
-      if (crop !== null && (crop.rect[2] !== set.tileset.expects.cellSize[0] || crop.rect[3] !== set.tileset.expects.cellSize[1])) {
-        return failure(`${set.path}:${job.path}`, "Resolved sample dimensions differ from the owning palette cell size.");
-      }
-      const result = job.resolve(crop);
-      if (!result.ok) return failure(`${set.path}:${result.problem.path}`, result.problem.message);
+    for (const output of built.outputs) {
+      const refusal = await ports.validateGeneratedOutput(output.path, entry.set.path);
+      if (refusal !== null) return failure(output.path, refusal);
     }
-    const built = await plan.finish();
-    if (!built.ok) return { ok: false, problems: built.problems.map((problem) => ({ path: `${set.path}:${problem.path}`, message: problem.message })) };
     const outputs = [];
     for (const output of built.outputs) outputs.push({ path: output.path, sha256: await sha256Hex(output.bytes), byteLength: output.bytes.byteLength });
-    outputEvidence.push({ tilesetPath: set.path, targetPath: set.tileset.outputBinding.target, outputs });
+    evidence[entry.phase]!.push({ tilesetPath: entry.set.path, targetPath: entry.set.tileset.outputBinding.target, outputs });
   }
-  return { ok: true, outputs: outputEvidence };
+  return { ok: true, before: evidence[0] ?? [], after: evidence[1] ?? [] };
 }
 
 /** Stage native palette presentation or exact-byte copies, validating the complete proposed graph before returning targets. */
@@ -276,10 +339,11 @@ export async function planNativeTilesetCuration(options: PlanNativeTilesetCurati
   if (copied !== null && (owners.get(identity(copied.path)) ?? []).length !== 1) {
     return failure(copied.path, "The copied standalone tile must have exactly one destination palette owner.");
   }
-  const beforeOutputs = await validateOutputs(loaded.tilesets, loaded.tiles, options.projectFolder, ports.resolveCrop);
-  if (!beforeOutputs.ok) return beforeOutputs;
-  const afterOutputs = await validateOutputs(stagedTilesets, stagedTiles, options.projectFolder, ports.resolveCrop);
-  if (!afterOutputs.ok) return afterOutputs;
+  const outputs = await validateOutputs([
+    { tilesets: loaded.tilesets, tiles: loaded.tiles },
+    { tilesets: stagedTilesets, tiles: stagedTiles },
+  ], options.projectFolder, ports);
+  if (!outputs.ok) return outputs;
   const destinationBeforeFs = snapshotOverlay(loaded, input, options.projectId, options.signal);
   const destinationBefore = await prepareNativeRegionBrush({
     projectId: options.projectId, projectFolder: options.projectFolder, tilesetPath: destinationPalette.path,
@@ -312,8 +376,8 @@ export async function planNativeTilesetCuration(options: PlanNativeTilesetCurati
     afterMembers: [...stagedTilesets.values()].map(({ path, tileset }) => ({ path, members: tileset.tiles.map(({ tile }) => tile) })),
     appendedSlots: appendedSlots.length === 0 ? [] : [{ tilesetPath: edited.path, slots: appendedSlots }],
     evidence: loaded.evidence,
-    outputsBefore: beforeOutputs.outputs,
-    outputsAfter: afterOutputs.outputs,
+    outputsBefore: outputs.before,
+    outputsAfter: outputs.after,
     brushWitnesses,
   };
 }

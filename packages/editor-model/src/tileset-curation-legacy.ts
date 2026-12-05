@@ -303,8 +303,8 @@ function encodeRgbaForDetail(
   donorIndex: number,
 ): LegacyResult<TilesetTile> {
   const detail = tilesetDetail(detailCode);
-  if (detail === undefined || detail.isometric) return failure(destination, `unsupported destination detail ${detailCode}`, 4, donorPath, donorIndex);
-  if (width !== detail.size || height !== detail.size) return failure(destination, `donor is ${width}×${height}, but destination tiles are ${detail.size}×${detail.size}; resize is not permitted`, 4, donorPath, donorIndex);
+  if (detail === undefined || detail.isometric) return failure(donorPath, `destination ${destination}: unsupported detail ${detailCode}`, 4, donorPath, donorIndex);
+  if (width !== detail.size || height !== detail.size) return failure(donorPath, `destination ${destination}: donor is ${width}×${height}, but destination tiles are ${detail.size}×${detail.size}; resize is not permitted`, 4, donorPath, donorIndex);
   const pixels = new Uint8Array(detail.size * detail.size * detail.bytesPerPixel);
   const paletteLimit = detail.code === 5 || detail.code === 6 ? 16 : 256;
   for (let i = 0; i < detail.size * detail.size; i += 1) {
@@ -323,7 +323,7 @@ function encodeRgbaForDetail(
       continue;
     }
     if (detail.bytesPerPixel === 3) {
-      if (r === 0 && g === 1 && b === 2) return failure(destination, `donor ${donorPath} tile ${donorIndex} has an opaque pixel matching the destination transparency key`, 6 + i * 3, donorPath, donorIndex);
+      if (r === 0 && g === 1 && b === 2) return failure(donorPath, `destination ${destination}: donor ${donorPath} tile ${donorIndex} has an opaque pixel matching the destination transparency key`, 6 + i * 3, donorPath, donorIndex);
       pixels[offset] = r;
       pixels[offset + 1] = g;
       pixels[offset + 2] = b;
@@ -337,7 +337,7 @@ function encodeRgbaForDetail(
         break;
       }
     }
-    if (match < 0) return failure(destination, `donor ${donorPath} tile ${donorIndex} contains an opaque colour that detail ${detailCode} cannot represent`, 6 + i, donorPath, donorIndex);
+    if (match < 0) return failure(donorPath, `destination ${destination}: donor ${donorPath} tile ${donorIndex} contains an opaque colour that detail ${detailCode} cannot represent`, 6 + i, donorPath, donorIndex);
     pixels[offset] = match;
   }
   return ok({ pixels });
@@ -359,7 +359,7 @@ function convertTransfer(target: DraftState, targetPath: string, donor: DraftSta
       return ok(convertTilesetArtTileToIso(asRowMajorArtTile(rgba.value), donor.model.detail.size as 16 | 32, donorIndex - 1));
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
-      return failure(targetPath, message, 6, donorPath, donorIndex);
+      return failure(donorPath, `destination ${targetPath}: ${message}`, 6, donorPath, donorIndex);
     }
   }
   return encodeRgbaForDetail(new Uint8Array(rgba.value.pixels), rgba.value.width, rgba.value.height, target.model.detail.code, targetPath, donorPath, donorIndex);
@@ -392,10 +392,11 @@ export function insertLegacyTile(
 function decodeStrictGph(path: string, bytes: Uint8Array): LegacyResult<SingleTile> {
   const text = decodeCp1252(bytes, 0, bytes.length);
   const rawLines = text.split(/\r\n|\r|\n/);
+  const eofLine = rawLines.length + (rawLines.at(-1)!.trim().length > 0 ? 1 : 0);
   const lines = rawLines.flatMap((line, index) => line.trim().length === 0 ? [] : [{ line: line.trim(), number: index + 1 }]);
   const token = (index: number, label: string): LegacyResult<number> => {
     const entry = lines[index];
-    if (entry === undefined) return failure(path, `missing ${label}`, rawLines.length, null, null, GPH_SECTION);
+    if (entry === undefined) return failure(path, `missing ${label} at line ${eofLine}`, eofLine, null, null, GPH_SECTION);
     if (!/^[+-]?\d+$/.test(entry.line)) return failure(path, `invalid integer ${label} "${entry.line}" at line ${entry.number}`, entry.number, null, null, GPH_SECTION);
     const value = Number(entry.line);
     if (!Number.isSafeInteger(value)) return failure(path, `integer ${label} is out of range at line ${entry.number}`, entry.number, null, null, GPH_SECTION);
@@ -424,7 +425,7 @@ function decodeStrictGph(path: string, bytes: Uint8Array): LegacyResult<SingleTi
     const found = lines.length - index;
     if (found !== total) {
       const extra = lines[index + total];
-      const line = extra?.number ?? (rawLines.length + (rawLines.at(-1)!.trim().length > 0 ? 1 : 0));
+      const line = extra?.number ?? eofLine;
       return failure(path, `expected exactly ${total} samples, found ${found}: ${extra === undefined ? "missing sample at end of input" : "extra sample"} at line ${line}`, line, null, null, GPH_SECTION);
     }
     while (index < lines.length) {
@@ -437,7 +438,7 @@ function decodeStrictGph(path: string, bytes: Uint8Array): LegacyResult<SingleTi
   } else {
     let produced = 0;
     while (produced < total) {
-      if (index >= lines.length) return failure(path, `RLE stream ended after ${produced} of ${total} samples`, rawLines.length, null, null, GPH_SECTION);
+      if (index >= lines.length) return failure(path, `RLE stream ended after ${produced} of ${total} samples at line ${eofLine}`, eofLine, null, null, GPH_SECTION);
       const countEntry = lines[index]!;
       const countResult = token(index, "RLE count");
       if (!countResult.ok) return countResult;
@@ -445,7 +446,7 @@ function decodeStrictGph(path: string, bytes: Uint8Array): LegacyResult<SingleTi
       index += 1;
       if (count < 1 || count > total - produced) return failure(path, `RLE count ${count} at line ${countEntry.number} is outside the remaining ${total - produced} samples`, countEntry.number, null, null, GPH_SECTION);
       const valueEntry = lines[index];
-      if (valueEntry === undefined) return failure(path, `missing RLE value after line ${countEntry.number}`, countEntry.number, null, null, GPH_SECTION);
+      if (valueEntry === undefined) return failure(path, `missing RLE value after line ${countEntry.number} at end of input at line ${eofLine}`, eofLine, null, null, GPH_SECTION);
       const valueResult = token(index, "RLE value");
       if (!valueResult.ok) return valueResult;
       const bad = validateSample(valueResult.value, valueEntry.number);

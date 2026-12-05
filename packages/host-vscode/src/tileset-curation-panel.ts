@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import type { CurationRequest, TilesetCurationPort } from "@tk-reawakened/editor-model";
+import { releaseVscodeTilesetCurationPort } from "./tileset-curation-host.ts";
 import { handleTilesetCurationBridgeRequest, type TilesetCurationBridgeResponse } from "./tileset-curation-bridge.ts";
 
 export function openVscodeTilesetCurationPanel(
@@ -36,7 +37,7 @@ export function openVscodeTilesetCurationPanel(
       await panel.webview.postMessage(response);
     }
   });
-  panel.onDidDispose(() => { disposed = true; });
+  panel.onDidDispose(() => { disposed = true; releaseVscodeTilesetCurationPort(port); });
   panel.webview.html = html(panel.webview, context, "tileset-curation");
   return panel;
 }

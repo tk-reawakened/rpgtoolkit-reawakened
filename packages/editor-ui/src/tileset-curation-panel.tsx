@@ -9,7 +9,8 @@ interface CurationContext {
   readonly right: CurationSnapshot["right"];
   readonly index: number | null;
   readonly position: number;
-  readonly pageStart: number;
+  readonly pageStartLeft: number;
+  readonly pageStartRight: number;
   readonly columns: number;
   readonly nativePath: string;
   readonly insertDestination: string;
@@ -43,14 +44,14 @@ interface CurationContext {
 }
 
 const CURATION_COMMANDS = defineCommands<CurationContext>([
-  { id: "tilesetCuration.open", label: "Open tileset curator", description: "Open the shared two-pane tileset curator.", category: "View", enabled: (c) => !c.busy && !c.needsRecovery && !c.canCancelInsertion || "Finish recovery or the insertion preview first.", run: async (c) => { if (c.path !== null) await c.request({ action: "open", path: c.path }); } },
+  { id: "tilesetCuration.pageLeft", label: "Show Set A page", description: "Show another page of tiles in Set A.", category: "View", enabled: (c) => !c.busy || "Wait for the current request.", run: async (c) => { await c.request({ action: "page", pane: "left", start: c.pageStartLeft }); } },
+  { id: "tilesetCuration.pageRight", label: "Show Set B page", description: "Show another page of tiles in Set B.", category: "View", enabled: (c) => !c.busy || "Wait for the current request.", run: async (c) => { await c.request({ action: "page", pane: "right", start: c.pageStartRight }); } },
   { id: "tilesetCuration.chooseLeft", label: "Choose left tileset", description: "Choose the saved set shown in the left pane.", category: "Selection", enabled: (c) => !c.busy && !c.needsRecovery && !c.canCancelInsertion || "Wait for recovery or finish the insertion preview.", run: async (c) => { await c.request({ action: "choose", pane: "left", path: c.path, discardDraft: c.discardDraft }); } },
   { id: "tilesetCuration.chooseRight", label: "Choose right tileset", description: "Choose the saved set shown in the right pane.", category: "Selection", enabled: (c) => !c.busy && !c.needsRecovery && !c.canCancelInsertion || "Wait for recovery or finish the insertion preview.", run: async (c) => { await c.request({ action: "choose", pane: "right", path: c.path, discardDraft: c.discardDraft }); } },
   { id: "tilesetCuration.select", label: "Select tile", description: "Select a tile and make its set active for editing.", category: "Selection", enabled: (c) => c.canSelect && c[c.pane] !== null || "Choose a set and finish the insertion preview first.", run: async (c) => { await c.request({ action: "select", pane: c.pane, index: c.index }); } },
   { id: "tilesetCuration.activateLeft", label: "Edit Set A", description: "Make the left set the target of editing commands.", category: "Selection", enabled: (c) => c.canSelect && c.left !== null || "Choose a left set and finish the insertion preview first.", run: async (c) => { await c.request({ action: "select", pane: "left", index: c.left?.selected ?? null }); } },
   { id: "tilesetCuration.activateRight", label: "Edit Set B", description: "Make the right set the target of editing commands.", category: "Selection", enabled: (c) => c.canSelect && c.right !== null || "Choose a right set and finish the insertion preview first.", run: async (c) => { await c.request({ action: "select", pane: "right", index: c.right?.selected ?? null }); } },
   { id: "tilesetCuration.display", label: "Set tileset view columns", description: "Change the thumbnail view width without changing tile order.", category: "View", enabled: (c) => !c.busy || "Wait for the current request.", run: async (c) => { await c.request({ action: "display", columns: c.columns }); } },
-  { id: "tilesetCuration.page", label: "Page tileset thumbnails", description: "Show another page of tiles in a set.", category: "View", enabled: (c) => !c.busy || "Wait for the current request.", run: async (c) => { await c.request({ action: "page", pane: c.pane, start: c.pageStart }); } },
   { id: "tilesetCuration.insertionPage", label: "Page insertion preview", description: "Show another one-based page of previewed tiles.", category: "View", enabled: (c) => !c.busy && c.canCancelInsertion || "No insertion preview is waiting.", run: async (c) => { await c.request({ action: "insertion-preview-page", start: c.insertionPageStart }); } },
   { id: "tilesetCuration.delete", label: "Delete selected tile", description: "Remove the selected tile from the draft.", category: "Edit", enabled: (c) => c.canEditLegacy && c.hasSelectedLegacy || "Choose a legacy set with a selected tile.", run: async (c) => { await c.request({ action: "operate", operation: { kind: "delete" } }); } },
   { id: "tilesetCuration.blank", label: "Insert blank tile", description: "Insert a transparent tile into the draft.", category: "Edit", enabled: (c) => c.canEditLegacy || "Choose a legacy set.", run: async (c) => { await c.request({ action: "operate", operation: { kind: "blank" } }); } },
@@ -148,6 +149,14 @@ function RecoveryCard({ entry, initial, blocked, request }: {
 }
 
 export function TilesetCurationPanel({ port, initialRequest, onClose, onPublished }: TilesetCurationPanelProps) {
+  const receiver = useRef({ port, active: true, busyCount: 0 });
+  if (receiver.current.port !== port) {
+    const previous = receiver.current;
+    previous.active = false;
+    receiver.current = { port, active: true, busyCount: 0 };
+  }
+  const currentReceiver = receiver.current;
+  const isReceivingCurrent = (): boolean => receiver.current === currentReceiver && currentReceiver.active;
   const [snapshot, setSnapshot] = useState<CurationSnapshot | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [, refreshInputState] = useState(0);
@@ -156,19 +165,34 @@ export function TilesetCurationPanel({ port, initialRequest, onClose, onPublishe
   snapshotRef.current = snapshot;
   const busyRef = useRef(busy);
   busyRef.current = busy;
-  const busyCount = useRef(0);
-  const fields = useRef({ path: initialRequest.action === "open" ? initialRequest.path : null, pane: "left" as CurationPaneId, index: null as number | null, drag: null as { readonly pane: CurationPaneId; readonly index: number } | null, dropPosition: null as number | null, position: 1, pageStart: 1, insertionPageStart: 1, columns: 8, nativePath: "", insertDestination: "", gphWildcard: "", exportPath: "", reviewId: "", acceptedPath: null as string | null, discardDraft: false, acknowledgeIndices: false, acknowledgeFootprint: false, acknowledgeNonAtomic: false });
+  const fields = useRef({ path: initialRequest.action === "open" ? initialRequest.path : null, pane: "left" as CurationPaneId, index: null as number | null, drag: null as { readonly pane: CurationPaneId; readonly index: number } | null, dropPosition: null as number | null, position: 1, pageStartLeft: 1, pageStartRight: 1, insertionPageStart: 1, columns: 8, nativePath: "", insertDestination: "", gphWildcard: "", exportPath: "", reviewId: "", acceptedPath: null as string | null, discardDraft: false, acknowledgeIndices: false, acknowledgeFootprint: false, acknowledgeNonAtomic: false });
   const initialRequestRef = useRef(initialRequest);
+  useLayoutEffect(() => {
+    busyRef.current = false;
+    setBusy(false);
+    return () => { currentReceiver.active = false; };
+  }, [currentReceiver]);
   const request = async (item: CurationRequest): Promise<boolean> => {
-    if (busyCount.current > 0 && item.action !== "cancel") return false;
-    busyCount.current += 1;
+    if (!isReceivingCurrent() || (currentReceiver.busyCount > 0 && item.action !== "cancel")) return false;
+    currentReceiver.busyCount += 1;
     busyRef.current = true;
     setBusy(true);
     const previousPaths = snapshotRef.current?.review?.files.filter((file) => file.action !== "unchanged").map((file) => file.path) ?? [];
     try {
-      const result = await port.dispatch(item);
+      const result = await port.dispatch(item, isReceivingCurrent);
+      if (!isReceivingCurrent()) return false;
       if (!result.ok) { setMessage(result.error.message); return false; }
       snapshotRef.current = result.value;
+      if (item.action === "open") {
+        fields.current.pageStartLeft = result.value.left?.pageStart ?? fields.current.pageStartLeft;
+        fields.current.pageStartRight = result.value.right?.pageStart ?? fields.current.pageStartRight;
+      } else if (item.action === "page") {
+        if (item.pane === "left") fields.current.pageStartLeft = result.value.left?.pageStart ?? fields.current.pageStartLeft;
+        else fields.current.pageStartRight = result.value.right?.pageStart ?? fields.current.pageStartRight;
+      } else if (item.action === "choose") {
+        if (item.pane === "left") fields.current.pageStartLeft = result.value.left?.pageStart ?? fields.current.pageStartLeft;
+        else fields.current.pageStartRight = result.value.right?.pageStart ?? fields.current.pageStartRight;
+      }
       setSnapshot(result.value);
       const { acceptedUnsaved } = result.value;
       if (fields.current.acceptedPath === null || !acceptedUnsaved.includes(fields.current.acceptedPath)) fields.current.acceptedPath = acceptedUnsaved[0] ?? null;
@@ -187,9 +211,11 @@ export function TilesetCurationPanel({ port, initialRequest, onClose, onPublishe
       if (result.value.closed) onClose();
       return true;
     } finally {
-      busyCount.current -= 1;
-      busyRef.current = busyCount.current > 0;
-      setBusy(busyRef.current);
+      currentReceiver.busyCount -= 1;
+      if (isReceivingCurrent()) {
+        busyRef.current = currentReceiver.busyCount > 0;
+        setBusy(busyRef.current);
+      }
     }
   };
   const refreshInputs = (): void => refreshInputState((version) => version + 1);
@@ -217,6 +243,8 @@ export function TilesetCurationPanel({ port, initialRequest, onClose, onPublishe
     const hasSelection = destination !== null && destination.selected !== null;
     if (key === "left" || key === "right") return current?.[key] ?? null;
     if (key === "needsRecovery") return needsRecovery;
+    if (key === "pageStartLeft") return current?.left?.pageStart ?? fields.current.pageStartLeft;
+    if (key === "pageStartRight") return current?.right?.pageStart ?? fields.current.pageStartRight;
     if (key === "canSelect") return canSelect;
     if (key === "canDragMove") return editable && (destination !== null || donor !== null);
     if (key === "validPosition") return Number.isSafeInteger(fields.current.position) && fields.current.position > 0;
@@ -282,12 +310,12 @@ export function TilesetCurationPanel({ port, initialRequest, onClose, onPublishe
         <span>{row.label}</span>{row.problem !== null && <small>{row.problem}</small>}
       </button>)}
     </div>
-    <div class="tkr-curation-pages"><label>Page start <input type="number" min="1" max={Math.max(1, pane?.tileCount ?? 1)} value={pane?.pageStart ?? 1} onInput={(event) => { updateInput("pane", paneId); updateInput("pageStart", Math.max(1, Math.min(pane?.tileCount ?? 1, Number(event.currentTarget.value) || 1))); }} /></label><span>{pane === null || pane.tileCount === 0 ? "0 tiles" : `${pane.pageStart}–${Math.min(pane.pageStart + pane.rows.length - 1, pane.tileCount)} of ${pane.tileCount}`}</span><CommandButton command="tilesetCuration.page">Show page</CommandButton></div>
+    <div class="tkr-curation-pages"><label>Page start <input type="number" min="1" max={Math.max(1, pane?.tileCount ?? 1)} value={paneId === "left" ? fields.current.pageStartLeft : fields.current.pageStartRight} onInput={(event) => { fields.current.pane = paneId; updateInput(paneId === "left" ? "pageStartLeft" : "pageStartRight", Math.max(1, Math.min(pane?.tileCount ?? 1, Number(event.currentTarget.value) || 1))); }} /></label><span>{pane === null || pane.tileCount === 0 ? "0 tiles" : `${pane.pageStart}–${Math.min(pane.pageStart + pane.rows.length - 1, pane.tileCount)} of ${pane.tileCount}`}</span><CommandButton command={paneId === "left" ? "tilesetCuration.pageLeft" : "tilesetCuration.pageRight"}>Show page</CommandButton></div>
   </section>;
   const selectedPane = snapshot?.[snapshot.activePane] ?? null;
   const selectedRow = selectedPane?.rows.find((row) => row.index === selectedPane.selected) ?? null;
   return <CommandScope as="section" commands={commands} class="tkr-curation" aria-label="Curate tilesets">
-    <header><div><h1>Curate tilesets</h1><p>{snapshot?.owner.mainPath}</p></div><label>Columns <select aria-label="Thumbnail columns" value={snapshot?.columns ?? 8} onChange={(event) => { updateInput("columns", Number(event.currentTarget.value)); commands.execute("tilesetCuration.display"); }}>{Array.from({ length: 32 }, (_, index) => <option value={index + 1}>{index + 1}</option>)}</select></label></header>
+    <header><div><h1 tabIndex={-1}>Curate tilesets</h1><p>{snapshot?.owner.mainPath}</p></div><label>Columns <select aria-label="Thumbnail columns" value={snapshot?.columns ?? 8} onChange={(event) => { updateInput("columns", Number(event.currentTarget.value)); commands.execute("tilesetCuration.display"); }}>{Array.from({ length: 32 }, (_, index) => <option value={index + 1}>{index + 1}</option>)}</select></label></header>
     {message && <p role="status" aria-live="polite">{message}</p>}
     {needsRecovery && <p class="tkr-curation-recovery-warning" role="status">A failed publication left this draft available for inspection. Review fresh remaining or inverse recovery, or discard the draft before normal editing.</p>}
     <div class="tkr-curation-toolbar"><CommandButton command="tilesetCuration.undo">Undo</CommandButton><CommandButton command="tilesetCuration.redo">Redo</CommandButton><label>Position <input type="number" min="1" value={fields.current.position} disabled={busy || needsRecovery || insertionPreview !== null} onInput={(event) => updateInput("position", Number(event.currentTarget.value))} /></label><CommandButton command="tilesetCuration.move">Move</CommandButton><label>Native transfer destination path <input aria-label="Native transfer destination path" value={fields.current.insertDestination} disabled={busy || needsRecovery || insertionPreview !== null} onInput={(event) => updateInput("insertDestination", event.currentTarget.value)} /></label><CommandButton command="tilesetCuration.insert">Insert from other set</CommandButton><CommandButton command="tilesetCuration.blank">Blank</CommandButton><CommandButton command="tilesetCuration.delete">Delete</CommandButton><CommandButton command="tilesetCuration.dedupe">Deduplicate</CommandButton><label>GPH wildcard <input aria-label="GPH wildcard" value={fields.current.gphWildcard} disabled={busy || needsRecovery || insertionPreview !== null} onInput={(event) => updateInput("gphWildcard", event.currentTarget.value)} /></label><CommandButton command="tilesetCuration.importGph">Import GPH</CommandButton><label>Export path <input aria-label="Export path" value={fields.current.exportPath} disabled={busy || needsRecovery || insertionPreview !== null} onInput={(event) => updateInput("exportPath", event.currentTarget.value)} /></label><CommandButton command="tilesetCuration.exportGph">Export GPH</CommandButton></div>
@@ -309,7 +337,7 @@ export function TilesetCurationPanel({ port, initialRequest, onClose, onPublishe
     </div>
     {(!needsRecovery || snapshot?.review?.purpose !== "initial") && snapshot?.review !== null && snapshot?.review !== undefined && <section class="tkr-curation-review" aria-label="Review changes"><h2>{snapshot.review.purpose === "initial" ? "Review changes" : snapshot.review.purpose === "remaining" ? "Review remaining changes" : "Review inverse restore"}</h2>{snapshot.review.files.map((file) => <article><h3>{file.path} · {file.action}</h3><p>{file.explanation}</p><div><b>Before</b> {file.beforeOrder.join(" → ") || "empty"}</div><div><b>After</b> {file.afterOrder.join(" → ") || "empty"}</div></article>)}
       <h3>Known uses</h3><ul>{snapshot.review.knownUses.map((use) => <li>{use.path} · {use.location}: {use.message}</li>)}</ul><h3>Uncertain or unexamined uses</h3><ul>{snapshot.review.uncertainUses.map((use) => <li>{use.path} · {use.location}: {use.message}</li>)}</ul><h3>Rebuilds and refusals</h3><ul>{[...snapshot.review.rebuildPaths.map((path) => `${path}: rebuild required`), ...snapshot.review.refusals.map((use) => `${use.path} · ${use.location}: ${use.message}`)].map((entry) => <li>{entry}</li>)}</ul>
-      {snapshot.review.changedIndices && <label><input type="checkbox" checked={fields.current.acknowledgeIndices} disabled={busy || insertionPreview !== null || needsRecovery && snapshot.review.purpose === "initial"} onChange={(event) => updateInput("acknowledgeIndices", event.currentTarget.checked)} /> I understand numeric references may change</label>}{snapshot.review.changedBrushFootprint && <label><input type="checkbox" checked={fields.current.acknowledgeFootprint} disabled={busy || insertionPreview !== null || needsRecovery && snapshot.review.purpose === "initial"} onChange={(event) => updateInput("acknowledgeFootprint", event.currentTarget.checked)} /> I acknowledge the brush footprint change</label>}{snapshot.review.nonAtomicCreation && <label><input type="checkbox" checked={fields.current.acknowledgeNonAtomic} disabled={busy || insertionPreview !== null || needsRecovery && snapshot.review.purpose === "initial"} onChange={(event) => updateInput("acknowledgeNonAtomic", event.currentTarget.checked)} /> I understand new-file creation is non-atomic</label>}
+      {snapshot.review.changedIndices && <label><input type="checkbox" checked={fields.current.acknowledgeIndices} disabled={busy || insertionPreview !== null || needsRecovery && snapshot.review.purpose === "initial"} onChange={(event) => updateInput("acknowledgeIndices", event.currentTarget.checked)} /> I understand existing numeric references are not rewritten; untouched references may now point to different tiles or become invalid.</label>}{snapshot.review.changedBrushFootprint && <label><input type="checkbox" checked={fields.current.acknowledgeFootprint} disabled={busy || insertionPreview !== null || needsRecovery && snapshot.review.purpose === "initial"} onChange={(event) => updateInput("acknowledgeFootprint", event.currentTarget.checked)} /> I acknowledge the brush footprint change</label>}{snapshot.review.nonAtomicCreation && <label><input type="checkbox" checked={fields.current.acknowledgeNonAtomic} disabled={busy || insertionPreview !== null || needsRecovery && snapshot.review.purpose === "initial"} onChange={(event) => updateInput("acknowledgeNonAtomic", event.currentTarget.checked)} /> I understand an external file created at this path during creation can be overwritten.</label>}
       <p role="note">Successful confirmation starts fresh structural Undo history. Reversing a published change requires reviewed recovery, not the prior Undo stack.</p><CommandButton command="tilesetCuration.confirm">Confirm this review</CommandButton></section>}
     <section class="tkr-curation-recovery" aria-label="Curation recovery"><h2>Recovery</h2><CommandButton command="tilesetCuration.recoveryList">Refresh recovery</CommandButton>
       {snapshot?.recovery.map((entry) => <RecoveryCard key={entry.id} entry={entry} initial={initialRequest.action === "recover" && initialRequest.groupId === entry.id ? initialRequest : null} blocked={busy || insertionPreview !== null} request={request} />)}

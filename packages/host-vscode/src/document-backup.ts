@@ -1,46 +1,85 @@
-import { kindById, markRecoveredDocumentDirty, type AnyDocument, type ApplyOptions, type ApplyResult, type HeldText, type ConflictChoice, type ConflictResult, type DocumentIdentity, type DocumentKind, type DocumentSnapshot, type DocumentStorage, type ExternalCheck, type ExternalChange, type HistoryReason, type HistoryResult, type OpenError, type RevertResult, type SaveFailure, type SaveOptions, type SaveResult } from "@tk-reawakened/editor-model";
+import { kindById, markRecoveredDocumentDirty, type AnyDocument, type ApplyOptions, type ApplyResult, type CurationPendingState, type HeldText, type ConflictChoice, type ConflictResult, type DocumentIdentity, type DocumentKind, type DocumentSnapshot, type DocumentStorage, type ExternalCheck, type ExternalChange, type HistoryReason, type HistoryResult, type OpenError, type RevertResult, type SaveFailure, type SaveOptions, type SaveResult } from "@tk-reawakened/editor-model";
 import type { PlatformResult } from "@tk-reawakened/platform-services";
 
 /**
- * A hot-exit backup is the document's own bytes. A document holding text a field cannot store yet (ADR 0022 D16.3) cannot
- * put it in those bytes, so its backup is an envelope: this line, the held text as one JSON line, then the bytes. A file
- * of any kind the editor opens starts with its own header, never with this line, and a backup without held text is the
- * bare bytes, exactly as before.
+ * A hot-exit backup is the document's own bytes. Held field text or reviewed curation authority uses a versioned envelope
+ * followed by those bytes. The older held-text envelope remains readable; ordinary backups stay as bare document bytes.
  */
 const HELD_ENVELOPE = "TKR-HELD-TEXT-1\n";
+const BACKUP_ENVELOPE = "TKR-DOCUMENT-BACKUP-2\n";
 
-/** The bytes VS Code keeps for `document`: its stored values, and the text its fields hold if any. */
-export function encodeBackup(document: Pick<AnyDocument, "serialize" | "getSnapshot">): Uint8Array {
+/** The bytes VS Code keeps for `document`, its held field text, and pending reviewed curation authority. */
+export function encodeBackup(document: Pick<AnyDocument, "serialize" | "getSnapshot">, pending: CurationPendingState | null = null): Uint8Array {
   const bytes = document.serialize();
-  const held = (document.getSnapshot() as { readonly heldText?: Readonly<Record<string, HeldText>> }).heldText;
-  if (held === undefined || Object.keys(held).length === 0) return bytes;
-  const head = new TextEncoder().encode(`${HELD_ENVELOPE}${JSON.stringify(held)}\n`);
+  const snapshot = document.getSnapshot();
+  const held = parseHeldText("heldText" in snapshot ? snapshot.heldText : {});
+  if (pending === null) {
+    if (Object.keys(held).length === 0) return bytes;
+    const head = new TextEncoder().encode(`${HELD_ENVELOPE}${JSON.stringify(held)}\n`);
+    const out = new Uint8Array(head.length + bytes.length);
+    out.set(head);
+    out.set(bytes, head.length);
+    return out;
+  }
+  const head = new TextEncoder().encode(`${BACKUP_ENVELOPE}${JSON.stringify({ held, pending })}\n`);
   const out = new Uint8Array(head.length + bytes.length);
   out.set(head);
   out.set(bytes, head.length);
   return out;
 }
 
-/** Split a backup into the document's bytes and the text its fields held. */
-export function decodeBackup(backup: Uint8Array): { readonly bytes: Uint8Array; readonly held: Readonly<Record<string, HeldText>> } {
-  const magic = new TextEncoder().encode(HELD_ENVELOPE);
-  if (backup.length < magic.length || magic.some((byte, index) => backup[index] !== byte)) return { bytes: backup, held: {} };
+/** Split a backup into its document bytes, held field text, and pending curation authority. */
+export function decodeBackup(backup: Uint8Array): { readonly bytes: Uint8Array; readonly held: Readonly<Record<string, HeldText>>; readonly pending: CurationPendingState | null } {
+  const decoder = new TextDecoder();
+  const newMagic = new TextEncoder().encode(BACKUP_ENVELOPE);
+  const oldMagic = new TextEncoder().encode(HELD_ENVELOPE);
+  const startsWith = (magic: Uint8Array): boolean => backup.length >= magic.length && magic.every((byte, index) => backup[index] === byte);
+  if (!startsWith(newMagic) && !startsWith(oldMagic)) return { bytes: backup, held: {}, pending: null };
+  const magic = startsWith(newMagic) ? newMagic : oldMagic;
   const end = backup.indexOf(0x0a, magic.length);
-  if (end < 0) return { bytes: backup, held: {} };
+  if (end < 0) {
+    if (magic === newMagic) throw new Error("The curation backup envelope is incomplete.");
+    return { bytes: backup, held: {}, pending: null };
+  }
   try {
-    const parsed = JSON.parse(new TextDecoder().decode(backup.subarray(magic.length, end))) as Record<string, HeldText>;
-    const held: Record<string, HeldText> = {};
-    for (const [field, value] of Object.entries(parsed)) {
-      if (typeof value?.text === "string" && typeof value.message === "string") held[field] = { text: value.text, message: value.message };
+    const parsed: unknown = JSON.parse(decoder.decode(backup.subarray(magic.length, end)));
+    if (magic === newMagic) {
+      if (typeof parsed !== "object" || parsed === null || !("held" in parsed) || !("pending" in parsed)) throw new Error("The curation backup envelope is invalid.");
+      const held = parseHeldText(parsed.held);
+      const pending = parsePendingCuration(parsed.pending);
+      if (pending === null) throw new Error("The curation backup is missing its pending authority.");
+      return { bytes: backup.subarray(end + 1), held, pending };
     }
-    return { bytes: backup.subarray(end + 1), held };
-  } catch {
-    return { bytes: backup, held: {} };
+    return { bytes: backup.subarray(end + 1), held: parseHeldText(parsed), pending: null };
+  } catch (error) {
+    if (magic === newMagic) throw error;
+    return { bytes: backup, held: {}, pending: null };
   }
 }
 
+function parseHeldText(value: unknown): Readonly<Record<string, HeldText>> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  const held: Record<string, HeldText> = {};
+  for (const [field, entry] of Object.entries(value)) {
+    if (typeof entry !== "object" || entry === null || !("text" in entry) || !("message" in entry)) continue;
+    if (typeof entry.text === "string" && typeof entry.message === "string") held[field] = { text: entry.text, message: entry.message };
+  }
+  return held;
+}
+
+function parsePendingCuration(value: unknown): CurationPendingState | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)
+    || !("path" in value) || !("groupId" in value) || !("acceptedEditId" in value) || !("acceptedRevision" in value)) return null;
+  return typeof value.path === "string" && value.path !== ""
+    && typeof value.groupId === "string" && value.groupId !== ""
+    && typeof value.acceptedEditId === "string" && value.acceptedEditId !== ""
+    && typeof value.acceptedRevision === "number" && Number.isSafeInteger(value.acceptedRevision) && value.acceptedRevision >= 0
+    ? { path: value.path, groupId: value.groupId, acceptedEditId: value.acceptedEditId, acceptedRevision: value.acceptedRevision }
+    : null;
+}
+
 export type BackupRecoveryResult =
-  | { readonly ok: true; readonly document: AnyDocument }
+  | { readonly ok: true; readonly document: AnyDocument; readonly pending: CurationPendingState | null }
   | { readonly ok: false; readonly error: OpenError };
 
 /** A legacy hot-exit backup has no original disk baseline. Preserve it and require an explicit choice. */
@@ -61,6 +100,7 @@ export async function recoverDocument(kind: DocumentKind, storage: DocumentStora
     ...(storage.history === undefined ? {} : { history: storage.history }),
   };
   const decoded = decodeBackup(backup);
+  if (decoded.pending !== null && decoded.pending.path !== identity.path) throw new Error(`The curation backup authority is for ${decoded.pending.path}, not ${identity.path}.`);
   const recovered = kind.create(recordingStorage, identity, decoded.bytes.slice());
   if (!recovered.ok) return recovered;
   // A kind with a harmless command recovers through it, so the recovered document has a history; one without is dirtied directly.
@@ -78,7 +118,7 @@ export async function recoverDocument(kind: DocumentKind, storage: DocumentStora
   }
   const guarded = new RecoveryDocument(kind, recovered.document, marker !== null, storage, () => lastRead, (bytes) => { expected = bytes; });
   await guarded.checkExternal();
-  return { ok: true, document: guarded as unknown as AnyDocument };
+  return { ok: true, document: guarded as unknown as AnyDocument, pending: decoded.pending };
 }
 
 /** Recover a main-file backup: `recoverDocument` for the `.gam` kind. */

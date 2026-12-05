@@ -2,7 +2,7 @@ import { expandTileToRgba, tilesetDetail, utf8Decode, utf8Encode } from "@tk-rea
 import { documentId, readTile, readTileset } from "@tk-reawakened/native-data";
 import { platformError, platformOk, type PlatformResult, type ReadSignal } from "@tk-reawakened/platform-services";
 import { checkpointFilePath, type CheckpointGroup, type CurationPublicationAuthority } from "./checkpoint-groups.ts";
-import { createSceneBuildOwnershipReader } from "./scene-build-ownership.ts";
+import { inspectSceneBuildOutput, createSceneBuildOwnershipReader } from "./scene-build-ownership.ts";
 import { reservedFolder } from "./reserved-folders.ts";
 import { encodeSceneTileCrop } from "./scene-tile-encoder.ts";
 import { createCurationArtwork } from "./tileset-curation-artwork.ts";
@@ -27,14 +27,14 @@ import type {
 
 type PaneDraft = { readonly path: string; readonly kind: CurationAssetKind; readonly legacy: LegacyTilesetDraft | null; readonly members: readonly string[]; readonly selected: number | null; readonly pageStart: number };
 type Target = { readonly path: string; readonly bytes: Uint8Array | null; readonly expectedBefore: Uint8Array | null; readonly dependsOn: readonly string[] };
-type Draft = { readonly left: PaneDraft | null; readonly right: PaneDraft | null; readonly targets: ReadonlyMap<string, Target>; readonly readPaths: ReadonlySet<string>; readonly footprintChanged: boolean };
-type Reviewed = { readonly view: CurationReview; readonly targets: readonly Target[]; readonly inputs: CurationProjectInputs; readonly restores: string | null; readonly repairedLegacy: ReadonlySet<string> };
+type Draft = { readonly left: PaneDraft | null; readonly right: PaneDraft | null; readonly targets: ReadonlyMap<string, Target>; readonly readPaths: ReadonlySet<string>; readonly footprintChanged: boolean; readonly generatedOutputs: readonly { readonly path: string; readonly producer: string }[] };
+type Reviewed = { readonly view: CurationReview; readonly targets: readonly Target[]; readonly inputs: CurationProjectInputs; readonly restores: string | null; readonly repairedLegacy: ReadonlySet<string>; readonly generatedOutputs: readonly { readonly path: string; readonly producer: string }[]; readonly durableReceipts: ReadonlySet<string> };
 type InsertionPreview = { readonly kind: "gph" | "iso"; readonly candidate: Draft; readonly pane: CurationPaneId; readonly position: number; readonly labels: readonly string[]; pageStart: number; rows: readonly CurationTileRow[] | null };
 const PAGE_SIZE = 64;
 let sessionSequence = 0;
 const sameOwner = (left: { mainPath: string; projectFolder: string }, right: { mainPath: string; projectFolder: string }): boolean =>
   left.mainPath === right.mainPath && left.projectFolder === right.projectFolder;
-const emptyDraft = (): Draft => ({ left: null, right: null, targets: new Map(), readPaths: new Set(), footprintChanged: false });
+const emptyDraft = (): Draft => ({ left: null, right: null, targets: new Map(), readPaths: new Set(), footprintChanged: false, generatedOutputs: [] });
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
 const use = (path: string, message: string): CurationUse => ({ path, location: "", message });
 const count = (pane: PaneDraft): number => pane.legacy?.tileCount ?? pane.members.length;
@@ -136,8 +136,8 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     return snapshot.edits.at(-1)?.editId === pending.acceptedEditId && snapshot.readOnly === null
       && !snapshot.saving && (snapshot.conflict === null || repairing) && !edits.busy() && !edits.holdsDraft();
   };
-  const eligible = (captured: CurationProjectInputs, path: string, allowPending: boolean, repairing = false): string | null => {
-    const refusal = captured.savedRefusal(path);
+  const eligible = (captured: CurationProjectInputs, path: string, allowPending: boolean, repairing = false, allowAcceptedSave = false, allowAcceptedConflict = false): string | null => {
+    const refusal = captured.savedRefusal(path, allowAcceptedSave, allowAcceptedConflict);
     return refusal !== null && allowPending && pendingAllowed(path, repairing) ? null : refusal;
   };
   const nativeSavedRefusals = (captured: CurationProjectInputs): CurationUse[] =>
@@ -173,6 +173,36 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     const receipt = await ownership.readRecord(path);
     if (!receipt.ok) return receipt.error.message;
     return receipt.value === null ? null : `${path} retains generated-output ownership; use its native palette.`;
+  };
+  const validateGeneratedOutput = async (path: string, producer: string, captured: CurationProjectInputs, proposedPaths: ReadonlySet<string> | null = null): Promise<string | null> => {
+    try {
+      await scope(path);
+      await scope(producer);
+      const inspected = await inspectSceneBuildOutput({ fs: options.fs, storage: ownership, projectId: options.projectId, output: path });
+      if (!inspected.ok) return inspected.message;
+      const claim = inspected.inspection;
+      if (claim.path !== path) return `${path} resolves to a different project path (${claim.path}).`;
+      if (claim.pending) return `${path} has an unresolved generated-output claim.`;
+      if (claim.recordBytes !== null && claim.record === null) return `${path} has an unreadable generated-output ownership record.`;
+      if (claim.record !== null && (curationPathKey(claim.record.output) !== curationPathKey(path)
+        || curationPathKey(claim.record.producer) !== curationPathKey(producer))) {
+        return `${path} is already owned by another generated-output producer.`;
+      }
+      if (claim.record === null && claim.exists) return `${path} already exists without generated-output ownership.`;
+      for (const file of captured.files.values()) {
+        if (!/\.tkrtst$/i.test(file.path) || curationPathKey(file.path) === curationPathKey(producer)) continue;
+        const versions = file.origin === "unsaved" && file.savedBytes !== null && !sameCurationBytes(file.savedBytes, file.bytes)
+          && !proposedPaths?.has(curationPathKey(file.path)) ? [file.savedBytes, file.bytes] : [file.bytes];
+        for (const bytes of versions) {
+          if (bytes === null || file.readProblem !== null) return `Cannot verify generated-output claims in ${file.path}.`;
+          const palette = readTileset(utf8Decode(bytes));
+          if (!palette.ok) return `Cannot verify generated-output claims in ${file.path}: ${palette.problems.map((problem) => problem.message).join("; ")}`;
+          const output = [options.owner.projectFolder, palette.tileset.outputBinding.target].filter(Boolean).join("/");
+          if (curationPathKey(output) === curationPathKey(path)) return `${path} is claimed by ${file.path}.`;
+        }
+      }
+      return null;
+    } catch (error) { return messageOf(error); }
   };
   const capture = async (): Promise<CurationProjectInputs> => {
     controller.abort();
@@ -274,11 +304,13 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
           operation: operation.kind === "move" ? { kind: "reorder", tilesetPath: target.path, members } : {
             kind: "copy", sourceTilesetPath: source.path, destinationTilesetPath: target.path, sourceTilePath,
             newTilePath: newPath!, insertBeforeTilePath: target.members[operation.position - 1] ?? null,
-          }, ports: artwork,
+          },
+          ports: { ...artwork, validateGeneratedOutput: (path, producer) => validateGeneratedOutput(path, producer, overlay) },
         });
         if (!result.ok) throw new Error(result.problems.map((problem) => `${problem.path}: ${problem.message}`).join("; "));
         let next = draft;
         for (const change of result.targets) next = stage(next, change.path, change.afterBytes);
+        next = { ...next, generatedOutputs: result.outputsAfter.flatMap((entry) => entry.outputs.map((output) => ({ path: output.path, producer: entry.tilesetPath }))) };
         const changed = result.afterMembers.find((entry) => curationPathKey(entry.path) === curationPathKey(target.path));
         if (changed === undefined) throw new Error("The native planner did not return its destination membership.");
         const dependencies = changed.members.filter((path) => next.targets.get(curationPathKey(path))?.expectedBefore === null);
@@ -343,7 +375,7 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     } else setDraft(candidate);
   };
 
-  const review = async (targets: readonly Target[], purpose: CurationReview["purpose"], restores: string | null, repairPaths: readonly string[], notices: readonly { path: string; status: "retained" | "refused"; message: string }[] = []): Promise<void> => {
+  const review = async (targets: readonly Target[], purpose: CurationReview["purpose"], restores: string | null, repairPaths: readonly string[], notices: readonly { path: string; status: "retained" | "refused"; message: string }[] = [], durableReceipts: ReadonlySet<string> = new Set()): Promise<void> => {
     const captured = currentInputs();
     if (targets.length === 0) throw new Error(notices.map((entry) => entry.message).join("; ") || "There are no staged changes to review.");
     const savedBefore = (target: Target): Uint8Array | null => {
@@ -371,11 +403,15 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
         if (claim !== null) refusals.push(use(target.path, claim));
       }
     }
+    if (purpose === "initial") for (const output of draft.generatedOutputs) {
+      const refusal = await validateGeneratedOutput(output.path, output.producer, captured);
+      if (refusal !== null) refusals.push(use(output.path, refusal));
+    }
     if (targets.some((target) => /\.(?:tkrtst|tkrtle)$/i.test(target.path)) && !impact.nativeGraph.complete) refusals.push(...impact.nativeGraph.problems.map((problem) => use("(native ownership)", problem)));
     if (targets.some((target) => /\.(?:tkrtst|tkrtle)$/i.test(target.path))) refusals.push(...nativeSavedRefusals(captured));
     let footprintChanged = draft.footprintChanged;
     if (purpose !== "initial" && targets.some((target) => /\.(?:tkrtst|tkrtle)$/i.test(target.path))) {
-      const validated = await validateCurationNativeProposal({ current: captured, projectId: options.projectId, projectFolder: options.owner.projectFolder, targets });
+      const validated = await validateCurationNativeProposal({ current: captured, projectId: options.projectId, projectFolder: options.owner.projectFolder, targets, validateGeneratedOutput });
       refusals.push(...validated.problems.map((problem) => use(problem.path, problem.message)));
       footprintChanged = validated.footprintChanged;
     }
@@ -421,7 +457,7 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     };
     const stale = await captured.verify(new Map());
     if (stale !== null) throw new Error(stale);
-    reviewed = { view, targets, inputs: captured, restores, repairedLegacy };
+    reviewed = { view, targets, inputs: captured, restores, repairedLegacy, generatedOutputs: purpose === "initial" ? draft.generatedOutputs : [], durableReceipts };
     message = null;
   };
   const refreshRecovery = async (): Promise<readonly CheckpointGroup[]> => {
@@ -444,7 +480,8 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
       return { path: file.path, before: before.value?.bytes ?? null, after: after.value?.bytes ?? null };
     }));
     const result = await planCurationRecovery({ source: group, versions, current: currentInputs(), mode: request.mode, repairPaths: request.repairPaths, adoptPaths: request.adoptPaths });
-    await review(result.targets.map((target) => ({ ...target, expectedBefore: target.expectedBefore ?? null, dependsOn: target.dependsOn ?? [] })), request.mode, group.id, request.mode === "remaining" ? request.repairPaths : [], result.notices);
+    const durableReceipts = new Set(group.files.filter((file) => file.status === "written" && file.writeReceipt === true).map((file) => curationPathKey(file.path)));
+    await review(result.targets.map((target) => ({ ...target, expectedBefore: target.expectedBefore ?? null, dependsOn: target.dependsOn ?? [] })), request.mode, group.id, request.mode === "remaining" ? request.repairPaths : [], result.notices, durableReceipts);
   };
   const historyReview = async (request: Extract<CurationRequest, { action: "history-review" }>): Promise<void> => {
     if (draft.targets.size > 0) throw new Error("Apply or discard the current draft before reviewing a historical replacement.");
@@ -493,12 +530,17 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     if (accepted.view.changedIndices && !request.acknowledgeIndices) throw new Error("Acknowledge the changed legacy indices before applying.");
     if (accepted.view.changedBrushFootprint && !request.acknowledgeFootprint) throw new Error("Acknowledge the changed saved-brush footprint before applying.");
     if (accepted.view.nonAtomicCreation && !request.acknowledgeNonAtomic) throw new Error("Acknowledge the single-user, non-atomic file creation boundary before applying.");
+    const deletionPrerequisites = new Set(accepted.targets.filter((target) => target.bytes === null)
+      .flatMap((target) => target.dependsOn ?? []).map(curationPathKey));
+    const unchangedPrerequisites = accepted.targets.filter((target) => (!deletionPrerequisites.has(curationPathKey(target.path))
+      || accepted.durableReceipts.has(curationPathKey(target.path)))
+      && target.bytes !== null
+      && sameCurationBytes(target.expectedBefore, target.bytes)
+      && sameCurationBytes(accepted.inputs.files.get(curationPathKey(target.path))?.savedBytes ?? null, target.bytes)
+      && options.workspace.curationPending(target.path) === null).map((target) => target.path);
     const authority: CurationPublicationAuthority = {
       reviewId: accepted.view.id, purpose: accepted.view.purpose, restores: accepted.restores,
-      unchangedPrerequisites: accepted.targets.filter((target) => target.bytes !== null
-        && sameCurationBytes(target.expectedBefore, target.bytes)
-        && sameCurationBytes(accepted.inputs.files.get(curationPathKey(target.path))?.savedBytes ?? null, target.bytes)
-        && options.workspace.curationPending(target.path) === null).map((target) => target.path),
+      unchangedPrerequisites,
       isCurrent: () => isReceivingCurrent() && reviewed === accepted && options.isCurrent() && !controller.signal.aborted && accepted.inputs.isCurrent(),
       async validate(group) {
         const completed = new Map<string, Uint8Array | null>();
@@ -507,11 +549,24 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
           if (target === undefined) return "A checkpoint receipt is outside its reviewed target set.";
           completed.set(file.path, target.bytes);
         }
-        return accepted.inputs.verify(completed);
+        const stale = await accepted.inputs.verify(completed);
+        if (stale !== null) return stale;
+        const proposed = proposedCurationInputs(accepted.inputs, options.projectId, accepted.targets);
+        const proposedPaths = new Set(accepted.targets.map((target) => curationPathKey(target.path)));
+        for (const output of accepted.generatedOutputs) {
+          const refusal = await validateGeneratedOutput(output.path, output.producer, proposed, proposedPaths);
+          if (refusal !== null) return refusal;
+        }
+        return null;
       },
-      async guard(path) {
+      async guard(path, before, after) {
         try { await scope(path); } catch (error) { return messageOf(error); }
-        const refusal = eligible(accepted.inputs, path, accepted.view.purpose !== "initial", accepted.repairedLegacy.has(curationPathKey(path)));
+        const reviewed = accepted.targets.find((target) => target.path === path);
+        const exactAcceptedWrite = reviewed !== undefined
+          && sameCurationBytes(before, reviewed.expectedBefore)
+          && sameCurationBytes(after, reviewed.bytes);
+        const repairing = accepted.repairedLegacy.has(curationPathKey(path));
+        const refusal = eligible(accepted.inputs, path, accepted.view.purpose !== "initial", repairing, exactAcceptedWrite, exactAcceptedWrite && repairing);
         if (refusal !== null) return refusal;
         return /\.(?:tst|iso)$/i.test(path) ? claimed(path, accepted.inputs) : null;
       },
@@ -536,26 +591,44 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     const result = await options.workspace.checkpoints.publishCuration(prepared.value.id, authority);
     reviewed = null;
     needsRecovery = true;
-    await refreshRecovery();
     if (!result.ok) {
+      recovery = [recoveryEntry(prepared.value), ...recovery.filter((entry) => entry.id !== prepared.value.id)];
       message = `${result.error.message} Review checkpoint ${prepared.value.id} before any further writes.`;
       return;
     }
-    const failed = result.value.files.find((file) => file.status !== "written");
+    const publication = result.value;
+    published = publication.files.some((file) => file.writeReceipt);
+    recovery = [recoveryEntry(publication), ...recovery.filter((entry) => entry.id !== publication.id)];
+    const failed = publication.files.find((file) => file.status !== "written");
     if (failed !== undefined) {
       message = `Publication stopped at ${failed.path}: ${failed.message ?? failed.status}. Review the current remaining changes or inverse; nothing was blindly retried.`;
       return;
     }
-    draft = emptyDraft(); undo.length = 0; redo.length = 0; previews.clear(); insertion = null; needsRecovery = false;
-    await capture();
-    for (const pane of ["left", "right"] as const) if (previous[pane] !== null) {
-      const opened = openPane(previous[pane]!.path);
-      const index = previous[pane]!.selected;
-      const selected = index !== null && index <= count(opened) ? index : null;
-      draft = { ...draft, [pane]: { ...opened, selected, pageStart: pageFor(opened.pageStart, selected) } };
+    const publishedDraft: Draft = { ...emptyDraft(), left: previous.left, right: previous.right, readPaths: previous.readPaths };
+    draft = publishedDraft; undo.length = 0; redo.length = 0; previews.clear(); insertion = null; needsRecovery = false;
+    let refreshWarning: string | null = null;
+    try {
+      await capture();
+      for (const pane of ["left", "right"] as const) if (previous[pane] !== null) {
+        try {
+          const opened = openPane(previous[pane]!.path);
+          const index = previous[pane]!.selected;
+          const selected = index !== null && index <= count(opened) ? index : null;
+          draft = { ...draft, [pane]: { ...opened, selected, pageStart: pageFor(opened.pageStart, selected) } };
+        } catch (error) {
+          refreshWarning ??= `Could not refresh ${previous[pane]!.path}: ${messageOf(error)}`;
+          draft = { ...draft, [pane]: previous[pane] };
+        }
+      }
+    } catch (error) {
+      refreshWarning = `Could not refresh the published panes: ${messageOf(error)}`;
+      draft = publishedDraft;
     }
-    undo.length = 0; redo.length = 0; published = true;
-    message = "Curation saved. Native generated outputs are rebuilt by the existing preview and play providers when requested.";
+    undo.length = 0; redo.length = 0;
+    needsRecovery = false;
+    message = refreshWarning === null
+      ? "Curation saved. Native generated outputs are rebuilt by the existing preview and play providers when requested."
+      : `Curation saved. ${refreshWarning} Newer edits were retained; refresh the pane after saving or discarding them.`;
   };
 
   const paneSnapshot = async (pane: PaneDraft | null): Promise<CurationPane | null> => {

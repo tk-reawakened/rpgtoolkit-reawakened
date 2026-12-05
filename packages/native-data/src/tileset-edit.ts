@@ -21,7 +21,7 @@ const identity = (path: string): string => foldId(path.split("/").filter((part) 
 const fail = (path: string, message: string): TilesetEditResult => ({ ok: false, problems: [{ path, message, line: null }] });
 
 function parseRoot(text: string): YAMLMap | null {
-  const document = parseDocument(text, { version: "1.2", schema: "core" });
+  const document = parseDocument(text, { version: "1.2", schema: "core", keepSourceTokens: true });
   return document.errors.length === 0 && isMap(document.contents) ? document.contents : null;
 }
 function listNode(text: string, key: "tiles" | "slots"): YAMLSeq | null {
@@ -42,14 +42,44 @@ function itemLineEnd(text: string, offset: number): number {
   while (end < text.length && text[end] !== "\n") end += 1;
   return end < text.length ? end + 1 : end;
 }
-function sequenceItemSpan(text: string, item: Node, flow: boolean): readonly [number, number] | null {
+type SequenceItemSource = {
+  readonly start: readonly { readonly type: string; readonly offset: number }[];
+  readonly value?: unknown;
+};
+function sourceItemFor(sequence: YAMLSeq, item: Node): SequenceItemSource | null {
+  const source = sequence.srcToken;
+  if (source === undefined || (source.type !== "block-seq" && source.type !== "flow-collection")) return null;
+  return source.items.find((candidate) => candidate.value === item.srcToken) ?? null;
+}
+function sequenceItemSpan(text: string, sequence: YAMLSeq, item: Node): readonly [number, number] | null {
   if (!item.range) return null;
-  if (flow) return [item.range[0], item.range[2]];
-  return [itemLineStart(text, item.range[0]), itemLineEnd(text, item.range[2])];
+  const sourceItem = sourceItemFor(sequence, item);
+  if (sourceItem === null) return null;
+  if (sequence.flow === true) {
+    const attached = sourceItem.start.find(({ type }) => type === "anchor" || type === "tag" || type === "comment");
+    return [attached?.offset ?? item.range[0], item.range[2]];
+  }
+  const dash = sourceItem.start.find(({ type }) => type === "seq-item-ind");
+  if (dash === undefined) return null;
+  return [dash.offset, itemLineEnd(text, item.range[2])];
 }
 function recordTerminator(text: string, [start, end]: readonly [number, number]): string {
   if (end <= start || text[end - 1] !== "\n") return "";
   return end - start > 1 && text[end - 2] === "\r" ? "\r\n" : "\n";
+}
+function appendTileSourceItem(text: string, sequence: YAMLSeq, record: unknown): Splice | null {
+  if (sequence.flow === true) return appendSourceSequenceItem(text, sequence, record);
+  const first = sequence.items[0] as Node | undefined;
+  const firstSource = first === undefined ? null : sourceItemFor(sequence, first);
+  const dash = firstSource?.start.find(({ type }) => type === "seq-item-ind");
+  const last = sequence.items.at(-1) as Node | undefined;
+  if (dash === undefined || last?.range === undefined || last.range === null) return null;
+  const lineStart = itemLineStart(text, dash.offset);
+  const indent = text.slice(lineStart, dash.offset);
+  const at = itemLineEnd(text, last.range[2]);
+  const newline = lineEnding(text);
+  const prefix = at === text.length && (at === 0 || text[at - 1] !== "\n") ? newline : "";
+  return { start: at, end: at, text: `${prefix}${indent}- ${JSON.stringify(record)}${newline}` };
 }
 function reorderMembers(text: string, ordered: readonly string[]): { readonly text: string; readonly splice: Splice | null } | null {
   const sequence = listNode(text, "tiles");
@@ -64,7 +94,7 @@ function reorderMembers(text: string, ordered: readonly string[]): { readonly te
   const order = ordered.map((path) => indexes.get(identity(path)));
   if (order.some((index) => index === undefined) || new Set(order).size !== current.length) return null;
   if (order.every((index, target) => index === target)) return { text, splice: null };
-  const spans = sequence.items.map((item) => sequenceItemSpan(text, item as Node, sequence.flow === true));
+  const spans = sequence.items.map((item) => sequenceItemSpan(text, sequence, item as Node));
   if (spans.some((span) => span === null)) return null;
   const actual = spans as readonly (readonly [number, number])[];
   for (let index = 1; index < actual.length; index += 1) if (actual[index - 1]![1] > actual[index]![0]) return null;
@@ -183,15 +213,15 @@ function retireRows(text: string, retired: ReadonlySet<string>): { readonly text
       const previousRange = rangeOf(item.items[index - 1]?.value);
       const nextRange = rangeOf(item.items[index + 1]?.key);
       if (previousRange !== null) {
-        let start = previousRange[2];
-        while (start < celKeyRange[0] && text[start] !== ",") start += 1;
-        if (text[start] !== ",") return null;
-        splices.push({ start, end: celValueRange[2], text: "" });
+        const comma = flowComma(text, previousRange[2], celKeyRange[0]);
+        if (comma < 0) return null;
+        splices.push({ start: comma, end: comma + 1, text: "" });
+        splices.push({ start: celKeyRange[0], end: celValueRange[2], text: "" });
       } else if (nextRange !== null) {
-        let end = celValueRange[2];
-        while (end < nextRange[0] && text[end] !== ",") end += 1;
-        if (text[end] !== ",") return null;
-        splices.push({ start: celKeyRange[0], end: end + 1, text: "" });
+        const comma = flowComma(text, celValueRange[2], nextRange[0]);
+        if (comma < 0) return null;
+        splices.push({ start: celKeyRange[0], end: celValueRange[2], text: "" });
+        splices.push({ start: comma, end: comma + 1, text: "" });
       } else return null;
     } else {
       const start = itemLineStart(text, celKeyRange[0]);
@@ -256,7 +286,7 @@ export function editTilesetSource(text: string, edit: TilesetCurationEdit): Tile
     if (!newMembers.has(identity(path))) continue;
     const sequence = listNode(current, "tiles");
     if (!isSeq(sequence)) return fail("tiles", "The palette sequence could not be located in source text.");
-    const inserted = appendSourceSequenceItem(current, sequence, { tile: path });
+    const inserted = appendTileSourceItem(current, sequence, { tile: path });
     if (inserted === null) return fail("tiles", "The palette sequence cannot be safely extended in its source style.");
     current = applySplices(current, [inserted]);
     splices.push(inserted);

@@ -439,6 +439,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   let openNewBoard: (() => void) | null = null;
   let closeRecovery: (() => void) | null = null;
   let closeCurationReview: (() => void) | null = null;
+  let curationReviewOrigin: HTMLDialogElement | null = null;
   /** Each run's pane, by its tab key. A pane is hidden, never detached, while another tab is in front: moving the player's frame would reload it. */
   const runPanes = new Map<string, HTMLElement>();
   let runs = 0;
@@ -1132,6 +1133,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       const close = (): void => {
         if (closeCurationReview !== close) return;
         closeCurationReview = null;
+        if (curationReviewOrigin === origin) curationReviewOrigin = null;
         if (dialog.open) dialog.close();
         view.dispose();
         dialog.remove();
@@ -1143,6 +1145,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         resolve(null);
       };
       closeCurationReview = close;
+      curationReviewOrigin = origin ?? null;
+      dialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        dialog.querySelector<HTMLButtonElement>('[data-command="tilesetCuration.cancel"]')?.click();
+      });
       dialog.addEventListener("close", close, { once: true });
       dialog.showModal();
     });
@@ -1158,12 +1165,17 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     const dispose = (): void => {
       if (closeRecovery !== dispose) return;
       closeRecovery = null;
+      if (curationReviewOrigin === dialog) closeCurationReview?.();
       if (dialog.open) dialog.close();
       view.dispose();
       dialog.remove();
       if (!disposed) void tree.refresh();
     };
     closeRecovery = dispose;
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      dispose();
+    });
     dialog.addEventListener("close", dispose, { once: true });
     dialog.showModal();
   };
@@ -1361,6 +1373,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       set: (name) => { void services.settings.set("user", RUN_SETUP_SETTING, name); },
     },
     browser: { session: primaryBrowserSession, fs: services.fs, layout: projectLayout, openSource, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner) },
+    browserCurationPortForPath: (path) => webTilesetCurationPort(
+      project,
+      path === null ? { mainPath: main, layout: projectLayout } : shellOwnerForPath(path),
+      resolveCurationOwner,
+    ),
     onReturnFromVisit: async () => {
       const returned = await visits.returnFromVisit();
       if (!returned.ok) return returned.message;

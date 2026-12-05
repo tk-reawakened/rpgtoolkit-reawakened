@@ -310,6 +310,54 @@ async function resolveProjectPresence(
   }
   return { ok: true, present: false, path: null, kind: null };
 }
+export type SceneBuildOutputInspection = {
+  readonly path: string;
+  readonly record: SceneBuildRecord | SceneBuildRecordV2 | null;
+  readonly recordBytes: Uint8Array | null;
+  readonly exists: boolean;
+  readonly kind: DirectoryEntry["kind"] | null;
+  readonly pending: boolean;
+};
+
+/** Metadata-only ownership evidence shared by build review and curation. */
+export async function inspectSceneBuildOutput(options: {
+  readonly fs: Pick<FileSystemService, "read"> & Partial<Pick<FileSystemService, "list" | "listProject">>;
+  readonly storage: SceneBuildOwnershipReader;
+  readonly projectId?: string;
+  readonly output: string;
+}): Promise<{ readonly ok: true; readonly inspection: SceneBuildOutputInspection } | { readonly ok: false; readonly message: string }> {
+  const { fs, storage, projectId, output } = options;
+  const resolved = await resolvePath(fs, output, fs.listProject === undefined ? undefined : projectId);
+  if (!resolved.ok) return resolved;
+  const presenceFs = projectId !== undefined && fs.listProject !== undefined
+    ? { listProject: fs.listProject.bind(fs) }
+    : fs.list === undefined ? null : { listProject: async (_projectId: string, path: string) => fs.list!(path) };
+  if (presenceFs === null) return { ok: false, message: "Cannot verify generated-output path without project listing." };
+  const file = await resolveProjectPresence(presenceFs, projectId ?? "project", resolved.path, null);
+  if (!file.ok) return file;
+  if (file.present && (file.path !== resolved.path || file.kind !== "file")) {
+    return { ok: false, message: `Cannot safely resolve output path: ${output}` };
+  }
+  const raw = await storage.readRecord(resolved.path);
+  if (!raw.ok) return { ok: false, message: `Cannot read ownership of ${output}: ${raw.error.message}` };
+  const exactPending = await storage.isPending(resolved.path);
+  if (!exactPending.ok) return { ok: false, message: `Cannot check ownership of ${output}: ${exactPending.error.message}` };
+  let aliasedPending = false;
+  if (storage.location.kind === "project-folder") {
+    const hash = await foldedHash(resolved.path);
+    const markerPath = `.tkr-history/scene-build/${hash}.pending`;
+    const marker = await resolveProjectPresence(presenceFs, projectId ?? "project", markerPath, null);
+    if (!marker.ok) return marker;
+    aliasedPending = marker.present && (marker.path !== markerPath || marker.kind !== "file");
+  }
+  return {
+    ok: true,
+    inspection: {
+      path: resolved.path, record: parseRecord(raw.value), recordBytes: raw.value,
+      exists: file.present, kind: file.kind, pending: exactPending.value || aliasedPending,
+    },
+  };
+}
 
 async function cancellable<T>(signal: ReadSignal, operation: () => Promise<T>): Promise<{ readonly cancelled: true } | { readonly cancelled: false; readonly value: T }> {
   if (signal.aborted) return { cancelled: true };
@@ -549,17 +597,14 @@ export function createSceneBuildOwnership(options: {
         provenanceHash = encoded.hash;
         expectedManifest = encoded.bytes;
       }
-      const resolved = await resolvePath(options.fs, output.path);
-      if (!resolved.ok) return resolved;
+      const inspected = await inspectSceneBuildOutput({
+        fs: options.fs, storage: options.storage, ...(options.projectId === undefined ? {} : { projectId: options.projectId }), output: output.path,
+      });
+      if (!inspected.ok) return inspected;
+      const { path: resolvedPath, record, recordBytes: raw, pending } = inspected.inspection;
       paths.add(fold(output.path));
-      const file = await options.fs.read(resolved.path);
+      const file = await options.fs.read(resolvedPath);
       if (!file.ok && file.error.code !== "not-found") return { ok: false, message: `Cannot read ${output.path}: ${file.error.message}` };
-      const recordBytes = await options.storage.readRecord(resolved.path);
-      if (!recordBytes.ok) return { ok: false, message: `Cannot read ownership of ${output.path}: ${recordBytes.error.message}` };
-      const pending = await ownershipPending(resolved.path);
-      if (!pending.ok) return { ok: false, message: `Cannot check ownership of ${output.path}: ${pending.error.message}` };
-      const raw = recordBytes.value;
-      const record = parseRecord(raw);
       const currentHash = file.ok ? await sha256Hex(file.value) : null;
       const recordHash = raw === null ? null : await sha256Hex(raw);
       const plannedHash = await sha256Hex(output.bytes);
@@ -578,22 +623,21 @@ export function createSceneBuildOwnership(options: {
         storedManifestMatches = matches;
       }
       let kind: SceneBuildConflictKind | null = null;
-      const sameOutput = record !== null && fold(record.output) === fold(resolved.path);
+      const sameOutput = record !== null && fold(record.output) === fold(resolvedPath);
       const sceneMatches = record !== null && fold(record.scene) === fold(scene);
       const producerMatches = record !== null && fold(record.producer) === fold(producer);
       const receiptMatches = output.provenance == null
         ? record !== null && (record.version === 2 || record.provenanceHash === null)
         : record?.version === 3 && record.provenanceHash === provenanceHash && storedManifestMatches;
-      const identicalVerified = recordBytes.ok && !pending.value && record !== null && sameOutput && producerMatches && currentHash !== null &&
+      const identicalVerified = !pending && record !== null && sameOutput && producerMatches && currentHash !== null &&
         currentHash === record.sha256 && currentHash === plannedHash && receiptMatches;
-      if (!recordBytes.ok) kind = "untrusted";
-      else if (record !== null && (!sameOutput || !producerMatches)) kind = "owner-mismatch";
-      else if (pending.value || (raw !== null && record === null)) kind = "untrusted";
+      if (record !== null && (!sameOutput || !producerMatches)) kind = "owner-mismatch";
+      else if (pending || (raw !== null && record === null)) kind = "untrusted";
       else if (record === null && currentHash !== null) kind = "unowned";
       else if (record !== null && currentHash === null) kind = "missing";
       else if (record !== null && currentHash !== record.sha256) kind = "modified";
       const skipReason = identicalVerified ? (sceneMatches ? "unchanged" : "shared") : null;
-      observations.push({ path: output.path, resolvedPath: resolved.path, producer, plannedHash, currentHash, recordHash, record, pending: pending.value, skipReason, provenanceHash });
+      observations.push({ path: output.path, resolvedPath, producer, plannedHash, currentHash, recordHash, record, pending, skipReason, provenanceHash });
       if (kind !== null) conflicts.push({ path: output.path, kind, message: `${output.path}: ${kind} build output; review before replacing or recreating it.` });
     }
     return { ok: true, check: { scene, observations, conflicts } };

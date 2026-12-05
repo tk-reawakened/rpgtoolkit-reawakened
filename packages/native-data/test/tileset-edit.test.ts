@@ -50,6 +50,76 @@ void test("block palette reorder moves exact source records with CRLF and opaque
   sequence.items.reverse();
   notEqual(tree.toString(), expected, "parsed-tree reprint must not satisfy exact source preservation");
 });
+void test("flow member anchors travel with members and preserve terrain aliases and allocations", () => {
+  const input = source(
+    "[!!map &grass # attached terrain tile\n  {tile: Tiles/a.tkrtle}, {tile: Tiles/b.tkrtle}]",
+    "[{slot: 1, tile: Tiles/a.tkrtle}, {slot: 2, tile: Tiles/b.tkrtle}]",
+  ).replace(
+    "terrains: []",
+    "terrains: [{id: meadow, name: Meadow, resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}, neighbours: cardinal-4, coverage: partial, sync: independent, rules: [{id: plain, when: {}, use: *grass}]}]",
+  );
+  ok(readTileset(input).ok, "anchor alias fixture must be a valid native tileset");
+  const result = editTilesetSource(input, {
+    members: ["Tiles/b.tkrtle", "Tiles/a.tkrtle"], appendSlots: [], retireTilePaths: [],
+  });
+  ok(result.ok, result.ok ? "" : JSON.stringify(result.problems));
+  equal(result.text, input.replace(
+    "[!!map &grass # attached terrain tile\n  {tile: Tiles/a.tkrtle}, {tile: Tiles/b.tkrtle}]",
+    "[{tile: Tiles/b.tkrtle}, !!map &grass # attached terrain tile\n  {tile: Tiles/a.tkrtle}]",
+  ));
+  const before = parseDocument(input).toJS() as { tiles: unknown[]; terrains: unknown[]; outputBinding: { slots: unknown[] } };
+  const after = parseDocument(result.text).toJS() as { tiles: unknown[]; terrains: unknown[]; outputBinding: { slots: unknown[] } };
+  deepEqual(after.tiles, [before.tiles[1], before.tiles[0]]);
+  deepEqual(after.terrains, before.terrains);
+  deepEqual(after.outputBinding.slots, before.outputBinding.slots);
+});
+
+void test("appending after a standalone sequence dash keeps the sequence indentation", () => {
+  const input = source(
+    "\n  - # attached member comment\n    tile: Tiles/a.tkrtle\n  - {tile: Tiles/b.tkrtle}\n",
+    "\n    - {slot: 1, tile: Tiles/a.tkrtle}\n    - {slot: 2, tile: Tiles/b.tkrtle}\n",
+  );
+  const result = editTilesetSource(input, {
+    members: ["Tiles/b.tkrtle", "Tiles/a.tkrtle", "Tiles/new.tkrtle"],
+    appendSlots: [{ slot: 3, tile: "Tiles/new.tkrtle" }],
+    retireTilePaths: [],
+  });
+  ok(result.ok, result.ok ? "" : JSON.stringify(result.problems));
+  equal(result.text, input
+    .replace(
+      "  - # attached member comment\n    tile: Tiles/a.tkrtle\n  - {tile: Tiles/b.tkrtle}\n",
+      '  - {tile: Tiles/b.tkrtle}\n  - # attached member comment\n    tile: Tiles/a.tkrtle\n  - {"tile":"Tiles/new.tkrtle"}\n',
+    )
+    .replace(
+      "    - {slot: 2, tile: Tiles/b.tkrtle}\n",
+      '    - {slot: 2, tile: Tiles/b.tkrtle}\n    - {"slot":3,"tile":"Tiles/new.tkrtle"}\n',
+    ));
+  deepEqual(result.tileset.tiles.map(({ tile }) => tile), ["Tiles/b.tkrtle", "Tiles/a.tkrtle", "Tiles/new.tkrtle"]);
+});
+
+void test("retiring a flow cel keeps the comment between it and the surviving tile slot", () => {
+  const input = source(
+    "[{tile: Tiles/a.tkrtle}, {tile: Tiles/copy.tkrtle}]",
+    "[{slot: 1, tile: Tiles/copy.tkrtle, # keep tile allocation note, still attached\n    cel: walk}, {slot: 2, tile: Tiles/a.tkrtle}]",
+  );
+  const parsed = readTileset(input);
+  ok(parsed.ok, parsed.ok ? "" : JSON.stringify(parsed.problems));
+  const result = editTilesetSource(input, {
+    members: ["Tiles/a.tkrtle"], appendSlots: [], retireTilePaths: ["Tiles/copy.tkrtle"],
+  });
+  ok(result.ok, result.ok ? "" : JSON.stringify(result.problems));
+  equal(result.text, input.replace(
+    "[{tile: Tiles/a.tkrtle}, {tile: Tiles/copy.tkrtle}]",
+    "[{tile: Tiles/a.tkrtle} ]",
+  ).replace(
+    "{slot: 1, tile: Tiles/copy.tkrtle, # keep tile allocation note, still attached\n    cel: walk}",
+    "{slot: 1, reserved: true # keep tile allocation note, still attached\n    }",
+  ));
+  deepEqual(result.tileset.outputBinding.slots, [
+    { slot: 1, reserved: true },
+    { slot: 2, tile: "Tiles/a.tkrtle" },
+  ]);
+});
 
 void test("block palette reorder preserves destination terminators and the no-final-newline convention", () => {
   for (const ending of ["\n", "\r\n"]) {

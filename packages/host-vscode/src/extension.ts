@@ -154,6 +154,21 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       await vscode.workspace.fs.writeFile(destination, bytes);
       return destination.toString();
     },
+    runCustomDocumentRevert: async (uri) => {
+      const target = vscode.window.tabGroups.all.flatMap(({ tabs }) => tabs).map(({ input }) => input)
+        .find((input) => input instanceof vscode.TabInputCustom
+          && input.uri.scheme === uri.scheme && input.uri.authority === uri.authority
+          && createDocumentIdentity("", input.uri.path).key === createDocumentIdentity("", uri.path).key);
+      if (!(target instanceof vscode.TabInputCustom)) throw new Error("The affected custom editor is closed; no native Revert can be delivered.");
+      await vscode.commands.executeCommand("vscode.openWith", target.uri, target.viewType);
+      const active = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+      if (!(active instanceof vscode.TabInputCustom) || active.viewType !== target.viewType
+        || active.uri.scheme !== uri.scheme || active.uri.authority !== uri.authority
+        || createDocumentIdentity("", active.uri.path).key !== createDocumentIdentity("", uri.path).key) {
+        throw new Error("VS Code could not focus the exact custom editor for native Revert.");
+      }
+      await vscode.commands.executeCommand("workbench.action.files.revert");
+    },
     runWorkbenchHistory: async (uri, direction) => {
       const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
       if (!(input instanceof vscode.TabInputCustom) || input.viewType !== "tkr.font" || input.uri.toString() !== uri.toString()) return false;

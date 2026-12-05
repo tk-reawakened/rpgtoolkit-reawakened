@@ -1,15 +1,15 @@
 import { autotileSource, createTileSourcePreviewer, defineCommands, kindForPath, LEGACY_AUTOTILE_SLOTS, legacyAutotileGaps, legacyAutotileShape, listCandidates, normalizeAutotileSource, type AssetCandidate, type ProjectLayout, type TilePreviewPixels, type TilesetCurationPort } from "@tk-reawakened/editor-model";
 import type { TilesetSheetBrushAction, TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { BrowserSession, BrowserAssetKind, BrowserSelection } from "./brush.ts";
 import type { SourceVisit } from "./source-visit.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { TilesetCurationPanel } from "./tileset-curation-panel.tsx";
 
-interface BrowserCurationContext { readonly path: string | null; readonly open: () => void; }
+interface BrowserCurationContext { readonly path: string | null; readonly port: TilesetCurationPort | null; readonly open: () => void; }
 const BROWSER_CURATION_COMMANDS = defineCommands<BrowserCurationContext>([
-  { id: "tilesetBrowser.curate", label: "Curate tilesets", description: "Open the two-pane tileset curation workspace for the current legacy tileset.", category: "View", enabled: (context) => context.path !== null || "Choose a tileset first", run: (context) => context.open() },
+  { id: "tilesetBrowser.curate", label: "Curate tilesets", description: "Open the two-pane tileset curation workspace for the current legacy tileset.", category: "View", enabled: (context) => context.path !== null && context.port !== null || "Choose a legacy tileset in a game with an available curator.", run: (context) => context.open() },
 ]);
 
 let browsersMade = 0;
@@ -70,9 +70,10 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
   const [menu, setMenu] = useState<string | null>(null);
   const [autotileMarks, setAutotileMarks] = useState<readonly string[]>(initial.autotileMarks);
   const list = useRef<HTMLDivElement>(null);
-  const root = useRef<HTMLElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuInvoker = useRef<HTMLElement | null>(null);
+  const curationDialog = useRef<HTMLDialogElement>(null);
   const request = useRef(0);
   const sourceCache = useRef<readonly Source[]>([]);
   const observedPath = useRef(initial.path);
@@ -80,8 +81,19 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
   const [curating, setCurating] = useState(false);
   const curationCommands = useEditorCommands(BROWSER_CURATION_COMMANDS, {
     path: activeSource !== null && [".tst", ".iso"].includes(suffix(activeSource.path)) ? activeSource.path : null,
+    port: context.curationPort,
     open: () => setCurating(true),
   });
+  useLayoutEffect(() => {
+    const dialog = curationDialog.current;
+    if (dialog === null) return;
+    if (curating && !dialog.open) {
+      dialog.showModal();
+      dialog.querySelector<HTMLElement>("h1")?.focus();
+    } else if (!curating && dialog.open) {
+      dialog.close();
+    }
+  }, [curating]);
 
   useEffect(() => session.subscribe(() => {
     const state = session.getSnapshot();
@@ -193,6 +205,14 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
           nextItems.push({ kind: "tiles", path: source.path, reference: tileReference, label: `${source.name} tile ${index + 1}`, boardTile: tileReference, stamp: null, tile: index + 1, autotileTileCount: tileCount });
           nextPreviews.set(tileReference, preview);
         });
+        const selected = session.getSnapshot().selection;
+        if (selected?.kind === "tiles" && selected.path === source.path && selected.reference.startsWith(reference)) {
+          const selectedTile = Number(selected.reference.slice(reference.length));
+          if (Number.isSafeInteger(selectedTile) && selectedTile > 0) {
+            if (selectedTile > tileCount) session.update({ selection: null });
+            else session.update({ selection: { ...selected, boardTile: nextItems[selectedTile - 1]!.boardTile, autotileTileCount: tileCount } });
+          }
+        }
         setItems(nextItems);
         setPreviews(nextPreviews);
         loadedPathRef.current = source.path;
@@ -299,16 +319,10 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
   const recognizedByName = tilesLoaded && autotileSource(items[0]!.reference) !== null;
   const markedHere = markKey !== null && autotileMarks.some((mark) => normalizeAutotileSource(mark) === markKey);
 
-  if (curating && context.curationPort !== null) {
-    return <TilesetCurationPanel port={context.curationPort} initialRequest={{ action: "open", path: activeSource?.path ?? "" }} onClose={() => setCurating(false)}
-      onPublished={(publishedPath) => {
-        onPublished?.(publishedPath);
-        if (publishedPath === path && activeSource !== null) void load(activeSource);
-      }} />;
-  }
   return (
     <CommandScope as="section" class="tkr-tileset-browser" aria-label="Tileset browser" onKeyDown={keyboard} commands={curationCommands}>
-      <h2 class="tkr-tileset-browser-heading">Tileset browser</h2>
+      <div ref={root} class="tkr-tileset-browser-gallery">
+        <h2 class="tkr-tileset-browser-heading">Tileset browser</h2>
       {context.curationPort === null ? null : <CommandButton command="tilesetBrowser.curate" />}
       <label for={`${ids}-source`}>Source</label>
       <select id={`${ids}-source`} value={path ?? ""} onChange={(event) => {
@@ -407,6 +421,14 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
       </p>
       {activeSource === null ? <p class="tkr-tileset-browser-empty" role="status">No tilesets, animated tiles or tile bitmaps are available.</p> : null}
       {message === null ? null : <p class="tkr-tileset-browser-message" role="alert">{message}</p>}
+      </div>
+      <dialog ref={curationDialog} class="tkr-curation-dialog" aria-label="Curate tilesets" onCancel={(event) => { event.preventDefault(); curationDialog.current?.querySelector<HTMLButtonElement>('[data-command="tilesetCuration.cancel"]')?.click(); }}>
+        {curating && context.curationPort !== null ? <TilesetCurationPanel port={context.curationPort} initialRequest={{ action: "open", path: activeSource?.path ?? "" }} onClose={() => setCurating(false)}
+          onPublished={(publishedPath) => {
+            onPublished?.(publishedPath);
+            if (publishedPath === path && activeSource !== null) void load(activeSource);
+          }} /> : null}
+      </dialog>
     </CommandScope>
   );
 }

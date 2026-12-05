@@ -121,8 +121,8 @@ export async function planCurationRecovery(options: PlanCurationRecoveryOptions)
     }
     const after = version.after;
     const before = version.before;
-    const receipt = file.status === "written" || file.status === "already-as-wanted";
-    const creationReceipt = file.status === "written";
+    const receipt = file.status === "written" && file.writeReceipt === true;
+    const creationReceipt = receipt;
     const currentIsAfter = sameCurationBytes(live.bytes, after);
     const currentIsBefore = sameCurationBytes(live.bytes, before);
     const createdUnreceipted = before === null && after !== null && !creationReceipt;

@@ -11,7 +11,7 @@ import { createLatestRead, createTerrainAssetRefreshTrigger } from "./terrain-as
 import { vscodeSceneInputCheck, vscodeSceneRead } from "./scene-input-state.ts";
 import { applyBrowserStatePatch, isBrowserStatePatch } from "./document-bridge.ts";
 import { handleTilesetCurationBridgeRequest } from "./tileset-curation-bridge.ts";
-import { resolveVscodeCurationOwner } from "./tileset-curation-host.ts";
+import { releaseVscodeTilesetCurationPort, resolveVscodeCurationOwner } from "./tileset-curation-host.ts";
 
 type Panel = { readonly panel: vscode.WebviewPanel; initialized: boolean; status: string | null; assetStatus: string | null; cancelBrushRequests?: () => void };
 
@@ -455,7 +455,7 @@ export function createNativeTerrainTextEditorProvider(
       void postAssets();
       panel.onDidDispose(() => {
         disposed = true;
-        cancelBrushRequests();
+        releaseVscodeTilesetCurationPort(curationPort);
         browserSubscription();
         inventoryRead?.dispose();
         previewRead?.dispose();

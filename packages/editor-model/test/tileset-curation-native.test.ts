@@ -120,8 +120,17 @@ async function capture(files: Record<string, Uint8Array>) {
   const inventory = await captureCurationProject(options, signal);
   return { inventory, signal };
 }
-const plan = (inventory: Awaited<ReturnType<typeof capture>>["inventory"], signal: AbortSignal, operation: Parameters<typeof planNativeTilesetCuration>[0]["operation"], indexedFailure = false) =>
-  planNativeTilesetCuration({ inventory, projectId, projectFolder: "", signal, operation, ports: { resolveCrop: async (sample) => crop(sample, indexedFailure) } });
+const plan = (
+  inventory: Awaited<ReturnType<typeof capture>>["inventory"],
+  signal: AbortSignal,
+  operation: Parameters<typeof planNativeTilesetCuration>[0]["operation"],
+  indexedFailure = false,
+  validateGeneratedOutput: (path: string, producer: string) => Promise<string | null> = async () => null,
+  resolveCrop: (sample: NativeTileSample) => Promise<ReturnType<typeof crop> | null> = async (sample) => crop(sample, indexedFailure),
+) => planNativeTilesetCuration({
+  inventory, projectId, projectFolder: "", signal, operation,
+  ports: { resolveCrop, validateGeneratedOutput },
+});
 
 void test("animated copies retain exact tile bytes, append one slot per authored cel, and leave donor outputs/membership untouched", async () => {
   const animated = animatedTile();
@@ -143,10 +152,11 @@ void test("animated copies retain exact tile bytes, append one slot per authored
   };
   const { inventory, signal } = await capture(files);
   ok(inventory.complete, inventory.problems.join("; "));
+  const outputChecks: { path: string; producer: string }[] = [];
   const result = await plan(inventory, signal, {
     kind: "copy", sourceTilesetPath: donor, destinationTilesetPath: destination,
     sourceTilePath: animatedPath, newTilePath: "Tiles/animation-copy.tkrtle", insertBeforeTilePath: null,
-  });
+  }, false, async (path, producer) => { outputChecks.push({ path, producer }); return null; });
   ok(result.ok, result.ok ? "" : result.problems.map(({ message }) => message).join("; "));
   const copied = result.targets.find(({ purpose }) => purpose === "copied-tile");
   ok(copied);
@@ -160,6 +170,7 @@ void test("animated copies retain exact tile bytes, append one slot per authored
   ok(donorBefore && donorAfter);
   deepEqual(donorAfter.outputs, donorBefore.outputs, "a duplicate never changes the donor's generated outputs");
   ok(result.evidence.some(({ path }) => path === orphanPath), "unowned standalone identities still reserve their paths without being forced into a palette");
+  ok(outputChecks.some(({ path, producer }) => path.endsWith(".tan") && producer === destination), "the copied animation destination is validated");
 });
 
 void test("reordering a palette does not claim an unrelated unowned standalone identity", async () => {
@@ -255,4 +266,58 @@ void test("unselected indexed palettes are encoded too and reject a colour outsi
   }, true);
   ok(!result.ok);
   ok(result.problems.some(({ path, message }) => path.includes("indexed") && message.includes("not representable")), JSON.stringify(result.problems));
+});
+
+void test("animated generated destinations are checked before tile capture", async () => {
+  const palette = "Tiles/animated.tkrtst";
+  const tile = "Tiles/animated.tkrtle";
+  const files = {
+    [palette]: utf8Encode(paletteText("Animated", "Tiles/animated.tst", [tile], [
+      { slot: 1, tile, cel: "second" }, { slot: 2, tile, cel: "unused" }, { slot: 3, tile, cel: "first" },
+    ])),
+    [tile]: animatedTile(),
+  };
+  const { inventory, signal } = await capture(files);
+  let cropCalls = 0;
+  const checked: string[] = [];
+  const result = await plan(inventory, signal, { kind: "reorder", tilesetPath: palette, members: [tile] }, false,
+    async (path) => {
+      checked.push(path);
+      return path.endsWith(".tan") ? "A directory or another producer claims this animation destination." : null;
+    },
+    async (sample) => { cropCalls += 1; return crop(sample); });
+  ok(!result.ok);
+  ok(result.problems.some(({ path, message }) => path.endsWith(".tan") && message.includes("claims")));
+  ok(checked.some((path) => path.endsWith(".tan")));
+  equal(cropCalls, 0, "a conflicting TAN path is refused before resolving/capturing source pixels");
+});
+
+void test("native output crops are grouped by source across before and after with exact unchanged outputs", async () => {
+  const palette = "Tiles/grouped.tkrtst";
+  const members = Array.from({ length: 34 }, (_, index) => `Tiles/tile-${String(index).padStart(2, "0")}.tkrtle`);
+  const slots = members.map((tile, index) => ({ slot: index + 1, tile }));
+  const files: Record<string, Uint8Array> = {
+    [palette]: utf8Encode(paletteText("Grouped", "Tiles/grouped.tst", members, slots)),
+  };
+  for (const [index, tile] of members.entries()) {
+    const source = index % 2 === 0 ? "Art/source-a.tkrart" : "Art/source-b.tkrart";
+    files[tile] = stillTile(`Tile ${index}`, `{source: ${source}, frame: still, region: tile}`);
+  }
+  const { inventory, signal } = await capture(files);
+  let currentSource: string | null = null;
+  let compositions = 0;
+  const result = await plan(inventory, signal, { kind: "reorder", tilesetPath: palette, members: [...members].reverse() }, false, undefined,
+    async (sample) => {
+      if ("source" in sample && sample.source !== currentSource) {
+        currentSource = sample.source;
+        compositions += 1;
+      }
+      return crop(sample);
+    });
+  ok(result.ok, result.ok ? "" : JSON.stringify(result.problems));
+  equal(compositions, 2, "two source groups compose once each across both output phases");
+  const before = result.outputsBefore.find(({ tilesetPath }) => tilesetPath === palette);
+  const after = result.outputsAfter.find(({ tilesetPath }) => tilesetPath === palette);
+  ok(before && after);
+  deepEqual(after.outputs, before.outputs, "palette presentation reorder preserves exact generated file hashes and lengths");
 });
