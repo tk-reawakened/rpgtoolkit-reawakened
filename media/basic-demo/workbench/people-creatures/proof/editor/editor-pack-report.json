@@ -1,0 +1,69 @@
+{
+  "pack": "/tmp/tkr-people-creatures-pack/packs/people-creatures",
+  "animations": [
+    {
+      "path": "Misc/characters/townsperson-villager/walk-south.anm",
+      "kind": "animation",
+      "width": 32,
+      "height": 64,
+      "frames": 4,
+      "delay": 0.15,
+      "readOnly": null
+    },
+    {
+      "path": "Misc/characters/townsperson-courier/walk-north.anm",
+      "kind": "animation",
+      "width": 32,
+      "height": 64,
+      "frames": 4,
+      "delay": 0.15,
+      "readOnly": null
+    },
+    {
+      "path": "Misc/creatures/wisp/walk-east.anm",
+      "kind": "animation",
+      "width": 32,
+      "height": 64,
+      "frames": 4,
+      "delay": 0.15,
+      "readOnly": null
+    },
+    {
+      "path": "Misc/battle/townsperson-villager/rest.anm",
+      "kind": "animation",
+      "width": 64,
+      "height": 64,
+      "frames": 3,
+      "delay": 0.35,
+      "readOnly": null
+    },
+    {
+      "path": "Misc/battle/golem/fight.anm",
+      "kind": "animation",
+      "width": 64,
+      "height": 64,
+      "frames": 3,
+      "delay": 0.35,
+      "readOnly": null
+    }
+  ],
+  "characters": [
+    {
+      "path": "Chrs/people/townsperson-villager.tem",
+      "actorType": "character",
+      "name": "Villager",
+      "movement": 4,
+      "idle": 4,
+      "battle": 5
+    },
+    {
+      "path": "Chrs/people/townsperson-courier.tem",
+      "actorType": "character",
+      "name": "Courier",
+      "movement": 4,
+      "idle": 4,
+      "battle": 5
+    }
+  ],
+  "failures": []
+}
