@@ -109,6 +109,16 @@ frames. Follow-up classification after the owner's warning not to rewrite suppli
   Vehicles remain the known five supplied designs. Packs bumped to 1.0.2 with a
   `collision-authoring` source entry.
 
+## Geometry review evidence and proof gates
+
+`geometry_check.mjs` writes `content/library/geometry-review.json`: a representative movement-phase
+step is blocked by a supplied bench, vending machine, ground lamp and vehicle; the wall-mounted
+sconce intentionally has no solid and is passed through. Under/walk-behind vectors remain 0 and are
+recorded as an explicit limitation for independent geometry review; #4641 stays open until that
+review, not merely a vector count. `verify_family_proofs.mjs` refuses to pass with empty proof
+inputs (currently exit 2 BLOCKED) and, when icons/effects are declared, decodes every clip and
+compares frame references/count/delay plus icon files and item sources.
+
 ## Missing-family inventory and proof infrastructure
 
 `content/library/archived-art.family.json` now has a structured inventory; `report_inventory.py`

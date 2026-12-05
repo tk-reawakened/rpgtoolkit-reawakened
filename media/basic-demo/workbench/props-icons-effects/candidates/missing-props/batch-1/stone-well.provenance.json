@@ -5,7 +5,7 @@
     "session": "01a246b0-3ffd-7d92-843f-46f26f9a51cb",
     "date": "2026-12-05",
     "tool": "image_gen.imagegen (Codex built-in)",
-    "agentModel": "gpt-6.1-terra)",
+    "agentModel": "gpt-6.1-terra",
     "imageBackend": "gpt-image (exact version not exposed)",
     "parameters": {
       "num_last_images_to_include": 3,
@@ -32,7 +32,8 @@
   ],
   "rawOutput": {
     "file": "stone-well.raw.png",
-    "sha256": "5538f1586f6ceb3340cfcb4fe8ecd9297c3b0161db704a9e8604ef70c91c9bac"
+    "sha256": "5538f1586f6ceb3340cfcb4fe8ecd9297c3b0161db704a9e8604ef70c91c9bac",
+    "codexFile": "exec-eed04046-21fe-4f68-b9c2-1cd58ce5f81d.png"
   },
   "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05; citation only, not proof of the governing agreement)",
   "modifications": "background matte including enclosed gaps; outline-preserving trim of bluish shadow remnants not adjacent to saturated art; contact-shadow crop; BOX downscale to the 32 px grid; 32-colour quantisation; lowest-opaque-pixel anchor",
