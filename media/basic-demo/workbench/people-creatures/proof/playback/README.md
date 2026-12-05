@@ -9,8 +9,8 @@ party stances and Golem battle ANMs as the enemy stances. It writes the committe
 and records every requested asset in `playback-report.json`.
 
 **What this proves, honestly:** the Villager **Rest** and Golem **Rest** cels render in the stock battle screen
-(`battle-018.png`), and an enemy turn occurs (`battle-038.png`, enemy absent in the still). It does **not** prove a
-specific action/special frame; the report and scenes are labelled accordingly. The script asserts that the villager and
+(`battle-018.png`), followed by early battle frames. It does **not** prove a specific action/special frame; the report and
+scenes are labelled accordingly, and absent fighters in a still are not treated as stance evidence. The script asserts that the villager and
 golem rest and fight ANMs are requested and that a rendered scene exists, but it does not infer stance content from a
 nonblack surface.
 
