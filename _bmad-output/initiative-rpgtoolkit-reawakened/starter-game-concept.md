@@ -57,6 +57,8 @@ Recognisable small-town places carry the fantasy details. Potions sit in a drink
 
 ## The unnecessarily spectacular title screen
 
+[Approved title animation, still and MIDI](../../docs/design/basic-demo-title/README.md). The rainbow moves against a black starfield and glints follow the arpeggios in the quieter TK-16 Classic mix.
+
 Working screen title: **BASIC DEMO!**
 Working adventure subtitle: **The Main MacGuffin Is Missin’!**
 
@@ -410,6 +412,8 @@ The proposed adventure provides small, understandable examples of:
 These are content goals, not claims that the current engine already implements every example. Check the relevant specifications and actual support before turning this concept into implementation tickets.
 
 ## Default content and assets
+
+The [project artwork archive](../../media/basic-demo/README.md) holds the atlases, source art and placement data created for Epic 33. Add new atlases there with their sources as they are made.
 
 **Accepted art direction: lush modern-fantasy pixel art.** Jensen supplied the Brookvale editor screenshot as the concrete reference: “Style... but modern.” The reference is the game artwork inside the editor, not its surrounding dark UI. See the [connected editor mockup reference](../../docs/design/connected-editor/README.md).
 

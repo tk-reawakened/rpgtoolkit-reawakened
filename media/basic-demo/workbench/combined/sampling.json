@@ -1,0 +1,2168 @@
+{
+  "sheets": {
+    "street": "../../reference/street-and-masonry.png",
+    "landscape": "../../reference/landscape-and-water.png"
+  },
+  "assets": [
+    {
+      "source": "street",
+      "name": "brick-street-a",
+      "crop": [
+        15,
+        20,
+        90,
+        277
+      ],
+      "cells": [
+        1,
+        3
+      ],
+      "treatment": "opaque",
+      "section": "street"
+    },
+    {
+      "source": "street",
+      "name": "brick-branch",
+      "crop": [
+        118,
+        20,
+        88,
+        277
+      ],
+      "cells": [
+        1,
+        3
+      ],
+      "treatment": "opaque",
+      "section": "street"
+    },
+    {
+      "source": "street",
+      "name": "brick-street-b",
+      "crop": [
+        218,
+        20,
+        91,
+        277
+      ],
+      "cells": [
+        1,
+        3
+      ],
+      "treatment": "opaque",
+      "section": "street"
+    },
+    {
+      "source": "street",
+      "name": "brick-street-c",
+      "crop": [
+        322,
+        20,
+        91,
+        277
+      ],
+      "cells": [
+        1,
+        3
+      ],
+      "treatment": "opaque",
+      "section": "street"
+    },
+    {
+      "source": "street",
+      "name": "brick-vertical",
+      "crop": [
+        433,
+        20,
+        89,
+        277
+      ],
+      "cells": [
+        1,
+        3
+      ],
+      "treatment": "opaque",
+      "section": "street"
+    },
+    {
+      "source": "street",
+      "name": "asphalt-turn",
+      "crop": [
+        537,
+        20,
+        87,
+        277
+      ],
+      "cells": [
+        1,
+        3
+      ],
+      "treatment": "shape",
+      "section": "street"
+    },
+    {
+      "source": "street",
+      "name": "asphalt-crosswalk-a",
+      "crop": [
+        638,
+        20,
+        90,
+        277
+      ],
+      "cells": [
+        1,
+        3
+      ],
+      "treatment": "opaque",
+      "section": "street"
+    },
+    {
+      "source": "street",
+      "name": "asphalt-crosswalk-b",
+      "crop": [
+        742,
+        20,
+        89,
+        277
+      ],
+      "cells": [
+        1,
+        3
+      ],
+      "treatment": "opaque",
+      "section": "street"
+    },
+    {
+      "source": "street",
+      "name": "asphalt-crosswalk-c",
+      "crop": [
+        851,
+        20,
+        90,
+        277
+      ],
+      "cells": [
+        1,
+        3
+      ],
+      "treatment": "opaque",
+      "section": "street"
+    },
+    {
+      "source": "street",
+      "name": "asphalt-crossroads",
+      "crop": [
+        960,
+        20,
+        288,
+        277
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "treatment": "shape",
+      "section": "street"
+    },
+    {
+      "source": "street",
+      "name": "brick-crossroads",
+      "crop": [
+        18,
+        549,
+        292,
+        279
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "treatment": "shape",
+      "section": "street"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-slab-1",
+      "crop": [
+        15,
+        320,
+        90,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-slab-2",
+      "crop": [
+        118,
+        320,
+        88,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-slab-3",
+      "crop": [
+        218,
+        320,
+        91,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-slab-4",
+      "crop": [
+        322,
+        320,
+        91,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-slab-5",
+      "crop": [
+        433,
+        320,
+        89,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-corner-1",
+      "crop": [
+        537,
+        320,
+        87,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "shape",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-corner-2",
+      "crop": [
+        638,
+        320,
+        90,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "shape",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-corner-3",
+      "crop": [
+        742,
+        320,
+        89,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "shape",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-slab-6",
+      "crop": [
+        15,
+        431,
+        90,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-slab-7",
+      "crop": [
+        118,
+        431,
+        88,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-slab-8",
+      "crop": [
+        218,
+        431,
+        91,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-slab-9",
+      "crop": [
+        322,
+        431,
+        91,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-slab-10",
+      "crop": [
+        433,
+        431,
+        89,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-diagonal-end",
+      "crop": [
+        537,
+        431,
+        87,
+        94
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "shape",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "sidewalk-diagonal-wide",
+      "crop": [
+        638,
+        429,
+        194,
+        98
+      ],
+      "cells": [
+        2,
+        1
+      ],
+      "treatment": "shape",
+      "section": "sidewalks"
+    },
+    {
+      "source": "street",
+      "name": "stone-wall-a",
+      "crop": [
+        847,
+        335,
+        99,
+        74
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "walls"
+    },
+    {
+      "source": "street",
+      "name": "stone-wall-b",
+      "crop": [
+        950,
+        335,
+        100,
+        74
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "walls"
+    },
+    {
+      "source": "street",
+      "name": "stone-wall-long",
+      "crop": [
+        1055,
+        332,
+        193,
+        78
+      ],
+      "cells": [
+        2,
+        1
+      ],
+      "treatment": "prop",
+      "section": "walls"
+    },
+    {
+      "source": "street",
+      "name": "brick-wall-a",
+      "crop": [
+        317,
+        591,
+        103,
+        77
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "walls"
+    },
+    {
+      "source": "street",
+      "name": "brick-wall-b",
+      "crop": [
+        424,
+        591,
+        104,
+        77
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "walls"
+    },
+    {
+      "source": "street",
+      "name": "brick-wall-angle",
+      "crop": [
+        530,
+        589,
+        105,
+        87
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "walls"
+    },
+    {
+      "source": "street",
+      "name": "brick-wall-post",
+      "crop": [
+        636,
+        602,
+        97,
+        74
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "walls"
+    },
+    {
+      "source": "street",
+      "name": "brick-wall-c",
+      "crop": [
+        317,
+        692,
+        105,
+        83
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "walls"
+    },
+    {
+      "source": "street",
+      "name": "stone-wall-c",
+      "crop": [
+        424,
+        694,
+        106,
+        78
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "walls"
+    },
+    {
+      "source": "street",
+      "name": "stone-wall-corner",
+      "crop": [
+        530,
+        694,
+        104,
+        80
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "walls"
+    },
+    {
+      "source": "street",
+      "name": "wood-picket-a",
+      "crop": [
+        848,
+        440,
+        99,
+        79
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "fences"
+    },
+    {
+      "source": "street",
+      "name": "wood-picket-b",
+      "crop": [
+        951,
+        440,
+        100,
+        79
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "fences"
+    },
+    {
+      "source": "street",
+      "name": "iron-fence-long",
+      "crop": [
+        1056,
+        441,
+        191,
+        79
+      ],
+      "cells": [
+        2,
+        1
+      ],
+      "treatment": "prop",
+      "section": "fences"
+    },
+    {
+      "source": "street",
+      "name": "wood-rail-a",
+      "crop": [
+        848,
+        533,
+        99,
+        79
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "fences"
+    },
+    {
+      "source": "street",
+      "name": "wood-rail-b",
+      "crop": [
+        949,
+        533,
+        103,
+        79
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "fences"
+    },
+    {
+      "source": "street",
+      "name": "iron-railing-long",
+      "crop": [
+        1055,
+        533,
+        192,
+        79
+      ],
+      "cells": [
+        2,
+        1
+      ],
+      "treatment": "prop",
+      "section": "fences"
+    },
+    {
+      "source": "street",
+      "name": "iron-fence-short",
+      "crop": [
+        636,
+        704,
+        95,
+        72
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "fences"
+    },
+    {
+      "source": "street",
+      "name": "rune-paver-a",
+      "crop": [
+        736,
+        603,
+        98,
+        103
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "street-details"
+    },
+    {
+      "source": "street",
+      "name": "rune-paver-b",
+      "crop": [
+        736,
+        707,
+        98,
+        103
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "street-details"
+    },
+    {
+      "source": "street",
+      "name": "manhole-cover",
+      "crop": [
+        853,
+        626,
+        87,
+        85
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "street-details"
+    },
+    {
+      "source": "street",
+      "name": "storm-drain",
+      "crop": [
+        956,
+        633,
+        89,
+        71
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "street-details"
+    },
+    {
+      "source": "street",
+      "name": "rune-marker",
+      "crop": [
+        1063,
+        632,
+        66,
+        73
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "street-details"
+    },
+    {
+      "source": "street",
+      "name": "flower-box",
+      "crop": [
+        1145,
+        631,
+        100,
+        68
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "street-details"
+    },
+    {
+      "source": "street",
+      "name": "square-tree-grate",
+      "crop": [
+        845,
+        714,
+        102,
+        98
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "street-details"
+    },
+    {
+      "source": "street",
+      "name": "small-flower-box",
+      "crop": [
+        947,
+        724,
+        100,
+        83
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "street-details"
+    },
+    {
+      "source": "street",
+      "name": "square-flower-box",
+      "crop": [
+        1058,
+        716,
+        87,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "street-details"
+    },
+    {
+      "source": "street",
+      "name": "tree-in-grate",
+      "crop": [
+        1148,
+        713,
+        100,
+        99
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "street-details"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-a",
+      "crop": [
+        15,
+        20,
+        94,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-tufts-a",
+      "crop": [
+        117,
+        20,
+        95,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-white-flowers-a",
+      "crop": [
+        219,
+        20,
+        94,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-yellow-flowers-a",
+      "crop": [
+        322,
+        20,
+        94,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-shade-east",
+      "crop": [
+        425,
+        20,
+        93,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-shade-west",
+      "crop": [
+        528,
+        20,
+        93,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-b",
+      "crop": [
+        15,
+        120,
+        94,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-tufts-b",
+      "crop": [
+        117,
+        120,
+        95,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-tufts-c",
+      "crop": [
+        219,
+        120,
+        94,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-shaded-yellow-flowers",
+      "crop": [
+        322,
+        120,
+        94,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-shade-bend-a",
+      "crop": [
+        425,
+        120,
+        93,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-shade-bend-b",
+      "crop": [
+        528,
+        120,
+        93,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "dirt-trail-a",
+      "crop": [
+        15,
+        220,
+        94,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "dirt-trail-b",
+      "crop": [
+        117,
+        220,
+        95,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "dirt-trail-gravel-a",
+      "crop": [
+        219,
+        220,
+        94,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "dirt-trail-gravel-b",
+      "crop": [
+        322,
+        220,
+        94,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "dirt-trail-gravel-c",
+      "crop": [
+        425,
+        220,
+        93,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "dirt-trail-bend",
+      "crop": [
+        528,
+        220,
+        93,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "dirt-grass-a",
+      "crop": [
+        15,
+        320,
+        94,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "dirt-grass-b",
+      "crop": [
+        117,
+        320,
+        95,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-white-flowers-b",
+      "crop": [
+        219,
+        320,
+        94,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-yellow-flowers-b",
+      "crop": [
+        322,
+        320,
+        94,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-shaded-flowers",
+      "crop": [
+        425,
+        320,
+        93,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "grass-shade-corner",
+      "crop": [
+        528,
+        320,
+        93,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "grass-and-dirt"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-paved-a",
+      "crop": [
+        643,
+        20,
+        95,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-paved-b",
+      "crop": [
+        745,
+        20,
+        95,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-paved-c",
+      "crop": [
+        847,
+        20,
+        95,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-grass-edge-east",
+      "crop": [
+        950,
+        20,
+        95,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-grass-inset-a",
+      "crop": [
+        1053,
+        20,
+        94,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-grass-inset-b",
+      "crop": [
+        1155,
+        20,
+        93,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-paved-d",
+      "crop": [
+        643,
+        120,
+        95,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-grass-inset-c",
+      "crop": [
+        745,
+        120,
+        95,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-grass-edge-a",
+      "crop": [
+        847,
+        120,
+        95,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-grass-soft-edge",
+      "crop": [
+        950,
+        120,
+        95,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-grass-edge-b",
+      "crop": [
+        1155,
+        120,
+        93,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-paved-e",
+      "crop": [
+        643,
+        220,
+        95,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-grass-corner-a",
+      "crop": [
+        745,
+        220,
+        95,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-grass-edge-c",
+      "crop": [
+        847,
+        220,
+        95,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-paved-f",
+      "crop": [
+        643,
+        320,
+        95,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-grass-corner-b",
+      "crop": [
+        745,
+        320,
+        95,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stone-paved-large",
+      "crop": [
+        1053,
+        219,
+        195,
+        193
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "treatment": "opaque",
+      "section": "stone-paving"
+    },
+    {
+      "source": "landscape",
+      "name": "stepping-stones-a",
+      "crop": [
+        953,
+        224,
+        83,
+        88
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "stepping-stones-b",
+      "crop": [
+        850,
+        325,
+        93,
+        85
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "water-fill-a",
+      "crop": [
+        15,
+        437,
+        94,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-lily-pads",
+      "crop": [
+        117,
+        437,
+        95,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bank-north-a",
+      "crop": [
+        219,
+        437,
+        94,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bank-north-b",
+      "crop": [
+        322,
+        437,
+        94,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bank-north-neck",
+      "crop": [
+        425,
+        437,
+        93,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bank-bend-ne",
+      "crop": [
+        528,
+        437,
+        93,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bank-west-a",
+      "crop": [
+        15,
+        538,
+        94,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-fill-b",
+      "crop": [
+        117,
+        538,
+        95,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-near-grass",
+      "crop": [
+        219,
+        538,
+        94,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bridge-a",
+      "crop": [
+        322,
+        538,
+        94,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bridge-b",
+      "crop": [
+        425,
+        538,
+        93,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "waterfall-a",
+      "crop": [
+        528,
+        538,
+        93,
+        91
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bank-west-b",
+      "crop": [
+        15,
+        639,
+        94,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-ripple-a",
+      "crop": [
+        117,
+        639,
+        95,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-ripple-b",
+      "crop": [
+        219,
+        639,
+        94,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bridge-c",
+      "crop": [
+        322,
+        639,
+        94,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bridge-d",
+      "crop": [
+        425,
+        639,
+        93,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-fill-c",
+      "crop": [
+        528,
+        639,
+        93,
+        92
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bank-bend-sw",
+      "crop": [
+        15,
+        741,
+        94,
+        93
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bank-south-a",
+      "crop": [
+        117,
+        741,
+        95,
+        93
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bank-south-b",
+      "crop": [
+        219,
+        741,
+        94,
+        93
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "waterfall-b",
+      "crop": [
+        322,
+        741,
+        94,
+        93
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-fill-d",
+      "crop": [
+        425,
+        741,
+        93,
+        93
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "water-bank-bend-se",
+      "crop": [
+        528,
+        741,
+        93,
+        93
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "opaque",
+      "section": "water"
+    },
+    {
+      "source": "landscape",
+      "name": "hedge-long-a",
+      "crop": [
+        642,
+        439,
+        201,
+        83
+      ],
+      "cells": [
+        2,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "hedge-short",
+      "crop": [
+        846,
+        439,
+        100,
+        83
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "hedge-long-b",
+      "crop": [
+        949,
+        439,
+        198,
+        83
+      ],
+      "cells": [
+        2,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "hedge-corner",
+      "crop": [
+        1149,
+        433,
+        107,
+        104
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "shrub-a",
+      "crop": [
+        641,
+        534,
+        102,
+        98
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "shrub-b",
+      "crop": [
+        744,
+        533,
+        99,
+        99
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "flowering-shrub",
+      "crop": [
+        845,
+        531,
+        102,
+        101
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "planter-a",
+      "crop": [
+        640,
+        641,
+        99,
+        83
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "planter-b",
+      "crop": [
+        742,
+        641,
+        102,
+        83
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "planter-c",
+      "crop": [
+        846,
+        641,
+        131,
+        83
+      ],
+      "cells": [
+        2,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "mossy-rock-large",
+      "crop": [
+        638,
+        742,
+        101,
+        90
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "mossy-rock-small",
+      "crop": [
+        742,
+        742,
+        102,
+        90
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "fern",
+      "crop": [
+        845,
+        743,
+        106,
+        90
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "fallen-branch",
+      "crop": [
+        952,
+        748,
+        89,
+        81
+      ],
+      "cells": [
+        1,
+        1
+      ],
+      "treatment": "prop",
+      "section": "garden"
+    },
+    {
+      "source": "landscape",
+      "name": "deciduous-tree",
+      "crop": [
+        989,
+        537,
+        273,
+        296
+      ],
+      "cells": [
+        3,
+        3
+      ],
+      "treatment": "tree",
+      "section": "garden"
+    }
+  ]
+}

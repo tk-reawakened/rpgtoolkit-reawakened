@@ -1,0 +1,26 @@
+{
+  "name": "brick-north-curb",
+  "source": "../../../reference/street-and-masonry.png",
+  "operations": [
+    {
+      "op": "crop",
+      "rect": [
+        17,
+        66,
+        86,
+        88
+      ]
+    },
+    {
+      "op": "pixelate",
+      "size": [
+        32,
+        32
+      ]
+    },
+    {
+      "op": "reduce-colors",
+      "colors": 34
+    }
+  ]
+}

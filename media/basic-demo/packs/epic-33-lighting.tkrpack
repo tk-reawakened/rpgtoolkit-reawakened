@@ -1,0 +1,140 @@
+contract: asset-pack
+version: 1.0.0-pre.1
+name: Epic 33 Lighting
+projection: 2d
+grid: {tileWidth: 32, tileHeight: 32}
+sources:
+  - {id: lighting, file: Bitmap/epic-33-lighting-atlas.png, transparent: {mode: alpha}}
+assets:
+  - id: wall-cyan-crystal
+    name: "Cyan crystal sconce"
+    category: "Wall lights and markers"
+    kind: prop
+    anchor: {x: 32, y: 95, snap: bottom-center}
+    visuals: [{source: lighting, rect: [0, 0, 64, 96]}]
+  - id: wall-amber-crystal
+    name: "Amber crystal sconce"
+    category: "Wall lights and markers"
+    kind: prop
+    anchor: {x: 32, y: 95, snap: bottom-center}
+    visuals: [{source: lighting, rect: [64, 0, 64, 96]}]
+  - id: wall-hanging-lantern
+    name: "Hanging wall lantern"
+    category: "Wall lights and markers"
+    kind: prop
+    anchor: {x: 32, y: 95, snap: bottom-center}
+    visuals: [{source: lighting, rect: [128, 0, 64, 96]}]
+  - id: wall-double-floodlight
+    name: "Double floodlight"
+    category: "Wall lights and markers"
+    kind: prop
+    anchor: {x: 48, y: 63, snap: bottom-center}
+    visuals: [{source: lighting, rect: [192, 0, 96, 64]}]
+  - id: marker-violet
+    name: "Violet path marker"
+    category: "Wall lights and markers"
+    kind: prop
+    anchor: {x: 16, y: 63, snap: bottom-center}
+    visuals: [{source: lighting, rect: [288, 0, 32, 64]}]
+  - id: marker-green
+    name: "Green path marker"
+    category: "Wall lights and markers"
+    kind: prop
+    anchor: {x: 16, y: 63, snap: bottom-center}
+    visuals: [{source: lighting, rect: [320, 0, 32, 64]}]
+  - id: crystal-address-plaque
+    name: "Crystal address plaque"
+    category: "Wall lights and markers"
+    kind: prop
+    anchor: {x: 32, y: 63, snap: bottom-center}
+    visuals: [{source: lighting, rect: [352, 0, 64, 64]}]
+  - id: rune-lamp-single
+    name: "Single crystal lamppost"
+    category: "Street lamps and signals"
+    kind: prop
+    anchor: {x: 32, y: 127, snap: bottom-center}
+    visuals: [{source: lighting, rect: [416, 0, 64, 128]}]
+  - id: rune-lamp-twin
+    name: "Twin crystal lamppost"
+    category: "Street lamps and signals"
+    kind: prop
+    anchor: {x: 48, y: 127, snap: bottom-center}
+    visuals: [{source: lighting, rect: [192, 64, 96, 128]}]
+  - id: hook-crystal-lamp
+    name: "Curved crystal lamppost"
+    category: "Street lamps and signals"
+    kind: prop
+    anchor: {x: 48, y: 127, snap: bottom-center}
+    visuals: [{source: lighting, rect: [288, 64, 96, 128]}]
+  - id: traffic-rune-side
+    name: "Rune signal side"
+    category: "Street lamps and signals"
+    kind: prop
+    anchor: {x: 32, y: 95, snap: bottom-center}
+    visuals: [{source: lighting, rect: [0, 96, 64, 96]}]
+  - id: traffic-rune-front
+    name: "Rune signal front"
+    category: "Street lamps and signals"
+    kind: prop
+    anchor: {x: 32, y: 127, snap: bottom-center}
+    visuals: [{source: lighting, rect: [64, 96, 64, 128]}]
+  - id: string-lights-long
+    name: "String lights long"
+    category: "Strings and lanterns"
+    kind: prop
+    anchor: {x: 64, y: 95, snap: bottom-center}
+    visuals: [{source: lighting, rect: [384, 128, 128, 96]}]
+  - id: string-lights-short
+    name: "String lights short"
+    category: "Strings and lanterns"
+    kind: prop
+    anchor: {x: 48, y: 95, snap: bottom-center}
+    visuals: [{source: lighting, rect: [128, 192, 96, 96]}]
+  - id: lantern-post-ornate
+    name: "Ornate lantern post"
+    category: "Strings and lanterns"
+    kind: prop
+    anchor: {x: 32, y: 95, snap: bottom-center}
+    visuals: [{source: lighting, rect: [128, 96, 64, 96]}]
+  - id: orb-pedestal
+    name: "Crystal orb pedestal"
+    category: "Strings and lanterns"
+    kind: prop
+    anchor: {x: 32, y: 63, snap: bottom-center}
+    visuals: [{source: lighting, rect: [0, 192, 64, 64]}]
+  - id: illuminated-shop-sign
+    name: "Illuminated shop sign"
+    category: "Strings and lanterns"
+    kind: prop
+    anchor: {x: 48, y: 63, snap: bottom-center}
+    visuals: [{source: lighting, rect: [224, 192, 96, 64]}]
+  - id: compact-rune-lamp
+    name: "Compact crystal lamppost"
+    category: "Street sheet lamp variants"
+    kind: prop
+    anchor: {x: 32, y: 127, snap: bottom-center}
+    visuals: [{source: lighting, rect: [320, 192, 64, 128]}]
+  - id: utility-single-lamp
+    name: "Single arm utility lamp"
+    category: "Street sheet lamp variants"
+    kind: prop
+    anchor: {x: 32, y: 127, snap: bottom-center}
+    visuals: [{source: lighting, rect: [64, 224, 64, 128]}]
+  - id: garden-lantern
+    name: "Short garden lantern"
+    category: "Street sheet lamp variants"
+    kind: prop
+    anchor: {x: 16, y: 63, snap: bottom-center}
+    visuals: [{source: lighting, rect: [480, 0, 32, 64]}]
+  - id: utility-twin-lamp
+    name: "Twin arm utility lamp"
+    category: "Street sheet lamp variants"
+    kind: prop
+    anchor: {x: 32, y: 63, snap: bottom-center}
+    visuals: [{source: lighting, rect: [384, 224, 64, 64]}]
+  - id: compact-twin-rune-lamp
+    name: "Compact twin crystal lamp"
+    category: "Street sheet lamp variants"
+    kind: prop
+    anchor: {x: 48, y: 127, snap: bottom-center}
+    visuals: [{source: lighting, rect: [224, 256, 96, 128]}]

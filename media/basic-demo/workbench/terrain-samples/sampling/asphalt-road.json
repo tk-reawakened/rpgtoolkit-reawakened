@@ -1,0 +1,26 @@
+{
+  "name": "asphalt-road",
+  "source": "../../../reference/street-and-masonry.png",
+  "operations": [
+    {
+      "op": "crop",
+      "rect": [
+        1056,
+        113,
+        87,
+        85
+      ]
+    },
+    {
+      "op": "pixelate",
+      "size": [
+        32,
+        32
+      ]
+    },
+    {
+      "op": "reduce-colors",
+      "colors": 20
+    }
+  ]
+}

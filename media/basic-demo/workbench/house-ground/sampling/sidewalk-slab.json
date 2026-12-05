@@ -1,0 +1,26 @@
+{
+  "name": "sidewalk-slab",
+  "source": "../../../reference/mums-house.png",
+  "operations": [
+    {
+      "op": "crop",
+      "rect": [
+        858,
+        648,
+        88,
+        88
+      ]
+    },
+    {
+      "op": "pixelate",
+      "size": [
+        32,
+        32
+      ]
+    },
+    {
+      "op": "reduce-colors",
+      "colors": 9
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "name": "grass-shade-edge",
+  "source": "../../../reference/landscape-and-water.png",
+  "operations": [
+    {
+      "op": "crop",
+      "rect": [
+        427,
+        20,
+        88,
+        89
+      ]
+    },
+    {
+      "op": "pixelate",
+      "size": [
+        32,
+        32
+      ]
+    },
+    {
+      "op": "reduce-colors",
+      "colors": 28
+    }
+  ]
+}

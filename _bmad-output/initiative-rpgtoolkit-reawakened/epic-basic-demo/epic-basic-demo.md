@@ -61,6 +61,8 @@ These IDs describe this epic's creator-facing contribution to the parent capabil
 
 ## References
 
+- Approved E3 title screen and music — [animation, still and editable MIDI](../../../docs/design/basic-demo-title/README.md).
+
 - Creative source — [starter-game concept](../starter-game-concept.md), including settled direction and open decisions.
 - Parent — [initiative](../initiative-rpgtoolkit-reawakened.md) and [CAP-15 and CAP-18](../spec-rpgtoolkit-reawakened/spec-rpgtoolkit-reawakened.md#capabilities).
 - Existing creation contract — [Epic 11](../epic-editor-foundation/epic-editor-foundation.md) and its [starter-contents plan](../epic-editor-foundation/story-create-new-projects-with-explicit-starter-contents-plan.md).
