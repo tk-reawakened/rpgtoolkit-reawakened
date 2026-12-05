@@ -123,8 +123,8 @@ def reference_frames() -> dict[str, np.ndarray]:
     return frames
 
 
-def reference_edges(tid: str, bits: dict) -> list[tuple[np.ndarray, str | None, str | None]] | None:
-    """Select supplied frames independently for every exposed side or corner."""
+def reference_edges(tid: str, bits: dict) -> list[tuple[np.ndarray, str | None, str]] | None:
+    """Select authored frames for each exposed side and corner."""
     frames = reference_frames()
     exposed = [side for side in ("n", "e", "s", "w") if not bits.get(side, 0)]
     corner_turns = {"nw": 0, "ne": 3, "se": 2, "sw": 1}
@@ -132,6 +132,20 @@ def reference_edges(tid: str, bits: dict) -> list[tuple[np.ndarray, str | None, 
                     "se": ("s", "e"), "sw": ("s", "w")}
     adjacent = len(exposed) == 2 and (("n" in exposed or "s" in exposed)
                                       and ("e" in exposed or "w" in exposed))
+
+    def composition(corner: str, concave: bool):
+        arms = []
+        for side in corner_sides[corner]:
+            if side in ("n", "s"):
+                frame = frames["bank-north"] if side == "n" else np.rot90(frames["bank-north"], 2)
+                axis = "arm-horizontal"
+            else:
+                frame = frames["bank-west"] if side == "w" else np.fliplr(frames["bank-west"])
+                axis = "arm-vertical"
+            arms.append((frame, axis, f"{corner}:{side}"))
+        return [*arms, (np.rot90(frames["bank-bend"], corner_turns[corner]),
+                        "corner-concave" if concave else "corner-convex", corner)]
+
     if not exposed:
         missing = [name for name in corner_turns if not bits.get(name, 0)
                    and bits.get({"nw": "n", "ne": "n", "se": "s", "sw": "s"}[name], 0)
@@ -139,13 +153,13 @@ def reference_edges(tid: str, bits: dict) -> list[tuple[np.ndarray, str | None, 
         if not missing:
             return None
         if tid == "water-on-grass":
-            return [(np.rot90(frames["bank-bend"], corner_turns[name]), "corner",
-                     "w" if name in ("nw", "sw") else "e") for name in missing]
-        exposed = list(dict.fromkeys(side for name in missing for side in corner_sides[name]))
+            return [entry for corner in missing for entry in composition(corner, True)]
+        exposed = list(dict.fromkeys(side for corner in missing for side in corner_sides[corner]))
+
     if tid == "water-on-grass" and adjacent:
         corner = next(name for name, sides in corner_sides.items() if set(sides) == set(exposed))
-        side = "w" if corner in ("nw", "sw") else "e"
-        return [(np.rot90(frames["bank-bend"], corner_turns[corner]), "corner", side)]
+        return composition(corner, False)
+
     rotations = {"n": 0, "e": 3, "s": 2, "w": 1}
     selected = []
     for side in exposed:
@@ -159,10 +173,10 @@ def reference_edges(tid: str, bits: dict) -> list[tuple[np.ndarray, str | None, 
         elif tid == "road-on-paving":
             frame = frames["brick-south-curb"] if side == "s" else frames["brick-north-curb"]
             frame = np.rot90(frame, rotations[side])
-            axis = "horizontal" if side in ("n", "s") else "vertical"
+            axis = "straight-horizontal" if side in ("n", "s") else "straight-vertical"
         elif tid == "paving-on-grass":
             frame = np.rot90(frames["sidewalk-grass-curb"], rotations[side])
-            axis = "horizontal" if side in ("n", "s") else "vertical"
+            axis = "straight-horizontal" if side in ("n", "s") else "straight-vertical"
         else:
             return None
         selected.append((frame, axis, side))
@@ -170,23 +184,59 @@ def reference_edges(tid: str, bits: dict) -> list[tuple[np.ndarray, str | None, 
 
 
 def reference_align(frame: np.ndarray, contour: np.ndarray, axis: str, side: str):
-    """Independently align a supplied edge to the contour crossing on each scan line."""
-    transposed = axis == "horizontal"
+    """Align a decoded source frame independently of the production painter."""
+    transposed = axis.endswith("horizontal")
+    fixed_line = axis.startswith("straight-")
     source = frame.transpose(1, 0, 2) if transposed else frame
     distance = contour.T if transposed else contour
-    source_edges = np.abs(np.diff(source.astype(np.int16), axis=1)).mean(axis=2).argmax(axis=1)
+    changes = np.abs(np.diff(source.astype(np.int16), axis=1)).mean(axis=2)
+    source_edges = changes.argmax(axis=1)
+    if fixed_line:
+        source_edges[:] = int(changes.mean(axis=0).argmax())
     aligned = np.zeros_like(source)
     valid = np.zeros(distance.shape, dtype=bool)
     x_coords = np.arange(source.shape[1])
-    for row, values in enumerate(distance):
+    crossings_by_row = []
+    for values in distance:
         crossings = np.flatnonzero((values[:-1] >= 0) != (values[1:] >= 0))
-        if crossings.size:
-            edge = crossings[0] if side in ("w", "n") else crossings[-1]
-            source_x = x_coords + source_edges[row] - edge
-            inside = (source_x >= 0) & (source_x < source.shape[1])
-            aligned[row, inside] = source[row, source_x[inside]]
-            valid[row, inside] = True
+        crossings_by_row.append(
+            (crossings[0] if side in ("w", "n") else crossings[-1]) if crossings.size else None)
+    target_edge = (int(np.median([edge for edge in crossings_by_row if edge is not None]))
+                   if fixed_line and any(edge is not None for edge in crossings_by_row) else None)
+    for row, crossing in enumerate(crossings_by_row):
+        edge = target_edge if fixed_line else crossing
+        if edge is None:
+            continue
+        source_x = x_coords + source_edges[row] - edge
+        inside = (source_x >= 0) & (source_x < source.shape[1])
+        aligned[row, inside] = source[row, source_x[inside]]
+        valid[row, inside] = True
     return (aligned.transpose(1, 0, 2), valid.T) if transposed else (aligned, valid)
+
+
+def reference_align_corner(frame: np.ndarray, contour: np.ndarray, corner: str):
+    """Translate source bend pixels to both contour crossings at one corner."""
+    row = 0 if corner[0] == "n" else contour.shape[0] - 1
+    column = 0 if corner[1] == "w" else contour.shape[1] - 1
+    source_x = int(np.abs(np.diff(frame[row].astype(np.int16), axis=0)).mean(axis=1).argmax())
+    source_y = int(np.abs(np.diff(frame[:, column].astype(np.int16), axis=0)).mean(axis=1).argmax())
+    horizontal = np.flatnonzero((contour[row, :-1] >= 0) != (contour[row, 1:] >= 0))
+    vertical = np.flatnonzero((contour[:-1, column] >= 0) != (contour[1:, column] >= 0))
+    if not horizontal.size or not vertical.size:
+        return np.zeros_like(frame), np.zeros(contour.shape, dtype=bool)
+    target_x = int(horizontal[np.abs(horizontal - source_x).argmin()])
+    target_y = int(vertical[np.abs(vertical - source_y).argmin()])
+    rows = np.arange(frame.shape[0]) + source_y - target_y
+    columns = np.arange(frame.shape[1]) + source_x - target_x
+    valid_rows = (rows >= 0) & (rows < frame.shape[0])
+    valid_columns = (columns >= 0) & (columns < frame.shape[1])
+    valid = valid_rows[:, None] & valid_columns[None, :]
+    aligned = np.zeros_like(frame)
+    source_rows = np.broadcast_to(rows[:, None], valid.shape)
+    source_columns = np.broadcast_to(columns[None, :], valid.shape)
+    aligned[valid] = frame[source_rows[valid], source_columns[valid]]
+    return aligned, valid
+
 
 
 def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B):
@@ -213,25 +263,43 @@ def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B):
         contour = d + band_noise
         r = c = 2
         bits = {
-            "n": int(pad[r - 1, c]),
-            "e": int(pad[r, c + 1]),
-            "s": int(pad[r + 1, c]),
-            "w": int(pad[r, c - 1]),
-            "ne": int(pad[r - 1, c + 1]),
-            "se": int(pad[r + 1, c + 1]),
-            "sw": int(pad[r + 1, c - 1]),
-            "nw": int(pad[r - 1, c - 1]),
+            "n": int(pad[r - 1, c]), "e": int(pad[r, c + 1]),
+            "s": int(pad[r + 1, c]), "w": int(pad[r, c - 1]),
+            "ne": int(pad[r - 1, c + 1]), "se": int(pad[r + 1, c + 1]),
+            "sw": int(pad[r + 1, c - 1]), "nw": int(pad[r - 1, c - 1]),
         }
         references = reference_edges(tid, bits)
         if references is not None:
             row_slice, column_slice = slice(r * S, (r + 1) * S), slice(c * S, (c + 1) * S)
+            local_contour = contour[row_slice, column_slice]
+            corners = list(dict.fromkeys(
+                side.split(":")[0] for _, axis, side in references
+                if axis.startswith(("arm-", "corner-"))))
+            if corners:
+                rows, columns = np.mgrid[:S, :S]
+                positions = {"nw": (0, 0), "ne": (0, S - 1),
+                             "se": (S - 1, S - 1), "sw": (S - 1, 0)}
+                owners = np.argmin(np.stack([
+                    (rows - positions[name][0]) ** 2 + (columns - positions[name][1]) ** 2
+                    for name in corners
+                ]), axis=0)
+            gy, gx = np.gradient(local_contour)
             for frame, axis, side in references:
-                if axis is None:
-                    aligned, valid = frame, np.ones((S, S), dtype=bool)
-                else:
+                if axis.startswith("arm-"):
+                    corner, edge_side = side.split(":")
                     aligned, valid = reference_align(
-                        frame, contour[row_slice, column_slice], axis, side
+                        frame, local_contour, axis.removeprefix("arm-"), edge_side
                     )
+                    orientation = (np.abs(gy) >= np.abs(gx) if axis == "arm-horizontal"
+                                   else np.abs(gx) > np.abs(gy))
+                    valid &= (owners == corners.index(corner)) & orientation
+                elif axis.startswith("corner-"):
+                    corner = side
+                    aligned, valid = reference_align_corner(frame, local_contour, corner)
+                    valid &= ((owners == corners.index(corner))
+                              & (np.minimum(np.abs(gx), np.abs(gy)) >= 0.2))
+                else:
+                    aligned, valid = reference_align(frame, local_contour, axis, side)
                 local_pixels = edge_pixels[row_slice, column_slice]
                 local_valid = edge_valid[row_slice, column_slice]
                 local_pixels[valid] = aligned[valid]

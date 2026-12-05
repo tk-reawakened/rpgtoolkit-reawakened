@@ -12,9 +12,9 @@
       "reachableCells": 804,
       "png": "proof/woodland-route.png",
       "seam": {
-        "boundary": 5.939471726190476,
-        "interior": 6.732998567513692,
-        "ratio": 0.882143619463706
+        "boundary": 5.822036210317459,
+        "interior": 6.7643124065769795,
+        "ratio": 0.8606988944887672
       }
     },
     "village-green": {
@@ -29,9 +29,9 @@
       "reachableCells": 543,
       "png": "proof/village-green.png",
       "seam": {
-        "boundary": 12.053376436781608,
-        "interior": 8.581399690527455,
-        "ratio": 1.4045932914751287
+        "boundary": 11.066379310344828,
+        "interior": 8.073812006637967,
+        "ratio": 1.3706511002790864
       }
     },
     "cave-room": {
@@ -267,7 +267,7 @@
     {
       "ok": true,
       "label": "woodland-route: cell boundaries look continuous",
-      "detail": "boundary 5.9 vs interior 6.7 (ratio 0.88)"
+      "detail": "boundary 5.8 vs interior 6.8 (ratio 0.86)"
     },
     {
       "ok": true,
@@ -392,7 +392,7 @@
     {
       "ok": true,
       "label": "village-green: cell boundaries look continuous",
-      "detail": "boundary 12.1 vs interior 8.6 (ratio 1.40)"
+      "detail": "boundary 11.1 vs interior 8.1 (ratio 1.37)"
     },
     {
       "ok": true,
