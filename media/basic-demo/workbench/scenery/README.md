@@ -11,7 +11,8 @@ Released files are generated; edit the scripts and tables here, not the output.
 | Terrain tiles | `build-terrain.py` | `Bitmap/library/scenery/terrain-*.png`, `terrain.json` |
 | Cut sprites | `build-sprites.py` | `Bitmap/library/scenery/{nature,buildings,furniture,building-parts,cave-dressing}.png`, `sprites.json` |
 | Documents | `build-library.py` | `content/library/*/` packs, tile documents, tilesets, `library.json` |
-| Tile proof | `seam-check.py` | reads the shipped tile catalog and atlas; independent source comparisons for every legal cardinal adjacency and mixed wood-floor joins |
+| Tile-output proof | `seam-check.py` | reads the shipped tile catalog and atlas; independent source comparisons for every legal cardinal adjacency and mixed wood-floor joins |
+| Contract diagnostic | `diagnose-seam-contract.py` | intentionally exits nonzero on whole-scene source-output differences collapsed by the 47-state diagonal wildcard; writes a focused PNG/JSON repro outside the normal gate |
 | Samples | `verify-scenery.mjs` | `proof/*.png`, `proof/report.json`; builds six boards through the real scene build |
 | Comparison | `compare.py` | `proof/style-comparison.png`, `proof/scene-fidelity-comparison.png`; the latter places two boards built through the real scene compiler side by side |
 
@@ -50,6 +51,8 @@ inputs.
 ## Visual fidelity pass (partial; not release acceptance)
 
 Generated additions are quantized and reduced to coarser pixel clusters at game scale. The wood-floor source produces three offset-derived variants with aligned plank rows, and the inn proof uses all three together. Water, road and sidewalk transitions compose the supplied bank/curb treatments. The tile proof checks all 676 legal adjacent state pairs in each cardinal direction for each of five transition families, covering all 47 reduced neighbourhood states on both sides. It reads tile pixels through the released tileset and tile-document mappings, compares each tile with an independent painter using its authored 3x3 neighbourhood, and checks every ordered mixed wood-floor join against the authored variant edges. The proof covers tile outputs for exhaustive compatible pairs, not a global surface render.
+
+`seam-check.py` verifies per-tile output against the reduced 3x3 state; it is **not** a whole-scene boundary-continuity oracle. `diagnose-seam-contract.py` is an intentionally failing, standalone reproduction for water, road and paving. It demonstrates that the same retained tile ID can require different source-painted pixels when an omitted diagonal varies. It also reports the existing 18 mixed wood-floor source-edge checks. This unresolved contract issue is tracked by #4654, with the docs-first tile-selection decision in #4700; the diagnostic is excluded from the normal gate.
 
 `proof/style-comparison.png` distinguishes supplied archive art from additions and shows supplied-edge/composed-transition pairs. `proof/scene-fidelity-comparison.png` is built from the real woodland-route and village-green scene renders; it is a composition comparison, not a clean player screenshot.
 
