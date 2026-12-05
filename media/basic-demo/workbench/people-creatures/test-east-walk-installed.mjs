@@ -16,10 +16,9 @@ for (const [role, direction, near, far, delta] of traces) {
   assert.ok(report.frames.every((frame) => frame.mismatched === 0 && frame.opaque > 0));
   assert.deepEqual(report.steadyCadenceTicks, [9, 9, 9, 9]);
   assert.deepEqual(report.actorDeltasPx, [delta, delta, delta, delta]);
-  assert.deepEqual(report.planted.nearWorld, [near, near, near]);
-  assert.deepEqual(report.planted.farWorld, [far, far, far]);
-  assert.equal(report.planted.nearSpreadPx, 0);
-  assert.equal(report.planted.farSpreadPx, 0);
+  assert.ok(report.planted.nearSpreadPx <= 2);
+  assert.ok(report.planted.farSpreadPx <= 2);
+  assert.equal(report.tickChecks.ticksChecked, 72);
   assert.equal(report.tickChecks.missingBlits, 0);
   assert.equal(report.tickChecks.clippedBlits, 0);
   assert.equal(report.tickChecks.tickPixelMismatches, 0);

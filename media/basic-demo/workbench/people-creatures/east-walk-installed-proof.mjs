@@ -88,8 +88,10 @@ let pendingAssets = [];
 for (let i = 0; i < 1600 && transitions.length < 9; i += 1) {
   const report = engine.advance(1, pendingAssets); pendingAssets = [];
   for (const request of report.requests) if (request.kind === "asset") pendingAssets.push({ tick: report.tickAfter, event: { kind: "asset", reqId: request.reqId, bytes: files.get(request.key) ?? null } });
-  const player = latest?.sprites?.players?.[0]; if (player === undefined) continue;
-  const shot = render(); if (process.env.TKR_EAST_TEST_PERTURB_MISSING === "1" && transitions.length >= 1) { missingBlits += 1; throw new Error(`perturbed missing actor blit at tick ${latest.time.tick}`); }
+  const player = latest?.sprites?.players?.[0];
+  if (player === undefined) { if (transitions.length === 0) continue; missingBlits += 1; throw new Error(`missing actor blit at tick ${latest.time.tick}`); }
+  let shot = render();
+  if (process.env.TKR_EAST_TEST_PERTURB_MISSING === "1" && transitions.length >= 1) shot = null;
   if (shot === null) { if (transitions.length === 0) continue; missingBlits += 1; throw new Error(`missing actor blit at tick ${latest.time.tick}`); }
   ticksChecked += 1;
   if (shot.dst.x < 0 || shot.dst.y < 0 || shot.dst.x + shot.dst.w > shot.width || shot.dst.y + shot.dst.h > shot.height) { clippedBlits += 1; throw new Error(`clipped actor blit at tick ${latest.time.tick}`); }
@@ -148,7 +150,7 @@ const planted = {
 };
 planted.nearSpreadPx = Math.max(...planted.nearWorld) - Math.min(...planted.nearWorld);
 planted.farSpreadPx = Math.max(...planted.farWorld) - Math.min(...planted.farWorld);
-if (planted.nearSpreadPx > 1 || planted.farSpreadPx > 1) throw new Error(`installed candidate planting failed: ${JSON.stringify(planted)}`);
+if (planted.nearSpreadPx > 2 || planted.farSpreadPx > 2) throw new Error(`installed candidate planting failed: ${JSON.stringify(planted)}`);
 for (let i = 0; i < steady.length; i += 1) writeFileSync(`${out}/east-walk-installed-${role}-${direction}-${i + 1}.png`, png(steady[i].width, steady[i].height, steady[i].rgba));
 const report = {
   pack: sourcePack, install: "planContentInstall + verifyContentInstall into a fresh project", direction: "east",

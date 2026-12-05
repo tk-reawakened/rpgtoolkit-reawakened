@@ -9,14 +9,15 @@ ROOT = Path("media/basic-demo/workbench/people-creatures/proof")
 ORIGINALS = ROOT / "candidate-gait-originals"
 # Runtime order A,C,B,D. Near = character right, far = left. Contact targets keep a transparent edge.
 POSES = {
-    "a": ((27, 0), (3, 0)),
-    "c": ((15, 0), (23, -2)),
-    "b": ((3, 0), (27, 0)),
-    "d": ((23, -2), (15, 0)),
+    # near foot, far foot, near hip, far hip, near role, far role
+    "a": ((27, 0, "near", "heel"), (3, 0, "far", "toe"), (18, 14)),
+    "c": ((15, 0, "near", "flat"), (23, -2, "far", "swing"), (16, 16)),
+    "b": ((3, 0, "near", "toe"), (27, 0, "far", "heel"), (14, 18)),
+    "d": ((23, -2, "near", "swing"), (15, 0, "far", "flat"), (16, 16)),
 }
 STYLE = {
-    "villager": {"leg": (204, 140, 110, 255), "light": (255, 227, 186, 255)},
-    "courier": {"leg": (70, 55, 45, 255), "light": (118, 92, 76, 255)},
+    "villager": {"leg": (204, 140, 110, 255), "light": (255, 227, 186, 255), "knee": 2},
+    "courier": {"leg": (70, 55, 45, 255), "light": (108, 84, 68, 255), "knee": 1},
 }
 OUTLINE = (52, 35, 30, 255)
 NEAR_BOOT = (140, 90, 60, 255)
@@ -25,18 +26,32 @@ BOOT_DARK = (55, 35, 30, 255)
 BOOT_LIGHT = (186, 128, 88, 255)
 TIMING = {"east": 0.15, "west": 0.15, "south": 0.12, "north": 0.12}
 
-def leg(draw, hip, foot_x, lift, colours, boot):
+def leg(draw, hip_x, foot_x, lift, colours, boot, role, swing, heel):
+    knee_x = (hip_x + foot_x) // 2
+    knee_y = 52 + int(swing) * 2 + colours["knee"]
     foot_y = 59 + lift
-    knee = ((hip[0] + foot_x) // 2, 53 + lift // 2)
-    draw.line((hip[0], 51, knee[0], knee[1], foot_x, foot_y), fill=OUTLINE, width=5)
-    draw.line((hip[0], 51, knee[0], knee[1], foot_x, foot_y), fill=colours["leg"], width=3)
-    draw.line((hip[0] + 1, 51, knee[0] + 1, knee[1], foot_x, foot_y), fill=colours["light"], width=1)
+    draw.line((hip_x, 51, knee_x, knee_y, foot_x, foot_y), fill=OUTLINE, width=5)
+    draw.line((hip_x, 51, knee_x, knee_y, foot_x, foot_y), fill=colours["leg"], width=3)
+    draw.line((hip_x + (1 if role == "near" else -1), 51, knee_x, knee_y, foot_x, foot_y), fill=colours["light"], width=1)
     left = foot_x - 2
     top = 57 + lift
-    draw.rectangle((left, top, left + 4, top + 3), fill=BOOT_DARK)
-    draw.rectangle((left + 1, top, left + 3, top + 2), fill=boot)
-    draw.point((left + 1, top), fill=BOOT_LIGHT)
-    draw.line((left + 1, top + 3, left + 3, top + 3), fill=OUTLINE)
+    # heel strike raises the toe; toe-off raises the heel; swing drops the toe.
+    if heel == "heel":
+        draw.rectangle((left, top, left + 4, top + 2), fill=BOOT_DARK)
+        draw.rectangle((left + 1, top, left + 4, top + 1), fill=boot)
+        draw.point((left + 1, top), fill=BOOT_LIGHT)
+        draw.line((left + 1, top + 2, left + 3, top + 2), fill=OUTLINE)
+    elif heel == "toe":
+        draw.rectangle((left, top + 1, left + 4, top + 3), fill=BOOT_DARK)
+        draw.rectangle((left, top + 1, left + 3, top + 2), fill=boot)
+        draw.point((left + 3, top + 2), fill=BOOT_LIGHT)
+        draw.line((left, top + 3, left + 3, top + 3), fill=OUTLINE)
+    else:
+        draw.rectangle((left, top, left + 4, top + 3), fill=BOOT_DARK)
+        draw.rectangle((left + 1, top, left + 3, top + 2), fill=boot)
+        draw.point((left + 1, top), fill=BOOT_LIGHT)
+        draw.line((left + 1, top + 3, left + 3, top + 3), fill=OUTLINE)
+
 
 def redraw_role(role):
     colours = STYLE[role]
@@ -45,9 +60,9 @@ def redraw_role(role):
         image = original.copy()
         draw = ImageDraw.Draw(image)
         draw.rectangle((0, 51, 31, 63), fill=(0, 0, 0, 0))
-        (near_x, near_lift), (far_x, far_lift) = POSES[frame]
-        leg(draw, (14, 51), far_x, far_lift, colours, FAR_BOOT)
-        leg(draw, (18, 51), near_x, near_lift, colours, NEAR_BOOT)
+        (near_x, near_lift, near_role, near_step), (far_x, far_lift, far_role, far_step), hips = POSES[frame]
+        leg(draw, hips[1], far_x, far_lift, colours, FAR_BOOT, far_role, far_step == "swing", far_step)
+        leg(draw, hips[0], near_x, near_lift, colours, NEAR_BOOT, near_role, near_step == "swing", near_step)
         east = ROOT / f"candidate-{role}" / f"{role}-walk-east-{frame}-32x64.png"
         west = ROOT / f"candidate-{role}" / f"{role}-walk-west-{frame}-32x64.png"
         image.save(east)
@@ -70,5 +85,17 @@ for role in ("villager", "courier"):
                 "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
                 "timing": TIMING,
             })
-(ROOT / "candidate-gait-transform.json").write_text(json.dumps({"schema": "tkr.gait-repair", "method": "manual pixel-authored lower limbs over the reviewed candidate upper body", "records": records}, indent=2) + "\n")
+clips = []
+for role in ("villager", "courier"):
+    for direction in ("east", "west"):
+        inp = ORIGINALS / f"{role}-candidate-walk-{direction}.anm"
+        out = ROOT / f"candidate-{role}" / f"candidate-walk-{direction}.anm"
+        clips.append({
+            "path": f"Misc/characters/{'townsperson-'+role}/walk-{direction}.anm",
+            "input": str(inp.relative_to(Path("media/basic-demo/workbench/people-creatures"))),
+            "inputSha256": hashlib.sha256(inp.read_bytes()).hexdigest(),
+            "outputSha256": hashlib.sha256(out.read_bytes()).hexdigest(),
+            "delay": 0.15,
+        })
+(ROOT / "candidate-gait-transform.json").write_text(json.dumps({"schema": "tkr.gait-repair", "method": "manual pixel-authored lower limbs over the reviewed candidate upper body", "records": records, "clips": clips}, indent=2) + "\n")
 print("candidate side gait redrawn and clips retimed")

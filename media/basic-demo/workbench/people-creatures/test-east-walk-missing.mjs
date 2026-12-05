@@ -5,5 +5,5 @@ let stderr = "";
 child.stderr.on("data", (chunk) => { stderr += chunk; });
 const code = await new Promise((resolve) => child.on("close", resolve));
 if (code === 0) throw new Error("missing-blit perturbation unexpectedly passed");
-if (!/perturbed missing actor blit/.test(stderr)) throw new Error(`wrong failure: ${stderr}`);
+if (!/missing actor blit/.test(stderr)) throw new Error(`wrong failure: ${stderr}`);
 console.log(JSON.stringify({ code, failedClosed: true }));

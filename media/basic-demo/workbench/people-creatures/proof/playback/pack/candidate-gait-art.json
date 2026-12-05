@@ -3,45 +3,53 @@
     "villager": {
       "a": {
         "mirrorMismatch": 0,
-        "near": 16,
-        "far": 16
+        "near": 14,
+        "far": 14,
+        "loopMismatch": 0
       },
       "c": {
         "mirrorMismatch": 0,
         "near": 16,
-        "far": 16
+        "far": 16,
+        "loopMismatch": 0
       },
       "b": {
         "mirrorMismatch": 0,
-        "near": 16,
-        "far": 16
+        "near": 14,
+        "far": 14,
+        "loopMismatch": 0
       },
       "d": {
         "mirrorMismatch": 0,
         "near": 16,
-        "far": 16
+        "far": 16,
+        "loopMismatch": 0
       }
     },
     "courier": {
       "a": {
         "mirrorMismatch": 0,
-        "near": 16,
-        "far": 16
+        "near": 14,
+        "far": 14,
+        "loopMismatch": 0
       },
       "c": {
         "mirrorMismatch": 0,
         "near": 16,
-        "far": 16
+        "far": 16,
+        "loopMismatch": 0
       },
       "b": {
         "mirrorMismatch": 0,
-        "near": 16,
-        "far": 16
+        "near": 14,
+        "far": 14,
+        "loopMismatch": 0
       },
       "d": {
         "mirrorMismatch": 0,
         "near": 16,
-        "far": 16
+        "far": 16,
+        "loopMismatch": 0
       }
     }
   }

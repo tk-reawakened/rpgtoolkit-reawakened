@@ -11,20 +11,20 @@
       "actorX": 196,
       "screenDstX": 184,
       "bootClusters": [
-        7,
-        24.5
+        7.5,
+        24
       ],
       "worldBootClusters": [
-        187,
-        204.5
+        187.5,
+        204
       ],
-      "nearLocal": 3.9,
-      "farLocal": 27.9,
-      "nearPixels": 8,
-      "farPixels": 8,
-      "nearWorld": 183.9,
-      "farWorld": 207.9,
-      "opaque": 892,
+      "nearLocal": 3.3,
+      "farLocal": 28.7,
+      "nearPixels": 7,
+      "farPixels": 7,
+      "nearWorld": 183.3,
+      "farWorld": 208.7,
+      "opaque": 872,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -46,7 +46,7 @@
       "farPixels": 8,
       "nearWorld": 187.9,
       "farWorld": 179.9,
-      "opaque": 771,
+      "opaque": 780,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -57,20 +57,20 @@
       "actorX": 176,
       "screenDstX": 161,
       "bootClusters": [
-        8.5,
-        23.5
+        7.5,
+        24
       ],
       "worldBootClusters": [
-        168.5,
-        183.5
+        167.5,
+        184
       ],
-      "nearLocal": 27.9,
-      "farLocal": 3.9,
-      "nearPixels": 8,
-      "farPixels": 8,
-      "nearWorld": 187.9,
-      "farWorld": 163.9,
-      "opaque": 880,
+      "nearLocal": 28.7,
+      "farLocal": 3.3,
+      "nearPixels": 7,
+      "farPixels": 7,
+      "nearWorld": 188.7,
+      "farWorld": 163.3,
+      "opaque": 853,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -81,12 +81,10 @@
       "actorX": 164,
       "screenDstX": 149,
       "bootClusters": [
-        9,
-        16.5
+        12
       ],
       "worldBootClusters": [
-        157,
-        164.5
+        160
       ],
       "nearLocal": 7.9,
       "farLocal": 15.9,
@@ -94,7 +92,7 @@
       "farPixels": 8,
       "nearWorld": 155.9,
       "farWorld": 163.9,
-      "opaque": 809,
+      "opaque": 803,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -105,20 +103,20 @@
       "actorX": 152,
       "screenDstX": 137,
       "bootClusters": [
-        7,
-        24.5
+        7.5,
+        24
       ],
       "worldBootClusters": [
-        143,
-        160.5
+        143.5,
+        160
       ],
-      "nearLocal": 3.9,
-      "farLocal": 27.9,
-      "nearPixels": 8,
-      "farPixels": 8,
-      "nearWorld": 139.9,
-      "farWorld": 163.9,
-      "opaque": 892,
+      "nearLocal": 3.3,
+      "farLocal": 28.7,
+      "nearPixels": 7,
+      "farPixels": 7,
+      "nearWorld": 139.3,
+      "farWorld": 164.7,
+      "opaque": 872,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -140,7 +138,7 @@
       "farPixels": 8,
       "nearWorld": 139.9,
       "farWorld": 131.9,
-      "opaque": 771,
+      "opaque": 780,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -151,20 +149,20 @@
       "actorX": 128,
       "screenDstX": 113,
       "bootClusters": [
-        8.5,
-        23.5
+        7.5,
+        24
       ],
       "worldBootClusters": [
-        120.5,
-        135.5
+        119.5,
+        136
       ],
-      "nearLocal": 27.9,
-      "farLocal": 3.9,
-      "nearPixels": 8,
-      "farPixels": 8,
-      "nearWorld": 139.9,
-      "farWorld": 115.9,
-      "opaque": 880,
+      "nearLocal": 28.7,
+      "farLocal": 3.3,
+      "nearPixels": 7,
+      "farPixels": 7,
+      "nearWorld": 140.7,
+      "farWorld": 115.3,
+      "opaque": 853,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -175,12 +173,10 @@
       "actorX": 116,
       "screenDstX": 101,
       "bootClusters": [
-        9,
-        16.5
+        12
       ],
       "worldBootClusters": [
-        109,
-        116.5
+        112
       ],
       "nearLocal": 7.9,
       "farLocal": 15.9,
@@ -188,7 +184,7 @@
       "farPixels": 8,
       "nearWorld": 107.9,
       "farWorld": 115.9,
-      "opaque": 809,
+      "opaque": 803,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -199,20 +195,20 @@
       "actorX": 104,
       "screenDstX": 89,
       "bootClusters": [
-        7,
-        24.5
+        7.5,
+        24
       ],
       "worldBootClusters": [
-        95,
-        112.5
+        95.5,
+        112
       ],
-      "nearLocal": 3.9,
-      "farLocal": 27.9,
-      "nearPixels": 8,
-      "farPixels": 8,
-      "nearWorld": 91.9,
-      "farWorld": 115.9,
-      "opaque": 892,
+      "nearLocal": 3.3,
+      "farLocal": 28.7,
+      "nearPixels": 7,
+      "farPixels": 7,
+      "nearWorld": 91.3,
+      "farWorld": 116.7,
+      "opaque": 872,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -225,20 +221,20 @@
       "actorX": 152,
       "screenDstX": 137,
       "bootClusters": [
-        7,
-        24.5
+        7.5,
+        24
       ],
       "worldBootClusters": [
-        143,
-        160.5
+        143.5,
+        160
       ],
-      "nearLocal": 3.9,
-      "farLocal": 27.9,
-      "nearPixels": 8,
-      "farPixels": 8,
-      "nearWorld": 139.9,
-      "farWorld": 163.9,
-      "opaque": 892,
+      "nearLocal": 3.3,
+      "farLocal": 28.7,
+      "nearPixels": 7,
+      "farPixels": 7,
+      "nearWorld": 139.3,
+      "farWorld": 164.7,
+      "opaque": 872,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -260,7 +256,7 @@
       "farPixels": 8,
       "nearWorld": 139.9,
       "farWorld": 131.9,
-      "opaque": 771,
+      "opaque": 780,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -271,20 +267,20 @@
       "actorX": 128,
       "screenDstX": 113,
       "bootClusters": [
-        8.5,
-        23.5
+        7.5,
+        24
       ],
       "worldBootClusters": [
-        120.5,
-        135.5
+        119.5,
+        136
       ],
-      "nearLocal": 27.9,
-      "farLocal": 3.9,
-      "nearPixels": 8,
-      "farPixels": 8,
-      "nearWorld": 139.9,
-      "farWorld": 115.9,
-      "opaque": 880,
+      "nearLocal": 28.7,
+      "farLocal": 3.3,
+      "nearPixels": 7,
+      "farPixels": 7,
+      "nearWorld": 140.7,
+      "farWorld": 115.3,
+      "opaque": 853,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -295,12 +291,10 @@
       "actorX": 116,
       "screenDstX": 101,
       "bootClusters": [
-        9,
-        16.5
+        12
       ],
       "worldBootClusters": [
-        109,
-        116.5
+        112
       ],
       "nearLocal": 7.9,
       "farLocal": 15.9,
@@ -308,7 +302,7 @@
       "farPixels": 8,
       "nearWorld": 107.9,
       "farWorld": 115.9,
-      "opaque": 809,
+      "opaque": 803,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -319,20 +313,20 @@
       "actorX": 104,
       "screenDstX": 89,
       "bootClusters": [
-        7,
-        24.5
+        7.5,
+        24
       ],
       "worldBootClusters": [
-        95,
-        112.5
+        95.5,
+        112
       ],
-      "nearLocal": 3.9,
-      "farLocal": 27.9,
-      "nearPixels": 8,
-      "farPixels": 8,
-      "nearWorld": 91.9,
-      "farWorld": 115.9,
-      "opaque": 892,
+      "nearLocal": 3.3,
+      "farLocal": 28.7,
+      "nearPixels": 7,
+      "farPixels": 7,
+      "nearWorld": 91.3,
+      "farWorld": 116.7,
+      "opaque": 872,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -362,17 +356,17 @@
   ],
   "planted": {
     "nearWorld": [
+      139.3,
       139.9,
-      139.9,
-      139.9
+      140.7
     ],
     "farWorld": [
+      115.3,
       115.9,
-      115.9,
-      115.9
+      116.7
     ],
-    "nearSpreadPx": 0,
-    "farSpreadPx": 0
+    "nearSpreadPx": 1.3999999999999773,
+    "farSpreadPx": 1.4000000000000057
   },
   "tickChecks": {
     "ticksChecked": 72,

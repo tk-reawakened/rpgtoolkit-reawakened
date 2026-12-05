@@ -6,7 +6,11 @@ import { parsePackManifest } from "../../../../packages/editor-model/src/content
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 
-const testRoot = mkdtempSync(`${tmpdir()}/tkr-publish-test-`);
+const testRoot = mkdtempSync("/tmp/tkr-publish-test-");
+const stagingRoot = join(testRoot, "staging");
+execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/build-family-pack.mjs", stagingRoot], { encoding: "utf8" });
+execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/package-library.mjs", stagingRoot], { encoding: "utf8" });
+const staging = join(stagingRoot, "packs/people-creatures");
 const dest = join(testRoot, "content/library/people-creatures");
 mkdirSync(dirname(dest), { recursive: true });
 mkdirSync(join(testRoot, "packages/editor-model/src"), { recursive: true });
@@ -14,7 +18,7 @@ cpSync("content/library/people-creatures", dest, { recursive: true });
 const destEnv = { TKR_PUBLISH_DEST: dest };
 if (process.env.TKR_PUBLISH_TEST_ROOT_MARKER !== undefined) writeFileSync(process.env.TKR_PUBLISH_TEST_ROOT_MARKER, testRoot);
 process.on("exit", () => rmSync(testRoot, { recursive: true, force: true }));
-const run = (env = {}) => execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", "/tmp/tkr-people-creatures-pack/packs/people-creatures"], { encoding: "utf8", env: { ...process.env, ...destEnv, ...env } });
+const run = (env = {}) => execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", staging], { encoding: "utf8", env: { ...process.env, ...destEnv, ...env } });
 
 
 const treeHash = () => {
@@ -30,7 +34,7 @@ catch { missingStageRefused = true; }
 const preservedAfter = treeHash();
 if (!missingStageRefused || preserved !== preservedAfter) throw new Error("missing staging did not preserve the existing pack");
 let renameFailureRefused = false;
-try { execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", "/tmp/tkr-people-creatures-pack/packs/people-creatures"], { encoding: "utf8", stdio: "pipe", env: { ...process.env, ...destEnv, TKR_PUBLISH_DELETE_TEMP_BEFORE_SWAP: "1" } }); }
+try { execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", staging], { encoding: "utf8", stdio: "pipe", env: { ...process.env, ...destEnv, TKR_PUBLISH_DELETE_TEMP_BEFORE_SWAP: "1" } }); }
 catch { renameFailureRefused = true; }
 const afterRenameFailure = treeHash();
 if (!renameFailureRefused || preserved !== afterRenameFailure) throw new Error("actual rename failure did not preserve every byte of the existing pack");
@@ -41,7 +45,7 @@ catch { interruptedRefused = true; }
 const afterInterrupted = treeHash();
 if (!interruptedRefused || preserved !== afterInterrupted) throw new Error("interrupted state was not recovered byte-for-byte");
 const brokenStage = mkdtempSync(`${tmpdir()}/tkr-stage-broken-`);
-cpSync("/tmp/tkr-people-creatures-pack/packs/people-creatures", brokenStage, { recursive: true });
+cpSync(staging, brokenStage, { recursive: true });
 rmSync(`${brokenStage}/Bitmap/characters/townsperson-villager/south-01.png`);
 let brokenFrameRefused = false;
 try { execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", brokenStage], { encoding: "utf8", stdio: "pipe", env: { ...process.env, ...destEnv } }); }
@@ -50,7 +54,7 @@ const afterBrokenFrame = treeHash();
 if (!brokenFrameRefused || preserved !== afterBrokenFrame) throw new Error("broken frame did not preserve the existing pack");
 rmSync(brokenStage, { recursive: true, force: true });
 const runExit = (env = {}) => new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", "/tmp/tkr-people-creatures-pack/packs/people-creatures"], { env: { ...process.env, ...destEnv, ...env } });
+  const child = spawn(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", staging], { env: { ...process.env, ...destEnv, ...env } });
   let stderr = "";
   child.stderr.on("data", (chunk) => { stderr += chunk; });
   child.on("error", reject);

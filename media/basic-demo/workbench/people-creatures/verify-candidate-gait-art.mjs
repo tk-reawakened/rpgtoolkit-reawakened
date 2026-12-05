@@ -5,6 +5,7 @@ import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
 const root = "media/basic-demo/workbench/people-creatures/proof";
 const NEAR = [140, 90, 60], FAR = [104, 66, 46];
 const equal = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+const sheetDecoded = decodePng(readFileSync(`${root}/candidate-gait-loop.png`), "loop"); if (!sheetDecoded.ok) throw new Error(sheetDecoded.error.message);
 const report = { roles: {} };
 for (const role of ["villager", "courier"]) {
   const frames = {};
@@ -26,7 +27,20 @@ for (const role of ["villager", "courier"]) {
     }
     if (near === 0 || far === 0) throw new Error(`${role} ${frame}: missing boot identity colour`);
     if (edge !== 0) throw new Error(`${role} ${frame}: boot colour reaches the native cell edge`);
-    frames[frame] = { mirrorMismatch, near, far };
+    const row = role === "villager" ? 0 : 1;
+    const col = ["a", "c", "b", "d"].indexOf(frame);
+    let loopMismatch = 0;
+    for (let py = 0; py < 64; py += 1) for (let px = 0; px < 32; px += 1) {
+      const sourceAt = (py * 32 + px) * 4;
+      if (east.value.rgba[sourceAt + 3] === 0) continue;
+      for (let sy = 0; sy < 4; sy += 1) for (let sx = 0; sx < 4; sx += 1) {
+        const gx = col * 128 + px * 4 + sx, gy = row * 256 + py * 4 + sy;
+        const sheetAt = (gy * sheetDecoded.value.w + gx) * 4;
+        if (east.value.rgba[sourceAt] !== sheetDecoded.value.rgba[sheetAt] || east.value.rgba[sourceAt + 1] !== sheetDecoded.value.rgba[sheetAt + 1] || east.value.rgba[sourceAt + 2] !== sheetDecoded.value.rgba[sheetAt + 2] || east.value.rgba[sourceAt + 3] !== sheetDecoded.value.rgba[sheetAt + 3]) loopMismatch += 1;
+      }
+    }
+    if (loopMismatch !== 0) throw new Error(`${role} ${frame}: gait loop sheet is stale (${loopMismatch})`);
+    frames[frame] = { mirrorMismatch, near, far, loopMismatch };
   }
   report.roles[role] = frames;
 }

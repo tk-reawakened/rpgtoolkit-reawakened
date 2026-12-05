@@ -31,7 +31,7 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
   positions: 939 opaque pixels, 0 mismatches in each frame; actor y 96→104, screen blit y 32→39 (the state 8 px sampled as 7 px through interpolation/camera), and 3442 changed pixels. A separate registration
   check (`world-before.png`, `world-after.png`) is labelled registration, not an engine screenshot.
 - Manifest validation: 320 files, 2 sources (method ai-assisted/procedural), SHA-256 all matching; notice is a payload entry; 0 missing per-cel provenance sources.
-- All six human roles use a 12 px stride matched to the configured advance. `verify-gait.mjs` identifies the near and far
+- **Archive-family verifier, not the published candidate pack:** all six human roles use a 12 px stride matched to the configured advance. `verify-gait.mjs` identifies the near and far
   boots by their exact base colours (not front/rear screen position) for Destiny, Darren, Pip, Courier, Shopkeeper and
   Villager, and adds the configured advance in runtime order A,C,B,D. Every role has 0.0 px planted spread for near A-C-B
   and far B-D-next A (`proof/gait-anatomy.json`). Side soles no longer touch the cell edge; Courier's ankle sock bands are
@@ -48,8 +48,8 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
 - `east-walk-installed-proof.mjs` installs the current published pack through `planContentInstall` + `verifyContentInstall`
   into a fresh project and captures **Villager and Courier, east and west**. The candidate upper bodies (apron/basket,
   jacket/parcel, head) are preserved; only lower limbs are manually authored at 32 px. East/west clips are 0.15 s;
-  north/south remain .12 s. Every trace: **9-tick/12 px**, near/far boot colours tracked with **0.0 px spread** at frame
-  transitions (99.1/123.1 east, 139.9/115.9 west), all 72 checked ticks present, unclipped and pixel-exact. Planting is
+  north/south remain .12 s. Every trace: **9-tick/12 px**, near/far boot colours tracked with **≤1.4 px spread** at frame
+  transitions (near 99.7→99.1→98.3 east and 139.3→139.9→140.7 west; far 123.7→123.1→122.3 east and 115.3→115.9→116.7 west), all 72 checked ticks present, unclipped and pixel-exact. Planting is
   explicitly **transition-sampled, not continuous** across actor microsteps. `verify-candidate-gait-art.mjs` proves west
   is the exact east mirror and boot colours stay off the native cell edges. `proof/candidate-gait-loop.png` is the 4× loop.
 - `verify-installed-identity.mjs` checks 32 world frames and 30 battle cells against the reviewed candidate sources
