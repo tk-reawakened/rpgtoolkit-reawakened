@@ -10,8 +10,9 @@ export type TerrainRule = RuleChoice & {
   readonly id: string;
   readonly when: Readonly<Partial<Record<Neighbour, "same" | "other">>>;
 };
+export type TerrainNeighbourMode = "cardinal-4" | "blob-8" | "blob-8-exact";
 export type TerrainRecipe = {
-  readonly neighbours: "cardinal-4" | "blob-8";
+  readonly neighbours: TerrainNeighbourMode;
   readonly coverage: "partial" | "complete";
   readonly seed?: number;
   readonly rules: readonly TerrainRule[];
@@ -30,9 +31,10 @@ export type TerrainMatcher = {
 };
 export type TerrainMatcherResult = TerrainMatcher | { readonly ok: false; readonly problems: readonly TerrainProblem[] };
 
-function activeBits(cardinal: number, diagonal: boolean): number {
+function activeBits(cardinal: number, mode: TerrainNeighbourMode): number {
+  if (mode === "blob-8-exact") return 255;
   let active = 15;
-  if (diagonal) for (const [sides, bit] of DIAGONALS) {
+  if (mode === "blob-8") for (const [sides, bit] of DIAGONALS) {
     if ((cardinal & sides) === sides) active |= bit;
   }
   return active;
@@ -53,7 +55,7 @@ function variantHash(floor: string, seed: number, x: number, y: number, mask: nu
 
 /** Compile once per recipe; use the same match table for validation and selection. */
 export function compileTerrainMatcher(recipe: TerrainRecipe): TerrainMatcherResult {
-  const diagonal = recipe.neighbours === "blob-8";
+  const mode = recipe.neighbours;
   const rules: { id: string; named: number; same: number; choice: Choice; matched: boolean }[] = [];
   const problems: TerrainProblem[] = [];
   for (const rule of recipe.rules) {
@@ -77,7 +79,7 @@ export function compileTerrainMatcher(recipe: TerrainRecipe): TerrainMatcherResu
   const table: (Choice | undefined)[] = Array(256);
   let uncovered = 0;
   for (let mask = 0; mask < 256; mask += 1) {
-    const active = activeBits(mask, diagonal);
+    const active = activeBits(mask, mode);
     if ((mask & active) !== mask) continue;
     let first: (typeof rules)[number] | undefined;
     for (const rule of rules) {
@@ -97,7 +99,7 @@ export function compileTerrainMatcher(recipe: TerrainRecipe): TerrainMatcherResu
   return {
     ok: true, uncovered,
     choose(sameMask, floor, x, y) {
-      const mask = sameMask & activeBits(sameMask, diagonal);
+      const mask = sameMask & activeBits(sameMask, mode);
       const choice = table[mask];
       if (choice === undefined) return null;
       if (typeof choice === "string") return choice;
@@ -134,11 +136,11 @@ function describeMask(mask: number): string {
 export type TerrainRoleReport = {
   readonly neighbours: TerrainRecipe["neighbours"];
   readonly coverage: TerrainRecipe["coverage"];
-  /** How many distinct reduced neighbourhoods the recipe's neighbour mode can produce (16 or 47). */
+  /** Distinct neighbourhoods: 16 for cardinal-4, 47 for reduced blob-8, 256 for blob-8-exact. */
   readonly situations: number;
-  /** Every rule as authored: the neighbourhood it asks for and the tiles it can choose, with the reduced situations it covers. */
+  /** Every rule as authored: the neighbourhood it asks for and the tiles it can choose, with matching situations. */
   readonly rules: readonly { readonly id: string; readonly when: string; readonly tiles: readonly string[]; readonly situations: number }[];
-  /** The reduced neighbourhoods no rule chooses a tile for, named by their same-terrain directions. */
+  /** The neighbourhoods no rule chooses a tile for, named by their same-terrain directions. */
   readonly missing: readonly string[];
   /** Why the matcher would refuse this recipe (ambiguity, an impossible rule, bad weights, or a gap in a complete recipe). */
   readonly problems: readonly string[];
@@ -150,12 +152,12 @@ export type TerrainRoleReport = {
  * rule situations; they are not the legacy 52-slot order.
  */
 export function inspectTerrainRoles(recipe: TerrainRecipe): TerrainRoleReport {
-  const diagonal = recipe.neighbours === "blob-8";
+  const mode = recipe.neighbours;
   const parsed = recipe.rules.map((rule) => ({ rule, ...whenMask(rule.when), covered: 0 }));
   const missing: string[] = [];
   let situations = 0;
   for (let mask = 0; mask < 256; mask += 1) {
-    const active = activeBits(mask, diagonal);
+    const active = activeBits(mask, mode);
     if ((mask & active) !== mask) continue;
     situations += 1;
     let hit = false;

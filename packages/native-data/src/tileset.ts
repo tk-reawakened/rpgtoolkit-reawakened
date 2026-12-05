@@ -74,7 +74,7 @@ export type TilesetTerrain = {
   readonly id: string;
   readonly name: string;
   readonly resolver: { readonly provider: string; readonly id: string; readonly version: string };
-  readonly neighbours: "cardinal-4" | "blob-8";
+  readonly neighbours: "cardinal-4" | "blob-8" | "blob-8-exact";
   readonly coverage: "complete" | "partial";
   readonly sync: "lockstep" | "independent";
   readonly outside?: "same" | "other";
@@ -203,10 +203,15 @@ function validate(value: unknown): Raw[] {
       unique(terrain.id, [...p, "id"], ids);
       text(terrain.name, [...p, "name"]);
       if (map(terrain.resolver, [...p, "resolver"], ["provider", "id", "version"])) {
-        if (terrain.resolver.provider !== "builtin" || terrain.resolver.id !== "neighbour-match" || terrain.resolver.version !== "1.0.0") fail([...p, "resolver"], "must pin builtin/neighbour-match@1.0.0");
+        const version = terrain.resolver.version;
+        if (terrain.resolver.provider !== "builtin" || terrain.resolver.id !== "neighbour-match" || (version !== "1.0.0" && version !== "1.1.0")) {
+          fail([...p, "resolver"], "must pin builtin/neighbour-match@1.0.0 or builtin/neighbour-match@1.1.0");
+        }
       }
-      choice(terrain.neighbours, [...p, "neighbours"], ["cardinal-4", "blob-8"]);
-      choice(terrain.coverage, [...p, "coverage"], ["complete", "partial"]);
+      choice(terrain.neighbours, [...p, "neighbours"], ["cardinal-4", "blob-8", "blob-8-exact"]);
+      if (terrain.neighbours === "blob-8-exact" && (!object(terrain.resolver) || terrain.resolver.version !== "1.1.0")) {
+        fail([...p, "resolver", "version"], "blob-8-exact requires builtin/neighbour-match@1.1.0");
+      }
       choice(terrain.sync, [...p, "sync"], ["lockstep", "independent"]);
       if (Object.hasOwn(terrain, "outside")) choice(terrain.outside, [...p, "outside"], ["same", "other"]);
       if (Object.hasOwn(terrain, "seed")) number(terrain.seed, [...p, "seed"], -2147483648, 2147483647);

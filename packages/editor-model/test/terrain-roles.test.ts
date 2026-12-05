@@ -132,6 +132,30 @@ outputBinding: {target: Tiles/pond.tst, detail: 1, slots: [{slot: 1, tile: Tiles
   equal(entry?.terrains[0]?.roles.missing.length, 8);
   deepEqual(entry?.terrains[0]?.roles.rules.map(({ id, tiles }) => [id, tiles]), [["east", ["Tiles/water.tkrtle"]]]);
 });
+test("the scene view reports all exact diagonal contexts from the versioned tileset recipe", () => {
+  const read = readTileset(`contract: tileset
+version: 1.0.0-pre.2
+name: Pond
+expects: {projection: 2d, cellSize: [32, 32]}
+tiles: [{tile: Tiles/water.tkrtle}]
+terrains:
+  - id: water
+    name: Water
+    resolver: {provider: builtin, id: neighbour-match, version: 1.1.0}
+    neighbours: blob-8-exact
+    coverage: partial
+    sync: independent
+    rules:
+      - id: interior
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: same}
+        use: {tile: Tiles/water.tkrtle}
+outputBinding: {target: Tiles/pond.tst, detail: 1, slots: [{slot: 1, tile: Tiles/water.tkrtle}]}
+`);
+  ok(read.ok, JSON.stringify(read));
+  const [entry] = terrainSceneTilesets(new Map([["Tiles/Pond.tkrtst", read.tileset]]));
+  equal(entry?.terrains[0]?.roles.situations, 256);
+  equal(entry?.terrains[0]?.roles.rules[0]?.situations, 1);
+});
 
 test("a tileset's revision follows the whole recipe, not only the roles it reports", () => {
   const text = (extra: string, weight: number): string => `contract: tileset
