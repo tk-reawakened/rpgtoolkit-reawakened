@@ -82,5 +82,91 @@
       "purpose": "Licence and provenance notice for the selection.",
       "source": "notice"
     }
-  ]
+  ],
+  "selection": {
+    "archived-vehicles": [
+      "Bitmap/library/props/vehicles.png"
+    ],
+    "archived-street-props": [
+      "Bitmap/library/props/street-props.png"
+    ],
+    "archived-lighting": [
+      "Bitmap/library/props/lighting.png"
+    ],
+    "world-props-additions": [
+      "Bitmap/library/props/world-props-additions.png"
+    ],
+    "item-icons": [
+      "Bitmap/library/icons/action-attack.png",
+      "Bitmap/library/icons/action-heal.png",
+      "Bitmap/library/icons/chest-treasure.png",
+      "Bitmap/library/icons/herb-moonleaf.png",
+      "Bitmap/library/icons/herb-redcap.png",
+      "Bitmap/library/icons/herb-sunbell.png",
+      "Bitmap/library/icons/lunch-packed.png",
+      "Bitmap/library/icons/mascot-trophy.png",
+      "Bitmap/library/icons/pendant-potential.png",
+      "Bitmap/library/icons/potion-antidote.png",
+      "Bitmap/library/icons/potion-health.png",
+      "Bitmap/library/icons/potion-magic.png"
+    ],
+    "combat-effects": [
+      "Bitmap/library/effects/arcane-ward/arcane-ward-01.png",
+      "Bitmap/library/effects/arcane-ward/arcane-ward-02.png",
+      "Bitmap/library/effects/arcane-ward/arcane-ward-03.png",
+      "Bitmap/library/effects/arcane-ward/arcane-ward-04.png",
+      "Bitmap/library/effects/arcane-ward/arcane-ward-05.png",
+      "Bitmap/library/effects/arcane-ward/arcane-ward-06.png",
+      "Bitmap/library/effects/blossom-bloom/blossom-bloom-01.png",
+      "Bitmap/library/effects/blossom-bloom/blossom-bloom-02.png",
+      "Bitmap/library/effects/blossom-bloom/blossom-bloom-03.png",
+      "Bitmap/library/effects/blossom-bloom/blossom-bloom-04.png",
+      "Bitmap/library/effects/blossom-bloom/blossom-bloom-05.png",
+      "Bitmap/library/effects/blossom-bloom/blossom-bloom-06.png",
+      "Bitmap/library/effects/bubble-burst/bubble-burst-01.png",
+      "Bitmap/library/effects/bubble-burst/bubble-burst-02.png",
+      "Bitmap/library/effects/bubble-burst/bubble-burst-03.png",
+      "Bitmap/library/effects/bubble-burst/bubble-burst-04.png",
+      "Bitmap/library/effects/bubble-burst/bubble-burst-05.png",
+      "Bitmap/library/effects/bubble-burst/bubble-burst-06.png",
+      "Bitmap/library/effects/focus-sparks/focus-sparks-01.png",
+      "Bitmap/library/effects/focus-sparks/focus-sparks-02.png",
+      "Bitmap/library/effects/focus-sparks/focus-sparks-03.png",
+      "Bitmap/library/effects/focus-sparks/focus-sparks-04.png",
+      "Bitmap/library/effects/focus-sparks/focus-sparks-05.png",
+      "Bitmap/library/effects/focus-sparks/focus-sparks-06.png",
+      "Bitmap/library/effects/poison-recovery/poison-recovery-01.png",
+      "Bitmap/library/effects/poison-recovery/poison-recovery-02.png",
+      "Bitmap/library/effects/poison-recovery/poison-recovery-03.png",
+      "Bitmap/library/effects/poison-recovery/poison-recovery-04.png",
+      "Bitmap/library/effects/poison-recovery/poison-recovery-05.png",
+      "Bitmap/library/effects/poison-recovery/poison-recovery-06.png",
+      "Bitmap/library/effects/rune-seal/rune-seal-01.png",
+      "Bitmap/library/effects/rune-seal/rune-seal-02.png",
+      "Bitmap/library/effects/rune-seal/rune-seal-03.png",
+      "Bitmap/library/effects/rune-seal/rune-seal-04.png",
+      "Bitmap/library/effects/rune-seal/rune-seal-05.png",
+      "Bitmap/library/effects/rune-seal/rune-seal-06.png",
+      "Bitmap/library/effects/stun-stars/stun-stars-01.png",
+      "Bitmap/library/effects/stun-stars/stun-stars-02.png",
+      "Bitmap/library/effects/stun-stars/stun-stars-03.png",
+      "Bitmap/library/effects/stun-stars/stun-stars-04.png",
+      "Bitmap/library/effects/stun-stars/stun-stars-05.png",
+      "Bitmap/library/effects/stun-stars/stun-stars-06.png",
+      "Bitmap/library/effects/sunburst-heal/sunburst-heal-01.png",
+      "Bitmap/library/effects/sunburst-heal/sunburst-heal-02.png",
+      "Bitmap/library/effects/sunburst-heal/sunburst-heal-03.png",
+      "Bitmap/library/effects/sunburst-heal/sunburst-heal-04.png",
+      "Bitmap/library/effects/sunburst-heal/sunburst-heal-05.png",
+      "Bitmap/library/effects/sunburst-heal/sunburst-heal-06.png",
+      "Misc/library/effects/arcane-ward.anm",
+      "Misc/library/effects/blossom-bloom.anm",
+      "Misc/library/effects/bubble-burst.anm",
+      "Misc/library/effects/focus-sparks.anm",
+      "Misc/library/effects/poison-recovery.anm",
+      "Misc/library/effects/rune-seal.anm",
+      "Misc/library/effects/stun-stars.anm",
+      "Misc/library/effects/sunburst-heal.anm"
+    ]
+  }
 }

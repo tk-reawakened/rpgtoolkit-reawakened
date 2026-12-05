@@ -446,6 +446,7 @@ dependency pack ids to manifest file paths; `planContentInstall` filters depende
 refuses unknown paths, and keeps library/demo union behavior. Exact branch/interface awaits the opening
 owner; no fake files or provider change is made in this branch.
 
+<<<<<<< HEAD
 Provider integration attempt reverted: after reviewing `agent://OpeningInstallerReview`, df01d35f5d is
 not stable enough to depend on. Open P2s: full root/transitive request must override theme subset;
 folded notice lookup must preserve the accepted notice; animation subsets must include referenced
@@ -472,3 +473,12 @@ Preparation against fcd2cb2602: applying the saved selection patch standalone to
 fails because that tree lacks the 33.5 family packs; actual integration requires rebasing the full
 feat/4383 branch onto the accepted provider head, then regenerating the theme selection and offline
 catalog. Held until the exact-head follow-up accepts the provider; no rebase/merge yet.
+=======
+Theme subset install implemented on corrected provider head ea7f63ec (code aeff5e2c): `demo-theme-props`
+carries `selection` maps of exact dependency manifest paths (12 selected icons, all selected effect
+frames/clips, playable atlas PNGs; tkrpack paths are export-stripped and not selected). A full root or
+unrestricted dependency edge still wins over the subset. Added a provider-level `planContentInstall`
+test using the shipped content: selected icon present, unselected icon absent, dependency notice
+present, theme Media file present, verification succeeds, unknown path refused. The missing shipped
+creator selector is #4672 for 33.11 and is not faked here.
+>>>>>>> 3fcb281d2 (feat(basic-demo): install curated theme subsets)

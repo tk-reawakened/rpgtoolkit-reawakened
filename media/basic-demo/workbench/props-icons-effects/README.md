@@ -71,6 +71,10 @@ Run results at the time of writing:
 - `docs/spec/engine/battle.md#optional-action-effect-presentation` specifies the optional
   new-product contract, and `stock/stock_battle/startup.prg` binds `actionEffect` to one-shot pinned
   playback at the fighter's resolved slot; legacy `animate` remains the stance/action callback.
+- `demo-theme-props/pack.json` now carries a provider `selection` mapping direct dependency ids to
+  exact manifest file paths. `packages/editor-model/test/content-pack.test.ts` proves the shipped
+  theme installs its 12 selected icons and effect clips, omits unselected icons, includes dependency
+  notices, and refuses an unknown path.
 - `packages/core/test/battle-action-effects.test.ts` uses legal Special/Items menus for attack, heal
   and support, asserts the exact slot x/y, and compares against the same resolved action with the
   effect hidden. Captures are opt-in with `BATTLE_ACTION_EFFECTS_RECORD=1`. Individual durations are
