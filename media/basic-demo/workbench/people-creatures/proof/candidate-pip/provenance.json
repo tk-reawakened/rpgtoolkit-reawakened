@@ -292,16 +292,16 @@
     "recordedAt": "2026-12-05T15:38:44+00:00"
   },
   "walkFootfalls": {
-    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip-walk -i <absolute hero atlas> -i <absolute mum atlas> -i <absolute source-v2.png> -i <absolute source-turnaround.png> - < prompt-walk.txt",
-    "session": "01a246db-4191-7051-bf71-aeb28d845a62",
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip-walk3 -i <absolute hero atlas> -i <absolute mum atlas> -i <source-v2.png> -i <source-passing.png> - < prompt-walk.txt",
+    "session": "01a246e6-d968-7862-b671-88cba64fd41f",
     "referenceLoad": {
       "status": "ok",
       "check": "log records no `unable to read referenced image`"
     },
     "prompt": {
       "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-walk.txt",
-      "sha256": "e0d43a463da4fcfe0018a64621f38f563a57e8f9e0f2c85d8b0a6a7a680776ed",
-      "bytes": 1164
+      "sha256": "c7e87802704a215e1e2a8279994b801445073db8c44606a0f0ab1ced0ff0ecbf",
+      "bytes": 1430
     },
     "inputs": [
       {
@@ -320,15 +320,15 @@
         "bytes": 1291939
       },
       {
-        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-turnaround.png",
-        "sha256": "bdad9ec8acb69c14de5837a0f21e79cfebe633c30bdae8897f1578a7be83ac40",
-        "bytes": 1315460
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-passing.png",
+        "sha256": "c8f614f8e0ae9e1ade3e282610786caee5d6a5ecc6a3302acbfbe87d42755ae9",
+        "bytes": 1414804
       }
     ],
     "output": {
       "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-walk.png",
-      "sha256": "2dc2213f94f4a776ed8782c6a46747dc7ee1f974fd77ecd80236de6f34d84f1d",
-      "bytes": 1377333,
+      "sha256": "398c8d89c4665ffaeb3a5e12eb691e6e3114228367fcf7052c7864fad0e50d7f",
+      "bytes": 1423803,
       "width": 1536,
       "height": 1024
     },
@@ -355,16 +355,16 @@
         "bbox": [
           4,
           8,
-          28,
+          29,
           63
         ],
         "pixelBlock": 0,
-        "scale": 0.06,
+        "scale": 0.0605,
         "alphaValues": [
           0,
           255
         ],
-        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.060 for the whole sheet, binary alpha, baseline 62."
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.061 for the whole sheet, binary alpha, baseline 62."
       },
       {
         "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-walk.png",
@@ -392,35 +392,28 @@
           63
         ],
         "pixelBlock": 0,
-        "scale": 0.06,
+        "scale": 0.0606,
         "alphaValues": [
           0,
           255
         ],
-        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.060 for the whole sheet, binary alpha, baseline 62."
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.061 for the whole sheet, binary alpha, baseline 62."
       }
     ],
     "derived": [
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-a-32x64.png",
-        "sha256": "de4599c7dc81ddcaf9fab3bbb5b1f8b91d835ebcde2559b692d1092bc9bb0318",
-        "bytes": 3224
+        "sha256": "781cee89b2454349d70c8c31c7fae8e0c5c16ca920f2a0571afbc808a111677d",
+        "bytes": 3284
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-b-32x64.png",
-        "sha256": "21bedaa24d15c56ba3eff655974951f28c5402e26a5effd4c00eb98f5abcea4f",
-        "bytes": 3249
+        "sha256": "1f68cd9126e357a2a023ea5ce38ce31c1a78102c71da49bfe89d3c8de8fdd06a",
+        "bytes": 3242
       }
     ],
-    "flaskHip": {
-      "rule": "Character's left hip in both poses, viewer's right; not mirrored.",
-      "greenCentroidX": {
-        "a": 19.6,
-        "b": 21.1
-      }
-    },
-    "state": "awaiting independent review of both footfalls at 1x before the full walk set",
-    "recordedAt": "2026-12-05T15:39:38+00:00"
+    "note": "Contacts regenerated with a torso-centred prompt after the review flagged a 2 px sole slide; derived with --tolerance 40 and --front-foot-x 14 (A) / 10 (B).",
+    "recordedAt": "2026-12-05T15:52:56+00:00"
   },
   "support": {
     "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip-support -i <absolute hero atlas> -i <absolute mum atlas> -i <absolute source-v2.png> -i <absolute source-turnaround.png> - < prompt-support.txt",
@@ -540,9 +533,9 @@
         ],
         "baseline": 62,
         "bbox": [
-          3,
+          1,
           8,
-          28,
+          26,
           63
         ],
         "pixelBlock": 0,
@@ -573,9 +566,9 @@
         ],
         "baseline": 62,
         "bbox": [
-          3,
+          5,
           8,
-          28,
+          30,
           63
         ],
         "pixelBlock": 0,
@@ -590,16 +583,16 @@
     "derived": [
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-c-32x64.png",
-        "sha256": "022716bb37c503f9de34d3c8a0a91e7789ae9800663a9ae103d31ee42b0bc580",
-        "bytes": 3288
+        "sha256": "200cb28b6a0e058fb40146e9ec5aa79bccfa2530b1ffd877f27ee4f26101c663",
+        "bytes": 3290
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-d-32x64.png",
-        "sha256": "78f77b674b684557ddb8a2c16a700b46dea88f92f1bca37edc86764e0171ccf4",
-        "bytes": 3223
+        "sha256": "865b261a537f40c6ba1e254fbcafb195654aa9002f06a123bc9162a7a4185d6f",
+        "bytes": 3219
       }
     ],
-    "note": "The first passing sheet leaned the body sideways (head centre drift ~5 px at cadence); this regenerated sheet keeps the torso centred. Cadence metrics: head top row 8 in all four frames, head-centre drift 2.17 px, centroid drift 1.52 px, baseline row 62.",
+    "note": "The first passing sheet leaned the body sideways (head centre drift ~5 px at cadence); this regenerated sheet keeps the torso centred. Cadence metrics: head top row 8 in all four frames, head-centre drift 2.17 px, centroid drift 1.52 px, baseline row 62. Re-derived with --front-foot-x 14 (C) / 10 (D) so the contact/passing sole left edges match.",
     "recordedAt": "2026-12-05T15:48:40+00:00"
   },
   "supportSequence": {
@@ -717,5 +710,118 @@
     },
     "note": "First reach derivation used tolerance 26 and kept a background gradient edge (bottom 58, edge contact); re-derived at tolerance 40 with baseline 62. The three poses show a draw across the body, not a teleport.",
     "recordedAt": "2026-12-05T15:48:40+00:00"
+  },
+  "walkCadence": {
+    "report": {
+      "clip": "walk-south candidate",
+      "cadenceSeconds": 0.15,
+      "frames": [
+        {
+          "frame": "A",
+          "bbox": [
+            4,
+            8,
+            29,
+            63
+          ],
+          "headTop": 8,
+          "headCenterX": 14.96,
+          "bodyCentroidX": 15.53,
+          "bottomRow": 62,
+          "soleX": [
+            14,
+            21
+          ]
+        },
+        {
+          "frame": "C",
+          "bbox": [
+            1,
+            8,
+            26,
+            63
+          ],
+          "headTop": 8,
+          "headCenterX": 13.81,
+          "bodyCentroidX": 13.8,
+          "bottomRow": 62,
+          "soleX": [
+            14,
+            20
+          ]
+        },
+        {
+          "frame": "B",
+          "bbox": [
+            3,
+            8,
+            28,
+            63
+          ],
+          "headTop": 8,
+          "headCenterX": 15.84,
+          "bodyCentroidX": 15.49,
+          "bottomRow": 62,
+          "soleX": [
+            10,
+            17
+          ]
+        },
+        {
+          "frame": "D",
+          "bbox": [
+            5,
+            8,
+            30,
+            63
+          ],
+          "headTop": 8,
+          "headCenterX": 16.15,
+          "bodyCentroidX": 16.28,
+          "bottomRow": 62,
+          "soleX": [
+            10,
+            16
+          ]
+        }
+      ],
+      "checks": {
+        "baselineAll62": true,
+        "headTopDriftPx": 0,
+        "soleLeftEdgeSlidePx": {
+          "AtoC": 0,
+          "BtoD": 0
+        },
+        "soleRightEdgeDeltaPx": {
+          "AtoC": -1,
+          "BtoD": -1
+        },
+        "headCenterPairDriftPx": {
+          "AtoC": -1.15,
+          "BtoD": 0.31,
+          "AtoB": 0.88
+        },
+        "centroidDriftPx": 2.48
+      },
+      "cycle": [
+        "A",
+        "C",
+        "B",
+        "D"
+      ],
+      "note": "Four frames at the project walk delay (0.15 s), derived with --front-foot-x so each contact/passing pair shares the planted sole left edge (A/C 14, B/D 10). Head top is row 8 in all frames. The remaining head-centre pair drifts are measured above (max 1.16 px A->C); the right sole edge differs by 1 px because the boot silhouettes differ. This is measured stability, not a claim of a perfectly rigid body."
+    },
+    "gif": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/plate-walk-cadence.gif",
+      "sha256": "dd2e45931e1f880344e4712ac35bc3d797bbc82e537b0047579097e8cd8ef984",
+      "bytes": 14934
+    },
+    "plate": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/plate-walk-cycle.png",
+      "sha256": "23715ad4aefc073ab0ed400f61798b183b60f65375e7222e0960e78cbd9293c0",
+      "bytes": 35700
+    },
+    "note": "Rendered at the project walk delay (0.15 s). Sole left-edge slide 0 px in both pairs; right edge -1 px from boot silhouette; head-centre pair drifts 1.15/0.31/0.88 px. No claim of a perfectly rigid body.",
+    "recordedAt": "2026-12-05T15:52:56+00:00"
   }
 }
