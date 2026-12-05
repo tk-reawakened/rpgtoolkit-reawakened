@@ -1,0 +1,3 @@
+Use your image generation tool to create ONE image with FOUR side-by-side animation poses of the SAME armoured beetle, in profile FACING RIGHT, consistent with the reference design. Plain flat light-gray background, no labels, no grid, equal scale, left to right: pose 1 contact (front leg forward, rear leg back), pose 2 passing (legs gathered under), pose 3 contact with the opposite leg pairing, pose 4 passing.
+
+Shaded cartoon style with hard crisp pixel edges, same palette and black round eyes as the references, six short legs with visible gaps under the shell, antennae consistent, mouth closed, no blood, no text. Keep the whole body inside its quarter with clear margins; modest leg swing but legs must read.

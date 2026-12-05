@@ -1,0 +1,27 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-hero-attack3/source.png",
+  "sourceSize": [
+    1254,
+    1254
+  ],
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-hero-attack3/phase-3.png",
+  "cellIndex": 2,
+  "cell": [
+    64,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    0,
+    8,
+    54,
+    63
+  ],
+  "pixelBlock": 8,
+  "scale": 1.0,
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flood-keyed background, 8x8 block reduction, binary alpha, baseline 62."
+}

@@ -1,0 +1,7 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: ONE battle pose frame for an existing 2D pixel-art RPG hero, to be used at 64x64. The character is the blue-skinned, horned, dark-haired hero in the attached reference sheets: same face, horns, pointed ears, dark hair, green tunic with pale sleeves, belt, trousers, boots and tail. Do not redesign anything and do not add or remove clothing.
+
+Pose: a west-facing (profile, facing left) fencing lunge. Front leg bent and planted forward, back leg straight behind, hips low, torso leaning into the lunge, one arm extended forward holding a thin silver fencing foil, the other arm back for balance. The foil is a slim straight blade with a small bell guard. Clear weight over the front foot; the silhouette must read as an attack at 1x, not as a standing figure moved sideways.
+
+Style: match EXACTLY the attached art's painted shading, outline treatment, pixel density, palette warmth and lighting. Single figure, fully visible with margin on all sides, centred on a plain flat solid dark slate-blue background (#3a4252). No text, no labels, no grid, no other figures.

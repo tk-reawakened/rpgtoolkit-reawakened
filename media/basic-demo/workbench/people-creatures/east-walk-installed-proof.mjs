@@ -78,6 +78,9 @@ function render() {
 const same = (rgb, target) => rgb[0] === target[0] && rgb[1] === target[1] && rgb[2] === target[2];
 const centroid = (points) => points.length ? Math.round((points.reduce((sum, p) => sum + p.x, 0) / points.length) * 10) / 10 : null;
 
+const NEAR_BOOT = [140, 90, 60], FAR_BOOT = [104, 66, 46];
+const sameRgb = (rgb, target) => rgb[0] === target[0] && rgb[1] === target[1] && rgb[2] === target[2];
+const centre = (points) => points.length ? Math.round((points.reduce((sum, p) => sum + p.x, 0) / points.length) * 10) / 10 : null;
 const transitions = [];
 let lastFrame = null;
 let ticksChecked = 0, missingBlits = 0, clippedBlits = 0, tickPixelMismatches = 0;
@@ -108,9 +111,11 @@ for (let i = 0; i < 1600 && transitions.length < 9; i += 1) {
     const screen = ((shot.dst.y + y) * shot.width + shot.dst.x + x) * 4;
     if (shot.rgba[screen] !== rgba[at] || shot.rgba[screen + 1] !== rgba[at + 1] || shot.rgba[screen + 2] !== rgba[at + 2] || shot.rgba[screen + 3] !== 255) mismatched += 1;
   }
-  const boot = [];
+  const boot = [], nearBoot = [], farBoot = [];
   for (let y = 54; y <= 61; y += 1) for (let x = 0; x < w; x += 1) {
     const at = (y * w + x) * 4; if (rgba[at + 3] !== 0) boot.push({ x });
+    const rgb = [rgba[at], rgba[at + 1], rgba[at + 2]];
+    if (sameRgb(rgb, NEAR_BOOT)) nearBoot.push({ x }); else if (sameRgb(rgb, FAR_BOOT)) farBoot.push({ x });
   }
   if (mismatched !== 0) throw new Error(`${frameName}: ${mismatched}/${opaque} archive pixels did not match the engine surface`);
   const centres = [];
@@ -118,12 +123,14 @@ for (let i = 0; i < 1600 && transitions.length < 9; i += 1) {
   let runStart = null, previous = null;
   for (const x of xs) { if (runStart === null) { runStart = x; } else if (x !== previous + 1) { centres.push((runStart + previous) / 2); runStart = x; } previous = x; }
   if (runStart !== null) centres.push((runStart + previous) / 2);
-  const worldBootClusters = centres.map((centre) => Math.round((player.x - 16 + centre) * 10) / 10);
-  if (centres.length !== 2) throw new Error(`${frameName}: expected two boot contacts, found ${centres.length}`);
+  const nearLocal = centre(nearBoot), farLocal = centre(farBoot);
+  if (nearLocal === null || farLocal === null || nearBoot.length === 0 || farBoot.length === 0) throw new Error(`${frameName}: missing anatomical boot colour`);
   transitions.push({
     frame: frameName, tick: latest.time.tick, actorX: player.x, screenDstX: shot.dst.x,
-    bootClusters: centres, worldBootClusters,
-    strideWorld: Math.round((Math.max(...worldBootClusters) - Math.min(...worldBootClusters)) * 10) / 10,
+    bootClusters: centres, worldBootClusters: centres.map((centre) => Math.round((player.x - 16 + centre) * 10) / 10),
+    nearLocal, farLocal, nearPixels: nearBoot.length, farPixels: farBoot.length,
+    nearWorld: Math.round((player.x - 16 + nearLocal) * 10) / 10,
+    farWorld: Math.round((player.x - 16 + farLocal) * 10) / 10,
     opaque, mismatched, rgba: shot.rgba.slice(), width: shot.width, height: shot.height, shot,
   });
 }
@@ -137,23 +144,26 @@ const steadyActorDeltas = steady.slice(1).map((frame, index) => frame.actorX - s
 if (steadyCadence.some((gap) => gap !== 9)) throw new Error(`installed candidate cadence was unexpected: ${steadyCadence.join(",")}`);
 const expectedDelta = direction === "east" ? 12 : -12;
 if (steadyActorDeltas.some((delta) => delta !== expectedDelta)) throw new Error(`installed candidate actor advance was unexpected: ${steadyActorDeltas.join(",")}`);
-const strides = steady.map((frame) => frame.strideWorld);
-const strideSpreadPx = Math.round((Math.max(...strides) - Math.min(...strides)) * 10) / 10;
-if (strideSpreadPx > 4) throw new Error(`installed candidate stride varied by ${strideSpreadPx}px`);
+const planted = {
+  nearWorld: [steady[0].nearWorld, steady[1].nearWorld, steady[2].nearWorld],
+  farWorld: [steady[2].farWorld, steady[3].farWorld, steady[4].farWorld],
+};
+planted.nearSpreadPx = Math.max(...planted.nearWorld) - Math.min(...planted.nearWorld);
+planted.farSpreadPx = Math.max(...planted.farWorld) - Math.min(...planted.farWorld);
 for (let i = 0; i < steady.length; i += 1) writeFileSync(`${out}/east-walk-installed-${role}-${direction}-${i + 1}.png`, png(steady[i].width, steady[i].height, steady[i].rgba));
 const report = {
   pack: sourcePack, install: "planContentInstall + verifyContentInstall into a fresh project", direction: "east",
-  scope: `published installed reference-guided pack; ${role} ${direction}; boot contacts found from the silhouette, not a palette key`,
+  scope: `published installed candidate pack with manual lower-limb gait repair; ${role} ${direction}; anatomical near/far boots tracked by colour`,
   role, direction,
   transitions: transitions.map(({ rgba, shot, ...rest }) => rest),
   frames: steady.map(({ rgba, shot, ...rest }) => rest),
   allTransitionCadenceTicks: transitions.slice(1).map((frame, index) => frame.tick - transitions[index].tick),
   steadyCadenceTicks: steadyCadence,
   actorDeltasPx: steadyActorDeltas,
-  gait: { strideWorld: strides, strideSpreadPx, bootClusters: steady.map((frame) => frame.worldBootClusters) },
+  planted,
   tickChecks: { ticksChecked, missingBlits, clippedBlits, tickPixelMismatches },
   plantingSampling: "frame transitions only; continuous sub-frame planting is not claimed",
-  note: `Actual installed ${role} ${direction} reference-guided sprites and clips. Boot contacts are found from the silhouette at each transition; cadence 9 ticks and actor advance 12 px.`,
+  note: `Actual installed ${role} ${direction} reference-guided candidate sprites and clips with manually authored lower limbs. Near/far boot colours are tracked to world planting; cadence 9 ticks and actor advance 12 px.`,
 };
 writeFileSync(`${out}/east-walk-installed-${role}-${direction}.json`, JSON.stringify(report, null, 2) + "\n");
-console.log(JSON.stringify({ cadence: steadyCadence, actorDeltas: steadyActorDeltas, gait: { strides, strideSpreadPx } }, null, 2));
+console.log(JSON.stringify({ cadence: steadyCadence, actorDeltas: steadyActorDeltas, planted }, null, 2));

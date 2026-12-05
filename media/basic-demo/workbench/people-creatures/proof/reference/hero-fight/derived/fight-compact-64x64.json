@@ -1,0 +1,24 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-hero-fight/source-compact.png",
+  "sourceSize": [
+    1254,
+    1254
+  ],
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-hero-fight/fight-compact-64x64.png",
+  "cell": [
+    64,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    0,
+    25,
+    64,
+    63
+  ],
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flat key, crop, premultiplied Lanczos, binary alpha, baseline 62."
+}
