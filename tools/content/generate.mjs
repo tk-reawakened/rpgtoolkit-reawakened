@@ -75,13 +75,12 @@ export function loadPacks() {
 /** Check every theme selection against the complete set of loaded packs before anything is written. */
 export function validateSelections(packs) {
   const catalog = { release: RELEASE, packs: packs.map((pack) => ({ manifest: pack.manifest, read: (path) => pack.files.get(path) })) };
-  const bytesByPath = new Map();
-  for (const pack of packs) for (const [path, bytes] of pack.files) bytesByPath.set(path, bytes);
   for (const pack of packs) {
     if (pack.manifest.kind !== "theme") continue;
     const planned = planContentInstall(catalog, [pack.manifest.id]);
     if (!planned.ok) throw new Error(`theme ${pack.manifest.id} selection is invalid: ${planned.problems.join(" ")}`);
-    const closure = animationClosureProblems(planned.plan.files.map((file) => file.path), (path) => bytesByPath.get(path));
+    const plannedByPath = new Map(planned.plan.files.map((file) => [file.path, file]));
+    const closure = animationClosureProblems(planned.plan.files.map((file) => file.path), (path) => plannedByPath.get(path)?.read());
     if (closure.length > 0) throw new Error(`theme ${pack.manifest.id} animation selection is invalid: ${closure.join(" ")}`);
   }
 }

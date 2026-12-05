@@ -1,4 +1,4 @@
-import { ASSET_FOLDERS, BinaryReader, PACKAGE_ROOT, classifyImageReference, createAssetIndex, foldPath, readAnimation, resolveAsset, resolveTileReference, stripTypeFolder } from "@tk-reawakened/core";
+import { ASSET_FOLDERS, BinaryReader, PACKAGE_ROOT, classifyImageReference, createAssetIndex, foldPath, readAnimation, readTileAnimation, readTileBitmap, resolveAsset, resolveTileReference, stripTypeFolder } from "@tk-reawakened/core";
 import { exporterExcludesPath } from "./packaging-exclusions.ts";
 import type { StarterContribution, StarterDefinition } from "./new-project.ts";
 import { sha256Hex } from "./document-history.ts";
@@ -358,9 +358,17 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
   const full = new Set<string>(selection);
   for (const pack of ordered) {
     if (pack.manifest.kind === "theme") {
-      for (const dependency of pack.manifest.dependsOn) {
-        const found = byId.get(dependency.id);
-        if (found !== undefined && found.manifest.kind !== "library") problems.push(`${pack.manifest.id} may depend only on library packs; ${dependency.id} is ${found.manifest.kind}.`);
+      const roots = new Set(selection);
+      const seen = new Set<string>();
+      const pending = pack.manifest.dependsOn.map((dependency) => dependency.id);
+      while (pending.length > 0) {
+        const id = pending.pop()!;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const found = byId.get(id);
+        if (found === undefined) continue;
+        if (found.manifest.kind !== "library" && !roots.has(id)) problems.push(`${pack.manifest.id} reaches ${id} (${found.manifest.kind}); a theme may depend only on library packs.`);
+        pending.push(...found.manifest.dependsOn.map((dependency) => dependency.id));
       }
     }
     const chosen = pack.manifest.selection;
@@ -435,6 +443,51 @@ export type VerifiedWriteSet = { readonly ok: true; readonly files: ReadonlyMap<
 export function animationClosureProblems(paths: readonly string[], read: (path: string) => Uint8Array | undefined): string[] {
   const problems: string[] = [];
   const index = createAssetIndex(paths);
+  const actualPath = new Map(paths.map((path) => [foldPath(path), path]));
+  const bytesFor = (asset: string): Uint8Array | undefined => {
+    const path = actualPath.get(asset);
+    return path === undefined ? undefined : read(path);
+  };
+  const checkedBitmaps = new Set<string>();
+  const checkTileBitmap = (asset: string, source: string): void => {
+    if (checkedBitmaps.has(asset)) return;
+    checkedBitmaps.add(asset);
+    const bytes = bytesFor(asset);
+    if (bytes === undefined) {
+      problems.push(`${source}: tile bitmap ${asset} is missing.`);
+      return;
+    }
+    const bitmap = readTileBitmap(new BinaryReader(bytes, asset));
+    if (!bitmap.ok) {
+      problems.push(`${source}: tile bitmap ${asset} is not readable: ${bitmap.error.message}`);
+      return;
+    }
+    const references = new Set<string>();
+    for (const cell of bitmap.value.cells) {
+      if (cell.tile === "" || references.has(cell.tile)) continue;
+      references.add(cell.tile);
+      const tile = resolveTileReference(index, PACKAGE_ROOT, cell.tile);
+      if (!tile.ok || tile.value.kind === "empty") {
+        problems.push(`${source}: tile bitmap ${asset} cell "${cell.tile}" does not resolve against the installed assets.`);
+        continue;
+      }
+      if (tile.value.kind !== "animatedTile") continue;
+      const animationBytes = bytesFor(tile.value.asset);
+      if (animationBytes === undefined) {
+        problems.push(`${source}: tile bitmap ${asset} cell "${cell.tile}" needs its animated tile ${tile.value.asset}, which is missing.`);
+        continue;
+      }
+      const animation = readTileAnimation(new BinaryReader(animationBytes, tile.value.asset));
+      if (!animation.ok) {
+        problems.push(`${source}: animated tile ${tile.value.asset} is not readable: ${animation.error.message}`);
+        continue;
+      }
+      const first = resolveTileReference(index, PACKAGE_ROOT, animation.value.frames[0] ?? "");
+      if (!first.ok || (first.value.kind !== "tileset" && first.value.kind !== "isometric" && first.value.kind !== "singleTile")) {
+        problems.push(`${source}: tile bitmap ${asset} cell "${cell.tile}" has an animated first frame that does not resolve to a drawable tile.`);
+      }
+    }
+  };
   for (const path of paths) {
     if (!foldPath(path).endsWith(".anm")) continue;
     const bytes = read(path);
@@ -447,21 +500,23 @@ export function animationClosureProblems(paths: readonly string[], read: (path: 
       problems.push(`${path}: it is not a readable animation: ${parsed.error.message}`);
       continue;
     }
-    if (parsed.value.frames.length === 0) {
-      problems.push(`${path}: it has no playable frames.`);
-      continue;
-    }
+    let playable = 0;
     for (const frame of parsed.value.frames) {
       const reference = classifyImageReference(frame.image);
       if (reference.kind === "empty") continue;
-      let resolved = false;
-      if (reference.kind === "tile") resolved = resolveAsset(index, PACKAGE_ROOT, "tiles", reference.tileset).ok;
-      else if (reference.kind === "singleTile") {
+      playable += 1;
+      if (reference.kind === "tile") {
+        if (!resolveAsset(index, PACKAGE_ROOT, "tiles", reference.tileset).ok) problems.push(`${path}: frame "${frame.image}" does not resolve against the installed assets.`);
+      } else if (reference.kind === "singleTile") {
         const single = resolveTileReference(index, PACKAGE_ROOT, reference.path);
-        resolved = single.ok && single.value.kind === "singleTile";
-      } else resolved = resolveAsset(index, PACKAGE_ROOT, "bitmaps", reference.path).ok;
-      if (!resolved) problems.push(`${path}: frame "${frame.image}" does not resolve against the installed assets.`);
+        if (!single.ok || single.value.kind !== "singleTile") problems.push(`${path}: frame "${frame.image}" does not resolve against the installed assets.`);
+      } else {
+        const picture = resolveAsset(index, PACKAGE_ROOT, "bitmaps", reference.path);
+        if (!picture.ok) problems.push(`${path}: frame "${frame.image}" does not resolve against the installed assets.`);
+        else if (reference.kind === "tileBitmap") checkTileBitmap(picture.value, path);
+      }
     }
+    if (playable === 0) problems.push(`${path}: it has no playable frames.`);
   }
   return problems;
 }

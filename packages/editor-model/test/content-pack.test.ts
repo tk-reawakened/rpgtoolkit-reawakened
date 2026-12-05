@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BinaryReader, readAnimation, readBoard, readCharacter, readItem, readMainFile, readZip, utf8Decode, utf8Encode, writeAnimation } from "@tk-reawakened/core";
+import { BinaryReader, TILE_BITMAP_MAGIC, readAnimation, readBoard, readCharacter, readItem, readMainFile, readZip, utf8Decode, utf8Encode, writeAnimation, writeTileBitmap } from "@tk-reawakened/core";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { platformOk } from "@tk-reawakened/platform-services";
 import {
@@ -229,16 +229,16 @@ test("bytes are verified before anything is written; a tampered file writes no p
 
   const wrongFolder = fixturePack("wrong-library", "library", [
     { path: "Misc/characters/hero/walk-east.anm", bytes: clip, purpose: "real hero walk clip" },
-    { path: "Bitmap/other/east-01.png", bytes: east1, purpose: "wrong-folder frame" },
-    { path: "Bitmap/other/east-02.png", bytes: east2, purpose: "wrong-folder frame" },
-    { path: "Bitmap/other/east-03.png", bytes: east3, purpose: "wrong-folder frame" },
-    { path: "Bitmap/other/east-04.png", bytes: east4, purpose: "wrong-folder frame" },
+    { path: "Bitmap/other/characters/hero/east-01.png", bytes: east1, purpose: "wrong-folder frame" },
+    { path: "Bitmap/other/characters/hero/east-02.png", bytes: east2, purpose: "wrong-folder frame" },
+    { path: "Bitmap/other/characters/hero/east-03.png", bytes: east3, purpose: "wrong-folder frame" },
+    { path: "Bitmap/other/characters/hero/east-04.png", bytes: east4, purpose: "wrong-folder frame" },
     { path: "Notices/wrong-library.md", bytes: utf8Encode("# wrong-library\n"), purpose: "notice" },
   ]);
   const wrongTheme = fixturePack("wrong-theme", "theme", [
     { path: "Bitmap/theme/wrong.png", bytes: utf8Encode("wrong theme"), purpose: "theme asset" },
     { path: "Notices/wrong-theme.md", bytes: utf8Encode("# wrong-theme\n"), purpose: "notice" },
-  ], [{ id: "wrong-library", version: "1.0.0" }], { "wrong-library": ["Misc/characters/hero/walk-east.anm", "Bitmap/other/east-01.png", "Bitmap/other/east-02.png", "Bitmap/other/east-03.png", "Bitmap/other/east-04.png"] });
+  ], [{ id: "wrong-library", version: "1.0.0" }], { "wrong-library": ["Misc/characters/hero/walk-east.anm", "Bitmap/other/characters/hero/east-01.png", "Bitmap/other/characters/hero/east-02.png", "Bitmap/other/characters/hero/east-03.png", "Bitmap/other/characters/hero/east-04.png"] });
   const wrongFolderPlan = planContentInstall({ release: "wrong-test", packs: [wrongFolder, wrongTheme] }, ["wrong-theme"]);
   ok(wrongFolderPlan.ok, wrongFolderPlan.ok ? "" : wrongFolderPlan.problems.join(" "));
   if (wrongFolderPlan.ok) {
@@ -266,6 +266,67 @@ test("bytes are verified before anything is written; a tampered file writes no p
     ok(!tileCheck.ok, "an indexed tile reference needs its tileset");
     if (!tileCheck.ok) match(tileCheck.message, /hero\.tst/);
   }
+
+  const emptyClip = writeAnimation({ ...clipModel.value, frames: clipModel.value.frames.map((frame) => ({ ...frame, image: "" })) });
+  if (!emptyClip.ok) throw new Error(emptyClip.error.message);
+  const emptyLibrary = fixturePack("empty-clip", "library", [
+    { path: "Misc/characters/hero/empty.anm", bytes: emptyClip.value, purpose: "all-empty animation" },
+    { path: "Notices/empty-clip.md", bytes: utf8Encode("# empty-clip\n"), purpose: "notice" },
+  ]);
+  const emptyTheme = fixturePack("empty-clip-theme", "theme", [
+    { path: "Bitmap/theme/empty.png", bytes: utf8Encode("empty theme"), purpose: "theme asset" },
+    { path: "Notices/empty-clip-theme.md", bytes: utf8Encode("# empty-clip-theme\n"), purpose: "notice" },
+  ], [{ id: "empty-clip", version: "1.0.0" }], { "empty-clip": ["Misc/characters/hero/empty.anm"] });
+  const emptyPlan = planContentInstall({ release: "empty-test", packs: [emptyLibrary, emptyTheme] }, ["empty-clip-theme"]);
+  ok(emptyPlan.ok, emptyPlan.ok ? "" : emptyPlan.problems.join(" "));
+  if (emptyPlan.ok) {
+    const emptyCheck = await verifyContentInstall(emptyPlan.plan);
+    ok(!emptyCheck.ok, "a clip with only empty slots cannot play");
+    if (!emptyCheck.ok) match(emptyCheck.message, /no playable frames/);
+  }
+
+  const bitmap = writeTileBitmap({
+    magic: TILE_BITMAP_MAGIC,
+    major: 3,
+    minor: 0,
+    width: 0,
+    height: 0,
+    cells: [{ tile: "hero.tst1", r: 0, g: 0, b: 0 }],
+    residue: new Uint8Array(),
+  });
+  if (!bitmap.ok) throw new Error(bitmap.error.message);
+  const bitmapClip = writeAnimation({ ...clipModel.value, frames: clipModel.value.frames.map((frame) => ({ ...frame, image: "Bitmap/walk.tbm" })) });
+  if (!bitmapClip.ok) throw new Error(bitmapClip.error.message);
+  const bitmapLibrary = fixturePack("bitmap-library", "library", [
+    { path: "Misc/characters/hero/bitmap.anm", bytes: bitmapClip.value, purpose: "animation drawing a tile bitmap" },
+    { path: "Bitmap/walk.tbm", bytes: bitmap.value, purpose: "tile bitmap" },
+    { path: "Notices/bitmap-library.md", bytes: utf8Encode("# bitmap-library\n"), purpose: "notice" },
+  ]);
+  const bitmapTheme = fixturePack("bitmap-theme", "theme", [
+    { path: "Bitmap/theme/bitmap.png", bytes: utf8Encode("bitmap theme"), purpose: "theme asset" },
+    { path: "Notices/bitmap-theme.md", bytes: utf8Encode("# bitmap-theme\n"), purpose: "notice" },
+  ], [{ id: "bitmap-library", version: "1.0.0" }], { "bitmap-library": ["Misc/characters/hero/bitmap.anm", "Bitmap/walk.tbm"] });
+  const bitmapPlan = planContentInstall({ release: "bitmap-test", packs: [bitmapLibrary, bitmapTheme] }, ["bitmap-theme"]);
+  ok(bitmapPlan.ok, bitmapPlan.ok ? "" : bitmapPlan.problems.join(" "));
+  if (bitmapPlan.ok) {
+    const bitmapCheck = await verifyContentInstall(bitmapPlan.plan);
+    ok(!bitmapCheck.ok, "a tile bitmap needs the tileset its visible cell draws");
+    if (!bitmapCheck.ok) match(bitmapCheck.message, /hero\.tst/);
+  }
+
+  const bridge = fixturePack("bridge", "library", [
+    { path: "Bitmap/bridge.png", bytes: utf8Encode("bridge"), purpose: "bridge asset" },
+    { path: "Notices/bridge.md", bytes: utf8Encode("# bridge\n"), purpose: "notice" },
+  ], [{ id: OPENING.manifest.id, version: OPENING.manifest.version }]);
+  const reachTheme = fixturePack("reach-theme", "theme", [
+    { path: "Bitmap/theme/reach.png", bytes: utf8Encode("reach theme"), purpose: "theme asset" },
+    { path: "Notices/reach-theme.md", bytes: utf8Encode("# reach-theme\n"), purpose: "notice" },
+  ], [{ id: "bridge", version: "1.0.0" }], { bridge: ["Bitmap/bridge.png"] });
+  const reachesDemo = planContentInstall({ release: "reach-test", packs: [OPENING, bridge, reachTheme] }, ["reach-theme"]);
+  ok(!reachesDemo.ok);
+  if (!reachesDemo.ok) match(reachesDemo.problems.join(" "), /reaches basic-demo-opening \(demo\)/);
+  const explicitDemo = planContentInstall({ release: "reach-test", packs: [OPENING, bridge, reachTheme] }, ["reach-theme", OPENING.manifest.id]);
+  ok(explicitDemo.ok, explicitDemo.ok ? "" : explicitDemo.problems.join(" "));
 
   const demoTheme = fixturePack("demo-theme", "theme", [
     { path: "Bitmap/theme/demo.png", bytes: utf8Encode("demo theme"), purpose: "theme asset" },
@@ -572,3 +633,4 @@ test("a theme selection installs only its named dependency files through creatio
   ok(notice !== undefined, "the accepted notice spelling is exported");
   if (notice !== undefined) ok(Buffer.from(notice).equals(Buffer.from(utf8Encode("# Theme-Icons\n"))), "its exact bytes are exported");
 });
+

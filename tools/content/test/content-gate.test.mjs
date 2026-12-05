@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { assertContentCurrent } from "../gate.mjs";
+import { validateSelections } from "../generate.mjs";
 
 const repo = resolve(".");
 const builds = ["tools/browser/build.mjs", "tools/desktop/build.mjs"];
@@ -86,4 +87,29 @@ test("the content gate rejects a freshly generated catalog with an invalid theme
   equal(result.status, 1, result.stderr);
   ok(/broken-selection selection is invalid/.test(result.stderr), result.stderr);
   ok(/Prg\/missing\.prg/.test(result.stderr), result.stderr);
+});
+
+test("generator animation validation reads each planned file through its selected supplier", () => {
+  const validClip = new Uint8Array(readFileSync(join(repo, "content", "basic-demo", "opening", "files", "Misc", "characters", "hero", "walk-east.anm")));
+  const brokenClip = validClip.slice(0, 16);
+  const encode = (bytes) => ({ bytes: bytes.byteLength, sha256: createHash("sha256").update(bytes).digest("hex") });
+  const notice = Buffer.from("# notice\n");
+  const pack = (id, kind, dependsOn, files, selection) => ({
+    manifest: {
+      schema: "tkr.content-pack", schemaVersion: 1, id, version: "1.0.0", kind,
+      title: id, summary: id, dependsOn,
+      compatibility: { tileSize: null, actorCell: null, view: null, notes: "" },
+      licences: [{ id: "mit", spdx: "MIT", statement: "MIT" }],
+      sources: [{ id: "authored", method: "manual", tool: null, terms: null, inputs: [], modifications: "none", licence: "mit" }],
+      files: Object.entries(files).map(([path, bytes]) => ({ path, ...encode(bytes), purpose: "test", source: "authored" })),
+      ...(selection === undefined ? {} : { selection }),
+    },
+    files: new Map(Object.entries(files)),
+  });
+  const selected = pack("aaa", "library", [], { "Misc/shared.anm": brokenClip, "Notices/aaa.md": notice }, undefined);
+  const unselected = pack("zzz", "library", [], { "Misc/shared.anm": validClip, "Notices/zzz.md": notice }, undefined);
+  const theme = pack("generator-theme", "theme", [{ id: "aaa", version: "1.0.0" }], { "Bitmap/theme/generator.png": Buffer.from("theme"), "Notices/generator-theme.md": notice }, { aaa: ["Misc/shared.anm"] });
+  let message = "";
+  try { validateSelections([selected, unselected, theme]); } catch (error) { message = error instanceof Error ? error.message : String(error); }
+  ok(/animation selection is invalid/.test(message), message);
 });
