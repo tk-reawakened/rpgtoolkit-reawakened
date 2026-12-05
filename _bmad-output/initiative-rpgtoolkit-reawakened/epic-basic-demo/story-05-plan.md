@@ -2,7 +2,7 @@
 type: feature
 title: "Finish reusable props icons and effects"
 ticket: 5
-status: draft
+status: built
 risk: medium
 ---
 
@@ -28,8 +28,23 @@ The entry's exact `after` list is authoritative. Rebaseline providers before sta
 
 ## Verification approach
 
-Use focused tests of the changed behaviour and callers, authored data from the contract, and paced real-host proofs for changed UI. Every new test stays under the one-second rule or records the required exception. For high-risk file/state changes, independent review and failure-path host proof are the additional gate. No test or host proof has run for this unimplemented story.
+Use focused tests of the changed behaviour and callers, authored data from the contract, and paced real-host proofs for changed UI. Every new test stays under the one-second rule or records the required exception. For high-risk file/state changes, independent review and failure-path host proof are the additional gate. The family's own checks and reuse proof have run; the record below lists the exact commands and results, and review/merge remain with the parent.
 
 ## Design authority
 
 Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
+
+## Implementation record (2026-12-05)
+
+**Delivered.** Five packs under `content/`: `props-world` (51 distinct props / 55 placeable states with anchors, footprints and walk-behind), `vehicles` (five original designs in four views plus seven colour variants), `item-icons` (33 distinct 32×32 icons), `combat-effects` (ten effects as frames plus `RPGTLKIT ANIM` clips) and the `demo-theme-props` theme selection. `content/library/props-icons-effects.family.json` enumerates every asset with purpose, rect, anchor, tags, variant relation and clip path; no aggregate catalog or game program is touched.
+
+**Sources and rights.** All artwork is drawn by `media/basic-demo/workbench/props-icons-effects/*.py` from shape primitives (no image, model or third-party input) and dedicated CC0-1.0; `pack.json` and `Notices/` carry method, tool terms, inputs, modifications and licence. The archived vehicle/street/lighting sheets from PR #4126 have no recorded generating tool or terms, so they are not released; they stay in `media/basic-demo` and are listed as `archivedPreserved`. The five required vehicle designs and variant colours were redrawn so the release does not depend on unclear rights.
+
+**Checks run.**
+- `python3 media/basic-demo/workbench/props-icons-effects/check.py` — OK: 118 files, every size/SHA-256, source and licence present, atlases in bounds with no overlaps, every baseline row on its anchor, binary alpha, icons distinct (closest silhouette IoU 0.89), effects readable on light and dark (outline ≥ 3:1, weakest dark body share 61 %), theme copies no library art, archived files present.
+- `node media/basic-demo/workbench/props-icons-effects/proof.mjs` — OK: a non-demo market street built from the packs through `buildScene`, rendered by the headless engine; 34,086 prop pixels and 15,649 icon pixels match the released PNGs exactly at 1×, 20 placements, 30 generated vectors, zero diagnostics, heal effect present. Captures in `previews/reuse-proof-scene.png` and `previews/reuse-proof-ui.png`.
+- `readAssetPack`/`checkAssetPack` and `checkProjectArtAssets` report no problems for both tkrpacks.
+
+**Decisions.** Packs use the 33.2 `pack.json`/`files/` boundary; the `.tkrpack` files sit at `Bitmap/library/packs/` because the manifest permits only reserved folders and the scene contract does not fix the pack folder. The theme is a curated `.tkrpack` plus icon/effect selection, holds no copied library images and depends on the four library packs.
+
+**Blockers.** None for this family. Story 33.11 owns the aggregate catalog, dependency-closure copy and the final theme pack; it reads these manifests rather than editing them.

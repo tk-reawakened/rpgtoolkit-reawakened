@@ -1,0 +1,650 @@
+contract: asset-pack
+version: 1.0.0-pre.1
+name: "Starter World Props"
+projection: 2d
+grid: {tileWidth: 32, tileHeight: 32}
+sources:
+  - {id: props-world, file: Bitmap/library/props/world-props.png, transparent: {mode: alpha}}
+assets:
+  - id: bedroll
+    name: "Camp bedroll"
+    category: "Camp and wilderness"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [0, 0, 32, 32]}]
+  - id: brazier-standing
+    name: "Standing brazier"
+    category: "Camp and wilderness"
+    kind: prop
+    anchor: {x: 16, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [32, 0, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-8, -5], [8, -5], [8, 0], [-8, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-13, -57], [14, -57], [14, -6], [-13, -6]]
+        attributes: 4
+  - id: campfire
+    name: "Campfire"
+    category: "Camp and wilderness"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [64, 0, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-9, -5], [9, -5], [9, 0], [-9, 0]]
+  - id: campfire-out
+    name: "Burnt-out campfire"
+    category: "Camp and wilderness"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [96, 0, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-9, -5], [9, -5], [9, 0], [-9, 0]]
+  - id: tent-camp
+    name: "Camp tent"
+    category: "Camp and wilderness"
+    kind: prop
+    anchor: {x: 32, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [128, 0, 64, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-22, -6], [22, -6], [22, 0], [-22, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-30, -52], [31, -52], [31, -7], [-30, -7]]
+        attributes: 4
+  - id: case-mascot-display
+    name: "Mascot display case"
+    category: "Demo theme and quest items"
+    kind: prop
+    anchor: {x: 32, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [192, 0, 64, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-24, -6], [24, -6], [24, 0], [-24, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-27, -50], [27, -50], [27, -7], [-27, -7]]
+        attributes: 4
+  - id: case-mascot-empty
+    name: "Mascot display case (empty)"
+    category: "Demo theme and quest items"
+    kind: prop
+    anchor: {x: 32, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [256, 0, 64, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-24, -6], [24, -6], [24, 0], [-24, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-27, -50], [27, -50], [27, -7], [-27, -7]]
+        attributes: 4
+  - id: mascot-trophy
+    name: "School mascot trophy"
+    category: "Demo theme and quest items"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [320, 0, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-8, -5], [8, -5], [8, 0], [-8, 0]]
+  - id: cauldron
+    name: "Bubbling cauldron"
+    category: "Fantasy and dungeon"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [352, 0, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-11, -6], [11, -6], [11, 0], [-11, 0]]
+  - id: crystal-cluster
+    name: "Glow crystal cluster"
+    category: "Fantasy and dungeon"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [384, 0, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-9, -5], [9, -5], [9, 0], [-9, 0]]
+  - id: marker-rune-stone
+    name: "Rune marker stone"
+    category: "Fantasy and dungeon"
+    kind: prop
+    anchor: {x: 16, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [416, 0, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-8, -5], [8, -5], [8, 0], [-8, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-10, -52], [11, -52], [11, -6], [-10, -6]]
+        attributes: 4
+  - id: spellbook-lectern
+    name: "Spellbook lectern"
+    category: "Fantasy and dungeon"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [448, 0, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-8, -5], [8, -5], [8, 0], [-8, 0]]
+  - id: beehive-skep
+    name: "Straw beehive"
+    category: "Farm and camp"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [480, 0, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-7, -5], [7, -5], [7, 0], [-7, 0]]
+  - id: cart-wooden
+    name: "Wooden cart"
+    category: "Farm and camp"
+    kind: prop
+    anchor: {x: 32, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [64, 32, 64, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-24, -6], [24, -6], [24, 0], [-24, 0]]
+  - id: hay-bale
+    name: "Hay bale"
+    category: "Farm and camp"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [0, 32, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-12, -7], [12, -7], [12, 0], [-12, 0]]
+  - id: scarecrow
+    name: "Scarecrow"
+    category: "Farm and camp"
+    kind: prop
+    anchor: {x: 16, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [320, 32, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-5, -4], [5, -4], [5, 0], [-5, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-15, -60], [15, -60], [15, -5], [-15, -5]]
+        attributes: 4
+  - id: water-trough
+    name: "Water trough"
+    category: "Farm and camp"
+    kind: prop
+    anchor: {x: 32, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [352, 32, 64, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-24, -5], [24, -5], [24, 0], [-24, 0]]
+  - id: well-stone
+    name: "Stone well"
+    category: "Farm and camp"
+    kind: prop
+    anchor: {x: 32, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [448, 32, 64, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-14, -8], [14, -8], [14, 0], [-14, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-26, -56], [27, -56], [27, -9], [-26, -9]]
+        attributes: 4
+  - id: wheelbarrow
+    name: "Wheelbarrow"
+    category: "Farm and camp"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [0, 64, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-11, -6], [11, -6], [11, 0], [-11, 0]]
+  - id: garden-gnome
+    name: "Garden gnome"
+    category: "Gardens and town"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [32, 64, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-6, -4], [6, -4], [6, 0], [-6, 0]]
+  - id: planter-box
+    name: "Flower planter"
+    category: "Gardens and town"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [64, 64, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-12, -5], [12, -5], [12, 0], [-12, 0]]
+  - id: gravestone
+    name: "Gravestone"
+    category: "Graveyard and ruins"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [96, 64, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-9, -5], [9, -5], [9, 0], [-9, 0]]
+  - id: fencing-rack
+    name: "Fencing rack"
+    category: "Home and training"
+    kind: prop
+    anchor: {x: 32, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [128, 64, 64, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-24, -5], [24, -5], [24, 0], [-24, 0]]
+  - id: training-dummy
+    name: "Fencing training dummy"
+    category: "Home and training"
+    kind: prop
+    anchor: {x: 16, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [192, 64, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-7, -5], [7, -5], [7, 0], [-7, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-13, -53], [13, -53], [13, -6], [-13, -6]]
+        attributes: 4
+  - id: yoga-mat
+    name: "Yoga mat"
+    category: "Home and training"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [224, 64, 32, 32]}]
+  - id: lockers-school
+    name: "School lockers"
+    category: "Schools and offices"
+    kind: prop
+    anchor: {x: 16, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [256, 64, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-12, -5], [12, -5], [12, 0], [-12, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-13, -54], [13, -54], [13, -6], [-13, -6]]
+        attributes: 4
+  - id: fridge-drinks
+    name: "Potion drinks fridge"
+    category: "Shops and cafes"
+    kind: prop
+    anchor: {x: 16, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [288, 64, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-11, -6], [11, -6], [11, 0], [-11, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-12, -54], [12, -54], [12, -7], [-12, -7]]
+        attributes: 4
+  - id: banner-pole
+    name: "School banner pole"
+    category: "Signs and markers"
+    kind: prop
+    anchor: {x: 16, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [352, 64, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-4, -4], [4, -4], [4, 0], [-4, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-6, -60], [14, -60], [14, -5], [-6, -5]]
+        attributes: 4
+  - id: notice-board
+    name: "Notice board"
+    category: "Signs and markers"
+    kind: prop
+    anchor: {x: 32, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [384, 64, 64, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-22, -4], [22, -4], [22, 0], [-22, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-29, -58], [29, -58], [29, -5], [-29, -5]]
+        attributes: 4
+  - id: sandwich-board
+    name: "A-frame sign"
+    category: "Signs and markers"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [0, 96, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-10, -4], [10, -4], [10, 0], [-10, 0]]
+  - id: signpost-wood
+    name: "Wooden signpost"
+    category: "Signs and markers"
+    kind: prop
+    anchor: {x: 16, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [32, 96, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-4, -4], [4, -4], [4, 0], [-4, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-15, -52], [15, -52], [15, -5], [-15, -5]]
+        attributes: 4
+  - id: barrel-wood
+    name: "Wooden barrel"
+    category: "Storage and cargo"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [64, 96, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-9, -6], [9, -6], [9, 0], [-9, 0]]
+  - id: crate-stack
+    name: "Stacked crates"
+    category: "Storage and cargo"
+    kind: prop
+    anchor: {x: 16, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [96, 96, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-12, -8], [12, -8], [12, 0], [-12, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-14, -42], [14, -42], [14, -9], [-14, -9]]
+        attributes: 4
+  - id: crate-wood
+    name: "Wooden crate"
+    category: "Storage and cargo"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [128, 96, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-11, -8], [11, -8], [11, 0], [-11, 0]]
+  - id: pot-clay
+    name: "Clay pot"
+    category: "Storage and cargo"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [160, 96, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-7, -5], [7, -5], [7, 0], [-7, 0]]
+  - id: sack-pile
+    name: "Grain sacks"
+    category: "Storage and cargo"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [224, 96, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-11, -6], [11, -6], [11, 0], [-11, 0]]
+  - id: bbq-grill
+    name: "Kettle grill"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [320, 96, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-9, -5], [9, -5], [9, 0], [-9, 0]]
+  - id: bench-park
+    name: "Park bench"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 32, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [448, 96, 64, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-24, -4], [24, -4], [24, 0], [-24, 0]]
+  - id: bicycle-rack
+    name: "Bicycle rack"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 32, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [128, 128, 64, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-22, -3], [22, -3], [22, 0], [-22, 0]]
+  - id: cooler-box
+    name: "Picnic cooler"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [0, 128, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-10, -5], [10, -5], [10, 0], [-10, 0]]
+  - id: dumpster
+    name: "Green dumpster"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 32, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [192, 128, 64, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-24, -6], [24, -6], [24, 0], [-24, 0]]
+  - id: fountain-stone
+    name: "Stone fountain"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 32, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [256, 128, 64, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-24, -12], [24, -12], [24, 0], [-24, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-29, -60], [29, -60], [29, -13], [-29, -13]]
+        attributes: 4
+  - id: newspaper-stand
+    name: "Newspaper stand"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [64, 128, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-9, -5], [9, -5], [9, 0], [-9, 0]]
+  - id: phone-box
+    name: "Magic phone box"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 16, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [320, 128, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-10, -6], [10, -6], [10, 0], [-10, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-12, -58], [12, -58], [12, -7], [-12, -7]]
+        attributes: 4
+  - id: stall-market
+    name: "Market stall"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 32, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [352, 128, 64, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-24, -6], [24, -6], [24, 0], [-24, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-30, -56], [31, -56], [31, -7], [-30, -7]]
+        attributes: 4
+  - id: statue-fencer
+    name: "Fencer statue"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 16, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [416, 128, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-10, -6], [10, -6], [10, 0], [-10, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-12, -60], [15, -60], [15, -7], [-12, -7]]
+        attributes: 4
+  - id: table-picnic
+    name: "Picnic table"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 32, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [448, 128, 64, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-24, -5], [24, -5], [24, 0], [-24, 0]]
+  - id: traffic-cone
+    name: "Traffic cone"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [0, 160, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-6, -4], [6, -4], [6, 0], [-6, 0]]
+  - id: trash-can
+    name: "Metal trash can"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [32, 160, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-8, -5], [8, -5], [8, 0], [-8, 0]]
+  - id: umbrella-table
+    name: "Cafe umbrella table"
+    category: "Streets and town"
+    kind: prop
+    anchor: {x: 32, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [64, 160, 64, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-16, -6], [16, -6], [16, 0], [-16, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-31, -60], [31, -60], [31, -7], [-31, -7]]
+        attributes: 4
+  - id: chest-closed
+    name: "Treasure chest"
+    category: "Treasure and quest"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [128, 160, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-13, -6], [13, -6], [13, 0], [-13, 0]]
+  - id: chest-locked
+    name: "Treasure chest (locked)"
+    category: "Treasure and quest"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [160, 160, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-13, -6], [13, -6], [13, 0], [-13, 0]]
+  - id: chest-open
+    name: "Treasure chest (open)"
+    category: "Treasure and quest"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [192, 160, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-13, -6], [13, -6], [13, 0], [-13, 0]]
+  - id: anvil
+    name: "Blacksmith anvil"
+    category: "Workshops and trades"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals: [{source: props-world, rect: [224, 160, 32, 32]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-10, -6], [10, -6], [10, 0], [-10, 0]]
+  - id: ladder-wood
+    name: "Wooden ladder"
+    category: "Workshops and trades"
+    kind: prop
+    anchor: {x: 16, y: 62, snap: bottom-center}
+    visuals: [{source: props-world, rect: [448, 160, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-9, -3], [9, -3], [9, 0], [-9, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-10, -56], [10, -56], [10, -4], [-10, -4]]
+        attributes: 4
