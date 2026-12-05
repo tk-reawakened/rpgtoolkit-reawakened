@@ -85,23 +85,34 @@ rig.press("ENTER", 1);
 const specialFrame = decodePng(readFileSync(join(archive, "Bitmap/battle/townsperson-villager/special-01.png")), "special-01");
 if (!specialFrame.ok) throw new Error(specialFrame.error.message);
 const slot = { x: 536, y: 24 };
-let playing = null;
-for (let tick = 0; tick < 600 && playing === null; tick += 1) {
+const actorBy = (source) => rig.state().actors.actors.find((actor) => actor.source === source);
+const partyAtStart = actorBy("hero.tem"), wolfAtStart = actorBy("wolf.ene");
+if (partyAtStart === undefined || wolfAtStart === undefined) throw new Error("special fixture actors missing");
+const startSmp = partyAtStart.stats.smp, startWolfHp = wolfAtStart.stats.hp;
+let pose = null, resolved = null, resolvedAt = null;
+for (let tick = 0; tick < 900 && resolved === null; tick += 1) {
   rig.tick(1);
   const state = ui(rig);
-  const message = String(state["message"] ?? "");
-  if (!message.includes("uses fire") && state["actingstance"] !== "special") continue;
   const shown = rig.frame();
-  let opaque = 0, mismatch = 0;
-  for (let y = 0; y < 64; y += 1) for (let x = 0; x < 64; x += 1) {
-    const at = (y * 64 + x) * 4;
-    if (specialFrame.value.rgba[at + 3] === 0) continue;
-    opaque += 1;
-    const screen = ((slot.y + y) * shown.w + slot.x + x) * 4;
-    if (shown.rgba[screen] !== specialFrame.value.rgba[at] || shown.rgba[screen + 1] !== specialFrame.value.rgba[at + 1] || shown.rgba[screen + 2] !== specialFrame.value.rgba[at + 2]) mismatch += 1;
+  if (pose === null) {
+    const message = String(state["message"] ?? "");
+    if (message.includes("uses fire") || state["actingstance"] === "special") {
+      let opaque = 0, mismatch = 0;
+      for (let y = 0; y < 64; y += 1) for (let x = 0; x < 64; x += 1) {
+        const at = (y * 64 + x) * 4;
+        if (specialFrame.value.rgba[at + 3] === 0) continue;
+        opaque += 1;
+        const screen = ((slot.y + y) * shown.w + slot.x + x) * 4;
+        if (shown.rgba[screen] !== specialFrame.value.rgba[at] || shown.rgba[screen + 1] !== specialFrame.value.rgba[at + 1] || shown.rgba[screen + 2] !== specialFrame.value.rgba[at + 2]) mismatch += 1;
+      }
+      if (opaque > 40 && mismatch === 0) pose = shown;
   }
-  if (opaque > 40 && mismatch === 0) playing = shown;
+  const partyNow = actorBy("hero.tem"), wolfNow = actorBy("wolf.ene");
+  if (resolvedAt === null && partyNow !== undefined && wolfNow !== undefined && partyNow.stats.smp < startSmp && wolfNow.stats.hp < startWolfHp) resolvedAt = tick;
+  if (resolvedAt !== null && tick >= resolvedAt + 8) resolved = shown;
 }
-if (playing === null) throw new Error("Villager special action did not resolve with matching live slot pixels");
-writeFileSync(join(out, "archive-villager-special-playing.png"), png(playing.w, playing.h, playing.rgba));
+if (pose === null) throw new Error("Villager special pose was not observed");
+if (resolved === null) throw new Error("Villager fire did not deduct SMP and wolf HP");
+writeFileSync(join(out, "archive-villager-special-frame.png"), png(pose.w, pose.h, pose.rgba));
+writeFileSync(join(out, "archive-villager-special-playing.png"), png(resolved.w, resolved.h, resolved.rgba));
 console.log("wrote proof/battle-screen.png and proof/battle-attack.png");

@@ -12,6 +12,11 @@
       "id": "people-creatures",
       "version": "1.0.0",
       "manifestSha256": "c6b3eeeebc965365908ebea697200a8cf34618ad7baefacc4423ad18fc0e7059"
+    },
+    {
+      "id": "people-creatures-extras",
+      "version": "0.1.0",
+      "manifestSha256": "8d3c4a38def3d1899d073095c666e71991517545b003a37f0617c7a2e110d6ca"
     }
   ]
 }
