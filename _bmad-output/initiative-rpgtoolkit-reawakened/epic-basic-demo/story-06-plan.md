@@ -1,0 +1,35 @@
+---
+type: feature
+title: "Deliver cleared music sound and title elements"
+ticket: 6
+status: draft
+risk: medium
+---
+
+# Deliver cleared music sound and title elements
+
+## Goal
+
+Produce the eight cues, eighteen effects and editable original title elements, preserving the approved direction while clearing or replacing material excluded from the CC0 archive.
+
+## Acceptance
+
+All release assets have verified source and CC0 records, audible loop and level checks in the shipped audio path, and no reference MP4 or uncleared stem arrangement enters a release pack.
+
+The [production contract](../../../docs/design/basic-demo/starter-contract.md) is binding for this story's part of E1–E6. Do not reduce the manifest, substitute a fake screen, infer licence clearance, or bypass an unfinished provider to claim completion.
+
+## Ownership and handoff
+
+Own music/sound/title-element sources and rights records plus its per-family manifest; exclude archived reference media from release.
+
+## Prerequisites
+
+The entry's exact `after` list is authoritative. Rebaseline providers before starting; an in-review prerequisite is not permission to merge its consumer ahead of the actual provider. The [inception proposal](discovery/inception-proposal.md) records provider evidence and conditional host checks.
+
+## Verification approach
+
+Use focused tests of the changed behaviour and callers, authored data from the contract, and paced real-host proofs for changed UI. Every new test stays under the one-second rule or records the required exception. For high-risk file/state changes, independent review and failure-path host proof are the additional gate. No test or host proof has run for this unimplemented story.
+
+## Design authority
+
+Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
