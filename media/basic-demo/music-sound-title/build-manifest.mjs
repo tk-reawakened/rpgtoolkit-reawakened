@@ -104,6 +104,9 @@ const IMAGE_PURPOSE = {
   "rainbow-rim": ["Four-pixel rainbow frame around the 640x480 view.", "svg/rainbow-rim.svg"],
   "glint-sheet": ["Eight 48x48 sparkle frames, growing then fading; for glints that follow note starts.", "svg/glint-sheet.svg"],
 };
+// The title images are a procedural working drawing: useful, editable, and not visually approved. Say so in the record
+// rather than letting a later catalog read them as finished art.
+const TITLE_REVIEW = "working drawing; not visually approved; pending review against docs/design/basic-demo-title/";
 const images = Object.entries(IMAGE_PURPOSE).map(([name, [purpose, svg]]) => {
   const file = png(name);
   const { width, height } = imageInfo(file);
@@ -112,6 +115,7 @@ const images = Object.entries(IMAGE_PURPOSE).map(([name, [purpose, svg]]) => {
     kind: "title-image",
     file,
     purpose,
+    reviewStatus: TITLE_REVIEW,
     format: "PNG, 8-bit RGBA, transparent background",
     bytes: size(file),
     sha256: sha(file),
@@ -133,6 +137,7 @@ const data = [
     kind: "title-data",
     file: "Misc/title/title-elements.json",
     purpose: "Editable layer order, positions, tiling, glint anchors, palette and reduced-motion note for the title elements.",
+    reviewStatus: TITLE_REVIEW,
     format: "JSON",
     compatibleScale: "640x480 logical view",
     dependencies: [...new Set([...layout.layers.map((l) => l.file), layout.glints.sheet, layout.scroller.file, layout.music.file])].sort(),
@@ -167,7 +172,7 @@ const manifest = {
   family: "music-sound-title",
   story: "33.6",
   issue: 4384,
-  note: "Per-family fragment for the music, sound and title-element release. The shared manifest schema is owned by 33.2 and the aggregate catalog by 33.11.",
+  note: "Per-family fragment for the music, sound and title-element release. The shared manifest schema is owned by 33.2 and the aggregate catalog by 33.11. The music and effects are finished for review; the title images are a working drawing awaiting visual review (see each asset's reviewStatus).",
   inventory: {
     music: music.length,
     effects: effects.length,

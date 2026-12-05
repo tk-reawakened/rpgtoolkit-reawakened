@@ -3,7 +3,9 @@
 Eight music cues, eighteen sound effects and the editable title elements for the starter game and its reusable library
 ([Epic 33.6, #4384](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4384)). Everything here is original,
 dedicated under [CC0 1.0](../CC0-1.0.txt), and generated from the scripts in [`workbench/`](../workbench/). The
-[manifest](manifest.json) lists every asset with its purpose, size, SHA-256, licence record and dependencies.
+[manifest](manifest.json) lists every asset with its purpose, size, SHA-256, licence record and dependencies. The music
+and effects are finished and checked; the title images are a [working drawing pending visual review](README.md#title-elements),
+not approved art.
 
 Files follow the project-relative layout used by the rest of [`media/basic-demo/`](../README.md): `Media/` for audio,
 `Bitmap/title/` for images and `Misc/title/` for data.
@@ -59,6 +61,12 @@ sit lower than one-off events.
 
 ## Title elements
 
+> **Status: a working drawing, not approved art.** These layers are drawn procedurally (straight-segment letterforms,
+> gradients, seeded stars). They carry the approved title's *ingredients* — stacked chrome lettering, a starfield, a
+> rainbow wave and rim, glints, a boast scroller — but they do not yet match the approved keygen reference closely enough
+> in weight, gloss and composition, and they have not been visually reviewed. Treat them as an editable starting point
+> that a reviewer can accept, adjust or replace; do not present them as the finished title screen.
+
 Editable, original elements for the 640×480 title: the BASIC and DEMO! chrome lettering, three parallax star layers that
 tile in both directions, a rainbow wave that repeats every 640 px, a four-pixel rainbow rim, an eight-frame glint sheet,
 and the scroller's boasts. [`Misc/title/title-elements.json`](../Misc/title/title-elements.json) places them and lists
@@ -70,7 +78,14 @@ letter geometry ([`glyphs.mjs`](../workbench/title-elements/glyphs.mjs)); no fon
 the title screen: layout, motion, controls and reduced-motion behaviour belong to the title program (story 33.7).
 
 [`reports/title-elements-composite.png`](reports/title-elements-composite.png) draws every layer once over black. It is a
-review aid for fit, not the title screen: it has no menu, motion or input.
+fit check for a reviewer, not the title screen and not a visual approval: it has no menu, motion or input.
+
+What a reference-matching pass would need, and why this slice does not do it: no image-generation service or credentials
+are available in this repository or this session (the earlier Epic 33 artwork came from Jensen's own OpenAI and Gemini
+chats and was supplied as files). Redrawing the approved still pixel for pixel is also not open to us — it is outside the
+CC0 dedication and was itself made from third-party footage and stems. So the honest choice is either an out-of-band
+image-generation pass over the reference, or a deliberate decision that a procedural lettering style is what ships;
+either needs a human review of the result.
 
 ![Every title layer drawn once at 640×480](reports/title-elements-composite.png)
 
@@ -97,9 +112,10 @@ review aid for fit, not the title screen: it has no menu, motion or input.
   inspected by eye at 640×480.
 
 **Not done, and not claimed:** nobody has listened to the cues yet. Level and loop correctness are measured, not
-heard; the melodies, mix and instrument choices need a human ear before the family is called finished
-creatively. The PNGs were rasterised with Chromium and are not asserted byte-for-byte from a rebuild (anti-aliasing can
-differ between Chromium versions); their committed hashes are in the manifest.
+heard; the melodies, mix and instrument choices need a human ear before the audio is called finished creatively. The
+title images are **not visually approved** and do not yet match the approved reference (see above). The PNGs were
+rasterised with Chromium and are not asserted byte-for-byte from a rebuild (anti-aliasing can differ between Chromium
+versions); their committed hashes are in the manifest.
 
 ## Rights and provenance
 
