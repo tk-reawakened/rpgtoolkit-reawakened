@@ -44,10 +44,20 @@ re-scales to the cell and clipped the puddle; `--body-height` keeps the intended
 
 ## Battle stances
 
-Session `01a2470e…` (`prompt-battle.txt`, `source-battle.png`): five right-facing battle poses at 64x64 — rest, fight,
-defend, special and die (melted puddle). Eyeball-readable eyes and the woven band stay visible; max squash/defend and the
-melt both fit with margins >=12. One-frame ANMs `candidate-{rest,fight,defend,special,die}.anm` with the stock delays
-(0.35/0.12/0.25/0.2/0.3), written and read back (`slime-battle.json`); `plate-battle.png` at 2x.
+Session `01a2470e…` (`prompt-battle.txt`, `source-battle.png`) plus the special redesign `01a24715…`
+(`prompt-special.txt`, `source-special.png`): rest, fight, defend, **wind-up -> release special**, and die (melted).
+Standing poses 64x64; the special's wind-up is compressed (20 px) and the release flared (36 px), distinct at 1x.
+Eyeballs and band stay visible; margins >=12. ANMs `candidate-{rest,fight,defend,die}.anm` and the two-frame
+`candidate-special.anm`, with the stock delays, written and read back (`slime-battle.json`); `plate-battle.png` and the
+special comparison `plate-special.png`/`plate-special-cadence.gif` show the distinction. The earlier single special cel
+is kept as `slime-special-superseded-64x64.png`.
+
+## Directional hop clips
+
+Session `01a24714…` (`prompt-hop-directions.txt`, `source-hop-directions.png`): west/east/north airborne and squash
+poses, derived at 20 px (air, lifted 10 px) and 13 px (squash), margins 5-6 px. Three four-frame hop ANMs at 0.15 s
+(`candidate-hop-{west,east,north}.anm`): idle -> air -> squash -> idle, written and read back
+(`slime-hop-directions.json`). `plate-hop-directions.png`; west/east eyes and all bands stay readable.
 
 ## Directions (idle ANMs)
 

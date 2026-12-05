@@ -533,5 +533,158 @@
     },
     "note": "Five right-facing poses at 64x64; body heights 30/28/16/34/12 with margins >=12; eyes/band visible. Stock delays.",
     "recordedAt": "2026-12-05T16:39:20+00:00"
+  },
+  "hopDirections": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-slime-hopdir -i <source-rest.png> -i <source-hop.png> -i <source-directions.png> - < prompt-hop-directions.txt",
+    "session": "01a24714-49cd-76d2-b863-7e918e82e0df",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/prompt-hop-directions.txt",
+      "sha256": "1bf52d552a9e6eb08948ac36c103527778794858bc568035df45122ca571a5f8",
+      "bytes": 1253
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/source-hop-directions.png",
+      "sha256": "0576cbbd9988f0c2f8e71e579497d89db1b58de6daa716b98014d37325524374",
+      "bytes": 1221285
+    },
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-west-hop-32x64.png",
+        "sha256": "551bbc7f016f5a75f9c1bbaba7fca86497e0da414f01f2dfdfd50ec9f171fb34",
+        "bytes": 1227
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-west-squash-32x64.png",
+        "sha256": "e9f34659a9d181d7b753f074bedb6446e291cb55f184d160854f0f309a0aedaf",
+        "bytes": 857
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-east-hop-32x64.png",
+        "sha256": "fbbb320423b98325c1bcf68db9a190cca8a62b785b14a3bddaa6788dcfe27824",
+        "bytes": 1242
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-east-squash-32x64.png",
+        "sha256": "60d3e27e8b4b9789b7ce1d8012b103282d798da8aaabf90f60508737e6f161fa",
+        "bytes": 887
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-north-hop-32x64.png",
+        "sha256": "b343923c0489d080dd2a0182d198378f1c01485b36effc8d978bb67d18febeec",
+        "bytes": 1189
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-north-squash-32x64.png",
+        "sha256": "b176c4a15d285c11a905587c1c21de8953dde4d8713b6f4738a9d46eb87ec2c2",
+        "bytes": 836
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/candidate-hop-west.anm",
+        "sha256": "2aaf93dbfe74b2f27f907d2f925cbc97fba6044c2d32660631b9d7bc34b62370",
+        "bytes": 153
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/candidate-hop-east.anm",
+        "sha256": "03723222574c31a5548b0bde3138999ffdc299c7fd42bc6d2ac0c3615ef9412d",
+        "bytes": 153
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/candidate-hop-north.anm",
+        "sha256": "9aaa14079930cabd280c95e6dd6c4c9a99adededa41d5e5ac7ceda5e4ae5927e",
+        "bytes": 157
+      }
+    ],
+    "readback": {
+      "west": {
+        "file": "candidate-hop-west.anm",
+        "frames": [
+          "slime-west-32x64.png",
+          "slime-west-hop-32x64.png",
+          "slime-west-squash-32x64.png",
+          "slime-west-32x64.png"
+        ],
+        "delay": 0.15
+      },
+      "east": {
+        "file": "candidate-hop-east.anm",
+        "frames": [
+          "slime-east-32x64.png",
+          "slime-east-hop-32x64.png",
+          "slime-east-squash-32x64.png",
+          "slime-east-32x64.png"
+        ],
+        "delay": 0.15
+      },
+      "north": {
+        "file": "candidate-hop-north.anm",
+        "frames": [
+          "slime-north-32x64.png",
+          "slime-north-hop-32x64.png",
+          "slime-north-squash-32x64.png",
+          "slime-north-32x64.png"
+        ],
+        "delay": 0.15
+      }
+    },
+    "note": "Air frames lifted 10 px; squash 13 px body; margins 5-6; west/east eyes and all bands readable.",
+    "recordedAt": "2026-12-05T16:42:05+00:00"
+  },
+  "special": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-slime-special2 -i <source-rest.png> -i <source-battle.png> - < prompt-special.txt",
+    "session": "01a24715-ead9-70c2-a2e0-febaaf4bdb57",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/prompt-special.txt",
+      "sha256": "76437186405766ccf5ec3320740722a8a8e8329465b5b18b0dcdcd41b6ec87e5",
+      "bytes": 1057
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/source-special.png",
+      "sha256": "57e332845a2f4f743220f4596d27ed359a1e63b620572fe66b4ac00f14d888c8",
+      "bytes": 1275361
+    },
+    "derived": {
+      "windup": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-special-windup-64x64.png",
+        "sha256": "b7ca009d01d0710328af807d7d7b816b5dae30a76e2712f83592ba0cd9fc12b5",
+        "bytes": 1880
+      },
+      "release": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-special-release-64x64.png",
+        "sha256": "74b59505d726154fdf9063567302768d0c711bad1dd48fa1349dd38121d5345a",
+        "bytes": 3301
+      }
+    },
+    "anm": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/candidate-special.anm",
+      "sha256": "b94e218fa9f030be50fb555d6e81416713b6bd605cbe65ad52160eda0cd2a517",
+      "bytes": 111
+    },
+    "readback": {
+      "file": "candidate-special.anm",
+      "frames": [
+        "slime-special-windup-64x64.png",
+        "slime-special-release-64x64.png"
+      ],
+      "delay": 0.15,
+      "width": 64,
+      "height": 64
+    },
+    "superseded": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-special-superseded-64x64.png",
+      "sha256": "dc88c31396ea2360dbd02bd61997288a88ece1b5ce9df0455d6482c281c319f0",
+      "bytes": 2803
+    },
+    "note": "Wind-up compressed to 20 px and release flared to 36 px, clearly distinct from rest at 1x; two-frame special at 0.15 s. Plate comparison and GIF committed.",
+    "recordedAt": "2026-12-05T16:44:11+00:00"
   }
 }

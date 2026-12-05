@@ -52,10 +52,23 @@ under `check-frames.py`. The historical prompt is unchanged; v2 narrows the cape
   cape silhouette** read in both profiles and the rear view, per the review constraint.
 - Runtime idles: `candidate-idle-west.anm`, `candidate-idle-east.anm`, `candidate-idle-north.anm` (1 frame, 0.15 s),
   written with the project writer and read back (`darren-directions.json`). `plate-directions.png` at 1x/8x.
-- Battle stances and walk cycles remain a separate slice.
+- Battle stances and walk cycles are the next slices (below).
+
+## Battle stances (right-facing, stock orientation)
+
+- Session `01a2470e…` (`prompt-battle.txt`, `source-battle.png`): five **right-facing** poses (enemy toward the party,
+  matching the stock battle orientation) at 64x64: rest, fight, defend, special, die. Cape/high collar read in each.
+- Precise per-figure crops (detected column gaps); body 59-60 px standing, 20 px fall; baseline 62; `plate-battle.png`.
+- One-frame ANMs `candidate-{rest,fight,defend,special,die}.anm` with the stock delays (0.35/0.12/0.25/0.2/0.3), written
+  and read back (`darren-battle.json`).
+
+## East and west walks
+
+- Sessions `01a24714…` (east) and `01a24715…` (west), `prompt-walk-{east,west}.txt` / `source-walk-*`: four poses each
+  at 32x64, body ~55, baseline 62, 0.15 s ANMs `candidate-walk-{east,west}.anm` read back (`darren-walks.json`).
+- `plate-walk-{east,west}.png` at 1x/8x plus cadence GIFs; the cape/collar stay visible through the steps.
 
 ## Next (only after independent review)
 
-Side/rear turnaround, then pose animation as a separate reviewed slice. Any turnaround keeps the high collar and the
-cape silhouette from this front view. No family manifest, `Misc/` clip or project
-wiring until the design and rights are accepted.
+South/north walk cycles and installation into `Misc/`/manifest are still pending. No family manifest or project wiring
+until the design rights and the complete set are accepted.

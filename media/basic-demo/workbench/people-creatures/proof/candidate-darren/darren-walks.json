@@ -1,0 +1,22 @@
+{
+  "east": {
+    "file": "candidate-walk-east.anm",
+    "frames": [
+      "darren-walk-east-a-32x64.png",
+      "darren-walk-east-c-32x64.png",
+      "darren-walk-east-b-32x64.png",
+      "darren-walk-east-d-32x64.png"
+    ],
+    "delay": 0.15
+  },
+  "west": {
+    "file": "candidate-walk-west.anm",
+    "frames": [
+      "darren-walk-west-a-32x64.png",
+      "darren-walk-west-c-32x64.png",
+      "darren-walk-west-b-32x64.png",
+      "darren-walk-west-d-32x64.png"
+    ],
+    "delay": 0.15
+  }
+}
