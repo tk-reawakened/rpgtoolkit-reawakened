@@ -54,5 +54,77 @@
     "bytes": 8709
   },
   "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
-  "recordedAt": "2026-12-05T17:05:59+00:00"
+  "recordedAt": "2026-12-05T17:05:59+00:00",
+  "turnaround": {
+    "session": "01a24737-667e-7cf1-a661-18a373bc5d4c",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "sha256": "bdabb8a2c8a13a8cc8e302f54df29201ea423ec6959dca97998b6d040621d7ec",
+      "bytes": 471
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/source-turnaround.png",
+      "sha256": "23c704f2aab2dbe3846501e7609d83f31f1248b1994ddef6b440a696077a2d35",
+      "bytes": 1232646
+    },
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-west-32x64.png",
+        "sha256": "1361c924ff7f85197eb4ae6c07b9924e25464f0bdd4c83ab246ab01a0b5884b2",
+        "bytes": 1296
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-east-32x64.png",
+        "sha256": "5c6d1a4bb1e7206748c329ab11a2d734aeb486e863169977271eb80a460c2d8e",
+        "bytes": 1420
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-north-32x64.png",
+        "sha256": "ca40071d8764456b65083f887b49cff548e3c3c459c6da505fccd10d8b792188",
+        "bytes": 1920
+      }
+    ],
+    "idleAnms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-idle-west.anm",
+        "sha256": "9c7a8ef840ef615c310b857555ce33a8242fa27cb29b70d160d4e8e06ae04b3e",
+        "bytes": 64
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-idle-east.anm",
+        "sha256": "8436891f607a21585fa3ca7bb66b2f58b9eadd560edd557b59d768b7eb17cda9",
+        "bytes": 64
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-idle-north.anm",
+        "sha256": "ee000c62cc39ed237378ba402b7a99c0711cc6b2667f8c5a3804ab4753f231ff",
+        "bytes": 65
+      }
+    ],
+    "readback": {
+      "directions": {
+        "west": {
+          "file": "candidate-idle-west.anm",
+          "frames": [
+            "golem-west-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "east": {
+          "file": "candidate-idle-east.anm",
+          "frames": [
+            "golem-east-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "north": {
+          "file": "candidate-idle-north.anm",
+          "frames": [
+            "golem-north-32x64.png"
+          ],
+          "delay": 0.15
+        }
+      }
+    }
+  }
 }

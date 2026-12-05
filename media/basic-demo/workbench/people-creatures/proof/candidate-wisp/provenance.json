@@ -84,5 +84,78 @@
     ],
     "liftPx": 8,
     "note": "The raw derivation plants the flame on row 62; the final cel is lifted 8 px (bottom row 54) for a visible hover gap, and the second hover frame is lifted 12 px."
+  },
+  "turnaround": {
+    "session": "01a24736-f668-7c12-98a2-f6137d0c5e5d",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "sha256": "f054ade74d46b4fa85dbf556728145aea97f2efd2102986592dba6441279e875",
+      "bytes": 478
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/source-turnaround.png",
+      "sha256": "44ac940c437e385d75f307ccb260ab2ed57452e78a09f862fa14985cd44438ef",
+      "bytes": 1263248
+    },
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-west-32x64.png",
+        "sha256": "f932a70f655376dab232c2eff9c1817d4dff04ac9248f51640ccf4dc054415a7",
+        "bytes": 1353
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-east-32x64.png",
+        "sha256": "05e5a00f180d128087d0134b3d2d00acb477e945d4225dcce87216e93c578a41",
+        "bytes": 1384
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-north-32x64.png",
+        "sha256": "7f91a1c99a1305a94cb9cf565c8c4d3ea52f20a97cf5537a3aa2d5d7f448413f",
+        "bytes": 1360
+      }
+    ],
+    "idleAnms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-idle-west.anm",
+        "sha256": "b9e33f12eab6dad000a4d52f02529a88d60ee27f2364357fbc1303a7600d58e6",
+        "bytes": 63
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-idle-east.anm",
+        "sha256": "8e39d11c3d3d5b2c941b87c0c9e9b5afd04c7c53eb31085e81850c2d583308ac",
+        "bytes": 63
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-idle-north.anm",
+        "sha256": "f00621fec43bf79c6fc297ed74f40b44150412a484bc8fbff23b772dc54ec39f",
+        "bytes": 64
+      }
+    ],
+    "readback": {
+      "directions": {
+        "west": {
+          "file": "candidate-idle-west.anm",
+          "frames": [
+            "wisp-west-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "east": {
+          "file": "candidate-idle-east.anm",
+          "frames": [
+            "wisp-east-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "north": {
+          "file": "candidate-idle-north.anm",
+          "frames": [
+            "wisp-north-32x64.png"
+          ],
+          "delay": 0.15
+        }
+      }
+    },
+    "note": "All three views lifted 8 px for the hover gap."
   }
 }

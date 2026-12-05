@@ -60,5 +60,77 @@
     "sha256": "1544092fbeb7065ebae8f9648bed9571189e2244fed37f8a64678146a676050f",
     "bytes": 1019
   },
-  "note": "Compact front/three-quarter redraw at 26 px tall/29 wide, margins 1/2; supersedes the 14 px long side view."
+  "note": "Compact front/three-quarter redraw at 26 px tall/29 wide, margins 1/2; supersedes the 14 px long side view.",
+  "turnaround": {
+    "session": "01a24736-9839-7dd1-9e4b-75fa7182716b",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround.txt",
+      "sha256": "31c65bf47eab60335f06636af001e2df8986f39eb6574bd58e1b8c94bb4024d9",
+      "bytes": 480
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/source-turnaround.png",
+      "sha256": "5bfb7b599fe8d89fe3f0e8332aeb85c4fb9222851deeb337988b1726d3eeac72",
+      "bytes": 1233224
+    },
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-west-32x64.png",
+        "sha256": "ed1e568ff01c952740514c9ee8e3cb2d7284753f350ce95112a89a41e8e1f5b0",
+        "bytes": 1137
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-east-32x64.png",
+        "sha256": "4ee8ff7462310ad2cc9854d88c9c248ef8e1873c4eb4e3e149051be514b82e7e",
+        "bytes": 1086
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-north-32x64.png",
+        "sha256": "e8d1ddc4462a2a3c9d661bd6cd271693d860d262fd44dd137aa2557431371f12",
+        "bytes": 790
+      }
+    ],
+    "idleAnms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-idle-west.anm",
+        "sha256": "4194c3e6009c17853b11d0dd2de3fe43bca54ae3de348df63449ddde7a3925b1",
+        "bytes": 63
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-idle-east.anm",
+        "sha256": "7ccc8a60ac0da9810642056458100e07f7abafaeed796fe2f55964e4acf5f67b",
+        "bytes": 63
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-idle-north.anm",
+        "sha256": "4512044d59e809aa8cb471a0ca513a12171e4a30131f95299e4f2a8dfdbcae02",
+        "bytes": 64
+      }
+    ],
+    "readback": {
+      "directions": {
+        "west": {
+          "file": "candidate-idle-west.anm",
+          "frames": [
+            "wolf-west-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "east": {
+          "file": "candidate-idle-east.anm",
+          "frames": [
+            "wolf-east-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "north": {
+          "file": "candidate-idle-north.anm",
+          "frames": [
+            "wolf-north-32x64.png"
+          ],
+          "delay": 0.15
+        }
+      }
+    }
+  }
 }

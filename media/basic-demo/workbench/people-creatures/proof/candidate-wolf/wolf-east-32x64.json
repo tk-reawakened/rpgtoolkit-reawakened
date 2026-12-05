@@ -1,0 +1,28 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/source-turnaround.png",
+  "sourceSize": [
+    2172,
+    724
+  ],
+  "sourceCrop": null,
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-view-2.png",
+  "cellIndex": 1,
+  "cell": [
+    32,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    1,
+    47,
+    31,
+    63
+  ],
+  "pixelBlock": 0,
+  "scale": 0.042,
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.042 for the whole sheet, binary alpha, baseline 62."
+}
