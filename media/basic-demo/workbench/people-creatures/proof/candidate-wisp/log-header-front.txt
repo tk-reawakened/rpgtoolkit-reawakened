@@ -1,0 +1,5 @@
+model: gpt-6.1-terra
+provider: openai
+approval: never
+sandbox: read-only
+session id: 01a24729-c1f7-7090-941b-2c9efa4f8f2e

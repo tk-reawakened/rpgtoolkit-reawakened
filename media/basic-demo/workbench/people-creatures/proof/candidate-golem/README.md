@@ -1,0 +1,16 @@
+# Candidate: small mossy stone golem (proposal for review)
+
+Design for the **small golem** creature. Additive proposal; existing art untouched.
+
+## Brief and design
+
+- Family brief: a mossy stone figure that collapses into rubble.
+- Compact chibi golem of rounded grey stones with moss patches on the shoulders/head, two warm glowing eyes, short heavy
+  arms and legs; no weapon, clothes, armour or text.
+
+## Scale and call
+
+- `derive-frames.py --tolerance 40 --body-height 28 --cell 32x64`: 28 px tall, 28 wide, margins 2/2. Existing procedural
+  golem is 34 tall/30 wide.
+- `plate-compare.png` shows the existing golem, the candidate and the Hero.
+- Session source/prompt in `provenance.json`; no image-load error. Terms: OpenAI Terms of Use, effective 2026-01-01.

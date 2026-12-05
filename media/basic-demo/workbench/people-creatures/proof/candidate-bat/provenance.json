@@ -18,16 +18,16 @@
   },
   "derived": {
     "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-front-32x64.png",
-    "sha256": "ce95a8638bb6c4a0ad66b83f444778ae89ad356641eecb3694ebc96c4654feb9",
-    "bytes": 970
+    "sha256": "4a9f8434124c83e6d4ca0ef990bfc9a5b402379ec7f3484bd8621f5ebed3ee74",
+    "bytes": 965
   },
   "plate": {
     "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/plate-compare.png",
-    "sha256": "a389313c8d96c53e6ab9803ff847ee7d6f6065ab0e6032986d442d83a0b70665",
-    "bytes": 7718
+    "sha256": "40fcd2d9860b3fd94ff81cb21dd30aa9eb37b91495b781a8688a2fb1af3c9dcc",
+    "bytes": 7395
   },
   "note": "Ground-shadow component removed after derivation; final 14 px tall, 28 wide, margins 2/2; smaller than the existing 27 px procedural bat.",
   "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
   "recordedAt": "2026-12-05T16:55:20+00:00",
-  "cleanup": "Ground shadow removed; 8 wing-rib dark pixels simplified to membrane colour; final bbox (2,45)-(29,58)."
+  "cleanup": "Ground shadow removed; 8 wing-rib pixels simplified; then two 2\u00d72 dark eye clusters and one simple dark rib per wing added at native scale. Final bbox (2,45)-(29,58)."
 }
