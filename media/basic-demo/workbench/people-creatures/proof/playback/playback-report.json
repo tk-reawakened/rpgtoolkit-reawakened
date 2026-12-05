@@ -51,13 +51,16 @@
     "misc/battle/golem/fight.anm",
     "bitmap/golem-battle-fight-64x64.png"
   ],
+  "coverage": "Rest rendering at the battle opening and an enemy turn. These captures do not prove a specific action stance; see review-remediation.md.",
   "captures": [
     {
       "label": "battle-012",
+      "png": "battle-012.png",
       "tick": 12,
       "stateHash": "9bd672a02672f2e2",
       "width": 320,
       "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
       "battle": {
         "id": 1,
         "boardKey": "boards/start.brd"
@@ -65,10 +68,12 @@
     },
     {
       "label": "battle-013",
+      "png": "battle-013.png",
       "tick": 13,
       "stateHash": "0c119b88457067e3",
       "width": 320,
       "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
       "battle": {
         "id": 1,
         "boardKey": "boards/start.brd"
@@ -76,10 +81,12 @@
     },
     {
       "label": "battle-018",
+      "png": "battle-018.png",
       "tick": 18,
       "stateHash": "55538b1f1c2cbedc",
       "width": 320,
       "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
       "battle": {
         "id": 1,
         "boardKey": "boards/start.brd"
@@ -87,10 +94,12 @@
     },
     {
       "label": "battle-023",
+      "png": "battle-023.png",
       "tick": 23,
       "stateHash": "60053c86ce5177b7",
       "width": 320,
       "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
       "battle": {
         "id": 1,
         "boardKey": "boards/start.brd"
@@ -98,10 +107,12 @@
     },
     {
       "label": "battle-028",
+      "png": "battle-028.png",
       "tick": 28,
       "stateHash": "98404e46fa25ccea",
       "width": 320,
       "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
       "battle": {
         "id": 1,
         "boardKey": "boards/start.brd"
@@ -109,10 +120,12 @@
     },
     {
       "label": "battle-033",
+      "png": "battle-033.png",
       "tick": 33,
       "stateHash": "e9a685111aa15322",
       "width": 320,
       "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
       "battle": {
         "id": 1,
         "boardKey": "boards/start.brd"
@@ -120,10 +133,12 @@
     },
     {
       "label": "battle-038",
+      "png": "battle-038.png",
       "tick": 38,
       "stateHash": "b130c8466ab3379f",
       "width": 320,
       "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
       "battle": {
         "id": 1,
         "boardKey": "boards/start.brd"
@@ -131,10 +146,12 @@
     },
     {
       "label": "battle-039",
+      "png": "battle-039.png",
       "tick": 39,
       "stateHash": "23ac327ccba34eba",
       "width": 320,
       "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
       "battle": {
         "id": 1,
         "boardKey": "boards/start.brd"

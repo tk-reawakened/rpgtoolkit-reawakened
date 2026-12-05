@@ -81,7 +81,7 @@
         "a": 22,
         "c": 10,
         "b": 28,
-        "d": 16
+        "d": 26
       },
       "margins": {
         "a": [
@@ -103,12 +103,14 @@
       },
       "rawDeltasPx": [
         -12,
-        -12
+        -2
       ],
-      "worldSlidesPx": [
-        0,
-        0
-      ]
+      "worldSlidesPx": null,
+      "supportLeg": {
+        "c": "rear",
+        "d": "front"
+      },
+      "note": "C is rear-planted with the front knee raised; D is front-planted with the rear knee raised. Their bottom contacts are 10 and 26 px, so leading-pixel drift is not a single-foot measure and is not reported; the 1x plate is the alternation evidence."
     },
     "destiny-west": {
       "leadingFoot": {
@@ -144,5 +146,6 @@
         0
       ]
     }
-  }
+  },
+  "note": "Leading bottom pixels are stride geometry. East C/D deliberately use opposite support legs; no single-foot drift number is claimed for that direction."
 }

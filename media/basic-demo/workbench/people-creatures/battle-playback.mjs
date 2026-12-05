@@ -10,11 +10,24 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { TextEncoder } from "node:util";
+import { deflateSync } from "node:zlib";
 import {
   addActor, assetKey, BATTLE_BACKGROUND_MAGIC, IR_VERSION, createAssetIndex, createEmptyBoard,
   createEmptyCharacter, createEmptyMainFile, createEngine, registerActorObject, PACKAGE_ROOT,
   writeBattleBackground, writeBoard, writeCharacter, writeEnemy, writeMainFile,
 } from "../../../../packages/core/src/index.ts";
+
+
+const CRCTABLE = (() => { const table = new Uint32Array(256); for (let n = 0; n < 256; n += 1) { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; } return table; })();
+const crc32 = (bytes) => { let c = 0xffffffff; for (const b of bytes) c = CRCTABLE[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+const chunk = (type, data) => { const t = new TextEncoder().encode(type); const body = new Uint8Array(t.length + data.length); body.set(t); body.set(data, t.length); const out = new Uint8Array(12 + data.length); const view = new DataView(out.buffer); view.setUint32(0, data.length); out.set(body, 4); view.setUint32(8 + data.length, crc32(body)); return out; };
+function png(width, height, rgba) {
+  const raw = new Uint8Array(height * (1 + width * 4));
+  for (let y = 0; y < height; y += 1) { raw[y * (1 + width * 4)] = 0; raw.set(rgba.subarray(y * width * 4, (y + 1) * width * 4), y * (1 + width * 4) + 1); }
+  const ihdr = new DataView(new ArrayBuffer(13)); ihdr.setUint32(0, width); ihdr.setUint32(4, height); ihdr.setUint8(8, 8); ihdr.setUint8(9, 6);
+  const parts = [new Uint8Array([137,80,78,71,13,10,26,10]), chunk("IHDR", new Uint8Array(ihdr.buffer)), chunk("IDAT", deflateSync(raw)), chunk("IEND", new Uint8Array())];
+  const total = parts.reduce((n, p) => n + p.length, 0); const out = new Uint8Array(total); let at = 0; for (const part of parts) { out.set(part, at); at += part.length; } return out;
+}
 
 const PROOF = "media/basic-demo/workbench/people-creatures/proof/playback";
 const CANDIDATES = "media/basic-demo/workbench/people-creatures/proof";
@@ -116,8 +129,10 @@ for (let i = 0; i < 300; i += 1) {
       for (let rev = 0; rev < 4096 && shot === null; rev += 1) shot = engine.surfacePixels(0, rev);
       if (shot !== null && shot.rgba.some((byte, index) => index % 4 !== 3 && byte !== 0)) {
         const label = `battle-${String(battleTicks).padStart(3, "0")}`;
-        writeFileSync(`${PROOF}/${label}.rgba`, shot.rgba);
-        captures.push({ label, tick: battleTicks, stateHash: report.stateHash, width: shot.w, height: shot.h, battle: { id: latest.battle.id, boardKey: latest.battle.boardKey } });
+        writeFileSync(`${PROOF}/${label}.png`, png(shot.w, shot.h, shot.rgba));
+        captures.push({ label, png: `${label}.png`, tick: battleTicks, stateHash: report.stateHash, width: shot.w, height: shot.h,
+          note: "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
+          battle: { id: latest.battle.id, boardKey: latest.battle.boardKey } });
       }
     }
   }
@@ -129,11 +144,14 @@ writeFileSync(`${PROOF}/playback-report.json`, JSON.stringify({
   battleActiveTicks: battleTicks,
   bootStage,
   requested: [...seen],
+  coverage: "Rest rendering at the battle opening and an enemy turn. These captures do not prove a specific action stance; see review-remediation.md.",
   captures,
   diagnostics: [...new Set(diagnostics)].filter((d) => !d.startsWith("asset.missing") || d.includes(party) || d.includes(enemy)),
 }, null, 2) + "\n");
 const candidateAsked = [...seen].filter((k) => k.includes(party) || k.includes(enemy));
+const requiredStances = [`misc/battle/${party}/rest.anm`, `misc/battle/${party}/fight.anm`, `misc/battle/${enemy}/rest.anm`, `misc/battle/${enemy}/fight.anm`];
 if (battleTicks === 0) throw new Error("stock battle never became active");
 if (candidateAsked.length < 4) throw new Error(`candidate battle assets were not all requested: ${candidateAsked.join(", ")}`);
+for (const key of requiredStances) if (!seen.has(key)) throw new Error(`expected stance was not requested: ${key}`);
 if (captures.length === 0) throw new Error("no rendered battle scene was captured");
 console.log(JSON.stringify({ battleActiveTicks: battleTicks, captures: captures.length, candidateAsked, diagnostics: [...new Set(diagnostics)] }, null, 2));
