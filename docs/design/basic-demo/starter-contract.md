@@ -4,6 +4,8 @@ Status: design decisions made under Jensen's delegated inception authority on 20
 
 Sources: [Epic 33](../../../_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/epic-basic-demo.md), [creative concept](../../../_bmad-output/initiative-rpgtoolkit-reawakened/starter-game-concept.md), [approved title reference](../basic-demo-title/README.md), [working artwork](../../../media/basic-demo/README.md), and [guardrails](../../guardrails.md).
 
+Detailed boundaries: the [release manifest and content installer](release-manifest.md) and the [opening scene contract](opening-contract.md) (story 33.2). Where they are more specific than this page they bind the implementation; they do not change a decision recorded here.
+
 ## Settled direction
 
 - The small game is **BASIC DEMO! — The Main MacGuffin Is Missin’!** It is not the separate feature-length showcase and need not demonstrate every engine feature.

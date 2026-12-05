@@ -1,0 +1,70 @@
+# BASIC DEMO release manifest and content installer
+
+Status: normative boundary for the shared installer, written before its implementation under Jensen's delegated authority (2026-12-05). It refines the "Reusable library release manifest" and "Offline delivery and safe project ownership" sections of the [production contract](starter-contract.md); it does not change them.
+
+## In plain words
+
+Every piece of starter content ships as a **pack**: a folder of ordinary project files plus one `pack.json` that says what the pack is, which files it holds, where each file came from and what licence covers it. A **catalog** lists the packs in one release. One installer reads a pack, checks every file against its recorded size and hash, works out exactly which project paths it would write, and hands those writes to the project-creation code. The installer never decides where a project lives, never overwrites a file and never changes a project that did not ask for the content.
+
+Why one shared installer: the Demo, the asset families and the theme all need the same checks (hashes, licences, collisions). If each lived in its own host code, they would drift apart and a creator could get different safety from each. This page fixes the boundary so the family stories supply data and never a second installer.
+
+## Where the files live
+
+- A pack's sources are committed under `content/<group>/<pack-name>/`: `pack.json` and a `files/` folder laid out exactly as the files will appear in a project (`files/Boards/home.brd` is written as `Boards/home.brd`).
+- Authored sources and recipes stay in the repository; a pack holds only the finished project files, notices and metadata. Reference images, videos and workbench history are never in a pack.
+- The editor build embeds the released packs as one generated module, so every host (VS Code, PWA, a future desktop editor) reads the same bytes with no network. A pack in the repository and its embedded copy are compared byte for byte by a check; a mismatch fails the build.
+
+## `pack.json` (schema version 1)
+
+UTF-8 JSON with exactly these top-level fields. Unknown fields are refused, so a typo cannot silently drop a licence record.
+
+| Field | Meaning |
+|---|---|
+| `schema` | The text `tkr.content-pack`. |
+| `schemaVersion` | The number `1`. |
+| `id` | Stable pack id: lower-case letters, digits and `-`, at most 64 characters. It never changes between versions. |
+| `version` | `major.minor.patch`. It changes whenever any file byte changes. |
+| `kind` | `demo` (a complete game), `library` (one reusable asset family) or `theme` (a curated selection over library packs). |
+| `title`, `summary` | Plain-language name and one-sentence description shown in the contents summary. |
+| `dependsOn` | List of `{ id, version }`: packs that must be installed with this one. Exact versions only; a missing or different version refuses the selection. |
+| `compatibility` | `{ tileSize, actorCell, view, notes }`: the scale this pack was made for (`tileSize` a number or `null`, `actorCell` and `view` like `"32x64"` and `"640x480"` or `null`, `notes` free text). It is information for the creator, not a promise that unlike scales mix. |
+| `licences` | List of `{ id, spdx, statement }`. `statement` says who dedicated or licensed the work and under what terms. |
+| `sources` | List of `{ id, method, tool, terms, inputs, modifications, licence }`. `method` is `procedural`, `manual`, `ai-assisted` or `imported`; `tool` names the program or service, or is `null`; `terms` links or quotes the tool's applicable terms, or is `null`; `inputs` lists the source material; `modifications` says what was done; `licence` names a `licences` id. |
+| `files` | List of `{ path, bytes, sha256, purpose, source }`, one per file the pack writes, sorted by `path`. `source` names a `sources` id. |
+| `start` | Only for `kind: "demo"`: the main-file fields the demo sets (`startupPrg`, `initBoard`, `initChar`, `menuPlugin`, `fightPlugin`, `fightingDisabled`); a field it leaves out keeps the project default. |
+| `state` | Only for `kind: "demo"`: the persisted script-variable keys the content defines, each `{ key, type, meaning }` with `type` `number` or `string`. Other stories (the phone, the quest chain) read these keys, so they are part of the contract, not an implementation detail. |
+
+Rules that make the data trustworthy:
+
+1. Every `path` is project-relative with `/`, has no `.` or `..` part, no leading `/`, and begins with one of the 14 reserved asset folders in their canonical spelling or with `Notices`. `Main/` is never written by a pack: the main file belongs to the project.
+2. `bytes` and `sha256` (lower-case hex, SHA-256 of the file bytes) are checked before the first write. A pack whose file is missing, the wrong size or the wrong hash installs nothing.
+3. Every file names a source, every source names a licence, and every licence id used exists. A file without provenance is a refused pack, not a warning, because the production contract forbids labelling missing evidence as cleared.
+4. Each pack carries `Notices/<pack id>.md` listing its licences and sources in plain words. It is an ordinary file in `files`, so it is hashed, copied and packaged with the game.
+
+## Catalog (`catalog.json`)
+
+`{ schema: "tkr.content-catalog", schemaVersion: 1, release, packs: [{ id, version, manifestSha256 }] }`. `release` is a version label for the whole set. The catalog is a local list, not a marketplace or updater: an editor update never changes an existing project's copies.
+
+## What the installer does
+
+Given a selection of pack ids and a catalog:
+
+1. **Closure.** Add every dependency (and theirs), dependencies first. An unknown id, a missing dependency or a version mismatch refuses the selection and names it.
+2. **Write set.** The union of the files, each with its destination path and the packs that supplied it. Two packs that supply the same path with the same hash write it once. The same path with different hashes refuses the selection and names both packs.
+3. **Preview.** The packs, the write set and the totals (file count and bytes) are available **before** any byte is read, so a host can show the complete set and its size.
+4. **Verify.** Read each file and compare size and hash. Nothing is written when any check fails.
+5. **Hand off.** The verified write set becomes a project-creation contribution: its files plus the `start` fields. Destination protection stays with project creation: it refuses an existing file even if the bytes match, refuses folder and file mix-ups, records one history group, writes the main file last and never deletes. A refusal reports every conflicting path and writes nothing.
+
+This story delivers steps 1–5 for **new projects**. Adding a pack or the theme to an existing project, installing the Demo under a chosen folder namespace, separate activation of the Demo's launch settings and explicit version adoption extend this same installer in the offline-catalog story; they must not add a second one. Until then every path in a pack is written at the project root with the pack's own paths.
+
+## Blank stays blank
+
+Project creation offers each pack-backed item as an explicit choice with its contents summary (file count, size and the main-file changes). Choosing nothing writes only the valid empty structure, exactly as before. The Demo is mutually exclusive with the plain starter items that set the same main-file fields (start-up program, start board, first character), because two sources for one field would silently overwrite each other.
+
+## References
+
+- [Production contract](starter-contract.md) — reusable library release manifest; offline delivery and safe project ownership.
+- [Opening scene contract](opening-contract.md) — the first pack this boundary carries.
+- [Packaging and paths](../../spec/formats/packaging-and-paths.md#new-project) — the 14 reserved folders, new-project creation and the main file written last.
+- [Guardrails](../../guardrails.md) — G6 licences and provenance, G7 docs first.
+- Epic 33 story 33.2 (#4380) owns this boundary; 33.11 (#4389) extends it.
