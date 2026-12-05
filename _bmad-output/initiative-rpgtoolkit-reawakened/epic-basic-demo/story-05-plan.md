@@ -461,3 +461,9 @@ rebased and provider test passed locally (selected icon present, duck-rubber abs
 path refused), then held back per parent instruction until independent exact-head review passes. Patch:
 `/tmp/theme-integration-corrected/0001-feat-basic-demo-install-curated-theme-subsets.patch`. Branch
 head remains 8184efade8; no theme integration/complete claim.
+
+Corrected provider ea7f63ec80 also rejected by exact-head review: constructor-inherited selection
+keys, actual animation typed paths/tile frames, plan snapshot TOCTOU, and demo launch omissions.
+Opening is fixing. Our theme patch stays outside the branch at
+`/tmp/theme-integration-corrected/0001-feat-basic-demo-install-curated-theme-subsets.patch`; no
+rebase, integration or merge until an exact-head provider passes review.
