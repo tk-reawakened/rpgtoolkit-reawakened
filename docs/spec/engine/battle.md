@@ -302,6 +302,42 @@ Menu and battle cues are voices on their configured tracks, so they mix over mus
 
 13. **Not in this entry.** Party portraits (the `.cha` profile picture is not read), enemy HP numbers, attack and effect animations, scrolling messages longer than one line, and the "fighter ready" cue. **Owner decision 5 (approved):** the screen shows each enemy's HP bar and hides enemy charge and SMP.
 
+<a id="optional-action-effect-presentation"></a>
+**Optional action-effect presentation (new product; not TK3 or BAT-11).** This is a narrow,
+opt-in Reawakened extension for games that want a battle action's effect picture on the battle
+screen. It does not describe Toolkit 3.1 behaviour and does not change BAT-11's approved default
+screen, which excludes attack and effect animations. With no effect assigned the hook stays a no-op.
+
+1. **Hook.** The stock package exposes `stockBattle.animate(file, fighter)`. Its `presentation`
+   helper calls `animate` exactly once for each non-empty action animation, after that action's HP,
+   SMP, item consumption and status result, and after the user's stance presentation; the action
+   program still runs after the animation ([special moves](#bat-3), [items](#bat-3)). An empty
+   `file` makes no call and starts nothing. A package or authored game MAY assign the hook; the
+   shipping default remains a no-op unless a battle presentation binds it.
+2. **Position.** The effect is anchored over the resolved target's battle slot: the animation's
+   top-left is the target slot's top-left plus `(spriteWidth - effectWidth) / 2, (spriteHeight -
+   effectHeight) / 2`, rounded toward zero. A 48×48 released effect over a 64×64 slot therefore
+   starts at `(+8, +8)` from the slot. Slot coordinates come from the existing battle layout
+   (`stockBattleUi.slotX`/`slotY`); an authored binding that cannot resolve a target slot MUST not
+   draw rather than guess a screen position.
+3. **Layer and timing.** The binding draws the effect with `pinnedanimation(file, x, y, false)`:
+   one-shot, above the render-now canvas and below the text/debug layers, using the animation's
+   stored frame delay and frame count ([pinnedanimation](rpgcode-functions.md#reawakened-pinnedanimation),
+   [E-54](plugins-and-battle.md#e-54), [E-57](main-loop-and-startup.md#e-57)). The hook records one
+   request; the battle refresh starts it in the next refresh phase before that frame's final
+   `drawcanvas`. No wait, Promise, thread, or core effect is added; the engine animation phase owns
+   frame advancement. A one-shot keeps its last frame until replaced or the battle ends.
+4. **Overlap, replacement and cancellation.** There is at most one effect per target slot. A new
+   request for the same slot ends the previous animation with `endanimation` and starts the new one
+   before drawing; effects never stack or blend. Battle end, return to the board, or leaving the
+   battle presentation ends every effect started by this hook. The hook does not run when the
+   action is refused, when the target is absent, or when `file` is empty; those cases leave the
+   previous effect untouched only until the next legal request or battle end.
+5. **Proof.** Acceptance for this extension uses a real stock battle, legal menu-selected attack,
+   heal and support targets, and a captured composed frame after each action resolves. The frame
+   must show the released clip over the target slot; a recorder-only callback test does not satisfy
+   the visual claim. This rule is a new-product decision, not a claim about legacy behaviour.
+
 *Rejected alternatives:* redrawing the whole screen every pass (above, measured); drawing sprites with `bitmap` (a fighter's picture file is not readable by a script, only the animation file name); repainting the fighters from the script each tick (measured above); raising the per-tick step budget; opening the Epic 8 menu for Items (it is a menu screen, not a battle choice, and is not on this entry's boundary); a second input device abstraction.
 
 *Evidence:* Jensen's 2026-10-28 approval of the complete BAT-11 screen; the owner-approved primitive boundary at entry 7.1; the existing draw-command catalogue in [rpgcode-functions.md](rpgcode-functions.md). The layout and golden frame remain scoped to entry 7.11. *Rejected:* new screen primitives for the first UI, which would widen the rendering core before a second use.
