@@ -97,10 +97,10 @@ async function runCase(name, start, keys) {
     assets.set(assetKey(generated.path), texture);
     const camera = { x: 240, y: 180 };
     const viewport = { width: 200, height: 200 };
-    const draw = (feetY, showHero) => {
-      const view = { assets, tick: 0, camera, viewport, alpha: 0,
+    const draw = (feetX, feetY, showHero) => {
+      const view = { assets, tick: 0, camera, viewport, alpha: 0, spriteTranslucency: 0,
         include: { shading: false, images: true, sprites: showHero },
-        sprites: showHero ? [{ id: "hero", key: "player", layer: 1, x: 300, y: feetY, drawId: 1, frame: { asset: assetKey("hero"), transparent: null } }] : [],
+        sprites: showHero ? [{ id: "hero", key: "player", layer: 1, x: feetX, y: feetY, drawId: 1, frame: { asset: assetKey("hero"), transparent: null } }] : [],
       };
       const rendered = rasterize(composeBoard({ ...view, board }), assets);
       if (rendered.error !== null) throw new Error(rendered.error);
@@ -111,35 +111,47 @@ async function runCase(name, start, keys) {
       return [pixels[offset], pixels[offset + 1], pixels[offset + 2]];
     };
     const stallRect = { x: image.left, y: image.top };
-    const heroRect = (feetY) => ({ x: 300 - 16, y: feetY - 62 });
-    const classify = (feetY) => {
-      const withHero = draw(feetY, true);
-      const without = draw(feetY, false);
-      const rect = heroRect(feetY);
-      let covered = 0, shown = 0;
+    const heroRect = (feetX, feetY) => ({ x: feetX - 16, y: feetY - 62 });
+    const stallAlpha = (x, y) => (x < stallRect.x || y < stallRect.y || x >= stallRect.x + stallArt.w || y >= stallRect.y + stallArt.h) ? 0 : artAt(stallArt, stallRect, x, y)[3];
+    const classify = (feetX, feetY) => {
+      const withHero = draw(feetX, feetY, true);
+      const without = draw(feetX, feetY, false);
+      const rect = heroRect(feetX, feetY);
+      let covered = 0, shown = 0, overlap = 0;
       for (let y = Math.max(stallRect.y, rect.y); y < Math.min(stallRect.y + stallArt.h, rect.y + heroArt.h); y += 1) {
         for (let x = Math.max(stallRect.x, rect.x); x < Math.min(stallRect.x + stallArt.w, rect.x + heroArt.w); x += 1) {
           const h = artAt(heroArt, rect, x, y);
           if (h[3] !== 255) continue;
           const s = artAt(stallArt, stallRect, x, y);
+          if (s[3] === 255) overlap += 1;
           const changed = String(at(withHero, x, y)) !== String(at(without, x, y));
           if (s[3] === 255 && changed) covered += 1;
           if ((s[3] ?? 0) === 0 && changed) shown += 1;
         }
       }
-      return { covered, shown };
+      let above = 0;
+      for (let y = rect.y; y < rect.y + heroArt.h; y += 1) {
+        for (let x = rect.x; x < rect.x + heroArt.w; x += 1) {
+          const h = artAt(heroArt, rect, x, y);
+          if (h[3] !== 255) continue;
+          if (stallAlpha(x, y) === 0 && String(at(withHero, x, y)) !== String(at(without, x, y))) above += 1;
+        }
+      }
+      return { covered, shown, overlap, above };
     };
-    const front = classify(340);
-    const behind = classify(250);
+    const front = classify(300, 332);
+    const behind = classify(280, 300);
     depth = { front, behind };
-    if (front.covered === 0) depth.error = "front does not draw the hero over opaque stall pixels";
+    if (front.overlap === 0) depth.error = "front has no opaque hero-stall overlap";
+    else if (front.covered === 0) depth.error = "front does not draw the hero over opaque stall pixels";
+    else if (behind.overlap === 0) depth.error = "behind has no opaque hero-stall overlap";
     else if (behind.covered !== 0) depth.error = "behind draws the hero over opaque stall pixels";
-    else if (behind.shown === 0) depth.error = "hero not visible through the opening";
+    else if (behind.above === 0) depth.error = "hero not visible outside the stall's opaque coverage";
   }
   return { name, diagnostics: run.diagnostics.length, hero: hero.map((h) => ({ index: h.index, dst: h.c.dst })), stall: stall.map((s) => ({ index: s.index })), vectors: built.board.vectors.length, ticks: run.ticks, depth };
 }
 const front = await runCase("front", [300, 332], []);
-const behind = await runCase("behind", [300, 282], []);
+const behind = await runCase("behind", [280, 300], []);
 const collide = await runHeldKeyCollision();
 const summary = (r) => r.stall ? ({ name: r.name, diagnostics: r.diagnostics, hero: r.hero, stallCount: r.stall.length, stallLast: r.stall.at(-1)?.index }) : r;
 console.log(JSON.stringify({ front: { depth: front.depth, hero: front.hero }, behind: { depth: behind.depth, hero: behind.hero }, collide }, null, 2));

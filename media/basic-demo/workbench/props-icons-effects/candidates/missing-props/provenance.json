@@ -35,6 +35,6 @@
     "localCopy": "market-stall.raw.png"
   },
   "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05; a citation, not proof of the agreement governing the generating account)",
-  "modifications": "background matte including enclosed gaps, contact-shadow crop, BOX downscale to the 32 px grid, 32-colour quantisation, lowest-opaque-pixel anchor; see adopt.py",
+  "modifications": "background matte including enclosed gaps; outline-preserving trim of bluish shadow remnants not adjacent to saturated art; contact-shadow crop; BOX downscale to the 32 px grid; 32-colour quantisation; lowest-opaque-pixel anchor; see adopt.py",
   "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); legal clearance is not established"
 }

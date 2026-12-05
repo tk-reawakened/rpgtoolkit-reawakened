@@ -84,9 +84,19 @@ The candidate's `provenance.json` now records the executed call (session `01a246
 `num_last_images_to_include: 3`, the rewritten prompt), attachment SHA-256 digests and the raw
 output filename/hash. Findings filed as #4618 and #4619; the candidate visual findings are #4620
 (outline stripped), #4621 (comparison baseline) and #4622 (no actor/depth/footprint proof).
-#4620 and #4621 are fixed; #4622 now has renderer-level depth assertions (front-covered 470
-pixels, behind-covered 0 with 319 visible through the opening) and a movement-phase collision
-proof (blocked at x=264 with the solid, advances to x=268 without it). Re-review pending.
+#4620 and #4621 are fixed; #4622 now has renderer-level depth assertions (front: 559 covered over 604 overlap; behind:
+0 covered over 82 opaque overlap with 311 visible beside/above the opaque awning) and a
+movement-phase collision proof (blocked at x=264 with the solid, advances to x=268 without it).
+Re-review pending.
+
+## Missing-family inventory and proof infrastructure
+
+`content/library/archived-art.family.json` now has a structured inventory; `report_inventory.py`
+checks it against the real packs and reports gaps (vehicles met; world-prop distinct count needs
+audit; icons, effects and theme missing; `--strict` fails while gaps remain).
+`discovery/props-family-proof-design.md` designs the stock-inventory and all-effects proofs over
+real item/clip data on light and dark scenes. Those proofs remain blocked, not green, until the
+missing families exist; no supplied art is replaced.
 
 ## Independent review findings (filed, not closed)
 
