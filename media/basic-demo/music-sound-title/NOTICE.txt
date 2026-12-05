@@ -1,0 +1,21 @@
+BASIC DEMO! music, sound effects and title elements
+
+Every file listed in music-sound-title/manifest.json under "assets" (the music cues in Media/music/, the sound effects
+in Media/sfx/, the title images in Bitmap/title/ and the title data in Misc/title/) was created for RPG Toolkit
+Reawakened by writing code and data that generate it. No recording, sample, font, image, MIDI file or other
+third-party work is part of any of them.
+
+The RPG Toolkit Reawakened project (Jensen Chappell) dedicates these files to the public domain under the CC0 1.0
+Universal dedication, to the extent the project holds rights in them. The legal text is CC0-1.0.txt, which travels with
+the files. You may copy, change, distribute and use them for any purpose, including commercially, without asking or
+crediting anyone. Credit is welcome and not required.
+
+The music cues are MIDI files. They are played through a SoundFont: the TK-16 Classic bank (media/soundfonts/TK-16.sf2,
+also CC0 1.0) is the default, and a player or game may choose another.
+
+Not included, and not covered by this dedication: the approved title screen still, the title animation (MP4) and the
+supplied-stem MIDI arrangement in docs/design/basic-demo-title/. They are design references only.
+
+The scripts that generate the assets are code under the repository's MIT licence.
+
+Full record of sources, tools, terms and modifications: music-sound-title/README.md#rights-and-provenance

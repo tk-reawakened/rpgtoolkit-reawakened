@@ -1,0 +1,146 @@
+{
+  "$comment": "Editable defaults for the BASIC DEMO! title elements. Positions are in the 640x480 game view. The title program decides behaviour; these values are only where the elements are drawn when nothing is moving.",
+  "view": {
+    "width": 640,
+    "height": 480
+  },
+  "layers": [
+    {
+      "id": "starfield-far",
+      "file": "Bitmap/title/starfield-far.png",
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 480,
+      "tiles": "both",
+      "role": "background",
+      "travel": {
+        "dx": -0.25,
+        "dy": 0
+      }
+    },
+    {
+      "id": "starfield-mid",
+      "file": "Bitmap/title/starfield-mid.png",
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 480,
+      "tiles": "both",
+      "role": "background",
+      "travel": {
+        "dx": -0.6,
+        "dy": 0
+      }
+    },
+    {
+      "id": "rainbow-wave",
+      "file": "Bitmap/title/rainbow-wave.png",
+      "x": 0,
+      "y": 200,
+      "w": 640,
+      "h": 96,
+      "tiles": "horizontal",
+      "role": "wave",
+      "travel": {
+        "dx": -1.2,
+        "dy": 0
+      }
+    },
+    {
+      "id": "starfield-near",
+      "file": "Bitmap/title/starfield-near.png",
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 480,
+      "tiles": "both",
+      "role": "foreground",
+      "travel": {
+        "dx": -1.4,
+        "dy": 0
+      }
+    },
+    {
+      "id": "title-logo-basic",
+      "file": "Bitmap/title/title-logo-basic.png",
+      "x": 82,
+      "y": 14,
+      "w": 477,
+      "h": 157,
+      "role": "logo"
+    },
+    {
+      "id": "title-logo-demo",
+      "file": "Bitmap/title/title-logo-demo.png",
+      "x": 83,
+      "y": 165,
+      "w": 474,
+      "h": 157,
+      "role": "logo"
+    },
+    {
+      "id": "rainbow-rim",
+      "file": "Bitmap/title/rainbow-rim.png",
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 480,
+      "role": "frame"
+    }
+  ],
+  "glints": {
+    "sheet": "Bitmap/title/glint-sheet.png",
+    "frameSize": 48,
+    "frames": 8,
+    "note": "Frame 0 is the first, smallest sparkle; frame 3 the largest. Play frames 0..7 once per glint.",
+    "anchors": [
+      {
+        "id": "basic-b-top",
+        "x": 102,
+        "y": 20
+      },
+      {
+        "id": "demo-bang",
+        "x": 503,
+        "y": 235
+      }
+    ]
+  },
+  "wave": {
+    "periodPx": 320,
+    "amplitudePx": 24,
+    "tileWidthPx": 640,
+    "note": "The tile repeats every 640 px, so draw it at x and x + 640 while it travels."
+  },
+  "rainbow": {
+    "stops": [
+      "#ff4d6d",
+      "#ffb13d",
+      "#f4ee4a",
+      "#43e69b",
+      "#3ec9ff",
+      "#8b6bff",
+      "#ff5ad1"
+    ],
+    "note": "Hue order of the wave, rim and logo sheen, for script-drawn effects that should match."
+  },
+  "music": {
+    "file": "Media/music/title.mid",
+    "bpm": 136,
+    "soundFont": "media/soundfonts/TK-16.sf2",
+    "loop": true
+  },
+  "scroller": {
+    "file": "Misc/title/scroller.txt",
+    "y": 338,
+    "note": "One message per line. The last line is the greeting; the title program may show it last."
+  },
+  "subtitle": {
+    "text": "The Main MacGuffin Is Missin’!",
+    "note": "Stationary, drawn by the game's own text, with the New Game, Continue, Settings and Quit controls."
+  },
+  "reducedMotion": {
+    "note": "With reduced motion, draw every layer once at its x/y with no travel and no glints; the composition stays readable."
+  }
+}

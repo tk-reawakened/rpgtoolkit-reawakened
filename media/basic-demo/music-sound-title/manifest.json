@@ -1,0 +1,1437 @@
+{
+  "schema": "basic-demo.family-manifest.fragment/1",
+  "family": "music-sound-title",
+  "story": "33.6",
+  "issue": 4384,
+  "note": "Per-family fragment for the music, sound and title-element release. The shared manifest schema is owned by 33.2 and the aggregate catalog by 33.11.",
+  "inventory": {
+    "music": 8,
+    "effects": 18,
+    "titleImages": 8,
+    "titleData": 2,
+    "required": {
+      "music": 8,
+      "effects": 18
+    }
+  },
+  "licence": {
+    "spdx": "CC0-1.0",
+    "text": "CC0-1.0.txt",
+    "record": "music-sound-title/README.md#rights-and-provenance",
+    "notice": "music-sound-title/NOTICE.txt",
+    "scope": "Every asset below. Scripts that generate them are under the repository's code licence."
+  },
+  "dependenciesOutsideFamily": [
+    {
+      "path": "media/soundfonts/TK-16.sf2",
+      "licence": "CC0-1.0",
+      "sha256": "a79fa6d4ae3b8ab8b3f3e3ddd4ab3d59a0ac24222caffcdd914435d76872ede2"
+    }
+  ],
+  "excludedFromRelease": [
+    {
+      "path": "docs/design/basic-demo-title/BASIC-DEMO-Classic.mp4",
+      "reason": "Approved design reference; combines an AI-generated still, a render of the supplied-stem MIDI and screen text. Outside the CC0 dedication."
+    },
+    {
+      "path": "docs/design/basic-demo-title/BASIC-DEMO-title.png",
+      "reason": "Approved design reference still, made with OpenAI image generation from a screenshot of third-party software. Not redistributed as a release asset; the title elements here are redrawn originals."
+    },
+    {
+      "path": "docs/design/basic-demo-title/Neon-Classic-Rebalanced.mid",
+      "reason": "Arrangement of supplied Flow Music stems with estimated lead lines. Source and tool terms are unverified, so it is not released or transcribed; media/basic-demo/Media/music/title.mid is an independent original."
+    }
+  ],
+  "assets": [
+    {
+      "id": "title",
+      "kind": "music",
+      "file": "Media/music/title.mid",
+      "title": "BASIC DEMO! title",
+      "purpose": "Title screen",
+      "format": "Standard MIDI File, type 1, 480 PPQN",
+      "bytes": 13702,
+      "sha256": "da83b298342e18aa60a98ed83fb7a0a7fadec260191f93a2e058e65bdb7c10a9",
+      "bpm": 136,
+      "bars": 32,
+      "key": "A minor",
+      "loop": true,
+      "lengthTicks": 3388,
+      "seconds": 56.47,
+      "voices": [
+        {
+          "voice": "arpeggio",
+          "channel": 1,
+          "program": 80
+        },
+        {
+          "voice": "lead",
+          "channel": 2,
+          "program": 82
+        },
+        {
+          "voice": "bass",
+          "channel": 3,
+          "program": 38
+        },
+        {
+          "voice": "echo",
+          "channel": 4,
+          "program": 80
+        },
+        {
+          "voice": "pad",
+          "channel": 5,
+          "program": 89
+        },
+        {
+          "voice": "drums",
+          "channel": 10,
+          "program": "drum kit"
+        }
+      ],
+      "levelTuning": {
+        "volumeScale": 1,
+        "velocityScale": 1
+      },
+      "compatibleScale": "not scale-dependent",
+      "playback": "Plays through the TK-16 Classic SoundFont (the bundled default); the player's own bank choice may replace it.",
+      "dependencies": [
+        "media/soundfonts/TK-16.sf2"
+      ],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/cues.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "town",
+      "kind": "music",
+      "file": "Media/music/town.mid",
+      "title": "Hometown morning",
+      "purpose": "Hometown and school exterior",
+      "format": "Standard MIDI File, type 1, 480 PPQN",
+      "bytes": 5519,
+      "sha256": "d7c3966e2547a25381db2415bb911f5fa269d2417a33e967a2ea15f56171ab09",
+      "bpm": 112,
+      "bars": 16,
+      "key": "C major",
+      "loop": true,
+      "lengthTicks": 2057,
+      "seconds": 34.29,
+      "voices": [
+        {
+          "voice": "flute",
+          "channel": 1,
+          "program": 73
+        },
+        {
+          "voice": "guitar",
+          "channel": 2,
+          "program": 24
+        },
+        {
+          "voice": "bass",
+          "channel": 3,
+          "program": 33
+        },
+        {
+          "voice": "bell",
+          "channel": 4,
+          "program": 11
+        },
+        {
+          "voice": "drums",
+          "channel": 10,
+          "program": "drum kit"
+        }
+      ],
+      "levelTuning": {
+        "volumeScale": 1,
+        "velocityScale": 1.18
+      },
+      "compatibleScale": "not scale-dependent",
+      "playback": "Plays through the TK-16 Classic SoundFont (the bundled default); the player's own bank choice may replace it.",
+      "dependencies": [
+        "media/soundfonts/TK-16.sf2"
+      ],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/cues.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "woodland",
+      "kind": "music",
+      "file": "Media/music/woodland.mid",
+      "title": "Woodland path",
+      "purpose": "Woodland path",
+      "format": "Standard MIDI File, type 1, 480 PPQN",
+      "bytes": 3485,
+      "sha256": "fee2cadeaa097b0d32996224eecf14796950a58cf6bb4e341ee991ea19f07cb1",
+      "bpm": 96,
+      "bars": 16,
+      "key": "D dorian",
+      "loop": true,
+      "lengthTicks": 2400,
+      "seconds": 40,
+      "voices": [
+        {
+          "voice": "harp",
+          "channel": 1,
+          "program": 46
+        },
+        {
+          "voice": "flute",
+          "channel": 2,
+          "program": 73
+        },
+        {
+          "voice": "pad",
+          "channel": 3,
+          "program": 89
+        },
+        {
+          "voice": "bass",
+          "channel": 4,
+          "program": 32
+        },
+        {
+          "voice": "drums",
+          "channel": 10,
+          "program": "drum kit"
+        }
+      ],
+      "levelTuning": {
+        "volumeScale": 1,
+        "velocityScale": 1.15
+      },
+      "compatibleScale": "not scale-dependent",
+      "playback": "Plays through the TK-16 Classic SoundFont (the bundled default); the player's own bank choice may replace it.",
+      "dependencies": [
+        "media/soundfonts/TK-16.sf2"
+      ],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/cues.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "interior",
+      "kind": "music",
+      "file": "Media/music/interior.mid",
+      "title": "Quiet room",
+      "purpose": "Quiet interior (home, shop)",
+      "format": "Standard MIDI File, type 1, 480 PPQN",
+      "bytes": 2281,
+      "sha256": "d1d8de375b5e4dfa827907dfe60334d1b49352b3cc4852f75f3a11d5555eec6b",
+      "bpm": 76,
+      "bars": 16,
+      "key": "F major",
+      "loop": true,
+      "lengthTicks": 3032,
+      "seconds": 50.53,
+      "voices": [
+        {
+          "voice": "epiano",
+          "channel": 1,
+          "program": 4
+        },
+        {
+          "voice": "pad",
+          "channel": 2,
+          "program": 89
+        },
+        {
+          "voice": "bell",
+          "channel": 3,
+          "program": 11
+        },
+        {
+          "voice": "bass",
+          "channel": 4,
+          "program": 32
+        }
+      ],
+      "levelTuning": {
+        "volumeScale": 1,
+        "velocityScale": 1.45
+      },
+      "compatibleScale": "not scale-dependent",
+      "playback": "Plays through the TK-16 Classic SoundFont (the bundled default); the player's own bank choice may replace it.",
+      "dependencies": [
+        "media/soundfonts/TK-16.sf2"
+      ],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/cues.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "dungeon",
+      "kind": "music",
+      "file": "Media/music/dungeon.mid",
+      "title": "Beneath the hall",
+      "purpose": "Dungeon, clubhouse and caves",
+      "format": "Standard MIDI File, type 1, 480 PPQN",
+      "bytes": 1864,
+      "sha256": "6b1dda7aa7778d6afbf99441ae29b743a10d08d9be2faebaf1c68a37fa33bacb",
+      "bpm": 84,
+      "bars": 16,
+      "key": "C minor",
+      "loop": true,
+      "lengthTicks": 2743,
+      "seconds": 45.71,
+      "voices": [
+        {
+          "voice": "drone",
+          "channel": 1,
+          "program": 48
+        },
+        {
+          "voice": "bell",
+          "channel": 2,
+          "program": 14
+        },
+        {
+          "voice": "bass",
+          "channel": 3,
+          "program": 38
+        },
+        {
+          "voice": "ocarina",
+          "channel": 4,
+          "program": 79
+        },
+        {
+          "voice": "drums",
+          "channel": 10,
+          "program": "drum kit"
+        }
+      ],
+      "levelTuning": {
+        "volumeScale": 1,
+        "velocityScale": 1.12
+      },
+      "compatibleScale": "not scale-dependent",
+      "playback": "Plays through the TK-16 Classic SoundFont (the bundled default); the player's own bank choice may replace it.",
+      "dependencies": [
+        "media/soundfonts/TK-16.sf2"
+      ],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/cues.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "battle",
+      "kind": "music",
+      "file": "Media/music/battle.mid",
+      "title": "Ordinary battle",
+      "purpose": "Ordinary battle",
+      "format": "Standard MIDI File, type 1, 480 PPQN",
+      "bytes": 7823,
+      "sha256": "e459c3e1b84fc7fcee02ca97be992dfe200c5811ba85783a07202508e827464d",
+      "bpm": 164,
+      "bars": 16,
+      "key": "E minor",
+      "loop": true,
+      "lengthTicks": 1405,
+      "seconds": 23.41,
+      "voices": [
+        {
+          "voice": "lead",
+          "channel": 1,
+          "program": 82
+        },
+        {
+          "voice": "arpeggio",
+          "channel": 2,
+          "program": 80
+        },
+        {
+          "voice": "bass",
+          "channel": 3,
+          "program": 38
+        },
+        {
+          "voice": "echo",
+          "channel": 4,
+          "program": 80
+        },
+        {
+          "voice": "drums",
+          "channel": 10,
+          "program": "drum kit"
+        }
+      ],
+      "levelTuning": {
+        "volumeScale": 1,
+        "velocityScale": 1
+      },
+      "compatibleScale": "not scale-dependent",
+      "playback": "Plays through the TK-16 Classic SoundFont (the bundled default); the player's own bank choice may replace it.",
+      "dependencies": [
+        "media/soundfonts/TK-16.sf2"
+      ],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/cues.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "boss",
+      "kind": "music",
+      "file": "Media/music/boss.mid",
+      "title": "Regional manager of darkness",
+      "purpose": "Boss battle",
+      "format": "Standard MIDI File, type 1, 480 PPQN",
+      "bytes": 14925,
+      "sha256": "95747762217a3fb740a70b638f9093c303340470fdeb3f51220dfa05061fc1e9",
+      "bpm": 148,
+      "bars": 24,
+      "key": "D minor",
+      "loop": true,
+      "lengthTicks": 2335,
+      "seconds": 38.92,
+      "voices": [
+        {
+          "voice": "brass",
+          "channel": 1,
+          "program": 61
+        },
+        {
+          "voice": "lead",
+          "channel": 2,
+          "program": 82
+        },
+        {
+          "voice": "bass",
+          "channel": 3,
+          "program": 38
+        },
+        {
+          "voice": "organ",
+          "channel": 4,
+          "program": 19
+        },
+        {
+          "voice": "arpeggio",
+          "channel": 5,
+          "program": 80
+        },
+        {
+          "voice": "drums",
+          "channel": 10,
+          "program": "drum kit"
+        }
+      ],
+      "levelTuning": {
+        "volumeScale": 0.88,
+        "velocityScale": 1
+      },
+      "compatibleScale": "not scale-dependent",
+      "playback": "Plays through the TK-16 Classic SoundFont (the bundled default); the player's own bank choice may replace it.",
+      "dependencies": [
+        "media/soundfonts/TK-16.sf2"
+      ],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/cues.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "victory",
+      "kind": "music",
+      "file": "Media/music/victory.mid",
+      "title": "Excessive fanfare",
+      "purpose": "Victory fanfare",
+      "format": "Standard MIDI File, type 1, 480 PPQN",
+      "bytes": 3673,
+      "sha256": "d501d54debc515bb74efd3ee24dbbfe2277dbba83e09d85beb2a16c5a78fbe2e",
+      "bpm": 132,
+      "bars": 8,
+      "key": "C major",
+      "loop": false,
+      "lengthTicks": 873,
+      "seconds": 14.55,
+      "voices": [
+        {
+          "voice": "brass",
+          "channel": 1,
+          "program": 61
+        },
+        {
+          "voice": "lead",
+          "channel": 2,
+          "program": 82
+        },
+        {
+          "voice": "bass",
+          "channel": 3,
+          "program": 38
+        },
+        {
+          "voice": "arpeggio",
+          "channel": 4,
+          "program": 80
+        },
+        {
+          "voice": "bell",
+          "channel": 5,
+          "program": 11
+        },
+        {
+          "voice": "drums",
+          "channel": 10,
+          "program": "drum kit"
+        }
+      ],
+      "levelTuning": {
+        "volumeScale": 1,
+        "velocityScale": 1
+      },
+      "compatibleScale": "not scale-dependent",
+      "playback": "Plays through the TK-16 Classic SoundFont (the bundled default); the player's own bank choice may replace it.",
+      "dependencies": [
+        "media/soundfonts/TK-16.sf2"
+      ],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/cues.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "ui-move",
+      "kind": "effect",
+      "file": "Media/sfx/ui-move.wav",
+      "group": "navigation",
+      "purpose": "Cursor or focus moves to the next entry in a menu or on the phone.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 6218,
+      "sha256": "f070d716b1ac35619618f5b262a4166fec5fb7454e259ac0d2a5737ac4a9885e",
+      "lengthTicks": 4,
+      "seconds": 0.07,
+      "peakDbfs": -10,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "ui-confirm",
+      "kind": "effect",
+      "file": "Media/sfx/ui-confirm.wav",
+      "group": "navigation",
+      "purpose": "A choice is confirmed.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 15038,
+      "sha256": "9348816b91ea8ce47d8b5161a06ab726909dfec365f7110d6fc9225c18d10bc7",
+      "lengthTicks": 10,
+      "seconds": 0.17,
+      "peakDbfs": -6,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "ui-cancel",
+      "kind": "effect",
+      "file": "Media/sfx/ui-cancel.wav",
+      "group": "navigation",
+      "purpose": "A screen or choice is backed out of.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 15038,
+      "sha256": "c235c6a7cb66fd0012bfd37bde0b3bb1a9d319c762b20dfcd5feeadbd2c29695",
+      "lengthTicks": 10,
+      "seconds": 0.17,
+      "peakDbfs": -7,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "ui-denied",
+      "kind": "effect",
+      "file": "Media/sfx/ui-denied.wav",
+      "group": "navigation",
+      "purpose": "An action is refused (disabled entry, nothing to use, blocked save).",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 26504,
+      "sha256": "7b1f64113ed77b3238041ab966f3dbd9d2d0ceb1a861dfad43db534b5a753b8c",
+      "lengthTicks": 18,
+      "seconds": 0.3,
+      "peakDbfs": -6,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "quest-update",
+      "kind": "effect",
+      "file": "Media/sfx/quest-update.wav",
+      "group": "quest",
+      "purpose": "A phone message arrives or the objective changes.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 66194,
+      "sha256": "8ba64f47a6af5104160578f20582085a79312c3002bc0f2ef67aaf0edef2700d",
+      "lengthTicks": 45,
+      "seconds": 0.75,
+      "peakDbfs": -4,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "quest-complete",
+      "kind": "effect",
+      "file": "Media/sfx/quest-complete.wav",
+      "group": "quest",
+      "purpose": "A quest or the whole adventure is completed.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 123524,
+      "sha256": "6499b924f90fffe9b8d564c5cf46681c4b2da91ffa2cfdcf84554195c736e60f",
+      "lengthTicks": 84,
+      "seconds": 1.4,
+      "peakDbfs": -3,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "item-pickup",
+      "kind": "effect",
+      "file": "Media/sfx/item-pickup.wav",
+      "group": "pickup",
+      "purpose": "An ordinary item (herb, potion, lunch) is picked up.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 28268,
+      "sha256": "38867e9c96cc50958edee7034a7562e72ca0da2ccd50c4e50f361b4f76a24239",
+      "lengthTicks": 19,
+      "seconds": 0.32,
+      "peakDbfs": -5,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "treasure-reward",
+      "kind": "effect",
+      "file": "Media/sfx/treasure-reward.wav",
+      "group": "pickup",
+      "purpose": "A rare reward (chest pendant, equipment) is received.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 97064,
+      "sha256": "148bd0d74a6e3c1eaaa3d5dd8c52c6d75aa3eb6c0af0c85b14e8f9043af42f15",
+      "lengthTicks": 66,
+      "seconds": 1.1,
+      "peakDbfs": -3,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "door-open",
+      "kind": "effect",
+      "file": "Media/sfx/door-open.wav",
+      "group": "door-chest",
+      "purpose": "A door opens before a board change.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 75014,
+      "sha256": "ef3926eead6f59ae45dfa379f198b6a6d5118cf69cada3c8011208a19349d7d9",
+      "lengthTicks": 51,
+      "seconds": 0.85,
+      "peakDbfs": -5,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "door-close",
+      "kind": "effect",
+      "file": "Media/sfx/door-close.wav",
+      "group": "door-chest",
+      "purpose": "A door shuts behind the party.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 35324,
+      "sha256": "b81148907a937d9cbacfc3eb8d4a3af6d75d741f90aad13f4ce23f58f704bd37",
+      "lengthTicks": 24,
+      "seconds": 0.4,
+      "peakDbfs": -5,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "chest-open",
+      "kind": "effect",
+      "file": "Media/sfx/chest-open.wav",
+      "group": "door-chest",
+      "purpose": "A chest is opened.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 101474,
+      "sha256": "b5968a6c9e538a2ec53002898316e389b11418df95caf46bcb3e01f9889e8f8b",
+      "lengthTicks": 69,
+      "seconds": 1.15,
+      "peakDbfs": -4,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "footstep-grass",
+      "kind": "effect",
+      "file": "Media/sfx/footstep-grass.wav",
+      "group": "footstep",
+      "purpose": "One footfall on grass, soil or woodland floor.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 12392,
+      "sha256": "688e820b216262760cf95abcc59763cbfe3764c5266b2dd6a49eaa827591729a",
+      "lengthTicks": 8,
+      "seconds": 0.14,
+      "peakDbfs": -14,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "footstep-stone",
+      "kind": "effect",
+      "file": "Media/sfx/footstep-stone.wav",
+      "group": "footstep",
+      "purpose": "One footfall on paving, road, tile or cave stone.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 10628,
+      "sha256": "4dbe1750b06aa2e0f1c1ea073d2d5d6054cb53ac73d6f0ba050ceb02f8634057",
+      "lengthTicks": 7,
+      "seconds": 0.12,
+      "peakDbfs": -12,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "footstep-wood",
+      "kind": "effect",
+      "file": "Media/sfx/footstep-wood.wav",
+      "group": "footstep",
+      "purpose": "One footfall on a wooden floor or boards.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 14156,
+      "sha256": "25c0d6d3a8b1b57b0c695c944b7b2ad0a42f5bd8684bdef5ba1064d97748e099",
+      "lengthTicks": 10,
+      "seconds": 0.16,
+      "peakDbfs": -12,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "combat-hit",
+      "kind": "effect",
+      "file": "Media/sfx/combat-hit.wav",
+      "group": "combat",
+      "purpose": "A basic attack lands.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 26504,
+      "sha256": "7fd6e569af5e0ea657729c0aeeeb467b4a147b6f4741a65738ad832822dd3299",
+      "lengthTicks": 18,
+      "seconds": 0.3,
+      "peakDbfs": -4,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "combat-heal",
+      "kind": "effect",
+      "file": "Media/sfx/combat-heal.wav",
+      "group": "combat",
+      "purpose": "A heal or support move restores an ally.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 88244,
+      "sha256": "68aeeb66a49feb54285dadc01360fa11fb0da2f7d9d10cadf2db7b641fee8b77",
+      "lengthTicks": 60,
+      "seconds": 1,
+      "peakDbfs": -4,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "combat-lightning",
+      "kind": "effect",
+      "file": "Media/sfx/combat-lightning.wav",
+      "group": "combat",
+      "purpose": "A lightning special hits one or several targets.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 54728,
+      "sha256": "f0f74ccc1a5e6d50701200f30a4184b17d52d41872566a7caeea2d62dda20b26",
+      "lengthTicks": 37,
+      "seconds": 0.62,
+      "peakDbfs": -3,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "combat-defeat",
+      "kind": "effect",
+      "file": "Media/sfx/combat-defeat.wav",
+      "group": "combat",
+      "purpose": "A fighter or enemy is knocked out.",
+      "format": "WAV, PCM 16-bit, mono, 44100 Hz",
+      "bytes": 75014,
+      "sha256": "b143bb32099f7471c568a2cfed9186ad904c5f074430b5ef043c1a4fbf695ccc",
+      "lengthTicks": 51,
+      "seconds": 0.85,
+      "peakDbfs": -4,
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/audio/lib/sfx.mjs",
+        "inputs": [],
+        "generator": "workbench/audio/build-audio.mjs"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "title-logo-basic",
+      "kind": "title-image",
+      "file": "Bitmap/title/title-logo-basic.png",
+      "purpose": "Stacked chrome lettering, first line: BASIC.",
+      "format": "PNG, 8-bit RGBA, transparent background",
+      "bytes": 63920,
+      "sha256": "592ba8333d60dadf7ec1c89943bfa292246f2b974496fe05a8c7b44f0f6987a1",
+      "width": 477,
+      "height": 157,
+      "compatibleScale": "640x480 logical view at 1:1 pixels; the SVG master scales to any size",
+      "dependencies": [],
+      "variants": [
+        "workbench/title-elements/svg/title-logo-basic.svg"
+      ],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/title-elements/build-title-elements.mjs",
+        "inputs": [],
+        "master": "workbench/title-elements/svg/title-logo-basic.svg",
+        "rasteriser": "Chromium (Playwright) screenshot of the SVG master"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "title-logo-demo",
+      "kind": "title-image",
+      "file": "Bitmap/title/title-logo-demo.png",
+      "purpose": "Stacked chrome lettering, second line: DEMO!.",
+      "format": "PNG, 8-bit RGBA, transparent background",
+      "bytes": 61328,
+      "sha256": "ef636f787649a2cf799e9db9edcb5e137821c69843272e4120793c6b0924abdc",
+      "width": 474,
+      "height": 157,
+      "compatibleScale": "640x480 logical view at 1:1 pixels; the SVG master scales to any size",
+      "dependencies": [],
+      "variants": [
+        "workbench/title-elements/svg/title-logo-demo.svg"
+      ],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/title-elements/build-title-elements.mjs",
+        "inputs": [],
+        "master": "workbench/title-elements/svg/title-logo-demo.svg",
+        "rasteriser": "Chromium (Playwright) screenshot of the SVG master"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "starfield-far",
+      "kind": "title-image",
+      "file": "Bitmap/title/starfield-far.png",
+      "purpose": "Far star layer; tiles in both directions at 640x480.",
+      "format": "PNG, 8-bit RGBA, transparent background",
+      "bytes": 3506,
+      "sha256": "bf36072c29fc571a5ee44fee24d914f2c977e3e27731897d88a2a2be3ce3eb9d",
+      "width": 640,
+      "height": 480,
+      "compatibleScale": "640x480 logical view at 1:1 pixels; the SVG master scales to any size",
+      "dependencies": [],
+      "variants": [
+        "workbench/title-elements/svg/starfield-far.svg"
+      ],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/title-elements/build-title-elements.mjs",
+        "inputs": [],
+        "master": "workbench/title-elements/svg/starfield-far.svg",
+        "rasteriser": "Chromium (Playwright) screenshot of the SVG master"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "starfield-mid",
+      "kind": "title-image",
+      "file": "Bitmap/title/starfield-mid.png",
+      "purpose": "Middle star layer with short streaks; tiles in both directions.",
+      "format": "PNG, 8-bit RGBA, transparent background",
+      "bytes": 3025,
+      "sha256": "7975ec57f42b921dc7c0fadd5a2a792cb76caaca579c757d99ad5dce9f655dcd",
+      "width": 640,
+      "height": 480,
+      "compatibleScale": "640x480 logical view at 1:1 pixels; the SVG master scales to any size",
+      "dependencies": [],
+      "variants": [
+        "workbench/title-elements/svg/starfield-mid.svg"
+      ],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/title-elements/build-title-elements.mjs",
+        "inputs": [],
+        "master": "workbench/title-elements/svg/starfield-mid.svg",
+        "rasteriser": "Chromium (Playwright) screenshot of the SVG master"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "starfield-near",
+      "kind": "title-image",
+      "file": "Bitmap/title/starfield-near.png",
+      "purpose": "Near star layer with long streaks; tiles in both directions.",
+      "format": "PNG, 8-bit RGBA, transparent background",
+      "bytes": 2530,
+      "sha256": "e26db8afadb988e201b0902c8e8c242fb8dcf79a34529c312871143b9f3a9737",
+      "width": 640,
+      "height": 480,
+      "compatibleScale": "640x480 logical view at 1:1 pixels; the SVG master scales to any size",
+      "dependencies": [],
+      "variants": [
+        "workbench/title-elements/svg/starfield-near.svg"
+      ],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/title-elements/build-title-elements.mjs",
+        "inputs": [],
+        "master": "workbench/title-elements/svg/starfield-near.svg",
+        "rasteriser": "Chromium (Playwright) screenshot of the SVG master"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "rainbow-wave",
+      "kind": "title-image",
+      "file": "Bitmap/title/rainbow-wave.png",
+      "purpose": "Wavy rainbow ribbon; repeats every 640 px horizontally (two sine periods).",
+      "format": "PNG, 8-bit RGBA, transparent background",
+      "bytes": 52568,
+      "sha256": "101fab81835c4cdb9b36dd87ed7b4f85f2af5b43bfbc76f6b74b1322c9f02001",
+      "width": 640,
+      "height": 96,
+      "compatibleScale": "640x480 logical view at 1:1 pixels; the SVG master scales to any size",
+      "dependencies": [],
+      "variants": [
+        "workbench/title-elements/svg/rainbow-wave.svg"
+      ],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/title-elements/build-title-elements.mjs",
+        "inputs": [],
+        "master": "workbench/title-elements/svg/rainbow-wave.svg",
+        "rasteriser": "Chromium (Playwright) screenshot of the SVG master"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "rainbow-rim",
+      "kind": "title-image",
+      "file": "Bitmap/title/rainbow-rim.png",
+      "purpose": "Four-pixel rainbow frame around the 640x480 view.",
+      "format": "PNG, 8-bit RGBA, transparent background",
+      "bytes": 2716,
+      "sha256": "1566bd988107e60d15e9f580c499474c07c7a3a1cc7d3ef87c8aba915b872bd2",
+      "width": 640,
+      "height": 480,
+      "compatibleScale": "640x480 logical view at 1:1 pixels; the SVG master scales to any size",
+      "dependencies": [],
+      "variants": [
+        "workbench/title-elements/svg/rainbow-rim.svg"
+      ],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/title-elements/build-title-elements.mjs",
+        "inputs": [],
+        "master": "workbench/title-elements/svg/rainbow-rim.svg",
+        "rasteriser": "Chromium (Playwright) screenshot of the SVG master"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "glint-sheet",
+      "kind": "title-image",
+      "file": "Bitmap/title/glint-sheet.png",
+      "purpose": "Eight 48x48 sparkle frames, growing then fading; for glints that follow note starts.",
+      "format": "PNG, 8-bit RGBA, transparent background",
+      "bytes": 10540,
+      "sha256": "3b7df92e3226498c338c06a2b0cbb794176b86ac26dbbd0f46412ba8b0a0f458",
+      "width": 384,
+      "height": 48,
+      "compatibleScale": "640x480 logical view at 1:1 pixels; the SVG master scales to any size",
+      "dependencies": [],
+      "variants": [
+        "workbench/title-elements/svg/glint-sheet.svg"
+      ],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/title-elements/build-title-elements.mjs",
+        "inputs": [],
+        "master": "workbench/title-elements/svg/glint-sheet.svg",
+        "rasteriser": "Chromium (Playwright) screenshot of the SVG master"
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "title-elements",
+      "kind": "title-data",
+      "file": "Misc/title/title-elements.json",
+      "purpose": "Editable layer order, positions, tiling, glint anchors, palette and reduced-motion note for the title elements.",
+      "format": "JSON",
+      "compatibleScale": "640x480 logical view",
+      "dependencies": [
+        "Bitmap/title/glint-sheet.png",
+        "Bitmap/title/rainbow-rim.png",
+        "Bitmap/title/rainbow-wave.png",
+        "Bitmap/title/starfield-far.png",
+        "Bitmap/title/starfield-mid.png",
+        "Bitmap/title/starfield-near.png",
+        "Bitmap/title/title-logo-basic.png",
+        "Bitmap/title/title-logo-demo.png",
+        "Media/music/title.mid",
+        "Misc/title/scroller.txt"
+      ],
+      "bytes": 3355,
+      "sha256": "4849e9f453362c31d706515a91ca5a4a9549f22bd630a6c1e59d9258ce0005d4",
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/title-elements/build-title-elements.mjs",
+        "inputs": [],
+        "note": "Text adapted from the project's own starter concept; no third-party text."
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    },
+    {
+      "id": "title-scroller",
+      "kind": "title-data",
+      "file": "Misc/title/scroller.txt",
+      "purpose": "The boasts and greeting the title scroller shows, one per line.",
+      "format": "UTF-8 text",
+      "compatibleScale": "not scale-dependent",
+      "dependencies": [],
+      "bytes": 301,
+      "sha256": "c2f15cbc98602dd56673c5add92b118968eeaa5444c197e9e0e32d5824716e5e",
+      "variants": [],
+      "source": {
+        "method": "procedural: original code and data written for this project",
+        "script": "workbench/title-elements/build-title-elements.mjs",
+        "inputs": [],
+        "note": "Text adapted from the project's own starter concept; no third-party text."
+      },
+      "licence": {
+        "dedication": "CC0-1.0",
+        "holder": "RPG Toolkit Reawakened project (Jensen Chappell), to the extent rights are held",
+        "record": "music-sound-title/README.md#rights-and-provenance"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "path": "music-sound-title/build-manifest.mjs",
+      "sha256": "05d1ee0d5c65bf0d235521818572df51732b36347e84d87112e25b35cf68d1d6",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/audio/build-audio.mjs",
+      "sha256": "b31f1c405dafcd12b6e4a9f4de294e288e5f586f11eb2c5eddaaf3662ca3a6f5",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/audio/gains.mjs",
+      "sha256": "8e69d683a2fc9d0a72884a6b93f7ac635f05bfc2ba5eb03f635e63e111b5efaa",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/audio/lib/cues.mjs",
+      "sha256": "f3f1a638ec01fd141f05470505bdca9a1cfe55c8bd0280cc079f0f7db4c4085f",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/audio/lib/score.mjs",
+      "sha256": "137e31272364cdb11899614a7728da147b6491a803b03923912ea6ac36f2784a",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/audio/lib/sfx.mjs",
+      "sha256": "504f352762d5a36636c437909754ad8c142a67fa9e771e0d2dec001308a3674e",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/title-elements/build-title-elements.mjs",
+      "sha256": "16e7789ca377375e979c4b4299c9c73fa280972aa048fa56b4544f41e829ba69",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/title-elements/elements-svg.mjs",
+      "sha256": "0c555a7ce3786b78424f669b3c88138ff65c8ead8b1e2a1cc2981e17c63f5f53",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/title-elements/glyphs.mjs",
+      "sha256": "28caf1ec3c64413438658e972649798c25447ef06fa0e188a34011bb2f339be4",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/title-elements/logo-svg.mjs",
+      "sha256": "f2297c3c2b4ed7f6b99636a20707087a6aaac54ad13a1a1483d297770f24f9c2",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/title-elements/preview-composite.mjs",
+      "sha256": "e153fee975351dcf2c7b01886a3d7eec2b241c1766a5a1d0601306a8e3ae0f20",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/title-elements/svg/glint-sheet.svg",
+      "sha256": "2309c8c1e7d059cc80b1e4408fa93c7ec9925ab2f832213f1e247c2da8f20fda",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/title-elements/svg/rainbow-rim.svg",
+      "sha256": "ddbed27ff4abba9ff9b99cf8b57b05bde0a9c033d4b745b6dea0339884d6b83a",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/title-elements/svg/rainbow-wave.svg",
+      "sha256": "a10d6225bc31992e93218f8515fcd803f76e7adbc6809362886280c54d56533f",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/title-elements/svg/starfield-far.svg",
+      "sha256": "8ae60126e47979bca904f2183e79cb08556feffc8779116c0f97618e2576dc96",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/title-elements/svg/starfield-mid.svg",
+      "sha256": "94f0d498e63b5cf6e341b320867af109d9991124a7be2fd244c3141cf91c75be",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/title-elements/svg/starfield-near.svg",
+      "sha256": "eafa79e56297d4bb561de0fc13dab54d069d85658b2700125bfc112df083fd63",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/title-elements/svg/title-logo-basic.svg",
+      "sha256": "5408c3c6d698dd797767ee40aba8f0f8cb09b231bfc7a667e545c3c08d6ab6ef",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    },
+    {
+      "path": "workbench/title-elements/svg/title-logo-demo.svg",
+      "sha256": "ccbf40fa043ea63b728eef03acc1fa41e7b6bbe68e8e71092363b59ea9d0916b",
+      "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
+    }
+  ],
+  "evidence": {
+    "levels": "music-sound-title/reports/audio-levels.json",
+    "titleComposite": "music-sound-title/reports/title-elements-composite.png"
+  }
+}
