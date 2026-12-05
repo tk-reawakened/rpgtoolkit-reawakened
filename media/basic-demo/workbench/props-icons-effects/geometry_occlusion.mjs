@@ -21,7 +21,8 @@ const hero = unwrap(decodeTexture(read("media/basic-demo/Bitmap/characters/hero/
 
 async function check(asset, packPath) {
   const scene = { contract: "scene", version: "1.0.0-pre.2", projection: "2d", size: { width: 20, height: 15 },
-    floors: [{ id: "ground", tiles: [[300, 1]] }], tilePalette: [{}, { legacy: "tiles/ground.tst1" }],
+    floors: [{ id: "ground", tiles: [[300, 0]] }], tilePalette: [{}, { legacy: "tiles/ground.tst1" }],
+    atmosphere: { background: { image: "review/pattern.png", type: "normal", color: [0, 0, 0] } },
     placedPacks: [{ instanceId: "subject", pack: packPath, asset, floor: "ground", x: 300, y: 300 }] };
   const files = new Map();
   const built = await buildScene({ scenePath: "Boards/occlusion.tkrscn", scene, resolvePack: async (path) => parsed.get(path) ?? null,
@@ -32,11 +33,12 @@ async function check(asset, packPath) {
   const ground = new Uint8Array(6 + 32 * 32 * 3); ground[0] = 20; ground[2] = 1; ground[4] = 1; ground.fill(150, 6);
   files.set("Tiles/ground.tst", ground);
   files.set("Boards/occlusion.brd", unwrap(writeBoard(built.board)));
+  files.set("Bitmap/review/pattern.png", read("media/basic-demo/Bitmap/epic-33-combined-atlas.png"));
   const byKey = new Map([...files].map(([path, bytes]) => [assetKey(path), bytes]));
   const hydrated = hydrateBoard(assetKey("Boards/occlusion.brd"), byKey.get(assetKey("Boards/occlusion.brd")), createAssetIndex([...files.keys()]), PACKAGE_ROOT, byKey);
   if (hydrated.value === undefined) throw new Error(hydrated.error?.message ?? hydrated.missing ?? "board did not hydrate");
   const board = hydrated.value.board;
-  const assets = new Map([[assetKey("hero"), hero], [assetKey("Tiles/ground.tst"), decodeTile(files.get("Tiles/ground.tst"))]]);
+  const assets = new Map([[assetKey("hero"), hero], [assetKey("Bitmap/review/pattern.png"), unwrap(decodeTexture(files.get("Bitmap/review/pattern.png")))] ]);
   for (const output of built.outputs.filter((o) => o.path.endsWith(".png"))) {
     const decoded = decodeTexture(output.bytes);
     if (decoded.ok) assets.set(assetKey(output.path), decoded.value);
@@ -58,15 +60,22 @@ async function check(asset, packPath) {
   const heroRect = (feetY) => ({ x: 284, y: feetY - 64 });
   const classify = (feetY) => {
     const on = draw(feetY, true), off = draw(feetY, false);
-    const r = heroRect(feetY); let covered = 0, visible = 0, changed = 0;
+    const r = heroRect(feetY); let overlap = 0, covered = 0, visible = 0, changed = 0, backgroundChanged = 0;
+    for (let y = 0; y < viewport.height; y += 1) for (let x = 0; x < viewport.width; x += 1) {
+      const wx = x + camera.x, wy = y + camera.y;
+      if (wx >= r.x && wx < r.x + 32 && wy >= r.y && wy < r.y + 64) continue;
+      if (String(at(on, wx, wy)) !== String(at(off, wx, wy))) backgroundChanged += 1;
+    }
     for (let y = r.y; y < r.y + 64; y += 1) for (let x = r.x; x < r.x + 32; x += 1) {
       const hi = ((y - r.y) * hero.w + (x - r.x)) * 4;
       if (hero.rgba[hi + 3] !== 255) continue;
+      const prop = propAlpha(x, y) === 255;
+      if (prop) overlap += 1;
       if (String(at(on, x, y)) === String(at(off, x, y))) continue;
       changed += 1;
-      if (propAlpha(x, y) === 255) covered += 1; else visible += 1;
+      if (prop) covered += 1; else visible += 1;
     }
-    return { covered, visible, changed };
+    return { overlap, covered, visible, changed, backgroundChanged };
   };
   const behind = classify(272);
   const front = classify(330);
@@ -81,7 +90,7 @@ const results = [];
 for (const [asset, pack] of [["potion-vending-front", "Bitmap/library/packs/epic-33-street-props.tkrpack"], ["mums-hatchback-south", "Bitmap/library/packs/epic-33-vehicles.tkrpack"]]) {
   results.push(await check(asset, pack));
 }
-const ok = results.every((r) => r.behind.covered === 0 && r.behind.visible > 0 && r.front.covered > 0);
-for (const r of results) console.log(`${r.asset}: behind covered=${r.behind.covered} visible=${r.behind.visible}; front covered=${r.front.covered}`);
+const ok = results.every((r) => r.behind.overlap > 0 && r.behind.covered === 0 && r.behind.visible > 0 && r.behind.backgroundChanged === 0 && r.front.covered > 0 && r.front.backgroundChanged === 0);
+for (const r of results) console.log(`${r.asset}: behind overlap=${r.behind.overlap} covered=${r.behind.covered} visible=${r.behind.visible} bgChanged=${r.behind.backgroundChanged}; front covered=${r.front.covered} bgChanged=${r.front.backgroundChanged}`);
 console.log(ok ? "OCCLUSION OK" : "OCCLUSION FAIL");
 if (!ok) process.exitCode = 1;

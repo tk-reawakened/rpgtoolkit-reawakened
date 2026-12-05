@@ -59,7 +59,7 @@
     {
       "path": "Bitmap/library/packs/epic-33-vehicles.tkrpack",
       "bytes": 23420,
-      "sha256": "d933b8818d7cdb15fd1e5faa8716e0ba80ebb6896cc59e7e4aa9b5ef7f94d15e",
+      "sha256": "3ba78baf66468f7eb70cd8b318ec952ac987795bacabaaa765b9cada2043f6f5",
       "purpose": "Scene asset pack (anchors and footprints) for the supplied atlas.",
       "source": "supplied-sheets"
     },

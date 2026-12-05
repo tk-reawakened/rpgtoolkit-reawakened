@@ -24,6 +24,30 @@ def sha(path: Path) -> str:
 
 
 
+def assert_opacity(name: str, raw: Image.Image, cut: Image.Image) -> None:
+    """Meaningful pixel assertions: interior shaft opaque, true background gap transparent, rim mostly opaque."""
+    raw_px = raw.convert("RGB").load(); cut_px = cut.load(); width, height = raw.size
+    bg = raw_px[2, 2]
+    def distance(c): return abs(c[0] - bg[0]) + abs(c[1] - bg[1]) + abs(c[2] - bg[2])
+    if name == "stone-well":
+        shaft = (width // 2, int(height * 0.86))
+        if distance(raw_px[shaft]) < 30:
+            shaft = next((x, y) for y in range(int(height * 0.75), int(height * 0.95), 3) for x in range(width // 2 - 40, width // 2 + 40, 3) if distance(raw_px[x, y]) > 50)
+        if cut_px[shaft][3] != 255:
+            raise SystemExit(f"{name}: shaft sample {shaft} lost opacity")
+        gap = next(((x, y) for y in range(int(height * 0.45), int(height * 0.75), 2) for x in range(width // 2 - 60, width // 2 + 60, 2) if distance(raw_px[x, y]) <= 3), None)
+        if gap is not None and cut_px[gap][3] != 0:
+            raise SystemExit(f"{name}: background gap {gap} is not transparent")
+    if name == "wooden-cart":
+        iron = [(x, y) for y in range(int(height * 0.45), int(height * 0.9), 2) for x in range(0, width // 2, 2)
+                if distance(raw_px[x, y]) > 25 and abs(raw_px[x, y][0] - raw_px[x, y][1]) < 18 and abs(raw_px[x, y][2] - raw_px[x, y][1]) < 18 and 35 <= max(raw_px[x, y]) <= 110]
+        if iron:
+            opaque = sum(1 for point in iron if cut_px[point][3] == 255)
+            if opaque / len(iron) < 0.95:
+                raise SystemExit(f"{name}: far-wheel rim samples only {opaque}/{len(iron)} opaque")
+    print(f"{name}: opacity assertions passed")
+
+
 def drop_small_islands(image: Image.Image, minimum: int = 6) -> Image.Image:
     """Remove detached specks smaller than `minimum` pixels; keeps the well's interior and cart rim."""
     from collections import deque
@@ -56,8 +80,8 @@ def main():
     for name, cells in ITEMS:
         raw = Image.open(HERE / f"{name}.raw.png")
         bg = raw.convert("RGB").getpixel((2, 2))
-        cut = trim_shadow_remnants(key_enclosed_background(matte(raw, bg=bg, tolerance=12), bg=bg, tolerance=3))
-        cut = drop_small_islands(cut)
+        cut = drop_small_islands(key_enclosed_background(matte(raw, bg=bg, tolerance=12), bg=bg, tolerance=3))
+        assert_opacity(name, raw, cut)
         sprite = downscale(cut, cells)
         sprite.save(HERE / f"{name}-{cells}x{cells}.png", optimize=True)
         produced[name] = sprite
