@@ -77,6 +77,14 @@ tucked in the coat as the stowed state. Tracked as **#4669**; walk/idle ANMs and
   near-identical (sessions `01a24723…`/`01a24724…`); profile footfall pairing stays under review, the phone remains in
   the same hand and the envelope stays stowed.
 
+### Gait vs movement speed (#4670)
+
+The correct test is world-space, not matching sole coordinates: with `speed=0.05` s per movement frame, 4 px per advance
+and 0.15 s (9 ticks) per walk frame, an actor advances **12 px per animation frame**, so a planted toe's screen x must
+move by **-12 px** between contact and passing. `proof/gait-world-speed.json` measures the current pairs: world slides
+range roughly **14-24 px** (for example Darren east A->C +14, B->D +14; Destiny east A->C +2, B->D +16), so the gait is
+**not** speed-synchronised. The earlier "equal sole x" target was wrong for a moving sprite; #4670 remains open.
+
 ## Next (only after independent review)
 
 Side/rear turnaround, then walk and battle poses as reviewed slices. No family manifest, `Misc/` clip or project wiring

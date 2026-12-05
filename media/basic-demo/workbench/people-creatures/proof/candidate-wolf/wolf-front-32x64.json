@@ -1,8 +1,8 @@
 {
-  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/source-front.png",
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/source-front-compact.png",
   "sourceSize": [
-    1536,
-    1024
+    1254,
+    1254
   ],
   "sourceCrop": null,
   "out": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-front-32x64.png",
@@ -13,16 +13,16 @@
   ],
   "baseline": 62,
   "bbox": [
-    3,
-    49,
-    29,
+    1,
+    37,
+    30,
     63
   ],
   "pixelBlock": 0,
-  "scale": 0.0289,
+  "scale": 0.0337,
   "alphaValues": [
     0,
     255
   ],
-  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.029 for the whole sheet, binary alpha, baseline 62."
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.034 for the whole sheet, binary alpha, baseline 62."
 }

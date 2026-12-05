@@ -85,6 +85,14 @@ no fixed-slide claim is made.
   at 32x64, body ~55, baseline 62, 0.15 s ANMs `candidate-walk-{east,west}.anm` read back (`darren-walks.json`).
 - `plate-walk-{east,west}.png` at 1x/8x plus cadence GIFs; the cape/collar stay visible through the steps.
 
+### Gait vs movement speed (#4670)
+
+The correct test is world-space, not matching sole coordinates: with `speed=0.05` s per movement frame, 4 px per advance
+and 0.15 s (9 ticks) per walk frame, an actor advances **12 px per animation frame**, so a planted toe's screen x must
+move by **-12 px** between contact and passing. `proof/gait-world-speed.json` measures the current pairs: world slides
+range roughly **14-24 px** (for example Darren east A->C +14, B->D +14; Destiny east A->C +2, B->D +16), so the gait is
+**not** speed-synchronised. The earlier "equal sole x" target was wrong for a moving sprite; #4670 remains open.
+
 ## Next (only after independent review)
 
 South/north walk cycles and installation into `Misc/`/manifest are still pending. No family manifest or project wiring
