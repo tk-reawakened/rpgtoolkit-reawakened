@@ -62,32 +62,32 @@
   },
   "note": "Compact front/three-quarter redraw at 26 px tall/29 wide, margins 1/2; supersedes the 14 px long side view.",
   "turnaround": {
-    "session": "01a24736-9839-7dd1-9e4b-75fa7182716b",
+    "session": "01a24739-39a5-7a10-99ea-902d1d64848a",
     "prompt": {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround.txt",
-      "sha256": "31c65bf47eab60335f06636af001e2df8986f39eb6574bd58e1b8c94bb4024d9",
-      "bytes": 480
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "sha256": "56a63c61bbe95f7daa195c7a67fd48494405c84b95df81b50c82d7453e76ad12",
+      "bytes": 904
     },
     "source": {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/source-turnaround.png",
-      "sha256": "5bfb7b599fe8d89fe3f0e8332aeb85c4fb9222851deeb337988b1726d3eeac72",
-      "bytes": 1233224
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/source-turnaround-compact.png",
+      "sha256": "2d5b2de90de7959afa11e96d7ec2ba05eb53c74a47957f88e1a8e23dfd945939",
+      "bytes": 1254322
     },
     "derived": [
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-west-32x64.png",
-        "sha256": "ed1e568ff01c952740514c9ee8e3cb2d7284753f350ce95112a89a41e8e1f5b0",
-        "bytes": 1137
+        "sha256": "611187221c079cd7b22c088a2612b6c262777565c39227108787f6a82e8b49c8",
+        "bytes": 1922
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-east-32x64.png",
-        "sha256": "4ee8ff7462310ad2cc9854d88c9c248ef8e1873c4eb4e3e149051be514b82e7e",
-        "bytes": 1086
+        "sha256": "4aa9e735a4b6fd7c0f27dcec00033608d96e1e480d2ac26c4217d7d44d4d8692",
+        "bytes": 1916
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-north-32x64.png",
-        "sha256": "e8d1ddc4462a2a3c9d661bd6cd271693d860d262fd44dd137aa2557431371f12",
-        "bytes": 790
+        "sha256": "6331816caa7bb2bd393acc096a763ca70c6922c016814c7c5768ced63d46184f",
+        "bytes": 1422
       }
     ],
     "idleAnms": [
@@ -131,6 +131,7 @@
           "delay": 0.15
         }
       }
-    }
+    },
+    "note": "All three views at 26 px design scale via precise figure crops; west/east margins 2/2, north 8/8; old 16 px views superseded."
   }
 }

@@ -1,28 +1,33 @@
 {
-  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/source-turnaround.png",
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/source-turnaround-compact.png",
   "sourceSize": [
-    2172,
-    724
+    269,
+    2048
   ],
-  "sourceCrop": null,
-  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-view-3.png",
-  "cellIndex": 2,
+  "sourceCrop": [
+    1632,
+    0,
+    1901,
+    2048
+  ],
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-north-32x64.png",
+  "cellIndex": 0,
   "cell": [
     32,
     64
   ],
   "baseline": 62,
   "bbox": [
-    4,
-    47,
-    27,
+    8,
+    37,
+    24,
     63
   ],
   "pixelBlock": 0,
-  "scale": 0.042,
+  "scale": 0.0592,
   "alphaValues": [
     0,
     255
   ],
-  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.042 for the whole sheet, binary alpha, baseline 62."
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.059 for the whole sheet, binary alpha, baseline 62."
 }

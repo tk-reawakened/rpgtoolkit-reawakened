@@ -101,6 +101,14 @@ Darren east needs −2 px/frame on both pairs (negative is impossible for an eas
 Destiny east needs 10 and −4 px; Destiny west needs 2 and 12 px. No single actor speed makes both pairs world-stable,
 so the fix must be a native redraw of the planted foot/leg (contact forward, pass back), not a speed or frame-shift hack.
 
+### Actual clip timing verification (#4670)
+
+The walk ANMs were read back with `readAnimation`: each has **4 frames at 0.15 s**; `secondsToTicks` gives 9 ticks/frame
+and `ticksPerAdvance(0.05, 0)` gives 3, so the actor advances **12 px per frame** (engine R-50 confirms 4 px/advance).
+Leading-foot world slides (`gait-verification.json`): Darren east **1/1 px**; Darren west −9/−2; Destiny east 6/1;
+Destiny west −10/0. The east shift is correct treadmill motion; the remaining west/Destiny pair differences need native
+tuning.
+
 ## Next (only after independent review)
 
 South/north walk cycles and installation into `Misc/`/manifest are still pending. No family manifest or project wiring
