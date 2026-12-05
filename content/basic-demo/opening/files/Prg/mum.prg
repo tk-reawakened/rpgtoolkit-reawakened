@@ -7,7 +7,7 @@ if (demo_lunch_given == 0)
     mwin("Mum: I said you were between quests.")
     wait()
     mwincls()
-    mwin("Rowan: I am on annual leave.")
+    mwin("Rowan: I'm on annual leave.")
     mwin("Mum: Warriors do not take leave. Here, your Packed Lunch. Eat the apple.")
     wait()
     mwincls()
@@ -19,7 +19,7 @@ if (demo_lunch_given == 0)
     end()
 }
 
-// Optional banter. Each visit says the next line; after the last it starts over.
+// Optional banter: added production copy pending owner review. It asserts no character identity or attribute.
 demo_mum_chats = demo_mum_chats + 1
 if (demo_mum_chats > 4)
 {

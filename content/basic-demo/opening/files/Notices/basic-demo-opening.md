@@ -16,4 +16,4 @@ This notice travels with the files of the `basic-demo-opening` pack. It is copie
   - Inputs: media/basic-demo/Misc/characters/hero, media/basic-demo/Misc/characters/mum, media/basic-demo/Bitmap/characters
 - **authored-data** (procedural, licence mit-content): Layout, stats, collision and item data written from the opening contract.
   - Tool: tools/content/basic-demo-opening/author.mjs with the repository's board, character, item and tileset writers
-- **authored-programs** (manual, licence mit-content): RPGCode programs and dialogue written for this project; working copy, expected to be edited.
+- **authored-programs** (manual, licence mit-content): Supplied opening lines (Mum/Rowan and Destiny) are kept verbatim from the starter-game concept. Mum's lunch wording, the objective sentence and the optional banter are added production copy pending owner review; they assert no character identity, ancestry or appearance.

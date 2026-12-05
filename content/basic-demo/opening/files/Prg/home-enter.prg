@@ -10,32 +10,42 @@ if (demo_opening_done == 0)
 
     mwin("Mum: Behold. A mighty warrior.")
     mwin("Rowan: Morning, Mum.")
-    wait()
-    mwincls()
     mwin("Mum: Warrior Two, specifically.")
     mwin("Rowan: What happened to Warrior One?")
     mwin("Mum: Knees.")
     wait()
     mwincls()
 
-    mwin("Rowan's phone buzzes.")
+    mwin("The phone buzzes.")
     wait()
     mwincls()
 
-    // The message and the objective are saved as ordinary script variables.
+    // The received message and the objective are saved as ordinary script variables.
     phone_msg_count = 1
     phone_msg_1_from$ = "Destiny"
-    phone_msg_1_text$ = "hey. remember me? from high school? your mum gave me this number. anyway the main macguffin is missing. we have put it on the council website"
+    phone_msg_1_text$ = "hey. remember me? from high school?"
     quest_main_stage = 1
     quest_main_title$ = "The Main MacGuffin Is Missin'"
     quest_main_objective$ = "Destiny says the school mascot is missing. Take Mum's Packed Lunch, then look into it."
 
     mwin("Destiny: hey. remember me? from high school?")
-    mwin("Destiny: your mum gave me this number. anyway the main macguffin is missing.")
-    mwin("Destiny: we have put it on the council website")
+    mwin("Rowan: How did you get this number?")
+    mwin("Destiny: your mum. anyway the main macguffin is missing")
     wait()
     mwincls()
     mwin("Rowan: Is this a prophecy?")
+    mwin("Destiny: no i work at the council now. we've put it on the website")
+    wait()
+    mwincls()
+
+    mwin("Rowan: Did you give Destiny my number?")
+    mwin("Mum: She asked what you were doing.")
+    mwin("Rowan: And?")
+    mwin("Mum: I said you were between quests.")
+    mwin("Rowan: I'm on annual leave.")
+    wait()
+    mwincls()
+
     mwin("New objective: " + quest_main_objective$)
     wait()
     mwincls()

@@ -63,7 +63,7 @@
       "tool": null,
       "terms": null,
       "inputs": [],
-      "modifications": "RPGCode programs and dialogue written for this project; working copy, expected to be edited.",
+      "modifications": "Supplied opening lines (Mum/Rowan and Destiny) are kept verbatim from the starter-game concept. Mum's lunch wording, the objective sentence and the optional banter are added production copy pending owner review; they assert no character identity, ancestry or appearance.",
       "licence": "mit-content"
     }
   ],
@@ -336,22 +336,22 @@
     },
     {
       "path": "Notices/basic-demo-opening.md",
-      "bytes": 1901,
-      "sha256": "48049ae3ac8d7f36ff712c5e55c0c23ed12ea93f203bd554e3ba83def06d4168",
+      "bytes": 2079,
+      "sha256": "37fd88ef0b0573b5c2c799ea1ee3601f30c92031e4c650a8fd9890bac7172b18",
       "purpose": "Licence and provenance notice that travels with the game.",
       "source": "authored-programs"
     },
     {
       "path": "Prg/home-enter.prg",
-      "bytes": 1639,
-      "sha256": "80749e7e30f7d258a05b548cebde7f9a06ccbb385db6ca7a0305a733a08ae5be",
+      "bytes": 1834,
+      "sha256": "a56389fe6947299de4594c17c1bd4ed76b86a15e8eaa7dd7a6429b469b81ba8b",
       "purpose": "The opening: starting gear, Destiny's message and the main objective.",
       "source": "authored-programs"
     },
     {
       "path": "Prg/mum.prg",
-      "bytes": 1129,
-      "sha256": "8e1045c126c84fbd0966575041f578bbbfec37ca0e7a98e6edcb5f9ff7388866",
+      "bytes": 1157,
+      "sha256": "b3c8e9b673431979d6cbe8143559332804909cd3750cfebace992e418294bf39",
       "purpose": "Mum's conversation and the one Packed Lunch.",
       "source": "authored-programs"
     },

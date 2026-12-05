@@ -236,7 +236,7 @@ const SOURCES = [
     tool: null,
     terms: null,
     inputs: [],
-    modifications: "RPGCode programs and dialogue written for this project; working copy, expected to be edited.",
+    modifications: "Supplied opening lines (Mum/Rowan and Destiny) are kept verbatim from the starter-game concept. Mum's lunch wording, the objective sentence and the optional banter are added production copy pending owner review; they assert no character identity, ancestry or appearance.",
     licence: "mit-content",
   },
 ];
