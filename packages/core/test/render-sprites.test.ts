@@ -582,6 +582,17 @@ test("E-31 asset-free coverage redraws once at the highest tile layer", () => {
     "an opaque upper canopy leaf receives one actor redraw instead of a double blend");
   deepEqual(pixel(50, 40), [10, 30, 220, 255],
     "the higher-layer actor remains above the conservative canopy redraw");
+  const lowerTileTexture = assets.get(lowerTileAsset);
+  if (lowerTileTexture === undefined) throw new Error("expected the lower canopy fixture texture");
+  const partialView = { ...view, assets: new Map<AssetKey, DecodedTexture>([[lowerTileAsset, lowerTileTexture]]) };
+  const partialRendered = rasterize(composeBoard(partialView), assets);
+  equal(partialRendered.error, null);
+  const partialPixel = (x: number, y: number) =>
+    Array.from(partialRendered.rgba.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4));
+  deepEqual(partialPixel(40, 40), [140, 110, 105, 255],
+    "a missing upper texture still replaces the lower tile redraw through keyed gaps");
+  deepEqual(partialPixel(42, 40), [120, 150, 55, 255],
+    "partial texture availability does not double-blend opaque canopy pixels");
 });
 
 test("E-31 finds an overhanging tile rooted outside the sprite's cell", () => {
