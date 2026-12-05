@@ -126,5 +126,63 @@
         }
       }
     }
+  },
+  "walkEastWest": {
+    "session": "01a2473f-97eb-73c1-a606-c0af8ece7ac4",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "sha256": "526c660f3859731f47833d0e247acb8336a28d3caea5ca53eb748df85f61c5e6",
+      "bytes": 643
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/source-walk-east.png",
+      "sha256": "3c5222b203b96fb07db3d6fcbac126d365fd892377ac4bdef1bb848617a2d55f",
+      "bytes": 1352598
+    },
+    "eastFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-east-a-32x64.png",
+        "sha256": "90148324851835750a1336629669a80616df9dbc345cc178a157317d084c9725",
+        "bytes": 2151
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-east-c-32x64.png",
+        "sha256": "f2f7195aa69873999734ecb0939c16781d876e2b183ba2d300bcb105563e2851",
+        "bytes": 1868
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-east-b-32x64.png",
+        "sha256": "a90bc7912512345b70bd8ea8bbc864715835e483a8a7cd8b0265f46ced541793",
+        "bytes": 2112
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-east-d-32x64.png",
+        "sha256": "4824f7ba7a9c48d21ecfcb0973d9e63fc368f407c4e1ed1af1267389e58615ab",
+        "bytes": 1823
+      }
+    ],
+    "westFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-west-a-32x64.png",
+        "sha256": "e9b73696fbe74a5806ba7c529d9ff33e88df72139a3887a46fba688522a00640",
+        "bytes": 2139
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-west-c-32x64.png",
+        "sha256": "1a08e13e0d79b349596fd7f76178dad72d3d03b67e0eed7387160a0ef22e4b20",
+        "bytes": 1870
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-west-b-32x64.png",
+        "sha256": "61e7240155ffcda127e61765f9af3a44c62c3e2e87faaf77736c35879f5bd34f",
+        "bytes": 2105
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-west-d-32x64.png",
+        "sha256": "b6f15440e56583d81b068fbfcf4095494f811e7ddfbdd55a27177b0d039fca0c",
+        "bytes": 1853
+      }
+    ],
+    "note": "Four generated side-view walk poses facing right at 30 px; contacts differ 148+ px, passing poses 8 px apart. West frames mirrored (recorded); sides >=1 px."
   }
 }

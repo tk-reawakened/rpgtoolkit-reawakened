@@ -14,3 +14,7 @@ Design for the **small golem** creature. Additive proposal; existing art untouch
   golem is 34 tall/30 wide.
 - `plate-compare.png` shows the existing golem, the candidate and the Hero.
 - Session source/prompt in `provenance.json`; no image-load error. Terms: OpenAI Terms of Use, effective 2026-01-01.
+
+## Walk clip
+
+Four generated side-view poses facing right at 30 px (contacts differ 148+ px); west frames are the mirrored derivation. ANMs read back; plates `plate-walk-east.png`/`plate-walk-west.png`.
