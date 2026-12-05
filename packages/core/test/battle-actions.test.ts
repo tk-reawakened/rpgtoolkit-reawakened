@@ -636,6 +636,36 @@ test("special move presentation order: user stance animation, move animation, pr
   ok(result.requested.includes("hero.tem"), "the stance file is read from the user's actor.source asset");
 });
 
+test("released attack, support and heal effect clips start when the stock battle action resolves", () => {
+  const attack = run({
+    scenario: "special", file: "fire.spc", hookmode: "record",
+    attacker: { smp: 20 }, target: { hp: 20, smp: 20 },
+    assets: specialAssets({ fp: 5, targetSmp: 0, cost: 1, animation: "library/effects/rune-seal.anm" }),
+  });
+  ok(attack.state.vm.globals.order.includes(`library/effects/rune-seal.anm@${TARGET}:15:20;`), `attack order: ${attack.state.vm.globals.order}`);
+
+  const support = run({
+    scenario: "special", file: "fire.spc", hookmode: "record",
+    attacker: { smp: 20 }, target: { hp: 20, smp: 20 },
+    assets: specialAssets({ fp: 1, targetSmp: -5, cost: 1, animation: "library/effects/arcane-ward.anm" }),
+  });
+  ok(support.state.vm.globals.order.includes(`library/effects/arcane-ward.anm@${TARGET}:19:20;`), `support order: ${support.state.vm.globals.order}`);
+
+  const inventory: GameState["inventory"] = {
+    ...createGameState({ seed: 2 }).inventory,
+    nextId: 2,
+    items: [{ id: 1, source: "item/potion.itm", handle: "Potion", quantity: 1 }],
+  };
+  const heal = run({
+    scenario: "item", file: "potion.itm", hookmode: "record", inventory, applyInventoryOwner: true,
+    attacker: { smp: 10 }, target: { hp: 10, smp: 12 },
+    assets: { "potion.itm": itemAsset({ hp: 5, smp: 0, animation: "library/effects/sunburst-heal.anm" }) },
+  });
+  ok(heal.state.vm.globals.order.includes(`library/effects/sunburst-heal.anm@${TARGET}:15:12;`), `heal order: ${heal.state.vm.globals.order}`);
+  equal(stat(heal.state, TARGET, "hp"), 15, "the heal clip follows the resolved HP change");
+  deepEqual(codes(heal.services), []);
+});
+
 test("a special move applies its status after the move program runs", () => {
   const result = run({
     scenario: "special", file: "fire.spc", hookmode: "record",
