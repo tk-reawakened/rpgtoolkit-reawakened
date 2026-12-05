@@ -445,3 +445,12 @@ Theme subset installer design sent to StarterOpening: optional `selection` on th
 dependency pack ids to manifest file paths; `planContentInstall` filters dependency files for themes,
 refuses unknown paths, and keeps library/demo union behavior. Exact branch/interface awaits the opening
 owner; no fake files or provider change is made in this branch.
+
+Provider integration attempt reverted: after reviewing `agent://OpeningInstallerReview`, df01d35f5d is
+not stable enough to depend on. Open P2s: full root/transitive request must override theme subset;
+folded notice lookup must preserve the accepted notice; animation subsets must include referenced
+frames; catalog generation must validate theme selections; shipped wizard has no theme chooser.
+Our selection manifest/test patch is saved outside the repository at
+`/tmp/theme-integration-patch/0001-feat-basic-demo-install-curated-theme-subsets.patch`; branch head
+returned to bedeca5173. Theme subset remains open pending the corrected provider interface; no
+selection/complete claim.
