@@ -22,7 +22,7 @@
     {
       "id": "project-supplied",
       "spdx": "NOASSERTION",
-      "statement": "Supplied to the project by Jensen for Epic 33 (samples drawn from media/basic-demo/reference/landscape-and-water.png, street-and-masonry.png and mums-house.png). The generation tool and prompts for those supplied sheets were not recorded, so their rights are not independently verified here. They are carried under the project's CC0 1.0 dedication only to the extent the project holds rights, and this pack must not be called rights-cleared until the owner confirms them."
+      "statement": "Supplied to the project by Jensen for Epic 33. The Codex session of 2026-12-03 (01a23e8c-1b72-7253-9891-d80229060632) records these sheets arriving as clipboard-pasted images, and media/basic-demo/README.md records the buildings as supplied after the Gemini design exploration: the artwork was made outside the recorded sessions and its service terms are not in the repository. Recorded here rather than assumed: no separate licence grant is asserted, and the project's CC0 dedication covers these files only to the extent the project holds rights. Missing terms are not evidence of forbidden reuse; the owner directed that this art is used rather than replaced."
     }
   ],
   "sources": [
@@ -85,8 +85,8 @@
     },
     {
       "path": "Notices/terrain-cave.md",
-      "bytes": 2924,
-      "sha256": "5f7113a717b3c2d4527551b8137200ff5dfc0afe4cf9a60502cc8a354b255234",
+      "bytes": 3193,
+      "sha256": "08b1127e83a7b8260c382518492781892c94a8030b563171b4d02ef4d487bdf9",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "documents"
     },

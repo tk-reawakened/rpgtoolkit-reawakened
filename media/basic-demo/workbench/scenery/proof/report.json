@@ -9,7 +9,13 @@
       "images": 19,
       "vectors": 108,
       "programs": 2,
-      "png": "proof/woodland-route.png"
+      "reachableCells": 804,
+      "png": "proof/woodland-route.png",
+      "seam": {
+        "boundary": 9.946602182539683,
+        "interior": 7.116983137144989,
+        "ratio": 1.397586869445613
+      }
     },
     "village-green": {
       "ok": true,
@@ -20,7 +26,13 @@
       "images": 11,
       "vectors": 28,
       "programs": 2,
-      "png": "proof/village-green.png"
+      "reachableCells": 543,
+      "png": "proof/village-green.png",
+      "seam": {
+        "boundary": 10.173275862068964,
+        "interior": 8.187345824363117,
+        "ratio": 1.2425609080535365
+      }
     },
     "cave-room": {
       "ok": true,
@@ -31,7 +43,13 @@
       "images": 8,
       "vectors": 251,
       "programs": 1,
-      "png": "proof/cave-room.png"
+      "reachableCells": 233,
+      "png": "proof/cave-room.png",
+      "seam": {
+        "boundary": 8.901707393483711,
+        "interior": 7.895497970997769,
+        "ratio": 1.1274409069804099
+      }
     },
     "shop-interior": {
       "ok": true,
@@ -42,7 +60,13 @@
       "images": 14,
       "vectors": 22,
       "programs": 1,
-      "png": "proof/shop-interior.png"
+      "reachableCells": 204,
+      "png": "proof/shop-interior.png",
+      "seam": {
+        "boundary": 11.235562865497078,
+        "interior": 11.270841747442102,
+        "ratio": 0.9968698982085318
+      }
     },
     "cottage-bedroom": {
       "ok": true,
@@ -53,7 +77,13 @@
       "images": 11,
       "vectors": 16,
       "programs": 1,
-      "png": "proof/cottage-bedroom.png"
+      "reachableCells": 130,
+      "png": "proof/cottage-bedroom.png",
+      "seam": {
+        "boundary": 8.9634324009324,
+        "interior": 7.289661190426202,
+        "ratio": 1.2296089169006137
+      }
     },
     "inn-taproom": {
       "ok": true,
@@ -64,7 +94,13 @@
       "images": 13,
       "vectors": 17,
       "programs": 1,
-      "png": "proof/inn-taproom.png"
+      "reachableCells": 185,
+      "png": "proof/inn-taproom.png",
+      "seam": {
+        "boundary": 8.167534722222223,
+        "interior": 6.6332052289048455,
+        "ratio": 1.2313104208854244
+      }
     }
   },
   "checks": [
@@ -220,6 +256,21 @@
     },
     {
       "ok": true,
+      "label": "woodland-route: timber-cottage-door reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: cave-entrance-door reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: cell boundaries look continuous",
+      "detail": "boundary 9.9 vs interior 7.1 (ratio 1.40)"
+    },
+    {
+      "ok": true,
       "label": "village-green: house collision and walk-behind",
       "detail": "solid 5/5, under 1/1"
     },
@@ -330,6 +381,21 @@
     },
     {
       "ok": true,
+      "label": "village-green: awning-cafe-door reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: stone-inn-door reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: cell boundaries look continuous",
+      "detail": "boundary 10.2 vs interior 8.2 (ratio 1.24)"
+    },
+    {
+      "ok": true,
       "label": "cave-room: stalagmites collision and walk-behind",
       "detail": "solid 1/1, under 0/0"
     },
@@ -397,6 +463,16 @@
       "ok": true,
       "label": "cave-room: start is not inside collision",
       "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cave-room: cave-exit reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cave-room: cell boundaries look continuous",
+      "detail": "boundary 8.9 vs interior 7.9 (ratio 1.13)"
     },
     {
       "ok": true,
@@ -500,6 +576,16 @@
     },
     {
       "ok": true,
+      "label": "shop-interior: shop-exit reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: cell boundaries look continuous",
+      "detail": "boundary 11.2 vs interior 11.3 (ratio 1.00)"
+    },
+    {
+      "ok": true,
       "label": "cottage-bedroom: wall-0 collision and walk-behind",
       "detail": "solid 1/1, under 1/1"
     },
@@ -582,6 +668,16 @@
       "ok": true,
       "label": "cottage-bedroom: start is not inside collision",
       "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: cottage-exit reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: cell boundaries look continuous",
+      "detail": "boundary 9.0 vs interior 7.3 (ratio 1.23)"
     },
     {
       "ok": true,
@@ -677,6 +773,16 @@
       "ok": true,
       "label": "inn-taproom: start is not inside collision",
       "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: inn-exit reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: cell boundaries look continuous",
+      "detail": "boundary 8.2 vs interior 6.6 (ratio 1.23)"
     }
   ],
   "failures": []

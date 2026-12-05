@@ -439,9 +439,24 @@ async function renderBoard(name, board, built, library) {
     for (let i = 1; i < program.points.length; i += 1) line(xy(program.points[i - 1]), xy(program.points[i]), [80, 235, 120, 230], 2);
     line(xy(program.points[program.points.length - 1]), xy(program.points[0]), [80, 235, 120, 230], 2);
   }
+  // Visual seams: the colour step across a cell boundary must stay inside the range of
+  // ordinary steps between neighbouring pixels of the same board.
+  const step = (x0, y0, x1, y1) => {
+    let sum = 0;
+    for (let y = 0; y < height; y += 1) {
+      for (let d = 0; d < 3; d += 1) sum += Math.abs(out[(y * width + x0) * 4 + d] - out[(y * width + x1) * 4 + d]);
+    }
+    return sum / (height * 3);
+  };
+  let boundary = 0, boundaries = 0, interior = 0, interiors = 0;
+  for (let x = 32; x < width; x += 32) { boundary += step(x - 1, 0, x, 0); boundaries += 1; }
+  for (let x = 2; x < width; x += 1) if (x % 32 !== 0) { interior += step(x - 1, 0, x, 0); interiors += 1; }
+  const seam = { boundary: boundary / Math.max(1, boundaries), interior: interior / Math.max(1, interiors) };
+  seam.ratio = seam.boundary / Math.max(0.001, seam.interior);
   const png = encodeRgbaPng({ w: width, h: height, rgba: out }, (scanlines) => deflate(scanlines));
   await writeFile(join(PROOF, `${name}.png`), png);
-  return `proof/${name}.png`;
+  check(seam.ratio <= 2.5 && seam.boundary <= 24, `${name}: cell boundaries look continuous`, `boundary ${seam.boundary.toFixed(1)} vs interior ${seam.interior.toFixed(1)} (ratio ${seam.ratio.toFixed(2)})`);
+  return { png: `proof/${name}.png`, seam };
 }
 
 
@@ -519,13 +534,31 @@ for (const [name, sceneText] of Object.entries(boards)) {
   const start = [board.properties.start.x + 16, board.properties.start.y + 28];
   check(!board.vectors.some((v) => v.type === 1 && inside(start, v.points)), `${name}: start is not inside collision`);
 
+  // Behaviour: every door area is reachable on foot from the start without crossing collision.
+  const blocked = (x, y) => board.vectors.some((v) => v.type === 1 && inside([x * 32 + 16, y * 32 + 28], v.points));
+  const startCell = [Math.floor(board.properties.start.x / 32), Math.floor(board.properties.start.y / 32)];
+  const seen = new Set([startCell.join()]); const queue = [startCell];
+  while (queue.length) {
+    const [x, y] = queue.pop();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy, key = `${nx},${ny}`;
+      if (nx < 0 || ny < 0 || nx >= board.sizeX || ny >= board.sizeY || seen.has(key) || blocked(nx, ny)) continue;
+      seen.add(key); queue.push([nx, ny]);
+    }
+  }
+  info.reachableCells = seen.size;
+  for (const each of scene.triggers ?? []) {
+    check(seen.has(cellOf(each.points).join()), `${name}: ${each.id} reachable on foot from start`);
+  }
+
   // Keep the built files for inspection (outside the repository; they are regenerated).
   for (const output of built.built.outputs) {
     const path = join(BUILD, name, output.path);
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, output.bytes);
   }
-  info.png = await renderBoard(name, board, built, files);
+  const render = await renderBoard(name, board, built, files);
+  info.png = render.png; info.seam = render.seam;
 }
 
 await writeFile(join(PROOF, "report.json"), JSON.stringify(report, null, 2) + "\n");
