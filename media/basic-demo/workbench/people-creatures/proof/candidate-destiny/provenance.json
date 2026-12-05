@@ -224,23 +224,23 @@
     "derived": [
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-a-32x64.png",
-        "sha256": "c7c5bb63aeaccbd3f7d7d7436e779a71bdfe1338e4250bdc459284f41a59112a",
-        "bytes": 3420
+        "sha256": "7a094adf0e5f6a9ee39b48dd9e6d9c09fd03dedae27e294a10a59b6e3b6e7034",
+        "bytes": 3425
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-c-32x64.png",
-        "sha256": "13da15e4b9c610648ef7d3113c976492106094297a7b84aaf12b7aeb6a4ca9dd",
-        "bytes": 3404
+        "sha256": "7052b15913f962d36db9833797480307041de2d8818c1010b85c8e4cf3f512c9",
+        "bytes": 3401
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-b-32x64.png",
-        "sha256": "5f44e7b32f6257f3e39903125bc047aa539b7dd6ae0002275ba1b930875eb53a",
-        "bytes": 3487
+        "sha256": "31ec5157e1aaedebe0105802d884cceaa86c4118dc66654f7b461e6aa83f2004",
+        "bytes": 3462
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-d-32x64.png",
-        "sha256": "448101c6212f5771ca20ab8a70d1da33d2156784686835b27af94f30aab7e078",
-        "bytes": 3413
+        "sha256": "6bda09087095e83a6266df60acd88a735dce9ddfbd6e3389f921788ded81f338",
+        "bytes": 3401
       }
     ],
     "anms": [
@@ -590,5 +590,19 @@
     },
     "note": "Phone-up message pose; 55 px body, 5 px side margins.",
     "recordedAt": "2026-12-05T16:26:33+00:00"
+  },
+  "envelope": {
+    "state": "stowed",
+    "cleanup": "held envelope pixels removed from the south idle and walk cels; filled with hand/coat colours; no white/red remnants",
+    "issue": "#4669",
+    "story": "tucked in the coat (stowed visible)",
+    "sideAndRear": "no envelope (stowed)"
+  },
+  "idle": {
+    "derived": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-front-32x64.png",
+      "sha256": "7b2fae96df0ff9e4801acccf8f453bb7d115a77e24ad184ae621050bb727a626",
+      "bytes": 3603
+    }
   }
 }
