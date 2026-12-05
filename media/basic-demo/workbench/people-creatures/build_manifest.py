@@ -66,6 +66,12 @@ SOURCES = [
      "inputs": ["workbench/people-creatures/proof/candidate-darren/darren-walk-east-a-32x64.png", "workbench/people-creatures/proof/candidate-darren/darren-fight-64x64.png"],
      "modifications": "Copied into the starter archive; party battle cells are mirrored to face left, boss cells keep the reviewed source facing right; east/west world order follows the reviewed A/C/B/D clip order. South/north motion cels are preserved from the previous archive sequence, not replaced by a single repeated standing frame.",
      "licence": "cc0-project", "provenanceComplete": True},
+    {"id": "generated-darren-ns-walk", "method": "ai-assisted",
+     "tool": "OpenAI image generation through the Codex CLI (gpt-6.1-terra), derived in the proposal workbench.",
+     "terms": "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/",
+     "inputs": ["workbench/people-creatures/proof/candidate-darren/darren-front-32x64.png", "workbench/people-creatures/proof/candidate-darren/darren-north-32x64.png", "workbench/people-creatures/proof/candidate-darren/darren-west-32x64.png"],
+     "modifications": "Additional exact-identity north/south walk cels generated from the reviewed burgundy cape candidate; keyed, equal-cell cropped, shared-scale placed on row 62. East/west remain the reviewed candidate set. Prompt, source and frame digests are in proof/reference/darren-ns/.",
+     "licence": "cc0-project", "provenanceComplete": True},
     {"id": "reviewed-wolf-pack", "method": "imported",
      "tool": "Reviewed six-role pack already in content/library/people-creatures.",
      "terms": "Repository code/content licence; no new generation.",
@@ -120,7 +126,8 @@ def main():
         src_world = "supplied-hero-mum" if existing else ("reviewed-darren-candidate" if ident == "darren" else "procedural-people")
         src_battle = "derived-hero-mum-battle" if existing else ("reviewed-darren-candidate" if ident == "darren" else "procedural-battle-poses-new-people")
         for p in files_of([f"Bitmap/characters/{ident}/*.png"]):
-            files.append(entry(p, f"{name} walking and standing frames and atlas (32x64 cells)", src_world))
+            lineage = "generated-darren-ns-walk" if ident == "darren" and (p.name.startswith("south") or p.name.startswith("north") or p.name == "atlas.png") else src_world
+            files.append(entry(p, f"{name} walking and standing frames and atlas (32x64 cells)", lineage))
         for p in files_of([f"Misc/characters/{ident}/*.anm"]):
             files.append(entry(p, f"{name} walk or idle clip", "clip-and-actor-writers"))
         art_ids = [ident] + (["darren-enemy"] if ident == "darren" else [])
@@ -161,7 +168,7 @@ def main():
         for p in files_of([f"Misc/creatures/{ident}/*.anm"]):
             files.append(entry(p, f"{name} walk or idle clip", "clip-and-actor-writers"))
         for p in files_of([f"Bitmap/battle/{ident}/*.png"]):
-            files.append(entry(p, f"{name} battle frames and atlas (64x64 cells)", "reviewed-wolf-pack" if ident == "wolf" else "procedural-creatures"))
+            files.append(entry(p, f"{name} battle frames and atlas (64x64 cells)", "procedural-creatures"))
         for p in files_of([f"Misc/battle/{ident}/*.anm"]):
             files.append(entry(p, f"{name} battle stance clip", "clip-and-actor-writers"))
         files.append(entry(ARCHIVE / f"Enemy/creatures/{ident}.ene", f"{name} starter opponent definition", "clip-and-actor-writers"))
@@ -170,7 +177,7 @@ def main():
         assets.append({
             "id": ident, "name": name, "kind": "creature", "role": "opponent", "existingArt": False, "purpose": note,
             "designAuthority": "generic library creature type; the release manifest names the type, not a specific appearance",
-            "source": ({"world": "reviewed-wolf-pack", "battle": "reviewed-wolf-pack"} if ident == "wolf" else {"world": "procedural-creatures", "battle": "procedural-creatures"}),
+            "source": ({"world": "reviewed-wolf-pack", "battle": "procedural-creatures"} if ident == "wolf" else {"world": "procedural-creatures", "battle": "procedural-creatures"}),
             "world": {"cell": [32, 64], "anchor": [16, 64], "directions": DIRS, "walkFrames": 4,
                       "clips": {f"{k}-{d}": f"Misc/creatures/{ident}/{k}-{d}.anm" for k in ("walk", "idle") for d in DIRS}},
             "battle": {"cell": [64, 64], "facing": "east", "stances": {s: f"Misc/battle/{ident}/{s}.anm" for s in STANCES}},

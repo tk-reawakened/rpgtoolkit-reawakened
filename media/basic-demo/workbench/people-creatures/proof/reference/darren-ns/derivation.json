@@ -1,0 +1,24 @@
+{
+  "source": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren-ns/source.png",
+    "sha256": "611fefdb539fef290ff2a723e1940ee57ce01568f64cdd35f952534d9ed663e3"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/reference/darren-ns/prompt.txt",
+    "sha256": "5663aee086f814c9b10279ca8b71ce648c35ccd8d43415c488ede0268a6de135"
+  },
+  "frames": {
+    "south": [
+      "93dcd1a200bf971fb12f3a4c2776c67c1fedd1971fc99f6a1fc5b03f4c0a6ef7",
+      "8b742473bf8e6644e541c1a81727407b6b524b26b13a69bdb24f84be21e7dfd6",
+      "d82c67893412e768897f3f072de687fc4aa2bbc60c65e63b7bdee3b98ff6f2c8",
+      "cee1aae01eb1b3bcad80ba2bfa6bcfe05f2b9988fe231f9ce6ca5fef7c7e1a6a"
+    ],
+    "north": [
+      "5bf19c0befda7507b98e6c80edb6d3ed7a223a1774e472df320740379c35c347",
+      "29d8dc6bccd7677a891d466141f0b8fbf362a0d28bcb7e9955a21fb2da2a1b45",
+      "7a7522c04f9b3a49ab1adf9f600f94c71b07d0cc9898161aadd89a165ee068b2",
+      "a405ecfc681da2208463681b354770b708014e72e12849ad76fa6291d63c2972"
+    ]
+  }
+}

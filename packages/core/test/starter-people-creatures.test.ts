@@ -206,6 +206,18 @@ test("every person and creature has all four directions as 32x64 clips on one ba
   }
 });
 
+test("reviewed archive integration keeps distinct locomotion cels", () => {
+  const checks = [["wolf", ["south"]], ["darren", ["north", "south"]]] as const;
+  for (const [id, directions] of checks) {
+    const asset = manifest.assets.find((entry) => entry.id === id)!;
+    for (const direction of directions) {
+      const frames = clip(asset.world.clips[`walk-${direction}`]!).frames;
+      const distinct = new Set(frames.map((frame) => createHash("sha256").update(frame.rgba).digest("hex"))).size;
+      ok(distinct >= 3, `${id} ${direction} has only ${distinct} distinct walking cels`);
+    }
+  }
+});
+
 test("a new person's east clip is the exact mirror of their west clip", () => {
   for (const asset of manifest.assets.filter((entry) => (entry.kind === "creature" || !entry.existingArt) && !entry.reviewedWest)) {
     const west = clip(asset.world.clips["walk-west"]!).frames;
