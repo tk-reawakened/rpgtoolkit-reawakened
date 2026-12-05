@@ -686,5 +686,22 @@
     },
     "note": "Wind-up compressed to 20 px and release flared to 36 px, clearly distinct from rest at 1x; two-frame special at 0.15 s. Plate comparison and GIF committed.",
     "recordedAt": "2026-12-05T16:44:11+00:00"
+  },
+  "combat": {
+    "proof": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/combat/combat-proof.json",
+      "sha256": "57e5f0470246101381a083e588f21466b4830f11c8d02db253e7be0bec2033c8",
+      "bytes": 924
+    },
+    "restShot": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/combat/slime-rest.png",
+      "sha256": "031b3952abfca5a5de8ae3e0a71d4b4cc43e63ba3ec65691eba9d4e56d88d621",
+      "bytes": 8903
+    },
+    "fightShot": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/combat/slime-fight.png",
+      "sha256": "a469a902920bbb833f4dff77b1c0f7229623b2b691d2dd10a98044e5fdf6d78d",
+      "bytes": 8419
+    }
   }
 }

@@ -54,6 +54,13 @@ under `check-frames.py`. The historical prompt is unchanged; v2 narrows the cape
   written with the project writer and read back (`darren-directions.json`). `plate-directions.png` at 1x/8x.
 - Battle stances and walk cycles are the next slices (below).
 
+## Combat playback proof
+
+`workbench/people-creatures/battle-candidate-proof.mjs` boots the **stock battle package** with the candidate Darren
+enemy stances overridden and captures a real fight. The candidate rest and fight cels match **1.0** of opaque pixels at
+enemy slot (40,40) (frame 71 for the fight), with no diagnostics. Screenshots: `proof/combat/darren-rest.png`,
+`darren-fight.png`; `combat-proof.json`.
+
 ## Battle stances (right-facing, stock orientation)
 
 - Session `01a2470e…` (`prompt-battle.txt`, `source-battle.png`): five **right-facing** poses (enemy toward the party,
@@ -63,6 +70,14 @@ under `check-frames.py`. The historical prompt is unchanged; v2 narrows the cape
   and read back (`darren-battle.json`).
 
 ## East and west walks
+
+### Opposite-leg redraw (review)
+
+Sessions `01a2471a…` (east B/D) and `01a2471b…` (west B/D): the second contact and its pass were redrawn as an
+opposite-leg pair after review found A/B used the same foreground leg; B/D cels, ANMs, plates and cadence GIFs were
+rebuilt. Re-review of the actual planting is pending; no claim that the slide is fixed.
+
+### Original four-pose sheets
 
 - Sessions `01a24714…` (east) and `01a24715…` (west), `prompt-walk-{east,west}.txt` / `source-walk-*`: four poses each
   at 32x64, body ~55, baseline 62, 0.15 s ANMs `candidate-walk-{east,west}.anm` read back (`darren-walks.json`).

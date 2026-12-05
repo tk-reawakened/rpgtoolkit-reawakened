@@ -67,6 +67,14 @@ tucked in the coat as the stowed state. Tracked as **#4669**; walk/idle ANMs and
   a numeric-only re-pin; #4668 stays open until independent visual review of the 1x gait.
 - East/west/north walk cycles and recursive story animation remain.
 
+## East, west and north walks
+
+- Sessions `01a24718…` (east), `01a24719…` (west) and `01a2471a…` (north), prompts `prompt-walk-{east,west,north}.txt`,
+  sources `source-walk-*`. Four poses per direction at 32x64, ~55 px body, baseline 62, margins 2-6 px.
+- ANMs `candidate-walk-{east,west,north}.anm` at 0.15 s, written and read back (`destiny-walks.json`); plates
+  `plate-walk-{east,west,north}.png` and cadence GIFs. Footfall pairing on the profile/north views is under review;
+  the phone stays in the same hand and the envelope is stowed.
+
 ## Next (only after independent review)
 
 Side/rear turnaround, then walk and battle poses as reviewed slices. No family manifest, `Misc/` clip or project wiring
