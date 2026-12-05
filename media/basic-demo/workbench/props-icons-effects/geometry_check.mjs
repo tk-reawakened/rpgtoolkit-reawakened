@@ -51,22 +51,33 @@ for (const [asset, packPath, expectedBlocked, direction, startX, startY, passThr
   let x = startX;
   let y = startY;
   let blocked = false;
+  let blockedByVector = false;
+  let blockedBy = null;
   for (let step = 0; step < 80; step += 1) {
     const sprites = hydrateSprites({ board, players: [{ id: "hero", kind: "player", source: "hero.tem", x, y, layer: 1, controlled: true }] });
     enqueueDirectionMove(sprites, "hero", direction, 1);
     const events = runMovementPhase(sprites, board, step, { pixelMovement: 4 });
-    if (events.some(({ type }) => type === "blocked")) { blocked = true; break; }
+    const blockedEvent = events.find(({ type }) => type === "blocked");
+    if (blockedEvent !== undefined) {
+      blocked = true;
+      blockedBy = blockedEvent.edge === undefined ? "solid-vector" : `edge:${blockedEvent.edge}`;
+      blockedByVector = blockedEvent.edge === undefined && "vector" in blockedEvent;
+      break;
+    }
     const nextX = sprites.players[0]?.x ?? x;
     const nextY = sprites.players[0]?.y ?? y;
     if (nextX === x && nextY === y) break;
     x = nextX; y = nextY;
   }
-  const traversed = passThrough === true && y < 300;
-  results.push({ asset, direction, expectedBlocked, blocked, traversed, passThrough: passThrough === true, x, y, solidVectors: board.vectors.filter((v) => v.type === 1).length, underVectors: board.vectors.filter((v) => v.type === 2).length });
+  const traversed = passThrough === true && y < 260;
+  results.push({ asset, direction, expectedBlocked, blocked, blockedByVector, blockedBy, traversed, passThrough: passThrough === true, x, y, solidVectors: board.vectors.filter((v) => v.type === 1).length, underVectors: board.vectors.filter((v) => v.type === 2).length });
 }
 const report = { schema: "tkr.geometry-review", version: 1, note: "Solid footprints are authored for ground-standing supplied assets; wall-mounted assets intentionally have none. Tall ground lamps now carry foot-triggered walk-behind; garden-arch clearance and fore/aft vehicle blocking are exercised by movement-phase cases.", results };
 writeFileSync(join(root, "content/library/geometry-review.json"), JSON.stringify(report, null, 2) + "\n");
-for (const row of results) console.log(`${row.asset} ${row.direction}: blocked=${row.blocked} expected=${row.expectedBlocked} traversed=${row.traversed} x=${row.x} y=${row.y} solid=${row.solidVectors} under=${row.underVectors}`);
-const ok = results.every((row) => row.blocked === row.expectedBlocked && (!row.passThrough || row.traversed));
+for (const row of results) console.log(`${row.asset} ${row.direction}: blocked=${row.blocked} by=${row.blockedBy} byVector=${row.blockedByVector} expected=${row.expectedBlocked} traversed=${row.traversed} x=${row.x} y=${row.y} solid=${row.solidVectors} under=${row.underVectors}`);
+const blockedNearFootprint = (row) => Math.abs(row.y - 300) <= 40;
+const ok = results.every((row) => row.blocked === row.expectedBlocked
+  && (!row.expectedBlocked || (row.blockedByVector && blockedNearFootprint(row)))
+  && (!row.passThrough || row.traversed));
 console.log(ok ? "GEOMETRY OK" : "GEOMETRY FAIL");
 if (!ok) process.exitCode = 1;
