@@ -90,6 +90,8 @@ Rules:
 13. A selected `.tbm` must contain the tilesets its visible cells reference, and an animated-tile cell's first frame must itself resolve to a tileset, isometric tileset or `.gph`; playback otherwise draws a transparent cell. An animation with only empty frame slots is not playable and is refused.
 14. Every theme's **reachable** dependency closure must contain only library packs. A demo explicitly selected by the creator as a separate root is allowed alongside the theme, but a demo reached only through the theme or its libraries is not.
 15. The generator checks each planned animation through the selected supplier's own verified `read()` bytes, never through a path map that another unselected pack could overwrite.
+16. Tile bitmaps are checked on their visible cells only: the padding row and column are ignored, exactly as playback ignores them. Every selected `.tbm` is checked whether an animation references it or not.
+17. The explicit-root exception is only for a Demo. A theme may not depend on another theme even when both are selected; every independently installable catalog entry (Demo, library, theme) must pass the same animation closure in the generator.
 
 ## References
 
