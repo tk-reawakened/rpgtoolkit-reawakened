@@ -441,6 +441,16 @@ History/checkpoint or workspace operations that must preserve the full working c
 
 Browser documents with the bounded artwork reader provide this editing surface. VS Code keeps its TextDocument as the only document authority and retains its manifest controls; pixel editing there remains deferred by [#3742](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3742). Show that limitation and reject pixel commands at the receiving authority, not merely by hiding controls. Do not add a parallel VS Code pixel history or new pixel bridge messages.
 
+#### Read-only repeat and neighbor preview
+
+The artwork workspace has a bottom preview for checking seams without painting. **Repeat** shows the selected rectangle in a three-by-three arrangement. **Source neighbors** centers the same rectangle among the pixels immediately around it in the source sheet; areas beyond the sheet stay transparent. This is source context, not a claim to show neighboring board placements.
+
+Tile view previews the current tile. Sheet view uses the selected rectangle of cells, or the cursor's cell when none is selected. Native Pixels uses the rectangular scope; an explicit multi-cell selection uses its bounding rectangle and labels that rectangle as preview context, not an expanded editing selection. Named regions uses the selected crop. Without a valid selection or available pixels, show an unavailable message rather than retaining an old picture.
+
+Preview switches, selection and resizing change only the view. They never change source bytes, accepted revision, dirty state, Undo/Redo, checkpoints or saved payloads. Accepted edits and Undo/Redo refresh the preview; loading or changing the source clears obsolete pixels. Use the already displayed pixel source, bounded presentation canvases and nearest-neighbor scaling rather than recomposing or copying a large frame for each preview switch. Register both view actions in the command palette and keep their controls keyboard accessible.
+
+References: [Connected Editor artwork workspace](design/connected-editor/README.md#boards-and-artwork).
+
 <a id="native-region-brushes"></a>
 #### Native region brushes
 

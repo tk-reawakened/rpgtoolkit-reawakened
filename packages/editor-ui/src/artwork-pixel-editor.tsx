@@ -3,6 +3,7 @@ import type { ReadSignal } from "@tk-reawakened/platform-services";
 import type { ApplyResult, ArtworkPixelAuthoring, ArtworkPixelBasis, ArtworkPixelEffect, ArtworkPixelEffectHandle, ArtworkPixelOperation, ArtworkPixelRect, ArtworkPixelScope, ArtworkPixelTarget, ArtworkSourceSnapshot, TilesetArtTransformOperation } from "@tk-reawakened/editor-model";
 import { defineCommands } from "@tk-reawakened/editor-model";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { ArtworkRepeatPreview } from "./artwork-repeat-preview.tsx";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 type Artwork = ArtworkSourceSnapshot["artwork"];
@@ -625,6 +626,15 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
     discardEffect(); choose(next);
   };
   const texture = picture;
+  const previewRect = selectedRects.length === 0 ? null : selectedRects.reduce((bounds, rect) => [
+    Math.min(bounds[0], rect[0]),
+    Math.min(bounds[1], rect[1]),
+    Math.max(bounds[0] + bounds[2], rect[0] + rect[2]) - Math.min(bounds[0], rect[0]),
+    Math.max(bounds[1] + bounds[3], rect[1] + rect[3]) - Math.min(bounds[1], rect[1]),
+  ] as const, selectedRects[0]!);
+  const previewLabel = scopeMode === "rectangle"
+    ? `Selected rectangle ${previewRect?.[2] ?? 0} by ${previewRect?.[3] ?? 0} pixels`
+    : `Bounding rectangle of ${selectedRects.length} selected cell${selectedRects.length === 1 ? "" : "s"}; gaps are not selected`;
   const anchor = selectedRects.length === 0 ? [0, 0] as const : selectedRects.reduce((origin, rect) => [Math.min(origin[0], rect[0]), Math.min(origin[1], rect[1])] as const, [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER] as const);
   return <CommandScope commands={registry} class="tkr-artwork-pixel-editor" aria-label="Native pixel editor" hidden={!visible}>
     <div class="tkr-artwork-pixel-toolbar" role="toolbar" aria-label="Native pixel tools">
@@ -748,6 +758,7 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
         </div>
       </section>
     </div>
+    {visible && <ArtworkRepeatPreview source={() => canvasRef.current} version={texture} rect={texture === null ? null : previewRect} label={previewLabel} />}
     {(message || (texture === null && !disabled)) && <p class="tkr-artwork-pixel-status" role="status">{message}</p>}
   </CommandScope>;
 }

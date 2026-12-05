@@ -1,3 +1,4 @@
+import { ArtworkRepeatPreview } from "./artwork-repeat-preview.tsx";
 import { TileGrabberPanel } from "./tile-grabber-panel.tsx";
 import { TilesetArtBatchDestinationInspector } from "./tileset-art-batch-destination-inspector.tsx";
 import { TILESET_ART_COMMANDS, convertTilesetArtToIso, createEditTracker, decodeTilesetImport, defineCommands, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, type ApplyResult, type ArtworkEffectRaster, type ConflictChoice, type PendingEdits, type TileDestinationBatchItem, type TileDestinationService, type TileGrabGrid, type TileGrabOptions, type TileGrabResult, type TilesetArtCommand, type TilesetArtCommandContext, type TilesetArtScrollDirection, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform, type TilesetSheetPixelChange } from "@tk-reawakened/editor-model";
@@ -1384,6 +1385,12 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
                 : null}
       </div>}
       </div>
+      {surface === "tile" && active !== undefined ? <ArtworkRepeatPreview
+        source={() => ({ width: active.width, height: active.height, data: active.pixels })}
+        version={active}
+        rect={[0, 0, active.width, active.height]}
+        label={`Tile ${selectedTile + 1}`}
+      /> : null}
       {canvasIssue === null ? null : <p class="tkr-tileset-art-error" role="alert">Pixel canvas unavailable: {canvasIssue}</p>}
       {editNotice === null ? null : <p class="tkr-tileset-art-error" role="alert">{editNotice}</p>}
       {refusal === null ? null : <p class="tkr-tileset-art-error" role="alert">The tile edit was refused or failed: {refusal}</p>}

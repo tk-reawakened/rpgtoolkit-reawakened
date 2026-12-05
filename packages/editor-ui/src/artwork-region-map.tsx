@@ -2,6 +2,7 @@ import { defineCommands, planNativeRegionBrushLayout, unusableName, type Artwork
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { ArtworkRepeatPreview } from "./artwork-repeat-preview.tsx";
 import { useArtworkPixelCanvases, useArtworkPreview, type ArtworkFramePreview } from "./artwork-pixel-preview.tsx";
 
 type Artwork = ArtworkSourceSnapshot["artwork"];
@@ -657,6 +658,9 @@ export function ArtworkRegionMap({ artwork, preview, frameId, onFrameChange, ins
         <CommandButton command="artworkRegionMap.refreshPreview">Refresh artwork preview</CommandButton>
       </div>
     </div>
+    {regionMapVisible && <ArtworkRepeatPreview source={() => canvases.main.current} version={pixels.picture}
+      rect={pixels.picture === null || selectedRegion === undefined ? null : selectedRegion.rect}
+      label={selectedRegion === undefined ? "No named region selected" : `Selected named region ${selectedRegion.name}`} />}
     </section>
     {children}
   </CommandScope>;
