@@ -10,8 +10,9 @@ Side-view design for the **wolf** creature. Additive proposal; existing art unto
 
 ## Scale and call
 
-- `derive-frames.py --tolerance 40 --body-height 14 --cell 32x64`: 14 px tall, 26 wide, margins 3/3. The generated
-  side-view silhouette is long, so it is much smaller than the existing 33 px procedural wolf; a south/rear redraw at
-  family scale is future work, not claimed here.
-- `plate-compare.png` shows the existing wolf, the candidate and the Hero.
+- Redrawn front/three-quarter compact wolf (session `01a2472c…`) to match the family scale; `--body-height 26` gives
+  **26 px tall, 29 wide**, margins 1/2 — much closer to the existing 33 px wolf than the earlier 14 px side view, which
+  is kept as `wolf-front-32x64-superseded.png`.
+- The tail still approaches the cell edge; a small trim/redraw is pending review.
+- `plate-compare.png` shows the existing wolf, the compact candidate and the Hero.
 - Session source/prompt in `provenance.json`; no image-load error. Terms: OpenAI Terms of Use, effective 2026-01-01.
