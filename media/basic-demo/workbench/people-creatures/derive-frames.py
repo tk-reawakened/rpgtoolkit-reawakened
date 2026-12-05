@@ -239,7 +239,7 @@ def main():
             "alphaValues": sorted(set(alpha.get_flattened_data())),
             "note": "Derived by derive-frames.py: flood-keyed background"
                     + (f", {block}x{block} block reduction" if block else "")
-                    + (f", one nearest factor {factor:.3f} for the whole sheet" if factor < 1.0 else "")
+                    + (f", one shared {'nearest' if block > 0 else 'premultiplied-Lanczos'} factor {factor:.3f} for the whole sheet" if factor < 1.0 else "")
                     + ", binary alpha, baseline 62.",
         })
         out.with_suffix(".json").write_text(json.dumps(records[-1], indent=2) + "\n", encoding="utf-8")
