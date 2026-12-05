@@ -207,7 +207,7 @@ test("every person and creature has all four directions as 32x64 clips on one ba
 });
 
 test("a new person's east clip is the exact mirror of their west clip", () => {
-  for (const asset of manifest.assets.filter((entry) => entry.kind === "creature" || !entry.existingArt)) {
+  for (const asset of manifest.assets.filter((entry) => (entry.kind === "creature" || !entry.existingArt) && !entry.reviewedWest)) {
     const west = clip(asset.world.clips["walk-west"]!).frames;
     const east = clip(asset.world.clips["walk-east"]!).frames;
     west.forEach((frame, index) => {

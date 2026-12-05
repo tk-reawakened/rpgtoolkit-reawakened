@@ -1,0 +1,82 @@
+{
+  "rule": "Supplied Hero/Mum sheets and reviewed candidate/pack art are the design authority. Older flat archive files are placeholders and do not override them.",
+  "roles": [
+    {
+      "id": "hero",
+      "authority": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+      "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20"
+    },
+    {
+      "id": "mum",
+      "authority": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+      "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11"
+    },
+    {
+      "id": "destiny",
+      "authority": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/plate-cast.png",
+      "sha256": "fef08b8152acea7599af6438917f71ad3d9f737a60f9b2e9494e0972a5cec731"
+    },
+    {
+      "id": "pip",
+      "authority": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-east-32x64.png",
+      "sha256": "c9917a72a1e4096479afa1f5f391a42e30c92d67f2d26db5fca8b2931abe8d61"
+    },
+    {
+      "id": "darren",
+      "authority": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-west-32x64.png",
+      "sha256": "0956de6933d78c668deae8989f1e53587d38ad9dbf9b0f638490834157587b72"
+    },
+    {
+      "id": "townsperson-villager",
+      "authority": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-west-32x64.png",
+      "sha256": "c1c2055942e4892ae28dda72b7d9b228cc0c768ab95873d664bcf1d63892b54f"
+    },
+    {
+      "id": "townsperson-courier",
+      "authority": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-west-32x64.png",
+      "sha256": "1e6df1d5a0191b2a9166bd24900b2d529ac0f0365bb23ccef2e8910c8d87b320"
+    },
+    {
+      "id": "beetle",
+      "authority": "content/library/people-creatures/files/Bitmap/creatures/beetle/atlas.png",
+      "sha256": "2d2ea6c1e1cf7e0fb7ab0cc486253832f237b737a69f1961ab053b84d881e122"
+    },
+    {
+      "id": "wolf",
+      "authority": "content/library/people-creatures/files/Bitmap/creatures/wolf/atlas.png",
+      "sha256": "0a2b8ac054790d4d6e6b03bcf2183d46bf0a20ff1a312eff76cb87b1ed9c4795"
+    },
+    {
+      "id": "wisp",
+      "authority": "content/library/people-creatures/files/Bitmap/creatures/wisp/atlas.png",
+      "sha256": "714183c15277cd79a653b5d7932a9909702f281fd0cc33e953ba5646d601b134"
+    },
+    {
+      "id": "golem",
+      "authority": "content/library/people-creatures/files/Bitmap/creatures/golem/atlas.png",
+      "sha256": "d31e3ea88425d1269de22655431254e2316addbdc3a367dc4d91c7215d420693"
+    },
+    {
+      "id": "townsperson-shopkeeper",
+      "authority": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/plate-cast.png",
+      "sha256": "514e3486503706885707193888a300608fe5995f6a5f0fa072a7557175cbc4d3"
+    },
+    {
+      "id": "slime",
+      "authority": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-east-32x64.png",
+      "sha256": "b9679077a5048ed364f9723a7039a8b9f0b0d6a84d72ede775122da2086ac92f"
+    },
+    {
+      "id": "bat",
+      "authority": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-front-32x64.png",
+      "sha256": "4a9f8434124c83e6d4ca0ef990bfc9a5b402379ec7f3484bd8621f5ebed3ee74"
+    }
+  ],
+  "legacyPlaceholders": [
+    {
+      "path": "media/basic-demo/Bitmap/characters/townsperson-villager/west-01.png",
+      "sha256": "2bedfbdd1f9af3e06ba6c80c4c0cdd5dfd842558e3f45fb8ffb783701ae0d9c9",
+      "status": "legacy flat archive placeholder; not design authority"
+    }
+  ]
+}

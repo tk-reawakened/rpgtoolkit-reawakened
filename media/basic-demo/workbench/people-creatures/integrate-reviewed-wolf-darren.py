@@ -45,7 +45,7 @@ for folder, family in [("creatures", "wolf")]:
 front = None
 north = None
 east = [Image.open(CAND / f"darren-walk-east-{l}-32x64.png").convert("RGBA") for l in "acbd"]
-west = [ImageOps.mirror(frame) for frame in east]
+west = [Image.open(CAND / f"darren-walk-west-{l}-32x64.png").convert("RGBA") for l in "acbd"]
 rows = {"west": west, "east": east}
 for direction in ("east", "west"):
     for index, frame in enumerate(rows[direction], start=1):

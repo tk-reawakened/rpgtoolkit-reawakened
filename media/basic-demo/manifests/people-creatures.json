@@ -471,6 +471,7 @@
       "role": "rival-opponent",
       "existingArt": false,
       "purpose": "The rival-school boss (the `darren-enemy` set is the same art mirrored). The story establishes the role only; this art is a PROVISIONAL archetype and no appearance is asserted.",
+      "reviewedWest": true,
       "designAuthority": "name and role are established; appearance is NOT established - provisional library art, not a depiction",
       "source": {
         "world": "reviewed-darren-candidate",
@@ -2806,8 +2807,8 @@
     },
     {
       "path": "Bitmap/characters/darren/atlas.png",
-      "bytes": 31830,
-      "sha256": "39e725586eb71244a2b967d542a238c5bcc1776c49b36b559668048ff34d7f64",
+      "bytes": 31641,
+      "sha256": "40e08196967b744983fb75b7593830a8e817b99fbc14740d74845700bcc8947c",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "reviewed-darren-candidate"
     },
@@ -2897,29 +2898,29 @@
     },
     {
       "path": "Bitmap/characters/darren/west-01.png",
-      "bytes": 3286,
-      "sha256": "07567dfa392f1ad4bcddb723290bb3e1d154a51494ab96df5f616690160f861e",
+      "bytes": 3327,
+      "sha256": "668ceaa9d5a93a3b444d69188abbfc2deac35bb64c42fd43e132f9a341b254f2",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "reviewed-darren-candidate"
     },
     {
       "path": "Bitmap/characters/darren/west-02.png",
-      "bytes": 3185,
-      "sha256": "17aedf9c94e7a82a0164673c1c4c0bbfeda7fb61cb33fc2edd1ab60ec8200306",
+      "bytes": 3172,
+      "sha256": "ff83bdeb2f45e9ce1afc1adcc39f4c74207a9053579bb1a1145229e5e6fff421",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "reviewed-darren-candidate"
     },
     {
       "path": "Bitmap/characters/darren/west-03.png",
-      "bytes": 3468,
-      "sha256": "ee1b530b24fd05cd5a41d8f5122b3c5f6944358da655bb0d7685d674f013d892",
+      "bytes": 3378,
+      "sha256": "df5242782c4194bfeced14cc988b80c8776019647a35c310c3a3ed5fe07d56ed",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "reviewed-darren-candidate"
     },
     {
       "path": "Bitmap/characters/darren/west-04.png",
-      "bytes": 3376,
-      "sha256": "85a683308e5afa95cc2608c68531b3a45b1227aa6dad8fc8e473adf3b0c76afb",
+      "bytes": 3268,
+      "sha256": "0cc0eeeae7d8fca6a15a3277f348d524d3a14fc641e5256fecf294de06e49d39",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "reviewed-darren-candidate"
     },
