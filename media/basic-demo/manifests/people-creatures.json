@@ -80,7 +80,8 @@
       "modifications": "Sliced into 32x64 cells by workbench/character-walk/build-frames.py; the last north-facing frame of each is moved 2 px right and 4 px down. Not changed by this family.",
       "licence": "supplied-art-unrecorded",
       "provenanceComplete": false,
-      "gap": "Jensen supplied the sheets. The README records that OpenAI image generation produced the Mum study from supplied references, but the generation details of the corrected walk sheets are not recorded."
+      "gap": "Jensen supplied the sheets. The README records that OpenAI image generation produced the Mum study from supplied references, but the generation details of the corrected walk sheets are not recorded.",
+      "record": "workbench/people-creatures/provenance/supplied-hero-mum.json"
     },
     {
       "id": "derived-hero-mum-battle",
@@ -94,7 +95,8 @@
       "modifications": "Shifts, row removal, a stepped lean and a 90 degree turn of the supplied standing frame, plus drawn arms, a foil and effects. The supplied frames are not edited; they are reused as the base of every pose.",
       "licence": "supplied-art-unrecorded",
       "provenanceComplete": false,
-      "gap": "Inherits the supplied Hero and Mum art, so it cannot be cleared before that art is."
+      "gap": "Inherits the supplied Hero and Mum art, so it cannot be cleared before that art is.",
+      "record": "workbench/people-creatures/provenance/supplied-hero-mum.json"
     },
     {
       "id": "clip-and-actor-writers",

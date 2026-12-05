@@ -1,15 +1,15 @@
 {
-  "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip-front -i media/basic-demo/Bitmap/characters/hero/atlas.png -i media/basic-demo/Bitmap/characters/mum/atlas.png - < media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt.txt",
+  "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip2 -i media/basic-demo/Bitmap/characters/hero/atlas.png -i media/basic-demo/Bitmap/characters/mum/atlas.png - < media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-v2.txt",
   "designStatus": "proposal; role established, appearance/ancestry/class not established",
   "agentModel": "gpt-6.1-terra",
   "agentModelNote": "Codex CLI agent model; not evidence of the image backend version.",
   "imageBackend": "gpt-image",
   "imageBackendNote": "Identifier reported for the tool's image backend; the exact backend version is not exposed by the CLI.",
-  "session": "01a246be-6bc1-7452-99a4-37bf3258fbd1",
+  "session": "01a246ce-a06d-7332-9add-134cde414816",
   "prompt": {
-    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt.txt",
-    "sha256": "e9f6dc3a7cfa954c9edd1238da7dea94d876d041934a046e0c1a3d5e85c88fab",
-    "bytes": 1465
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-v2.txt",
+    "sha256": "68b6bee7780c4ba1b5538d5bfacaa87398d9620548972278eee4ab375ed5d1c7",
+    "bytes": 1648
   },
   "inputs": [
     {
@@ -24,19 +24,19 @@
     }
   ],
   "output": {
-    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source.png",
-    "sha256": "a568daac880db8809c22150276bf72c408ea66f1631615c6fbc4c98fc2840db6",
-    "bytes": 1291853,
-    "width": 854,
-    "height": 1842
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-v2.png",
+    "sha256": "82f37ce6155f6aea6c638ddf705b43ff5c39d84576c31913891b14ccdbb5b353",
+    "bytes": 1291939,
+    "width": 1210,
+    "height": 1300
   },
   "derivation": {
-    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source.png",
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-v2.png",
     "sourceSize": [
-      854,
-      1842
+      1210,
+      1300
     ],
-    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-front-32x64.png",
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-front-v2-32x64.png",
     "cellIndex": 0,
     "cell": [
       32,
@@ -44,24 +44,43 @@
     ],
     "baseline": 62,
     "bbox": [
-      5,
-      10,
-      27,
+      4,
+      8,
+      28,
       63
     ],
     "pixelBlock": 0,
-    "scale": 0.0369,
+    "scale": 0.0538,
     "alphaValues": [
       0,
       255
     ],
-    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.037 for the whole sheet, binary alpha, baseline 62."
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.054 for the whole sheet, binary alpha, baseline 62."
   },
   "derived": {
-    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-front-32x64.png",
-    "sha256": "0a9859530eba59153fd1995312f4a2b54e138d1c8a2ce5cddb8d5a67c37fff49",
-    "bytes": 2957
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-front-v2-32x64.png",
+    "sha256": "345ea9ba6f455a6877830ed520c3eeb4f86a828324e779e8164e2ce7e2f186ac",
+    "bytes": 3470
+  },
+  "superseded": {
+    "session": "01a246be-6bc1-7452-99a4-37bf3258fbd1",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt.txt",
+      "sha256": "e9f6dc3a7cfa954c9edd1238da7dea94d876d041934a046e0c1a3d5e85c88fab",
+      "bytes": 1465
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source.png",
+      "sha256": "a568daac880db8809c22150276bf72c408ea66f1631615c6fbc4c98fc2840db6",
+      "bytes": 1291853
+    },
+    "derived": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-front-32x64.png",
+      "sha256": "0a9859530eba59153fd1995312f4a2b54e138d1c8a2ce5cddb8d5a67c37fff49",
+      "bytes": 2957
+    },
+    "reason": "smaller head, longer legs, accessory illegible at 1x (#4660, #4661)"
   },
   "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content': the user owns the Output and OpenAI assigns its rights; output may not be unique. https://openai.com/policies/terms-of-use/",
-  "recordedAt": "2026-12-05T15:16:33+00:00"
+  "recordedAt": "2026-12-05T15:27:36+00:00"
 }

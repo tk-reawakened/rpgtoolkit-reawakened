@@ -1,36 +1,41 @@
-# Candidate: Pip front design (proposal for review)
+# Candidate: Pip front design, v2 (proposal for review)
 
 One front-facing design exploration for **Pip**, the companion, generated from the supplied Hero and Mum sheets for
-style and proportion. This is a **proposal**, not an accepted or shipped design, and nothing is wired into the family or
-a project.
+style and proportion. A **proposal**, not an accepted or shipped design; nothing is wired into the family or a project.
 
 ## What is established and what is not
 
 - **Established:** Pip is an upbeat rival-school alumnus who finds the theft embarrassing, knows Darren, joins before the
-  boss with a healing/support role, and uses they/them dialogue. The rival-school healer/support relationship is settled.
-- **Not established:** Pip's appearance, ancestry and class. This design shows no horns, tail or pointed ears and is not
-  presented as any particular ancestry; the records mark those attributes unknown. It carries role cues only: a warm
-  orange rival-school jacket with a plain shield patch (no invented school name or letters), cream sleeves, a satchel
-  with a potion flask and an herb sprig, and no weapon or class-defining robe.
+  boss with a healing/support role, and uses they/them dialogue.
+- **Not established:** Pip's appearance, ancestry and class. The design asserts none of them: no horns, tail or
+  emphasised pointed ears, no class robe or weapon. Role cues only: a warm orange rival-school jacket with a plain
+  shield patch (no invented school name), cream sleeves, dark trousers, brown boots, and **one large potion bottle** with
+  a strong outline and green liquid at the hip as the support/healing cue.
 
-## Scale and style
+## Final call record (v2)
 
-Derived to the shared 32×64 cell at **body height 53 px** (Hero and Mum stand at 55 px), baseline row 62, binary alpha,
-premultiplied Lanczos from the painted source. Head-to-body stays chibi. `plate.png` shows Hero, Mum and Pip side by side
-at **1× and 8×**.
-
-## Call record (precise)
-
-- Command: `codex exec --skip-git-repo-check -C /tmp/tkr-pip-front -i media/basic-demo/Bitmap/characters/hero/atlas.png -i media/basic-demo/Bitmap/characters/mum/atlas.png - < media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt.txt`
-- Prompt `prompt.txt`; inputs Hero and Mum atlases; output `source.png` 854×1842 RGB. Hashes in `provenance.json`.
-- Session `01a246be-6bc1-7452-99a4-37bf3258fbd1`.
+- Command: `codex exec --skip-git-repo-check -C /tmp/tkr-pip2 -i media/basic-demo/Bitmap/characters/hero/atlas.png -i media/basic-demo/Bitmap/characters/mum/atlas.png - < media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-v2.txt`
+- Prompt `prompt-v2.txt`; inputs Hero and Mum atlases; output `source-v2.png` 1210×1300 RGB.
+- Session `01a246ce-a06d-7332-9add-134cde414816`.
 - Agent model `gpt-6.1-terra` (Codex CLI agent — not evidence of the image backend version); image backend reported as
   **gpt-image**, exact version not exposed by the CLI.
-- Terms: OpenAI Terms of Use, effective 2026-01-01, "Ownership of content" (user owns Output; output may not be
-  unique). No ownership or clearance beyond that evidence is claimed.
+- Terms: OpenAI Terms of Use, effective 2026-01-01, "Ownership of content" (user owns Output; output may not be unique).
+  No ownership or clearance beyond that evidence is claimed.
+
+## Final derivation
+
+`derive-frames.py --body-height 55 --cell 32x64` on `source-v2.png`: flood-keyed background, premultiplied Lanczos to a
+**55 px body** matching Hero and Mum, binary alpha, baseline row 62. Bbox `(4,8)-(27,63)`, margins 4 px left / 4 px
+right, no stray pure-white pixels. Head is about one third of body height; legs are short, as in the cast.
+
+`plate-v2.png` shows Hero, Mum and Pip at **1× and 8×**.
+
+## Superseded v1 (evidence only)
+
+`prompt.txt`, `source.png`, session `01a246be…`, derived at 53 px: the head read smaller, the legs longer and the
+satchel/potion cluster collapsed into spots at 1× (#4660, #4661). Kept for comparison; not the candidate.
 
 ## Next (only after independent review)
 
-Generate the four-direction standing/walk set and the healing/support poses from this front design as the identity
-anchor, one reviewed slice at a time; keep Hero and Mum untouched. Until then this stays a candidate: no batch, no
-acceptance, no family or manifest wiring.
+Generate the four-direction standing/walk set and the healing/support poses from this front anchor, one reviewed slice at
+a time; keep Hero and Mum untouched. No batch, no acceptance, no family or manifest wiring until then.
