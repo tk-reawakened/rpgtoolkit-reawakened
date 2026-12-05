@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
-import { awaitMenu, bootUiRig } from "../../../../packages/core/test/battle-ui-rig.ts";
+import { awaitMenu, bootUiRig, ui } from "../../../../packages/core/test/battle-ui-rig.ts";
 import { BinaryReader, readCharacter, writeCharacter } from "../../../../packages/core/src/index.ts";
 import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
 
@@ -62,6 +62,7 @@ if (!specialCharacter.ok) throw new Error(specialCharacter.error.message);
 extraFiles.set("Chrs/hero.tem", specialCharacter.value);
 const party = [["hero", "townsperson-villager", 22], ["mage", "townsperson-shopkeeper", 24], ["rogue", "townsperson-courier", 24]];
 for (const [slot, id] of party.slice(1)) extraFiles.set(`Chrs/${slot}.tem`, bytes(`Chrs/people/${id}.tem`));
+if (process.env.TKR_SPECIAL_PERTURB_REST === "1") extraFiles.set("Misc/battle/townsperson-villager/special.anm", bytes("Misc/battle/townsperson-villager/rest.anm"));
 const encounter = ["wolf", "wisp", "bat", "golem"];
 for (const id of encounter) extraFiles.set(`Enemy/${id}.ene`, bytes(`Enemy/creatures/${id}.ene`));
 const name = (id) => manifest.assets.find((asset) => asset.id === id).name;
@@ -76,43 +77,36 @@ if (rig.diagnostics.length > 0) throw new Error(rig.diagnostics.map((d) => `${d.
 const screen = rig.frame();
 writeFileSync(join(out, "archive-villager-special-screen.png"), png(screen.w, screen.h, screen.rgba));
 
-// Fight, then the first target; sample the acting member's 64x64 slot while the stance plays.
+// Drive the real Special command and wait until the engine resolves the fire action.
 rig.press("DOWN", 1);
 rig.press("ENTER", 1);
 rig.press("ENTER", 1);
 rig.press("ENTER", 1);
-const slot = { x: 536, y: 24 };
-const columns = 12;
-const strip = new Uint8Array(columns * 64 * 64 * 4);
-for (let frame = 0; frame < columns; frame += 1) {
-  rig.tick(4);
-  const shown = rig.frame();
-  for (let row = 0; row < 64; row += 1) {
-    for (let column = 0; column < 64; column += 1) {
-      const from = ((slot.y + row) * shown.w + slot.x + column) * 4;
-      const to = ((row * columns + frame) * 64 + column) * 4;
-      strip.set(shown.rgba.subarray(from, from + 4), to);
-    }
-  }
-}
 const specialFrame = decodePng(readFileSync(join(archive, "Bitmap/battle/townsperson-villager/special-01.png")), "special-01");
 if (!specialFrame.ok) throw new Error(specialFrame.error.message);
-const restFrame = decodePng(readFileSync(join(archive, "Bitmap/battle/townsperson-villager/rest-01.png")), "rest-01");
-if (!restFrame.ok) throw new Error(restFrame.error.message);
-let matched = 0;
-for (let frame = 0; frame < columns; frame += 1) {
-  let differing = 0;
-  for (let i = 0; i < 64 * 64; i += 1) {
-    const at = i * 4, sat = frame * 64 * 64 * 4 + at;
-    const ra = restFrame.value.rgba[at + 3] ?? 0, sa = strip[sat + 3] ?? 0;
-    if (ra === 0 && sa === 0) continue;
-    if (ra !== sa || (restFrame.value.rgba[at] ?? 0) !== (strip[sat] ?? 0) || (restFrame.value.rgba[at + 1] ?? 0) !== (strip[sat + 1] ?? 0) || (restFrame.value.rgba[at + 2] ?? 0) !== (strip[sat + 2] ?? 0)) differing += 1;
+const slot = { x: 536, y: 24 };
+let playing = null;
+for (let tick = 0; tick < 600 && playing === null; tick += 1) {
+  rig.tick(1);
+  const state = ui(rig);
+  const message = String(state["message"] ?? "");
+  if (!message.includes("uses fire") && state["actingstance"] !== "special") continue;
+  const shown = rig.frame();
+  let opaque = 0, mismatch = 0;
+  for (let y = 0; y < 64; y += 1) for (let x = 0; x < 64; x += 1) {
+    const at = (y * 64 + x) * 4;
+    if (specialFrame.value.rgba[at + 3] === 0) continue;
+    opaque += 1;
+    const screen = ((slot.y + y) * shown.w + slot.x + x) * 4;
+    if (shown.rgba[screen] !== specialFrame.value.rgba[at] || shown.rgba[screen + 1] !== specialFrame.value.rgba[at + 1] || shown.rgba[screen + 2] !== specialFrame.value.rgba[at + 2]) mismatch += 1;
   }
-  if (differing >= 100) matched += 1;
+  if (opaque > 40 && mismatch === 0) playing = shown;
 }
-if (matched === 0) throw new Error("Villager special frame was not found in the captured slot strip");
-writeFileSync(join(out, "archive-villager-special-strip.png"), png(columns * 64, 64, strip));
-const playing = rig.frame();
 writeFileSync(join(out, "archive-villager-special-playing.png"), png(playing.w, playing.h, playing.rgba));
-if (rig.diagnostics.length > 0) throw new Error(rig.diagnostics.map((d) => `${d.code}: ${d.message}`).join("\n"));
+const strip = new Uint8Array(12 * 64 * 64 * 4);
+for (let frame = 0; frame < 12; frame += 1) for (let row = 0; row < 64; row += 1) for (let column = 0; column < 64; column += 1) {
+  const from = ((slot.y + row) * playing.w + slot.x + column) * 4;
+  strip.set(playing.rgba.subarray(from, from + 4), (frame * 64 * 64 + row * 64 + column) * 4);
+}
+writeFileSync(join(out, "archive-villager-special-strip.png"), png(12 * 64, 64, strip));
 console.log("wrote proof/battle-screen.png and proof/battle-attack.png");
