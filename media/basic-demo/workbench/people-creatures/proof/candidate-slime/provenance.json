@@ -139,5 +139,115 @@
       "sha256": "1584175e1d027f5169483ff33b6a874d449e3eed9d6351f9bbd3a348d9ce31b9",
       "bytes": 27581
     }
+  },
+  "hop": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-slime-anim -i <source-rest.png> -i <slime world atlas> -i <hero atlas> - < prompt-hop.txt",
+    "session": "01a24702-5720-7be0-8dd2-9e9aa1ab4584",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/prompt-hop.txt",
+      "sha256": "e1e06bbffc05200e2a69a6e162bf76e110bc5f5d874c93f38e54bebd6d848138",
+      "bytes": 1266
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/source-hop.png",
+      "sha256": "3da8240487efdaf466e17670725dcfcd25fe5a55cdcaa6b518089cf842f6ef9a",
+      "bytes": 1216226
+    },
+    "derived": {
+      "squash": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-squash-32x64.png",
+        "sha256": "52df2edde3e1a43b7ca4295426481441a8ffd8a7f15c8016e7f6d29778e13ed2",
+        "bytes": 1095
+      },
+      "hopAir": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-hop-air-32x64.png",
+        "sha256": "2aea92319f7798be0b4c264984cfbb0ebc0f3cb2049e3c47c365f060b9e327e7",
+        "bytes": 1366
+      }
+    },
+    "anm": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/candidate-hop-south.anm",
+      "sha256": "22c585a5e6d74a6875db23de2eda9651f4c66b003114467c1012b2f36e11748a",
+      "bytes": 149
+    },
+    "readback": {
+      "file": "candidate-hop-south.anm",
+      "frames": [
+        "slime-world-32x64.png",
+        "slime-hop-air-32x64.png",
+        "slime-squash-32x64.png",
+        "slime-world-32x64.png"
+      ],
+      "delay": 0.15,
+      "width": 32,
+      "height": 64
+    },
+    "proof": {
+      "clip": "candidate-hop-south.anm",
+      "cadenceSeconds": 0.15,
+      "frames": [
+        {
+          "pose": "rest",
+          "bbox": [
+            2,
+            43,
+            29,
+            63
+          ],
+          "margins": [
+            2,
+            3
+          ],
+          "height": 20,
+          "width": 27,
+          "darkFacePixels": 27
+        },
+        {
+          "pose": "hop",
+          "bbox": [
+            3,
+            27,
+            29,
+            50
+          ],
+          "margins": [
+            3,
+            3
+          ],
+          "height": 23,
+          "width": 26,
+          "darkFacePixels": 34
+        },
+        {
+          "pose": "squash",
+          "bbox": [
+            2,
+            50,
+            30,
+            63
+          ],
+          "margins": [
+            2,
+            2
+          ],
+          "height": 13,
+          "width": 28,
+          "darkFacePixels": 19
+        }
+      ],
+      "checks": {
+        "insideCell": true,
+        "minMarginPx": 2,
+        "eyesReadable": true,
+        "squashWithinCellAtMax": [
+          2,
+          2
+        ],
+        "airborneBaseLifted": true
+      },
+      "note": "Four-frame hop (rest, air, squash, rest) at 0.15 s. The air frame is lifted 12 px; squash keeps 2 px side margins and 19 dark face pixels; hop 34; rest 27."
+    },
+    "note": "Hop air frame lifted 12 px after derivation; squash derived at 2 px side margins. Eyes readable (19/34/27 dark face px).",
+    "recordedAt": "2026-12-05T16:22:48+00:00"
   }
 }

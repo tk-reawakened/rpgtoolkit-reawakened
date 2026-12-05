@@ -42,6 +42,16 @@ teeth, weapon or crown. Hard pixel edges and a limited palette.
 premultiplied Lanczos, binary alpha, baseline row 62. `--fit-height` was rejected for the world cel because `place()`
 re-scales to the cell and clipped the puddle; `--body-height` keeps the intended scale.
 
+## Hop clip (squash/hop, margin and eye proof)
+
+- `candidate-hop-south.anm` — four frames at 0.15 s: rest -> airborne hop -> landing squash -> rest, written with the
+  project writer and read back with `readAnimation` (`slime-anim.json`).
+- Frames: `slime-world-32x64.png` (rest, 20 px body), `slime-hop-air-32x64.png` (lifted 12 px, 23 px body,
+  3 px side margins), `slime-squash-32x64.png` (13 px body, 28 wide, **2 px side margins** at maximum squash).
+- `plate-hop-cadence.gif` (150 ms), `plate-hop-strip.png` (rest/hop/squash at 4x), `hop-proof.json`.
+- Eyes stay readable through the squash: 19 dark face pixels in the squash, 34 in the hop, 27 in the rest; all poses
+  are inside the cell (`hop-proof.json`). Band and base remain visible and intact at the squash.
+
 ## Next (only after independent review)
 
 The required world directional clips and the battle stance set are built after this design is reviewed, as a separate
