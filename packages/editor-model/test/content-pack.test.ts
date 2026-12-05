@@ -162,7 +162,7 @@ test("the bytes that passed verification are the bytes written, even if a reader
   const shifty = { ...planned.plan, files: planned.plan.files.map((file) => file.path === target ? { ...file, read: () => (reads++ === 0 ? original : new Uint8Array([9, 9, 9])) } : file) };
   const checked = await verifyContentInstall(shifty);
   ok(checked.ok);
-  const written = contentContribution(shifty, checked.ok ? checked.files : undefined).files.find((file) => file.path === target)!.bytes;
+  const written = contentContribution(shifty, checked.files).files.find((file) => file.path === target)!.bytes;
   deepEqual(Buffer.from(written), Buffer.from(original), "the verified read is what project creation receives");
   equal(reads, 1, "contribution never re-reads a file after verification");
 });
@@ -291,7 +291,7 @@ test("the contents summary before writing is the plan's own numbers, and the pla
   match(text, /random battles disabled/);
   const checked = await verifyContentInstall(planned.plan);
   ok(checked.ok);
-  const contribution = contentContribution(planned.plan, checked.ok ? checked.files : undefined);
+  const contribution = contentContribution(planned.plan, checked.files);
   deepEqual(contribution.files.map((file) => file.path), planned.plan.files.map((file) => file.path));
   deepEqual(contribution.main, { initBoard: "home.brd", initChar: "rowan.tem", startupPrg: "", menuPlugin: "tk3menu.dll", fightPlugin: "tk3fight.dll", fightingDisabled: 1 });
   const project = planNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] });
@@ -428,7 +428,6 @@ test("a theme selection installs only its named dependency files through creatio
     workspace,
     services: {
       fs: host.fs,
-      dialogs: host.dialogs,
       packageExport: {
         async sha256(bytes: Uint8Array) { return platformOk(createHash("sha256").update(bytes).digest("hex")); },
         async downloadFile() { return platformOk(undefined); },
