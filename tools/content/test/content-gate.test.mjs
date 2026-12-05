@@ -114,5 +114,16 @@ test("generator validates every catalog entry, including a broken non-theme pack
   const theme = pack("generator-theme", "theme", [{ id: "aaa", version: "1.0.0" }], { "Bitmap/theme/generator.png": Buffer.from("theme"), "Notices/generator-theme.md": notice }, { aaa: selection });
   let message = "";
   try { validateSelections([selected, unselected, theme]); } catch (error) { message = error instanceof Error ? error.message : String(error); }
-  ok(/install is invalid|animation closure is invalid/.test(message), message);
+  ok(/zzz[\s\S]*Misc\/shared\.anm/.test(message), `the broken root must be named with its path: ${message}`);
+
+  // Two independently valid packs share an animation path but reference different frames. A global path map would
+  // check aaa against zzz's north clip and reject the valid east selection; the planned supplier read must pass.
+  const northClip = new Uint8Array(readFileSync(join(repo, "content", "basic-demo", "opening", "files", "Misc", "characters", "hero", "walk-north.anm")));
+  const northFrames = {};
+  for (const name of ["north-01.png", "north-02.png", "north-03.png", "north-04.png"]) northFrames[`Bitmap/characters/hero/${name}`] = new Uint8Array(readFileSync(join(repo, "content", "basic-demo", "opening", "files", "Bitmap", "characters", "hero", name)));
+  const eastValid = pack("aaa", "library", [], { "Misc/shared.anm": validClip, ...frames, "Notices/aaa.md": notice }, undefined);
+  const northValid = pack("zzz", "library", [], { "Misc/shared.anm": northClip, ...northFrames, "Notices/zzz.md": notice }, undefined);
+  let successMessage = "";
+  try { validateSelections([eastValid, northValid]); } catch (error) { successMessage = error instanceof Error ? error.message : String(error); }
+  ok(successMessage === "", `two valid suppliers at one path must both pass: ${successMessage}`);
 });
