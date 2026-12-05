@@ -76,12 +76,21 @@ const centroid = (points) => points.length ? Math.round((points.reduce((sum, p) 
 const nearColour = [116, 74, 50], farColour = [78, 50, 34];
 const transitions = [];
 let lastFrame = null;
+let ticksChecked = 0, missingBlits = 0, clippedBlits = 0, tickPixelMismatches = 0;
 let pendingAssets = [];
 for (let i = 0; i < 1600 && transitions.length < 9; i += 1) {
   const report = engine.advance(1, pendingAssets); pendingAssets = [];
   for (const request of report.requests) if (request.kind === "asset") pendingAssets.push({ tick: report.tickAfter, event: { kind: "asset", reqId: request.reqId, bytes: files.get(request.key) ?? null } });
   const player = latest?.sprites?.players?.[0]; if (player === undefined) continue;
-  const shot = render(); if (shot === null) continue;
+  const shot = render(); if (shot === null) { if (transitions.length === 0) continue; missingBlits += 1; throw new Error(`missing actor blit at tick ${latest.time.tick}`); }
+  ticksChecked += 1;
+  if (shot.dst.x < 0 || shot.dst.y < 0 || shot.dst.x + shot.dst.w > shot.width || shot.dst.y + shot.dst.h > shot.height) { clippedBlits += 1; throw new Error(`clipped actor blit at tick ${latest.time.tick}`); }
+  const tickDecoded = decodePng(files.get(shot.asset), shot.asset); if (!tickDecoded.ok) throw new Error(tickDecoded.error.message);
+  for (let y = 0; y < 64; y += 1) for (let x = 0; x < tickDecoded.value.w; x += 1) {
+    const at = (y * tickDecoded.value.w + x) * 4; if (tickDecoded.value.rgba[at + 3] === 0) continue;
+    const screen = ((shot.dst.y + y) * shot.width + shot.dst.x + x) * 4;
+    if (shot.rgba[screen] !== tickDecoded.value.rgba[at] || shot.rgba[screen + 1] !== tickDecoded.value.rgba[at + 1] || shot.rgba[screen + 2] !== tickDecoded.value.rgba[at + 2]) tickPixelMismatches += 1;
+  }
   const frameName = shot.asset.split("/").at(-1).replace(".png", "");
   if (frameName === lastFrame) continue;
   lastFrame = frameName;
@@ -102,7 +111,7 @@ for (let i = 0; i < 1600 && transitions.length < 9; i += 1) {
   if (runStart !== null) centres.push((runStart + previous) / 2);
   transitions.push({
     frame: frameName, tick: latest.time.tick, actorX: player.x, screenDstX: shot.dst.x,
-    bootClusters: centres, worldBootClusters: centres.map((centre) => Math.round((player.x + centre) * 10) / 10),
+    bootClusters: centres, worldBootClusters: centres.map((centre) => Math.round((player.x - 16 + centre) * 10) / 10),
     opaque, mismatched, rgba: shot.rgba.slice(), width: shot.width, height: shot.height, shot,
   });
 }
@@ -113,8 +122,15 @@ const allCadence = transitions.slice(1).map((frame, index) => frame.tick - trans
 const steady = transitions.slice(4);
 const steadyCadence = steady.slice(1).map((frame, index) => frame.tick - steady[index].tick);
 const steadyActorDeltas = steady.slice(1).map((frame, index) => frame.actorX - steady[index].actorX);
-if (steadyCadence.some((gap) => gap < 7 || gap > 8)) throw new Error(`installed candidate cadence was unexpected: ${steadyCadence.join(",")}`);
-if (steadyActorDeltas.some((delta) => delta !== 8 && delta !== 12)) throw new Error(`installed candidate actor advance was unexpected: ${steadyActorDeltas.join(",")}`);
+if (steadyCadence.some((gap) => gap !== 9)) throw new Error(`installed candidate cadence was unexpected: ${steadyCadence.join(",")}`);
+if (steadyActorDeltas.some((delta) => delta !== 12)) throw new Error(`installed candidate actor advance was unexpected: ${steadyActorDeltas.join(",")}`);
+const planted = {
+  nearWorld: [steady[0].worldBootClusters.at(-1), steady[1].worldBootClusters[0], steady[2].worldBootClusters[0]],
+  farWorld: [steady[2].worldBootClusters.at(-1), steady[3].worldBootClusters[0], steady[4].worldBootClusters[0]],
+};
+planted.nearSpreadPx = Math.max(...planted.nearWorld) - Math.min(...planted.nearWorld);
+planted.farSpreadPx = Math.max(...planted.farWorld) - Math.min(...planted.farWorld);
+if (planted.nearSpreadPx > 0.75 || planted.farSpreadPx > 0.75) throw new Error(`installed candidate planting failed: ${JSON.stringify(planted)}`);
 for (let i = 0; i < steady.length; i += 1) writeFileSync(`${out}/east-walk-installed-${i + 1}.png`, png(steady[i].width, steady[i].height, steady[i].rgba));
 const report = {
   pack, direction: "east",
@@ -124,7 +140,9 @@ const report = {
   allTransitionCadenceTicks: transitions.slice(1).map((frame, index) => frame.tick - transitions[index].tick),
   steadyCadenceTicks: steadyCadence,
   actorDeltasPx: steadyActorDeltas,
-  note: "Actual installed candidate sprites and clips. Engine cadence and actor deltas are recorded; the candidate art is not the fixed archive family and no planting claim is made.",
+  planted,
+  tickChecks: { ticksChecked, missingBlits, clippedBlits, tickPixelMismatches },
+  note: "Actual installed candidate sprites and clips with contact lower halves shifted for a 12 px planted step. Engine cadence and actor deltas are recorded; the candidate art is not the fixed archive family and no planting claim is made.",
 };
 writeFileSync(`${out}/east-walk-installed-report.json`, JSON.stringify(report, null, 2) + "\n");
-console.log(JSON.stringify({ cadence: steadyCadence, actorDeltas: steadyActorDeltas }, null, 2));
+console.log(JSON.stringify({ cadence: steadyCadence, actorDeltas: steadyActorDeltas, planted }, null, 2));

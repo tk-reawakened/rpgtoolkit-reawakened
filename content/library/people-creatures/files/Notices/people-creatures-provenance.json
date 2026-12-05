@@ -654,19 +654,19 @@
       "inputs": [
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
-          "sha256": "6cc622d6b67e961b00d5b9688dfd1cd92150043cc0097b4567957a951b9da483"
+          "sha256": "13a9e3a027b708d8702ed1001db01da92a57c7d77019a89d2eda64c46e322127"
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
-          "sha256": "2194bde5e46d153bb3d79538b1ded5389c486462a0fb73f656f405cec65b6661"
+          "sha256": "8f479f69b1a6f96e436c31de1a3f7ca0c5a506cf42a9a07c9eab53baab29c3f5"
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
-          "sha256": "f19c40648cfdc177d2657af163570d02a606fbb375594aa083ea3615c9d8088b"
+          "sha256": "87252095b615d420ea33e3742893d581a39aeb19794142c1dc236c28922f7548"
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
-          "sha256": "db9730d94d7ad4a5a269fcff62b04b1dbe133d6a5f9fe5796a60a7a099bca8f0"
+          "sha256": "c02fe086dc34025ad872d5f464dfd021186c2f11b793aaf4c96ffe40ad25cad9"
         }
       ],
       "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
@@ -798,19 +798,19 @@
       "inputs": [
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
-          "sha256": "6dc85e720a17579e248d0ea3e5640e547fe43110710ae71a46b014b1d5998c5f"
+          "sha256": "db600cc5562498fdacd0f72b569eb1bc9ebe34296938e7f72f0d7dc72b268d68"
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
-          "sha256": "d5b1054218828007b8fe9ea2690f25d7bc8802d81682f51873639d36b313d14f"
+          "sha256": "b25077db03ef9a83a80b30933fb0a11baf6e630f40299e43644aaf9832c239f6"
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
-          "sha256": "a9cf160d7d1f514fd9a9804718ba47d658dc6dd04c90d6191cab9b038b80d5c7"
+          "sha256": "6d5a73819b9aa86cb377ac66c80d5a926bf9a398fb8698f224fd0bbb983f32ee"
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
-          "sha256": "357b726f5ae47f605ce5b72fb35cb8b9d4834aa916cb984b2a1d0fc8fe589f54"
+          "sha256": "791bb460aa09c766a9c1015860e13c1fd88534864a02c039d99aad1ba7d7d210"
         }
       ],
       "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
