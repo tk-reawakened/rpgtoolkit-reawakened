@@ -22,4 +22,8 @@ The wisp has no legs; its four-frame hover is its movement animation. `candidate
 
 ## Battle stances
 
-Five generated battle poses at 30 px in 64×64 cells (margins ≥17), written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.
+Five battle poses in 64×64 cells, re-cropped per source figure run after review (no neighbour fragments or cut edges; wide die poses fitted smaller with ≥1 px margins), written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.
+
+## Directional hover correction
+
+All four directions now have generated four-frame hover cycles (`plate-hover-*.png`), not the earlier two-frame south clip; the README statement matches the bytes.

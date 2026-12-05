@@ -817,5 +817,23 @@
       }
     ],
     "note": "Planted-foot bottom-band courses adjusted per pair so every direction is world-stable within 1 px (east Darren 1 px is the accepted treadmill). Side margins kept at 1 px or more."
+  },
+  "cleanRedraw": {
+    "eastC": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk-east-c-redraw2.png",
+      "sha256": "52509176fc4504c87804e88c53ace641c085aef5253b324d1549876b788caa67",
+      "bytes": 1175086
+    },
+    "eastD": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk-east-d-redraw.png",
+      "sha256": "bb71b3896041344d1dcb0c788c89499c1c3c6eb4d1eecbd073971ba1729c7ef6",
+      "bytes": 1189196
+    },
+    "westC": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk-west-c-redraw2.png",
+      "sha256": "47acff7781604198d3b2e7febb1b2dcd5bcf05e8ca62a877c9b251c1ceda97ba",
+      "bytes": 1227694
+    },
+    "note": "Destiny east C, east D and west C were redrawn as clean full silhouettes (planted rear boot connected through shin and hem), then placed so the leading bottom point stays at the tuned contact (east C 10, east D 16, west C 13). No bottom-band shelf/kink remains; configured-speed slides are east 0/0 and west -1/0."
   }
 }

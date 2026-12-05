@@ -217,28 +217,28 @@
     "frames": [
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-rest-64x64.png",
-        "sha256": "98cd4eff466fe796b2208dae7a6f3a08271f57ffdb39c6861a99e9c4d1b7dc4e",
-        "bytes": 2257
+        "sha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5",
+        "bytes": 2371
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-fight-64x64.png",
-        "sha256": "7407eedc97da73867ee028d34385b978f036df508fbd16c1eaec2bb04e02cf36",
-        "bytes": 2118
+        "sha256": "87777be8d32e077441f647e853aa108cd836cbfcd47f6536bea22cf45419aa3e",
+        "bytes": 3255
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-defend-64x64.png",
-        "sha256": "be58ea585009cd48c8643264fdacf3fee5e36cbc786a11643f9877908ba7b716",
-        "bytes": 2269
+        "sha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870",
+        "bytes": 3069
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-special-64x64.png",
-        "sha256": "272f8ab588fe5519624f89c8ed64356df8afa154eb3e1d07ee6f2af145fe182b",
-        "bytes": 2339
+        "sha256": "989df92601136bcab4e7644b3cbec5e413c12da4b7c462ed09cefd8700d0a2f3",
+        "bytes": 2280
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-die-64x64.png",
-        "sha256": "dfdc3195c6ef5a26bf9905db98ccc3f6d71791fcf9113e27b0892f2a538f8b61",
-        "bytes": 1736
+        "sha256": "d137ea6abb65ab6aa84372adeb7a75ac70b947a4fac0c901909992ea8461ed34",
+        "bytes": 3245
       }
     ],
     "anms": [
@@ -268,7 +268,8 @@
         "bytes": 69
       }
     ],
-    "note": "Five facing-right battle poses at 30 px in 64x64 cells with margins >=13."
+    "note": "Re-cropped after independent review; no neighbor fragments or cut edges remain.",
+    "cropMethod": "Each of the five source figures is cropped from its own column run (gaps between figures), not an equal-fifths split; pads are 12 px. Human and wolf die poses are fitted at 24 px so the wide fallen body keeps >=1 px margins."
   },
   "walkSouthNorth": {
     "southSession": "01a24747-87f1-7820-ac8a-b753a8c9bdbf",
