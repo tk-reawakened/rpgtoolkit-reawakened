@@ -604,9 +604,8 @@ function clipBlit(command: BlitCommand, clip: Rect): BlitCommand | null {
 }
 
 /**
- * E-31 (a `normal` blit replaces pixels and ignores alpha, so the redraw must be `translucent`): the parts of a sprite that higher-layer tiles cover are drawn again, translucently, over those tiles so the
- * sprite stays visible behind trees and roofs. The redraw is clipped to the covering tile cells; a sprite blended
- * with its own opaque pixels is unchanged, so cells that only partly cover the sprite do not alter the rest of it.
+ * E-31 (a `normal` blit replaces pixels and ignores alpha, so the redraw must be `translucent`): higher-layer tiles and positioned images are drawn again over the sprite so it stays visible behind trees and roofs.
+ * The redraw is clipped to opaque covering pixels; transparent image gaps are not cover. A sprite blended with its own opaque pixels is unchanged.
  */
 function emitCoveredSprite(
   commands: DrawCommand[],
@@ -614,24 +613,43 @@ function emitCoveredSprite(
   board: WorldBoard,
   view: BoardView,
   layers: readonly WorldLayer[],
+  imageCache: UnderImageCache | undefined,
 ): void {
-  if (spritePercent(view) <= 0 || sprite.layer >= layers.length) return;
+  if (spritePercent(view) <= 0 || sprite.layer > layers.length) return;
   if (isIsometric(coordLayout(board.coordType))) return;
   const frames = translucentFrames(sprite, board, view, layers);
   if (frames.length === 0) return;
+  if (imageCache !== undefined && imageCache.images === undefined) imageCache.images = underImagesForView(board, view);
   for (const frame of frames) {
     const firstX = Math.floor((frame.dst.x + view.camera.x) / TILE_SIZE);
     const lastX = Math.floor((frame.dst.x + frame.dst.w - 1 + view.camera.x) / TILE_SIZE);
-    const firstY = Math.floor((frame.dst.y + view.camera.y) / TILE_SIZE);
-    const lastY = Math.floor((frame.dst.y + frame.dst.h - 1 + view.camera.y) / TILE_SIZE);
-    for (let ty = Math.max(0, firstY); ty <= Math.min(board.sizeY - 1, lastY); ty += 1) {
+    for (let row = 0; row < frame.dst.h; row += 1) {
+      const screenY = frame.dst.y + row;
+      const ty = Math.floor((screenY + view.camera.y) / TILE_SIZE);
+      if (ty < 0 || ty >= board.sizeY) continue;
+      const coverage: Array<[number, number]> = [];
       for (let tx = Math.max(0, firstX); tx <= Math.min(board.sizeX - 1, lastX); tx += 1) {
         let covered = false;
         for (let index = Math.max(1, sprite.layer); index < layers.length; index += 1) {
           if ((layers[index]?.tiles[ty * board.sizeX + tx] ?? null) !== null) { covered = true; break; }
         }
-        if (!covered) continue;
-        const clipped = clipBlit(frame, { x: tx * TILE_SIZE - view.camera.x, y: ty * TILE_SIZE - view.camera.y, w: TILE_SIZE, h: TILE_SIZE });
+        if (covered) {
+          const left = tx * TILE_SIZE - view.camera.x;
+          coverage.push([Math.max(left, frame.dst.x), Math.min(left + TILE_SIZE, frame.dst.x + frame.dst.w)]);
+        }
+      }
+      for (let layerNum = Math.max(1, sprite.layer + 1); layerNum <= layers.length; layerNum += 1) {
+        for (const { blit, texture } of imageCache?.images?.get(layerNum) ?? []) {
+          if (screenY < blit.dst.y || screenY >= blit.dst.y + blit.dst.h) continue;
+          const rowImage = clipBlit(blit, { x: frame.dst.x, y: screenY, w: frame.dst.w, h: 1 });
+          if (rowImage === null) continue;
+          const imageCoverage: Array<[number, number]> = [];
+          addImageCoverage(imageCoverage, rowImage, texture);
+          coverage.push(...imageCoverage);
+        }
+      }
+      for (const [x, end] of mergeIntervals(coverage)) {
+        const clipped = clipBlit(frame, { x, y: screenY, w: end - x, h: 1 });
         if (clipped !== null) commands.push(clipped);
       }
     }
@@ -859,12 +877,15 @@ function composeBoardView(view: BoardView): DrawList {
       if (command !== null) commands.push(command);
     }
   }
+  const layers = view.layers ?? board.layers;
   const sortedSprites = (view.include.sprites && view.sprites !== undefined && view.sprites.length > 0)
     ? sortSprites(view.sprites, view.alpha, camera.y)
     : [];
-  const imageCache: UnderImageCache | undefined = view.include.images && (board.images?.length ?? 0) > 0
-    && (board.vectors?.length ?? 0) > 0 && sortedSprites.length > 0 ? {} : undefined;
-  const layers = view.layers ?? board.layers;
+  const hasHigherNormalImages = sortedSprites.some((sprite) => (board.images ?? []).some((image) =>
+    image.layer > sprite.layer && image.drawType === 0 && image.cells === undefined));
+  const needsImageCache = sortedSprites.length > 0 && (board.images?.length ?? 0) > 0
+    && ((board.vectors?.length ?? 0) > 0 || hasHigherNormalImages);
+  const imageCache: UnderImageCache | undefined = view.include.images && needsImageCache ? {} : undefined;
   const layout = coordLayout(board.coordType);
   for (let layerIndex = 0; layerIndex < layers.length; layerIndex += 1) {
     const layer = layers[layerIndex];
@@ -901,7 +922,7 @@ function composeBoardView(view: BoardView): DrawList {
     }
   }
   if (view.include.sprites) {
-    for (const sprite of sortedSprites) emitCoveredSprite(commands, sprite, board, view, layers);
+    for (const sprite of sortedSprites) emitCoveredSprite(commands, sprite, board, view, layers, imageCache);
   }
   if (view.include.sprites && sortedSprites.length > 0) {
     const higherSprites = sortedSprites.filter((s) => s.layer > layers.length);

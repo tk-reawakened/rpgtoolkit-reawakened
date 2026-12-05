@@ -428,7 +428,7 @@ test("the compiled supplied tree renders its actual canopy gap and opaque leaves
   const anchorY = 160;
   const placement = { instanceId: "tree", pack: NATURE_PACK, asset: treeAsset.id, floor: "canopy", x: anchorX, y: anchorY };
   const underPoints = treeAsset.under![0]!.points.map(([x, y]) => ({ x: anchorX + x, y: anchorY + y }));
-  const outputs = await compile(scenePath, baseScene({ start: { x: anchorX - 16, y: anchorY - 16 }, packs: [placement], canopyLayer: true, startFloor: "canopy" }));
+  const outputs = await compile(scenePath, baseScene({ start: { x: anchorX - 16, y: anchorY - 16 }, packs: [placement], canopyLayer: true }));
   const board = decodedBoard(boardBytes(outputs, scenePath), "Boards/start.brd");
   const treeImage = board.images[0];
   ok(treeImage !== undefined);
@@ -446,7 +446,7 @@ test("the compiled supplied tree renders its actual canopy gap and opaque leaves
   ok(heroBlit?.kind === "blit" && "asset" in heroBlit.source, "the real draw list contains the Hero's supplied animation frame");
   const treeBlit = drawList.commands.find((command) => command.kind === "blit" && "asset" in command.source && command.source.asset === assetKey(`bitmap/${treeImage.file}`));
   ok(treeBlit?.kind === "blit" && "asset" in treeBlit.source, "the real draw list contains the compiled tree image");
-  equal(player.layer, treeImage.layer, "the Hero shares the canopy layer so the under vector can redraw canopy pixels over the sprite");
+  ok(player.layer < treeImage.layer, "the Hero is on the lower ground layer and the released canopy is above it");
   const treeBytes = outputsAndFiles.get(assetKey(`bitmap/${treeImage.file}`));
   ok(treeBytes !== undefined, `the compiled board's generated tree crop is in the runtime package: ${treeImage.file}`);
   const treeTexture = decodeAssetTexture(assetKey(`bitmap/${treeImage.file}`), treeBytes);
@@ -506,7 +506,7 @@ test("the compiled supplied tree renders its actual canopy gap and opaque leaves
   }
   ok(selectedGap !== undefined && selectedLeaf !== undefined, `the supplied tree has an actor-overlapped transparent gap adjacent to opaque canopy inside its walk-behind polygon: ${JSON.stringify({ actor: { x: player.x, y: player.y, dst: heroBlit.dst, src: heroBlit.src }, tree: { dst: treeBlit.dst, src: treeBlit.src, rect: treeImage, under: screenUnderPoints }, samples: { underSamples, actorSamples, transparentSamples, opaqueSamples } })}`);
   const screenPixel = (x: number, y: number) => rgbaAt(runtime.screen.rgba, runtime.screen.width, x, y);
-  const actorOnlyOutputs = await compile(scenePath, baseScene({ start: { x: anchorX - 16, y: anchorY - 16 }, packs: [], canopyLayer: true, startFloor: "canopy" }));
+  const actorOnlyOutputs = await compile(scenePath, baseScene({ start: { x: anchorX - 16, y: anchorY - 16 }, packs: [], canopyLayer: true }));
   const actorOnly = runSceneryLaunch({
     files: gameFiles({ outputs: actorOnlyOutputs }),
     mainFile: "main.gam",
@@ -517,7 +517,7 @@ test("the compiled supplied tree renders its actual canopy gap and opaque leaves
   });
   const actorOnlyPixel = rgbaAt(actorOnly.screen.rgba, actorOnly.screen.width, selectedGap.x, selectedGap.y);
   deepEqual(screenPixel(selectedGap.x, selectedGap.y), actorOnlyPixel, "the Hero remains visible through the actual transparent canopy gap");
-  const unobstructedOutputs = await compile(scenePath, baseScene({ start: { x: 32, y: 32 }, packs: [placement], canopyLayer: true, startFloor: "canopy" }));
+  const unobstructedOutputs = await compile(scenePath, baseScene({ start: { x: 32, y: 32 }, packs: [placement], canopyLayer: true }));
   const unobstructed = runSceneryLaunch({
     files: gameFiles({ outputs: unobstructedOutputs }),
     mainFile: "main.gam",
