@@ -490,8 +490,8 @@ def main() -> int:
             if worst:
                 failures += 1
     failures += check_interior_wood_seams()
-    print("independent seam proof:", "FAILED" if failures else
-          "every legal terrain pair and mixed wood-floor join match source references")
+    print("independent tile-output proof:", "FAILED" if failures else
+          "all reduced-neighborhood tile outputs and mixed wood-floor joins match source references")
     return 1 if failures else 0
 
 

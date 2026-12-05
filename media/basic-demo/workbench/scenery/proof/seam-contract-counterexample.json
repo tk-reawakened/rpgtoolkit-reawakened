@@ -1,0 +1,80 @@
+{
+  "diagnostic": "47-state omitted diagonal whole-scene seam counterexamples",
+  "a_state": {
+    "inside": true,
+    "bits": {
+      "n": 0,
+      "e": 0,
+      "s": 1,
+      "w": 0
+    }
+  },
+  "legal_east_neighbors": [
+    {
+      "inside": false,
+      "bits": {
+        "n": 0,
+        "e": 0,
+        "s": 0,
+        "w": 1
+      }
+    },
+    {
+      "inside": false,
+      "bits": {
+        "n": 0,
+        "e": 0,
+        "s": 1,
+        "w": 1,
+        "sw": 1
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "transition": "water-on-grass",
+      "seed": 202,
+      "shared_tile_id_for_a": "water-on-grass-n0e0s1w0",
+      "same_a_tile_id": true,
+      "source_a_differing_pixels": 40,
+      "source_a_max_rgb_delta": 169,
+      "compiled_a_is_one_asset": true,
+      "source_a_matches_compiled_pixels": [
+        1024,
+        984
+      ]
+    },
+    {
+      "transition": "road-on-paving",
+      "seed": 303,
+      "shared_tile_id_for_a": "road-on-paving-n0e0s1w0",
+      "same_a_tile_id": true,
+      "source_a_differing_pixels": 4,
+      "source_a_max_rgb_delta": 111,
+      "compiled_a_is_one_asset": true,
+      "source_a_matches_compiled_pixels": [
+        1024,
+        1020
+      ]
+    },
+    {
+      "transition": "paving-on-grass",
+      "seed": 505,
+      "shared_tile_id_for_a": "paving-on-grass-n0e0s1w0",
+      "same_a_tile_id": true,
+      "source_a_differing_pixels": 19,
+      "source_a_max_rgb_delta": 72,
+      "compiled_a_is_one_asset": true,
+      "source_a_matches_compiled_pixels": [
+        1024,
+        1005
+      ]
+    }
+  ],
+  "mixed_wood_floor": {
+    "source_anchored_joins": 18,
+    "failures": 0
+  },
+  "proof": "proof/seam-contract-counterexample.png",
+  "normal_gate": "not invoked by the standard scenery build or checks"
+}
