@@ -482,7 +482,15 @@ stockBattle = {
   // Headless games have no battle screen. Positions and drawing belong to
   // ticket 7.11's default UI, which replaces this hook. Returning here does
   // not claim that a drawing request was made or an animation was displayed.
-    animate: (file, fighter) => { return 0 },
+    animate: (file, fighter) => {
+        if (file == "" || fighter == null) {
+            return 0
+        }
+        if (stockBattleUi == null) {
+            return 0
+        }
+        return stockBattleUi.requestEffect(file)
+    },
     attack: (source, target) => {
         if (source == null) {
             return 0
@@ -943,6 +951,11 @@ stockBattleUi = {
     spriteKey: {},
     spriteId: {},
     spriteHidden: {},
+    effectId: 0,
+    effectFile: "",
+    effectX: 0,
+    effectY: 0,
+    effectPending: 0,
     rosterCount: 0,
     cachedStats: {},
     changedSlot: {},
@@ -1365,6 +1378,37 @@ stockBattleUi = {
         }
         return layout.playerY + (index % 3) * layout.playerDY
     },
+  // Optional action-effect presentation (docs/spec/engine/battle.md#optional-action-effect-presentation):
+  // record one request now; refresh starts it at the resolved target slot with the engine-owned pinned animation.
+    requestEffect: (file) => {
+        if (stockBattleUi.targetCount < 1) {
+            return 0
+        }
+        stockBattleUi.effectFile = file
+        stockBattleUi.effectX = stockBattleUi.slotX(stockBattleUi.targetParty, stockBattleUi.targets[stockBattleUi.targetCursor])
+        stockBattleUi.effectY = stockBattleUi.slotY(stockBattleUi.targetParty, stockBattleUi.targets[stockBattleUi.targetCursor])
+        stockBattleUi.effectPending = 1
+        return 1
+    },
+    endEffect: () => {
+        if (stockBattleUi.effectId != 0) {
+            endanimation(stockBattleUi.effectId)
+            stockBattleUi.effectId = 0
+        }
+        stockBattleUi.effectPending = 0
+        return 0
+    },
+    startEffect: () => {
+        if (stockBattleUi.effectPending == 0) {
+            return 0
+        }
+        stockBattleUi.endEffect()
+        if (stockBattleUi.effectFile != "") {
+            stockBattleUi.effectId = pinnedanimation(stockBattleUi.effectFile, stockBattleUi.effectX, stockBattleUi.effectY, 0)
+        }
+        stockBattleUi.effectPending = 0
+        return 0
+    },
   // Each fighter's picture is one engine-owned pinned animation (BAT-11 item 4): started here, ended and restarted only
   // when the stance file changes, and otherwise left alone, so its frames advance on the engine's own ticks whatever
   // the script is doing. The picture sits above the render-now canvas; this canvas never draws a fighter's picture.
@@ -1422,6 +1466,7 @@ stockBattleUi = {
     },
     endSprites: () => {
         local(position)
+        stockBattleUi.endEffect()
         for (position = 0; position < stockBattleUi.rosterCount; position = position + 1) {
             if (stockBattleUi.spriteId[position] != 0) {
                 endanimation(stockBattleUi.spriteId[position])
@@ -2069,6 +2114,7 @@ stockBattleUi = {
         return 0
     },
     refresh: () => {
+        stockBattleUi.startEffect()
         local(chrome) = stockBattleUi.chromeSignature()
         local(size)
         local(index)
