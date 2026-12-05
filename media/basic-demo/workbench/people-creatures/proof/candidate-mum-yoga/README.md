@@ -27,8 +27,10 @@ or changed; the character is the same approved one. Chibi proportions and body h
 - Terms: OpenAI Terms of Use, effective 2026-01-01, "Ownership of content" (user owns Output; output may not be
   unique). No clearance or ownership beyond that evidence is claimed.
 
-A second attempt asked for a strict 8×8 logical-pixel grid (`prompt-chunky.txt`, `source-chunky.png`, session
-`01a246c1…`); the service returned a small, soft figure, so it was rejected and kept only as evidence.
+Attempts: the first pose (`prompt.txt`, `source.png`, session `01a246bf…`) merged the clasped hands and blended the
+raised shoe at 1× (review #4657); a strict 8×8 logical-pixel-grid request (`prompt-chunky.txt`, `source-chunky.png`,
+session `01a246c1…`) returned a small, soft figure; the adopted pose is `prompt-v2.txt` / `source-v2.png` / session
+`01a246c9…`, which draws two hands with a dark seam and a brown raised boot outlined against the leg.
 
 ## Derivation and manual cleanup (allowed for new additions)
 
@@ -45,7 +47,9 @@ The generated `source.png` is kept unchanged beside the derived frame; only the 
 
 ## Proof
 
-- `plate.png`: supplied Mum south frame and the pose side by side at **1×** and at 8× (nearest).
+- `plate.png`: supplied Mum south frame and the pose side by side at **1×** and at 8× (nearest), from the final cel.
+- `mum-yoga-32x64-4x.png` and `mum-yoga-32x64.json` are regenerated from the exact staged cel (binary alpha, 4× preview,
+  Lanczos record). The earlier pre-cleanup preview/metadata are kept under `pre-cleanup/` and labelled stale (#4656).
 - `mum-yoga-32x64.png` (+ `-4x`) is the derived cel; `mum-yoga-32x64.json` records its derivation.
 - `project/Misc/characters/mum/yoga-tree.anm` and `project/Bitmap/characters/mum/yoga-tree-01.png` stage the pose at the
   paths a project would use.

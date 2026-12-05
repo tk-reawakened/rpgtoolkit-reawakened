@@ -43,6 +43,16 @@ test("the yoga pose resolves as a world animation whose frame is a 32x64 figure 
   }
   equal(bottom, 62, "the figure stands on the shared baseline");
   ok(63 - bodyTop >= 48, `the body keeps banner-height chibi scale (${63 - bodyTop}px)`);
+
+  // The published preview and metadata must describe the staged cel, not an earlier derivation (#4656).
+  const preview = unwrap(decodePng(bytes(join(candidate, "mum-yoga-32x64-4x.png")), "preview"));
+  deepEqual([preview.w, preview.h], [128, 256], "the preview is 4x the cell");
+  const alphas = (rgba: Uint8Array): number[] => [...new Set(Array.from({ length: rgba.length / 4 }, (_, index) => rgba[index * 4 + 3]!))].sort((a, b) => a - b);
+  deepEqual(alphas(preview.rgba), alphas(picture.rgba), "the preview has no soft-alpha fringe the cel lacks");
+  const metadata = JSON.parse(readFileSync(join(candidate, "mum-yoga-32x64.json"), "utf8")) as { alphaValues: number[]; sha256: string };
+  deepEqual(metadata.alphaValues, alphas(picture.rgba), "the metadata lists the cel's alpha values");
+  equal(metadata.sha256, sha(join(candidate, "mum-yoga-32x64.png")), "the metadata hashes the cel it describes");
+  equal(sha(join(project, "Bitmap", "characters", "mum", "yoga-tree-01.png")), sha(join(candidate, "mum-yoga-32x64.png")), "the staged frame is the cleaned cel");
 });
 
 test("the yoga pose is battle-free and not referenced by any starter actor", () => {
