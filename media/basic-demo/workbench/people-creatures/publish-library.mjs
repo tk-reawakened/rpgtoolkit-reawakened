@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { BinaryReader, readAnimation } from "../../../../packages/core/src/index.ts";
-import { parsePackManifest } from "../../../../packages/editor-model/src/content-pack.ts";
+import { animationClosureProblems, parsePackManifest } from "../../../../packages/editor-model/src/content-pack.ts";
 
 const staging = resolve(process.argv[2] ?? "/tmp/tkr-people-creatures-pack/packs/people-creatures");
 const dest = resolve("content/library/people-creatures");
@@ -91,8 +91,22 @@ const pack = {
 const packText = JSON.stringify(pack, null, 2) + "\n";
 const parsed = parsePackManifest(packText);
 if (!parsed.ok) throw new Error(`publisher produced an invalid pack: ${parsed.problems.join(" ")}`);
+const tempFiles = new Map();
+for (const file of all) tempFiles.set(file, readFileSync(join(filesRoot, file)));
+const closure = animationClosureProblems(all, (file) => tempFiles.get(file));
+if (closure.length > 0) throw new Error(`publisher produced a broken animation closure: ${closure.join(" ")}`);
 writeFileSync(join(build, "pack.json"), packText);
 writeFileSync(join(build, "pack.sha256"), pack.files.map((f) => `${f.sha256}  ${f.path}`).join("\n") + "\n");
-rmSync(dest, { recursive: true, force: true });
-renameSync(build, dest);
+const backup = `${dest}.old`;
+rmSync(backup, { recursive: true, force: true });
+const hadOld = existsSync(dest);
+if (hadOld) renameSync(dest, backup);
+try {
+  if (process.env.TKR_PUBLISH_SIMULATE_RENAME_FAILURE === "1") throw new Error("simulated replacement failure");
+  renameSync(build, dest);
+} catch (error) {
+  if (hadOld && !existsSync(dest)) renameSync(backup, dest);
+  throw error;
+}
+if (hadOld) rmSync(backup, { recursive: true, force: true });
 console.log(JSON.stringify({ dest, files: pack.files.length, sources: pack.sources.length }, null, 2));

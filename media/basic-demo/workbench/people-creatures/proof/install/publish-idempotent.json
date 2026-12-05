@@ -5,5 +5,9 @@
   "parser": "ok",
   "generatorCheck": "content:generate ok",
   "missingStageRefused": true,
-  "missingStagePreserved": true
+  "missingStagePreserved": true,
+  "renameFailureRefused": true,
+  "renameFailurePreserved": true,
+  "brokenFrameRefused": true,
+  "brokenFramePreserved": true
 }
