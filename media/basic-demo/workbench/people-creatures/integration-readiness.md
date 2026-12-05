@@ -19,13 +19,16 @@ art is never read for writing. `package-library.mjs` bundles the staged tree int
 
 ## Validation run on the staging tree
 
-- 295 files, 6 roles.
+- 319 staged files; the bundled pack manifest lists 306 asset files, 6 roles.
 - All `.tem`/`.ene` files parse with `readCharacter`/`readEnemy`; 78 `.anm` clips read back; 0 missing frame images.
 - 186 atlas cells compared byte-for-byte with their source frames: 0 mismatches; all 12 atlases are the expected sizes.
-- `pack-boot.mjs` boots a real engine game from the staged tree, loads the staged `.tem`/`.ene` and 3-frame battle
+- `verify-staging.mjs` checks each staged walk frame order and delay against the reviewed candidate ANM, each idle against the reviewed idle ANM or standing cel, and each held battle cell: 24 walks / 24 idles / 30 battle clips, 0 failures.
+- `world-pack-proof.mjs` boots the engine, draws the staged villager and golem atlases, and plays the staged walk-south clip (21 ticks; walk ANM, south-01 PNG and both atlases requested; zero diagnostics).
+- Manifest validation: 306 files, 6 assets, 2 sources, SHA-256 all matching.
+- `pack-boot.mjs` boots a real engine game from the bundled pack, loads the staged `.tem`/`.ene` and 3-frame battle
   clips through the game's own asset areas, starts a real stock battle, and stops after the focused 64 battle ticks /
-  four scenes; it requests the staged character, enemy, ANMs and all three battle cells per stance with zero diagnostics
-  (`proof/playback/pack/`).
+  four scenes; it requests the staged character, enemy, ANMs and battle cells with zero diagnostics
+  (`proof/playback/pack/`). It does **not** claim atlas/world-clip loading; `world-pack-proof.mjs` covers those.
 - `editor-pack-proof.mjs` opens staged walk/battle animations and character files through the real editor document
   codecs and checks 4-frame walks, 3-frame battle clips, and 4 walk + 4 idle + 5 battle character animation slots.
 - `package-library.mjs` writes `packs/people-creatures/` (282 files + `manifest.json`, `catalog.json`, notice, LICENSE)

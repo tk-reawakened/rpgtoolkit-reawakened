@@ -7,11 +7,11 @@
  * battle clips, packed atlases with pixel-art-studio maps, and starter .tem/.ene files written with the repository's
  * own writers. Existing family stats are read from the archive and reused; the archive is never written.
  */
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { deflateSync } from "node:zlib";
 import {
-  assetKey, BinaryReader, IR_VERSION, createEmptyCharacter, readCharacter, readEnemy,
+  assetKey, BinaryReader, IR_VERSION, createEmptyCharacter, readAnimation, readCharacter, readEnemy,
   writeAnimation, writeCharacter, writeEnemy,
 } from "../../../../packages/core/src/index.ts";
 
@@ -89,11 +89,14 @@ for (const role of roles) {
   const worldFolder = role.kind === "person" ? "characters" : "creatures";
   const source = join(proof, `candidate-${role.id}`);
   const worldAtlas = new Uint8Array(128 * 256 * 4);
+  const walkClips = new Map();
   for (const [row, dir] of DIRS.entries()) {
-    for (const [col, frame] of ["a", "b", "c", "d"].entries()) {
-      const name = role.id === "wisp" ? `wisp-hover-${dir}-${frame}-32x64.png` : `${role.id}-walk-${dir}-${frame}-32x64.png`;
-      put(join(source, name), `Bitmap/${worldFolder}/${role.family}/${dir}-0${col + 1}.png`);
-      paste(worldAtlas, 128, readPixels(join(source, name)), col * 32, row * 64);
+    const sourceAnm = readAnimation(new BinaryReader(readFileSync(join(source, `candidate-walk-${dir}.anm`)), `${role.id}-walk-${dir}`));
+    if (!sourceAnm.ok) throw new Error(sourceAnm.error.message);
+    walkClips.set(dir, sourceAnm.value);
+    for (const [col, image] of sourceAnm.value.frames.entries()) {
+      put(join(source, image.image), `Bitmap/${worldFolder}/${role.family}/${dir}-0${col + 1}.png`);
+      paste(worldAtlas, 128, readPixels(join(source, image.image)), col * 32, row * 64);
     }
   }
   write(`Bitmap/${worldFolder}/${role.family}/atlas.png`, png(128, 256, worldAtlas));
@@ -102,15 +105,31 @@ for (const role of roles) {
     worldMap.frames[`${dir}-0${col + 1}`] = { rect: [col * 32, row * 64, 32, 64], pivot: [16, 64], facing: dir, image: `${worldFolder}/${role.family}/${dir}-0${col + 1}.png` };
   }
   write(`workbench/people-creatures/atlases/${role.family}-world.json`, new TextEncoder().encode(JSON.stringify(worldMap, null, 2) + "\n"));
-  const walkFrames = (dir) => [1,2,3,4].map((n) => `${worldFolder}/${role.family}/${dir}-0${n}.png`);
   for (const dir of DIRS) {
-    const order = { south: "south", north: "north", east: "east", west: "west" }[dir];
+    const walkSource = walkClips.get(dir);
     const walk = writeAnimation({ magic: "RPGTLKIT ANIM", major: 2, minor: 3, width: 32, height: 64,
-      frames: walkFrames(order).map((image) => ({ image, transparent: { r: 255, g: 0, b: 255 }, sound: "" })), delay: 0.15, residue: new Uint8Array() });
+      frames: walkSource.frames.map((_, index) => ({ image: `${worldFolder}/${role.family}/${dir}-0${index + 1}.png`, transparent: { r: 255, g: 0, b: 255 }, sound: "" })), delay: walkSource.delay, residue: new Uint8Array() });
     if (!walk.ok) throw new Error(walk.error.message);
     write(`Misc/${worldFolder}/${role.family}/walk-${dir}.anm`, walk.value);
+    let idleFrames;
+    let idleDelay;
+    const sourceIdlePath = join(source, `candidate-idle-${dir}.anm`);
+    if (existsSync(sourceIdlePath)) {
+      const sourceIdle = readAnimation(new BinaryReader(readFileSync(sourceIdlePath), `${role.id}-idle-${dir}`));
+      if (!sourceIdle.ok) throw new Error(sourceIdle.error.message);
+      idleFrames = sourceIdle.value.frames.map((frame, index) => {
+        const out = `${worldFolder}/${role.family}/idle-${dir}-0${index + 1}.png`;
+        put(join(source, frame.image), `Bitmap/${out}`); return out;
+      });
+      idleDelay = sourceIdle.value.delay;
+    } else {
+      const candidate = role.id === "wisp" ? `wisp-hover-${dir}-a-32x64.png` : dir === "south" ? `${role.id}-front-32x64.png` : `${role.id}-${dir}-32x64.png`;
+      const stand = existsSync(join(source, candidate)) ? candidate : `${role.id}-walk-${dir}-a-32x64.png`;
+      const out = `${worldFolder}/${role.family}/idle-${dir}-01.png`;
+      put(join(source, stand), `Bitmap/${out}`); idleFrames = [out]; idleDelay = 0.15;
+    }
     const idle = writeAnimation({ magic: "RPGTLKIT ANIM", major: 2, minor: 3, width: 32, height: 64,
-      frames: [{ image: walkFrames(order)[0], transparent: { r: 255, g: 0, b: 255 }, sound: "" }], delay: 0.15, residue: new Uint8Array() });
+      frames: idleFrames.map((image) => ({ image, transparent: { r: 255, g: 0, b: 255 }, sound: "" })), delay: idleDelay, residue: new Uint8Array() });
     if (!idle.ok) throw new Error(idle.error.message);
     write(`Misc/${worldFolder}/${role.family}/idle-${dir}.anm`, idle.value);
   }
@@ -123,7 +142,7 @@ for (const role of roles) {
       paste(battleAtlas, 192, image, col * 64, row * 64);
     }
     const held = writeAnimation({ magic: "RPGTLKIT ANIM", major: 2, minor: 3, width: 64, height: 64,
-      frames: [1,2,3].map((n) => ({ image: `battle/${role.family}/${stance}-0${n}.png`, transparent: { r: 255, g: 0, b: 255 }, sound: "" })), delay: 0.35, residue: new Uint8Array() });
+      frames: [1,2,3].map((n) => ({ image: `battle/${role.family}/${stance}-0${n}.png`, transparent: { r: 255, g: 0, b: 255 }, sound: "" })), delay: readAnimation(new BinaryReader(readFileSync(join(source, `candidate-battle-${stance}.anm`)), stance)).value.delay, residue: new Uint8Array() });
     if (!held.ok) throw new Error(held.error.message);
     write(`Misc/battle/${role.family}/${stance}.anm`, held.value);
   }
