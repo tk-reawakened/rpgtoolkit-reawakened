@@ -16,6 +16,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-28, -5], [27, -5], [27, 0], [-28, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-28, -55], [27, -55], [27, -5], [-28, -5]]
+        attributes: 0
   - id: solar-bench-back
     name: "Solar bench back"
     category: "Solar benches"
@@ -26,6 +31,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-29, -5], [27, -5], [27, 0], [-29, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-29, -55], [27, -55], [27, -5], [-29, -5]]
+        attributes: 0
   - id: solar-bench-side-a
     name: "Solar bench side A"
     category: "Solar benches"
@@ -36,6 +46,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-12, -5], [13, -5], [13, 0], [-12, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-14, -49], [13, -49], [13, -5], [-14, -5]]
+        attributes: 0
   - id: solar-bench-side-b
     name: "Solar bench side B"
     category: "Solar benches"
@@ -46,6 +61,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-14, -5], [11, -5], [11, 0], [-14, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-14, -49], [12, -49], [12, -5], [-14, -5]]
+        attributes: 0
   - id: mailbox-flag-side-a
     name: "Mailbox raised flag A"
     category: "Mailboxes"
@@ -56,6 +76,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-11, -3], [10, -3], [10, 0], [-11, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-12, -43], [10, -43], [10, -3], [-12, -3]]
+        attributes: 0
   - id: mailbox-front
     name: "Mailbox front"
     category: "Mailboxes"
@@ -66,6 +91,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-9, -3], [7, -3], [7, 0], [-9, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-10, -45], [8, -45], [8, -3], [-10, -3]]
+        attributes: 0
   - id: mailbox-rear
     name: "Mailbox red handle"
     category: "Mailboxes"
@@ -76,6 +106,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-12, -3], [8, -3], [8, 0], [-12, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-12, -36], [10, -36], [10, -3], [-12, -3]]
+        attributes: 0
   - id: mailbox-flag-side-b
     name: "Mailbox raised flag B"
     category: "Mailboxes"
@@ -86,6 +121,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-10, -3], [10, -3], [10, 0], [-10, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-12, -42], [11, -42], [11, -3], [-12, -3]]
+        attributes: 0
   - id: potion-vending-front
     name: "Potion vending front"
     category: "Potion vending"
@@ -96,6 +136,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-22, -4], [21, -4], [21, 0], [-22, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-22, -68], [21, -68], [21, -4], [-22, -4]]
+        attributes: 0
   - id: potion-vending-back
     name: "Potion vending back"
     category: "Potion vending"
@@ -106,6 +151,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-22, -4], [21, -4], [21, 0], [-22, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-22, -68], [21, -68], [21, -4], [-22, -4]]
+        attributes: 0
   - id: potion-vending-side-a
     name: "Potion vending side A"
     category: "Potion vending"
@@ -116,6 +166,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-15, -4], [11, -4], [11, 0], [-15, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-16, -68], [15, -68], [15, -4], [-16, -4]]
+        attributes: 0
   - id: potion-vending-side-b
     name: "Potion vending side B"
     category: "Potion vending"
@@ -126,6 +181,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-13, -4], [13, -4], [13, 0], [-13, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-16, -68], [14, -68], [14, -4], [-16, -4]]
+        attributes: 0
   - id: recycle-green-front
     name: "Green bin front"
     category: "Recycling bins"
@@ -136,6 +196,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-12, -4], [10, -4], [10, 0], [-12, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-12, -42], [10, -42], [10, -4], [-12, -4]]
+        attributes: 0
   - id: recycle-blue-front
     name: "Blue bin front"
     category: "Recycling bins"
@@ -146,6 +211,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-11, -4], [10, -4], [10, 0], [-11, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-11, -43], [10, -43], [10, -4], [-11, -4]]
+        attributes: 0
   - id: recycle-green-side
     name: "Green bin side"
     category: "Recycling bins"
@@ -156,6 +226,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-10, -4], [8, -4], [8, 0], [-10, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-10, -42], [8, -42], [8, -4], [-10, -4]]
+        attributes: 0
   - id: recycle-blue-side
     name: "Blue bin side"
     category: "Recycling bins"
@@ -166,6 +241,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-9, -4], [7, -4], [7, 0], [-9, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-10, -43], [8, -43], [8, -4], [-10, -4]]
+        attributes: 0
   - id: recycle-green-back
     name: "Green bin plain"
     category: "Recycling bins"
@@ -176,6 +256,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-12, -4], [10, -4], [10, 0], [-12, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-12, -42], [10, -42], [10, -4], [-12, -4]]
+        attributes: 0
   - id: recycle-blue-back
     name: "Blue bin plain"
     category: "Recycling bins"
@@ -186,6 +271,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-11, -4], [10, -4], [10, 0], [-11, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-11, -42], [10, -42], [10, -4], [-11, -4]]
+        attributes: 0
   - id: post-metal-square-a
     name: "Square metal post A"
     category: "Posts"
@@ -196,6 +286,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-9, -2], [7, -2], [7, 0], [-9, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-9, -110], [7, -110], [7, -2], [-9, -2]]
+        attributes: 0
   - id: post-metal-round
     name: "Round metal post"
     category: "Posts"
@@ -206,6 +301,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-9, -2], [8, -2], [8, 0], [-9, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-9, -110], [8, -110], [8, -2], [-9, -2]]
+        attributes: 0
   - id: post-wood-a
     name: "Timber post A"
     category: "Posts"
@@ -216,6 +316,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-10, -2], [8, -2], [8, 0], [-10, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-10, -110], [8, -110], [8, -2], [-10, -2]]
+        attributes: 0
   - id: post-wood-b
     name: "Timber post B"
     category: "Posts"
@@ -226,6 +331,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-9, -2], [8, -2], [8, 0], [-9, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-9, -110], [8, -110], [8, -2], [-9, -2]]
+        attributes: 0
   - id: post-metal-square-b
     name: "Square metal post B"
     category: "Posts"
@@ -236,6 +346,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-9, -2], [7, -2], [7, 0], [-9, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-9, -110], [7, -110], [7, -2], [-9, -2]]
+        attributes: 0
   - id: sign-creature-crossing
     name: "Creature crossing"
     category: "Road signs"
@@ -246,6 +361,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-5, -2], [3, -2], [3, 0], [-5, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-13, -51], [11, -51], [11, -2], [-13, -2]]
+        attributes: 0
   - id: sign-stop
     name: "Stop sign"
     category: "Road signs"
@@ -256,6 +376,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-5, -2], [3, -2], [3, 0], [-5, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-12, -50], [10, -50], [10, -2], [-12, -2]]
+        attributes: 0
   - id: sign-bus-stop
     name: "Bus stop sign"
     category: "Road signs"
@@ -266,6 +391,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-5, -2], [4, -2], [4, 0], [-5, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-10, -52], [8, -52], [8, -2], [-10, -2]]
+        attributes: 0
   - id: hydrant-brass-front
     name: "Brass hydrant front"
     category: "Fire hydrants"
@@ -276,6 +406,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-10, -3], [9, -3], [9, 0], [-10, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-13, -41], [12, -41], [12, -3], [-13, -3]]
+        attributes: 0
   - id: hydrant-red-back
     name: "Red hydrant back"
     category: "Fire hydrants"
@@ -286,6 +421,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-10, -3], [9, -3], [9, 0], [-10, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-13, -41], [12, -41], [12, -3], [-13, -3]]
+        attributes: 0
   - id: hydrant-red-side
     name: "Red hydrant side"
     category: "Fire hydrants"
@@ -296,6 +436,11 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-10, -3], [8, -3], [8, 0], [-10, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-13, -41], [11, -41], [11, -3], [-13, -3]]
+        attributes: 0
   - id: hydrant-brass-variant
     name: "Brass hydrant variant"
     category: "Fire hydrants"
@@ -306,3 +451,8 @@ assets:
       - label: "Footprint"
         closed: true
         points: [[-10, -3], [9, -3], [9, 0], [-10, 0]]
+    under:
+      - label: "Walk-behind"
+        closed: true
+        points: [[-13, -41], [12, -41], [12, -3], [-13, -3]]
+        attributes: 0
