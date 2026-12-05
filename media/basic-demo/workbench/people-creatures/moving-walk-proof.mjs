@@ -1,6 +1,9 @@
 /**
- * Real in-game moving proof for the Pip walk candidate: composes the village board through the core
- * compositor, scrolls the camera, draws the actual 32x64 walk cels as a sprite, and rasterizes 1x frames.
+ * Real in-game moving proof for the Pip walk candidate.
+ * - South (Y) movement; the sprite is driven by the candidate walk clip's ANM delay and frame list.
+ * - Village board composed through composeBoard + rasterize at 1x, camera follows the actor.
+ * - Separate pose-only frames render only the sprite over a magenta field, keyed to transparency, so pose changes
+ *   are compared without the moving terrain.
  * Run from the repository root: node media/basic-demo/workbench/people-creatures/moving-walk-proof.mjs
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -8,14 +11,15 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import {
-  assetKey, composeBoard, createAssetIndex, decodeTexture, expandTileToRgba, hydrateBoard, rasterize,
-  readTileset, tileDimensions, PACKAGE_ROOT,
+  assetKey, composeBoard, createAssetIndex, decodeTexture, expandTileToRgba, frameAt, hydrateBoard, rasterize,
+  readAnimation, readTileset, secondsToTicks, tileDimensions, BinaryReader, PACKAGE_ROOT,
 } from "../../../../packages/core/src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "..", "..", "..", "..");
-const proof = join(here, "proof", "candidate-pip", "moving");
-mkdirSync(proof, { recursive: true });
+const proof = join(here, "proof", "candidate-pip");
+const out = join(proof, "moving");
+mkdirSync(out, { recursive: true });
 
 function png(width, height, rgba) {
   const rows = Buffer.alloc(height * (width * 4 + 1));
@@ -66,62 +70,77 @@ const hydrated = hydrateBoard(boardKey, fileMap.get(boardKey), index, PACKAGE_RO
 if (hydrated.value === null) throw new Error(hydrated.error?.message ?? "board hydration failed");
 const board = hydrated.value.board;
 
+const animBytes = new Uint8Array(readFileSync(join(proof, "candidate-walk-south.anm")));
+const animRead = readAnimation(new BinaryReader(animBytes, "candidate-walk-south.anm"));
+if (!animRead.ok) throw new Error(JSON.stringify(animRead.error));
+const anim = animRead.value;
+const clipFrames = anim.frames.map((frame) => frame.image);
+const ticksPerFrame = secondsToTicks(anim.delay);
+if (ticksPerFrame < 1) throw new Error("invalid clip delay");
+
 const assets = new Map();
 for (const [key, bytes] of fileMap) if (key.endsWith(".tst") || key.endsWith(".iso")) assets.set(key, buildTilesetTexture(key, bytes));
-
-const cels = [
-  "pip-walk-a-32x64.png", "pip-walk-c-32x64.png", "pip-walk-b-32x64.png", "pip-walk-d-32x64.png",
-];
-const celKeys = [];
-for (const name of cels) {
-  const bytes = new Uint8Array(readFileSync(join(proof, "..", name)));
-  const decoded = decodeTexture(bytes, name);
+const celKeys = new Map();
+for (const name of clipFrames) {
+  const decoded = decodeTexture(new Uint8Array(readFileSync(join(proof, name))), name);
   if (!decoded.ok) throw new Error(decoded.error.message);
   const key = assetKey(`Bitmap/candidate-pip/${name}`);
   assets.set(key, decoded.value);
-  celKeys.push(key);
+  celKeys.set(name, key);
 }
 
 const viewport = { width: 320, height: 240 };
-const frames = [];
 const step = 6;
+const magenta = { r: 255, g: 0, b: 255 };
+const frames = [];
+const poses = [];
 for (let i = 0; i < 8; i += 1) {
-  const cel = celKeys[i % 4];
-  const cameraX = 32 + i * step;
-  const worldX = 208 + i * step;
-  const list = composeBoard({
-    board, tick: i * 9, camera: { x: cameraX, y: 64 }, viewport, alpha: 0,
-    include: { shading: true, images: true, sprites: true },
-    sprites: [{ id: "pip", key: "pip", layer: 1, x: worldX, y: 191, drawId: 1, asset: cel, width: 32, height: 64,
-      src: { x: 0, y: 0, w: 32, h: 64 }, transparent: null, under: [] }],
-    assets, globalAmbient: { r: scene.ambient[0], g: scene.ambient[1], b: scene.ambient[2] },
-  });
+  const tick = i * ticksPerFrame;
+  const clipIndex = frameAt(0, tick, ticksPerFrame, clipFrames.length, true);
+  const cel = clipFrames[clipIndex];
+  const camera = { x: 32, y: 64 + i * step };
+  const worldY = 191 + i * step;
+  const sprite = { id: "pip", key: "pip", layer: 1, x: 208, y: worldY, drawId: 1, asset: celKeys.get(cel),
+    width: 32, height: 64, src: { x: 0, y: 0, w: 32, h: 64 }, transparent: null, under: [] };
+  const list = composeBoard({ board, tick, camera, viewport, alpha: 0, include: { shading: true, images: true, sprites: true },
+    sprites: [sprite], assets, globalAmbient: { r: scene.ambient[0], g: scene.ambient[1], b: scene.ambient[2] } });
   const rendered = rasterize(list, assets);
   if (rendered.error !== null) throw new Error(String(rendered.error));
-  frames.push({ i, cameraX, worldX, cel: cels[i % 4], rgba: rendered.rgba, width: rendered.width, height: rendered.height });
-  writeFileSync(join(proof, `frame-${i}.png`), png(rendered.width, rendered.height, rendered.rgba));
+  writeFileSync(join(out, `frame-${i}.png`), png(rendered.width, rendered.height, rendered.rgba));
+  frames.push({ i, tick, clipIndex, cel, camera, worldY, rgba: rendered.rgba });
+
+  // Pose-only: same sprite through the same compositor, no board images/tiles, magenta field keyed out afterwards.
+  const poseList = composeBoard({ board: { ...board, background: magenta, layers: [] }, tick, camera, viewport, alpha: 0,
+    include: { shading: false, images: false, sprites: true }, sprites: [sprite], assets });
+  const poseRender = rasterize(poseList, assets);
+  if (poseRender.error !== null) throw new Error(String(poseRender.error));
+  const pose = Uint8Array.from(poseRender.rgba);
+  for (let p = 0; p < pose.length; p += 4) if (pose[p] === 255 && pose[p + 1] === 0 && pose[p + 2] === 255) pose[p + 3] = 0;
+  writeFileSync(join(out, `pose-${i}.png`), png(poseRender.width, poseRender.height, pose));
+  poses.push({ i, clipIndex, cel, rgba: pose });
 }
-const first = frames[0].rgba, last = frames[7].rgba;
-let differing = 0;
-for (let p = 0; p < first.length; p += 4) if (first[p] !== last[p] || first[p + 1] !== last[p + 1] || first[p + 2] !== last[p + 2]) differing += 1;
-if (differing < 1000) throw new Error("terrain did not scroll between first and last frame");
-// The sprite world x and camera both advance by 4, so the sprite stays at screen x 160..191, y 63..126.
-const spriteRect = { x: 160, y: 63, w: 32, h: 64 };
+
 const pixel = (rgba, x, y) => { const o = (y * viewport.width + x) * 4; return [rgba[o], rgba[o + 1], rgba[o + 2]]; };
 const differs = (a, b) => a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2];
-let spriteChangedAtoC = 0;
-for (let y = spriteRect.y; y < spriteRect.y + spriteRect.h; y += 1) for (let x = spriteRect.x; x < spriteRect.x + spriteRect.w; x += 1)
-  if (differs(pixel(frames[0].rgba, x, y), pixel(frames[1].rgba, x, y))) spriteChangedAtoC += 1;
-if (spriteChangedAtoC < 20) throw new Error("walk frames did not change in the game frame");
-const terrainSamples = [[8, 8], [8, 200], [300, 8], [300, 220]];
-const terrainChanged = terrainSamples.filter(([x, y]) => differs(pixel(frames[0].rgba, x, y), pixel(frames[2].rgba, x, y))).length;
-if (terrainChanged < 2) throw new Error("camera did not scroll the terrain");
-const spritePixels = (() => { let n = 0; for (let p = 3; p < frames[0].rgba.length; p += 4) if (frames[0].rgba[p] !== 0) n += 1; return n; })();
-writeFileSync(join(proof, "moving-proof.json"), JSON.stringify({
-  note: "Real in-game composition: village board through composeBoard + rasterize at 1x, camera scrolling, Pip walk cels drawn as an image sprite.",
-  viewport, frames: frames.map(({ i, cameraX, worldX, cel }) => ({ i, cameraX, worldX, cel, file: `frame-${i}.png` })),
-  checks: { frames: frames.length, terrainPixelsChangedFirstToLast: differing,
-    spriteScreenRect: spriteRect, spritePixelsChangedAtoC: spriteChangedAtoC, terrainSampleChanges0to2: terrainChanged,
-    opaquePixelsFrame0: spritePixels },
+let terrainChanged = 0;
+for (let y = 0; y < viewport.height; y += 20) for (let x = 0; x < viewport.width; x += 20)
+  if (differs(pixel(frames[0].rgba, x, y), pixel(frames[2].rgba, x, y))) terrainChanged += 1;
+if (terrainChanged < 10) throw new Error("Y camera scroll did not change the terrain");
+
+const spriteRect = { x: 160, y: 63, w: 32, h: 64 };
+let poseChangedAtoC = 0;
+for (let y = spriteRect.y; y < spriteRect.y + spriteRect.h; y += 1) for (let x = spriteRect.x; x < spriteRect.x + spriteRect.w; x += 1) {
+  const o = (y * viewport.width + x) * 4;
+  const a = [poses[0].rgba[o], poses[0].rgba[o + 1], poses[0].rgba[o + 2], poses[0].rgba[o + 3]];
+  const c = [poses[1].rgba[o], poses[1].rgba[o + 1], poses[1].rgba[o + 2], poses[1].rgba[o + 3]];
+  if (a.some((v, k) => v !== c[k])) poseChangedAtoC += 1;
+}
+if (poseChangedAtoC < 20) throw new Error("isolated walk poses did not change");
+
+writeFileSync(join(out, "moving-proof.json"), JSON.stringify({
+  note: "South (Y) movement driven by the candidate walk ANM: frame index from frameAt() with the clip's 0.15 s delay; camera follows the actor. Pose-only frames render just the sprite over a magenta field keyed to transparency.",
+  viewport, ticksPerFrame, delaySeconds: anim.delay, clipFrames,
+  frames: frames.map(({ i, tick, clipIndex, cel, camera, worldY }) => ({ i, tick, clipIndex, cel, camera, worldY, file: `frame-${i}.png`, pose: `pose-${i}.png` })),
+  checks: { frames: frames.length, terrainSamplesChanged0to2: terrainChanged, spriteRect, posePixelsChangedAtoC: poseChangedAtoC },
 }, null, 2) + "\n");
-console.log(JSON.stringify({ frames: frames.length, differing, spritePixels }));
+console.log(JSON.stringify({ frames: frames.length, ticksPerFrame, terrainChanged, poseChangedAtoC }));

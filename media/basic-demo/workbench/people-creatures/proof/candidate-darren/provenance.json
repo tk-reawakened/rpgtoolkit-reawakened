@@ -1,0 +1,101 @@
+{
+  "designStatus": "proposal; rival-school boss role and the cape are source-confirmed; ancestry/class/age not established",
+  "sourceBrief": [
+    "_bmad-output/initiative-rpgtoolkit-reawakened/starter-game-concept.md:55",
+    "_bmad-output/initiative-rpgtoolkit-reawakened/starter-game-concept.md:278",
+    "_bmad-output/initiative-rpgtoolkit-reawakened/starter-game-concept.md:315",
+    "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-darren-missing-cape.md (#4574)"
+  ],
+  "command": "codex exec --skip-git-repo-check -C /tmp/tkr-darren2 -i <hero atlas> -i <mum atlas> -i <Pip source-v2.png> -i <Destiny source-front.png> - < prompt-front.txt",
+  "agentModel": "gpt-6.1-terra",
+  "imageBackend": "gpt-image",
+  "session": "01a246f3-622c-7f33-a00e-11d4a7a5fa64",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/prompt-front.txt",
+    "sha256": "fe6f890f1697ecf20552019ead0eacbba7374604fda784efeca056ea44ad255f",
+    "bytes": 1478
+  },
+  "inputs": [
+    {
+      "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+      "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+      "bytes": 43408
+    },
+    {
+      "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+      "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11",
+      "bytes": 50073
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-v2.png",
+      "sha256": "82f37ce6155f6aea6c638ddf705b43ff5c39d84576c31913891b14ccdbb5b353",
+      "bytes": 1291939
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-front.png",
+      "sha256": "e8fbc84a2c278edf453af84ca344f6b825fd9d8cfe5ffe45695fcb05f9229c05",
+      "bytes": 1341438
+    }
+  ],
+  "output": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-front.png",
+    "sha256": "131af4b300f3101515ea39c6fc376c8e2db71250aac60d98b75567fe8702254a",
+    "bytes": 1341313,
+    "width": 1210,
+    "height": 1300
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-front.png",
+    "sourceSize": [
+      1210,
+      1300
+    ],
+    "sourceCrop": null,
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-front-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      4,
+      8,
+      28,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0535,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.054 for the whole sheet, binary alpha, baseline 62."
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-front-32x64.png",
+    "sha256": "ede702b82a91cbef7219aa9b3a6aff1edc6f1d3cada26c24b01e5b9f421176dc",
+    "bytes": 3486
+  },
+  "capeRequirement": "#4574: the cape is established; this additive candidate includes it. Existing art is not replaced.",
+  "superseded": {
+    "session": "01a246f2-08cf-7b01-b1e6-ddf3d19b8332",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/prompt-front-v1.txt",
+      "sha256": "fc316f266171b8958884d4c2c32607d3a6b014669625d25546120f23bf35b5a7",
+      "bytes": 1334
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-front-v1.png",
+      "sha256": "440842fd4fd288baa3e1f81ddb374ef019e007938e2ec7602ee79988cff25608",
+      "bytes": 1384226
+    },
+    "reason": "the wide cape touched/clipped both 32 px cell edges (check-frames failed); v2 narrows it behind the shoulders."
+  },
+  "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content'. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T16:06:37+00:00"
+}

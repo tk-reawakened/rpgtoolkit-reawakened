@@ -98,15 +98,17 @@ wiring until acceptance.
 
 ## In-game moving proof (real compositor, 1x)
 
-`moving-walk-proof.mjs` composes the stock example village board through the project's `composeBoard` and `rasterize`
-at 320x240, scrolls the camera (x 32 -> 74), and draws the four walk cels as image sprites at 32x64 in the world. Eight
-frames cover two cycles at the 0.15 s delay:
+`moving-walk-proof.mjs` composes the stock example village board through `composeBoard` and `rasterize` at 320x240 and
+moves the actor **south along Y** with the camera following it (camera y 64 -> 106). Frame selection is driven by the
+candidate walk clip: `readAnimation(candidate-walk-south.anm)` supplies four frames and the 0.15 s delay, and
+`frameAt()` picks the cel for each step (9 ticks per frame). Eight frames cover two cycles.
 
-- `moving/moving-game.gif` is the 1x playback; `moving-game-2x.gif` is a 2x review copy; `moving-game-strip.png`
-  shows A/C/B/D at 2x.
-- Checks (`moving/moving-proof.json`): 66,441 terrain channel values change between the first and last frame; the
-  sprite stays at screen rect x 160-191, y 63-126 while the terrain scrolls; 2,016 sprite pixels change A->C; 3 of 4
-  fixed terrain sample points change between frames 0 and 2.
+- `moving/moving-game.gif` is the 1x playback; `moving-game-2x.gif` is a 2x review copy.
+- **Isolated pose proof:** `moving/pose-strip.png` (A/C/B/D) and `pose-isolated.gif` are rendered through the same
+  compositor with no terrain, on a magenta field keyed to transparency, then shown on a checkerboard. Pose changes are
+  compared there, not through the moving background.
+- Checks (`moving/moving-proof.json`): 167 sampled terrain points change between frames 0 and 2 with the Y camera
+  scroll; 945 sprite pixels change A->C in the isolated pose frames; the sprite stays at screen x 160-191, y 63-126.
 - This proves the cels in a moving, scrolling game composition with the real engine, **not** a Demo scene or a story
   acceptance: the board is the stock example village, and the harness is a proof script.
 

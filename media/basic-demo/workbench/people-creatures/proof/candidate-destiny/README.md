@@ -13,12 +13,21 @@ untouched.
   armour or text. The design asserts **no ancestry and no class**.
 - Deliberately distinct from Pip (orange jacket, shield patch, green flask) and from the supplied Hero/Mum.
 
-## Call record
+## Call record (v2, final)
 
-- Command: `codex exec --skip-git-repo-check -C /tmp/tkr-destiny -i <hero atlas> -i <mum atlas> -i <Pip source-v2.png> - < prompt-front.txt`
-- Session `01a246ed-b629-7c23-ad20-b1779a9cc6c1`; the log records no `unable to read referenced image`, so the inputs
+- Command: `codex exec --skip-git-repo-check -C /tmp/tkr-destiny2 -i <hero atlas> -i <mum atlas> -i <Pip source-v2.png> - < prompt-front.txt`
+- Session `01a246f3-8df2-7ad0-ab8a-e381d7c96a55`; the log records no `unable to read referenced image`, so the inputs
   were loaded for this call.
 - Prompt `prompt-front.txt`; output `source-front.png` 1210×1300 RGB.
+- Change from v1 after review: long side ponytail and a longer belted messenger coat replace the bob-and-cropped-jacket
+  silhouette, and the phone and sealed envelope are visible in the hands. `pip-vs-destiny.png` is the side-by-side.
+
+## Superseded v1 (evidence only)
+
+`prompt-front-v1.txt`, `source-front-v1.png`, session `01a246ed…`: too close to Pip (same cropped jacket and short
+tousled hair). The historical prompt text is kept **unchanged**, including its "school-age" wording. That wording was a
+prompt mistake, not a design decision: the role is an old schoolfriend, no age is asserted by the design or this
+record, and future prompts avoid age wording.
 - Agent model `gpt-6.1-terra`; image backend reported as `gpt-image` (exact version not exposed).
 - Terms: OpenAI Terms of Use, effective 2026-01-01 ("Ownership of content"). No ownership or clearance is claimed
   beyond that text.
@@ -29,7 +38,7 @@ untouched.
 **55 px body** matching the supplied cast, binary alpha, baseline row 62. Bbox `(4,8)-(27,63)`, 4 px side margins, no
 stray pure-white pixels.
 
-`plate-cast.png` shows Hero, Mum, Pip and Destiny at **1× and 8×**. The finish is still softer than the supplied cast;
+`plate-cast.png` shows Hero, Mum, Pip and Destiny at **1× and 8×**; `pip-vs-destiny.png` isolates the two companions. The finish is still softer than the supplied cast;
 no exact match is claimed.
 
 ## Next (only after independent review)

@@ -882,48 +882,52 @@
   "movingProof": {
     "script": {
       "path": "media/basic-demo/workbench/people-creatures/moving-walk-proof.mjs",
-      "sha256": "ca39f027044b443f8e29e290ee24e11b0dd3ac9eee7c84ded3f1c3292363cd64",
-      "bytes": 7761
+      "sha256": "37d752c58efcf88d48381e7eeb14953ac9ae52429cd164a60657a616fe27f73e",
+      "bytes": 9028
     },
     "board": "golden/scenes/S-01c.json -> docs/spec/examples/game/Game/Example/Boards/village.brd (stock example, not the Demo)",
+    "motion": "south along Y; camera follows the actor; frame index from the ANM delay via frameAt()",
     "viewport": {
       "width": 320,
       "height": 240
     },
     "frames": {
       "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/moving-proof.json",
-      "sha256": "35b4c7feef7451e26894ebd8e303084bcde6c050c4673a586aa9be2d671571e1",
-      "bytes": 1580
+      "sha256": "346716c5931ee8c4581dc4d95947df3c06c4c614234827928c59779439e8dcc6",
+      "bytes": 2613
     },
     "gif": {
       "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/moving-game.gif",
-      "sha256": "d8767400f882601b84dcaaa30890a9a7fc681a667e6a955ae218a3cbd26a3ec3",
-      "bytes": 389282
+      "sha256": "9b39765eea94cbd4614f9692ecf83646cd5e5ae0ba3ea30475c98eed941a4bb3",
+      "bytes": 413941
     },
     "gif2x": {
       "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/moving-game-2x.gif",
-      "sha256": "4c18bd0c84232ea2a8a4deb9de86d09c79a9480836076111b4750ad06a28e284",
-      "bytes": 1042923
+      "sha256": "2ca0b554184c361020ecc829d9619f953a66f0790c5b1f173c5ad784feefb8dd",
+      "bytes": 1100875
     },
-    "strip": {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/moving-game-strip.png",
-      "sha256": "c02cc69026a682977311ccc20de76aab4568335867a5776efae1305e7317a5ba",
-      "bytes": 67429
+    "poseStrip": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/pose-strip.png",
+      "sha256": "7d6ccf725b9d9d19264c4920e152ef8cc8f69ae57e1f7b2a06db82fcea465fad",
+      "bytes": 21927
+    },
+    "poseGif": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/pose-isolated.gif",
+      "sha256": "7488ecc635b6078833ff6793d0e8ef92542430cef68196955e4a1522c46b981a",
+      "bytes": 64475
     },
     "checks": {
       "frames": 8,
-      "terrainPixelsChangedFirstToLast": 66441,
-      "spriteScreenRect": {
+      "terrainSamplesChanged0to2": 167,
+      "spriteRect": {
         "x": 160,
         "y": 63,
         "w": 32,
         "h": 64
       },
-      "spritePixelsChangedAtoC": 2012,
-      "terrainSampleChanges0to2": 3,
-      "opaquePixelsFrame0": 76800
+      "posePixelsChangedAtoC": 945
     },
-    "note": "Real core compositor + rasterizer, camera-scrolling terrain, image-sprite walk cels at 1x. Proof harness only; no Demo scene or story acceptance is claimed.",
-    "recordedAt": "2026-12-05T16:02:11+00:00"
+    "note": "Real core compositor + rasterizer, Y-scrolling terrain, clip-driven frame selection; pose-only frames keyed to transparency for comparison. Proof harness only; no Demo scene or story acceptance is claimed.",
+    "recordedAt": "2026-12-05T16:08:17+00:00"
   }
 }
