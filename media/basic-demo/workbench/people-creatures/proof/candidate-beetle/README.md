@@ -19,3 +19,7 @@ One side-view design for the **beetle** creature. A proposal, additive; existing
 ## Walk clip
 
 Four generated side-view walk poses facing right at 17 px; west frames are the mirrored derivation (recorded). Pose diffs 13-60 px; sides >=1 px. ANMs `candidate-walk-east.anm`/`candidate-walk-west.anm` read back (0.15 s/frame). Plates `plate-walk-east.png`/`plate-walk-west.png`.
+
+## Battle stances
+
+Five generated facing-right battle poses at 26 px in 64×64 cells (margins ≥13), written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.

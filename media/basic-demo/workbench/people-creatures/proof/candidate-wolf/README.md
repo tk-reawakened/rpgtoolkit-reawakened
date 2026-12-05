@@ -20,3 +20,7 @@ Side-view design for the **wolf** creature. Additive proposal; existing art unto
 ## Walk clip
 
 Four generated side-view trot poses facing right at the 26 px design scale; west frames mirrored (recorded). Pose diffs 16-116 px; sides >=1 px. ANMs `candidate-walk-east.anm`/`candidate-walk-west.anm` read back (0.15 s/frame). Plates `plate-walk-east.png`/`plate-walk-west.png`.
+
+## Battle stances
+
+Five generated facing-right battle poses at 30 px in 64×64 cells (margins ≥13), written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.

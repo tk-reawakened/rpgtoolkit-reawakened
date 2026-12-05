@@ -19,3 +19,7 @@ Design for the **wisp** creature. Additive proposal; existing art untouched.
 
 The wisp has no legs; its four-frame hover is its movement animation. `candidate-walk-south.anm` reuses the hover frames
 (0.15 s/frame) and is read back, so the wisp has an actual movement clip rather than a static stand.
+
+## Battle stances
+
+Five generated battle poses at 30 px in 64×64 cells (margins ≥17), written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.
