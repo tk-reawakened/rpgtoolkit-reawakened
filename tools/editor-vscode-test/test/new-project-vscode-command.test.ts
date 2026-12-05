@@ -395,8 +395,22 @@ test("a conflicting Demo choice reopens the picker and keeps the other answers",
     await run(new Map());
     const picks = fake.state.calls.filter((call) => call[0] === "quickPick");
     equal(picks.length, 2, "the picker is asked once more");
-    ok(!(picks[1]![2] as string[]).includes("start-board"), `the conflicting choice is not offered: ${JSON.stringify(picks[1]![2])}`);
+    ok((picks[1]![2] as string[]).includes("start-board"), `both sides stay offered: ${JSON.stringify(picks[1]![2])}`);
     equal(fake.files.has("/games/demo-conflict/Boards/home.brd"), true, `the kept Demo choice is created: errors=${JSON.stringify(fake.state.errors)} files=${[...fake.files.keys()].filter((k) => k.includes("demo-conflict")).slice(0, 5).join(",")}`);
     equal(fake.files.has("/games/demo-conflict/Boards/start.brd"), false);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("a creator can keep the plain start board instead of Demo in the reopened picker", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/plain-conflict")]);
+    fake.folders.add("/games/plain-conflict");
+    fake.state.answers.input.push("Plain", "Plain.gam");
+    fake.state.answers.pick.push(["basic-demo", "start-board"], ["start-board"]);
+    fake.state.answers.folder.push("/games/plain-conflict");
+    await run(new Map());
+    equal(fake.files.has("/games/plain-conflict/Boards/start.brd"), true, "the plain board is created");
+    equal(fake.files.has("/games/plain-conflict/Boards/home.brd"), false, "the Demo is not created");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

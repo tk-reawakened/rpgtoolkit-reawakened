@@ -85,22 +85,18 @@ export async function runNewProject<Handle>(env: NewProjectEnvironment<Handle>):
         detail: available ? `${item.description} Provenance: ${item.provenance}` : reason ?? "No material is available.",
         available,
         picked: chosen.includes(item.id),
-        selectable: conflict === undefined,
+        selectable: true,
       };
     }),
   });
   let picked = await ui.pickMany(starterQuestion([]));
   if (picked === undefined) return cancelled;
-  const chosen = picked;
-  let settings: NewProjectSettings = { gameName, mainFile, starters: chosen };
+  let settings: NewProjectSettings = { gameName, mainFile, starters: picked };
   let problems = validateNewProject(settings, starters);
-  if (problems.length > 0 && problems.every((problem) => problem.field === "starters")) {
-    // Reopen the picker with the other answers kept and the conflicting choices disabled, so a combination is correctable
-    // instead of losing everything the person typed (#4578). A second refusal is final.
-    // Keep the choice that declares the exclusion (the Demo) and untick only what it replaces; the picker then shows the
-    // dropped items as unavailable instead of silently carrying an impossible combination.
-    const kept = chosen.filter((id) => !chosen.some((other) => other !== id && starters.find((starter) => starter.id === other)?.excludes?.includes(id)));
-    picked = await ui.pickMany(starterQuestion(kept, `${problems[0]!.message} Choose again; your other choices are kept.`));
+  // Keep both sides of a conflict available: reopen with the previous answers and let the person untick either one, up to
+  // three attempts, instead of fixing the list to a single side when the picker opens (#4578).
+  for (let attempt = 0; problems.length > 0 && problems.every((problem) => problem.field === "starters") && attempt < 2; attempt += 1) {
+    picked = await ui.pickMany(starterQuestion(picked, `${problems[0]!.message} Choose again; your other choices are kept.`));
     if (picked === undefined) return cancelled;
     settings = { gameName, mainFile, starters: picked };
     problems = validateNewProject(settings, starters);

@@ -1,4 +1,4 @@
-import { ASSET_FOLDERS, foldPath } from "@tk-reawakened/core";
+import { ASSET_FOLDERS, foldPath, stripTypeFolder } from "@tk-reawakened/core";
 import type { StarterContribution, StarterDefinition } from "./new-project.ts";
 import { sha256Hex } from "./document-history.ts";
 
@@ -114,6 +114,13 @@ export function packPathProblem(path: string): string | null {
   return null;
 }
 
+/** The project path a launch reference resolves to, using the exporter's own type-folder stripping; null when unusable. */
+function launchAssetPath(folder: "Prg" | "Boards" | "Chrs", kind: "programs" | "boards" | "characters", reference: string): string | null {
+  const stripped = stripTypeFolder(kind, reference).replaceAll("\\", "/").replace(/^\.\/+/, "");
+  if (stripped === "" || stripped.startsWith("/") || stripped.split("/").some((part) => part === "" || part === "." || part === "..")) return null;
+  return `${folder}/${stripped}`;
+}
+
 /** Parse and check a `pack.json` (release-manifest.md): strict fields, linked provenance, consistent start references. */
 export function parsePackManifest(text: string): ManifestResult {
   let parsed: unknown;
@@ -216,7 +223,7 @@ export function parsePackManifest(text: string): ManifestResult {
       exactKeys(start, START_FIELDS, "start", problems);
       for (const field of ["startupPrg", "initBoard", "initChar", "menuPlugin", "fightPlugin"] as const) if (start[field] !== undefined && typeof start[field] !== "string") problems.push(`start.${field} must be text.`);
       const startup = start["startupPrg"];
-      if (typeof startup === "string") {
+      if (typeof startup === "string" && startup !== "") {
         const raw = startup.replaceAll("\\", "/");
         const base = foldPath(raw).startsWith("prg/") ? raw : `Prg/${raw}`;
         const parts: string[] = [];
@@ -229,14 +236,17 @@ export function parsePackManifest(text: string): ManifestResult {
           } else parts.push(part);
         }
         const normalized = escaped ? null : foldPath(parts.join("/"));
-        if (/\.spec\.prg$/i.test(startup) || normalized === null || normalized === "prg/script-spec" || normalized.startsWith("prg/script-spec/")) {
+        const resolvedStartup = launchAssetPath("Prg", "programs", startup);
+        if (/\.spec\.prg$/i.test(startup) || normalized === null || normalized === "prg/script-spec" || normalized.startsWith("prg/script-spec/") || resolvedStartup === null) {
           problems.push("start.startupPrg cannot be a creator test or a Prg/script-spec file: the exporter strips it, so the game would not start.");
         }
       }
       if (start["fightingDisabled"] !== undefined && start["fightingDisabled"] !== 0 && start["fightingDisabled"] !== 1) problems.push("start.fightingDisabled must be 0 or 1.");
-      for (const [field, folder] of [["startupPrg", ASSET_FOLDERS.programs], ["initBoard", ASSET_FOLDERS.boards], ["initChar", ASSET_FOLDERS.characters]] as const) {
+      for (const [field, folder, kind] of [["startupPrg", ASSET_FOLDERS.programs, "programs"], ["initBoard", ASSET_FOLDERS.boards, "boards"], ["initChar", ASSET_FOLDERS.characters, "characters"]] as const) {
         const value = start[field];
-        if (typeof value === "string" && value !== "" && !filePaths.has(foldPath(`${folder}/${value}`))) problems.push(`start.${field} "${value}" is not a ${folder} file in this pack.`);
+        if (typeof value !== "string" || value === "") continue;
+        const resolved = launchAssetPath(folder as "Prg" | "Boards" | "Chrs", kind, value);
+        if (resolved === null || !filePaths.has(foldPath(resolved))) problems.push(`start.${field} "${value}" is not a ${folder} file in this pack.`);
       }
     }
   }

@@ -96,6 +96,18 @@ test("a manifest is strict: unknown fields, missing provenance, an unlisted star
   delete noNotice.start;
   match(problems(JSON.stringify(noNotice)), /files must include the pack's distributable notice/);
   match(problems(manifest({ start: { ...JSON.parse(manifest()).start, startupPrg: "home-enter.spec.prg" } })), /start\.startupPrg cannot be a creator test/);
+  // Membership uses the exporter's own resolution: a type-folder prefix is stripped once, never matched raw.
+  {
+    const prefixed = JSON.parse(manifest()) as { files: Record<string, unknown>[]; start: Record<string, unknown> };
+    prefixed.start["startupPrg"] = "Prg/boot.prg";
+    prefixed.files = prefixed.files.filter((file) => String(file["path"]) !== "Prg/home-enter.prg");
+    prefixed.files.push({ path: "Prg/Prg/boot.prg", bytes: 0, sha256: "0".repeat(64), purpose: "nested alias", source: "authored" });
+    prefixed.files.sort((a, b) => (String(a["path"]) < String(b["path"]) ? -1 : 1));
+    match(problems(JSON.stringify(prefixed)), /start\.startupPrg "Prg\/boot\.prg" is not a Prg file/);
+    prefixed.files.push({ path: "Prg/boot.prg", bytes: 0, sha256: "0".repeat(64), purpose: "real boot", source: "authored" });
+    prefixed.files.sort((a, b) => (String(a["path"]) < String(b["path"]) ? -1 : 1));
+    equal(problems(JSON.stringify(prefixed)).includes("start.startupPrg"), false, "the resolved file satisfies membership");
+  }
   const scriptSpec = JSON.parse(manifest()) as { files: Record<string, unknown>[]; start: Record<string, unknown> };
   const beforeTiles = scriptSpec.files.findIndex((file) => String(file["path"]).startsWith("Tiles/"));
   scriptSpec.files.splice(beforeTiles, 0, { path: "Prg/script-spec/start.prg", bytes: 0, sha256: "0".repeat(64), purpose: "stripped helper", source: "authored" });

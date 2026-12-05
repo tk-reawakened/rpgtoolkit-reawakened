@@ -405,7 +405,11 @@ function main(argv) {
     console.log(`content:opening ok (${tree.size} files)`);
     return 0;
   }
-  for (const [path, bytes] of tree) {
+  // Preflight every destination before replacing anything, so a later bad path cannot leave a new manifest beside old assets.
+  for (const [path] of tree) assertNoSymlinkComponents(PACK_DIRECTORY, path);
+  const ordered = [...tree].filter(([path]) => path !== "pack.json");
+  ordered.push(["pack.json", tree.get("pack.json")]);
+  for (const [path, bytes] of ordered) {
     // Every write stays under the pack directory; each file is replaced atomically so a failure keeps the old bytes.
     const file = assertNoSymlinkComponents(PACK_DIRECTORY, path);
     mkdirSync(dirname(file), { recursive: true });

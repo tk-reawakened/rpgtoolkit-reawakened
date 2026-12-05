@@ -1,7 +1,7 @@
 // Author-tool safety (#4584 path confinement, #4581 non-destructive regeneration).
 import { test } from "node:test";
 import { equal, ok, throws } from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -49,4 +49,22 @@ test("regeneration writes the whole pack and leaves no temporary files", () => {
   const listed = readdirSync(target, { recursive: true, encoding: "utf8" }).map((entry) => entry.split("\\").join("/"));
   equal(listed.filter((entry) => entry.endsWith(".tmp." + process.pid)).length, 0, "no temporary writer files remain");
   ok(listed.includes("files/Boards/home.brd"));
+});
+
+test("a later symlinked destination is refused before the manifest is replaced", () => {
+  const target = temp("tkr-pack-partial-");
+  // A first successful write gives the pack a manifest and assets.
+  const first = spawnSync(process.execPath, [AUTHOR], { env: { ...process.env, TKR_CONTENT_PACK_DIR: target }, encoding: "utf8" });
+  equal(first.status, 0, first.stderr);
+  const manifestBefore = readFileSync(join(target, "pack.json"), "utf8");
+  const outside = join(mkdtempSync(join(tmpdir(), "tkr-pack-outside-")), "outside.tst");
+  writeFileSync(outside, "outside");
+  const later = join(target, "files", "Tiles", "home-interior.tst");
+  rmSync(later);
+  symlinkSync(outside, later);
+  const again = spawnSync(process.execPath, [AUTHOR], { env: { ...process.env, TKR_CONTENT_PACK_DIR: target }, encoding: "utf8" });
+  equal(again.status, 1, again.stderr);
+  ok(/symlink/.test(again.stderr));
+  equal(readFileSync(join(target, "pack.json"), "utf8"), manifestBefore, "the manifest was not replaced");
+  equal(readFileSync(outside, "utf8"), "outside", "the linked target was not written");
 });

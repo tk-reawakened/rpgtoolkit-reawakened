@@ -597,7 +597,7 @@ export function registerNewProject(context: vscode.ExtensionContext): void {
       validateInput: (value) => question.validate(value) ?? undefined,
     })),
     pickMany: async (question) => {
-      const rows = question.items.filter((item) => item.selectable !== false).map((item) => ({ label: item.label, description: item.available ? item.description : "Not available", detail: item.detail, id: item.id, picked: item.picked ?? false }));
+      const rows = question.items.map((item) => ({ label: item.label, description: item.available ? item.description : "Not available", detail: item.detail, id: item.id, picked: item.picked ?? false }));
       return (await vscode.window.showQuickPick(rows, { title: question.title, ...(question.message === undefined ? {} : { placeHolder: question.message }), canPickMany: true, ignoreFocusOut: true }))?.map((row) => row.id);
     },
   };
