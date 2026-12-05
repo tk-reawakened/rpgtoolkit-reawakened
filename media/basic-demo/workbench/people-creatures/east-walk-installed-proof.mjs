@@ -18,6 +18,7 @@ const sourcePack = process.argv[2] ?? "content/library/people-creatures";
 const manifestText = readFileSync(join(sourcePack, "pack.json"), "utf8");
 const parsedManifest = parsePackManifest(manifestText);
 if (!parsedManifest.ok) throw new Error(parsedManifest.problems.join(" "));
+const plan = planContentInstall({ release: "proof", packs: [{ manifest: parsedManifest.manifest, read: (path) => readFileSync(join(sourcePack, "files", path)) }] }, [parsedManifest.manifest.id]);
 if (!plan.ok) throw new Error(plan.problems.join(" "));
 const contribution = previewContentContribution(plan.plan);
 const installRoot = mkdtempSync(join(tmpdir(), "tkr-installed-project-"));
