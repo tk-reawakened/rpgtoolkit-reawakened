@@ -2,6 +2,8 @@
 
 Jensen approved this animation and mix for [Epic 33, E3](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4036) on 2026-12-03.
 
+On 2026-12-05 Jensen clarified that the existing screen and audio are creative decisions, not merely a direction for replacements. The upper rainbow portion is exactly as wanted and must remain so. Use the available artwork and audio; only minimal necessary derivation elsewhere is intended. This clarification does not itself establish third-party release rights.
+
 [Watch the animation with music (MP4, 2:03)](BASIC-DEMO-Classic.mp4) · [Download the editable MIDI](Neon-Classic-Rebalanced.mid) · [TK-16 Classic SoundFont](../../../media/soundfonts/TK-16.sf2)
 
 ![Stacked silver BASIC DEMO! lettering over a starfield, a wave of scrolling text and a stationary game menu](BASIC-DEMO-title.png)

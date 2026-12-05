@@ -214,6 +214,136 @@ risk = "low"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-32-inception-plan.md"]
 
 [[entry]]
+id = 33
+tracker_id = "#4566"
+type = "bug"
+title = "Starter contract treats approved title and music as replaceable references"
+description = "Correct the contract and title-story handoffs to preserve the owner's approved artwork and audio, including the exact upper rainbow, rather than prescribe replacement."
+verify = "Independent review and link/store checks show the corrected direction without falsely asserting release rights or implementation completion."
+covers = ["E3", "E4"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4566"]
+
+[[entry]]
+id = 34
+tracker_id = "#4562"
+type = "bug"
+title = "Starter art drafts do not match the approved visual direction"
+description = "Use the existing artwork and create only additional artwork that follows its established designs; fix the actual visual mismatch in draft asset work."
+verify = "Identify the existing sources actually reused and why each addition was needed; independent side-by-side review at game scale and real-scene/animation proof show cohesive assets, with provenance recorded."
+covers = ["E2", "E3", "E4"]
+after = [33]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4562"]
+
+[[entry]]
+id = 35
+tracker_id = "#4607"
+type = "bug"
+title = "Differentiate title distribution rights from CC0 library dedication"
+description = "Separate Demo redistribution permission from permission to dedicate the title track under CC0."
+verify = "The corrected contract requires separate rights evidence and retains both the chosen Demo title and eight eligible library cues."
+covers = ["E3", "E4"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4607"]
+
+[[entry]]
+id = 36
+tracker_id = "#4608"
+type = "bug"
+title = "Title review proof lacks motion and audio comparison"
+description = "Require running upper-panel comparison, separate reduced-motion proof and shipped-path audio comparison."
+verify = "The title story tests motion and the chosen mix rather than relying on a still image."
+covers = ["E3"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4608"]
+
+[[entry]]
+id = 37
+tracker_id = "#4609"
+type = "bug"
+title = "Visual fidelity proof does not require reuse of supplied art"
+description = "Ensure asset review identifies the actual supplied sources reused and the missing assets motivating any additions."
+verify = "A cohesive redraw alone cannot satisfy the documented reuse proof."
+covers = ["E4"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4609"]
+
+[[entry]]
+id = 38
+tracker_id = "#4610"
+type = "bug"
+title = "Title ticket weakens explicit Continue error-path checks"
+description = "Restore no-candidate, corrupt and incompatible Continue outcomes to the title ticket."
+verify = "The ticket retains each prior save-safety outcome."
+covers = ["E3"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4610"]
+
+[[entry]]
+id = 39
+tracker_id = "#4611"
+type = "bug"
+title = "Rejected starter art is not gated at its production consumers"
+description = "Hold the affected family stories and catalog until independent review of corrected art resolves #4562."
+verify = "The ticket graph blocks merging the affected families and catalog on the actual visual correction, not a documentation-only status."
+covers = ["E4"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4611"]
+
+[[entry]]
+id = 40
+tracker_id = "#4612"
+type = "bug"
+title = "Active title draft still contains replacement artwork and music"
+description = "Identify draft #4553's conflicting title assets and tests and require reconciliation before its story supplies the title."
+verify = "The active handoff explicitly preserves the chosen title and audio without claiming rights or implementation are complete."
+covers = ["E3"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4612"]
+
+[[entry]]
+id = 41
+tracker_id = "#4613"
+type = "bug"
+title = "Title rights check omits creator export and reuse"
+description = "Distinguish permission for Demo distribution, creator copies, exported games and theme-only title assets."
+verify = "The contract names each applicable use and blocks only uses with unresolved rights."
+covers = ["E3", "E4", "E5"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4613"]
+
+[[entry]]
+id = 42
+tracker_id = "#4614"
+type = "bug"
+title = "Active asset consumers can bypass visual-signoff dependency"
+description = "Add explicit merge conditions because scheduling alone does not block active or in-review consumers."
+verify = "People, props and catalog acceptance requires independent approval of the exact corrected draft revisions under #4562 before merging."
+covers = ["E4"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4614"]
+
+[[entry]]
 id = 1
 tracker_id = "#4379"
 type = "story"
@@ -258,9 +388,9 @@ tracker_id = "#4382"
 type = "story"
 title = "Finish reusable people creatures and character poses"
 description = "Preserve Hero/Mum movement and complete the eight human roles, six creature designs and needed battle poses in the contract’s compatible character family."
-verify = "Every released actor has the advertised directional clips and baselines, actual fighters have readable battle poses, and a different generic party and encounter can be assembled without Demo scripts."
+verify = "Before merge, independently approve the exact corrected draft under #4562. Every released actor has the advertised directional clips and baselines, actual fighters have readable battle poses, and a different generic party and encounter can be assembled without Demo scripts."
 covers = ["E2", "E4"]
-after = [1, "12.4"]
+after = [1, 34, "12.4"]
 hitl = false
 risk = "medium"
 references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
@@ -271,9 +401,9 @@ tracker_id = "#4383"
 type = "story"
 title = "Finish reusable props icons and effects"
 description = "Complete the contract’s vehicle, world-prop, item/action-icon and effect inventory while retaining useful archived variants and separating the Demo theme selection."
-verify = "A non-demo inventory and scene use the released props and icons at game size, and all advertised effects read correctly on light and dark backgrounds with valid bounds and provenance."
+verify = "Before merge, independently approve the exact corrected draft under #4562. A non-demo inventory and scene use the released props and icons at game size, and all advertised effects read correctly on light and dark backgrounds with valid bounds and provenance."
 covers = ["E3", "E4"]
-after = [1]
+after = [1, 34]
 hitl = false
 risk = "medium"
 references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
@@ -283,10 +413,10 @@ id = 6
 tracker_id = "#4384"
 type = "story"
 title = "Deliver cleared music sound and title elements"
-description = "Produce the eight cues, eighteen effects and editable original title elements, preserving the approved direction while clearing or replacing material excluded from the CC0 archive."
-verify = "All release assets have verified source and CC0 records, audible loop and level checks in the shipped audio path, and no reference MP4 or uncleared stem arrangement enters a release pack."
+description = "Deliver the eight cues and eighteen effects while preserving the existing chosen title audio and artwork; additional art follows the same designs."
+verify = "Applicable source and rights records are verified, audio is checked in the shipped path, and the chosen title audio and exact upper rainbow are preserved; uncleared material is not released."
 covers = ["E3", "E4"]
-after = [1]
+after = [1, 33]
 hitl = false
 risk = "medium"
 references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
@@ -296,8 +426,8 @@ id = 7
 tracker_id = "#4385"
 type = "story"
 title = "Implement the extravagant editable title screen"
-description = "Build the approved chrome-starfield-rainbow presentation as editable game resources with real New Game, Continue, Settings and host-appropriate Quit actions and shared preferences."
-verify = "On shipped players all controls work immediately; Continue is disabled without candidates, and corrupt-only or incompatible-only candidates are clearly refused on activation without damaging saves or trapping the title; shared Settings actions, volume, gesture-gated audio and readable reduced-motion composition work."
+description = "Use the approved title and audio with its upper rainbow exactly as created, real New Game, Continue, Settings and host-appropriate Quit actions and shared preferences."
+verify = "Compare the running upper rainbow against the approved animation in normal motion and the chosen arrangement/mix through shipped audio; check reduced motion separately. Controls work immediately; Continue is disabled without candidates, and corrupt-only or incompatible-only candidates are clearly refused without damaging saves or trapping the title; shared Settings, volume and gesture-gated audio work."
 covers = ["E3", "E5"]
 after = [2, 6, "34.5", "34.7", "34.8", "8.9", "8.10"]
 hitl = false
@@ -349,9 +479,9 @@ tracker_id = "#4389"
 type = "story"
 title = "Offer the full offline catalog and safe selected imports"
 description = "Extend the shared content installer with all released library families and the separate theme, including previewed dependency-complete additions to existing projects and explicit version adoption."
-verify = "Offline creators import only selected dependency-complete content; theme-only import into Blank contains no story programs or startup changes; a separately activated Demo boots from a formerly Blank project using its complete launch configuration while other files stay unchanged; conflict/cancel, partial failure and explicit updates preserve the documented safeguards."
+verify = "Before integrating people/props, independently approve the exact corrected family revisions under #4562. Offline creators import only selected dependency-complete content; theme-only import into Blank contains no story programs or startup changes; a separately activated Demo boots from a formerly Blank project using its complete launch configuration while other files stay unchanged; conflict/cancel, partial failure and explicit updates preserve the documented safeguards."
 covers = ["E1", "E4", "E5", "E6"]
-after = [2, 3, 4, 5, 6, 7, 10]
+after = [2, 3, 4, 5, 6, 7, 10, 34]
 hitl = false
 risk = "high"
 references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
