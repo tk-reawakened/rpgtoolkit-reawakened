@@ -417,3 +417,10 @@ finish and waits for the post-begin marker; inactive rejection asserts the retur
 same-tick dual captures, stance-once, exact coords, final-frame hold, replacement and cleanup all
 pass. Durations: attack 1.88 s, heal 1.60 s, support 1.67 s, stance 0.78 s, replacement 1.54 s;
 stale/inactive/begin/AI probes 0.51–0.75 s. No known action-effect proof gaps remain.
+
+Draw-list optimization attempted and landed: the three visual tests now compose the same resolved
+state twice at one simulation tick through `engine.advance(0)` with only effect visibility toggled;
+no second battle boot. Attack fell from ~1.88 s to 1.02 s, heal to 0.89 s, support to 0.88 s. Only
+attack (1.02 s, over by ~20 ms) and replacement/finish (1.56 s, two actions + teardown) remain under
+the narrowed #4667 exception bound 2.5 s. The duplicate late `begin()` reset was removed, keeping the
+early reset; lifecycle tests still pass. Core test typecheck passes; action-effect suite 9/9.

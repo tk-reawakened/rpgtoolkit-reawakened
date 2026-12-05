@@ -63,67 +63,68 @@ function boot(enabled: boolean, enemySpecial = false): UiRig {
   return rig;
 }
 
-function assertShown(rig: UiRig, disabled: UiRig, clip: string, x: number, y: number): void {
+function assertShown(rig: UiRig, clip: string, x: number, y: number): void {
   const animations = activatedAnimations(rig);
   equal(animations.length, 1, `exactly one action effect is pinned: ${JSON.stringify(animations)}`);
   deepEqual(animations[0], { file: `library/effects/${clip}.anm`, loop: false, frames: 6 });
   const effect = rig.state().fx.animations.find((animation) => animation.file === `library/effects/${clip}.anm`);
   equal(effect?.x, x, "the effect is anchored at the target slot x");
   equal(effect?.y, y, "the effect is anchored at the target slot y");
-  equal(ui(disabled)![ "message" ], ui(rig)![ "message" ], "both runs resolved the same action");
-  const targetTick = Math.max(rig.state().time.tick, disabled.state().time.tick);
-  rig.tick(targetTick - rig.state().time.tick);
-  disabled.tick(targetTick - disabled.state().time.tick);
-  equal(rig.state().time.tick, disabled.state().time.tick, "both captures are the same tick");
+  const tick = rig.state().time.tick;
   const frame = rig.frame();
-  const base = disabled.frame();
+  if (effect === undefined) throw new Error("effect animation disappeared");
+  effect.hidden = true;
+  const hiddenReport = rig.engine.advance(0, []);
+  deepEqual(hiddenReport.diagnostics, [], JSON.stringify(hiddenReport.diagnostics));
+  const base = rig.frame();
+  if (process.env["BATTLE_ACTION_EFFECTS_RECORD"] === "1") {
+    delete effect.hidden;
+    rig.engine.advance(0, []);
+  }
+  equal(rig.state().time.tick, tick, "both compositions use the same simulation tick");
   const changed = changedInBox(base.rgba, frame.rgba, frame.w, x, y, 64);
-  ok(changed > 100, `the target slot differs from the identical action with effects disabled (${changed} pixels)`);
-  ok(pinnedCount(rig) > pinnedCount(disabled), "the effect is an additional pinned picture");
+  ok(changed > 100, `the target slot differs with only the effect visibility changed (${changed} pixels)`);
 }
 
-// guardrail-exception: fast-test #4667 — the screen cases measure ~1.0–1.8 s. Each boots the full
-// stock battle and several walk legal menus, hide/re-render or repeat actions, and compose 640×480
-// frames; the replacement/finish case runs two actions and waits for teardown. A cheaper
-// recorder/unit proof would miss the legal-menu→target→action→refresh→pinned-render,
-// disabled-frame and lifecycle paths this acceptance exists to prove. Bound 2.5 s each; remove when
-// #4667 lands.
+// guardrail-exception: fast-test #4667 — the attack and replacement/finish cases measure ~1.03 s and
+// ~1.5 s. The attack comparison already recomposes the same resolved state through the draw-list path
+// with only effect visibility changed; the remaining cost is the real stock battle boot plus legal
+// menus. The lifecycle case needs two actions and teardown. A cheaper recorder/unit proof would miss
+// the legal-menu→target→action→refresh→pinned-render and lifecycle paths. Bound 2.5 s each; remove
+// when #4667 lands.
 test("legal attack menu shows the released rune-seal clip over the enemy slot", () => {
   const rig = boot(true);
-  const disabled = boot(false);
   const sequence = (r: UiRig): void => {
-    r.press("DOWN", 8); // Fight -> Special
+    r.press("DOWN", 4); // Fight -> Special
     r.press("ENTER", 12);
     r.press("ENTER", 12); // fire
     r.press("ENTER", 12); // first living enemy, Slime
-    r.tick(6);
+    r.tick(4);
   };
-  sequence(rig); sequence(disabled);
+  sequence(rig);
   equal(ui(rig)![ "message" ], "Mage uses fire on Slime");
-  assertShown(rig, disabled, "rune-seal", 40, 40);
+  assertShown(rig, "rune-seal", 40, 40);
   shot(rig, "attack-rune-seal");
 });
 
 test("legal Items heal shows the released sunburst-heal clip over the hero slot", () => {
   const rig = boot(true);
-  const disabled = boot(false);
   const sequence = (r: UiRig): void => {
     r.press("DOWN", 12); // Special
     r.press("DOWN", 12); // Items
     r.press("ENTER", 12);
     r.press("ENTER", 12); // Potion
     r.press("ENTER", 12); // first party member, Hero
-    r.tick(6);
+    r.tick(4);
   };
-  sequence(rig); sequence(disabled);
+  sequence(rig);
   equal(ui(rig)![ "message" ], "Mage uses Potion on Hero");
-  assertShown(rig, disabled, "sunburst-heal", 536, 24);
+  assertShown(rig, "sunburst-heal", 536, 24);
   shot(rig, "heal-sunburst");
 });
 
 test("legal Items support shows the released arcane-ward clip over the ally slot", () => {
   const rig = boot(true);
-  const disabled = boot(false);
   const sequence = (r: UiRig): void => {
     r.press("DOWN", 12); // Special
     r.press("DOWN", 12); // Items
@@ -131,11 +132,11 @@ test("legal Items support shows the released arcane-ward clip over the ally slot
     r.press("DOWN", 12); // Ether
     r.press("ENTER", 12);
     r.press("ENTER", 12); // first party member, Hero
-    r.tick(6);
+    r.tick(4);
   };
-  sequence(rig); sequence(disabled);
+  sequence(rig);
   equal(ui(rig)![ "message" ], "Mage uses Ether on Hero");
-  assertShown(rig, disabled, "arcane-ward", 536, 24);
+  assertShown(rig, "arcane-ward", 536, 24);
   shot(rig, "support-arcane-ward");
 });
 

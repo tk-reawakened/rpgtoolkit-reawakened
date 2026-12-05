@@ -156,7 +156,7 @@ Until the shared log and its CI checks exist (#1896), record the exception where
 
 | Rule | Where | Why today | Bound | Way out |
 |---|---|---|---|---|
-| fast-test (ordinary tests under 1 second) | `packages/core/test/battle-action-effects.test.ts` screen cases | Each boots a real stock battle, walks legal menus, compares identical enabled/disabled action frames at the same tick, or exercises replacement/finish; a recorder or unit proof would not cover the menu→target→action→refresh→pinned-render and lifecycle path. The faster path needs a new shared battle fixture/draw-list recomposition API, changing the test-harness contract rather than the production behaviour. | 2.5 s per screen case | Enhancement **#4667** (shared/faster battle harness) |
+| fast-test (ordinary tests under 1 second) | `packages/core/test/battle-action-effects.test.ts` attack and replacement/finish cases | The same resolved state is already recomposed through the existing draw-list path (enabled vs effect-hidden at one tick), reducing the attack case from ~1.9 s to ~1.03 s. The remainder is the real stock battle boot plus legal menus; a smaller recorder/unit proof would miss the menu→target→action→refresh→pinned-render path, and the lifecycle case needs two actions and teardown. | 2.5 s per case | Enhancement **#4667** (shared/faster battle harness) |
 
 
 ## Rollout
