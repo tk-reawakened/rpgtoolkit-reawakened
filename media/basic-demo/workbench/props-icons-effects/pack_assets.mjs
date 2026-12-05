@@ -5,6 +5,7 @@ const PACKS = [
   ["archived-vehicles", "epic-33-vehicles.tkrpack"],
   ["archived-street-props", "epic-33-street-props.tkrpack"],
   ["archived-lighting", "epic-33-lighting.tkrpack"],
+  ["world-props-additions", "world-props-additions.tkrpack"],
 ];
 const out = {};
 for (const [id, file] of PACKS) {
@@ -13,4 +14,8 @@ for (const [id, file] of PACKS) {
   if (!read.ok) throw new Error(`${id}: ${read.problems.map((p) => p.message).join("; ")}`);
   out[id] = read.assetPack.assets.map((asset) => ({ id: asset.id, name: asset.name, category: asset.category ?? null }));
 }
+const family = JSON.parse(readFileSync("content/library/archived-art.family.json", "utf8"));
+const inputs = family.proofInputs ?? {};
+out["item-icons"] = (inputs.icons ?? []).map((icon) => ({ id: icon.id, name: icon.name, category: icon.group ?? null }));
+out["combat-effects"] = (inputs.effects ?? []).map((effect) => ({ id: effect.id, name: effect.name, category: effect.purpose ?? null }));
 console.log(JSON.stringify(out));

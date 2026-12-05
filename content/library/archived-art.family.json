@@ -8,24 +8,52 @@
   "packs": [
     {
       "id": "archived-lighting",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "kind": "library",
       "files": 3,
       "bytes": 140656
     },
     {
       "id": "archived-street-props",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "kind": "library",
       "files": 3,
       "bytes": 79494
     },
     {
       "id": "archived-vehicles",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "kind": "library",
       "files": 3,
       "bytes": 386315
+    },
+    {
+      "id": "combat-effects",
+      "version": "1.0.0",
+      "kind": "library",
+      "files": 57,
+      "bytes": 96298
+    },
+    {
+      "id": "demo-theme-props",
+      "version": "1.0.0",
+      "kind": "theme",
+      "files": 2,
+      "bytes": 5134
+    },
+    {
+      "id": "item-icons",
+      "version": "1.0.0",
+      "kind": "library",
+      "files": 26,
+      "bytes": 35522
+    },
+    {
+      "id": "world-props-additions",
+      "version": "1.0.0",
+      "kind": "library",
+      "files": 3,
+      "bytes": 50445
     }
   ],
   "suppliedArtProvenance": {
@@ -44,10 +72,10 @@
     "openLegalQuestion": "Whether the project can dedicate these owner-supplied sheets/outputs under CC0 is not established by any recorded upstream terms; recorded, not assumed."
   },
   "missingInventory": {
-    "itemActionIcons": "none supplied; needs reference-conditioned additions",
-    "combatEffects": "none supplied; needs reference-conditioned additions",
-    "additionalWorldProps": "supplied set is below the 40-prop minimum; additions needed",
-    "demoTheme": "not rebuilt; curated selection over released packs",
+    "itemActionIcons": "released",
+    "combatEffects": "released",
+    "additionalWorldProps": "released: twelve reference-conditioned additions",
+    "demoTheme": "released as a selection over the released packs; final theme presentation remains 33.11's integration",
     "vehicles": "five designs supplied; no additions needed"
   },
   "rejectedProceduralSet": "Removed from content/ on the owner's correction. Sources and previews remain in media/basic-demo/workbench/props-icons-effects as draft history; defects tracked in #4582 #4585 #4587 #4590 #4593 #4595 #4596 #4597 #4598.",
@@ -64,6 +92,18 @@
       "archived-lighting": {
         "assets": 22,
         "note": "supplied lighting set"
+      },
+      "item-icons": {
+        "assets": 25,
+        "note": "reference-conditioned 32x32 icons"
+      },
+      "combat-effects": {
+        "assets": 8,
+        "note": "reference-conditioned 6-frame animations"
+      },
+      "world-props-additions": {
+        "assets": 12,
+        "note": "reference-conditioned additional street props"
       }
     },
     "requirements": [
@@ -77,30 +117,35 @@
       {
         "family": "worldProps",
         "minimumDistinctDesigns": 40,
-        "providedDistinctDesigns": 42,
-        "status": "needs-audit",
-        "note": "52 supplied placeable frames grouped into 42 heuristic design groups (street 20, lighting 22); grouping is not an audited distinct-design count. Collision footprints are now authored; walk-behind is not. Anchors use deliberate 1-2 px cell padding."
+        "providedDistinctDesigns": 43,
+        "status": "met",
+        "note": "Audited 31 distinct supplied designs (street 11: hydrant, mailbox, three posts, vending, recycling colour pair, three signs, bench; lighting 20: single/twin pairs counted once per shape) plus 12 released reference-conditioned additions. Collision footprints and walk-behind are authored for the additions; the supplied packs keep their supplied collision authoring.",
+        "providedDistinct": 43,
+        "evidence": "archived-art.family.json inventory plus the world-props-additions pack"
       },
       {
         "family": "itemActionIcons",
         "minimumDistinct": 24,
-        "providedDistinct": 0,
-        "status": "missing",
-        "note": "no supplied icons; additions must follow the supplied designs"
+        "providedDistinct": 25,
+        "status": "met",
+        "note": "no supplied icons; additions must follow the supplied designs",
+        "evidence": "released item-icons pack; every icon rendered from real inventory stacks in the light/dark proof"
       },
       {
         "family": "combatEffects",
         "minimumDistinct": 8,
-        "providedDistinct": 0,
-        "status": "missing",
-        "note": "no supplied effects; additions must follow the supplied designs"
+        "providedDistinct": 8,
+        "status": "met",
+        "note": "no supplied effects; additions must follow the supplied designs",
+        "evidence": "released combat-effects pack; every clip decoded and rendered on light and dark scenes in the playback proof"
       },
       {
         "family": "demoTheme",
         "minimumDistinct": null,
-        "providedDistinct": 0,
-        "status": "missing",
-        "note": "theme selection not rebuilt after the procedural withdrawal"
+        "providedDistinct": 33,
+        "status": "met",
+        "note": "theme selection not rebuilt after the procedural withdrawal",
+        "evidence": "content/theme/demo-theme-props selects released assets by name and copies no artwork"
       }
     ],
     "proofRequirements": {
@@ -141,8 +186,486 @@
     }
   },
   "proofInputs": {
-    "icons": [],
-    "effects": [],
-    "note": "Declare each released icon (id, file, item source/handle) and effect (id, clip, frames, delay) here when the families exist; verify_family_proofs.mjs refuses to pass while either list is empty."
-  }
+    "icons": [
+      {
+        "id": "potion-health",
+        "name": "Health Potion",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/potion-health.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "potion-health.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "potion-magic",
+        "name": "Magic Potion",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/potion-magic.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "potion-magic.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "potion-antidote",
+        "name": "Antidote",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/potion-antidote.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "potion-antidote.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "herb-moonleaf",
+        "name": "Moonleaf",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/herb-moonleaf.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "herb-moonleaf.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "herb-redcap",
+        "name": "Redcap Mushroom",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/herb-redcap.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "herb-redcap.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "herb-sunbell",
+        "name": "Sunbell Flower",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/herb-sunbell.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "herb-sunbell.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "lunch-packed",
+        "name": "Packed Lunch",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/lunch-packed.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "lunch-packed.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "pendant-potential",
+        "name": "Potential Pendant",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/pendant-potential.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "pendant-potential.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "mascot-trophy",
+        "name": "Mascot Trophy",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/mascot-trophy.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "mascot-trophy.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "duck-rubber",
+        "name": "Rubber Duck",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/duck-rubber.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "duck-rubber.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "key-brass",
+        "name": "Brass Key",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/key-brass.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "key-brass.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "coins-gold",
+        "name": "Gold Coins",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/coins-gold.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "coins-gold.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "foil-fencing",
+        "name": "Fencing Foil",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/foil-fencing.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "foil-fencing.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "jacket-varsity",
+        "name": "Varsity Jacket",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/jacket-varsity.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "jacket-varsity.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "shield-buckler",
+        "name": "Buckler",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/shield-buckler.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "shield-buckler.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "shoes-running",
+        "name": "Running Shoes",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/shoes-running.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "shoes-running.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "ring-silver",
+        "name": "Silver Ring",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/ring-silver.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "ring-silver.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "action-attack",
+        "name": "Attack",
+        "group": "action",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/action-attack.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "action-attack.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "action-special",
+        "name": "Special",
+        "group": "action",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/action-special.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "action-special.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "action-lightning",
+        "name": "Lightning",
+        "group": "action",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/action-lightning.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "action-lightning.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "action-heal",
+        "name": "Heal",
+        "group": "action",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/action-heal.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "action-heal.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "action-support",
+        "name": "Support",
+        "group": "action",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/action-support.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "action-support.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "action-guard",
+        "name": "Guard",
+        "group": "action",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/action-guard.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "action-guard.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "action-run",
+        "name": "Run",
+        "group": "action",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/action-run.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "action-run.itm in candidates/icons-1/inventory_check.mjs"
+      },
+      {
+        "id": "chest-treasure",
+        "name": "Treasure Chest",
+        "group": "item",
+        "file": "content/library/item-icons/files/Bitmap/library/icons/chest-treasure.png",
+        "size": [
+          32,
+          32
+        ],
+        "itemSource": "chest-treasure.itm in candidates/icons-1/inventory_check.mjs"
+      }
+    ],
+    "effects": [
+      {
+        "id": "poison-recovery",
+        "name": "Poison Recovery",
+        "purpose": "status recovery",
+        "frames": 6,
+        "size": [
+          48,
+          48
+        ],
+        "anchor": [
+          24,
+          44
+        ],
+        "placement": "actor or target centre",
+        "frameSeconds": 0.08,
+        "clip": "content/library/combat-effects/files/Misc/library/effects/poison-recovery.anm",
+        "frameFiles": [
+          "content/library/combat-effects/files/Bitmap/library/effects/poison-recovery/poison-recovery-01.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/poison-recovery/poison-recovery-02.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/poison-recovery/poison-recovery-03.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/poison-recovery/poison-recovery-04.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/poison-recovery/poison-recovery-05.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/poison-recovery/poison-recovery-06.png"
+        ]
+      },
+      {
+        "id": "rune-seal",
+        "name": "Rune Seal",
+        "purpose": "seal or bind",
+        "frames": 6,
+        "size": [
+          48,
+          48
+        ],
+        "anchor": [
+          24,
+          44
+        ],
+        "placement": "actor or target centre",
+        "frameSeconds": 0.08,
+        "clip": "content/library/combat-effects/files/Misc/library/effects/rune-seal.anm",
+        "frameFiles": [
+          "content/library/combat-effects/files/Bitmap/library/effects/rune-seal/rune-seal-01.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/rune-seal/rune-seal-02.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/rune-seal/rune-seal-03.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/rune-seal/rune-seal-04.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/rune-seal/rune-seal-05.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/rune-seal/rune-seal-06.png"
+        ]
+      },
+      {
+        "id": "sunburst-heal",
+        "name": "Sunburst Heal",
+        "purpose": "healing",
+        "frames": 6,
+        "size": [
+          48,
+          48
+        ],
+        "anchor": [
+          24,
+          44
+        ],
+        "placement": "actor or target centre",
+        "frameSeconds": 0.08,
+        "clip": "content/library/combat-effects/files/Misc/library/effects/sunburst-heal.anm",
+        "frameFiles": [
+          "content/library/combat-effects/files/Bitmap/library/effects/sunburst-heal/sunburst-heal-01.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/sunburst-heal/sunburst-heal-02.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/sunburst-heal/sunburst-heal-03.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/sunburst-heal/sunburst-heal-04.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/sunburst-heal/sunburst-heal-05.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/sunburst-heal/sunburst-heal-06.png"
+        ]
+      },
+      {
+        "id": "stun-stars",
+        "name": "Stun Stars",
+        "purpose": "stun",
+        "frames": 6,
+        "size": [
+          48,
+          48
+        ],
+        "anchor": [
+          24,
+          44
+        ],
+        "placement": "actor or target centre",
+        "frameSeconds": 0.08,
+        "clip": "content/library/combat-effects/files/Misc/library/effects/stun-stars.anm",
+        "frameFiles": [
+          "content/library/combat-effects/files/Bitmap/library/effects/stun-stars/stun-stars-01.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/stun-stars/stun-stars-02.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/stun-stars/stun-stars-03.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/stun-stars/stun-stars-04.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/stun-stars/stun-stars-05.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/stun-stars/stun-stars-06.png"
+        ]
+      },
+      {
+        "id": "focus-sparks",
+        "name": "Focus Sparks",
+        "purpose": "focus or charge",
+        "frames": 6,
+        "size": [
+          48,
+          48
+        ],
+        "anchor": [
+          24,
+          44
+        ],
+        "placement": "actor or target centre",
+        "frameSeconds": 0.08,
+        "clip": "content/library/combat-effects/files/Misc/library/effects/focus-sparks.anm",
+        "frameFiles": [
+          "content/library/combat-effects/files/Bitmap/library/effects/focus-sparks/focus-sparks-01.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/focus-sparks/focus-sparks-02.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/focus-sparks/focus-sparks-03.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/focus-sparks/focus-sparks-04.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/focus-sparks/focus-sparks-05.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/focus-sparks/focus-sparks-06.png"
+        ]
+      },
+      {
+        "id": "bubble-burst",
+        "name": "Bubble Burst",
+        "purpose": "water or bubble",
+        "frames": 6,
+        "size": [
+          48,
+          48
+        ],
+        "anchor": [
+          24,
+          44
+        ],
+        "placement": "actor or target centre",
+        "frameSeconds": 0.08,
+        "clip": "content/library/combat-effects/files/Misc/library/effects/bubble-burst.anm",
+        "frameFiles": [
+          "content/library/combat-effects/files/Bitmap/library/effects/bubble-burst/bubble-burst-01.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/bubble-burst/bubble-burst-02.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/bubble-burst/bubble-burst-03.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/bubble-burst/bubble-burst-04.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/bubble-burst/bubble-burst-05.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/bubble-burst/bubble-burst-06.png"
+        ]
+      },
+      {
+        "id": "blossom-bloom",
+        "name": "Blossom Bloom",
+        "purpose": "nature growth",
+        "frames": 6,
+        "size": [
+          48,
+          48
+        ],
+        "anchor": [
+          24,
+          44
+        ],
+        "placement": "actor or target centre",
+        "frameSeconds": 0.08,
+        "clip": "content/library/combat-effects/files/Misc/library/effects/blossom-bloom.anm",
+        "frameFiles": [
+          "content/library/combat-effects/files/Bitmap/library/effects/blossom-bloom/blossom-bloom-01.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/blossom-bloom/blossom-bloom-02.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/blossom-bloom/blossom-bloom-03.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/blossom-bloom/blossom-bloom-04.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/blossom-bloom/blossom-bloom-05.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/blossom-bloom/blossom-bloom-06.png"
+        ]
+      },
+      {
+        "id": "arcane-ward",
+        "name": "Arcane Ward",
+        "purpose": "guard or ward",
+        "frames": 6,
+        "size": [
+          48,
+          48
+        ],
+        "anchor": [
+          24,
+          44
+        ],
+        "placement": "actor or target centre",
+        "frameSeconds": 0.08,
+        "clip": "content/library/combat-effects/files/Misc/library/effects/arcane-ward.anm",
+        "frameFiles": [
+          "content/library/combat-effects/files/Bitmap/library/effects/arcane-ward/arcane-ward-01.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/arcane-ward/arcane-ward-02.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/arcane-ward/arcane-ward-03.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/arcane-ward/arcane-ward-04.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/arcane-ward/arcane-ward-05.png",
+          "content/library/combat-effects/files/Bitmap/library/effects/arcane-ward/arcane-ward-06.png"
+        ]
+      }
+    ],
+    "note": "Every icon and effect declared here is decoded and rendered by verify_family_proofs.mjs; the source item program is media/basic-demo/workbench/props-icons-effects/candidates/icons-1/inventory_check.mjs."
+  },
+  "placementGuidance": "Walk-behind (E-30): place the prop image and its under vector together on the same tile-free objects layer above the ground-tile layer, with the actor on that layer. Placing only the prop above the actor draws it over the actor even in front; placing the under vector on the ground layer redraws those tiles over the actor."
 }

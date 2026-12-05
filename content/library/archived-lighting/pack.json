@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "archived-lighting",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "kind": "library",
   "title": "Owner-supplied Lighting",
   "summary": "The established lighting set (lamps, lanterns, signs, fixtures, string lights, traffic runes), preserved as supplied with their baked glows.",
@@ -11,7 +11,7 @@
     "tileSize": 32,
     "actorCell": "32x64",
     "view": "640x480",
-    "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors."
+    "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors. Place a prop and its under vector on the same tile-free objects layer above the ground-tile layer, with the actor on that layer (E-30)."
   },
   "licences": [
     {

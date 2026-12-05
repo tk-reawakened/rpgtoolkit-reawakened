@@ -3,83 +3,94 @@
 > **Procedural set withdrawn.** Owner review rejected the flat procedural art as not matching the
 > supplied work. Its generated release packs were removed from `content/`; the drawing sources and
 > previews stay here as draft history and must not be merged as release assets. The owner-supplied
-> street-prop, lighting and vehicle art is the source of truth and is published as the
-> `archived-*` packs. New art is allowed only for genuinely missing assets, reference-conditioned
-> on the supplied designs (see `candidates/missing-props/`), and nothing supplied is replaced.
+> street-prop, lighting and vehicle art is the source of truth and is published as the `archived-*`
+> packs. Missing families are produced only as reference-conditioned additions, with the executed
+> tool call and hashes recorded; nothing supplied is replaced.
 
 ## What ships
 
 | Pack | Kind | Contents |
 |---|---|---|
-| `archived-vehicles` | library | The five owner-supplied vehicle designs and seven colour variants, four parked views each, preserved as supplied |
-| `archived-street-props` | library | The owner-supplied street-prop set (bench, mailbox, potion vending, recycling, posts, signs, hydrants), preserved as supplied |
-| `archived-lighting` | library | The owner-supplied lighting set, preserved as supplied |
+| `archived-vehicles` | library | Five supplied vehicle designs and seven colour variants, four parked views each, preserved as supplied |
+| `archived-street-props` | library | The supplied street-prop set (bench, mailbox, potion vending, recycling, posts, signs, hydrants), preserved as supplied |
+| `archived-lighting` | library | The supplied lighting set, preserved as supplied |
+| `world-props-additions` | library | Twelve reference-conditioned market-street props (stall, well, cart, noticeboard, planter, cafe table, bicycle rack, crate, barrel, arch, tool shed, laundry line) with anchors, footprints and walk-behind |
+| `item-icons` | library | 25 reference-conditioned 32×32 item, equipment, action and chest icons, including the Demo's herbs, lunch, potion, pendant and mascot |
+| `combat-effects` | library | Eight reference-conditioned 48×48 effects as frames and `.anm` clips, one per advertised combat/interaction role |
+| `demo-theme-props` | theme | The Demo's named selection over the released packs; it copies no artwork |
 
-Missing families (item/action icons, combat effects, additional world props, the demo theme) are not
-in the release tree until they are produced reference-conditioned on the supplied designs and
-reviewed. The rejected procedural packs exist only in this branch's history.
-
-Every pack lives at `content/library/<pack>/` or `content/theme/<pack>/` as `pack.json` + `files/`,
-exactly as the release-manifest contract requires. `content/library/props-icons-effects.family.json`
-is this family's asset-level manifest: every prop state, vehicle frame, icon and effect with its
-purpose, rect, anchor, tags, variant relation and clip path.
+The audited inventory is 43 distinct world-prop designs (31 supplied designs plus 12 additions), five
+vehicle designs with colour variants, 25 icons and eight effects. Every pack lives at
+`content/library/<pack>/` or `content/theme/<pack>/` as `pack.json` + `files/`.
+`content/library/archived-art.family.json` is this family's manifest: it lists each pack, the
+inventory requirement status, the per-icon/per-effect proof inputs and the supplied-art provenance.
 
 ## Rebuild and checks
 
 ```bash
-# regenerate atlases, packs, clips, family manifest and previews (needs Pillow + a built core)
-pnpm exec tsc -b packages/core packages/native-data packages/editor-model
-python3 media/basic-demo/workbench/props-icons-effects/build.py
+# regenerate the reference-conditioned releases, .anm clips, theme selection and family manifest
+pnpm exec tsc -b packages/core
+python3 media/basic-demo/workbench/props-icons-effects/build_icons_effects.py
 
-# file hashes, provenance, atlas bounds/overlaps, baseline rows, distinctness, icon and effect readability
-python3 media/basic-demo/workbench/props-icons-effects/check.py
+# pack hashes/notices, tkrpack parsing, atlas crops and family consistency
+python3 media/basic-demo/workbench/props-icons-effects/check_packs.py
 
-# independent reuse proof: a non-demo project built and rendered by the real engine
-node media/basic-demo/workbench/props-icons-effects/proof.mjs
+# non-demo scene: the archived packs plus two additions through buildScene and the real engine
+node media/basic-demo/workbench/props-icons-effects/check_scene.mjs
+
+# declared proof inputs: every clip decodes and its frame references/count/delay match
+node media/basic-demo/workbench/props-icons-effects/verify_family_proofs.mjs
+
+# real inventory over released icons, light and dark, with a use action that changes the screen
+node media/basic-demo/workbench/props-icons-effects/candidates/icons-1/inventory_check.mjs
+
+# every released effect clip played by the engine over light and dark backgrounds
+node media/basic-demo/workbench/props-icons-effects/candidates/effects-1/effects_check.mjs
 ```
 
-`build.py` draws everything from the scripts in this folder (`pixelkit.py`, `props_small.py`,
-`props_large.py`, `vehicles.py`, `icons.py`, `effects.py`); no generated image or model output is an
-input. `write-animations.mjs` is the same recipe as the character clip writer. Every script is the
-source of its artwork, so a reviewer can edit a shape and rebuild.
+The archived packs are rebuilt by `build_archived.py`; the procedural `build.py`, `check.py` and
+`proof.mjs` describe the withdrawn set and are not the current release path.
 
-`check.py` reads only the finished packs. Results at the time of writing: 118 files, 51 distinct
-props, 5 vehicle designs / 7 colour variants / 4 views each, 33 icons, 10 effects; closest distinct
-prop silhouettes IoU 0.93 (crate vs chest), closest icons 0.89 (lunchbox vs jacket), weakest effect
-body share on a dark scene 61 % (`heal-burst`), every effect outline pixel ≥ 3:1 on a light scene.
+Run results at the time of writing:
 
-`proof.mjs` builds a **non-demo market street** from the two `.tkrpack` files through the editor's
-real `buildScene`, boots it in the real headless engine and compares the engine's own screen pixels
-with the released PNGs at 1× — 34,086 prop pixels and 15,649 icon pixels compared exactly, 20 pack
-placements and 30 generated collision/walk-behind vectors, zero engine diagnostics. It also renders
-the ten effects over a dark strip (`previews/reuse-proof-ui.png`) and checks the heal ring's colour.
-The two 640×480 captures are `previews/reuse-proof-scene.png` and `previews/reuse-proof-ui.png`.
+- `check_packs.py`: OK — six library packs and the theme selection keep their recorded sizes and
+  hashes; `check_tkrpack.mjs` parses all four scene packs (48 + 30 + 22 + 12 assets).
+- `check_scene.mjs`: eight placements (six supplied, two additions), 19,972/19,972 engine pixels
+  exactly match the released atlases, 15 vectors, zero diagnostics.
+- `verify_family_proofs.mjs`: 25 icons and 8 effects verified; every clip decodes with six frames at
+  0.08 s and the declared frame references.
+- `inventory_check.mjs`: ten released icons rendered from real `itemcount` stacks on light and dark
+  panels; using the potion removes its stack and the captured pixels match the released PNGs exactly
+  (all other icons stay).
+- `effects_check.mjs`: all eight clips play through the engine on both backgrounds; each changes over
+  time, exceeds 120 changed pixels, keeps at least 40 luminance contrast and leaves a transparent
+  border inside its 48×48 frame.
+
+Captures are beside those scripts: `inventory-before.png`, `inventory-after.png`,
+`effects-t20.png`, `effects-t36.png`, and the scene capture in `previews/archived-scene-1x.png`.
 
 ## Placements inside a project
 
 The `.tkrpack` files are written to `Bitmap/library/packs/`. The scene contract names a pack by its
 project path and does not constrain the folder; `Bitmap/` is one of the reserved project folders the
-release manifest permits, so a pack-backed project can carry the pack without inventing a new
-folder. `.tkrpack` is authoring-only and is excluded from exported packages by the existing
-packaging rule; a scene is lowered to its `.brd` and generated images before play or export.
+release manifest permits. `.tkrpack` is authoring-only and is excluded from exported packages by the
+existing packaging rule; a scene is lowered to its `.brd` and generated images before play or export.
+Put a tall prop and its under vector together on a tile-free objects layer above the ground-tile
+layer, with the actor on that layer (E-30), or the prop draws over the actor even when in front.
 
 ## Rights and provenance
 
-All artwork here is drawn by the scripts in this folder and dedicated under **CC0-1.0**, to the
-extent the project holds rights in it; code follows the repository's code licence. Each pack's
-`Notices/<pack>.md` and `pack.json` record the method (`procedural`), the tool (Python/Pillow, with
-Pillow's MIT-CMU terms and no terms on its output), the empty input list and the modification note.
-No third-party image, sample or model output is an input, so there is no missing clearance to infer.
+The archived packs record owner-supplied sheets: upstream generator, model and terms are not
+recorded in the archive and remain unverified; the project dedicates only to the extent it holds
+rights and claims no independent clearance. The icon, effect and addition packs record the executed
+OpenAI image-tool call (session, date, agent model, image backend), the prompt file, attachment
+SHA-256 digests, the raw output hash and every modification. They cite the OpenAI Terms of Use and
+make the same rights-only dedication. No missing evidence is described as verified clearance.
 
-## Archived art and why it is not released
+## Archived art
 
-PR #4126 archived vehicles, street props and lighting from sheets Jensen supplied. Those sheets have
-no recorded generating tool or terms, so the project cannot dedicate them under CC0 and they are
-**not** in any pack. They stay untouched in `media/basic-demo/` and are listed under
-`archivedPreserved` in the family manifest. The five archived vehicle designs and their variant
-colours were redrawn from scratch here, so the required five-design vehicle inventory is delivered
-without depending on unclear rights; the archived street props and lamps are likewise not released,
-because the new `props-world` set already exceeds the world-prop minimum on its own.
-
-If the archived sheets later get a complete provenance record, they can be added as a separate
-pack; nothing in this family would have to change.
+The archived vehicle, street-prop and lighting sheets are released as the three `archived-*` packs,
+preserved as supplied, with the provenance position above. Their collision authoring is described in
+`archived-art.family.json`; the additions add footprints and walk-behind for their own frames. The
+2026-12-05 owner correction and the rejected procedural history remain above so the branch history is
+not rewritten.

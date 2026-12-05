@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readAnimation } from "@tk-reawakened/core";
+import { BinaryReader, readAnimation } from "@tk-reawakened/core";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const root = resolve(here, "../../../..");
@@ -27,11 +27,12 @@ for (const icon of inputs.icons) {
 for (const effect of inputs.effects) {
   let bytes;
   try { bytes = new Uint8Array(readFileSync(join(root, effect.clip))); } catch { problems.push(`effect ${effect.id}: missing clip ${effect.clip}`); continue; }
-  const read = readAnimation(bytes, effect.clip);
+  const read = readAnimation(new BinaryReader(bytes, effect.clip));
   if (!read.ok) { problems.push(`effect ${effect.id}: clip does not decode: ${read.error?.message ?? "error"}`); continue; }
-  const frames = read.value.frames.map((frame) => frame.image);
+  const frames = read.value.frames.map((frame) => `Bitmap/${frame.image}`.replaceAll("\\", "/"));
+  const declared = effect.frameFiles.map((file) => file.replace(/^content\/library\/combat-effects\/files\//, ""));
   if (frames.length !== effect.frames) problems.push(`effect ${effect.id}: clip has ${frames.length} frames, manifest says ${effect.frames}`);
-  if (frames.join("|") !== effect.frameFiles.join("|")) problems.push(`effect ${effect.id}: clip frame references differ from the manifest`);
+  if (frames.join("|") !== declared.join("|")) problems.push(`effect ${effect.id}: clip frame references differ from the manifest`);
   if (Math.abs(read.value.delay - effect.delay) > 1e-9) problems.push(`effect ${effect.id}: clip delay ${read.value.delay} != ${effect.delay}`);
 }
 if (problems.length > 0) {

@@ -1,0 +1,326 @@
+{
+  "candidate": "effects-1",
+  "status": "draft candidates; not in a release pack",
+  "effects": [
+    {
+      "effect": "poison-recovery",
+      "frames": 6,
+      "frameSize": [
+        48,
+        48
+      ],
+      "delay": 0.08,
+      "executedCall": {
+        "session": null,
+        "date": "2026-12-05",
+        "tool": "image_gen.imagegen (Codex built-in)",
+        "agentModel": null,
+        "imageBackend": "gpt-image (exact version not exposed)",
+        "parameters": {
+          "num_last_images_to_include": 2,
+          "referenced_image_paths": null
+        },
+        "executedPrompt": null,
+        "sessionLog": null,
+        "launchPromptFile": "poison-recovery/effect.prompt.txt"
+      },
+      "attachments": [
+        {
+          "path": "media/basic-demo/reference/street-props-a.png",
+          "sha256": "698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846"
+        },
+        {
+          "path": "media/basic-demo/Bitmap/epic-33-street-props-atlas.png",
+          "sha256": "777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef"
+        }
+      ],
+      "rawOutput": {
+        "file": "poison-recovery/effect.raw.png",
+        "sha256": "8bbf7e263e741721f82ea62035f9170c07a1f9cb8bd1244097c2329a84a51291"
+      },
+      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
+      "modifications": "6-cell split, background matte, BOX downscale, centring, 32-colour quantisation",
+      "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established"
+    },
+    {
+      "effect": "rune-seal",
+      "frames": 6,
+      "frameSize": [
+        48,
+        48
+      ],
+      "delay": 0.08,
+      "executedCall": {
+        "session": null,
+        "date": "2026-12-05",
+        "tool": "image_gen.imagegen (Codex built-in)",
+        "agentModel": null,
+        "imageBackend": "gpt-image (exact version not exposed)",
+        "parameters": {
+          "num_last_images_to_include": 2,
+          "referenced_image_paths": null
+        },
+        "executedPrompt": null,
+        "sessionLog": null,
+        "launchPromptFile": "rune-seal/effect.prompt.txt"
+      },
+      "attachments": [
+        {
+          "path": "media/basic-demo/reference/street-props-a.png",
+          "sha256": "698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846"
+        },
+        {
+          "path": "media/basic-demo/Bitmap/epic-33-street-props-atlas.png",
+          "sha256": "777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef"
+        }
+      ],
+      "rawOutput": {
+        "file": "rune-seal/effect.raw.png",
+        "sha256": "2ee795993656d12fed1b9b1675c58989230d3b3e73b9e860ec669c44ce6c3cfb"
+      },
+      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
+      "modifications": "6-cell split, background matte, BOX downscale, centring, 32-colour quantisation",
+      "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established"
+    },
+    {
+      "effect": "sunburst-heal",
+      "frames": 6,
+      "frameSize": [
+        48,
+        48
+      ],
+      "delay": 0.08,
+      "executedCall": {
+        "session": null,
+        "date": "2026-12-05",
+        "tool": "image_gen.imagegen (Codex built-in)",
+        "agentModel": null,
+        "imageBackend": "gpt-image (exact version not exposed)",
+        "parameters": {
+          "num_last_images_to_include": 2,
+          "referenced_image_paths": null
+        },
+        "executedPrompt": null,
+        "sessionLog": null,
+        "launchPromptFile": "sunburst-heal/effect.prompt.txt"
+      },
+      "attachments": [
+        {
+          "path": "media/basic-demo/reference/street-props-a.png",
+          "sha256": "698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846"
+        },
+        {
+          "path": "media/basic-demo/Bitmap/epic-33-street-props-atlas.png",
+          "sha256": "777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef"
+        }
+      ],
+      "rawOutput": {
+        "file": "sunburst-heal/effect.raw.png",
+        "sha256": "ad14eb37dbce3099c5a766f104458a99f226c456670ccfbf8aedc57c3cd6699b"
+      },
+      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
+      "modifications": "6-cell split, background matte, BOX downscale, centring, 32-colour quantisation",
+      "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established"
+    },
+    {
+      "effect": "stun-stars",
+      "frames": 6,
+      "frameSize": [
+        48,
+        48
+      ],
+      "delay": 0.08,
+      "executedCall": {
+        "session": null,
+        "date": "2026-12-05",
+        "tool": "image_gen.imagegen (Codex built-in)",
+        "agentModel": null,
+        "imageBackend": "gpt-image (exact version not exposed)",
+        "parameters": {
+          "num_last_images_to_include": 2,
+          "referenced_image_paths": null
+        },
+        "executedPrompt": null,
+        "sessionLog": null,
+        "launchPromptFile": "stun-stars/effect.prompt.txt"
+      },
+      "attachments": [
+        {
+          "path": "media/basic-demo/reference/street-props-a.png",
+          "sha256": "698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846"
+        },
+        {
+          "path": "media/basic-demo/Bitmap/epic-33-street-props-atlas.png",
+          "sha256": "777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef"
+        }
+      ],
+      "rawOutput": {
+        "file": "stun-stars/effect.raw.png",
+        "sha256": "4fd9fa21c252851737c56998ca1200aea65112f9991168d6407d6bae36488538"
+      },
+      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
+      "modifications": "6-cell split, background matte, BOX downscale, centring, 32-colour quantisation",
+      "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established"
+    },
+    {
+      "effect": "focus-sparks",
+      "frames": 6,
+      "frameSize": [
+        48,
+        48
+      ],
+      "delay": 0.08,
+      "executedCall": {
+        "session": null,
+        "date": "2026-12-05",
+        "tool": "image_gen.imagegen (Codex built-in)",
+        "agentModel": null,
+        "imageBackend": "gpt-image (exact version not exposed)",
+        "parameters": {
+          "num_last_images_to_include": 2,
+          "referenced_image_paths": null
+        },
+        "executedPrompt": null,
+        "sessionLog": null,
+        "launchPromptFile": "focus-sparks/effect.prompt.txt"
+      },
+      "attachments": [
+        {
+          "path": "media/basic-demo/reference/street-props-a.png",
+          "sha256": "698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846"
+        },
+        {
+          "path": "media/basic-demo/Bitmap/epic-33-street-props-atlas.png",
+          "sha256": "777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef"
+        }
+      ],
+      "rawOutput": {
+        "file": "focus-sparks/effect.raw.png",
+        "sha256": "8599b1e61937fcf4379e41e6d2ea58e61d21adf1a47368f4fe6a7addd547ee58"
+      },
+      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
+      "modifications": "6-cell split, background matte, BOX downscale, centring, 32-colour quantisation",
+      "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established"
+    },
+    {
+      "effect": "bubble-burst",
+      "frames": 6,
+      "frameSize": [
+        48,
+        48
+      ],
+      "delay": 0.08,
+      "executedCall": {
+        "session": null,
+        "date": "2026-12-05",
+        "tool": "image_gen.imagegen (Codex built-in)",
+        "agentModel": "path.",
+        "imageBackend": "gpt-image (exact version not exposed)",
+        "parameters": {
+          "num_last_images_to_include": 2,
+          "referenced_image_paths": null
+        },
+        "executedPrompt": null,
+        "sessionLog": null,
+        "launchPromptFile": "bubble-burst/effect.prompt.txt"
+      },
+      "attachments": [
+        {
+          "path": "media/basic-demo/reference/street-props-a.png",
+          "sha256": "698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846"
+        },
+        {
+          "path": "media/basic-demo/Bitmap/epic-33-street-props-atlas.png",
+          "sha256": "777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef"
+        }
+      ],
+      "rawOutput": {
+        "file": "bubble-burst/effect.raw.png",
+        "sha256": "f54b4440d51e83eb4620fe0c0be6b814fe4adb3d8632f7127ae7aa1152ae9fa9"
+      },
+      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
+      "modifications": "6-cell split, background matte, BOX downscale, centring, 32-colour quantisation",
+      "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established"
+    },
+    {
+      "effect": "blossom-bloom",
+      "frames": 6,
+      "frameSize": [
+        48,
+        48
+      ],
+      "delay": 0.08,
+      "executedCall": {
+        "session": null,
+        "date": "2026-12-05",
+        "tool": "image_gen.imagegen (Codex built-in)",
+        "agentModel": null,
+        "imageBackend": "gpt-image (exact version not exposed)",
+        "parameters": {
+          "num_last_images_to_include": 2,
+          "referenced_image_paths": null
+        },
+        "executedPrompt": null,
+        "sessionLog": null,
+        "launchPromptFile": "blossom-bloom/effect.prompt.txt"
+      },
+      "attachments": [
+        {
+          "path": "media/basic-demo/reference/street-props-a.png",
+          "sha256": "698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846"
+        },
+        {
+          "path": "media/basic-demo/Bitmap/epic-33-street-props-atlas.png",
+          "sha256": "777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef"
+        }
+      ],
+      "rawOutput": {
+        "file": "blossom-bloom/effect.raw.png",
+        "sha256": "845de856b105b4f3fc251540a0cb59b1a065604d36ba8d7cb478db6c0576407a"
+      },
+      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
+      "modifications": "6-cell split, background matte, BOX downscale, centring, 32-colour quantisation",
+      "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established"
+    },
+    {
+      "effect": "arcane-ward",
+      "frames": 6,
+      "frameSize": [
+        48,
+        48
+      ],
+      "delay": 0.08,
+      "executedCall": {
+        "session": null,
+        "date": "2026-12-05",
+        "tool": "image_gen.imagegen (Codex built-in)",
+        "agentModel": null,
+        "imageBackend": "gpt-image (exact version not exposed)",
+        "parameters": {
+          "num_last_images_to_include": 2,
+          "referenced_image_paths": null
+        },
+        "executedPrompt": null,
+        "sessionLog": null,
+        "launchPromptFile": "arcane-ward/effect.prompt.txt"
+      },
+      "attachments": [
+        {
+          "path": "media/basic-demo/reference/street-props-a.png",
+          "sha256": "698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846"
+        },
+        {
+          "path": "media/basic-demo/Bitmap/epic-33-street-props-atlas.png",
+          "sha256": "777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef"
+        }
+      ],
+      "rawOutput": {
+        "file": "arcane-ward/effect.raw.png",
+        "sha256": "ac3093c8dd59a716377c1b88e1b2525762c7e8d899e193f9e2096d13ae46f544"
+      },
+      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
+      "modifications": "6-cell split, background matte, BOX downscale, centring, 32-colour quantisation",
+      "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established"
+    }
+  ]
+}

@@ -1,0 +1,469 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "combat-effects",
+  "version": "1.0.0",
+  "kind": "library",
+  "title": "Reference-conditioned Combat and Interaction Effects",
+  "summary": "8 animated 48x48 effects as frames and .anm clips, conditioned on the supplied street-prop designs.",
+  "dependsOn": [],
+  "compatibility": {
+    "tileSize": 32,
+    "actorCell": "32x64",
+    "view": "640x480",
+    "notes": "48x48 frames played at 0.08 s per frame over or beside a 32x64 actor; alpha edges and a dark rim keep them legible on light and dark scenes."
+  },
+  "licences": [
+    {
+      "id": "project-dedication",
+      "spdx": "CC0-1.0",
+      "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Upstream model output and terms are recorded where known; no independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance."
+    }
+  ],
+  "sources": [
+    {
+      "id": "generated-effects",
+      "method": "ai-assisted",
+      "tool": "OpenAI image generation through Codex built-in image_gen.imagegen; agent model None; image backend gpt-image (exact version not exposed)",
+      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)",
+      "inputs": [
+        "media/basic-demo/reference/street-props-a.png (sha256 698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846)",
+        "media/basic-demo/Bitmap/epic-33-street-props-atlas.png (sha256 777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef)"
+      ],
+      "modifications": "Eight 6-frame strips; each effect records its own session below. Session None (2026-12-05) executed the prompt recorded in media/basic-demo/workbench/props-icons-effects/candidates/.../poison-recovery/effect.prompt.txt; raw output poison-recovery/effect.raw.png sha256 8bbf7e263e741721f82ea62035f9170c07a1f9cb8bd1244097c2329a84a51291. 6-cell split, background matte, BOX downscale, centring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
+      "licence": "project-dedication"
+    },
+    {
+      "id": "effect-split",
+      "method": "manual",
+      "tool": "Pillow (see candidates/effects-1/adopt_effects.py)",
+      "terms": "MIT-CMU (Pillow)",
+      "inputs": [
+        "the eight raw strips"
+      ],
+      "licence": "project-dedication",
+      "modifications": "6-cell split, background matte, BOX downscale to 48x48, centring, 32-colour quantisation."
+    },
+    {
+      "id": "anm-writer",
+      "method": "procedural",
+      "tool": "TK Reawakened writeAnimation through write-animations.mjs",
+      "terms": "Repository code licence; the writer places no terms on the clips it writes.",
+      "inputs": [
+        "the effect frame PNGs in this pack"
+      ],
+      "licence": "project-dedication",
+      "modifications": "Frames sequenced into RPGTLKIT ANIM clips at 0.08 s per frame, transparent key magenta."
+    },
+    {
+      "id": "notice",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Written by hand from this pack's recorded provenance.",
+      "licence": "project-dedication"
+    }
+  ],
+  "files": [
+    {
+      "path": "Bitmap/library/effects/arcane-ward/arcane-ward-01.png",
+      "bytes": 2210,
+      "sha256": "0bd909cb00988eac81cc1da22f3a7a81f6897f7286bedafd5f8dd5ffc9a16540",
+      "purpose": "Arcane Ward frame 1 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/arcane-ward/arcane-ward-02.png",
+      "bytes": 2911,
+      "sha256": "67f0ba0e8937ed04abce7843f4cf9c90dd2a936deeadb4e1bea7e9e0224636b0",
+      "purpose": "Arcane Ward frame 2 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/arcane-ward/arcane-ward-03.png",
+      "bytes": 3521,
+      "sha256": "ba3544b40fbc7430a66d00dbba0039754b7222a488af0d4ee44ca778f6a97449",
+      "purpose": "Arcane Ward frame 3 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/arcane-ward/arcane-ward-04.png",
+      "bytes": 3776,
+      "sha256": "377e7f3302236c6fd0dbe0d8a61611a776a4df51526cca70f4f1fa2e64f1642c",
+      "purpose": "Arcane Ward frame 4 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/arcane-ward/arcane-ward-05.png",
+      "bytes": 3091,
+      "sha256": "6a0645cd07fa65bdebb30e6d33f0b49bb08fc12cc137321f55d5131936a7bceb",
+      "purpose": "Arcane Ward frame 5 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/arcane-ward/arcane-ward-06.png",
+      "bytes": 2252,
+      "sha256": "588fce8ce917148ea50c74a3a6db145285e2ee4f1c472b19f56671d48618400b",
+      "purpose": "Arcane Ward frame 6 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/blossom-bloom/blossom-bloom-01.png",
+      "bytes": 1676,
+      "sha256": "b019af7c4c1503521175b80697981fe4a35d8c7d831736ad9bf598dda6d54085",
+      "purpose": "Blossom Bloom frame 1 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/blossom-bloom/blossom-bloom-02.png",
+      "bytes": 2050,
+      "sha256": "37c100c97f66e131214711446c43947833f12364bd3f568eeeb433e642e0782e",
+      "purpose": "Blossom Bloom frame 2 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/blossom-bloom/blossom-bloom-03.png",
+      "bytes": 2670,
+      "sha256": "67215836f85c62d285b8cf9d51319c7e3470d676fec88f24852024cb6a939760",
+      "purpose": "Blossom Bloom frame 3 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/blossom-bloom/blossom-bloom-04.png",
+      "bytes": 2668,
+      "sha256": "7465a7883bb5045fe8003c04e5ac5cb7abf97450955e50255560371e91481d02",
+      "purpose": "Blossom Bloom frame 4 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/blossom-bloom/blossom-bloom-05.png",
+      "bytes": 2021,
+      "sha256": "5ef2e73de34b30eca55172d97609fbdcd23f8e1b735ad22ec8d6990ef1d2e9d8",
+      "purpose": "Blossom Bloom frame 5 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/blossom-bloom/blossom-bloom-06.png",
+      "bytes": 1130,
+      "sha256": "34ad4c3a4d3b955368d3b694b27caef561f8129976e929432ff929a3f8c5a6c7",
+      "purpose": "Blossom Bloom frame 6 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/bubble-burst/bubble-burst-01.png",
+      "bytes": 671,
+      "sha256": "4d7a3ff94906d8c73a7fa4638e204280a4a3c0ba703146aa81e5bbf6655033c6",
+      "purpose": "Bubble Burst frame 1 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/bubble-burst/bubble-burst-02.png",
+      "bytes": 1309,
+      "sha256": "783d2cb8550d90819b99ad84e1a958306a270aeef469b822560bff345b4e1a05",
+      "purpose": "Bubble Burst frame 2 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/bubble-burst/bubble-burst-03.png",
+      "bytes": 1572,
+      "sha256": "6407a226ce5974de994957c9f71fb07f3d16ceb86aba82363079efa876389ae3",
+      "purpose": "Bubble Burst frame 3 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/bubble-burst/bubble-burst-04.png",
+      "bytes": 1192,
+      "sha256": "7cd7de559ab95fcdf244c26a6dd0cec9740a3ce87a25cf3ac70ed513f1e1dd8b",
+      "purpose": "Bubble Burst frame 4 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/bubble-burst/bubble-burst-05.png",
+      "bytes": 362,
+      "sha256": "5b2c31d615db34a566a3e87d75712a3c1a3caa11b9b3299460d708b512f25096",
+      "purpose": "Bubble Burst frame 5 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/bubble-burst/bubble-burst-06.png",
+      "bytes": 188,
+      "sha256": "5b00e26f3ecfd18f506dccf5c5deaae38109fb8f3a3bfa25f8c7f97fd2aa0cfe",
+      "purpose": "Bubble Burst frame 6 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/focus-sparks/focus-sparks-01.png",
+      "bytes": 708,
+      "sha256": "805f5310ba50d881c4136fae24b027f3227002424b6b3dd0f51343d6b2906e1c",
+      "purpose": "Focus Sparks frame 1 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/focus-sparks/focus-sparks-02.png",
+      "bytes": 1147,
+      "sha256": "06547c419369224fd02153fe139124ab8c68886e5162b952844150b053352331",
+      "purpose": "Focus Sparks frame 2 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/focus-sparks/focus-sparks-03.png",
+      "bytes": 2418,
+      "sha256": "70e48084cb309d7bfcbafd1854fc8d4c4a462ad0c08ad80729586b943af1596d",
+      "purpose": "Focus Sparks frame 3 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/focus-sparks/focus-sparks-04.png",
+      "bytes": 3149,
+      "sha256": "df20f6ccbe7ebc5aa4553c8814b2818280e52d4c86249b83da7ba42dee6986fd",
+      "purpose": "Focus Sparks frame 4 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/focus-sparks/focus-sparks-05.png",
+      "bytes": 1635,
+      "sha256": "a8a0399cd3ace1ae189ee0c9b5b7c33f2d17a5bd720b4bc5643f2af70eeff78a",
+      "purpose": "Focus Sparks frame 5 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/focus-sparks/focus-sparks-06.png",
+      "bytes": 600,
+      "sha256": "a1cc9733ee18ca9327888995265ff32880a3272fb8f6b9d9de73df099367961e",
+      "purpose": "Focus Sparks frame 6 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/poison-recovery/poison-recovery-01.png",
+      "bytes": 1131,
+      "sha256": "b08620b21bd128a54585471c2df848ac27d379d525e62b6dabcae27cb3390886",
+      "purpose": "Poison Recovery frame 1 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/poison-recovery/poison-recovery-02.png",
+      "bytes": 2107,
+      "sha256": "d626446db178fa5cf8e29b8a079c815cadef07a826cad0eda729a244a7663370",
+      "purpose": "Poison Recovery frame 2 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/poison-recovery/poison-recovery-03.png",
+      "bytes": 2738,
+      "sha256": "51f3ec3d249b59173dd44d903ef0afd494bda22db091c020121af456f5bf0076",
+      "purpose": "Poison Recovery frame 3 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/poison-recovery/poison-recovery-04.png",
+      "bytes": 3008,
+      "sha256": "50b98c8dda9327327ece1751c7417d88c7f9b9c008cc445a4e414f8022f1c4cd",
+      "purpose": "Poison Recovery frame 4 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/poison-recovery/poison-recovery-05.png",
+      "bytes": 2361,
+      "sha256": "4121cb6823fe65faa5f1431f5e72e75f6d310dd10b0d5365ce0bc490a8acb7f2",
+      "purpose": "Poison Recovery frame 5 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/poison-recovery/poison-recovery-06.png",
+      "bytes": 1167,
+      "sha256": "84a40f1537f6dfcf090faf21691b6d3ed662f0fe2c63d9d561a6ad9d1dea469d",
+      "purpose": "Poison Recovery frame 6 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/rune-seal/rune-seal-01.png",
+      "bytes": 1074,
+      "sha256": "b9dafcba8390a34b4b68646eb5684582fceba2c6999d5bcae23beaf0e1b9bbe9",
+      "purpose": "Rune Seal frame 1 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/rune-seal/rune-seal-02.png",
+      "bytes": 2534,
+      "sha256": "efd2bd2cecf77734025d0389617ca811b49c477e236ce05927cdc398ef542073",
+      "purpose": "Rune Seal frame 2 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/rune-seal/rune-seal-03.png",
+      "bytes": 3216,
+      "sha256": "14f600e9f4f385d2fe355792d9b735e71d584b42bbc88893e9bb28e09c8ee8f9",
+      "purpose": "Rune Seal frame 3 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/rune-seal/rune-seal-04.png",
+      "bytes": 3708,
+      "sha256": "8862168c6d1580cbadbce9a768a1c1f7dbd74379018480a28f1d0e09cbcdef50",
+      "purpose": "Rune Seal frame 4 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/rune-seal/rune-seal-05.png",
+      "bytes": 2922,
+      "sha256": "5cb68af2902dd5c998f7fc5c47163e817626780d4abf2ab506776a6a715004e5",
+      "purpose": "Rune Seal frame 5 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/rune-seal/rune-seal-06.png",
+      "bytes": 952,
+      "sha256": "b7fbf50c69c1d7032daf57189d842d8733e35786d84fe06cbbb675198a2d6bba",
+      "purpose": "Rune Seal frame 6 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/stun-stars/stun-stars-01.png",
+      "bytes": 611,
+      "sha256": "1b26d03c876b784a02e085d95f59777602aeb0a8ca1310d467480378edfd5cec",
+      "purpose": "Stun Stars frame 1 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/stun-stars/stun-stars-02.png",
+      "bytes": 1214,
+      "sha256": "1cb6676867714c6c47d3e890d1437596fdf7a5885e562ef98c7c372ee4421b98",
+      "purpose": "Stun Stars frame 2 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/stun-stars/stun-stars-03.png",
+      "bytes": 1832,
+      "sha256": "b67c6b4146bf8ecc8abff89a595da396f9c8ef737216155ae27e8becb00acad0",
+      "purpose": "Stun Stars frame 3 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/stun-stars/stun-stars-04.png",
+      "bytes": 1800,
+      "sha256": "bb6643da990ed13ecdbaf6f143a7b471759051f50b3814fd5840c48d8d98e3f3",
+      "purpose": "Stun Stars frame 4 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/stun-stars/stun-stars-05.png",
+      "bytes": 1054,
+      "sha256": "5c03dee76c39d2b0273c3e435cd3dece23bcab1e35bc0395c98b0de969d6477b",
+      "purpose": "Stun Stars frame 5 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/stun-stars/stun-stars-06.png",
+      "bytes": 591,
+      "sha256": "8e272cf99df4ee102b3a71f573a6bcb8a6e9311f877a24bdd84c197bb1320c03",
+      "purpose": "Stun Stars frame 6 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/sunburst-heal/sunburst-heal-01.png",
+      "bytes": 930,
+      "sha256": "5e2f9754e6dc2e103dd4d558284a1202cbd9fb03d5978384c6e63991f3bdfcba",
+      "purpose": "Sunburst Heal frame 1 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/sunburst-heal/sunburst-heal-02.png",
+      "bytes": 1988,
+      "sha256": "d2c825523659feb6085b0608272526fa906994e04a97635f79e33565d94e04cf",
+      "purpose": "Sunburst Heal frame 2 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/sunburst-heal/sunburst-heal-03.png",
+      "bytes": 2629,
+      "sha256": "e983c0af7255ab2491709ee200322400ad372dff0b7a315da04ba9c07c4a5852",
+      "purpose": "Sunburst Heal frame 3 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/sunburst-heal/sunburst-heal-04.png",
+      "bytes": 2925,
+      "sha256": "cf133ad9f311db3cc952ff3f360f949f4cd176f1f7ead239634fb97023c7394e",
+      "purpose": "Sunburst Heal frame 4 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/sunburst-heal/sunburst-heal-05.png",
+      "bytes": 2407,
+      "sha256": "b29023d23ff1eff143b021c398a958e7453e1a85904a44aa0760618dd52c07ef",
+      "purpose": "Sunburst Heal frame 5 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Bitmap/library/effects/sunburst-heal/sunburst-heal-06.png",
+      "bytes": 1030,
+      "sha256": "66a24f90326b22282757711c7e0fbad9fe6f916cd2198cb5b7e3c12ca042e385",
+      "purpose": "Sunburst Heal frame 6 of 6 (48x48).",
+      "source": "generated-effects"
+    },
+    {
+      "path": "Misc/library/effects/arcane-ward.anm",
+      "bytes": 350,
+      "sha256": "d0fd966fb461839307c32d3d0c507cbb6ea58485ba69cf2685b52ef6c03ac8dc",
+      "purpose": "Animation clip for arcane-ward (6 frames, 0.08 s each).",
+      "source": "anm-writer"
+    },
+    {
+      "path": "Misc/library/effects/blossom-bloom.anm",
+      "bytes": 374,
+      "sha256": "d66cacc8c07bf549d349c5f9bd7a32a853401dcba105f1590957b42d70132103",
+      "purpose": "Animation clip for blossom-bloom (6 frames, 0.08 s each).",
+      "source": "anm-writer"
+    },
+    {
+      "path": "Misc/library/effects/bubble-burst.anm",
+      "bytes": 362,
+      "sha256": "99503391bfee76efc0dda888065a57b1566b5d33d7db3733828e163805bfe1fd",
+      "purpose": "Animation clip for bubble-burst (6 frames, 0.08 s each).",
+      "source": "anm-writer"
+    },
+    {
+      "path": "Misc/library/effects/focus-sparks.anm",
+      "bytes": 362,
+      "sha256": "0b7becc7d8e790c0e296825011325c5b73cbdf9e67133dd55251a3c859e279df",
+      "purpose": "Animation clip for focus-sparks (6 frames, 0.08 s each).",
+      "source": "anm-writer"
+    },
+    {
+      "path": "Misc/library/effects/poison-recovery.anm",
+      "bytes": 398,
+      "sha256": "755f5fb9c4641ce3c86d297dce585d5b792dc295873093060977b869dfc3a41f",
+      "purpose": "Animation clip for poison-recovery (6 frames, 0.08 s each).",
+      "source": "anm-writer"
+    },
+    {
+      "path": "Misc/library/effects/rune-seal.anm",
+      "bytes": 326,
+      "sha256": "584b925924e1db8423ad546de229c1f0894c41341de4dcde77b387507506141f",
+      "purpose": "Animation clip for rune-seal (6 frames, 0.08 s each).",
+      "source": "anm-writer"
+    },
+    {
+      "path": "Misc/library/effects/stun-stars.anm",
+      "bytes": 338,
+      "sha256": "25f11b91d829732d99f3a4e6c79eb8f3cfd032588322013eeff4a39b9cf97170",
+      "purpose": "Animation clip for stun-stars (6 frames, 0.08 s each).",
+      "source": "anm-writer"
+    },
+    {
+      "path": "Misc/library/effects/sunburst-heal.anm",
+      "bytes": 374,
+      "sha256": "51b5fd9cd25373c76cc5469bee320932a61d6b18b580c72553de83f64a6365e8",
+      "purpose": "Animation clip for sunburst-heal (6 frames, 0.08 s each).",
+      "source": "anm-writer"
+    },
+    {
+      "path": "Notices/combat-effects.md",
+      "bytes": 2558,
+      "sha256": "6a3c1007034d2f56fdd23185a1f4ea16a5218a6aaaf5a4e79accf938a4c5cf2d",
+      "purpose": "Licence and provenance notice that travels with the copied files.",
+      "source": "notice"
+    }
+  ]
+}
