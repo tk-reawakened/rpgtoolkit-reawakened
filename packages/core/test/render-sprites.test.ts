@@ -530,31 +530,58 @@ test("E-31: with spriteTranslucency the covered part of a sprite is redrawn tran
   const lastTile = list.commands.map((c, i) => (c.kind === "blit" && "asset" in c.source && c.source.asset === assetKey("tiles/layer2.tst") ? i : -1)).reduce((a, b) => Math.max(a, b));
   equal(list.commands.indexOf(redraw) > lastTile, true, "the translucent redraw follows the covering tiles");
 });
-test("E-31 preserves conservative tile coverage without decoded textures", () => {
-  const sprite = {
-    id: "hero", key: "player", layer: 1, x: 40, y: 64, drawId: 1, width: 32, height: 32,
-    frame: { asset: assetKey("tiles/hero.tst"), tile: 1, transparent: { r: 0, g: 1, b: 2 } },
-  };
+test("E-31 asset-free coverage redraws once at the highest tile layer", () => {
+  const heroAsset = assetKey("tiles/hero.tst");
+  const upperAsset = assetKey("tiles/upper.tst");
+  const lowerTileAsset = assetKey("tiles/layer2.tst");
+  const upperTileAsset = assetKey("tiles/layer3.tst");
+  const spritePixels = new Uint8Array(32 * 32 * 4);
+  const upperPixels = new Uint8Array(32 * 32 * 4);
+  const lowerTilePixels = new Uint8Array(32 * 32 * 4);
+  const upperTilePixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 32 * 32; i += 1) {
+    spritePixels.set([200, 100, 50, 255], i * 4);
+    upperPixels.set([10, 30, 220, 255], i * 4);
+    lowerTilePixels.set([80, 120, 160, 255], i * 4);
+    upperTilePixels.set([40, 200, 60, 255], i * 4);
+  }
+  upperTilePixels.set([0, 1, 2, 255], (8 * 32 + 8) * 4);
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [heroAsset, { w: 32, h: 32, rgba: spritePixels }],
+    [upperAsset, { w: 32, h: 32, rgba: upperPixels }],
+    [lowerTileAsset, { w: 32, h: 32, rgba: lowerTilePixels }],
+    [upperTileAsset, { w: 32, h: 32, rgba: upperTilePixels }],
+  ]);
+  const emptyTiles = (): (WorldBoard["layers"][number]["tiles"][number])[] => Array.from({ length: 16 }, () => null);
+  const lowerTiles = emptyTiles();
+  lowerTiles[5] = { asset: lowerTileAsset, tile: 1 };
+  const upperTiles = emptyTiles();
+  upperTiles[5] = { asset: upperTileAsset, tile: 1 };
   const board: WorldBoard = {
     ...baseBoard,
-    layers: [
-      baseBoard.layers[0]!,
-      { tiles: Array.from({ length: 16 }, (_, i) => (i === 5 ? { asset: assetKey("tiles/layer2.tst"), tile: 1 } : null)) },
-    ],
+    layers: [{ tiles: emptyTiles() }, { tiles: lowerTiles }, { tiles: upperTiles }],
   };
-  const list = composeBoard({
+  const lower: SpriteDraw = {
+    id: "hero", key: "player", layer: 1, x: 40, y: 64, drawId: 1, width: 32, height: 32,
+    frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const upper: SpriteDraw = {
+    ...lower, id: "upper", key: "npc", layer: 3, x: 60, drawId: 2, frame: { asset: upperAsset, tile: 1 },
+  };
+  const view = {
     board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 128, height: 128 }, alpha: 0,
-    include: { shading: false, images: false, sprites: true }, sprites: [sprite],
-  });
-  const heroBlits = list.commands.filter((command) =>
-    command.kind === "blit" && "asset" in command.source && command.source.asset === assetKey("tiles/hero.tst"));
-  equal(heroBlits.length, 2, "the asset-free composition still emits the conservative E-31 redraw");
-  const redraw = heroBlits[1];
-  if (redraw?.kind !== "blit") throw new Error("expected the conservative tile redraw");
-  equal(redraw.alpha, 128);
-  equal(redraw.blend, "translucent");
-  deepEqual(redraw.dst, { x: 32, y: 32, w: 24, h: 32 });
-  deepEqual(redraw.src, { x: 8, y: 0, w: 24, h: 32 });
+    include: { shading: false, images: false, sprites: true }, sprites: [lower, upper],
+  } as const;
+  const list = composeBoard(view);
+  const rendered = rasterize(list, assets);
+  equal(rendered.error, null);
+  const pixel = (x: number, y: number) => Array.from(rendered.rgba.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4));
+  deepEqual(pixel(40, 40), [140, 110, 105, 255],
+    "a keyed upper canopy gap keeps the lower tile and receives one actor redraw");
+  deepEqual(pixel(42, 40), [120, 150, 55, 255],
+    "an opaque upper canopy leaf receives one actor redraw instead of a double blend");
+  deepEqual(pixel(50, 40), [10, 30, 220, 255],
+    "the higher-layer actor remains above the conservative canopy redraw");
 });
 
 test("E-31 finds an overhanging tile rooted outside the sprite's cell", () => {
@@ -569,7 +596,7 @@ test("E-31 finds an overhanging tile rooted outside the sprite's cell", () => {
     [heroAsset, { w: 32, h: 32, rgba: heroPixels }],
     [wideAsset, { w: 64, h: 32, rgba: widePixels }],
   ]);
-  const coveringTiles = Array.from({ length: 16 }, () => null);
+  const coveringTiles: (WorldBoard["layers"][number]["tiles"][number])[] = Array.from({ length: 16 }, () => null);
   coveringTiles[4] = { asset: wideAsset, tile: 1, width: 64, height: 32 };
   const board: WorldBoard = {
     ...baseBoard,
