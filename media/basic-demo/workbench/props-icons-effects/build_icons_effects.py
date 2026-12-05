@@ -104,7 +104,7 @@ def write_pack(pack_id: str, title: str, summary: str, compatibility: dict, sour
     (folder / "pack.json").write_text(json.dumps(pack, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def generated_source(source_id: str, provenance: dict, what: str) -> dict:
+def generated_source(source_id: str, provenance: dict, what: str, folder: str = "...") -> dict:
     call = provenance["executedCall"]
     return {
         "id": source_id, "method": "ai-assisted",
@@ -114,7 +114,7 @@ def generated_source(source_id: str, provenance: dict, what: str) -> dict:
         "inputs": [f"{attachment['path']} (sha256 {attachment['sha256']})" for attachment in provenance["attachments"]],
         "modifications": (
             f"{what} Session {call['session']} ({call['date']}) executed the prompt recorded in "
-            f"media/basic-demo/workbench/props-icons-effects/candidates/.../{call['launchPromptFile']}; raw output "
+            f"media/basic-demo/workbench/props-icons-effects/candidates/{folder}/{call['launchPromptFile']}; raw output "
             f"{provenance['rawOutput']['file']} sha256 {provenance['rawOutput']['sha256']}. {provenance['modifications']}. "
             "The supplied designs were style references only; no supplied pixel is copied or redrawn."
         ),
@@ -238,7 +238,7 @@ def main() -> None:
 
     prop_sources = [
         generated_source("generated-world-props", prop_provenance,
-                         "Twelve additional market-street props in one 4x3 sheet, conditioned on the supplied street designs."),
+                         "Twelve additional market-street props in one 4x3 sheet, conditioned on the supplied street designs.", "world-props-1"),
         {"id": "prop-split", "method": "manual", "tool": "Pillow (see candidates/world-props-1/adopt_props.py)",
          "terms": "MIT-CMU (Pillow)", "inputs": ["the raw 4x3 sheet"], "licence": LICENCE["id"],
          "modifications": "Grid split with speck-trimmed matte, BOX downscale, bottom-centre anchoring, 32-colour quantisation; collision footprints and walk-behind derived from the adopted alpha."},
@@ -281,7 +281,7 @@ def main() -> None:
     }
     prop_sources = [
         generated_source("generated-world-props", prop_provenance,
-                         "Ten modern market-street props from a twelve-prop 4x3 sheet, conditioned on the supplied street designs. The sheet's well and cart cells are cleared here and published separately as the traditional-extras pack."),
+                         "Ten modern market-street props from a twelve-prop 4x3 sheet, conditioned on the supplied street designs. The sheet's well and cart cells are cleared here and published separately as the traditional-extras pack.", "world-props-1"),
         *prop_sources[1:],
     ]
     write_pack("world-props-additions", "Reference-conditioned Additional Street Props",
@@ -292,9 +292,9 @@ def main() -> None:
 
     extras_sources = [
         generated_source("generated-world-props", prop_provenance,
-                         "Two traditional props (a stone well and a wooden cart) kept from the twelve-prop 4x3 sheet; their pixels are copied unchanged into this pack's own atlas."),
+                         "Two traditional props (a stone well and a wooden cart) kept from the twelve-prop 4x3 sheet; their pixels are copied unchanged into this pack's own atlas.", "world-props-1"),
         {"id": "extras-split", "method": "manual", "tool": "Pillow (see candidates/world-props-1/adopt_props.py)",
-         "terms": "MIT-CMU (Pillow)", "inputs": ["the released world-props sheet"], "licence": LICENCE["id"],
+         "terms": "MIT-CMU (Pillow)", "inputs": ["media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/world-props-additions.png (the retained pre-split twelve-prop atlas, sha256 9300fa263f5faf4e3f9f04be8541a1579951680c428e33263f72aa68f7df06d4)"], "licence": LICENCE["id"],
          "modifications": "The well and cart cells are cropped without recolouring or resampling into a new atlas; their collision footprints and walk-behind are unchanged."},
         {"id": "notice", "method": "manual", "tool": None, "terms": None, "inputs": [],
          "modifications": "Written by hand from this pack's recorded provenance.", "licence": LICENCE["id"]},
@@ -307,7 +307,7 @@ def main() -> None:
     write_pack("traditional-extras", "Traditional Street Extras",
                "Two less futuristic props (a stone well and a wooden cart) for creators who want a traditional look; they are not part of the BASIC DEMO theme.",
                {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
-                "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors. Optional extras, not selected by the BASIC DEMO theme."},
+                "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors. Put a tall prop and its under vector together on a tile-free objects layer above the ground-tile layer, with the actor on that layer (E-30). Optional extras, not selected by the BASIC DEMO theme."},
                extras_sources, extras_files)
 
     # -------- demo theme selection: names only, no image bytes

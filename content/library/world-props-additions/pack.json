@@ -31,7 +31,7 @@
         "media/basic-demo/reference/street-props-b.png (sha256 c4a02ed070c9ce2bfb113c9132107f254d0de37c40521ea194afa8b298fde6ae)",
         "media/basic-demo/Bitmap/epic-33-street-props-atlas.png (sha256 777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef)"
       ],
-      "modifications": "Ten modern market-street props from a twelve-prop 4x3 sheet, conditioned on the supplied street designs. The sheet's well and cart cells are cleared here and published separately as the traditional-extras pack. Session 01a246d3-34e2-7150-aa54-6d36ae0f322b (2026-12-05) executed the prompt recorded in media/basic-demo/workbench/props-icons-effects/candidates/.../props.prompt.txt; raw output props.raw.png sha256 81532f0cdc6672f45eb5487a7b38d0f4f866d76dcb3cf769f98a7bc1749edd39. 4x3 grid split, background matte, BOX downscale to game cells, bottom-centre anchoring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
+      "modifications": "Ten modern market-street props from a twelve-prop 4x3 sheet, conditioned on the supplied street designs. The sheet's well and cart cells are cleared here and published separately as the traditional-extras pack. Session 01a246d3-34e2-7150-aa54-6d36ae0f322b (2026-12-05) executed the prompt recorded in media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/props.prompt.txt; raw output props.raw.png sha256 81532f0cdc6672f45eb5487a7b38d0f4f866d76dcb3cf769f98a7bc1749edd39. 4x3 grid split, background matte, BOX downscale to game cells, bottom-centre anchoring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
       "licence": "project-dedication"
     },
     {
@@ -72,8 +72,8 @@
     },
     {
       "path": "Notices/world-props-additions.md",
-      "bytes": 2748,
-      "sha256": "f6e04714181643b8d6ce7e792f7f1839bb9947bf2682dcf017507dc013184c47",
+      "bytes": 2758,
+      "sha256": "01ed0fb4a39d42bcd61dbae5d423d8f9450c81ddc5700bb276289069fc9107e2",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }

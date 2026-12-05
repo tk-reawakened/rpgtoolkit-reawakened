@@ -1110,6 +1110,11 @@ test("the traditional extras ship separately and stay out of the Demo theme", as
     "Notices/traditional-extras.md",
   ], "the extras pack is exactly one stamp, one atlas and its notice");
   ok(!theme.manifest.dependsOn.some((dependency) => dependency.id === "traditional-extras"), "the Demo theme does not depend on the extras");
+  const extrasNotice = utf8Decode(extras.read("Notices/traditional-extras.md") ?? new Uint8Array());
+  match(extrasNotice, /tile-free objects layer/, "the notice carries the walk-behind layering rule");
+  match(extrasNotice, /candidates\/world-props-1\/props\.prompt\.txt/, "the notice names the exact retained prompt");
+  match(extrasNotice, /9300fa263f5faf4e3f9f04be8541a1579951680c428e33263f72aa68f7df06d4/, "the notice names the retained pre-split atlas digest");
+  ok(!extrasNotice.includes("..."), "no placeholder path is shipped");
 
   const planned = planContentInstall(catalog, ["demo-theme-props"]);
   ok(planned.ok, planned.ok ? "" : planned.problems.join(" "));

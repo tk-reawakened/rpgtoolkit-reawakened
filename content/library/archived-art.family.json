@@ -53,14 +53,14 @@
       "version": "1.0.0",
       "kind": "library",
       "files": 3,
-      "bytes": 11572
+      "bytes": 11906
     },
     {
       "id": "world-props-additions",
       "version": "1.0.0",
       "kind": "library",
       "files": 3,
-      "bytes": 41994
+      "bytes": 42004
     }
   ],
   "suppliedArtProvenance": {

@@ -490,3 +490,10 @@ of its files. The bundled-catalog test pins the three extras files, the Demo-the
 installing on their own, and both pieces placing from the extras atlas. Standalone candidate art for the
 same objects keeps its own source and rights records and is not part of this pack. A modern trailer/wagon and
 other optional suggestions are not required assets.
+
+Extras documentation (PropsPackReview): the traditional-extras notice and compatibility note now carry the
+E-30 rule (put the prop, its under vector and the actor on one tile-free objects layer above the ground), and
+the property sources name the exact retained prompt (`candidates/world-props-1/props.prompt.txt`) and the
+retained pre-split atlas by path and digest (`9300fa26…`) instead of a placeholder path. The CC0 rights
+limitation and OpenAI terms are unchanged. The walk-behind layering itself is covered by the occlusion proof,
+which still renders the well and cart from the extras stamp behind and in front of the actor.

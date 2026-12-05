@@ -41,12 +41,12 @@
     {
       "id": "traditional-extras",
       "version": "1.0.0",
-      "manifestSha256": "6113757244e0332e3ed38b090500dc3da7dea8bc631e33f5e115bd1014e0efaf"
+      "manifestSha256": "c1808ed52079fe95818d89eae0faee108be9fe91533243c2ca3dc36b60ea3a68"
     },
     {
       "id": "world-props-additions",
       "version": "1.0.0",
-      "manifestSha256": "925073664b88a0bbe2ac556efa586d3690e8f76373f859f7e59e94d775da24d0"
+      "manifestSha256": "982e4eefc79b690b5c872aca3868b732ec88b7054eebb6296b209589be8b8a63"
     }
   ]
 }
