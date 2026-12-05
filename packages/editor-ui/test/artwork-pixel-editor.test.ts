@@ -64,14 +64,18 @@ function fakePort() {
 async function setup(port = fakePort(), visible = true) {
   const root = document.createElement("div");
   document.body.append(root);
+  let revision = 1;
+  const submitted: string[] = [];
+  const accepted: string[] = [];
   // The artwork view owns the frame, so this host applies a requested frame change and re-renders.
   let selectedFrame = artwork.frames[0]!.id;
   let shown = visible;
   const paint = (): void => {
     render(h(ArtworkPixelEditor, {
-      artwork, revision: 1, disabled: false, visible: shown, authoring: port.authoring, frameId: selectedFrame,
+      artwork, revision, disabled: false, visible: shown, authoring: port.authoring, frameId: selectedFrame,
       onFrameChange: (next: string) => { selectedFrame = next; paint(); },
-      submit: (run: () => Promise<never>) => run(), onAccepted: () => undefined, onMessage: () => undefined,
+      submit: (run: () => Promise<never>, label: string) => { submitted.push(label); return run(); },
+      onAccepted: (_editId: string, label: string) => accepted.push(label), onMessage: () => undefined,
     } as never), root);
   };
   const mount = async (next: boolean) => {
@@ -91,8 +95,9 @@ async function setup(port = fakePort(), visible = true) {
   };
   const type = async (label: string, value: string) => { const input = field(label); await act(() => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); }); };
   const run = async (id: string) => { let ran = false; await act(() => { ran = registry.execute(id); }); await act(async () => { await Promise.resolve(); }); return ran; };
+  const setRevision = async (next: number) => { revision = next; await act(() => paint()); await act(async () => { await Promise.resolve(); }); };
   const dispose = async () => { await act(() => render(null, root)); root.remove(); };
-  return { root, port, registry, field, type, run, mount, dispose };
+  return { root, port, registry, field, type, run, mount, setRevision, submitted, accepted, dispose };
 }
 
 test("Toggle Selected Cell selects an exact non-origin cell and Apply at scope origin edits only that cell", async () => {
@@ -160,6 +165,60 @@ test("a hidden editor keeps its frame choice and does no preview I/O until shown
     await act(async () => { await Promise.resolve(); });
     equal(ui.root.querySelector<HTMLSelectElement>("select")?.value, "two");
     equal(port.previews.at(-1), "two");
+  } finally { await ui.dispose(); }
+});
+
+test("repeat and neighbor modes only present the accepted rectangle and preserve source revision/history", async () => {
+  const port = fakePort();
+  const ui = await setup(port);
+  try {
+    const preview = ui.root.querySelector<HTMLElement>(".tkr-artwork-seam-preview");
+    ok(preview);
+    const registry = commandScopeRegistry(preview);
+    ok(registry);
+    equal(ui.root.querySelector(".tkr-artwork-seam-preview p")?.textContent, "Selected rectangle 4 by 4 pixels. Read-only source context; no board placements are shown.");
+    await act(() => { equal(registry.execute("artworkSeams.neighbors"), true); });
+    equal(registry.getCommand("artworkSeams.neighbors")?.label, "Source neighbors");
+    equal(port.previews.length, 1);
+    equal(port.applied.length, 0);
+    equal(ui.root.querySelector('[aria-label="Artwork with source neighbors"]') !== null, true);
+    await ui.setRevision(1);
+    equal(port.previews.length, 1, "a clean revision is unchanged by preview controls");
+    await ui.setRevision(2);
+    equal(port.previews.length, 2, "an accepted edit revision refreshes the source pixels");
+    await act(() => { equal(registry.execute("artworkSeams.repeat"), true); });
+    equal(ui.root.querySelector('[aria-label="Artwork repeated three by three"]') !== null, true);
+    equal(port.previews.length, 2, "switching presentation mode does not recompute the source model");
+    await ui.setRevision(1);
+    equal(port.previews.length, 3, "Undo's accepted revision refreshes the source pixels");
+    await act(() => { equal(registry.execute("artworkSeams.neighbors"), true); });
+    equal(port.previews.length, 3, "preview switches do not disturb the undone revision");
+    await ui.setRevision(2);
+    equal(port.previews.length, 4, "Redo's accepted revision refreshes the source pixels");
+    equal(ui.submitted.length, 0, "preview changes never enter the edit submission path");
+    equal(ui.accepted.length, 0, "preview changes never create history acceptance receipts");
+  } finally { await ui.dispose(); }
+});
+
+test("selected-cell preview labels and bounds the selection without changing the editing scope", async () => {
+  const ui = await setup();
+  try {
+    const scope = [...ui.root.querySelectorAll("label")].find(label => label.textContent?.startsWith("Scope"))?.querySelector("select");
+    ok(scope);
+    await act(() => { scope.value = "cells"; scope.dispatchEvent(new Event("change", { bubbles: true })); });
+    await ui.type("Cell X", "1");
+    await ui.type("Cell Y", "1");
+    await ui.run("artworkPixels.toggleCell");
+    await ui.type("Cell X", "3");
+    await ui.type("Cell Y", "2");
+    await ui.run("artworkPixels.toggleCell");
+    equal(ui.root.querySelector(".tkr-artwork-seam-preview p")?.textContent,
+      "Bounding rectangle of 2 selected cells; gaps are not selected. Read-only source context; no board placements are shown.");
+    const canvas = ui.root.querySelector<HTMLCanvasElement>(".tkr-artwork-seam-preview canvas");
+    ok(canvas);
+    deepEqual([canvas.width, canvas.height], [27, 18]);
+    await ui.run("artworkPixels.applyAtScopeOrigin");
+    deepEqual(ui.port.applied[0]?.scope, { kind: "cells", rects: [[1, 1, 1, 1], [3, 2, 1, 1]] });
   } finally { await ui.dispose(); }
 });
 

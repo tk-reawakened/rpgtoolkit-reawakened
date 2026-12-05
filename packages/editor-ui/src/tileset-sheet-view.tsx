@@ -1,3 +1,4 @@
+import { ArtworkRepeatPreview } from "./artwork-repeat-preview.tsx";
 import { defineCommands, listCandidates, stampFromBitmap, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, tilesetSheetCellAt, tilesetSheetLayout, tilesetSheetMovePixels, tilesetSheetTransformPixels, type AssetCandidate, type PixelRgba, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform, type TilesetSheetLayout, type TilesetSheetPixelChange, type TilesetSheetSelection } from "@tk-reawakened/editor-model";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
@@ -334,6 +335,13 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
   const sheetHeight = layout === null ? 0 : layout.height * snapshot.tileSize;
   const cell = layout === null ? null : layout.cells[Math.floor(cursor.y / snapshot.tileSize) * layout.width + Math.floor(cursor.x / snapshot.tileSize)] ?? null;
   const selectedTile = cell?.tile ?? null;
+  const previewArea = selection ?? (cell === null ? null : { x0: cell.x, y0: cell.y, x1: cell.x, y1: cell.y });
+  const previewRect = layout === null || previewArea === null ? null : [
+    previewArea.x0 * snapshot.tileSize,
+    previewArea.y0 * snapshot.tileSize,
+    (previewArea.x1 - previewArea.x0 + 1) * snapshot.tileSize,
+    (previewArea.y1 - previewArea.y0 + 1) * snapshot.tileSize,
+  ] as const;
   useLayoutEffect(() => {
     const target = preview.current;
     const source = basePixels.current;
@@ -655,6 +663,8 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
         </fieldset>
       </aside>
     </div>
+    <ArtworkRepeatPreview source={() => basePixels.current} version={snapshot.tiles} rect={previewRect}
+      label={selection === null ? "Cursor cell" : "Selected sheet cells"} />
     <p role="note">Arrow keys move one pixel. Press Enter or Space to draw; for shapes or a cell selection, press it at the start and end. Escape cancels. Quarter-turns are available in Tile view.</p>
   </CommandScope>;
 }
