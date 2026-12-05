@@ -17,7 +17,7 @@
   },
   "derived": {
     "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-front-32x64.png",
-    "sha256": "a6aea935e915d9863400a48d32d12532bd37e5ac707ddae36c94f5f87730be5d",
+    "sha256": "921f594c0345ded16be065723c86e4b98e7e91c51233519841b6fd631b8ba2ab",
     "bytes": 1368
   },
   "derivation": {
@@ -54,5 +54,19 @@
     "bytes": 7652
   },
   "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
-  "recordedAt": "2026-12-05T17:05:59+00:00"
+  "recordedAt": "2026-12-05T17:05:59+00:00",
+  "hoverAnm": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-hover-south.anm",
+    "sha256": "1428abf77c3f1dc957756e2fac7e0c5902ce2eed7b426f24e1c0e45ee92d462a",
+    "bytes": 95
+  },
+  "hoverReadback": {
+    "file": "candidate-hover-south.anm",
+    "frames": [
+      "wisp-front-32x64.png",
+      "wisp-hover-high-32x64.png"
+    ],
+    "delay": 0.15
+  },
+  "note": "Lifted 8 px for a visible hover gap (bottom row 54); second frame lifted 12 px for the 2-frame hover clip."
 }

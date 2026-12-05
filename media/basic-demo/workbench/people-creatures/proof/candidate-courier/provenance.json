@@ -54,5 +54,77 @@
     "bytes": 17739
   },
   "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
-  "recordedAt": "2026-12-05T17:04:56+00:00"
+  "recordedAt": "2026-12-05T17:04:56+00:00",
+  "turnaround": {
+    "session": "01a2472f-a374-7792-9bcc-67e85e852472",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "sha256": "a7c143e2850d54f2cc8fa8aec65561ae554b26a36520109d2ed42bb3a7f1bea0",
+      "bytes": 779
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/source-turnaround.png",
+      "sha256": "384acc183cbd6df672536fccfe5d5884a2f6c9ebe1e2dcd79a9df3b21fdfb6c8",
+      "bytes": 1496283
+    },
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-west-32x64.png",
+        "sha256": "1e6df1d5a0191b2a9166bd24900b2d529ac0f0365bb23ccef2e8910c8d87b320",
+        "bytes": 2945
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-east-32x64.png",
+        "sha256": "8cc4496476ac0f0adf15d9787a0ad69b493337452b7cfdbc0f4ec81c04b1285d",
+        "bytes": 2901
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-north-32x64.png",
+        "sha256": "d81072593deb90c732d1748787d9001b1251c38ac75bf465e48c7a5944a56e07",
+        "bytes": 3028
+      }
+    ],
+    "idleAnms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-west.anm",
+        "sha256": "d71fc771aa9956b1622131af3121e5556e548d495b6f04c36820a0ce65b499df",
+        "bytes": 66
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-east.anm",
+        "sha256": "fca4e14522c268b89ce87a89712faf4687fd433c0d73c819ef556c6924187b99",
+        "bytes": 66
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-north.anm",
+        "sha256": "bfcc414f06b26ef02fe523faf6069408c5492fadca5af6a9088a0dc098f790cf",
+        "bytes": 67
+      }
+    ],
+    "readback": {
+      "directions": {
+        "west": {
+          "file": "candidate-idle-west.anm",
+          "frames": [
+            "courier-west-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "east": {
+          "file": "candidate-idle-east.anm",
+          "frames": [
+            "courier-east-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "north": {
+          "file": "candidate-idle-north.anm",
+          "frames": [
+            "courier-north-32x64.png"
+          ],
+          "delay": 0.15
+        }
+      }
+    }
+  }
 }

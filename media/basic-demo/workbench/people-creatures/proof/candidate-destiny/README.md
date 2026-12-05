@@ -85,6 +85,12 @@ move by **-12 px** between contact and passing. `proof/gait-world-speed.json` me
 range roughly **14-24 px** (for example Darren east A->C +14, B->D +14; Destiny east A->C +2, B->D +16), so the gait is
 **not** speed-synchronised. The earlier "equal sole x" target was wrong for a moving sprite; #4670 remains open.
 
+### Stride redraw attempt (east)
+
+A redraw explicitly asking for a 12-px treadmill stride was generated (`source-walk-east-stride.png`, session
+`01a2472f…`). Measurement: the contact/pass sole left edges moved 5→6 px, not the required -12 px, so the sheet is
+**not used**; the previous east walk stays. #4670 remains open.
+
 ## Next (only after independent review)
 
 Side/rear turnaround, then walk and battle poses as reviewed slices. No family manifest, `Misc/` clip or project wiring
