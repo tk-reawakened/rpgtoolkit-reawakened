@@ -2,14 +2,14 @@
 title: 'Sheet-first drawing and reusable region brushes'
 type: feature
 ticket: 23
-status: in-progress
+status: in-review
 baseline_revision: 28db4d0478de1ae6586811ef1cf30d9163f8b768
 route: full
 route_source: auto
 risk: high
 review: thorough
-review_source: auto
-slice_review_base: 27af682c4bbaa5b067d15cda2cc9d58a16e511b6
+review_source: pinned
+slice_review_base: 1cf071f79addfb1657ea6d71099c15ae0b23f59c
 lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 ---
 
@@ -565,7 +565,13 @@ The corrected build invocation resumed this plan with scoped ticket `13.23`; sto
 
 - [x] Add `packages/editor-ui/src/artwork-repeat-preview.tsx`: a shared, command-scoped Repeat/Source neighbors panel. Reuse accepted canvases or existing accepted pixel buffers; draw at most nine clipped images or sample at most 288 × 288 presentation pixels. Never read canvas pixels back, duplicate a source frame, compose dependencies or mutate a document.
 - [x] Integrate the panel below legacy tile/sheet canvases and native pixel/region-map canvases. Use selected scope/crop, clear unavailable or obsolete sources, and label multi-cell bounding context without expanding editing coverage.
-- [ ] Verify exact repeated and adjacent pixels, transparent sheet edges, nonsquare/bounded output, clean and dirty revisions, retained Redo, accepted edits/Undo refresh, and loading/frame changes. Cover component geometry, actual document callers and Chromium host behavior; inspect wide/560px screenshots.
+- [x] Verify exact repeated and adjacent pixels, transparent sheet edges, nonsquare/bounded output, clean and dirty revisions, retained Redo, accepted edits/Undo refresh, and loading/frame changes. Cover component geometry, actual document callers and Chromium host behavior; inspect wide/560px screenshots.
 - [ ] Obtain independent review of the final integrated revision and required CI before merging. Keep #2322 open until its acceptance table includes this requirement; #1730 still waits for #2322.
 
 Integration ownership: the parent owns the shared component, shared CSS, component tests and real browser proof. Independent legacy and native integrations own only their respective view files and existing unit tests. No checks run while these edits are in flight.
+
+Verification at implementation `b5c19e6c6a`: the scoped editor-ui build, UI/browser test typechecks and changed-file ESLint pass; 82 focused component/caller tests pass (all new unit cases below one second). The legacy sheet/two-board journey and native repeat/history journey both pass in Chromium (4.7 s and 2.6 s). The native journey checks unchanged saved bytes, clean/dirty state, exact repeat/neighbor pixels and retained Redo. The legacy journey also checks that a provisional stroke never appears in the accepted seam preview. Wide/560px screenshots were inspected; tiny crops are enlarged for readability without increasing backing-buffer work.
+
+An isolated negative-control copy omitted the Source neighbors activation: the accepted-buffer test failed with red pixels where transparent exterior context was required. The throwaway copy was deleted; production files were not perturbed. This proves that assertion distinguishes Repeat from Source neighbors, not every individual stale-preview guard.
+
+Continuation review is against the current-main slice base above; the original frozen baseline and prior merged acceptance evidence remain intact. Main was merged without source conflicts before review.
