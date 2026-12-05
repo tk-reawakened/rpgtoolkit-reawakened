@@ -18,9 +18,11 @@ This notice travels with the files of the `basic-demo-opening` pack. It is copie
   - Tool: tools/content/basic-demo-opening/author.mjs with the repository's board, character, item and tileset writers
 - **authored-programs** (manual, licence mit-content): Supplied opening lines (Mum/Rowan and Destiny) are kept verbatim from the starter-game concept. Mum's lunch wording, the objective sentence and the optional banter are added production copy pending owner review; they assert no character identity, ancestry or appearance.
 
-## Full MIT licence text (game data and programs)
+## Full MIT licence text (LICENSE, verbatim)
 
-Copyright (c) the RPG Toolkit Reawakened contributors
+MIT License
+
+Copyright (c) 2026 Jensen Chappell
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -39,3 +41,4 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+

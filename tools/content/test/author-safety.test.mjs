@@ -23,6 +23,10 @@ test("a symlink is refused instead of followed", () => {
   writeFileSync(join(root, "real.prg"), "END\n");
   symlinkSync(join(root, "real.prg"), join(root, "link.prg"));
   throws(() => readContained(root, "link.prg"), /symlink/);
+  mkdirSync(join(root, "real-dir"));
+  writeFileSync(join(root, "real-dir", "inside.prg"), "END\n");
+  symlinkSync(join(root, "real-dir"), join(root, "linked-dir"));
+  throws(() => readContained(root, "linked-dir/inside.prg"), /symlink/);
 });
 
 test("regeneration refuses unexpected files and changes nothing", () => {

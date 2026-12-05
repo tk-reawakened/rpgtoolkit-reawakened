@@ -336,22 +336,22 @@
     },
     {
       "path": "Notices/basic-demo-opening.md",
-      "bytes": 3209,
-      "sha256": "608c13ebaa24de2e48a31d9051837fb482c7532b5eccd5bc4d27efba87dac620",
+      "bytes": 3199,
+      "sha256": "e0bd723c6cf91df5d6264986f0d180f1ff576792580adeef6438cf2fc756b465",
       "purpose": "Licence and provenance notice that travels with the game.",
       "source": "authored-programs"
     },
     {
       "path": "Prg/home-enter.prg",
-      "bytes": 1993,
-      "sha256": "4b9f54838e5d5cb2f63b1d929ed550aacda3dc9b1b0f2dadedf1b5cd18bc9b64",
+      "bytes": 1965,
+      "sha256": "14df25734f63d044e1f9a568e0c81be87ecee6b64ca712b65bea6780721f4d53",
       "purpose": "The opening: starting gear, Destiny's message and the main objective.",
       "source": "authored-programs"
     },
     {
       "path": "Prg/mum.prg",
-      "bytes": 1178,
-      "sha256": "1cbba81a131c43b688d54f91bd1d90e9ace8973a3d707a8d0a9d2bf09ec3ba46",
+      "bytes": 934,
+      "sha256": "f2fcd907d844b278a0af500bce65a70b52914f3ab91e30c3c2eb46c6d21302d7",
       "purpose": "Mum's conversation and the one Packed Lunch.",
       "source": "authored-programs"
     },
@@ -401,6 +401,16 @@
       "key": "phone_msg_1_text$",
       "type": "string",
       "meaning": "The text of phone message 1."
+    },
+    {
+      "key": "phone_msg_2_text$",
+      "type": "string",
+      "meaning": "The text of phone message 2."
+    },
+    {
+      "key": "phone_msg_3_text$",
+      "type": "string",
+      "meaning": "The text of phone message 3."
     },
     {
       "key": "quest_main_stage",

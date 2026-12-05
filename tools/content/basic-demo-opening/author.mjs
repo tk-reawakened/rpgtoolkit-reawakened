@@ -46,11 +46,20 @@ export function contained(root, path) {
   return resolved;
 }
 
-/** Read a file under `root` after refusing a symlink, so a link cannot redirect the read (#4584). */
-export function readContained(root, path) {
+/** Refuse any symlinked component of `path` under `root`, not only the final one (#4584). */
+function assertNoSymlinkComponents(root, path) {
   const file = contained(root, path);
-  if (lstatSync(file).isSymbolicLink()) throw new Error(`refusing symlink ${path}`);
-  return new Uint8Array(readFileSync(file));
+  let current = root;
+  for (const part of relative(root, file).split("/")) {
+    current = join(current, part);
+    if (existsSync(current) && lstatSync(current).isSymbolicLink()) throw new Error(`refusing symlinked path component ${relative(root, current)}`);
+  }
+  return file;
+}
+
+/** Read a file under `root` after refusing symlinks on the file or any parent, so a link cannot redirect the read (#4584). */
+export function readContained(root, path) {
+  return new Uint8Array(readFileSync(assertNoSymlinkComponents(root, path)));
 }
 
 const unwrap = (result, label) => {
@@ -276,6 +285,8 @@ const STATE = [
   { key: "phone_msg_count", type: "number", meaning: "How many phone messages exist." },
   { key: "phone_msg_1_from$", type: "string", meaning: "The sender of phone message 1." },
   { key: "phone_msg_1_text$", type: "string", meaning: "The text of phone message 1." },
+  { key: "phone_msg_2_text$", type: "string", meaning: "The text of phone message 2." },
+  { key: "phone_msg_3_text$", type: "string", meaning: "The text of phone message 3." },
   { key: "quest_main_stage", type: "number", meaning: "0 no objective yet, 1 the objective Destiny gives in the opening." },
   { key: "quest_main_title$", type: "string", meaning: "A short title for the main objective." },
   { key: "quest_main_objective$", type: "string", meaning: "The next step in plain language." },
@@ -300,27 +311,10 @@ function notice() {
       ...(source.inputs.length === 0 ? [] : [`  - Inputs: ${source.inputs.join(", ")}`]),
     ]),
     "",
-    "## Full MIT licence text (game data and programs)",
+    "## Full MIT licence text (LICENSE, verbatim)",
     "",
-    "Copyright (c) the RPG Toolkit Reawakened contributors",
+    ...readFileSync(join(repoRoot, "LICENSE"), "utf8").trimEnd().split("\n"),
     "",
-    'Permission is hereby granted, free of charge, to any person obtaining a copy',
-    'of this software and associated documentation files (the "Software"), to deal',
-    "in the Software without restriction, including without limitation the rights",
-    "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell",
-    "copies of the Software, and to permit persons to whom the Software is",
-    "furnished to do so, subject to the following conditions:",
-    "",
-    "The above copyright notice and this permission notice shall be included in all",
-    "copies or substantial portions of the Software.",
-    "",
-    'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR',
-    "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,",
-    "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE",
-    "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER",
-    "LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,",
-    "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE",
-    "SOFTWARE.",
     "",
   ].join("\n");
   return new TextEncoder().encode(body);
@@ -410,7 +404,7 @@ function main(argv) {
   }
   for (const [path, bytes] of tree) {
     // Every write stays under the pack directory; each file is replaced atomically so a failure keeps the old bytes.
-    const file = contained(PACK_DIRECTORY, path);
+    const file = assertNoSymlinkComponents(PACK_DIRECTORY, path);
     mkdirSync(dirname(file), { recursive: true });
     const temporary = `${file}.tmp.${process.pid}`;
     writeFileSync(temporary, bytes);

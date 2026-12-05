@@ -216,7 +216,12 @@ export function parsePackManifest(text: string): ManifestResult {
       exactKeys(start, START_FIELDS, "start", problems);
       for (const field of ["startupPrg", "initBoard", "initChar", "menuPlugin", "fightPlugin"] as const) if (start[field] !== undefined && typeof start[field] !== "string") problems.push(`start.${field} must be text.`);
       const startup = start["startupPrg"];
-      if (typeof startup === "string" && /\.spec\.prg$/i.test(startup)) problems.push("start.startupPrg cannot be a *.spec.prg file: the exporter strips creator tests, so the game would not start.");
+      if (typeof startup === "string") {
+        const startupPath = foldPath(`prg/${startup.replaceAll("\\", "/")}`);
+        if (/\.spec\.prg$/i.test(startup) || startupPath === "prg/script-spec" || startupPath.startsWith("prg/script-spec/")) {
+          problems.push("start.startupPrg cannot be a creator test or a Prg/script-spec file: the exporter strips it, so the game would not start.");
+        }
+      }
       if (start["fightingDisabled"] !== undefined && start["fightingDisabled"] !== 0 && start["fightingDisabled"] !== 1) problems.push("start.fightingDisabled must be 0 or 1.");
       for (const [field, folder] of [["startupPrg", ASSET_FOLDERS.programs], ["initBoard", ASSET_FOLDERS.boards], ["initChar", ASSET_FOLDERS.characters]] as const) {
         const value = start[field];
@@ -328,9 +333,11 @@ export async function verifyContentInstall(plan: ContentInstallPlan): Promise<st
   for (const file of plan.files) {
     const bytes = file.read();
     if (bytes === undefined) return `${file.path} (from ${file.packs.join(", ")}) is missing from the content bundle.`;
-    if (bytes.byteLength !== file.bytes) return `${file.path} is ${bytes.byteLength} bytes but its pack records ${file.bytes}.`;
-    if (await sha256Hex(bytes) !== file.sha256) return `${file.path} does not match the SHA-256 its pack records.`;
-    kept.set(file.path, bytes.slice());
+    // Copy before awaiting the digest: a reader may mutate the buffer it returned while hashing is pending.
+    const copy = new Uint8Array(bytes);
+    if (copy.byteLength !== file.bytes) return `${file.path} is ${copy.byteLength} bytes but its pack records ${file.bytes}.`;
+    if (await sha256Hex(copy) !== file.sha256) return `${file.path} does not match the SHA-256 its pack records.`;
+    kept.set(file.path, copy);
   }
   verifiedBytes.set(plan, kept);
   return null;
@@ -340,10 +347,8 @@ export async function verifyContentInstall(plan: ContentInstallPlan): Promise<st
 export function contentContribution(plan: ContentInstallPlan): StarterContribution {
   return {
     files: plan.files.map((file) => {
-      // The verified copy when the caller verified first (project creation always does); a direct caller that skipped
-      // verification reads afresh, which is why the production path verifies immediately before contributing.
-      const bytes = verifiedBytes.get(plan)?.get(file.path) ?? file.read();
-      if (bytes === undefined) throw new Error(`${file.path} is missing from the content bundle.`);
+      const bytes = verifiedBytes.get(plan)?.get(file.path);
+      if (bytes === undefined) throw new Error(`${file.path} must be verified before it can be contributed.`);
       return { path: file.path, bytes };
     }),
     main: plan.start,
@@ -387,12 +392,14 @@ export function packStarter(catalog: ContentCatalog, id: string, item: { readonl
   const { plan } = planned;
   const manifest = pack.manifest;
   const spdx = [...new Set(manifest.licences.map((licence) => licence.spdx))].join(" and ");
+  const draft = manifest.sources.some((source) => /placeholder|not recorded|not verified|unverified/i.test(`${source.modifications} ${source.terms ?? ""}`));
+  const provenance = `${spdx}, as recorded per file in the pack and copied to Notices/${manifest.id}.md.${draft ? " Draft content: some art is a placeholder study and some source terms are not verified; not for release." : ""}`;
   return {
     id: item.id,
     label,
     description: manifest.summary,
     writes: describeContentInstall(plan),
-    provenance: `${spdx}, as recorded per file in the pack and copied to Notices/${manifest.id}.md.`,
+    provenance,
     unavailable: null,
     excludes: item.excludes,
     verify: () => verifyContentInstall(plan),

@@ -8,23 +8,23 @@ import { build } from "esbuild";
 import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
 import { assertContentCurrent } from "../content/gate.mjs";
 
 import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
-// The shipped content must be the committed source of truth before a distribution is built (#4579).
+// The shipped content must be the committed source of truth before a distribution is built (#4579). Both the ordinary
+// build and the cheap --check-content probe run this same gate on the root being shipped.
+try {
+  assertContentCurrent(root, "distribution build");
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
 if (process.argv.includes("--check-content")) {
-  try {
-    assertContentCurrent(process.env.TKR_CONTENT_ROOT ? resolve(process.env.TKR_CONTENT_ROOT) : root, "distribution build");
-    console.log("content: current");
-    process.exit(0);
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
-  }
+  console.log("content: current");
+  process.exit(0);
 }
 // The shipped content must be the committed source of truth before a distribution is built (#4579).
 const contentGate = spawnSync(process.execPath, [join(root, "tools", "content", "generate.mjs"), "--check"], { stdio: "inherit" });

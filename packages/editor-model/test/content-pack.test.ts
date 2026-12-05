@@ -2,7 +2,7 @@
 // every file has provenance, a selection resolves its dependencies and refuses collisions, bytes are verified before
 // anything is written, and the Demo the editor ships is exactly the committed content tree.
 import { test } from "node:test";
-import { deepEqual, equal, match, ok } from "node:assert/strict";
+import { deepEqual, equal, match, ok, throws } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -95,7 +95,12 @@ test("a manifest is strict: unknown fields, missing provenance, an unlisted star
   noNotice.files = noNotice.files.filter((file) => !file.path.startsWith("Notices/"));
   delete noNotice.start;
   match(problems(JSON.stringify(noNotice)), /files must include the pack's distributable notice/);
-  match(problems(manifest({ start: { ...JSON.parse(manifest()).start, startupPrg: "home-enter.spec.prg" } })), /start\.startupPrg cannot be a \*\.spec\.prg file/);
+  match(problems(manifest({ start: { ...JSON.parse(manifest()).start, startupPrg: "home-enter.spec.prg" } })), /start\.startupPrg cannot be a creator test/);
+  const scriptSpec = JSON.parse(manifest()) as { files: Record<string, unknown>[]; start: Record<string, unknown> };
+  const beforeTiles = scriptSpec.files.findIndex((file) => String(file["path"]).startsWith("Tiles/"));
+  scriptSpec.files.splice(beforeTiles, 0, { path: "Prg/script-spec/start.prg", bytes: 0, sha256: "0".repeat(64), purpose: "stripped helper", source: "authored" });
+  scriptSpec.start["startupPrg"] = "script-spec/start.prg";
+  match(problems(JSON.stringify(scriptSpec)), /Prg\/script-spec file/);
   match(problems("not json"), /not valid JSON/);
 });
 
@@ -133,6 +138,13 @@ test("the bytes that passed verification are the bytes written, even if a reader
   const written = contentContribution(shifty).files.find((file) => file.path === target)!.bytes;
   deepEqual(Buffer.from(written), Buffer.from(original), "the verified read is what project creation receives");
   equal(reads, 1, "contribution never re-reads a file after verification");
+});
+
+test("contribution refuses a plan that was never verified", () => {
+  const planned = planContentInstall(BUNDLED_CATALOG, ["basic-demo-opening"]);
+  ok(planned.ok);
+  if (!planned.ok) return;
+  throws(() => contentContribution(planned.plan), /must be verified before it can be contributed/);
 });
 
 test("bytes are verified before anything is written; a tampered file writes no project file", async () => {
@@ -181,6 +193,7 @@ test("the Demo item is exclusive with the plain items it replaces, and the wizar
   match(demo.writes, /^42 files \(\d+ KB\) in Bitmap/);
   match(demo.writes, /first board home\.brd, first character rowan\.tem, no start-up program, the built-in menu and battle, random battles disabled/);
   match(demo.provenance, /CC0-1\.0 and MIT/);
+  match(demo.provenance, /Draft content: some art is a placeholder study and some source terms are not verified/);
   equal(validateNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo", "start-board"] }).length, 1);
   match(validateNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo", "start-board"] })[0]!.message, /cannot be chosen together with Empty start board/);
   equal(validateNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] }).length, 0);
@@ -239,13 +252,14 @@ test("creating the Demo writes its board, character and items, sets the start in
   deepEqual(empty.ok ? empty.written : [], ["Main/Blank.gam"], "Blank writes only the main file; nothing of the Demo appears");
 });
 
-test("the contents summary before writing is the plan's own numbers, and the plan carries the Demo's files in order", () => {
+test("the contents summary before writing is the plan's own numbers, and the plan carries the Demo's files in order", async () => {
   const planned = planContentInstall(BUNDLED_CATALOG, ["basic-demo-opening"]);
   ok(planned.ok);
   if (!planned.ok) return;
   const text = describeContentInstall(planned.plan);
   match(text, new RegExp(`^${planned.plan.files.length} files \\(\\d+ KB\\)`));
   match(text, /random battles disabled/);
+  equal(await verifyContentInstall(planned.plan), null);
   const contribution = contentContribution(planned.plan);
   deepEqual(contribution.files.map((file) => file.path), planned.plan.files.map((file) => file.path));
   deepEqual(contribution.main, { initBoard: "home.brd", initChar: "rowan.tem", startupPrg: "", menuPlugin: "tk3menu.dll", fightPlugin: "tk3fight.dll", fightingDisabled: 1 });

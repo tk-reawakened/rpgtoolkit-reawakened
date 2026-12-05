@@ -140,7 +140,7 @@ async function loadAtTheMenu(session: GameSession): Promise<void> {
   await session.advance(40);
 }
 
-const OPENING_KEYS = ["demo_opening_done", "phone_msg_count", "phone_msg_1_from", "phone_msg_1_text", "quest_main_stage", "quest_main_title", "quest_main_objective"];
+const OPENING_KEYS = ["demo_opening_done", "phone_msg_count", "phone_msg_1_from", "phone_msg_1_text", "phone_msg_2_text", "phone_msg_3_text", "quest_main_stage", "quest_main_title", "quest_main_objective"];
 
 function openingRecords(session: GameSession): Record<string, unknown> {
   const globals = session.globals();
@@ -170,7 +170,7 @@ test("the wizard's Demo plays with real gear and a saved message; an edited line
   if (!opened.ok) return;
   const document = opened.document as unknown as ProgramDocument;
   const text = document.getSnapshot().text;
-  match(text, /Destiny: hey\. remember me\? from high school\?/);
+  match(text, /phone_msg_1_text\$ = "hey\. remember me\? from high school\?"/);
   const edited = text.replace("Warrior Two, specifically.", "Warrior Two, specifically. Namaste.");
   ok(edited !== text);
   ok(document.apply({ type: "edit-text", edits: [{ from: 0, to: text.length, text: edited }] }).ok);
@@ -196,9 +196,11 @@ test("the wizard's Demo plays with real gear and a saved message; an edited line
   deepEqual(equippedSlots(reopened), ["body", "right-hand"], "the foil and jacket are equipped");
   deepEqual(openingRecords(reopened), {
     demo_opening_done: 1,
-    phone_msg_count: 1,
+    phone_msg_count: 3,
     phone_msg_1_from: "Destiny",
-    phone_msg_1_text: "hey. remember me? from high school? / your mum. anyway the main macguffin is missing / no i work at the council now. we've put it on the website",
+    phone_msg_1_text: "hey. remember me? from high school?",
+    phone_msg_2_text: "your mum. anyway the main macguffin is missing",
+    phone_msg_3_text: "no i work at the council now. we've put it on the website",
     quest_main_stage: 1,
     quest_main_title: "The Main MacGuffin Is Missin'",
     quest_main_objective: "Destiny says the school mascot is missing. Take Mum's Packed Lunch, then look into it.",
@@ -258,7 +260,7 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
   await first.hold("ArrowLeft", "ArrowLeft", 30);
   first.press(" ", "Space", " ");
   await first.advance(30);
-  ok(first.drawnText().some((line) => line.includes("Did you give Destiny my number?")), `Mum talks: ${JSON.stringify(first.drawnText())}`);
+  ok(first.drawnText().some((line) => line.includes("Warriors do not take leave")), `Mum offers lunch: ${JSON.stringify(first.drawnText())}`);
   for (let beat = 0; beat < 3; beat += 1) {
     first.press("ENTER", "Enter");
     await first.advance(20);
@@ -298,6 +300,16 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
   equal(second.loadedStateHash() === freshHash, false, "the loaded state differs from the fresh opening, so fields were replaced");
   equal(second.globals()["demo_lunch_given"], 1, `the load restored the lunch: ${JSON.stringify(second.drawnText())} ${JSON.stringify(second.diagnostics())}`);
   deepEqual(openingRecords(second), before, "the message and objective text are restored exactly over the live drift");
+  // Positively observe restored banter, not just the absence of a second lunch (#4577/#4603).
+  for (let press = 0; press < 6 && second.menuScreens() > 0; press += 1) {
+    second.press("ESC", "Escape");
+    await second.advance(10);
+  }
+  await second.advance(20);
+  second.press(" ", "Space", " ");
+  await second.advance(30);
+  ok(second.drawnText().some((line) => line.startsWith("Mum:")), `restored Mum banter: ${JSON.stringify(second.drawnText())}`);
+  equal(itemCount(second, "item/packed-lunch.itm"), 1, "Mum gives no second lunch after the load");
   equal(itemCount(second, "item/packed-lunch.itm"), 1, "the lunch is not duplicated");
   deepEqual(equippedSlots(second), ["body", "right-hand"], "the equipment is restored");
   equal(itemCount(second, "item/fencing-foil.itm"), 0, "the equipped foil is not back in the bag");

@@ -1,13 +1,6 @@
 // Mum, on her yoga mat. Talk to her with the activation key.
 if (demo_lunch_given == 0)
 {
-    mwin("Rowan: Did you give Destiny my number?")
-    mwin("Mum: She asked what you were doing.")
-    mwin("Rowan: And?")
-    mwin("Mum: I said you were between quests.")
-    wait()
-    mwincls()
-    mwin("Rowan: I'm on annual leave.")
     mwin("Mum: Warriors do not take leave. Here, your Packed Lunch. Eat the apple.")
     wait()
     mwincls()

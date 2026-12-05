@@ -8,13 +8,13 @@
 // Manifests are checked with the editor model's own validator, imported from source (it needs the core build only).
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 // The model's source is imported directly so the first run does not need an editor build that already embeds content.
 import { parsePackManifest } from "../../packages/editor-model/src/content-pack.ts";
 
-const root = process.env.TKR_CONTENT_ROOT ? resolve(process.env.TKR_CONTENT_ROOT) : resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const root = process.argv.includes("--check") && process.env.TKR_CONTENT_ROOT ? resolve(process.env.TKR_CONTENT_ROOT) : resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const contentRoot = join(root, "content");
 const catalogPath = join(contentRoot, "catalog.json");
 const modulePath = join(root, "packages", "editor-model", "src", "bundled-content.generated.ts");
@@ -23,6 +23,16 @@ const modulePath = join(root, "packages", "editor-model", "src", "bundled-conten
 export const RELEASE = "basic-demo-0.1.0";
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+/** Refuse a file whose ancestors under `root` include a symlink, so embedding cannot follow one outside the pack. */
+function safeFile(root, path) {
+  let current = root;
+  for (const part of path.split("/")) {
+    current = join(current, part);
+    if (lstatSync(current).isSymbolicLink()) throw new Error(`refusing symlinked pack path component ${relative(root, current)}`);
+  }
+  return current;
+}
 
 function packDirectories() {
   const found = [];
@@ -44,7 +54,7 @@ export function loadPacks() {
     if (!parsed.ok) throw new Error(`${label}/pack.json: ${parsed.problems.join(" ")}`);
     const files = new Map();
     for (const file of parsed.manifest.files) {
-      const bytes = new Uint8Array(readFileSync(join(directory, "files", file.path)));
+      const bytes = new Uint8Array(readFileSync(safeFile(join(directory, "files"), file.path)));
       if (bytes.byteLength !== file.bytes) throw new Error(`${label}: ${file.path} is ${bytes.byteLength} bytes, the manifest records ${file.bytes}`);
       if (sha256(bytes) !== file.sha256) throw new Error(`${label}: ${file.path} does not match its recorded SHA-256`);
       files.set(file.path, bytes);
