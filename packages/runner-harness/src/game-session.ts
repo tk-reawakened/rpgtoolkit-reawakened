@@ -71,6 +71,11 @@ export type GameSession = {
   stateHash(): string;
   /** The hash of the state when the save request was handled, or `null` before a save. */
   savedStateHash(): string | null;
+  /**
+   * Replace one live script global. Test instrumentation only: it simulates drift between a save and a load so a proof can
+   * show Load replaces live text, not merely a fresh opening's equal text.
+   */
+  setGlobal(name: string, value: string | number): void;
   /** The hash on the tick a load reply was consumed, or `null` before a load. */
   loadedStateHash(): string | null;
   /** How many menu screens are open (0 when the board is free). */
@@ -223,6 +228,10 @@ export async function startGameSession(options: GameSessionOptions): Promise<Gam
     tick: () => tick,
     board: () => runtime.observed()?.world.board?.key ?? null,
     state,
+    setGlobal(name, value) {
+      const globals = state().vm.globals as Record<string, string | number>;
+      globals[name] = value;
+    },
     stateHash: () => engine.stateHash(),
     savedStateHash: () => lastSavedHash,
     loadedStateHash: () => lastLoadedHash,

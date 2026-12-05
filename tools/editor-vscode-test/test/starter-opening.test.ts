@@ -287,11 +287,17 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
   equal(preLoad["demo_opening_done"], 1);
   const freshHash = second.stateHash();
   equal(freshHash === savedHash, false, "the fresh session is not already in the saved state");
+  // Make the live message and objective text distinct from the save, then require Load to replace each exactly (#4577).
+  second.setGlobal("phone_msg_1_text", "PRE-LOAD MESSAGE that must be replaced");
+  second.setGlobal("quest_main_title", "PRE-LOAD TITLE");
+  second.setGlobal("quest_main_objective", "PRE-LOAD OBJECTIVE");
+  equal(second.globals()["phone_msg_1_text"], "PRE-LOAD MESSAGE that must be replaced");
+  equal(openingRecords(second)["quest_main_title"], "PRE-LOAD TITLE");
   await loadAtTheMenu(second);
   ok(second.loadedStateHash() !== null, "the load reply was consumed");
   equal(second.loadedStateHash() === freshHash, false, "the loaded state differs from the fresh opening, so fields were replaced");
   equal(second.globals()["demo_lunch_given"], 1, `the load restored the lunch: ${JSON.stringify(second.drawnText())} ${JSON.stringify(second.diagnostics())}`);
-  deepEqual(openingRecords(second), before, "the message and objective are restored exactly");
+  deepEqual(openingRecords(second), before, "the message and objective text are restored exactly over the live drift");
   equal(itemCount(second, "item/packed-lunch.itm"), 1, "the lunch is not duplicated");
   deepEqual(equippedSlots(second), ["body", "right-hand"], "the equipment is restored");
   equal(itemCount(second, "item/fencing-foil.itm"), 0, "the equipped foil is not back in the bag");

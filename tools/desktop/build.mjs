@@ -9,11 +9,23 @@ import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { assertContentCurrent } from "../content/gate.mjs";
 
 import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
+// The shipped content must be the committed source of truth before a distribution is built (#4579).
+if (process.argv.includes("--check-content")) {
+  try {
+    assertContentCurrent(process.env.TKR_CONTENT_ROOT ? resolve(process.env.TKR_CONTENT_ROOT) : root, "distribution build");
+    console.log("content: current");
+    process.exit(0);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+}
 // The shipped content must be the committed source of truth before a distribution is built (#4579).
 const contentGate = spawnSync(process.execPath, [join(root, "tools", "content", "generate.mjs"), "--check"], { stdio: "inherit" });
 if (contentGate.status !== 0) throw new Error("content is out of date; run node tools/content/generate.mjs");

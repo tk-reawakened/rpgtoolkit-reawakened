@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 // The model's source is imported directly so the first run does not need an editor build that already embeds content.
 import { parsePackManifest } from "../../packages/editor-model/src/content-pack.ts";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const root = process.env.TKR_CONTENT_ROOT ? resolve(process.env.TKR_CONTENT_ROOT) : resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const contentRoot = join(root, "content");
 const catalogPath = join(contentRoot, "catalog.json");
 const modulePath = join(root, "packages", "editor-model", "src", "bundled-content.generated.ts");
