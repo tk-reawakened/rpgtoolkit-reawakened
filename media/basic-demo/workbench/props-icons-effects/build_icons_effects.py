@@ -294,6 +294,26 @@ def main() -> None:
         destination = theme_folder / "files" / path
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(data)
+    def dependency_files(pack_id: str) -> list[str]:
+        folder = CONTENT / pack_id if pack_id != "demo-theme-props" else ROOT / "content" / "theme" / pack_id
+        manifest = json.loads((folder / "pack.json").read_text())
+        return [entry["path"] for entry in manifest["files"]]
+
+    selected_icons = {f"Bitmap/library/icons/{icon['id']}.png" for icon in icon_records
+                      if icon["id"] in set(theme["icons"])}
+    selected_effects = set()
+    for effect in effect_records:
+        if effect["id"] in set(theme["effects"]):
+            selected_effects.update(path for path in dependency_files("combat-effects")
+                                    if f"library/effects/{effect['id']}/" in f"/{path}" or path.endswith(f"effects/{effect['id']}.anm"))
+    selection = {
+        "archived-vehicles": [path for path in dependency_files("archived-vehicles") if path.endswith(".png")],
+        "archived-street-props": [path for path in dependency_files("archived-street-props") if path.endswith(".png")],
+        "archived-lighting": [path for path in dependency_files("archived-lighting") if path.endswith(".png")],
+        "world-props-additions": [path for path in dependency_files("world-props-additions") if path.endswith(".png")],
+        "item-icons": [path for path in dependency_files("item-icons") if path in selected_icons],
+        "combat-effects": [path for path in dependency_files("combat-effects") if path in selected_effects],
+    }
     theme_pack = {
         "schema": "tkr.content-pack", "schemaVersion": 1, "id": "demo-theme-props", "version": VERSION,
         "kind": "theme", "title": "BASIC DEMO Theme Props", "summary": theme["note"],
@@ -301,6 +321,7 @@ def main() -> None:
         "compatibility": {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
                           "notes": "The selected packs keep their own 32-pixel-cell, 32x64-actor, 640x480 scale."},
         "licences": [LICENCE], "sources": theme_sources, "files": records(theme_files),
+        "selection": selection,
     }
     (theme_folder / "pack.json").write_text(json.dumps(theme_pack, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
