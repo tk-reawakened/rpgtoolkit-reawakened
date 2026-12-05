@@ -152,6 +152,13 @@ The same lifecycle applies to every rule: the guard-rails above, the fast-test r
 
 Until the shared log and its CI checks exist (#1896), record the exception where the break is: as a comment next to the test or code, giving the rule, the reason and the ticket, plus the inline marker for a guard-rail. Then cite it in the pull request.
 
+**Current logged exceptions**
+
+| Rule | Where | Why today | Bound | Way out |
+|---|---|---|---|---|
+| fast-test (ordinary tests under 1 second) | `packages/core/test/battle-action-effects.test.ts` screen cases | Each boots a real stock battle, walks legal menus, compares identical enabled/disabled action frames at the same tick, or exercises replacement/finish; a recorder or unit proof would not cover the menu→target→action→refresh→pinned-render and lifecycle path. | 2.5 s per screen case | Enhancement **#4667** (shared/faster battle harness) |
+
+
 ## Rollout
 
 The checks are created **with the first code commit** (repository scaffolding), not later. Until the code exists, this document is the specification for that scaffolding:

@@ -203,7 +203,7 @@ function animationBytes(image: string, secondImage: string | null = null, delayS
   }));
 }
 
-function enemyBytes(name: string, key: string, values: { hp: number; canRun: number; special?: string[] }): Uint8Array {
+function enemyBytes(name: string, key: string, values: { hp: number; canRun: number; special?: string[]; aiLevel?: number }): Uint8Array {
   const files = STANCE_FILES[key]!;
   return unwrap(writeEnemy({
     magic: "RPGTLKIT ENEMY",
@@ -218,6 +218,7 @@ function enemyBytes(name: string, key: string, values: { hp: number; canRun: num
     criticalOn: -1,
     criticalBy: -1,
     specialMoves: values.special ?? [],
+    aiLevel: values.aiLevel ?? 0,
     weaknesses: [],
     strengths: [],
     aiLevel: 0,
@@ -444,6 +445,8 @@ export type RigOptions = {
     readonly support: string;
     readonly files: Readonly<Record<string, Uint8Array>>;
   };
+  /** Give the slime a legal special move with an action animation and an AI level that uses it. */
+  readonly enemySpecial?: { readonly file: string; readonly animation: string; readonly files: Readonly<Record<string, Uint8Array>> };
 };
 
 const DEFAULT_PARTY = [
@@ -507,7 +510,11 @@ export function gameFiles(options: RigOptions = {}): { readonly files: Map<strin
     put("Tiles/default.tst", new Uint8Array(readFileSync(join(repoRoot, "fixtures", "legacy", "FinalDestiny", "Tiles", "default.tst"))));
     put("Media/VIP - Boss2.mid", new Uint8Array(readFileSync(join(repoRoot, "fixtures", "legacy", "FinalDestiny", "Media", "VIP - Boss2.mid"))));
   }
-  put("Enemy/slime.ene", enemyBytes("Slime", "slime", { hp: options.slimeHp ?? 30, canRun: 1 }));
+  put("Enemy/slime.ene", enemyBytes("Slime", "slime", { hp: options.slimeHp ?? 30, canRun: 1, special: options.enemySpecial === undefined ? [] : [options.enemySpecial.file], aiLevel: options.enemySpecial === undefined ? 0 : 1 }));
+  if (options.enemySpecial !== undefined) {
+    put(`SpcMove/${options.enemySpecial.file}`, moveBytes("Slime move", { fp: 1, cost: 1, desc: "Enemy special.", animation: options.enemySpecial.animation }));
+    for (const [path, bytes] of Object.entries(options.enemySpecial.files)) put(path, bytes);
+  }
   // The bat forbids running, so any fight that includes one has a blocked Run.
   put("Enemy/bat.ene", enemyBytes("Bat", "bat", { hp: 18, canRun: 0 }));
   for (const key of ["hero", "mage", "rogue"] as const) {
