@@ -47,4 +47,7 @@ Jensen authorized autonomous recommendations, design decisions, publication and 
 
 **Decisions.** Packs use the 33.2 `pack.json`/`files/` boundary; the `.tkrpack` files sit at `Bitmap/library/packs/` because the manifest permits only reserved folders and the scene contract does not fix the pack folder. The theme is a curated `.tkrpack` plus icon/effect selection, holds no copied library images and depends on the four library packs.
 
-**Blockers.** None for this family. Story 33.11 owns the aggregate catalog, dependency-closure copy and the final theme pack; it reads these manifests rather than editing them.
+**Gates (not yet passed; acceptance is not claimed).**
+- **Merge order.** The `pack.json` schema is the release-manifest boundary owned by 33.2 (#4380). That contract is written but still unmerged on `feat/4380-starter-opening`, so these packs must not merge ahead of it; if the boundary changes during review, regenerate and revalidate the five `pack.json` files.
+- **Independent review and visual acceptance.** The family was produced by the implementation agent. Scope, rights and the visual quality of every family still need an independent reviewer, and the reviewer should run `check.py` and `proof.mjs` themselves.
+- PR #4560 is a draft until both gates pass. Story 33.11 later owns the aggregate catalog, dependency-closure copy and the final theme pack; it reads these manifests rather than editing them.
