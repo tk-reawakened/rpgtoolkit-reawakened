@@ -1336,6 +1336,8 @@ function composeBoardView(view: BoardView): DrawList {
     && ((board.vectors?.length ?? 0) > 0 || hasHigherNormalImages);
   const imageCache: UnderImageCache | undefined = view.include.images && needsImageCache ? {} : undefined;
   const layout = coordLayout(board.coordType);
+  // E-31 redraws run only at a non-zero translucency on a 2D board; otherwise no image index is ever queried.
+  const coverageEnabled = spritePercent(view) > 0 && !isIsometric(layout);
   if (sortedSprites.length > 0) coveredFrameCache = new Map();
   const layerData: Array<FallbackTileLayer | undefined> = Array.from({ length: layers.length });
   const layerInsertions: Array<{
@@ -1378,7 +1380,7 @@ function composeBoardView(view: BoardView): DrawList {
       for (const image of board.images ?? []) emitImage(commands, image, board, view, layerNumber);
     }
     const layerCommandEnd = commands.length;
-    const imageIndex = sortedSprites.some((sprite) => sprite.layer < layerNumber)
+    const imageIndex = coverageEnabled && sortedSprites.some((sprite) => sprite.layer < layerNumber)
       ? imageCoverageForLayer(commands, imageCommandStart, layerCommandEnd, view)
       : undefined;
     layerData[layerIndex] = {

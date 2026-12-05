@@ -19,6 +19,7 @@ import {
   type SpriteDraw,
   type WorldBoard,
 } from "../src/index.ts";
+import type { RectIndexStats } from "../src/render/rect-index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(here, "..", "..", "..");
@@ -701,6 +702,8 @@ test("E-31 assigns missing tile-bitmap coverage across decoded tile layers", () 
     "the missing-texture upper canopy cell owns opaque pixels with one actor blend");
 });
 
+const newIndexStats = (): RectIndexStats => ({ imageCandidateVisits: 0, imageIndexBuilds: 0, imageIndexBuckets: 0, imageIndexEntries: 0 });
+
 /** A 48x32-cell canopy as one tile-bitmap image (or, as the oracle, as the same cells in a board-grid layer). */
 function tileBitmapScene(options: {
   readonly sprites: readonly { readonly x: number; readonly y: number; readonly size?: number }[];
@@ -741,10 +744,16 @@ function tileBitmapScene(options: {
       frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
     };
   });
-  const view = (board: WorldBoard, loaded: ReadonlyMap<AssetKey, DecodedTexture>, stats?: { imageCandidateVisits: number }) => ({
+  const view = (
+    board: WorldBoard,
+    loaded: ReadonlyMap<AssetKey, DecodedTexture>,
+    stats?: RectIndexStats,
+    spriteTranslucency?: number,
+  ) => ({
     board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: sizeX * 32, height: sizeY * 32 }, alpha: 0,
     include: { shading: false, images: true, sprites: true }, sprites, assets: loaded,
     ...(stats === undefined ? {} : { stats }),
+    ...(spriteTranslucency === undefined ? {} : { spriteTranslucency }),
   }) as const;
   const decoded = assets;
   const replayOnly = new Map<AssetKey, DecodedTexture>([[heroAsset, assets.get(heroAsset)!]]);
@@ -775,7 +784,7 @@ test("E-31 tests only nearby tile-bitmap cells for each lower sprite", () => {
   const wholeLayerScan = 48 * 32 * sprites;
   const visits = (specs: Parameters<typeof tileBitmapScene>[0], loaded: "decoded" | "replayOnly") => {
     const scene = tileBitmapScene(specs);
-    const stats = { imageCandidateVisits: 0 };
+    const stats = newIndexStats();
     composeBoard(scene.view(scene.imageBoard, scene[loaded], stats));
     return stats.imageCandidateVisits;
   };
@@ -794,6 +803,64 @@ test("E-31 tests only nearby tile-bitmap cells for each lower sprite", () => {
   const denseVisits = visits({ sprites: dense }, "decoded");
   equal(denseVisits <= sprites * 16, true, `dense scene tests ${denseVisits} candidates`);
   equal(denseVisits >= sprites * 9, true, "the dense scene really does overlap several cells per sprite");
+});
+
+test("E-31 builds no image index when sprite translucency is 0 or the board is isometric", () => {
+  const scene = tileBitmapScene({ sprites: SPREAD_SPRITES });
+  const built = (board: WorldBoard, translucency?: number) => {
+    const stats = newIndexStats();
+    composeBoard(scene.view(board, scene.replayOnly, stats, translucency));
+    return stats;
+  };
+  const normal = built(scene.imageBoard);
+  equal(normal.imageIndexBuilds, 1, "an eligible 2D board indexes the one layer that has lower sprites");
+  equal(normal.imageIndexBuckets > 0 && normal.imageIndexEntries > 0, true, "the 1,536 small cells are bucketed");
+  for (const [label, stats] of [
+    ["0% translucency", built(scene.imageBoard, 0)],
+    ["a stacked isometric board", built({ ...scene.imageBoard, coordType: 1 })],
+    ["a rotated isometric board", built({ ...scene.imageBoard, coordType: 2 })],
+  ] as const) {
+    deepEqual(stats, newIndexStats(), `${label} builds nothing and tests no candidates`);
+  }
+});
+
+test("E-31 scans viewport-sized images instead of bucketing them", () => {
+  const wideAsset = assetKey("images/wide.png");
+  const heroAsset = assetKey("tiles/hero.tst");
+  const widePixels = new Uint8Array(1536 * 1024 * 4);
+  for (let i = 0; i < 1536 * 1024; i += 1) widePixels.set([80, 120, 160, 255], i * 4);
+  const heroPixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 32 * 32; i += 1) heroPixels.set([200, 100, 50, 255], i * 4);
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [wideAsset, { w: 1536, h: 1024, rgba: widePixels }],
+    [heroAsset, { w: 32, h: 32, rgba: heroPixels }],
+  ]);
+  const emptyLayer = () => Array.from({ length: 48 * 32 }, () => null) as (WorldBoard["layers"][number]["tiles"][number])[];
+  const board: WorldBoard = {
+    ...baseBoard, sizeX: 48, sizeY: 32, sizeL: 2, width: 1536, height: 1024,
+    layers: [{ tiles: emptyLayer() }, { tiles: emptyLayer() }],
+    images: Array.from({ length: 9 }, () => ({
+      file: "wide.png", asset: wideAsset, left: 0, top: 0, layer: 2, drawType: 0,
+      transparent: { r: 0, g: 1, b: 2 }, reserved: 0,
+    })),
+  };
+  const sprites: SpriteDraw[] = SPREAD_SPRITES.map((at, i) => ({
+    id: `s${i}`, key: "player", layer: 1, x: at.x, y: at.y, drawId: i + 1, width: 32, height: 32,
+    frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+  }));
+  const stats = newIndexStats();
+  const list = composeBoard({
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 1536, height: 1024 }, alpha: 0,
+    include: { shading: false, images: true, sprites: true }, sprites, assets, stats,
+  });
+  equal(stats.imageIndexBuilds, 1);
+  equal(stats.imageIndexBuckets, 0, "viewport-sized images allocate no bucket arrays");
+  equal(stats.imageIndexEntries, 0, "viewport-sized images write no bucket entries");
+  equal(stats.imageCandidateVisits, 16 * 9, "each of the 16 sprites tests the 9 images once, as a plain scan did");
+  const rendered = rasterize(list, assets);
+  equal(rendered.error, null);
+  deepEqual(Array.from(rendered.rgba.subarray((56 * 1536 + 42) * 4, (56 * 1536 + 42) * 4 + 4)).slice(0, 3), [140, 110, 105],
+    "the opaque image over the Hero still blends once");
 });
 
 test("E-31 assembles large keyed coverage without overflowing layer insertion", () => {
