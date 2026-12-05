@@ -1093,6 +1093,9 @@ stockBattleUi = {
         stances[2] = "fight"
         stances[3] = "special move"
         stockBattleUi.on = 0
+        stockBattleUi.effectPending = 0
+        stockBattleUi.effectId = 0
+        stockBattleUi.effectFile = ""
         screen = battlescreensize()
         if (screen == null) {
             return 0
