@@ -292,8 +292,9 @@ scenes; no broader coverage is asserted.
 ## Action feedback blocker (2026-12-05)
 
 The stock-action dispatch test now asserts exact callback sequences once, after the action resolves:
-attack (rune-seal), an ally support action (arcane-ward, ally SMP 10→15, HP 20), and item heal
-(sunburst-heal, HP 10→15). Focused test duration is 82 ms.
+attack (rune-seal), an ally support action on the attacker's battle side (arcane-ward, ally SMP
+10→15, HP 20), and item heal (sunburst-heal, HP 10→15). All three compare the exact callback
+sequence; focused test duration is 101 ms.
 
 This is **not** claimed as visible battle feedback. The production `stock_battle` default
 `animate` returns without drawing (`stock/stock_battle/startup.prg:482–485`), no shipped battle UI
@@ -302,3 +303,16 @@ visible proof needs a production binding of the supported hook in the battle scr
 battle frame; that is not present in this revision and is left as a concrete blocker rather than
 simulated with labels or the gallery. The garden-arch gate now requires the actor centre at x
 298–302 with at least one crossing sample, so the full 30 px base fits the 34 px opening.
+
+## Docs-first battle effect renderer gap (#4664)
+
+`docs/spec/engine/battle.md:303` explicitly lists “attack and effect animations” as **not in** entry
+7.11. The stock package's `animate` default is also a no-op
+(`stock/stock_battle/startup.prg:482–485`), and the only binding is the test recorder; no production
+UI loads the named clips. The focused dispatch test therefore remains dispatch-only and is not
+presented as visible feedback.
+
+Filed #4664 for the owner/spec decision and implementation: effect position/layer/lifetime/cancel
+contract, then a stock UI binding and a captured non-demo battle frame for attack/heal/support.
+Implementing that binding now would exceed the approved BAT-11 boundary (G7), so it is left gated
+rather than guessed. Supplied art remains unchanged.
