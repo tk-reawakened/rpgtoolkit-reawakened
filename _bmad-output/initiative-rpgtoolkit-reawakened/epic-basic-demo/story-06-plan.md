@@ -10,17 +10,17 @@ risk: medium
 
 ## Goal
 
-Produce the eight cues, eighteen effects and editable original title elements, preserving the approved direction while clearing or replacing material excluded from the CC0 archive.
+Deliver the eight cues and eighteen effects while preserving the already-chosen title audio and artwork. Use existing artwork rather than generating substitutes; additional art may follow the same designs where needed.
 
 ## Acceptance
 
-All release assets have verified source and CC0 records, audible loop and level checks in the shipped audio path, and no reference MP4 or uncleared stem arrangement enters a release pack.
+All release assets have verified source and applicable rights records, audible loop and level checks in the shipped audio path, and no uncleared material enters a release pack. Preserve the approved title audio and the exact upper rainbow artwork; unresolved rights block the affected use, not license a replacement.
 
 The [production contract](../../../docs/design/basic-demo/starter-contract.md) is binding for this story's part of E1–E6. Do not reduce the manifest, substitute a fake screen, infer licence clearance, or bypass an unfinished provider to claim completion.
 
 ## Ownership and handoff
 
-Own music/sound/title-element sources and rights records plus its per-family manifest; exclude archived reference media from release.
+Own music/sound/title-element sources and rights records plus the per-family manifest. Verify the approved assets' source terms before release; do not silently replace the owner's chosen title or audio.
 
 ## Prerequisites
 
