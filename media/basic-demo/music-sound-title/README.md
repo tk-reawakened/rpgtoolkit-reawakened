@@ -80,12 +80,14 @@ the title screen: layout, motion, controls and reduced-motion behaviour belong t
 [`reports/title-elements-composite.png`](reports/title-elements-composite.png) draws every layer once over black. It is a
 fit check for a reviewer, not the title screen and not a visual approval: it has no menu, motion or input.
 
-What a reference-matching pass would need, and why this slice does not do it: no image-generation service or credentials
-are available in this repository or this session (the earlier Epic 33 artwork came from Jensen's own OpenAI and Gemini
-chats and was supplied as files). Redrawing the approved still pixel for pixel is also not open to us — it is outside the
-CC0 dedication and was itself made from third-party footage and stems. So the honest choice is either an out-of-band
-image-generation pass over the reference, or a deliberate decision that a procedural lettering style is what ships;
-either needs a human review of the result.
+What a reference-matching pass would need, and why this slice does not do it: no image-generation capability is reachable
+here. The only candidate, the Gemini CLI, on 2026-12-05 listed text models only in `models list`
+(`gemini-2.5-pro`, `gemini-3.5-flash`, `gemini-3.1-flash-lite`) — no image model; there is no OpenAI image tool and no
+API credential. Every earlier Epic 33 image arrived the same way: Jensen ran the OpenAI and Gemini chats himself and
+supplied the files. Redrawing the approved still pixel for pixel is also not open to us — it is outside the CC0
+dedication and was itself made from third-party footage and stems. So the honest choice is either an out-of-band
+image-generation pass over the reference by Jensen, or a deliberate decision that a procedural lettering style is what
+ships; either needs a human review of the result.
 
 ![Every title layer drawn once at 640×480](reports/title-elements-composite.png)
 
