@@ -80,14 +80,29 @@ void test("the old embedded tile form, autotiles and pre.1 are rejected", () => 
 
 void test("exact diagonal matching requires the versioned 1.1 resolver pin", () => {
   const exact = SAMPLE
-    .replace("version: 1.0.0}\n    neighbours: cardinal-4", "version: 1.1.0}\n    neighbours: blob-8-exact");
+    .replace("version: 1.0.0}\n    neighbours: cardinal-4", "version: 1.1.0}\n    neighbours: blob-8-exact")
+    .replace(/\npluginData:[\s\S]*$/, "");
   const accepted = readTileset(exact);
   ok(accepted.ok, accepted.ok ? "" : JSON.stringify(accepted.problems));
   equal(accepted.tileset.terrains?.[0]?.neighbours, "blob-8-exact");
+  equal(accepted.tileset.terrains?.[0]?.resolver.version, "1.1.0");
+  const written = writeTileset(accepted.tileset);
+  ok(written.ok, written.ok ? "" : JSON.stringify(written.problems));
+  const roundTrip = readTileset(written.text);
+  ok(roundTrip.ok, roundTrip.ok ? "" : JSON.stringify(roundTrip.problems));
+  equal(roundTrip.tileset.terrains?.[0]?.neighbours, "blob-8-exact");
+  equal(roundTrip.tileset.terrains?.[0]?.resolver.version, "1.1.0");
 
   const wrongPin = exact.replace("version: 1.1.0", "version: 1.0.0");
   const rejected = readTileset(wrongPin);
   ok(!rejected.ok && rejected.problems.some((problem) => problem.message.includes("blob-8-exact requires")));
+  const rejectedWrite = writeTileset({
+    ...accepted.tileset,
+    terrains: accepted.tileset.terrains?.map((terrain) => ({
+      ...terrain, resolver: { ...terrain.resolver, version: "1.0.0" },
+    })),
+  });
+  ok(!rejectedWrite.ok && rejectedWrite.problems.some((problem) => problem.message.includes("blob-8-exact requires")));
 });
 
 

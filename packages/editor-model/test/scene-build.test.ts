@@ -486,6 +486,94 @@ test("one project scene build keeps terrain, pack art, and traced boundaries in 
   deepEqual(previewOnCanvas.rgba, rendered.rgba);
 });
 
+test("a native scene build resolves exact diagonals into the compiled tile slots", async () => {
+  const project = "Game/Exact";
+  const scenePath = `${project}/Boards/exact.tkrscn`;
+  const tilesetPath = `${project}/Tiles/exact.tkrtst`;
+  const northwestPath = `${project}/Tiles/northwest.tkrtle`;
+  const plainPath = `${project}/Tiles/plain.tkrtle`;
+  const imagePath = `${project}/Bitmap/tiles.png`;
+  const rgba = new Uint8Array(64 * 32 * 4);
+  const colors = { northwest: [220, 20, 20, 255] as const, plain: [20, 20, 220, 255] as const };
+  for (let y = 0; y < 32; y += 1) for (let x = 0; x < 64; x += 1) {
+    rgba.set(x < 32 ? colors.northwest : colors.plain, (y * 64 + x) * 4);
+  }
+  const png = encodeScenePng({ w: 64, h: 32, rgba });
+  const tile = (name: string, x: number): NativeTile => ({
+    contract: "tile", version: "1.0.0-pre.1", name, projection: "2d", role: "floor",
+    visual: { transparent: { mode: "alpha" }, sample: { file: imagePath, rect: [x, 0, 32, 32] } },
+  });
+  const directions = [
+    ["n", 1], ["e", 2], ["s", 4], ["w", 8], ["nw", 16], ["ne", 32], ["se", 64], ["sw", 128],
+  ] as const;
+  const rules = Array.from({ length: 256 }, (_, mask) => ({
+    id: `mask-${mask.toString(16).padStart(2, "0")}`,
+    when: Object.fromEntries(directions.map(([direction, bit]) => [direction, (mask & bit) !== 0 ? "same" : "other"])),
+    use: { tile: (mask & 16) !== 0 ? northwestPath : plainPath },
+  }));
+  const terrainTileset: Tileset = {
+    contract: "tileset", version: "1.0.0-pre.2", name: "Exact diagonal proof",
+    expects: { projection: "2d", cellSize: [32, 32] },
+    tiles: [{ tile: northwestPath }, { tile: plainPath }],
+    terrains: [{
+      id: "exact", name: "Exact", resolver: { provider: "builtin", id: "neighbour-match", version: "1.1.0" },
+      neighbours: "blob-8-exact", coverage: "complete", sync: "independent", rules,
+    }],
+    outputBinding: {
+      target: "Tiles/exact.tst", detail: 1,
+      slots: [{ slot: 1, tile: northwestPath }, { slot: 2, tile: plainPath }],
+    },
+  };
+  const authoredScene = writeScene({
+    ...scene,
+    size: { width: 5, height: 2 },
+    floors: [{ id: "ground", tiles: [[10, 0]] }],
+    tilePalette: [{}],
+    placedPacks: [],
+    terrainRegions: [{
+      id: "terrain", floor: "ground", terrain: { tileset: tilesetPath, terrain: "exact" },
+      coverage: { shape: "tile-grid", spans: [[0, 0, 1], [0, 1, 5]] },
+    }],
+  });
+  const authoredTileset = writeNativeTileset(terrainTileset);
+  const authoredNorthwest = writeNativeTile(tile("Northwest", 0));
+  const authoredPlain = writeNativeTile(tile("Plain", 32));
+  ok(authoredScene.ok, authoredScene.ok ? "" : JSON.stringify(authoredScene.problems));
+  ok(authoredTileset.ok, authoredTileset.ok ? "" : JSON.stringify(authoredTileset.problems));
+  ok(authoredNorthwest.ok, authoredNorthwest.ok ? "" : JSON.stringify(authoredNorthwest.problems));
+  ok(authoredPlain.ok, authoredPlain.ok ? "" : JSON.stringify(authoredPlain.problems));
+  const host = createMemoryPlatformServices({ files: {
+    [scenePath]: utf8Encode(authoredScene.text),
+    [tilesetPath]: utf8Encode(authoredTileset.text),
+    [northwestPath]: utf8Encode(authoredNorthwest.text),
+    [plainPath]: utf8Encode(authoredPlain.text),
+    [imagePath]: png,
+  } });
+
+  const compiled = await compileSceneProject({
+    projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: host.fs, scenePath,
+  });
+  ok(compiled.ok, compiled.ok ? "" : compiled.problems.map(({ path, message }) => `${path}: ${message}`).join("; "));
+  const boardOutput = compiled.built.outputs.find((output) => output.path === `${project}/Boards/exact.brd`);
+  const tilesetOutput = compiled.built.outputs.find((output) => output.path === `${project}/Tiles/exact.tst`);
+  ok(boardOutput && tilesetOutput);
+  const board = readBoard(new BinaryReader(boardOutput.bytes, boardOutput.path));
+  ok(board.ok, board.ok ? "" : JSON.stringify(board.error));
+  const lutAt = (x: number, y: number): string => board.value.lut[board.value.tileMatrix[y * 5 + x]!]!;
+  equal(lutAt(1, 1), "exact.tst1", "the cell with a same northwest diagonal selects the northwest slot");
+  equal(lutAt(3, 1), "exact.tst2", "the cell without that diagonal selects the plain slot");
+
+  const outputTileset = readTileset(tilesetOutput.bytes);
+  ok(outputTileset.ok, outputTileset.ok ? "" : JSON.stringify(outputTileset.error));
+  const pixelAt = (slot: number): number[] => {
+    const expanded = expandTileToRgba(outputTileset.value, slot - 1);
+    ok(expanded.ok, `expanded compiled slot ${slot}`);
+    return [...expanded.value.subarray(0, 4)];
+  };
+  deepEqual(pixelAt(1), [...colors.northwest], "the emitted northwest slot retains its source PNG pixels");
+  deepEqual(pixelAt(2), [...colors.plain], "the emitted plain slot retains its source PNG pixels");
+});
+
 test("saving checks a built board against its last build and preserves an outside edit", async () => {
   const text = writeScene(scene);
   const tileText = writeNativeTile(wall);
