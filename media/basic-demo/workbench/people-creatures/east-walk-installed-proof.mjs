@@ -162,6 +162,7 @@ const report = {
   planted,
   tickChecks: { ticksChecked, missingBlits, clippedBlits, tickPixelMismatches },
   plantingSampling: "frame transitions only; continuous sub-frame planting is not claimed",
+  note: `Actual installed ${role} ${direction} reference-guided candidate sprites and clips with manually authored lower limbs. Near/far boot colours are tracked to world planting; cadence 9 ticks and actor advance 12 px.`,
 };
 writeFileSync(`${out}/east-walk-installed-${role}-${direction}.json`, JSON.stringify(report, null, 2) + "\n");
 console.log(JSON.stringify({ cadence: steadyCadence, actorDeltas: steadyActorDeltas, planted }, null, 2));
