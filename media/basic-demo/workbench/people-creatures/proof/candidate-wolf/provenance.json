@@ -269,5 +269,54 @@
       }
     ],
     "note": "Five facing-right battle poses at 30 px in 64x64 cells with margins >=13."
+  },
+  "walkSouthNorth": {
+    "southSession": "01a24747-87f1-7820-ac8a-b753a8c9bdbf",
+    "northSession": "01a24747-f164-7261-b956-80bc056bc870",
+    "southFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-a-32x64.png",
+        "sha256": "84a97dfaf11844b00fa6b5cbc269f1a3d63382132a509b49cc301edc230455dc",
+        "bytes": 1654
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-c-32x64.png",
+        "sha256": "e11ca19f92e6e8e2c87219577d13c4d3a13d47e191d1642a69e1a3bf245481fc",
+        "bytes": 1719
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-b-32x64.png",
+        "sha256": "8131c7cbbc121216941396eb839cffb27f7222a0fd5e1ce4669a7ac7ece3875e",
+        "bytes": 1693
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-d-32x64.png",
+        "sha256": "6ff1dabefe2cf452d4a137540910dcd6ac738867199a4e27305de242a0c6fd24",
+        "bytes": 1647
+      }
+    ],
+    "northFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-a-32x64.png",
+        "sha256": "63e3ef3326c169ad9fc72fe7d8c900bf6de136cca8bba13737ae1a4feb969714",
+        "bytes": 1178
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-c-32x64.png",
+        "sha256": "205e0f5e158276dc5d66645ba56e35ecafb04d8656b754b0a0912136efd0913c",
+        "bytes": 1177
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-b-32x64.png",
+        "sha256": "1591912be112eb63e02a35f3c6e0dc670636c172dcb75bf960be68ce7c50aacd",
+        "bytes": 1198
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-d-32x64.png",
+        "sha256": "36563a7080b1efcdf72ab712a516c12b8f6a900796a00a992ba0ea03f805367e",
+        "bytes": 1164
+      }
+    ],
+    "note": "Generated front and rear four-pose walk sheets at the 26 px design scale; pose diffs 13-73 px; margins >=4."
   }
 }

@@ -22,3 +22,7 @@ Four generated side-view poses facing right at 30 px (contacts differ 148+ px); 
 ## Battle stances
 
 Five generated battle poses at 30 px in 64×64 cells (margins ≥17), written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.
+
+## South/north walk
+
+Generated front and rear four-pose walk sheets at 30 px; clips `candidate-walk-south.anm`/`candidate-walk-north.anm`; plates.

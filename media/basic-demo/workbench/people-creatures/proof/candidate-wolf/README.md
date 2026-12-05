@@ -24,3 +24,7 @@ Four generated side-view trot poses facing right at the 26 px design scale; west
 ## Battle stances
 
 Five generated facing-right battle poses at 30 px in 64×64 cells (margins ≥13), written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back. Plate `plate-battle.png`.
+
+## South/north walk
+
+Generated front and rear four-pose walk sheets at the 26 px design scale (diff 13–73; margins ≥4); clips `candidate-walk-south.anm`/`candidate-walk-north.anm`; plates.
