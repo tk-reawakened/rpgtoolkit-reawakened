@@ -345,6 +345,7 @@ export function contentContribution(plan: ContentInstallPlan, verified?: Readonl
       // Installation passes the write set its own verification returned; planning without one reads a preview. The bytes
       // handed out are fresh copies, so a caller cannot change the verified set before a pending write.
       const bytes = verified?.get(file.path) ?? file.read();
+      const bytes = file.read();
       if (bytes === undefined) throw new Error(`${file.path} is missing from the content bundle.`);
       return { path: file.path, bytes: new Uint8Array(bytes) };
     }),

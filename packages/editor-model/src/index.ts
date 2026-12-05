@@ -90,6 +90,7 @@ export {
 } from "./new-project.ts";
 export {
   contentContribution,
+  previewContentContribution,
   decodeBase64,
   describeContentInstall,
   packPathProblem,
