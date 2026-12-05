@@ -9,7 +9,7 @@ remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4629"
 
 ## Description
 
-The generated water, road and paving transitions used tinted bands instead of the existing supplied bank and curb treatments. The source artwork must be composed into the transition tiles without recolouring or replacing those supplied pixels.
+The supplied bank and curb treatments are now present in generated terrain, but some edge orientations and turns paste the source art at coordinates that do not match the transition boundary. Align the supplied art with each actual straight edge and corner, while retaining its source pixels.
 
 ## Source evidence
 
@@ -20,10 +20,10 @@ The generated water, road and paving transitions used tinted bands instead of th
 
 ## Acceptance
 
-1. Water, road and paving transition tiles compose the matching supplied shore/curb frame; the other transitions retain their existing authored treatment.
-2. The supplied source atlases remain unchanged, and a side-by-side proof distinguishes each supplied frame from its composed transition.
-3. The focused seam proof checks all 48 representable windows in both directions for all five transition families with zero boundary-channel error.
-4. Real source-built woodland and village scenes are rendered and shown side by side. Their proof is not represented as a release-ready player screenshot or as full scenery acceptance.
+1. Water, road and paving transition tiles compose correctly oriented supplied shore/curb art at the matching boundary; other transitions retain their authored treatment.
+2. The supplied source atlases remain unchanged. Side-by-side proof shows oriented straight edges and turns at game scale.
+3. An independent seam check covers legal neighbourhood combinations, diagonal turns, and all fill variants without using the production painter or edge selector as its oracle.
+4. Real source-built woodland and village scenes are rendered and shown side by side. Their proof is not represented as a release-ready player screenshot or full scenery acceptance.
 
 ## References
 

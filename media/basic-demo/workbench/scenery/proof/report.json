@@ -12,9 +12,9 @@
       "reachableCells": 804,
       "png": "proof/woodland-route.png",
       "seam": {
-        "boundary": 6.2845362103174605,
-        "interior": 5.6006368335824686,
-        "ratio": 1.1221110022049998
+        "boundary": 4.89956597222222,
+        "interior": 5.1323874252615855,
+        "ratio": 0.9546368125107977
       }
     },
     "village-green": {
@@ -29,9 +29,9 @@
       "reachableCells": 543,
       "png": "proof/village-green.png",
       "seam": {
-        "boundary": 11.199892241379313,
-        "interior": 6.842511549156816,
-        "ratio": 1.6368101333726568
+        "boundary": 9.32532327586207,
+        "interior": 6.373513746860429,
+        "ratio": 1.4631369204241056
       }
     },
     "cave-room": {
@@ -46,9 +46,9 @@
       "reachableCells": 187,
       "png": "proof/cave-room.png",
       "seam": {
-        "boundary": 3.1067120927318292,
-        "interior": 3.6605472055542743,
-        "ratio": 0.8487015515106343
+        "boundary": 2.6089050751879697,
+        "interior": 1.7690868047542136,
+        "ratio": 1.4747185204122504
       }
     },
     "shop-interior": {
@@ -63,9 +63,9 @@
       "reachableCells": 210,
       "png": "proof/shop-interior.png",
       "seam": {
-        "boundary": 4.232593201754385,
-        "interior": 7.871781603392564,
-        "ratio": 0.5376918993700526
+        "boundary": 2.226334064327485,
+        "interior": 6.618655761981689,
+        "ratio": 0.3363725421581526
       }
     },
     "cottage-bedroom": {
@@ -80,9 +80,9 @@
       "reachableCells": 136,
       "png": "proof/cottage-bedroom.png",
       "seam": {
-        "boundary": 3.4203817016317024,
-        "interior": 3.7102753866610683,
-        "ratio": 0.921867340070882
+        "boundary": 2.823135198135198,
+        "interior": 2.5585940233746256,
+        "ratio": 1.1033931809203787
       }
     },
     "inn-taproom": {
@@ -97,9 +97,9 @@
       "reachableCells": 188,
       "png": "proof/inn-taproom.png",
       "seam": {
-        "boundary": 3.137612336601307,
-        "interior": 3.481518364751645,
-        "ratio": 0.9012195277692093
+        "boundary": 4.75204248366013,
+        "interior": 2.434757131458208,
+        "ratio": 1.9517521572322365
       }
     }
   },
@@ -267,7 +267,7 @@
     {
       "ok": true,
       "label": "woodland-route: cell boundaries look continuous",
-      "detail": "boundary 6.3 vs interior 5.6 (ratio 1.12)"
+      "detail": "boundary 4.9 vs interior 5.1 (ratio 0.95)"
     },
     {
       "ok": true,
@@ -392,7 +392,7 @@
     {
       "ok": true,
       "label": "village-green: cell boundaries look continuous",
-      "detail": "boundary 11.2 vs interior 6.8 (ratio 1.64)"
+      "detail": "boundary 9.3 vs interior 6.4 (ratio 1.46)"
     },
     {
       "ok": true,
@@ -472,7 +472,7 @@
     {
       "ok": true,
       "label": "cave-room: cell boundaries look continuous",
-      "detail": "boundary 3.1 vs interior 3.7 (ratio 0.85)"
+      "detail": "boundary 2.6 vs interior 1.8 (ratio 1.47)"
     },
     {
       "ok": true,
@@ -572,7 +572,7 @@
     {
       "ok": true,
       "label": "shop-interior: cell boundaries look continuous",
-      "detail": "boundary 4.2 vs interior 7.9 (ratio 0.54)"
+      "detail": "boundary 2.2 vs interior 6.6 (ratio 0.34)"
     },
     {
       "ok": true,
@@ -657,7 +657,7 @@
     {
       "ok": true,
       "label": "cottage-bedroom: cell boundaries look continuous",
-      "detail": "boundary 3.4 vs interior 3.7 (ratio 0.92)"
+      "detail": "boundary 2.8 vs interior 2.6 (ratio 1.10)"
     },
     {
       "ok": true,
@@ -757,7 +757,7 @@
     {
       "ok": true,
       "label": "inn-taproom: cell boundaries look continuous",
-      "detail": "boundary 3.1 vs interior 3.5 (ratio 0.90)"
+      "detail": "boundary 4.8 vs interior 2.4 (ratio 1.95)"
     },
     {
       "ok": true,

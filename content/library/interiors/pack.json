@@ -35,7 +35,7 @@
         "media/basic-demo/reference/finished-buildings.png (supplied by Jensen after the Gemini exploration; style reference only, Google terms above)",
         "media/basic-demo/reference/scenery/*.png (the generated sheets, archived; prompts in media/basic-demo/workbench/scenery/prompts/ and session records in provenance.json)"
       ],
-      "modifications": "Each object was separated from the flat sheet background, scaled with Lanczos to its game size (32-pixel cells), given binary transparency and packed into an atlas; no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
+      "modifications": "Each object was separated from the flat sheet background and scaled with Lanczos to its game size. Its color was reduced on premultiplied-alpha samples from nontransparent pixels to a 24-color palette on roughly three-pixel blocks; binary alpha was retained and the sprites packed into an atlas, with no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
       "licence": "cc0-1.0"
     },
     {
@@ -75,36 +75,36 @@
     },
     {
       "path": "Bitmap/library/scenery/furniture.png",
-      "bytes": 88790,
-      "sha256": "550f2b5f3582e9b74cb4708e9b7b2ea2323f18d204ac96f61dea5c071e17f2dc",
+      "bytes": 52319,
+      "sha256": "d8263c28604a7befdbc94d400bcabaf7708cf395e3a8406f2b10a5ad125fa75f",
       "purpose": "Atlas image.",
       "source": "ai-sheets"
     },
     {
       "path": "Bitmap/library/scenery/terrain-interior.png",
-      "bytes": 3286,
-      "sha256": "3fc9045e2b8845f915a2571026396982a1c5a32b0b2a810153cebcd8c075f332",
+      "bytes": 1774,
+      "sha256": "810dade23c881a811ca24185f51e463390ec9f7a0bf4f500afeee8fb3dbda46d",
       "purpose": "Atlas image.",
       "source": "terrain-supplied-and-generated"
     },
     {
       "path": "Notices/interiors.md",
-      "bytes": 3174,
-      "sha256": "4b37db12d872d0ef1ab0ac3f02a076a43357ac7b6731abea407e47374dda2d84",
+      "bytes": 3310,
+      "sha256": "1be46024c1b49bd2aca8ef47e67ba32b6c43e5212e39b6c6ecd98ed8fed8e674",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-interior.tkrtst",
       "bytes": 827,
-      "sha256": "fa6713c1e048a34310458605e4101636009f6d39473d77601f9b10eb0940a564",
+      "sha256": "8e87c30d026a0026b2581345edd59c08a6af9bfbea10c6df3b74e90a044f6160",
       "purpose": "Tileset: tile palette, terrain recipes and persistent output slots.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-interior/tile-floor-1.tkrtle",
       "bytes": 237,
-      "sha256": "4398922cf0b5f326da6a0d728f4c644fcf9760a2d2fc00e571c213a9c255b680",
+      "sha256": "f5afe2acc4a7ce9e4fac29e93a1d7c2aa269580e5e10ad18c803788d09f18ea3",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
@@ -118,14 +118,14 @@
     {
       "path": "Tiles/library/scenery/terrain-interior/wood-floor-2.tkrtle",
       "bytes": 237,
-      "sha256": "6984893571d7c6f0e62f38a4e047d747215b5669b56fb9107bbed2566a9efd07",
+      "sha256": "36823594a123ec0c725274035b6d180949b3fdd5b827039b67c2dc10f906d73a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-interior/wood-floor-3.tkrtle",
       "bytes": 237,
-      "sha256": "36823594a123ec0c725274035b6d180949b3fdd5b827039b67c2dc10f906d73a",
+      "sha256": "b69cac9bee4386059a43e27739316294244eee0e440f138f9a31df93a95532eb",
       "purpose": "One standalone tile document.",
       "source": "documents"
     }

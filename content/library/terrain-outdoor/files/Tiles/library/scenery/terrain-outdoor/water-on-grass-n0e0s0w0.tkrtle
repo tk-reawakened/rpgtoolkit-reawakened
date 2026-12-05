@@ -6,7 +6,7 @@ projection: 2d
 role: floor
 visual:
   transparent: {mode: alpha}
-  sample: {file: Bitmap/library/scenery/terrain-outdoor.png, rect: [128, 128, 32, 32]}
+  sample: {file: Bitmap/library/scenery/terrain-outdoor.png, rect: [64, 128, 32, 32]}
 solid:
   - {label: Blocked 1, closed: true, points: [[12, 4], [16, 4], [16, 8], [12, 8]]}
   - {label: Blocked 2, closed: true, points: [[4, 8], [24, 8], [24, 12], [4, 12]]}

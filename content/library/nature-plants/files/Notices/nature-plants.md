@@ -13,7 +13,7 @@ Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened proj
 - Method: ai-assisted
 - Tool: OpenAI image generation through Codex CLI 0.166.0 (headless `codex exec`, image-generation tool); sheets then cut, scaled and packed with Python 3 Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1 (media/basic-demo/workbench/scenery/build-sprites.py)
 - Terms: OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which assign the user the rights in the output the service holds, as between the user and OpenAI.
-- Modifications: Each object was separated from the flat sheet background, scaled with Lanczos to its game size (32-pixel cells), given binary transparency and packed into an atlas; no hand retouching. Collision, walk-behind and entrance outlines were authored here.
+- Modifications: Each object was separated from the flat sheet background and scaled with Lanczos to its game size. Its color was reduced on premultiplied-alpha samples from nontransparent pixels to a 24-color palette on roughly three-pixel blocks; binary alpha was retained and the sprites packed into an atlas, with no hand retouching. Collision, walk-behind and entrance outlines were authored here.
 
 ### documents
 

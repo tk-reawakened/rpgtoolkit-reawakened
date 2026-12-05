@@ -347,7 +347,7 @@ SOURCES = {
                   "tool": "OpenAI image generation through Codex CLI 0.166.0 (headless `codex exec`, image-generation tool); sheets then cut, scaled and packed with Python 3 Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1 (media/basic-demo/workbench/scenery/build-sprites.py)",
                   "terms": OPENAI_TERMS,
                   "inputs": ["media/basic-demo/reference/finished-buildings.png (supplied by Jensen after the Gemini exploration; style reference only, Google terms above)", "media/basic-demo/reference/scenery/*.png (the generated sheets, archived; prompts in media/basic-demo/workbench/scenery/prompts/ and session records in provenance.json)"],
-                  "modifications": "Each object was separated from the flat sheet background, scaled with Lanczos to its game size (32-pixel cells), given binary transparency and packed into an atlas; no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
+                  "modifications": "Each object was separated from the flat sheet background and scaled with Lanczos to its game size. Its color was reduced on premultiplied-alpha samples from nontransparent pixels to a 24-color palette on roughly three-pixel blocks; binary alpha was retained and the sprites packed into an atlas, with no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
                   "licence": "cc0-1.0"},
     "terrain-script": {"id": "terrain-script", "method": "procedural",
                        "tool": "Python 3 with Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1; terrain_art.py and build-terrain.py in media/basic-demo/workbench/scenery (written with AI assistance; the scripts contain all of the artwork)",

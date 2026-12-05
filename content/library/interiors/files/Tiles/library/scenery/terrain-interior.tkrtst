@@ -4,14 +4,14 @@ name: "Interior floors and walls"
 expects: {projection: 2d, cellSize: [32, 32]}
 tiles:
   - {tile: Tiles/library/scenery/terrain-interior/wood-floor-1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-interior/tile-floor-1.tkrtle}
   - {tile: Tiles/library/scenery/terrain-interior/wood-floor-2.tkrtle}
   - {tile: Tiles/library/scenery/terrain-interior/wood-floor-3.tkrtle}
-  - {tile: Tiles/library/scenery/terrain-interior/tile-floor-1.tkrtle}
 outputBinding:
   target: Tiles/library/scenery/terrain-interior.tst
   detail: 1
   slots:
     - {slot: 1, tile: Tiles/library/scenery/terrain-interior/wood-floor-1.tkrtle}
-    - {slot: 2, tile: Tiles/library/scenery/terrain-interior/wood-floor-2.tkrtle}
-    - {slot: 3, tile: Tiles/library/scenery/terrain-interior/wood-floor-3.tkrtle}
-    - {slot: 4, tile: Tiles/library/scenery/terrain-interior/tile-floor-1.tkrtle}
+    - {slot: 2, tile: Tiles/library/scenery/terrain-interior/tile-floor-1.tkrtle}
+    - {slot: 3, tile: Tiles/library/scenery/terrain-interior/wood-floor-2.tkrtle}
+    - {slot: 4, tile: Tiles/library/scenery/terrain-interior/wood-floor-3.tkrtle}

@@ -102,10 +102,15 @@ def scale_sprite(rgb: np.ndarray, alpha: np.ndarray, width: int) -> Image.Image:
     ys, xs = np.where(solid)
     arr = arr[ys.min(): ys.max() + 1, xs.min(): xs.max() + 1]
     img = Image.fromarray(arr, "RGBA")
-    small_size = (max(1, img.width // 2), max(1, img.height // 2))
-    rgb = img.convert("RGB").resize(small_size, Image.Resampling.BOX)
-    rgb = rgb.quantize(colors=32, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
-    alpha = img.getchannel("A").resize(small_size, Image.Resampling.NEAREST)
+    small_size = (max(1, img.width // 3), max(1, img.height // 3))
+    small = img.convert("RGBa").resize(small_size, Image.Resampling.LANCZOS).convert("RGBA")
+    small_array = np.array(small)
+    small_rgb = Image.fromarray(small_array[..., :3], "RGB")
+    palette_pixels = small_array[..., :3][small_array[..., 3] > 0]
+    palette_image = Image.fromarray(palette_pixels.reshape(1, -1, 3), "RGB").quantize(
+        colors=24, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    rgb = small_rgb.quantize(palette=palette_image, dither=Image.Dither.NONE).convert("RGB")
+    alpha = small.getchannel("A").point(lambda value: 255 if value >= 128 else 0)
     chunky = Image.merge("RGBA", (*rgb.split(), alpha)).resize(img.size, Image.Resampling.NEAREST)
     return chunky
 

@@ -138,10 +138,11 @@ def generated_seamless(img: np.ndarray) -> np.ndarray:
 
 
 def generated_tile(img: np.ndarray) -> np.ndarray:
-    """Keep generated surfaces chunky and limited-palette at the 32-pixel game scale."""
+    """Reduce new surfaces to coarse, limited-palette pixels at the 32-pixel game scale."""
     base = Image.fromarray(img, "RGB")
-    pixelated = base.resize((S // 2, S // 2), Image.Resampling.BOX).resize((S, S), Image.Resampling.NEAREST)
-    return np.array(pixelated.quantize(colors=24, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB"))
+    pixelated = base.resize((S // 4, S // 4), Image.Resampling.BOX).resize((S, S), Image.Resampling.NEAREST)
+    return np.array(pixelated.quantize(colors=16, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB"))
+
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
@@ -159,8 +160,7 @@ def main() -> None:
         manifest["generated"][name] = {"sheet": sheet, "square": index,
                                        "prompt": f"prompts/{'terrain-materials' if sheet == 'terrain-materials.png' else 'wall-materials'}.txt"}
         seamless = generated_seamless(sq)
-        shifts = [(0, 0), (seamless.shape[0] // 3, seamless.shape[1] // 3),
-                  (2 * seamless.shape[0] // 3, 2 * seamless.shape[1] // 3)] if name == "wood-floor" else [(0, 0)]
+        shifts = [(0, 0), (0, seamless.shape[1] // 3), (0, 2 * seamless.shape[1] // 3)] if name == "wood-floor" else [(0, 0)]
         ids = []
         for variant, shift in enumerate(shifts, start=1):
             sample = np.roll(seamless, shift, axis=(0, 1))

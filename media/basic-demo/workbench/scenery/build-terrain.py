@@ -239,11 +239,11 @@ FULL = [[0, 0, S, S]]
 
 
 EDGE_FRAMES = ["bank-north", "bank-west", "bank-bend", "brick-north-curb", "brick-south-curb",
-               "sidewalk-joint", "sidewalk-ends", "sidewalk-grass-curb", "sidewalk-brick-curb",
-               "water-near-grass"]
+               "sidewalk-joint", "sidewalk-ends", "water-near-grass",
+               "sidewalk-grass-curb", "sidewalk-brick-curb"]
 
 
-def build_supplied_edges(atlas: Atlas):
+def build_supplied_edges(atlas: Atlas, frames):
     import json as _json
     spec_ = importlib.util.spec_from_file_location("build_materials", HERE / "build-materials.py")
     bm = importlib.util.module_from_spec(spec_)
@@ -252,7 +252,7 @@ def build_supplied_edges(atlas: Atlas):
     for set_name in ("terrain-samples", "house-ground"):
         tiles.update(bm.supplied_tiles(set_name))
     combined = _json.loads((bt_path("workbench/combined/atlas.json")).read_text())["frames"]
-    for frame in EDGE_FRAMES:
+    for frame in frames:
         if frame in tiles:
             img = tiles[frame]
         elif frame in combined:
@@ -280,15 +280,44 @@ def supplied_transition_edges():
 
 def transition_edge(tid, bits):
     edges = supplied_transition_edges()
+    exposed = [side for side in ("n", "e", "s", "w") if not bits.get(side, 0)]
+    corner_turns = {
+        "nw": 0,
+        "ne": 3,
+        "se": 2,
+        "sw": 1,
+    }
+    corner_side = {"nw": "n", "ne": "e", "se": "s", "sw": "w"}
+    if len(exposed) == 2 and (("n" in exposed or "s" in exposed) and ("e" in exposed or "w" in exposed)):
+        if tid == "water-on-grass":
+            turns = corner_turns[next(name for name, pair in {
+                "nw": ("n", "w"), "ne": ("n", "e"), "se": ("s", "e"), "sw": ("s", "w"),
+            }.items() if set(pair) == set(exposed))]
+            return np.rot90(edges["bank-bend"], turns)
+
+    if not exposed:
+        missing_corners = [name for name in corner_turns if not bits.get(name, 0)
+                           and bits.get({"nw": "n", "ne": "n", "se": "s", "sw": "s"}[name], 0)
+                           and bits.get({"nw": "w", "ne": "e", "se": "e", "sw": "w"}[name], 0)]
+        if not missing_corners:
+            return None
+        corner = missing_corners[0]
+        if tid == "water-on-grass":
+            return np.rot90(edges["bank-bend"], corner_turns[corner])
+        exposed = [corner_side[corner]]
+
+    rotations = {"n": 0, "e": 3, "s": 2, "w": 1}
+    opposite = {"n": "s", "e": "w", "s": "n", "w": "e"}
+    side = max(exposed, key=lambda item: bits.get(opposite[item], 0))
     if tid == "water-on-grass":
-        if any(bits.get(key, 0) for key in ("ne", "nw", "se", "sw")):
-            return edges["bank-bend"]
-        return edges["bank-north" if bits.get("n") or bits.get("s") else "bank-west"]
-    if tid == "road-on-paving":
-        return edges["brick-north-curb" if bits.get("n") or bits.get("s") else "brick-south-curb"]
-    if tid == "paving-on-grass":
-        return edges["sidewalk-grass-curb" if bits.get("n") or bits.get("s") else "sidewalk-brick-curb"]
-    return None
+        frame = edges["bank-north"] if side in ("n", "s") else edges["bank-west"]
+    elif tid == "road-on-paving":
+        frame = edges["brick-north-curb"]
+    elif tid == "paving-on-grass":
+        frame = edges["sidewalk-grass-curb"]
+    else:
+        return None
+    return np.rot90(frame, rotations[side])
 
 
 def bt_path(relative: str):
@@ -298,11 +327,12 @@ def bt_path(relative: str):
 ATLAS_COMBINED = HERE.parents[1] / "Bitmap" / "epic-33-combined-atlas.png"
 
 
-def build_materials(atlas: Atlas, ids):
+def build_materials(atlas: Atlas, ids, variants=None):
     for mid in ids:
         names, role, solid = MATERIALS[mid]
-        for v, name in enumerate(names):
-            img = art.texture(name)
+        selected = range(len(names)) if variants is None or mid not in variants else variants[mid]
+        for v in selected:
+            img = art.texture(names[v])
             atlas.add(f"{mid}-{v + 1}", f"{mid.replace('-', ' ').title()}", img, role, FULL if solid else [], ["material", mid])
 
 
@@ -336,10 +366,11 @@ def main() -> None:
 
     outdoor = Atlas("terrain-outdoor")
     build_materials(outdoor, ["grass", "dirt", "sand", "stone", "water", "asphalt", "paving"])
-    build_supplied_edges(outdoor)
+    build_supplied_edges(outdoor, EDGE_FRAMES[:8])
     terrains = {}
     for tid, seed in (("dirt-on-grass", 101), ("water-on-grass", 202), ("road-on-paving", 303), ("paving-on-grass", 505)):
         terrains[tid] = build_transition(outdoor, tid, seed)
+    build_supplied_edges(outdoor, EDGE_FRAMES[8:])
     result["outdoor"] = {**outdoor.save(), "terrains": terrains}
 
     cave = Atlas("terrain-cave")
@@ -348,7 +379,9 @@ def main() -> None:
     result["cave"] = {**cave.save(), "terrains": cterr}
 
     interior = Atlas("terrain-interior")
-    build_materials(interior, ["wood-floor", "tile-floor"])
+    build_materials(interior, ["wood-floor"], {"wood-floor": [0]})
+    build_materials(interior, ["tile-floor"])
+    build_materials(interior, ["wood-floor"], {"wood-floor": [1, 2]})
     result["interior"] = {**interior.save(), "terrains": {}}
 
     (HERE / "terrain.json").write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")

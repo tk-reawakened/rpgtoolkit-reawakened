@@ -35,7 +35,7 @@
         "media/basic-demo/reference/finished-buildings.png (supplied by Jensen after the Gemini exploration; style reference only, Google terms above)",
         "media/basic-demo/reference/scenery/*.png (the generated sheets, archived; prompts in media/basic-demo/workbench/scenery/prompts/ and session records in provenance.json)"
       ],
-      "modifications": "Each object was separated from the flat sheet background, scaled with Lanczos to its game size (32-pixel cells), given binary transparency and packed into an atlas; no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
+      "modifications": "Each object was separated from the flat sheet background and scaled with Lanczos to its game size. Its color was reduced on premultiplied-alpha samples from nontransparent pixels to a 24-color palette on roughly three-pixel blocks; binary alpha was retained and the sprites packed into an atlas, with no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
       "licence": "cc0-1.0"
     },
     {
@@ -75,22 +75,22 @@
     },
     {
       "path": "Bitmap/library/scenery/cave-dressing.png",
-      "bytes": 14290,
-      "sha256": "61db348c360a4d6f5727bc616655681b1670b9e142f8c4881a77779088fa2c55",
+      "bytes": 9161,
+      "sha256": "67e2f93ac7c32d81f40d483537eb2259a8157070702d8f56be0d4fb70fb0a925",
       "purpose": "Atlas image.",
       "source": "ai-sheets"
     },
     {
       "path": "Bitmap/library/scenery/terrain-cave.png",
-      "bytes": 12987,
-      "sha256": "5b2dc4450984a8f7f64ed3a928a4dcb0e3642ef034c638bbf724bba7ed9b2ac2",
+      "bytes": 8845,
+      "sha256": "ae3e5b9e45f0b2261d1a018bdea6446eb89bba4bf274bab672c77965734bd4e5",
       "purpose": "Atlas image.",
       "source": "terrain-supplied-and-generated"
     },
     {
       "path": "Notices/terrain-cave.md",
-      "bytes": 3193,
-      "sha256": "08b1127e83a7b8260c382518492781892c94a8030b563171b4d02ef4d487bdf9",
+      "bytes": 3329,
+      "sha256": "db5539118c6c4773755ff6844c135e771c75db4e3c39eb2ba64076ef2edd83d1",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "documents"
     },

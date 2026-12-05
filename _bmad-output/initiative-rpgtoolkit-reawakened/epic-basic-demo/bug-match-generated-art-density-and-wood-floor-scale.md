@@ -9,7 +9,7 @@ remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4631"
 
 ## Description
 
-New scenery additions had softer edges and finer, less limited color shading than the supplied artwork. The wood floor also repeated a single 32-pixel tile. Improve only generated additions; preserve supplied pixels and design choices.
+New scenery additions did not match supplied-art pixel density and palette, and the wood floor repeated one 32-pixel tile. Improve generated art only. Keep all wood variants on a shared plank-row phase and use the variants together in a compiled sample.
 
 ## Source evidence
 
@@ -21,7 +21,7 @@ New scenery additions had softer edges and finer, less limited color shading tha
 ## Acceptance
 
 1. Generated additions use coarser pixel clusters and a limited palette at game scale; supplied/archive source artwork is not replaced or edited.
-2. Wood-floor material offers three distinct 32-pixel variants in the built tileset and its repeated sample no longer uses one identical tile exclusively.
+2. Wood-floor material has three distinct variants with aligned plank rows; one source-built interior uses all three together and demonstrates reduced repetition without visible row discontinuities.
 3. Comparison proof shows supplied artwork separately from additions and all wood-floor variants; source-built scene proof is included without asserting complete family acceptance.
 4. Generated outputs retain provenance and build through the existing scenery pipeline.
 

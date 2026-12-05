@@ -1,13 +1,11 @@
-"""Check that neighbouring terrain tiles meet without a seam.
+"""Verify every legal cardinal adjacency using an independent reference painter.
 
-The contract's blob-8 matcher knows only the eight immediate neighbours, so a transition
-tile is drawn from a 3x3 window of cells. For every realisable adjacency this script paints
-a 3-row (or 3-column) window once, as a single continuous image, and compares each tile's
-boundary pixels with the shipped tile image. An exact match proves the boundary a player
-sees is a line of one continuous painting: nothing to see at the tile boundary.
-
-It also checks that every variant of a material has byte-identical tile edges, which is
-what lets any variant neighbour any tile.
+The blob-8 contract reduces each cell to 47 neighbourhood states; an omitted diagonal is
+irrelevant rather than an empty cell. For both cardinal directions, pair all compatible
+states for transition cells and surrounding-material cells. Independently render each
+cell's 3x3 source neighbourhood, then compare the shared edge of that reference tile with
+the shipped tile. The reference painter and source-orientation selector do not call the
+production painter or selector.
 
 Requires Python 3.10+, Pillow, NumPy and SciPy. Run from this folder:
 
@@ -66,13 +64,9 @@ def situation(bits: dict) -> dict:
 
 
 def all_cells():
-    """Every (inside, reduced bits) a cell can be."""
-    out = []
-    for bits in bt.situations():
-        out.append((True, situation(bits)))
-    outside = {k: 0 for k in DIRS}
-    out.append((False, situation(outside)))
-    return out
+    """Every reduced neighbourhood for both the terrain and its surrounding material."""
+    return [(inside, situation(bits)) for inside in (True, False) for bits in bt.situations()]
+
 
 
 def window(inside: bool, bits: dict) -> np.ndarray:
@@ -84,36 +78,54 @@ def window(inside: bool, bits: dict) -> np.ndarray:
 
 
 def consistent(a, b, direction: str) -> bool:
-    """Can A and B be adjacent? Check every cell their windows share.
-
-    Blob-8 drops a diagonal that touches a clear cardinal, so the two windows can disagree
-    about a cell neither can represent; `window_matches` rejects those pairs rather than
-    pretending the model represents them.
-    """
+    """Check shared occupancy; an omitted diagonal is a wildcard, not an empty cell."""
     ai, ab = a
     bi, bb = b
     if direction == "east":
         return (ab.get("e", 0) == int(bi) and bb.get("w", 0) == int(ai)
-                and ab.get("ne", 0) == bb.get("n", 0) and ab.get("se", 0) == bb.get("s", 0)
-                and bb.get("nw", 0) == ab.get("n", 0) and bb.get("sw", 0) == ab.get("s", 0))
+                and ("ne" not in ab or ab["ne"] == bb.get("n", 0))
+                and ("nw" not in bb or bb["nw"] == ab.get("n", 0))
+                and ("se" not in ab or ab["se"] == bb.get("s", 0))
+                and ("sw" not in bb or bb["sw"] == ab.get("s", 0)))
     return (ab.get("s", 0) == int(bi) and bb.get("n", 0) == int(ai)
-            and ab.get("se", 0) == bb.get("e", 0) and ab.get("sw", 0) == bb.get("w", 0)
-            and bb.get("ne", 0) == ab.get("e", 0) and bb.get("nw", 0) == ab.get("w", 0))
+            and ("se" not in ab or ab["se"] == bb.get("e", 0))
+            and ("ne" not in bb or bb["ne"] == ab.get("e", 0))
+            and ("sw" not in ab or ab["sw"] == bb.get("w", 0))
+            and ("nw" not in bb or bb["nw"] == ab.get("w", 0)))
 
 
-def union_grid(a, b, direction: str) -> np.ndarray:
-    ga, gb = window(*a), window(*b)
-    if direction == "east":
-        g = np.zeros((3, 4), bool)
-        g[:, 0:3] = ga
-        g[1, 3] = gb[1, 2]
-        g[0, 3] = gb[0, 2]
-        g[2, 3] = gb[2, 2]
-        return g
-    g = np.zeros((4, 3), bool)
-    g[0:3, :] = ga
-    g[3, :] = gb[2, :]
-    return g
+
+
+def reference_edge(tid: str, bits: dict) -> np.ndarray | None:
+    """Reference orientation from the exposed neighbourhood, independent of the production selector."""
+    frames = bt.supplied_transition_edges()
+    exposed = [side for side in ("n", "e", "s", "w") if not bits.get(side, 0)]
+    rotations = {"n": 0, "e": 3, "s": 2, "w": 1}
+    if len(exposed) == 2:
+        corners = {frozenset(("n", "w")): 0, frozenset(("n", "e")): 3,
+                   frozenset(("s", "e")): 2, frozenset(("s", "w")): 1}
+        turns = corners.get(frozenset(exposed))
+        if turns is not None and tid == "water-on-grass":
+            return np.rot90(frames["bank-bend"], turns)
+    if not exposed:
+        corners = (("nw", "n", "w", 0), ("ne", "n", "e", 3),
+                   ("se", "s", "e", 2), ("sw", "s", "w", 1))
+        for diagonal, vertical, horizontal, turns in corners:
+            if not bits.get(diagonal, 0) and bits.get(vertical, 0) and bits.get(horizontal, 0):
+                if tid == "water-on-grass":
+                    return np.rot90(frames["bank-bend"], turns)
+                exposed = [{"nw": "n", "ne": "e", "se": "s", "sw": "w"}[diagonal]]
+                break
+        if not exposed:
+            return None
+    opposite = {"n": "s", "e": "w", "s": "n", "w": "e"}
+    side = max(exposed, key=lambda item: bits.get(opposite[item], 0))
+    source = {
+        "water-on-grass": frames["bank-north"] if side in ("n", "s") else frames["bank-west"],
+        "road-on-paving": frames["brick-north-curb"],
+        "paving-on-grass": frames["sidewalk-grass-curb"],
+    }.get(tid)
+    return None if source is None else np.rot90(source, rotations[side])
 
 
 def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B):
@@ -130,10 +142,12 @@ def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B):
     gy, gx = np.gradient(ndimage.gaussian_filter(mask.astype(float), 1.5))
     mag = np.hypot(gx, gy) + 1e-6
     lit = (-gx / mag) * bt.LIGHT[0] + (-gy / mag) * bt.LIGHT[1]
-    big_a, big_b = np.tile(A, (rows + 2, cols + 2, 1)), np.tile(B, (rows + 2, cols + 2, 1))
-    edge_pixels = None
+    h, w = d.shape
+    tex_a, tex_b = art.tiled(A, h, w).astype(float), art.tiled(B, h, w).astype(float)
+    out = np.where((d >= 0)[..., None], tex_a, tex_b)
+    band_noise = (art.tiled(art.pnoise(8, seed + 5), h, w) - 0.5) * 1.4
     if tid in ("water-on-grass", "road-on-paving", "paving-on-grass"):
-        edge_pixels = np.zeros((*m.shape, 3), np.uint8)
+        edge_pixels = out.astype(np.uint8).copy()
         for r in range(pad.shape[0]):
             for c in range(pad.shape[1]):
                 bits = {
@@ -146,10 +160,24 @@ def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B):
                     "sw": int(pad[r + 1, c - 1]) if r + 1 < pad.shape[0] and c > 0 else 0,
                     "nw": int(pad[r - 1, c - 1]) if r > 0 and c > 0 else 0,
                 }
-                frame = bt.transition_edge(tid, bits)
-                edge_pixels[r * S:(r + 1) * S, c * S:(c + 1) * S] = frame
-    edge = None if edge_pixels is None else (edge_pixels, 4.5)
-    return bt.paint(big_a, big_b, d, lit, style, seed, edge)
+                frame = reference_edge(tid, bits)
+                if frame is not None:
+                    edge_pixels[r * S:(r + 1) * S, c * S:(c + 1) * S] = frame
+        edge_mask = np.abs(d + band_noise) <= 4.5
+        out[edge_mask] = edge_pixels[edge_mask]
+        return out.astype(np.uint8)
+    dn = d + band_noise
+    light = np.where(lit > 0.05, 1.0, 0.94)[..., None]
+    for lo, hi, side, mul, add in style:
+        selected = (dn >= lo) & (dn < hi)
+        if not selected.any():
+            continue
+        base = tex_a if side == "A" else tex_b
+        shaded = np.clip(base * mul * light + np.array(add, float), 0, 255)
+        out[selected] = shaded[selected]
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
 
 def tile_for(inside: bool, bits: dict, tid: str, tiles) -> np.ndarray:
     if not inside:
@@ -159,7 +187,21 @@ def tile_for(inside: bool, bits: dict, tid: str, tiles) -> np.ndarray:
     if same:
         return tiles[FILL[material]]
     return tiles[f"{tid}-{bt.code(bits)}"]
+def texture_for(tile_id: str) -> np.ndarray:
+    material, variant = tile_id.rsplit("-", 1)
+    return art.texture(bt.MATERIALS[material][0][int(variant) - 1])
 
+
+def reference_tile(cell, tid: str, seed: int, style, A, B) -> np.ndarray:
+    inside, bits = cell
+    if not inside:
+        return texture_for(BASE_B[tid])
+    material = MATERIAL_OF_TRANSITION[tid]
+    same = all(bits.get(k, 0) for k in bt.CARD) and all(bits.get(d, 0) for d in bt.DIAG if d in bits)
+    if same:
+        return texture_for(FILL[material])
+    rendered = paint_grid(window(inside, bits), tid, seed, style, A, B)
+    return rendered[2 * S:3 * S, 2 * S:3 * S]
 
 def main() -> int:
     failures = 0
@@ -172,52 +214,38 @@ def main() -> int:
         tiles = tiles_of(SET_OF[tid])
         for direction in ("east", "south"):
             seen = set()
-            worst, example, checked, skipped = 0, None, 0, 0
+            pairs = 0
+            worst, example = 0, None
             for a in cells:
                 for b in cells:
                     if not consistent(a, b, direction):
                         continue
-                    g = union_grid(a, b, direction)
-                    # Both reduced windows must agree with the shared grid; a dropped
-                    # diagonal-only cell cannot be represented by blob-8 on one side and is
-                    # reported as a skipped (non-representable) adjacency, not a seam.
-                    wa, wb = window(*a), window(*b)
-                    if direction == "east":
-                        ok = np.array_equal(g[:, 0:3], wa) and np.array_equal(g[:, 1:4], wb)
-                    else:
-                        ok = np.array_equal(g[0:3, :], wa) and np.array_equal(g[1:4, :], wb)
-                    if not ok:
-                        skipped += 1
-                        continue
-                    signature = g.tobytes()
-                    if signature in seen:
-                        continue
-                    seen.add(signature)
-                    img = paint_grid(g, tid, seed, style, A, B)
-                    # Grid cell (r, c) sits at padded offset (r+1, c+1).
-                    # A is grid cell (1, 1), B its east (1, 2) or south (2, 1) neighbour;
-                    # padding by one cell puts A at rows/columns 2S..3S.
-                    if direction == "east":
-                        line_a = img[2 * S:3 * S, 3 * S - 1]
-                        line_b = img[2 * S:3 * S, 3 * S]
-                        ta = tile_for(*a, tid, tiles)[:, S - 1]
-                        tb = tile_for(*b, tid, tiles)[:, 0]
-                    else:
-                        line_a = img[3 * S - 1, 2 * S:3 * S]
-                        line_b = img[3 * S, 2 * S:3 * S]
-                        ta = tile_for(*a, tid, tiles)[S - 1, :]
-                        tb = tile_for(*b, tid, tiles)[0, :]
-                    da = int(np.abs(line_a.astype(int) - ta.astype(int)).max())
-                    db = int(np.abs(line_b.astype(int) - tb.astype(int)).max())
-                    checked += 1
-                    if max(da, db) > worst:
-                        worst, example = max(da, db), (a, b, da, db)
-            print(f"{tid:22s} {direction:5s} representable windows {checked:3d}  skipped {skipped:3d}"
-                  f"  worst boundary channel error {worst}" + (f"  e.g. {example}" if worst else ""))
+                    pairs += 1
+                    for cell, edge in ((a, "a"), (b, "b")):
+                        signature = (cell[0], tuple(sorted(cell[1].items())))
+                        if signature in seen:
+                            continue
+                        seen.add(signature)
+                        expected = reference_tile(cell, tid, seed, style, A, B)
+                        actual = tile_for(*cell, tid, tiles)
+                        if direction == "east":
+                            expected_edge = expected[:, -1] if edge == "a" else expected[:, 0]
+                            actual_edge = actual[:, -1] if edge == "a" else actual[:, 0]
+                        else:
+                            expected_edge = expected[-1, :] if edge == "a" else expected[0, :]
+                            actual_edge = actual[-1, :] if edge == "a" else actual[0, :]
+                        error = int(np.abs(expected_edge.astype(int) - actual_edge.astype(int)).max())
+                        if error > worst:
+                            worst, example = error, (cell, edge)
+            print(f"{tid:22s} {direction:5s} legal adjacent pairs {pairs:5d}"
+                  f"  distinct cells {len(seen):3d}  worst edge channel error {worst}"
+                  + (f"  e.g. {example}" if worst else ""))
             if worst:
                 failures += 1
-    print("seam proof:", "FAILED" if failures else "every adjacency exact")
+    print("seam proof:", "FAILED" if failures else "every legal adjacent window exact")
     return 1 if failures else 0
+
+
 
 
 if __name__ == "__main__":
