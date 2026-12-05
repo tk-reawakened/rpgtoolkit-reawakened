@@ -504,8 +504,14 @@ test("E-31: with spriteTranslucency the covered part of a sprite is redrawn tran
       { tiles: Array.from({ length: 16 }, (_, i) => (i === 5 ? { asset: assetKey("tiles/layer2.tst"), tile: 1 } : null)) },
     ],
   };
+  const opaqueTexture: DecodedTexture = { w: 32, h: 32, rgba: new Uint8Array(32 * 32 * 4).fill(255) };
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [assetKey("tiles/hero.tst"), opaqueTexture],
+    [assetKey("tiles/layer2.tst"), opaqueTexture],
+  ]);
   const view = {
     board: covered, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 128, height: 128 }, alpha: 0,
+    assets,
     include: { shading: false, images: false, sprites: true }, sprites: [sprite],
   } as const;
   const heroBlits = (list: ReturnType<typeof composeBoard>) => list.commands.filter((c) => c.kind === "blit" && "asset" in c.source && c.source.asset === assetKey("tiles/hero.tst"));
@@ -539,12 +545,18 @@ test("E-31 redraws a lower sprite before drawing an overlapping upper-layer spri
       { tiles: Array.from({ length: 16 }, (_, i) => (i === 5 ? { asset: assetKey("tiles/layer2.tst"), tile: 1 } : null)) },
     ],
   };
+  const opaqueTexture: DecodedTexture = { w: 32, h: 32, rgba: new Uint8Array(32 * 32 * 4).fill(255) };
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [assetKey("tiles/hero.tst"), opaqueTexture],
+    [assetKey("tiles/layer2.tst"), opaqueTexture],
+  ]);
   const list = composeBoard({
     board: covered,
     tick: 0,
     camera: { x: 0, y: 0 },
     viewport: { width: 128, height: 128 },
     alpha: 0,
+    assets,
     include: { shading: false, images: false, sprites: true },
     sprites: [lower, upper],
   });
@@ -556,6 +568,82 @@ test("E-31 redraws a lower sprite before drawing an overlapping upper-layer spri
     command.kind === "blit" && command.blend === "normal" && command.dst.x === 32);
   if (redraw?.kind !== "blit" || upperSprite?.kind !== "blit") throw new Error("expected lower redraw and upper sprite blits");
   equal(list.commands.indexOf(redraw) < list.commands.indexOf(upperSprite), true, "the higher-layer sprite stays above the lower sprite's E-31 redraw");
+});
+test("E-31 only redraws opaque pixels from a third layer and leaves its upper sprite on top", () => {
+  const emptyTiles = (): (WorldBoard["layers"][number]["tiles"][number])[] => Array.from({ length: 16 }, () => null);
+  const roofAsset = assetKey("tiles/roof.tst");
+  const canopyAsset = assetKey("tiles/canopy.tst");
+  const heroAsset = assetKey("tiles/hero-wide.png");
+  const upperAsset = assetKey("tiles/upper.png");
+  const roofPixels = new Uint8Array(32 * 32 * 4);
+  const canopyPixels = new Uint8Array(32 * 32 * 4);
+  const heroPixels = new Uint8Array(64 * 32 * 4);
+  const upperPixels = new Uint8Array(8 * 8 * 4);
+  for (let i = 0; i < 32 * 32; i += 1) {
+    roofPixels.set([20, 40, 60, 255], i * 4);
+    canopyPixels.set([0, 1, 2, 255], i * 4);
+  }
+  canopyPixels.set([80, 120, 160, 255], (8 * 32 + 18) * 4);
+  canopyPixels.set([80, 120, 160, 255], (8 * 32 + 28) * 4);
+  for (let i = 0; i < 64 * 32; i += 1) heroPixels.set([200, 100, 50, 255], i * 4);
+  for (let i = 0; i < 8 * 8; i += 1) upperPixels.set([240, 30, 10, 255], i * 4);
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [roofAsset, { w: 32, h: 32, rgba: roofPixels }],
+    [canopyAsset, { w: 32, h: 32, rgba: canopyPixels }],
+    [heroAsset, { w: 64, h: 32, rgba: heroPixels }],
+    [upperAsset, { w: 8, h: 8, rgba: upperPixels }],
+  ]);
+  const emptyLayer = { tiles: emptyTiles() };
+  const roofTiles = emptyTiles();
+  roofTiles[5] = { asset: roofAsset, tile: 1 };
+  roofTiles[6] = { asset: roofAsset, tile: 1 };
+  const topTiles = emptyTiles();
+  topTiles[5] = { asset: canopyAsset, tile: 1 };
+  topTiles[6] = {
+    asset: canopyAsset,
+    tile: 1,
+    animation: { ticksPerFrame: 1, frames: [null, { asset: canopyAsset, tile: 1 }] },
+  };
+  const board: WorldBoard = { ...baseBoard, sizeL: 3, layers: [emptyLayer, { tiles: roofTiles }, { tiles: topTiles }] };
+  const lower: SpriteDraw = {
+    id: "lower", key: "player", layer: 1, x: 56, y: 64, drawId: 1,
+    frame: { asset: heroAsset, width: 64, height: 32, anchorX: 32, anchorY: 32, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const upper: SpriteDraw = {
+    id: "upper", key: "npc", layer: 3, x: 50, y: 48, drawId: 2,
+    frame: { asset: upperAsset, width: 8, height: 8, anchorX: 4, anchorY: 8, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const view = {
+    tick: 0,
+    camera: { x: 0, y: 0 },
+    viewport: { width: 128, height: 128 },
+    alpha: 0,
+    include: { shading: false, images: false, sprites: true },
+    assets,
+  } as const;
+  const twoLayer = rasterize(composeBoard({ ...view, board: { ...board, sizeL: 2, layers: board.layers.slice(0, 2) }, sprites: [lower] }), assets);
+  const renderedList = composeBoard({ ...view, board, sprites: [lower, upper] });
+  const threeLayer = rasterize(renderedList, assets);
+  equal(twoLayer.error, null);
+  equal(threeLayer.error, null);
+  const pixel = (rgba: Uint8Array, x: number, y: number) => {
+    const offset = (y * 128 + x) * 4;
+    return Array.from(rgba.subarray(offset, offset + 4));
+  };
+  equal(renderedList.commands.some((command) =>
+    command.kind === "blit" && "asset" in command.source && command.source.asset === canopyAsset && command.dst.x === 64), false,
+  "the empty animation frame emits no top-layer tile");
+  deepEqual(pixel(threeLayer.rgba, 35, 40), pixel(twoLayer.rgba, 35, 40), "the color-keyed canopy hole does not blend the Hero a second time");
+  deepEqual(pixel(threeLayer.rgba, 70, 40), pixel(twoLayer.rgba, 70, 40), "a top-layer animation frame selected as empty does not blend the Hero");
+  deepEqual(pixel(threeLayer.rgba, 60, 40), [140, 110, 105, 255], "an opaque neighboring canopy pixel still gets the 50% E-31 blend");
+  deepEqual(pixel(threeLayer.rgba, 50, 40), [240, 30, 10, 255], "the upper-layer sprite draws after the lower sprite's E-31 redraw");
+  const heroRedraws = renderedList.commands
+    .map((command, index) => ({ command, index }))
+    .filter(({ command }) => command.kind === "blit" && "asset" in command.source && command.source.asset === heroAsset && command.blend === "translucent");
+  const upperIndex = renderedList.commands.findIndex((command) =>
+    command.kind === "blit" && "asset" in command.source && command.source.asset === upperAsset);
+  equal(heroRedraws.length > 0, true);
+  equal(upperIndex > heroRedraws.at(-1)!.index, true);
 });
 
 test("E-31: spriteTranslucency(percent) is a real command that stores a clamped percentage in the sprites section", async () => {
