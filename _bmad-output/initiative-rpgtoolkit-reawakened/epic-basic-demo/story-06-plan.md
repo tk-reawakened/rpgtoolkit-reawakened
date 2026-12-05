@@ -2,7 +2,7 @@
 type: feature
 title: "Deliver cleared music sound and title elements"
 ticket: 6
-status: draft
+status: in-progress
 risk: medium
 ---
 

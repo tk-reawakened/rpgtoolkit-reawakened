@@ -19,3 +19,6 @@ Jensen authorized public posting of these three design references. They are excl
 - The MIDI is an arrangement of Jensen's supplied stems from [Google Flow Music](https://www.flowmusic.app/song/b6055c90-ddf4-4c77-a763-cfb62ed0ab79). The lead and upper runs were estimated from a shared stem.
 - OpenAI image generation produced the still using Jensen's screenshot of the [CORE window](https://www.youtube.com/watch?v=0emL2ACcBkk) as a visual reference.
 - The video combines the animated still, the [starter concept](../../../_bmad-output/initiative-rpgtoolkit-reawakened/starter-game-concept.md) scroller and a TinySoundFont render of the MIDI with the [CC0 TK-16 bank](../../../media/soundfonts/README.md). No Flow recording or CORE footage is included.
+
+The released replacements are independent originals, not these files: [`Media/music/title.mid`](../../../media/basic-demo/Media/music/title.mid) and the [editable title elements](../../../media/basic-demo/music-sound-title/README.md) (Epic 33.6). They follow this direction but contain none of this material, and their [rights record](../../../media/basic-demo/music-sound-title/README.md#rights-and-provenance) explains why these three files stay out of the release.
+
