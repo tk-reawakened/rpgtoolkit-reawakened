@@ -111,3 +111,7 @@ tuning.
 
 Side/rear turnaround, then walk and battle poses as reviewed slices. No family manifest, `Misc/` clip or project wiring
 until the design and the rights are accepted.
+
+### Pair tuning applied
+
+Bottom-band planted-foot courses adjusted per pair so every direction is world-stable within 1 px; the tuned frames keep 1 px side margins. See `gait-verification.json`.

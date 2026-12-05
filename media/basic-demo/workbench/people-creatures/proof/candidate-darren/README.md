@@ -113,3 +113,7 @@ tuning.
 
 South/north walk cycles and installation into `Misc/`/manifest are still pending. No family manifest or project wiring
 until the design rights and the complete set are accepted.
+
+### Pair tuning applied
+
+Bottom-band planted-foot courses adjusted per pair so every direction is world-stable within 1 px; the tuned frames keep 1 px side margins. See `gait-verification.json`.

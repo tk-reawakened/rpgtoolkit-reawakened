@@ -442,5 +442,62 @@
       "sha256": "9726996889a43a1fad4bff570753ad9b0a07084b810689a1d2ba8bc7a33e2446",
       "bytes": 11602
     }
+  },
+  "pairTuning": {
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-a-32x64.png",
+        "sha256": "f3f610c4b5e0fb1e2f0c31701a4dd29577fa47f41cc14141457a1977e63d04d6",
+        "bytes": 3282
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-c-32x64.png",
+        "sha256": "8ecb9b9cccaf031c1c3f1eb453ed5cf5be84df0523c26348f1073eae4ae42884",
+        "bytes": 3197
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-b-32x64.png",
+        "sha256": "16b9f2117912239901daffe2790e5b65d22604ccdb9dc8fb6b58a4a695ac2068",
+        "bytes": 3466
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-d-32x64.png",
+        "sha256": "e7b5279e010eacd12649e8ff259c42b14ca2b50bf6be90f43a757489ab60f29f",
+        "bytes": 3348
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-a-32x64.png",
+        "sha256": "668ceaa9d5a93a3b444d69188abbfc2deac35bb64c42fd43e132f9a341b254f2",
+        "bytes": 3327
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-c-32x64.png",
+        "sha256": "ff83bdeb2f45e9ce1afc1adcc39f4c74207a9053579bb1a1145229e5e6fff421",
+        "bytes": 3172
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-b-32x64.png",
+        "sha256": "df5242782c4194bfeced14cc988b80c8776019647a35c310c3a3ed5fe07d56ed",
+        "bytes": 3378
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-d-32x64.png",
+        "sha256": "0cc0eeeae7d8fca6a15a3277f348d524d3a14fc641e5256fecf294de06e49d39",
+        "bytes": 3268
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-walk-east.anm",
+        "sha256": "f2f082fcd63fce26675634544be98843763ede787d78f01819a26c2d96dbfdb5",
+        "bytes": 174
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-walk-west.anm",
+        "sha256": "8921c2aae90e3b75c3fd8d3e156741c326c6ea2263a4c43cd6f076cf9fbba5a4",
+        "bytes": 174
+      }
+    ],
+    "note": "Planted-foot bottom-band courses adjusted per pair so every direction is world-stable within 1 px (east Darren 1 px is the accepted treadmill). Side margins kept at 1 px or more."
   }
 }

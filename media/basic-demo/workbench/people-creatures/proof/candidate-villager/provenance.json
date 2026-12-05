@@ -126,5 +126,114 @@
         }
       }
     }
+  },
+  "walkSouth": {
+    "session": "01a2473c-cc25-7dc2-8a0b-11863c3e877f",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt",
+      "sha256": "6634b8e5b2f3fe2edfb5dd7a1a5d4665c7a9a2b24e08c2a9b05a44500dd67358",
+      "bytes": 989
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-walk-south-v2.png",
+      "sha256": "3846ca2c1ecbd6dc3e641c9f6ad2ebf7fd21effaaeb8fcde39fda4c981dbb3dd",
+      "bytes": 1706903
+    },
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-a-32x64.png",
+        "sha256": "1028cbe9f2a3689da539d1e3501a5bda2b3b4f26fbf0d78c384110e6d51d274e",
+        "bytes": 1416
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-c-32x64.png",
+        "sha256": "66ed6aab44e45e978949e73ae4e124c8c44a236bbd9b386ba42e58e34957ea1d",
+        "bytes": 1296
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-b-32x64.png",
+        "sha256": "a3d4a8eab7b95552a5362c7c5014a48284a1aafcfc1dd0b4a2dcd46d24d17dc9",
+        "bytes": 1410
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-d-32x64.png",
+        "sha256": "a9b0559e2abed54cc24fffb5486ad70b12062a4f1c7988b95c0cc32d1b58a0c2",
+        "bytes": 1312
+      }
+    ],
+    "anm": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+      "sha256": "6dc85e720a17579e248d0ea3e5640e547fe43110710ae71a46b014b1d5998c5f",
+      "bytes": 186
+    },
+    "note": "Regenerated with readable stride (69/26/61/67 px between poses); supersedes the narrow first pass."
+  },
+  "battle": {
+    "session": "01a2473c-24c7-79f2-a62e-ae8596546c35",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "sha256": "096c6e71faef3cc6fcb5ac7b3fbba8ab0031407d5bc1732b4503e98da9774404",
+      "bytes": 844
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-battle.png",
+      "sha256": "ad6f640bce1c2643aec0c75bed99b586cfb6356420538cf292a4c46005a2a57e",
+      "bytes": 1571756
+    },
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png",
+        "sha256": "0d1bfe5ddcc3cbb853e98cef900cc78487928f4e61903a8bfa4030d563cc40cb",
+        "bytes": 2305
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-fight-64x64.png",
+        "sha256": "28a7b06930b4c35981d87932250733ad567de196dfa5261b7c2c5f3bacd688eb",
+        "bytes": 2763
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
+        "sha256": "481fa43235f73b1d2bb72120612274d43576565ced45b8e16662ce8c56a13d66",
+        "bytes": 2941
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-special-64x64.png",
+        "sha256": "4cf76fc53ec8d05391e0115a580c292c503587dd4583544f0fdffacb50069dbb",
+        "bytes": 3165
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-die-64x64.png",
+        "sha256": "153ae60220ab2cb1105f821dc5929089a1f3bacdcabde6c3b87b9dfc5fba96d8",
+        "bytes": 2020
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-rest.anm",
+        "sha256": "9b1f6c9e96fd1ac619c8a73a505f4708b6eaa4d6b2b118bdc52ed8877ef0bd4f",
+        "bytes": 74
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-fight.anm",
+        "sha256": "3c6dfb35b7a7ed0130efd502622dada164265d75ecd8ece0e8d393983c37e469",
+        "bytes": 75
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-defend.anm",
+        "sha256": "d79f4946921467e3baa896f8505edaa83c33cd3556270ac8a11047224c1fbcbd",
+        "bytes": 76
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-special.anm",
+        "sha256": "1dc1e14896385de228c6f9b2fc3401f262dcafeb624a09d06253849a72b9f7ef",
+        "bytes": 77
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-die.anm",
+        "sha256": "5e3e435cb8d2093ad18aabad799c2d9deb7c09ad066effa720870827f0c545aa",
+        "bytes": 73
+      }
+    ],
+    "note": "Five generated side-view battle poses facing left at 44 px in 64x64 cells with wide margins."
   }
 }

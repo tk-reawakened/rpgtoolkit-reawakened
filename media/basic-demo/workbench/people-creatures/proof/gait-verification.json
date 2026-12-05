@@ -6,7 +6,7 @@
     "ticksPerAdvanceAtSpeed005": 3,
     "pxPerAdvance": 4,
     "advancePerFramePx": 12,
-    "source": "readAnimation on candidate-walk-{east,west}.anm + engine ticksPerAdvance/secondsToTicks; movement rate confirmed by the engine R-50 test"
+    "source": "readAnimation on candidate-walk ANMs; engine ticksPerAdvance/secondsToTicks; R-50 movement test"
   },
   "directions": {
     "darren-east": {
@@ -16,11 +16,28 @@
         "b": 29,
         "d": 18
       },
+      "margins": {
+        "a": [
+          3,
+          3
+        ],
+        "c": [
+          3,
+          4
+        ],
+        "b": [
+          2,
+          2
+        ],
+        "d": [
+          3,
+          3
+        ]
+      },
       "rawDeltasPx": [
         -11,
         -11
       ],
-      "intendedAdvancePxPerFrame": 12,
       "worldSlidesPx": [
         1,
         1
@@ -29,51 +46,102 @@
     "darren-west": {
       "leadingFoot": {
         "a": 2,
-        "c": 5,
+        "c": 13,
         "b": 1,
-        "d": 11
+        "d": 13
+      },
+      "margins": {
+        "a": [
+          2,
+          2
+        ],
+        "c": [
+          2,
+          1
+        ],
+        "b": [
+          1,
+          2
+        ],
+        "d": [
+          2,
+          1
+        ]
       },
       "rawDeltasPx": [
-        3,
-        10
+        11,
+        12
       ],
-      "intendedAdvancePxPerFrame": 12,
       "worldSlidesPx": [
-        -9,
-        -2
+        -1,
+        0
       ]
     },
     "destiny-east": {
       "leadingFoot": {
         "a": 22,
-        "c": 16,
+        "c": 10,
         "b": 28,
-        "d": 17
+        "d": 16
+      },
+      "margins": {
+        "a": [
+          3,
+          4
+        ],
+        "c": [
+          2,
+          6
+        ],
+        "b": [
+          3,
+          3
+        ],
+        "d": [
+          5,
+          5
+        ]
       },
       "rawDeltasPx": [
-        -6,
-        -11
+        -12,
+        -12
       ],
-      "intendedAdvancePxPerFrame": 12,
       "worldSlidesPx": [
-        6,
-        1
+        0,
+        0
       ]
     },
     "destiny-west": {
       "leadingFoot": {
         "a": 2,
-        "c": 4,
+        "c": 13,
         "b": 2,
         "d": 14
       },
+      "margins": {
+        "a": [
+          2,
+          3
+        ],
+        "c": [
+          4,
+          1
+        ],
+        "b": [
+          2,
+          3
+        ],
+        "d": [
+          4,
+          4
+        ]
+      },
       "rawDeltasPx": [
-        2,
+        11,
         12
       ],
-      "intendedAdvancePxPerFrame": 12,
       "worldSlidesPx": [
-        -10,
+        -1,
         0
       ]
     }
