@@ -121,7 +121,7 @@ const pickBy = (seed) => (options) => (x, y) => options[createHash("sha256").upd
 
 // ------------------------------------------------------------------ boards
 const GRASS = ["grass-1", "grass-2", "grass-3", "grass-4"].map((id) => T("terrain-outdoor", id));
-const WOOD = [T("terrain-interior", "wood-floor-1")];
+const WOOD = ["wood-floor-1", "wood-floor-2", "wood-floor-3"].map((id) => T("terrain-interior", id));
 const TILEFLOOR = [T("terrain-interior", "tile-floor-1")];
 const CAVEFLOOR = [T("terrain-cave", "cave-floor-1")];
 
@@ -338,7 +338,7 @@ function buildBoards(manifest) {
     ["crates", "crates-sack", "scenery-furniture", "ground", 16 * 32, 8 * 32],
   ]));
   boards["inn-taproom"] = scene({
-    name: "Inn taproom", width: iw, height: ih, pick: () => WOOD[0],
+    name: "Inn taproom", width: iw, height: ih, pick: (x, y) => WOOD[(x + 2 * y) % WOOD.length],
     placed: innPlaced, start: { x: 9 * 32, y: 5 * 32, floor: "ground" },
     triggers: [trigger("inn-exit", plankRecord.door.map(([dx, dy]) => [9 * 32 + dx, 2 * 32 + dy]), RETURNS["inn-taproom"].program)],
   });

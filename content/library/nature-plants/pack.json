@@ -35,7 +35,7 @@
         "media/basic-demo/reference/finished-buildings.png (supplied by Jensen after the Gemini exploration; style reference only, Google terms above)",
         "media/basic-demo/reference/scenery/*.png (the generated sheets, archived; prompts in media/basic-demo/workbench/scenery/prompts/ and session records in provenance.json)"
       ],
-      "modifications": "Each object was separated from the flat sheet background, scaled with Lanczos to its game size (32-pixel cells), given binary transparency and packed into an atlas; no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
+      "modifications": "Each object was separated from the flat sheet background and scaled with alpha-aware Lanczos to its authored game size. Binary alpha is retained; visible color is quantized at game resolution to a 64-color palette without a secondary pixelation pass. Sprites are packed into an atlas with no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
       "licence": "cc0-1.0"
     },
     {
@@ -69,15 +69,15 @@
     },
     {
       "path": "Bitmap/library/scenery/nature.png",
-      "bytes": 149025,
-      "sha256": "a1900384e9519b14742f9550bebe6016e2656c717e5c520d6222c7317cd3cefc",
+      "bytes": 134208,
+      "sha256": "87693d054e9369e54da5cd9d2cc79f63178ec1bacf1642d8026ca2b8deac478e",
       "purpose": "Atlas image.",
       "source": "ai-sheets"
     },
     {
       "path": "Notices/nature-plants.md",
-      "bytes": 2491,
-      "sha256": "4da07d2576cafa5fb2d836bb6c06540c84a65e715749f12213ac30fff5f8a4c4",
+      "bytes": 2596,
+      "sha256": "19135ee1a82f0cd618ba49342da89c5da63f25c1313b5dee00db6e43291b47ed",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "documents"
     }

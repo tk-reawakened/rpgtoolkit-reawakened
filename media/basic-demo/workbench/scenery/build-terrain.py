@@ -7,19 +7,20 @@ Requires Python 3.10+, Pillow, NumPy and SciPy. Run from this folder:
 Writes Bitmap/scenery/terrain-{outdoor,cave,interior}-atlas.png and terrain.json (tile
 rectangles, collision outlines and terrain rules) for build-library.py.
 
-How the seams are guaranteed. A transition tile is drawn from a 5x5-cell window of 'same'
-bits around the tile (the eight neighbours, with the window edge replicated). The painted
-region is that window eroded, blurred and thresholded with tile-periodic noise; every band
-(shadow, lip, bank, curb) is a function of the signed distance to its edge. All of that is
-local (under 16 px), so two neighbouring tiles compute identical pixels along their shared
-edge. Where a tile shows the surrounding material it uses that material's base texture,
-which every variant shares, so any variant may sit beside it.
+How the seams are guaranteed. A transition tile is drawn from the 47-state blob-8
+neighbourhood. The whole-scene edge painter replaces each outermost tile edge with a
+canonical one-dimensional profile from the material on the other side of that edge.
+Material variants share their base material's profiles, so variant selection cannot change
+a join; all tile corners use one source-derived pixel. This boundary rule uses cardinal
+states only, so omitted diagonals cannot change the shared profile. The independently
+rendered seam proof checks every legal pair and the actual packed atlas output.
 """
 from __future__ import annotations
 
 import importlib.util
 import json
 import zlib
+from functools import lru_cache
 from itertools import product
 from pathlib import Path
 
@@ -63,9 +64,14 @@ def code(bits) -> str:
 
 
 def window(bits) -> np.ndarray:
+    """Build the effective blob-8 window; diagonals matter only with both cardinals."""
     g = np.ones((3, 3), bool)
     for name, (dr, dc) in OFFSETS.items():
         g[1 + dr, 1 + dc] = bool(bits.get(name, 0))
+    for diagonal, (first, second) in DIAG.items():
+        if not (bits.get(first, 0) and bits.get(second, 0)):
+            dr, dc = OFFSETS[diagonal]
+            g[1 + dr, 1 + dc] = False
     return g
 
 
@@ -107,13 +113,131 @@ def hash01(seed, w=S):
 
 
 # ----------------------------------------------------------------------- band styles
-def paint(A, B, d, lit, style, seed):
-    """Base the cell on its material textures and shade the edge bands in place."""
+def align_edge_frame(frame: np.ndarray, contour: np.ndarray, axis: str, side: str,
+                     fixed_line: bool = False, corner: str | None = None):
+    """Align source pixels; corner arms choose the crossing nearest their own edge."""
+    transposed = axis == "horizontal"
+    source = frame.transpose(1, 0, 2) if transposed else frame
+    distance = contour.T if transposed else contour
+    changes = np.abs(np.diff(source.astype(np.int16), axis=1)).mean(axis=2)
+    source_edges = changes.argmax(axis=1)
+    if fixed_line:
+        source_edge = int(changes.mean(axis=0).argmax())
+        source_edges[:] = source_edge
+    aligned = np.zeros_like(source)
+    valid = np.zeros(distance.shape, dtype=bool)
+    x_coords = np.arange(source.shape[1])
+    crossings_by_row = []
+    for row, values in enumerate(distance):
+        crossings = np.flatnonzero((values[:-1] >= 0) != (values[1:] >= 0))
+        if len(crossings):
+            crossing = (crossings[np.abs(crossings - source_edges[row]).argmin()]
+                        if corner else crossings[0] if side in ("w", "n") else crossings[-1])
+            crossings_by_row.append(crossing)
+        else:
+            crossings_by_row.append(None)
+    target_edge = (int(np.median([edge for edge in crossings_by_row if edge is not None]))
+                   if fixed_line and any(edge is not None for edge in crossings_by_row) else None)
+    for row, crossing in enumerate(crossings_by_row):
+        if crossing is None and target_edge is None:
+            continue
+        edge = target_edge if fixed_line else crossing
+        if edge is None:
+            continue
+        source_x = x_coords + source_edges[row] - edge
+        inside = (source_x >= 0) & (source_x < source.shape[1])
+        aligned[row, inside] = source[row, source_x[inside]]
+        valid[row, inside] = True
+    if transposed:
+        return aligned.transpose(1, 0, 2), valid.T
+    return aligned, valid
+
+
+def align_corner_frame(frame: np.ndarray, contour: np.ndarray, corner: str):
+    """Translate an unchanged bend frame to match both contour crossings at its corner."""
+    row = 0 if corner[0] == "n" else contour.shape[0] - 1
+    column = 0 if corner[1] == "w" else contour.shape[1] - 1
+    horizontal_changes = np.abs(np.diff(frame[row].astype(np.int16), axis=0)).mean(axis=1)
+    vertical_changes = np.abs(np.diff(frame[:, column].astype(np.int16), axis=0)).mean(axis=1)
+    source_x = int(horizontal_changes.argmax())
+    source_y = int(vertical_changes.argmax())
+    horizontal_crossings = np.flatnonzero(
+        (contour[row, :-1] >= 0) != (contour[row, 1:] >= 0))
+    vertical_crossings = np.flatnonzero(
+        (contour[:-1, column] >= 0) != (contour[1:, column] >= 0))
+    if not horizontal_crossings.size or not vertical_crossings.size:
+        return np.zeros_like(frame), np.zeros(contour.shape, dtype=bool)
+    target_x = int(horizontal_crossings[np.abs(horizontal_crossings - source_x).argmin()])
+    target_y = int(vertical_crossings[np.abs(vertical_crossings - source_y).argmin()])
+    rows = np.arange(frame.shape[0]) + source_y - target_y
+    columns = np.arange(frame.shape[1]) + source_x - target_x
+    valid_rows = (rows >= 0) & (rows < frame.shape[0])
+    valid_columns = (columns >= 0) & (columns < frame.shape[1])
+    valid = valid_rows[:, None] & valid_columns[None, :]
+    aligned = np.zeros_like(frame)
+    source_rows = np.broadcast_to(rows[:, None], valid.shape)
+    source_columns = np.broadcast_to(columns[None, :], valid.shape)
+    aligned[valid] = frame[source_rows[valid], source_columns[valid]]
+    return aligned, valid
+
+
+def corner_ownership(shape: tuple[int, int], corners: list[str]) -> np.ndarray:
+    """Assign each pixel to its nearest selected corner, preventing corner overwrites."""
+    h, w = shape
+    rows, columns = np.mgrid[:h, :w]
+    positions = {"nw": (0, 0), "ne": (0, w - 1),
+                 "se": (h - 1, w - 1), "sw": (h - 1, 0)}
+    distances = [(rows - positions[corner][0]) ** 2
+                 + (columns - positions[corner][1]) ** 2 for corner in corners]
+    return np.argmin(np.stack(distances), axis=0)
+
+
+def paint(A, B, d, lit, style, seed, supplied_edge=None):
+    """Compose supplied straight and bend frames without changing their source pixels."""
     h, w = d.shape
     tex_a, tex_b = art.tiled(A, h, w).astype(float), art.tiled(B, h, w).astype(float)
     out = np.where((d >= 0)[..., None], tex_a, tex_b)
-    dn = d + (art.tiled(art.pnoise(8, seed + 5), h, w) - 0.5) * 1.4   # irregular band edges
-    light = np.where(lit > 0.05, 1.0, 0.94)[..., None]                # a touch darker away from the light
+    noise = (art.tiled(art.pnoise(8, seed + 5), h, w) - 0.5) * 1.4
+    dn = d + noise
+    if supplied_edge is not None:
+        corner_entries = [(axis, side) for _, axis, side in supplied_edge
+                          if axis.startswith(("arm-", "corner-"))]
+        corners = list(dict.fromkeys(side.split(":")[0] for _, side in corner_entries))
+        owners = corner_ownership((h, w), corners) if corners else None
+        gy, gx = np.gradient(dn)
+        for edge_pixels, axis, side in supplied_edge:
+            if axis.startswith("arm-"):
+                corner, _ = side.split(":")
+                anchor_side = corner[1] if axis == "arm-horizontal" else corner[0]
+                baseline, baseline_valid = align_edge_frame(
+                    edge_pixels, dn, axis.removeprefix("arm-"), anchor_side
+                )
+                aligned, valid = align_edge_frame(
+                    edge_pixels, dn, axis.removeprefix("arm-"), anchor_side, corner=corner
+                )
+                # Keep shared tile borders on the stable side-selected alignment.
+                aligned[[0, -1], :] = baseline[[0, -1], :]
+                aligned[:, [0, -1]] = baseline[:, [0, -1]]
+                valid[[0, -1], :] = baseline_valid[[0, -1], :]
+                valid[:, [0, -1]] = baseline_valid[:, [0, -1]]
+                orientation = np.abs(gy) >= np.abs(gx) if axis == "arm-horizontal" else np.abs(gx) > np.abs(gy)
+                valid &= (owners == corners.index(corner)) & orientation
+            elif axis.startswith("corner-"):
+                corner = side
+                aligned, valid = align_corner_frame(edge_pixels, dn, corner)
+                turn_region = (np.minimum(np.abs(gx), np.abs(gy)) >= 0.2)
+                valid &= (owners == corners.index(corner)) & turn_region
+            elif axis is None:
+                aligned, valid = edge_pixels, np.ones((h, w), dtype=bool)
+            else:
+                fixed_line = axis.startswith("straight-")
+                aligned, valid = align_edge_frame(
+                    edge_pixels, dn, axis.removeprefix("straight-"), side, fixed_line
+                )
+            edge_mask = (np.abs(dn) <= 4.5) & valid
+            out[edge_mask] = aligned[edge_mask]
+        return out.astype(np.uint8)
+    light = np.where(lit > 0.05, 1.0, 0.94)[..., None]
     for lo, hi, side, mul, add in style:
         sel = (dn >= lo) & (dn < hi)
         if not sel.any():
@@ -124,6 +248,73 @@ def paint(A, B, d, lit, style, seed):
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
+def transition_edges(tid, bits):
+    edges = supplied_transition_edges()
+    exposed = [side for side in ("n", "e", "s", "w") if not bits.get(side, 0)]
+    corner_turns = {"nw": 0, "ne": 3, "se": 2, "sw": 1}
+    corner_sides = {"nw": ("n", "w"), "ne": ("n", "e"),
+                    "se": ("s", "e"), "sw": ("s", "w")}
+    adjacent = len(exposed) == 2 and (("n" in exposed or "s" in exposed)
+                                      and ("e" in exposed or "w" in exposed))
+
+    def corner_composition(corner: str, concave: bool):
+        sides = corner_sides[corner]
+        arms = []
+        for side in sides:
+            if side in ("n", "s"):
+                frame = edges["bank-north"] if side == "n" else np.rot90(edges["bank-north"], 2)
+                axis = "arm-horizontal"
+            else:
+                frame = edges["bank-west"] if side == "w" else np.fliplr(edges["bank-west"])
+                axis = "arm-vertical"
+            arms.append((frame, axis, f"{corner}:{side}"))
+        role = "corner-concave" if concave else "corner-convex"
+        bend = np.rot90(edges["bank-bend"], corner_turns[corner])
+        return [*arms, (bend, role, corner)]
+
+    if not exposed:
+        missing_corners = [name for name in corner_turns if not bits.get(name, 0)
+                           and bits.get({"nw": "n", "ne": "n", "se": "s", "sw": "s"}[name], 0)
+                           and bits.get({"nw": "w", "ne": "e", "se": "e", "sw": "w"}[name], 0)]
+        if not missing_corners:
+            return None
+        if tid == "water-on-grass":
+            return [entry for corner in missing_corners
+                    for entry in corner_composition(corner, concave=True)]
+        exposed = list(dict.fromkeys(side for corner in missing_corners
+                                     for side in corner_sides[corner]))
+
+    if tid == "water-on-grass" and adjacent:
+        corner = next(name for name, sides in corner_sides.items() if set(sides) == set(exposed))
+        return corner_composition(corner, concave=False)
+
+    result = []
+    for side in exposed:
+        if tid == "water-on-grass":
+            if side in ("n", "s"):
+                frame = edges["bank-north"] if side == "n" else np.rot90(edges["bank-north"], 2)
+                axis = "horizontal"
+            else:
+                frame = edges["bank-west"] if side == "w" else np.fliplr(edges["bank-west"])
+                axis = "vertical"
+        elif tid == "road-on-paving":
+            frame = edges["brick-south-curb"] if side == "s" else edges["brick-north-curb"]
+            frame = np.rot90(frame, {"n": 0, "e": 3, "s": 2, "w": 1}[side])
+            axis = "straight-horizontal" if side in ("n", "s") else "straight-vertical"
+        elif tid == "paving-on-grass":
+            frame = np.rot90(edges["sidewalk-grass-curb"],
+                             {"n": 0, "e": 3, "s": 2, "w": 1}[side])
+            axis = "straight-horizontal" if side in ("n", "s") else "straight-vertical"
+        else:
+            return None
+        result.append((frame, axis, side))
+    return result
+
+
+
+
+
+
 # transition -> (painted material, surrounding material, which side blocks movement)
 TRANSITIONS = {
     "dirt-on-grass": ("dirt", "grass", None),
@@ -132,6 +323,8 @@ TRANSITIONS = {
     "paving-on-grass": ("paving", "grass", None),
     "floor-in-cave-wall": ("cave-floor", "cave-wall", "B"),
 }
+EDGE_MATERIALS = {material for inside, outside, _ in TRANSITIONS.values()
+                  for material in (inside, outside)}
 
 # Fill variety: the share each variant gets when the matcher picks a fill tile.
 WEIGHTS = {"grass": [4, 4, 1, 1], "paving": [4, 1], "water": [3, 1]}
@@ -142,47 +335,27 @@ A_MATERIAL = {tid: a for tid, (a, _, _) in TRANSITIONS.items()}
 
 # --------------------------------------------------------------------------- decor
 MATERIALS = {  # id -> (variant texture names, role, solid)
-    "grass": (["grass", "grass-tufts", "white-flowers", "yellow-flowers"], "floor", False),
+    "grass": (["grass", "grass-tufts", "white-flowers", "yellow-flowers",
+               "grass-seam-1", "grass-seam-2", "grass-seam-3", "grass-seam-4"], "floor", False),
     "dirt": (["dirt"], "floor", False),
     "sand": (["sand"], "floor", False),
     "stone": (["stone"], "floor", False),
     "water": (["water-fill", "water-ripples"], "floor", True),
     "asphalt": (["asphalt"], "floor", False),
-    "paving": (["brick-road", "sidewalk-slab"], "floor", False),
-    "wood-floor": (["wood-floor"], "floor", False),
+    "paving": (["brick-road", "sidewalk-slab", "paving-seam-1", "paving-seam-2"], "floor", False),
+    "wood-floor": (["wood-floor", "wood-floor-2", "wood-floor-3"], "floor", False),
     "tile-floor": (["tile-floor"], "floor", False),
     "cave-floor": (["cave-floor"], "floor", False),
     "cave-wall": (["cave-wall"], "wall", True),
 }
 
-# A band is (lo, hi, side, multiply, add): pixels whose signed distance falls in the band
-# keep their material texture, scaled by `multiply` and lightened by `add`. d < 0 is the
-# surrounding material, d > 0 the painted one. Nothing is a flat colour, so the supplied
-# detail survives the edge.
+# Remaining transitions use an authored depth/shadow treatment where the archive has no edge.
 STYLES = {
     "dirt-on-grass": [
         (0.0, 1.6, "A", 0.78, (0, 0, 0)),
         (1.6, 3.2, "A", 0.90, (0, 0, 0)),
         (-1.4, 0.0, "B", 0.66, (0, 6, 0)),
         (-2.9, -1.4, "B", 0.82, (0, 4, 0)),
-    ],
-    "water-on-grass": [
-        (0.0, 2.2, "A", 1.35, (44, 62, 62)),
-        (2.2, 5.5, "A", 0.82, (0, 8, 12)),
-        (-2.2, 0.0, "B", 0.55, (34, 22, 10)),
-        (-4.5, -2.2, "B", 0.78, (6, 4, 0)),
-    ],
-    "road-on-paving": [
-        (0.0, 2.0, "A", 0.70, (0, 0, 8)),
-        (-1.0, 0.0, "B", 1.08, (6, 6, 6)),
-        (-4.0, -1.0, "B", 0.88, (0, 0, 0)),
-        (-5.0, -4.0, "B", 0.70, (0, 0, 0)),
-    ],
-    "paving-on-grass": [
-        (0.0, 1.5, "A", 0.72, (0, 0, 0)),
-        (-1.2, 0.0, "B", 1.10, (8, 8, 8)),
-        (-3.2, -1.2, "B", 0.66, (4, 8, 0)),
-        (-4.6, -3.2, "B", 0.82, (0, 0, 0)),
     ],
     "floor-in-cave-wall": [
         (0.0, 3.0, "A", 0.45, (0, 0, 0)),
@@ -252,20 +425,21 @@ class Atlas:
 FULL = [[0, 0, S, S]]
 
 
-# Supplied shoreline and kerb tiles from the archive's terrain-samples atlas, used unchanged
-# so a creator can place the established edge treatment by hand instead of a tinted band.
 EDGE_FRAMES = ["bank-north", "bank-west", "bank-bend", "brick-north-curb", "brick-south-curb",
-               "sidewalk-joint", "sidewalk-ends", "water-near-grass"]
+               "sidewalk-joint", "sidewalk-ends", "water-near-grass",
+               "sidewalk-grass-curb", "sidewalk-brick-curb"]
 
 
-def build_supplied_edges(atlas: Atlas):
+def build_supplied_edges(atlas: Atlas, frames):
     import json as _json
     spec_ = importlib.util.spec_from_file_location("build_materials", HERE / "build-materials.py")
     bm = importlib.util.module_from_spec(spec_)
     spec_.loader.exec_module(bm)
-    tiles = bm.supplied_tiles("terrain-samples")
+    tiles = {}
+    for set_name in ("terrain-samples", "house-ground"):
+        tiles.update(bm.supplied_tiles(set_name))
     combined = _json.loads((bt_path("workbench/combined/atlas.json")).read_text())["frames"]
-    for frame in EDGE_FRAMES:
+    for frame in frames:
         if frame in tiles:
             img = tiles[frame]
         elif frame in combined:
@@ -277,6 +451,22 @@ def build_supplied_edges(atlas: Atlas):
         atlas.add(f"supplied-{frame}", f"Supplied {frame.replace('-', ' ')}", img, role, [], ["supplied-edge", frame])
 
 
+@lru_cache(maxsize=1)
+def supplied_transition_edges():
+    spec_ = importlib.util.spec_from_file_location("build_materials", HERE / "build-materials.py")
+    bm = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(bm)
+    tiles = {}
+    for set_name in ("terrain-samples", "house-ground"):
+        tiles.update(bm.supplied_tiles(set_name))
+    return {name: tiles[name] for name in (
+        "bank-north", "bank-west", "bank-bend", "brick-north-curb", "brick-south-curb",
+        "sidewalk-grass-curb", "sidewalk-brick-curb",
+    )}
+
+
+
+
 def bt_path(relative: str):
     return (HERE.parents[1] / relative)
 
@@ -284,11 +474,73 @@ def bt_path(relative: str):
 ATLAS_COMBINED = HERE.parents[1] / "Bitmap" / "epic-33-combined-atlas.png"
 
 
-def build_materials(atlas: Atlas, ids):
+@lru_cache(maxsize=None)
+def material_edge_profiles(mid: str) -> tuple[np.ndarray, np.ndarray]:
+    """Use each material's first authored top row and left column as canonical profiles."""
+    source = art.texture(MATERIALS[mid][0][0]).astype(np.uint16)
+    horizontal = source[0].copy()
+    vertical = source[:, 0].copy()
+    corner = shared_corner_pixel()
+    horizontal[0] = horizontal[-1] = corner
+    vertical[0] = vertical[-1] = corner
+    return horizontal.astype(np.uint8), vertical.astype(np.uint8)
+
+
+@lru_cache(maxsize=1)
+def shared_corner_pixel() -> np.ndarray:
+    """Select one exact authored edge pixel as the shared four-way corner."""
+    endpoints = []
+    for mid in MATERIALS:
+        source = art.texture(MATERIALS[mid][0][0])
+        endpoints.extend((source[0, 0], source[0, -1], source[-1, 0], source[-1, -1]))
+    return min(endpoints, key=lambda candidate: (
+        sum(int(np.abs(candidate.astype(np.int32) - other.astype(np.int32)).sum())
+            for other in endpoints),
+        tuple(int(channel) for channel in candidate),
+    )).copy()
+
+
+def normalize_material_edges(image: np.ndarray, mid: str) -> np.ndarray:
+    """Give every variant of one material the same source-derived shared boundary."""
+    result = image.copy()
+    horizontal, vertical = material_edge_profiles(mid)
+    result[0, :] = horizontal
+    result[-1, :] = horizontal
+    result[:, 0] = vertical
+    result[:, -1] = vertical
+    corner = shared_corner_pixel()
+    result[0, 0] = result[0, -1] = result[-1, 0] = result[-1, -1] = corner
+    return result
+
+
+def normalize_transition_edges(image: np.ndarray, tid: str, bits: dict[str, int]) -> np.ndarray:
+    """Paint each shared edge from its cardinal neighbor's material, ignoring diagonals."""
+    inside_material, outside_material, _ = TRANSITIONS[tid]
+    result = image.copy()
+    for side in CARD:
+        material = inside_material if bits[side] else outside_material
+        horizontal, vertical = material_edge_profiles(material)
+        if side == "n":
+            result[0, :] = horizontal
+        elif side == "s":
+            result[-1, :] = horizontal
+        elif side == "w":
+            result[:, 0] = vertical
+        else:
+            result[:, -1] = vertical
+    corner = shared_corner_pixel()
+    result[0, 0] = result[0, -1] = result[-1, 0] = result[-1, -1] = corner
+    return result
+
+
+def build_materials(atlas: Atlas, ids, variants=None):
     for mid in ids:
         names, role, solid = MATERIALS[mid]
-        for v, name in enumerate(names):
-            img = art.texture(name)
+        selected = range(len(names)) if variants is None or mid not in variants else variants[mid]
+        for v in selected:
+            img = art.texture(names[v])
+            if mid in EDGE_MATERIALS and mid not in ("grass", "paving"):
+                img = normalize_material_edges(img, mid)
             atlas.add(f"{mid}-{v + 1}", f"{mid.replace('-', ' ').title()}", img, role, FULL if solid else [], ["material", mid])
 
 
@@ -298,11 +550,14 @@ def build_transition(atlas: Atlas, tid: str, seed: int):
     rules = []
     for bits in situations():
         c = code(bits)
-        if all(bits.values()) and len(bits) == 8:
-            rules.append({"code": c, "bits": bits, "fill": True})   # the fill rule picks among the material's variants
+        if len(bits) == 8 and all(bits.values()):
+            rules.append({"code": c, "bits": bits, "fill": True, "material": a_name})
             continue
         d, lit, mask = shape(bits, seed)
-        img = paint(A, B, d, lit, STYLES[tid], seed)
+        edge = transition_edges(tid, bits)
+        img = normalize_transition_edges(
+            paint(A, B, d, lit, STYLES.get(tid, []), seed, edge), tid, bits
+        )
         if blocks == "A":
             block = d >= 0
         elif blocks == "B":
@@ -312,7 +567,13 @@ def build_transition(atlas: Atlas, tid: str, seed: int):
         rects = FULL if block.all() else coarse_rects(block)
         atlas.add(f"{tid}-{c}", f"{tid} {c}", img, "floor" if blocks != "B" or not block.all() else "wall", rects, ["transition", tid], {"situation": bits})
         rules.append({"code": c, "bits": bits})
-    return {"a": A_MATERIAL[tid], "rules": rules}
+    fill_variants = {}
+    for material, (names, _, _) in MATERIALS.items():
+        seam_ids = [f"{material}-{index}" for index, name in enumerate(names, start=1)
+                    if name.startswith((f"{material}-seam-",))]
+        fill_variants[material] = seam_ids or [f"{material}-{index}" for index in range(1, len(names) + 1)]
+    return {"a": A_MATERIAL[tid], "fillVariants": fill_variants, "rules": rules}
+
 
 
 def main() -> None:
@@ -320,10 +581,11 @@ def main() -> None:
 
     outdoor = Atlas("terrain-outdoor")
     build_materials(outdoor, ["grass", "dirt", "sand", "stone", "water", "asphalt", "paving"])
-    build_supplied_edges(outdoor)
+    build_supplied_edges(outdoor, EDGE_FRAMES[:8])
     terrains = {}
     for tid, seed in (("dirt-on-grass", 101), ("water-on-grass", 202), ("road-on-paving", 303), ("paving-on-grass", 505)):
         terrains[tid] = build_transition(outdoor, tid, seed)
+    build_supplied_edges(outdoor, EDGE_FRAMES[8:])
     result["outdoor"] = {**outdoor.save(), "terrains": terrains}
 
     cave = Atlas("terrain-cave")
@@ -332,7 +594,9 @@ def main() -> None:
     result["cave"] = {**cave.save(), "terrains": cterr}
 
     interior = Atlas("terrain-interior")
-    build_materials(interior, ["wood-floor", "tile-floor"])
+    build_materials(interior, ["wood-floor"], {"wood-floor": [0]})
+    build_materials(interior, ["tile-floor"])
+    build_materials(interior, ["wood-floor"], {"wood-floor": [1, 2]})
     result["interior"] = {**interior.save(), "terrains": {}}
 
     (HERE / "terrain.json").write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")

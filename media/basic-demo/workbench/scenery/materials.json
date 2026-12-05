@@ -1,29 +1,160 @@
 {
+ "derived": {
+  "grass-seam-1": {
+   "corner": "selected exact authored edge pixel with minimum total RGB distance",
+   "edgeProfiles": "canonical top row and left column from the first authored material tile",
+   "from": "grass"
+  },
+  "grass-seam-2": {
+   "corner": "selected exact authored edge pixel with minimum total RGB distance",
+   "edgeProfiles": "canonical top row and left column from the first authored material tile",
+   "from": "grass-tufts"
+  },
+  "grass-seam-3": {
+   "corner": "selected exact authored edge pixel with minimum total RGB distance",
+   "edgeProfiles": "canonical top row and left column from the first authored material tile",
+   "from": "white-flowers"
+  },
+  "grass-seam-4": {
+   "corner": "selected exact authored edge pixel with minimum total RGB distance",
+   "edgeProfiles": "canonical top row and left column from the first authored material tile",
+   "from": "yellow-flowers"
+  },
+  "paving-seam-1": {
+   "corner": "selected exact authored edge pixel with minimum total RGB distance",
+   "edgeProfiles": "canonical top row and left column from the first authored material tile",
+   "from": "brick-road"
+  },
+  "paving-seam-2": {
+   "corner": "selected exact authored edge pixel with minimum total RGB distance",
+   "edgeProfiles": "canonical top row and left column from the first authored material tile",
+   "from": "sidewalk-slab"
+  }
+ },
  "generated": {
   "cave-floor": {
+   "derivation": {
+    "downsample": {
+     "filter": "BOX",
+     "size": [
+      32,
+      32
+     ]
+    },
+    "paletteColors": 64,
+    "periodicBlendFraction": 0.22,
+    "periodicRoll": "half-size",
+    "variantOffsetsX": [
+     0
+    ],
+    "wrapBlendPixels": 2
+   },
    "prompt": "prompts/terrain-materials.txt",
    "sheet": "terrain-materials.png",
-   "square": 9
+   "square": 9,
+   "variants": [
+    "cave-floor"
+   ]
   },
   "cave-wall": {
+   "derivation": {
+    "downsample": {
+     "filter": "BOX",
+     "size": [
+      32,
+      32
+     ]
+    },
+    "paletteColors": 64,
+    "periodicBlendFraction": 0.22,
+    "periodicRoll": "half-size",
+    "variantOffsetsX": [
+     0
+    ],
+    "wrapBlendPixels": 2
+   },
    "prompt": "prompts/wall-materials.txt",
    "sheet": "wall-materials.png",
-   "square": 2
+   "square": 2,
+   "variants": [
+    "cave-wall"
+   ]
   },
   "sand": {
+   "derivation": {
+    "downsample": {
+     "filter": "BOX",
+     "size": [
+      32,
+      32
+     ]
+    },
+    "paletteColors": 64,
+    "periodicBlendFraction": 0.22,
+    "periodicRoll": "half-size",
+    "variantOffsetsX": [
+     0
+    ],
+    "wrapBlendPixels": 2
+   },
    "prompt": "prompts/terrain-materials.txt",
    "sheet": "terrain-materials.png",
-   "square": 2
+   "square": 2,
+   "variants": [
+    "sand"
+   ]
   },
   "tile-floor": {
+   "derivation": {
+    "downsample": {
+     "filter": "BOX",
+     "size": [
+      32,
+      32
+     ]
+    },
+    "paletteColors": 64,
+    "periodicBlendFraction": 0.22,
+    "periodicRoll": "half-size",
+    "variantOffsetsX": [
+     0
+    ],
+    "wrapBlendPixels": 2
+   },
    "prompt": "prompts/terrain-materials.txt",
    "sheet": "terrain-materials.png",
-   "square": 8
+   "square": 8,
+   "variants": [
+    "tile-floor"
+   ]
   },
   "wood-floor": {
+   "derivation": {
+    "downsample": {
+     "filter": "BOX",
+     "size": [
+      32,
+      32
+     ]
+    },
+    "paletteColors": 64,
+    "periodicBlendFraction": 0.22,
+    "periodicRoll": "half-size",
+    "variantOffsetsX": [
+     0,
+     117,
+     234
+    ],
+    "wrapBlendPixels": 2
+   },
    "prompt": "prompts/terrain-materials.txt",
    "sheet": "terrain-materials.png",
-   "square": 7
+   "square": 7,
+   "variants": [
+    "wood-floor",
+    "wood-floor-2",
+    "wood-floor-3"
+   ]
   }
  },
  "materials": {
@@ -36,10 +167,16 @@
   },
   "cave-floor": {
    "source": "generated",
+   "tiles": [
+    "cave-floor"
+   ],
    "variants": 1
   },
   "cave-wall": {
    "source": "generated",
+   "tiles": [
+    "cave-wall"
+   ],
    "variants": 1
   },
   "dirt": {
@@ -55,20 +192,29 @@
     "grass",
     "grass-tufts",
     "white-flowers",
-    "yellow-flowers"
+    "yellow-flowers",
+    "grass-seam-1",
+    "grass-seam-2",
+    "grass-seam-3",
+    "grass-seam-4"
    ],
-   "variants": 4
+   "variants": 8
   },
   "paving": {
    "source": "supplied",
    "tiles": [
     "brick-road",
-    "sidewalk-slab"
+    "sidewalk-slab",
+    "paving-seam-1",
+    "paving-seam-2"
    ],
-   "variants": 2
+   "variants": 4
   },
   "sand": {
    "source": "generated",
+   "tiles": [
+    "sand"
+   ],
    "variants": 1
   },
   "stone": {
@@ -80,6 +226,9 @@
   },
   "tile-floor": {
    "source": "generated",
+   "tiles": [
+    "tile-floor"
+   ],
    "variants": 1
   },
   "water": {
@@ -92,7 +241,12 @@
   },
   "wood-floor": {
    "source": "generated",
-   "variants": 1
+   "tiles": [
+    "wood-floor",
+    "wood-floor-2",
+    "wood-floor-3"
+   ],
+   "variants": 3
   }
  },
  "supplied": {
