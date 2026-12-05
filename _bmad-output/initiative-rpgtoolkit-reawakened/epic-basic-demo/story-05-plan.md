@@ -430,3 +430,13 @@ Optimization measured: same-state draw-list recomposition cut attack to ~1.02 s 
 next command, measuring 1.69 s. Attack/replacement remain under the logged #4667 2.5 s exception;
 going below 1 s needs a persistent/pre-booted battle fixture or shared engine, breaking the
 battle-ui rig's per-test ownership/reset contract. Exception ledger updated with that exact reason.
+
+Lifecycle proof tightened: after reaching the first effect's final frame, the test waits for the next
+command and only then asserts the original animation ID is still present, frame == frames-1, and its
+normal duration has elapsed before the second action. Faster-design attempts are logged in the
+guardrails exception entry: draw-list same-state recomposition landed (attack 1.9→1.0–1.3 s),
+settle/menu-tick removal failed readiness, shared pre-booted fixture would break per-test rig
+ownership/reset. Replacement/finish now measures 1.61–1.71 s.
+
+Final measured run after the lifecycle hold fix: attack 1.03 s, heal 0.90 s, support 0.88 s,
+stance-only 0.77 s, replacement/finish 1.39 s; suite 9/9; core test typecheck clean.
