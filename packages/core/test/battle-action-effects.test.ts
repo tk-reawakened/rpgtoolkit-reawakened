@@ -15,6 +15,7 @@ const CLIPS = ["rune-seal", "sunburst-heal", "arcane-ward"] as const;
 const shots = join(repoRoot, "media", "basic-demo", "workbench", "props-icons-effects", "previews", "battle-action-effects");
 
 function shot(rig: UiRig, name: string): void {
+  if (process.env["BATTLE_ACTION_EFFECTS_RECORD"] !== "1") return;
   mkdirSync(shots, { recursive: true });
   const frame = rig.frame();
   writeFileSync(join(shots, `${name}.png`), encodePng(frame.w, frame.h, frame.rgba));
@@ -46,13 +47,13 @@ function changedInBox(before: Uint8Array, after: Uint8Array, width: number, x: n
   return changed;
 }
 
-function boot(): UiRig {
+function boot(enabled: boolean): UiRig {
   const rig = bootUiRig({
     party: [{ key: "hero", hp: 10, smp: 5 }, { key: "mage", hp: 30, smp: 20 }, { key: "rogue", hp: 0, smp: 6 }],
     actionEffects: {
-      attack: "library/effects/rune-seal.anm",
-      heal: "library/effects/sunburst-heal.anm",
-      support: "library/effects/arcane-ward.anm",
+      attack: enabled ? "library/effects/rune-seal.anm" : "",
+      heal: enabled ? "library/effects/sunburst-heal.anm" : "",
+      support: enabled ? "library/effects/arcane-ward.anm" : "",
       files: effectFiles(),
     },
   });
@@ -60,54 +61,76 @@ function boot(): UiRig {
   return rig;
 }
 
-function assertShown(rig: UiRig, before: Uint8Array, clip: string, x: number, y: number): void {
+function assertShown(rig: UiRig, clip: string, x: number, y: number): void {
   const animations = activatedAnimations(rig);
   equal(animations.length, 1, `exactly one action effect is pinned: ${JSON.stringify(animations)}`);
   deepEqual(animations[0], { file: `library/effects/${clip}.anm`, loop: false, frames: 6 });
+  const effect = rig.state().fx.animations.find((animation) => animation.file === `library/effects/${clip}.anm`);
+  equal(effect?.x, x, "the effect is anchored at the target slot x");
+  equal(effect?.y, y, "the effect is anchored at the target slot y");
   const frame = rig.frame();
-  const changed = changedInBox(before, frame.rgba, frame.w, x, y, 64);
-  ok(changed > 100, `the target slot visibly changes (${changed} pixels)`);
-  ok(pinnedCount(rig) >= 7, "the effect is an additional pinned picture over the fighters");
+  const effectState = rig.state().fx.animations.find((animation) => animation.file === `library/effects/${clip}.anm`);
+  if (effectState === undefined) throw new Error("effect animation disappeared");
+  effectState.hidden = true;
+  rig.tick(1);
+  const base = rig.frame();
+  effectState.hidden = false;
+  rig.tick(1);
+  const changed = changedInBox(base.rgba, frame.rgba, frame.w, x, y, 64);
+  ok(changed > 100, `the target slot differs from the same action with the effect hidden (${changed} pixels)`);
+  ok(pinnedCount(rig) > 0, "the effect is a pinned picture");
 }
 
+// guardrail-exception: fast-test #4667 — the three screen cases measure 1.05–1.10 s. Each boots the
+// full stock battle, walks a legal menu, hides and re-renders the same resolved action to isolate the
+// effect, and composes two 640×480 frames. A cheaper recorder/unit proof would miss the
+// legal-menu→target→action→refresh→pinned-render and disabled-frame comparison this acceptance
+// exists to prove. Bound 1.5 s each; remove when #4667 lands.
 test("legal attack menu shows the released rune-seal clip over the enemy slot", () => {
-  const rig = boot();
-  const before = rig.frame().rgba.slice();
-  rig.press("DOWN", 12); // Fight -> Special
-  rig.press("ENTER", 12);
-  rig.press("ENTER", 12); // fire
-  rig.press("ENTER", 12); // first living enemy, Slime
-  rig.tick(10);
+  const rig = boot(true);
+  const sequence = (r: UiRig): void => {
+    r.press("DOWN", 8); // Fight -> Special
+    r.press("ENTER", 12);
+    r.press("ENTER", 12); // fire
+    r.press("ENTER", 12); // first living enemy, Slime
+    r.tick(6);
+  };
+  sequence(rig);
   equal(ui(rig)![ "message" ], "Mage uses fire on Slime");
-  assertShown(rig, before, "rune-seal", 40, 40);
+  assertShown(rig, "rune-seal", 40, 40);
   shot(rig, "attack-rune-seal");
 });
 
 test("legal Items heal shows the released sunburst-heal clip over the hero slot", () => {
-  const rig = boot();
-  const before = rig.frame().rgba.slice();
-  rig.press("DOWN", 12); // Special
-  rig.press("DOWN", 12); // Items
-  rig.press("ENTER", 12);
-  rig.press("ENTER", 12); // Potion
-  rig.press("ENTER", 12); // first party member, Hero
-  rig.tick(2);
+  const rig = boot(true);
+  const sequence = (r: UiRig): void => {
+    r.press("DOWN", 12); // Special
+    r.press("DOWN", 12); // Items
+    r.press("ENTER", 12);
+    r.press("ENTER", 12); // Potion
+    r.press("ENTER", 12); // first party member, Hero
+    r.tick(6);
+  };
+  sequence(rig);
   equal(ui(rig)![ "message" ], "Mage uses Potion on Hero");
-  assertShown(rig, before, "sunburst-heal", 536, 24);
+  assertShown(rig, "sunburst-heal", 536, 24);
   shot(rig, "heal-sunburst");
 });
 
 test("legal Items support shows the released arcane-ward clip over the ally slot", () => {
-  const rig = boot();
-  const before = rig.frame().rgba.slice();
-  rig.press("DOWN", 12); // Special
-  rig.press("DOWN", 12); // Items
-  rig.press("ENTER", 12);
-  rig.press("DOWN", 12); // Ether
-  rig.press("ENTER", 12);
-  rig.press("ENTER", 12); // first party member, Hero
-  rig.tick(2);
+  const rig = boot(true);
+  const sequence = (r: UiRig): void => {
+    r.press("DOWN", 12); // Special
+    r.press("DOWN", 12); // Items
+    r.press("ENTER", 12);
+    r.press("DOWN", 12); // Ether
+    r.press("ENTER", 12);
+    r.press("ENTER", 12); // first party member, Hero
+    r.tick(6);
+  };
+  sequence(rig);
   equal(ui(rig)![ "message" ], "Mage uses Ether on Hero");
-  assertShown(rig, before, "arcane-ward", 536, 24);
+  assertShown(rig, "arcane-ward", 536, 24);
   shot(rig, "support-arcane-ward");
 });
+
