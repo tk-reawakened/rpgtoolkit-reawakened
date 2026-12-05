@@ -1,8 +1,10 @@
 import { after, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
+import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ArtworkPixelAuthoring, type ArtworkPixelBasis, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type NativeRegionBrushCreation, type PendingEdits } from "@tk-reawakened/editor-model";
+import { platformOk, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import type { NativeRegionBrushAuthoring } from "../src/native-region-brush-port.ts";
 import type { ArtworkSourceViewDocument } from "../src/artwork-source-view.tsx";
 import type { mount as mountEditor, ViewHandle } from "../src/index.ts";
 
@@ -79,7 +81,8 @@ interface Setup {
   readonly pending: PendingEdits;
 }
 
-async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict" | "saving"> | null = null, source = SOURCE): Promise<Setup> {
+async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict" | "saving"> | null = null, source = SOURCE,
+  nativeRegionBrushAuthoring: NativeRegionBrushAuthoring | null = null, nativeArtworkPixelAuthoring: ArtworkPixelAuthoring | null = null): Promise<Setup> {
   const host = createMemoryPlatformServices({ files: { [PATH]: new TextEncoder().encode(source) } });
   const opened = await openArtworkSourceDocument(host.fs, createDocumentIdentity("memory-project", PATH));
   ok(opened.ok);
@@ -104,7 +107,7 @@ async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict
   document.body.append(root);
   const pending = createPendingEdits();
   let handle: ViewHandle | undefined;
-  await act(() => { handle = mount(root, { document: view, services: host, pendingEdits: pending }); });
+  await act(() => { handle = mount(root, { document: view, services: host, pendingEdits: pending, nativeRegionBrushAuthoring, nativeArtworkPixelAuthoring }); });
   if (handle === undefined) throw new Error("mount returned nothing");
   const layers = root.querySelector<HTMLElement>('section[aria-label="Artwork layers"]');
   ok(layers !== null);
@@ -136,6 +139,96 @@ function scalarControls(root: HTMLElement, collection: keyof typeof SCALAR_NAMES
   ok(input && apply);
   return { input, apply };
 }
+test("a host without a pixel port opens on Named regions and keeps Pixels unavailable", async () => {
+  const s = await setup();
+  try {
+    const modes = s.root.querySelector<HTMLElement>(".tkr-artwork-source-modes");
+    const pixels = [...(modes?.querySelectorAll("button") ?? [])].find(button => button.textContent === "Pixels");
+    const regions = [...(modes?.querySelectorAll("button") ?? [])].find(button => button.textContent === "Named regions");
+    const map = s.root.querySelector(".tkr-artwork-region-map");
+    ok(pixels && regions && map);
+    equal(regions.getAttribute("aria-pressed"), "true");
+    equal(pixels.getAttribute("aria-pressed"), "false");
+    equal(pixels.disabled, true);
+    equal(map.hasAttribute("hidden"), false);
+    equal(s.root.querySelector(".tkr-artwork-pixel-editor") === null, true, "a pixel editor rendered without a pixel port");
+    ok(s.root.textContent?.includes("native pixel authoring is unavailable"));
+    equal(s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createWholeCanvasRegion"]')?.disabled, false);
+    await act(() => pixels.click());
+    equal(regions.getAttribute("aria-pressed"), "true");
+    equal(map.hasAttribute("hidden"), false);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+function framePort(): { readonly port: ArtworkPixelAuthoring; readonly loads: { readonly frameId: string; readonly layerId: string | null }[] } {
+  const loads: { readonly frameId: string; readonly layerId: string | null }[] = [];
+  const basis = Object.freeze({}) as ArtworkPixelBasis;
+  const refused = async (): Promise<never> => { throw new Error("The frame proof does not edit pixels."); };
+  const port: ArtworkPixelAuthoring = {
+    preview: async ({ frameId, layerId }) => { loads.push({ frameId, layerId }); return { ok: true, picture: { w: 4, h: 4, rgba: new Uint8Array(64) }, basis }; },
+    sample: refused, apply: refused, addLayer: refused, prepareEffect: refused, applyEffect: refused,
+    cancelEffect: () => undefined, dispose: () => undefined,
+  };
+  return { port, loads };
+}
+
+test("Pixels and Named regions follow one frame selection in both directions without hidden pixel I/O", async () => {
+  const { port, loads } = framePort();
+  const s = await setup(null, MULTIFRAME_SOURCE, null, port);
+  try {
+    const pixelsMode = [...s.root.querySelectorAll<HTMLButtonElement>(".tkr-artwork-source-modes button")].find(button => button.textContent === "Pixels");
+    const regionsMode = [...s.root.querySelectorAll<HTMLButtonElement>(".tkr-artwork-source-modes button")].find(button => button.textContent === "Named regions");
+    const pixelFrame = s.root.querySelector<HTMLSelectElement>(".tkr-artwork-pixel-editor select");
+    const regionFrame = s.root.querySelector<HTMLSelectElement>('select[aria-label="Artwork frame"]');
+    ok(pixelsMode && regionsMode && pixelFrame && regionFrame);
+    const choose = async (select: HTMLSelectElement, value: string) => {
+      await act(() => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
+      await settleUntil(() => select.value === value);
+    };
+    const pixelLoads = (frameId: string) => loads.filter(load => load.layerId !== null && load.frameId === frameId).length;
+    const mapLoads = (frameId: string) => loads.filter(load => load.layerId === null && load.frameId === frameId).length;
+
+    // Pixels -> Named regions: the map shows the frame chosen in Pixels, and loads it only once it is visible.
+    await choose(pixelFrame, "flash");
+    equal(mapLoads("flash"), 0);
+    await act(() => regionsMode.click());
+    await settleUntil(() => mapLoads("flash") > 0, "the map never loaded the frame chosen in Pixels");
+    equal(regionFrame.value, "flash");
+
+    // Named regions -> Pixels: the pixel editor shows the map's frame, and reads it only once it is visible.
+    await choose(regionFrame, "still");
+    const hiddenPixelReads = pixelLoads("still");
+    await act(() => pixelsMode.click());
+    await settleUntil(() => pixelLoads("still") > hiddenPixelReads, "the pixel editor never loaded the frame chosen in the map");
+    equal(pixelFrame.value, "still");
+    equal(pixelLoads("still") - hiddenPixelReads, 1);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("crop commands are unavailable in Pixels mode and return in Named regions mode", async () => {
+  const { port } = framePort();
+  const s = await setup(null, SOURCE, null, port);
+  try {
+    const create = () => s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createWholeCanvasRegion"]');
+    const applyCrop = () => s.root.querySelector<HTMLButtonElement>('[data-command="artworkSource.applyRegionCrop"]');
+    equal(create()?.disabled, true);
+    equal(applyCrop()?.disabled, true);
+    const regionsMode = [...s.root.querySelectorAll<HTMLButtonElement>(".tkr-artwork-source-modes button")].find(button => button.textContent === "Named regions");
+    ok(regionsMode);
+    await act(() => regionsMode.click());
+    equal(create()?.disabled, false);
+    equal(applyCrop()?.disabled, false);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
 
 test("scalar name drafts isolate equal IDs through apply, discard, history and save", async () => {
   const s = await setup(null, SHARED_ID_SOURCE);
@@ -431,7 +524,6 @@ test("registered crop commands preserve every axis draft edited during delayed a
       equal(cropForStep()?.querySelector<HTMLInputElement>(`input[name="${step.pendingAxis.toLowerCase()}"]`)?.value, step.pending,
         `a newer ${step.pendingAxis} draft must survive the earlier acknowledgment`);
     }
-    ok(s.root.textContent?.includes("Pixel drawing, recipes and generated outputs are not authored by this view."));
     equal(s.save.disabled, true, "the remaining unapplied axis draft blocks Save");
   } finally {
     s.handle.dispose();
@@ -458,7 +550,7 @@ test("a stale crop draft survives a second view's geometry edit until registered
     await type(firstWidth, "3");
 
     s.gate.delayed = false;
-    await act(() => { secondHandle = mount(secondRoot, { document: s.view, services: s.services }); });
+    await act(() => { secondHandle = mount(secondRoot, { document: s.view, services: s.services, nativeRegionBrushAuthoring: null }); });
     ok(secondHandle !== undefined);
     const secondCrop = [...secondRoot.querySelectorAll<HTMLElement>('section[aria-label="Artwork frames"] fieldset')]
       .find((field) => field.textContent?.includes("bank crop"));
@@ -670,6 +762,277 @@ test("region UUID generation skips active, retired, and concurrently reserved ID
       await s.pending.settle("query");
     });
     Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: originalUuid });
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+test("native brush creation aborts when its selected frame changes", async () => {
+  let signal: AbortSignal | undefined;
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 4,
+    create: (_request, readSignal) => {
+      signal = readSignal as AbortSignal;
+      return new Promise<never>(() => undefined);
+    },
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, MULTIFRAME_SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    ok(signal);
+    const frame = s.root.querySelector<HTMLSelectElement>('select[aria-label="Artwork frame"]');
+    ok(frame);
+    await act(() => {
+      frame.value = "flash";
+      frame.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    equal(signal.aborted, true);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("partial native brush creation reports checkpoint state and cannot be selected", async () => {
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 8,
+    create: async () => platformOk({
+      tilesetPath: "Tiles/Bank.tkrtst", artworkPath: "Art/Bank.tkrart", width: 1, height: 1,
+      checkpoint: {
+        schema: 3, writeMode: "create-only", id: "partial", reason: "named", time: "", name: "brush",
+        restores: null, uncovered: [],
+        files: [{ path: "Tiles/Bank.tkrtst", before: null, after: null, status: "writing", message: "pending receipt" }],
+      },
+    } as never),
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    await settleUntil(() => s.root.textContent?.includes("creation is incomplete") === true);
+    const use = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.useNativeBrush"]');
+    ok(use);
+    equal(use.disabled, true);
+    ok(s.root.textContent?.includes("writing"));
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("an acknowledged native brush selection stays truthful when source change aborts before its reply", async () => {
+  let selected = "";
+  let revision = 12;
+  let signal: AbortSignal | undefined;
+  let finishSelection: (() => void) | undefined;
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => revision,
+    create: async () => platformOk({
+      tilesetPath: "Tiles/Bank.tkrtst", artworkPath: "Art/Bank.tkrart", width: 1, height: 1,
+      checkpoint: {
+        schema: 3, writeMode: "create-only", id: "complete", reason: "named", time: "", name: "brush",
+        restores: null, uncovered: [],
+        files: [
+          { path: "Tiles/Bank.tkrtst", before: null, after: null, status: "written", message: null },
+          { path: "Art/Bank.tkrart", before: null, after: null, status: "written", message: null },
+        ],
+      },
+    } as never),
+    select: (path, readSignal) => {
+      selected = path;
+      revision += 1;
+      signal = readSignal as AbortSignal;
+      return new Promise((resolve) => { finishSelection = () => resolve(platformOk(undefined)); });
+    },
+  };
+  const s = await setup(null, SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    await settleUntil(() => s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.useNativeBrush"]')?.disabled === false);
+    const use = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.useNativeBrush"]');
+    ok(use);
+    await act(() => use.click());
+
+    equal(selected, "Tiles/Bank.tkrtst");
+    ok(signal);
+    await act(() => { ok(s.model.apply({ type: "grow-artwork-source-canvas", previousCanvas: [4, 4], canvas: [5, 4] }).ok); });
+    equal(signal.aborted, true, "source change requested cancellation before the selection receipt");
+    await act(() => finishSelection?.());
+    await settleUntil(() => s.root.textContent?.includes("No scene cells were stamped.") === true);
+    ok(s.root.textContent?.includes("Tiles/Bank.tkrtst selected in the shared project browser"));
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+test("native brush creation aborts when the artwork source changes", async () => {
+  let signal: AbortSignal | undefined;
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 5,
+    create: (_request, readSignal) => {
+      signal = readSignal as AbortSignal;
+      return new Promise<never>(() => undefined);
+    },
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    ok(signal);
+    await act(() => { ok(s.model.apply({ type: "grow-artwork-source-canvas", previousCanvas: [4, 4], canvas: [5, 4] }).ok); });
+    equal(signal.aborted, true);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+test("a pending crop edit in the shared edit registry blocks native brush creation", async () => {
+  let createCalls = 0;
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 5,
+    create: async () => {
+      createCalls += 1;
+      return new Promise<never>(() => undefined);
+    },
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, SOURCE, authoring);
+  let stopPendingCropEdit = s.pending.register({
+    busy: () => false,
+    holdsDraft: () => true,
+    idle: async () => undefined,
+  });
+  const name = s.root.querySelector<HTMLInputElement>('input[name="native-brush-file-name"]');
+  ok(name);
+  await type(name, "pending-crop");
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    equal(create.disabled, true, "a registered crop draft disables creation");
+    await act(() => create.click());
+    equal(createCalls, 0, "creation is not dispatched while a crop draft is held");
+    stopPendingCropEdit();
+
+    const cropX = s.root.querySelector<HTMLInputElement>('[data-artwork-frame="still"][data-artwork-region="bank"] input[name="x"]');
+    ok(cropX);
+    await type(cropX, "1");
+    equal(create.disabled, true, "an unapplied crop edit disables creation");
+    await act(() => create.click());
+    equal(createCalls, 0, "an unapplied crop edit cannot dispatch creation");
+  } finally {
+    stopPendingCropEdit();
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("native brush creation captures the accepted source revision and cancels when it advances", async () => {
+  let revision = 5;
+  let request: Parameters<NativeRegionBrushAuthoring["create"]>[0] | undefined;
+  let signal: AbortSignal | undefined;
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => revision,
+    create: (received, readSignal) => {
+      request = received;
+      signal = readSignal as AbortSignal;
+      return new Promise<never>(() => undefined);
+    },
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    equal(request?.expectedRevision, 5, "the dispatched request captures the currently accepted source revision");
+    ok(signal && !signal.aborted);
+
+    await act(() => {
+      ok(s.model.apply({ type: "grow-artwork-source-canvas", previousCanvas: [4, 4], canvas: [5, 4] }).ok);
+      revision = 6;
+    });
+    equal(revision, 6);
+    equal(request?.expectedRevision, 5, "the in-flight request remains bound to its older accepted revision");
+    equal(signal.aborted, true, "advancing the accepted source revision cancels that request");
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("a completed host receipt stays visible when source change precedes its acknowledgement", async () => {
+  let signal: AbortSignal | undefined;
+  let acknowledge!: () => void;
+  const acknowledgement = new Promise<void>((resolve) => { acknowledge = resolve; });
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 5,
+    create: async (_request, readSignal) => {
+      signal = readSignal as AbortSignal;
+      const completed = platformOk<NativeRegionBrushCreation>({
+        tilesetPath: "Tiles/region-brush.tkrtst", artworkPath: "Tiles/region-brush/source.tkrart", width: 1, height: 1,
+        checkpoint: {
+          schema: 3, writeMode: "create-only", creationPolicy: "native-region-brush", id: "late-complete", reason: "named", time: "2026-12-04T00:00:00Z", name: "brush",
+          restores: null, uncovered: [],
+          files: [
+            { path: "Tiles/region-brush/source.tkrart", before: null, after: "a".repeat(64), status: "written", message: null },
+            { path: "Tiles/region-brush/cell-1-1.tkrtle", before: null, after: "b".repeat(64), status: "written", message: null },
+            { path: "Tiles/region-brush.tkrtst", before: null, after: "c".repeat(64), status: "written", message: null },
+          ],
+        },
+      });
+      // Publication has completed; only delivery of its receipt is held.
+      await acknowledgement;
+      return completed;
+    },
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, SOURCE, authoring);
+  try {
+    const create = s.root.querySelector<HTMLButtonElement>('[data-command="artworkRegionMap.createNativeBrush"]');
+    ok(create);
+    await act(() => create.click());
+    ok(signal && !signal.aborted);
+    await act(() => { ok(s.model.apply({ type: "grow-artwork-source-canvas", previousCanvas: [4, 4], canvas: [5, 4] }).ok); });
+    equal(signal.aborted, true, "source change requests cancellation before receipt delivery");
+    await act(async () => { acknowledge(); await Promise.resolve(); });
+    await settleUntil(() => s.root.textContent?.includes("Cancellation was requested, but the creation result completed.") === true);
+    ok(s.root.textContent?.includes("Created 1 × 1 native brush at Tiles/region-brush.tkrtst."));
+    ok(s.root.textContent?.includes("All 3 native files were written"));
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("native brush plan discloses padded cells, replacement race, and separate build target", async () => {
+  const nonalignedSource = SOURCE.replace("canvas: [4, 4]", "canvas: [40, 40]").replace("rect: [0, 0, 4, 4]", "rect: [0, 0, 35, 33]");
+  const authoring: NativeRegionBrushAuthoring = {
+    revision: () => 1,
+    create: async () => platformOk({} as never),
+    select: async () => platformOk(undefined),
+  };
+  const s = await setup(null, nonalignedSource, authoring);
+  try {
+    const plan = s.root.querySelector('[aria-label="Planned native brush files"]');
+    ok(plan);
+    ok(plan.textContent?.includes("Selected crop: 35 × 33 px"));
+    ok(plan.textContent?.includes("2 × 2 cells at 32 × 32 px each (64 × 64 px)"));
+    ok(plan.textContent?.includes("transparent padding on the right or bottom"));
+    ok(s.root.querySelector(".tkr-artwork-native-brush-warning")?.textContent?.includes("A file created after the check but before its write may be replaced"));
+    const plannedFiles = [...plan.querySelectorAll("li")].map((item) => item.textContent);
+    ok(plannedFiles.includes("Tiles/region-brush.tkrtst"), "the native tileset is a planned creation");
+    ok(!plannedFiles.includes("Tiles/region-brush.tst"), "the generated target is not created with the brush");
+    const laterOutput = [...plan.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.includes("separate later scene-build output target"));
+    ok(laterOutput?.textContent?.includes("Tiles/region-brush.tst"), "the generated target is disclosed separately");
+  } finally {
     s.handle.dispose();
     s.root.remove();
   }

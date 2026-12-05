@@ -1,10 +1,13 @@
+import { webCheckpointCreationRevalidator, webCheckpointEnvironment } from "./checkpoints.ts";
 import { checkpointArtworkSourceRevision } from "./artwork-source-checkpoint.ts";
-import { webCheckpointEnvironment } from "./checkpoints.ts";
-import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileBitmap, resolveDocumentPath, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
+import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, projectLayoutOwnerForDocumentPath, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileBitmap, resolveDocumentPath, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type ProjectLayoutOwner, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
 import { createTileDestinationService, growTilesetSheet, saveTilesetSheetBrush, type TileDestinationService, type TilesetArtDocument, type TilesetSheetBrushAction, type TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
-import type { AudioOutputApi, Capability, ClipboardService, DialogService, ImageExportService, LanguageService, OutsideFile, PackageExportService, PlatformResult, PlatformServices, ProjectHandle } from "@tk-reawakened/platform-services";
+import type { AudioOutputApi, Capability, ClipboardService, DialogService, ImageExportService, LanguageService, OutsideFile, PackageExportService, PlatformResult, PlatformServices, ProjectHandle, ReadSignal } from "@tk-reawakened/platform-services";
 import { audioOutputFromApi, bindProjectFileSystem, clipboardFromApi, platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createBrowserSession, mount, type AnimationViewDocument, type ArtworkSourceViewDocument, type AuditionPanel, type BattleBackgroundViewDocument, type BoardPreferencesSource, type BoardViewDocument, type BrowserSession, type NativeClipViewDocument, type NativeGeometryViewDocument, type NativeSkinViewDocument, type ProgramPreferencesSource, type ProgramViewDocument, type SourceVisit, type SpecialMoveViewDocument, type SpriteViewDocument, type StatusEffectViewDocument, type TextSurfaceFactory, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { createWebNativeRegionBrushAuthoring } from "./native-region-brush-authoring.ts";
+import { createArtworkPixelAuthoring } from "@tk-reawakened/editor-model";
+import type { ArtworkSourceDocument } from "@tk-reawakened/editor-model";
 import { canPickFile, createPageDialogs, pickOutsideFile } from "./dialogs.ts";
 import { createWebFileSystem, readBoundedWebProjectFile } from "./filesystem.ts";
 import { createWebLanguageService, notifyOnChange, type WebLanguageService } from "./language.ts";
@@ -27,6 +30,8 @@ export interface WebProject {
   readonly project: ProjectHandle;
   readonly sessionCopy: boolean;
   readonly workspace: DocumentWorkspace;
+  /** Whether this host session still owns the project, including across in-flight recovery writes. */
+  isCurrent(): boolean;
   /** Default browser state for views without an owning game; game views use `browserSessionForGame`. */
   readonly browserSession: BrowserSession;
   /** Browser navigation and marks, retained separately for each owning main game in this project. */
@@ -241,11 +246,13 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
   let policy = historyPolicyOf(preferences);
   preferences.subscribe(() => { policy = historyPolicyOf(preferences); });
   void preferences.refresh().then(() => { policy = historyPolicyOf(preferences); });
+  let made!: WebProject;
   let artworkCheckpoints: CheckpointGroups | null = null;
   const workspace = createDocumentWorkspace({
     projectId: project.id,
     services: { fs, dialogs, capabilities },
     historyPolicy: () => policy,
+    revalidateCheckpointCreation: (creationPolicy, targets) => webCheckpointCreationRevalidator(made)(creationPolicy, targets),
     beforeDocumentWrite: async (path, previous, reason, groupId) => {
       if (groupId !== null || (reason !== "checkpoint" && reason !== "before-conflict-resolution") || !/\.tkrart$/i.test(path)) return { ok: true };
       const checkpoints = artworkCheckpoints;
@@ -292,7 +299,7 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
     ...(language === undefined ? {} : { language }),
   };
   const browserSession = createBrowserSession();
-  const made = { services, project, sessionCopy: false, workspace, browserSession, browserSessionForGame: browserSessionResolver(project.id, browserSession), codeEditor: options.codeEditor ?? null, setRunPresenter: (presenter: RunPresenter | null) => { runPresenter = presenter; }, deactivate: () => { active = false; workspace.dispose(); } };
+  made = { services, project, sessionCopy: false, workspace, browserSession, browserSessionForGame: browserSessionResolver(project.id, browserSession), codeEditor: options.codeEditor ?? null, isCurrent: () => active, setRunPresenter: (presenter: RunPresenter | null) => { runPresenter = presenter; }, deactivate: () => { active = false; workspace.dispose(); } };
   // Use a disk-backed checkpoint environment: the workspace's history view may expose the open document's unsaved text.
   artworkCheckpoints = createCheckpointGroups(webCheckpointEnvironment(made));
   projectPreferenceModels.set(made, preferences);
@@ -354,7 +361,10 @@ export function createSessionCopy(fileName: string, bytes: Uint8Array, options: 
   let policy = historyPolicyOf(preferences);
   preferences.subscribe(() => { policy = historyPolicyOf(preferences); });
   void preferences.refresh().then(() => { policy = historyPolicyOf(preferences); });
-  const workspace = createDocumentWorkspace({ projectId: project.id, services: { fs, dialogs, capabilities }, historyPolicy: () => policy });
+  let made!: WebProject;
+  const workspace = createDocumentWorkspace({ projectId: project.id, services: { fs, dialogs, capabilities }, historyPolicy: () => policy,
+    revalidateCheckpointCreation: (creationPolicy, targets) => webCheckpointCreationRevalidator(made)(creationPolicy, targets),
+  });
   const services: PlatformServices = {
     capabilities,
     fs,
@@ -368,7 +378,7 @@ export function createSessionCopy(fileName: string, bytes: Uint8Array, options: 
     ...(audioOutput === null ? {} : { audioOutput }),
   };
   const browserSession = createBrowserSession();
-  const made = { services, project, sessionCopy: true, workspace, browserSession, browserSessionForGame: browserSessionResolver(project.id, browserSession), codeEditor: options.codeEditor ?? null, setRunPresenter: () => {}, deactivate: () => { active = false; workspace.dispose(); } };
+  made = { services, project, sessionCopy: true, workspace, browserSession, browserSessionForGame: browserSessionResolver(project.id, browserSession), codeEditor: options.codeEditor ?? null, isCurrent: () => active, setRunPresenter: () => {}, deactivate: () => { active = false; workspace.dispose(); } };
   projectPreferenceModels.set(made, preferences);
   return made;
 }
@@ -510,6 +520,7 @@ function viewDocumentFor(project: WebProject, document: AnyDocument, projectLayo
   };
   return view;
 }
+
 const boardPreferenceSources = new WeakMap<WebProject, BoardPreferencesSource>();
 
 /** The board-editor preferences of a project, read from its settings (T-33) once and shared by every board view of it. */
@@ -582,6 +593,8 @@ export function mountDocumentView(
   /** Where this document's folders are now; the host re-resolves them when a mounted view is refreshed. */
   resolveLayout?: () => Promise<ProjectLayout>,
   boardWorkspace?: ViewContext["boardWorkspace"],
+  projectOwner: ProjectLayoutOwner | null = null,
+  resolveOwner?: (path: string) => Promise<ProjectLayoutOwner | null>,
 ): DocumentView {
   const dialogs = project.services.dialogs;
   // A session copy can read the selected image without enabling asset copies into project folders.
@@ -654,7 +667,7 @@ export function mountDocumentView(
   const show = (container: HTMLElement): void => {
     if (disposed || mounted !== null) throw new Error("Cannot show a disposed or already mounted editor view.");
     mounted = document.kind === "terrain-scene"
-      ? mountWebTerrainScene(container, project, asTerrainSceneDocument(document), main, browserLayout.projectFolder, openSource === undefined ? undefined : (path) => openSource({ path, tile: null }))
+      ? mountWebTerrainScene(container, project, asTerrainSceneDocument(document), main, browserLayout.projectFolder, projectOwner, resolveOwner, openSource === undefined ? undefined : (path) => openSource({ path, tile: null }))
       : mount(container, {
       document: viewDocumentFor(project, document, browserLayout, importBoard, runUpgradeCommand),
       services: project.services,
@@ -677,6 +690,10 @@ export function mountDocumentView(
       },
       // The workspace waits for these edits before Save All, close, revert and Save As read the document (#2613).
       pendingEdits: project.workspace.pendingEdits(document),
+      nativeRegionBrushAuthoring: createWebNativeRegionBrushAuthoring(project, document, main, () => disposed, resolveOwner),
+      ...(document.kind === "artwork-source" ? {
+        nativeArtworkPixelAuthoring: createArtworkPixelAuthoring(document as ArtworkSourceDocument, { fs: project.services.fs }),
+      } : {}),
       ...(navigation === undefined ? {} : { navigation }),
       ...(audition === undefined ? {} : { audition }),
       ...(boardWorkspace === undefined ? {} : { boardWorkspace }),

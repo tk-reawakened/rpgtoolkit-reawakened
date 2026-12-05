@@ -88,7 +88,7 @@ export {
 } from "./native-asset-geometry.ts";
 export {
   SCENE_CONTRACT, SCENE_VERSION,
-  readScene, writeScene, checkScene, setSceneProperty, setSceneTerrain, sceneFindings,
+  readScene, writeScene, checkScene, setSceneProperty, setSceneTerrain, setSceneTileOverrides, sceneFindings,
   sceneNativeReferences, sceneCellCount, formatScenePath, formatSceneProblems,
   type Scene, type SceneProblem, type SceneReadResult, type SceneWriteResult,
   type SceneEditResult, type SceneEditValue, type ScenePath, type ScenePlacedPack, type SceneProjection,
@@ -129,3 +129,4 @@ export {
   type ArtworkLayer, type ArtworkRegion, type ArtworkFrame, type ArtworkCel, type ArtworkRegionRect,
   type ArtworkSample, type ArtworkRecipe, type ArtworkPatch,
 } from "./artwork-source.ts";
+export { insertArtworkSourceLayer } from "./artwork-source-pixel-layer.ts";

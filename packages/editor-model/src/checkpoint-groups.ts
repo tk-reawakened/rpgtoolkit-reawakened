@@ -1,5 +1,7 @@
 import { foldPath, readTileset, utf8Decode, utf8Encode, writeTileset } from "@tk-reawakened/core";
-import { platformError, platformOk, type FileSystemService, type PlatformResult } from "@tk-reawakened/platform-services";
+import { platformError, platformOk, type FileSystemService, type PlatformResult, type ReadSignal } from "@tk-reawakened/platform-services";
+import { withTilesetProjectWriteLock } from "./project-path-write-lock.ts";
+import { withSceneBuildProjectWrite } from "./scene-build-ownership.ts";
 import type { HistoryWriteContext } from "./document-history.ts";
 
 type RetainedSlots = readonly [first: number, last: number];
@@ -18,7 +20,11 @@ export interface CheckpointFile {
 }
 export interface CheckpointUncovered { readonly path: string; readonly reason: "type" | "size"; readonly size: number }
 export interface CheckpointGroup {
-  schema: 1 | 2;
+  schema: 1 | 2 | 3;
+  /** Legacy schema 1/2 manifests decode as replacement mode. */
+  writeMode: "replace" | "create-only";
+  /** Domain authority required when recovering policy-bound creation groups. */
+  creationPolicy: CheckpointCreationPolicy | null;
   id: string;
   reason: "before-wizard" | "before-script" | "before-restore" | "named";
   time: string;
@@ -35,6 +41,11 @@ export interface CheckpointProblem {
   readonly deletable: boolean;
 }
 export type CheckpointEntry = CheckpointGroup | CheckpointProblem;
+export type CheckpointCreationPolicy = "native-region-brush";
+export interface CheckpointCreationAuthority {
+  readonly guard: (path: string, bytes: Uint8Array) => Promise<string | null>;
+  readonly isCurrent: (() => boolean) | null;
+}
 export interface CheckpointTarget { readonly path: string; readonly bytes: Uint8Array | null; readonly expectedBefore?: Uint8Array | null; readonly dependsOn?: readonly string[] }
 export interface CheckpointEnvironment {
   readonly fs: FileSystemService;
@@ -51,10 +62,27 @@ export interface CheckpointEnvironment {
   readonly current?: (path: string) => Promise<Uint8Array | null>;
   /** A host may route an authoritative open document through accepted edits and normal save. */
   readonly write?: (path: string, bytes: Uint8Array | null, context: HistoryWriteContext) => Promise<PlatformResult<void>>;
+  /** Rebuild current source/output authority before retrying policy-bound creation groups. */
+  readonly revalidateCreation?: (
+    policy: CheckpointCreationPolicy,
+    targets: readonly CheckpointTarget[],
+  ) => Promise<CheckpointCreationAuthority | null>;
 }
 const ROOT = ".tkr-history";
 const digestPattern = /^[a-f0-9]{64}$/;
 const idPattern = /^[a-zA-Z0-9-]+$/;
+const checkpointRecord = (group: CheckpointGroup): CheckpointGroup | Omit<CheckpointGroup, "writeMode" | "creationPolicy"> => {
+  if (group.schema === 3) return group;
+  const { writeMode, creationPolicy, ...legacy } = group;
+  void writeMode;
+  void creationPolicy;
+  return legacy;
+};
+const neverAbortedRead: ReadSignal = {
+  aborted: false,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+};
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
 function validPath(path: string): boolean {
   return path.length > 0 && !/[\\\u0000-\u001f:]/.test(path) && path.split("/").every((part) => part !== "" && part !== "." && part !== "..") && foldPath(path.split("/")[0]!) !== ROOT;
@@ -173,11 +201,21 @@ function protectSavedSlots(path: string, saved: Uint8Array | null, wanted: Uint8
     ? { keep: { status: "already-as-wanted", message: keptSlots(retained) } }
     : { bytes, retained };
 }
-function requireCurrentProject(isCurrent: (() => boolean) | undefined): void {
+function requireCurrentProject(isCurrent: (() => boolean) | null | undefined): void {
   if (isCurrent?.() === false) throw new Error("The selected project changed; no further files were written.");
 }
 
 const projectOperations = new WeakMap<FileSystemService, Map<string, Promise<void>>>();
+const progressSequences = new WeakMap<FileSystemService, Map<string, bigint>>();
+const fileIndices = new WeakMap<CheckpointGroup, Map<string, number>>();
+function fileIndexByPath(group: CheckpointGroup): Map<string, number> {
+  let indices = fileIndices.get(group);
+  if (indices === undefined) {
+    indices = new Map(group.files.map((file, index) => [foldPath(file.path), index]));
+    fileIndices.set(group, indices);
+  }
+  return indices;
+}
 
 /** Whole-byte, SHA-256 deduplicated groups. No retention policy and no atomic rollback promise. */
 export function createCheckpointGroups(env: CheckpointEnvironment) {
@@ -189,24 +227,43 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     list: (path: string) => fs.listProject(projectId, path),
     delete: (path: string) => fs.deleteProject(projectId, path),
   };
+  const nextSequences = progressSequences.get(fs) ?? new Map<string, bigint>();
+  progressSequences.set(fs, nextSequences);
   const ensureHistory = async (path: string): Promise<void> => { unwrap(await history.createFolder(path)); };
-  const captureManifest = async (group: CheckpointGroup, isCurrent?: () => boolean): Promise<void> => {
+  const captureManifest = async (group: CheckpointGroup, isCurrent?: (() => boolean) | null): Promise<void> => {
     requireCurrentProject(isCurrent);
     await ensureHistory(`${ROOT}/groups`);
     requireCurrentProject(isCurrent);
-    unwrap(await history.write(manifestPath(group.id), utf8Encode(JSON.stringify(group))));
+    unwrap(await history.write(manifestPath(group.id), utf8Encode(JSON.stringify(checkpointRecord(group)))));
   };
-  const persist = async (group: CheckpointGroup): Promise<void> => {
+  const persist = async (group: CheckpointGroup, changed: CheckpointFile): Promise<void> => {
     const directory = `${ROOT}/progress/${group.id}`;
+    const sequenceKey = JSON.stringify([projectId, group.id]);
     await ensureHistory(directory);
-    const entries = await history.list(directory);
-    if (!entries.ok && entries.error.code !== "not-found") throw new Error(entries.error.message);
-    const numbers = entries.ok ? entries.value.map((entry) => Number(entry.name.replace(/\.json$/, ""))).filter(Number.isSafeInteger) : [];
-    const next = Math.max(0, ...numbers) + 1;
-    // Append, never overwrite capture or earlier progress. A torn later record cannot destroy recovery.
-    unwrap(await history.write(`${directory}/${next}.json`, utf8Encode(JSON.stringify(group))));
+    let next = nextSequences.get(sequenceKey);
+    if (next === undefined) {
+      const entries = await history.list(directory);
+      if (!entries.ok && entries.error.code !== "not-found") throw new Error(entries.error.message);
+      const numbers = entries.ok
+        ? entries.value.filter((entry) => entry.kind === "file" && /^\d+\.json$/.test(entry.name))
+          .map((entry) => BigInt(entry.name.slice(0, -5)))
+        : [];
+      next = numbers.reduce((largest, value) => value > largest ? value : largest, 0n) + 1n;
+    }
+    const record = {
+      recordType: "file-progress",
+      version: 1,
+      id: group.id,
+      schema: group.schema,
+      writeMode: group.writeMode,
+      creationPolicy: group.creationPolicy,
+      file: changed,
+    };
+    // Advance before awaiting: a provider may persist the append and still report failure.
+    nextSequences.set(sequenceKey, next + 1n);
+    unwrap(await history.write(`${directory}/${next}.json`, utf8Encode(JSON.stringify(record))));
   };
-  const store = async (bytes: Uint8Array, isCurrent?: () => boolean): Promise<string> => {
+  const store = async (bytes: Uint8Array, isCurrent?: (() => boolean) | null): Promise<string> => {
     const key = await hash(bytes);
     requireCurrentProject(isCurrent);
     await ensureHistory(`${ROOT}/contents`);
@@ -258,18 +315,57 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     if (read.error.code === "not-found") return null;
     throw new Error(read.error.message);
   };
+  const fileEntryExists = async (path: string): Promise<boolean> => {
+    const separator = path.lastIndexOf("/");
+    const parent = separator < 0 ? "" : path.slice(0, separator);
+    const name = path.slice(separator + 1);
+    const listed = await fs.listProject(projectId, parent);
+    if (!listed.ok) {
+      if (listed.error.code === "not-found") return false;
+      throw new Error(listed.error.message);
+    }
+    return listed.value.some((entry) => foldPath(entry.name) === foldPath(name));
+  };
   const currentHash = async (path: string): Promise<string | null> => { const bytes = await current(path); return bytes === null ? null : hash(bytes); };
   const diskHash = async (path: string): Promise<string | null> => {
     const bytes = await savedCurrent(path);
     return bytes === null ? null : hash(bytes);
+  };
+  const boundedDiskHash = async (path: string, expectedLength: number): Promise<string | null> => {
+    const stat = await fs.statProject(projectId, path);
+    if (!stat.ok) {
+      if (stat.error.code === "not-found") return null;
+      throw new Error(stat.error.message);
+    }
+    if (stat.value.kind !== "file" || stat.value.size !== expectedLength) return null;
+    const read = await fs.readProjectBounded(projectId, path, expectedLength, neverAbortedRead);
+    if (!read.ok) {
+      if (read.error.code === "not-found") return null;
+      throw new Error(read.error.message);
+    }
+    if (read.value.byteLength !== expectedLength) return null;
+    return hash(read.value);
   };
   const load = async (id: string): Promise<CheckpointGroup> => {
     if (!idPattern.test(id)) throw new Error("Invalid recovery group identity.");
     const value: unknown = JSON.parse(utf8Decode(unwrap(await history.read(manifestPath(id)))));
     if (typeof value !== "object" || value === null) throw new Error("Invalid recovery manifest.");
     const raw = value as Partial<CheckpointGroup>;
-    const group: CheckpointGroup = { ...raw, name: raw.name ?? null, restores: raw.restores ?? null, uncovered: raw.uncovered ?? [] } as CheckpointGroup;
-    if ((group.schema !== 1 && group.schema !== 2) || group.id !== id || !["before-wizard", "before-script", "before-restore", "named"].includes(group.reason) || typeof group.time !== "string"
+    const group: CheckpointGroup = {
+      ...raw,
+      writeMode: raw.schema === 3 ? raw.writeMode as CheckpointGroup["writeMode"] : "replace",
+      creationPolicy: raw.schema === 3 ? raw.creationPolicy as CheckpointGroup["creationPolicy"] : null,
+      name: raw.name ?? null,
+      restores: raw.restores ?? null,
+      uncovered: raw.uncovered ?? [],
+    } as CheckpointGroup;
+    if ((group.schema !== 1 && group.schema !== 2 && group.schema !== 3)
+      || (group.schema === 3
+        ? group.writeMode !== "replace" && group.writeMode !== "create-only"
+          || group.creationPolicy !== null && group.creationPolicy !== "native-region-brush"
+          || group.creationPolicy !== null && group.writeMode !== "create-only"
+        : "writeMode" in raw || "creationPolicy" in raw)
+      || group.id !== id || !["before-wizard", "before-script", "before-restore", "named"].includes(group.reason) || typeof group.time !== "string"
       || !(group.name === null || typeof group.name === "string") || !(group.restores === null || typeof group.restores === "string")
       || !Array.isArray(group.files) || (group.files.length === 0 && group.reason !== "named") || !Array.isArray(group.uncovered)) throw new Error("Invalid recovery manifest.");
     const seen = new Set<string>();
@@ -282,35 +378,104 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         || !(file.message === null || typeof file.message === "string") || seen.has(foldPath(file.path))) throw new Error("Invalid recovery manifest entry.");
       seen.add(foldPath(file.path));
     }
+    if (group.writeMode === "create-only" && (group.schema !== 3 || group.reason !== "before-wizard"
+      || group.files.some((file) => file.before !== null || file.after === null))) {
+      throw new Error("Invalid creation-only checkpoint manifest.");
+    }
     if (group.schema === 1 && group.files.some((file) => "dependsOn" in file)
       || group.schema === 2 && !group.files.some((file) => (file.dependsOn?.length ?? 0) > 0)) throw new Error("Invalid recovery manifest schema for checkpoint dependencies.");
     for (const file of group.uncovered) {
       if (typeof file !== "object" || file === null || typeof file.path !== "string" || !validPath(file.path)
         || !["type", "size"].includes(file.reason) || !Number.isSafeInteger(file.size) || file.size < 0) throw new Error("Invalid uncovered checkpoint entry.");
     }
+    const capturedFiles = group.files.map((file) => ({
+      ...file,
+      ...(file.dependsOn === undefined ? {} : { dependsOn: [...file.dependsOn] }),
+    }));
+    const capturedIndices = new Map(capturedFiles.map((file, index) => [file.path, index]));
     const progress = await history.list(`${ROOT}/progress/${id}`);
     if (!progress.ok && progress.error.code !== "not-found") throw new Error(progress.error.message);
     if (progress.ok) {
-      const records = progress.value.filter((entry) => entry.kind === "file" && /^\d+\.json$/.test(entry.name)).sort((a, b) => Number(b.name.slice(0, -5)) - Number(a.name.slice(0, -5)));
-      for (const record of records) {
+      const records = progress.value.filter((entry) => entry.kind === "file" && /^\d+\.json$/.test(entry.name));
+      const sequenceKey = JSON.stringify([projectId, id]);
+      const observedNext = records.reduce((largest, entry) => {
+        const sequence = BigInt(entry.name.slice(0, -5));
+        return sequence > largest ? sequence : largest;
+      }, 0n) + 1n;
+      if (observedNext > (nextSequences.get(sequenceKey) ?? 1n)) nextSequences.set(sequenceKey, observedNext);
+      records.sort((a, b) => {
+        const left = BigInt(a.name.slice(0, -5));
+        const right = BigInt(b.name.slice(0, -5));
+        return left < right ? -1 : left > right ? 1 : 0;
+      });
+      type ProgressUpdate = { readonly kind: "event"; readonly index: number; readonly file: CheckpointFile }
+        | { readonly kind: "snapshot"; readonly files: CheckpointFile[] };
+      const parseProgress = (bytes: Uint8Array): ProgressUpdate | null => {
+        const decoded: unknown = JSON.parse(utf8Decode(bytes));
+        if (typeof decoded !== "object" || decoded === null) return null;
+        const value = decoded as Record<string, unknown>;
+        if (value.recordType === "file-progress") {
+          const candidate = value.file;
+          if (value.version !== 1 || value.id !== id || value.schema !== group.schema
+            || value.writeMode !== group.writeMode || value.creationPolicy !== group.creationPolicy
+            || typeof candidate !== "object" || candidate === null) return null;
+          const file = candidate as CheckpointFile;
+          if (typeof file.path !== "string" || !validPath(file.path)
+            || ![file.before, file.after].every((key) => key === null || typeof key === "string" && digestPattern.test(key))
+            || (file.retainedSlots !== undefined && !describesSlots(file.retainedSlots))
+            || (file.dependsOn !== undefined && (!Array.isArray(file.dependsOn) || file.dependsOn.some((path) => typeof path !== "string" || !validPath(path))))
+            || !["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "kept-changed", "uncovered"].includes(file.status)
+            || !(file.message === null || typeof file.message === "string")) return null;
+          const index = capturedIndices.get(file.path);
+          if (index === undefined) return null;
+          const base = capturedFiles[index]!;
+          const afterAllowed = group.writeMode !== "create-only" && group.reason === "before-wizard" || file.after === base.after;
+          if (file.before !== base.before || !afterAllowed
+            || (group.schema === 1 && "dependsOn" in file)
+            || JSON.stringify(file.dependsOn ?? []) !== JSON.stringify(base.dependsOn ?? [])
+            || file.retainedSlots?.[0] !== base.retainedSlots?.[0] || file.retainedSlots?.[1] !== base.retainedSlots?.[1]
+            || group.reason === "before-restore" && notRestored(base) && file.status !== base.status) return null;
+          return { kind: "event", index, file };
+        }
+        const rawUpdate = decoded as Partial<CheckpointGroup>;
+        const update = {
+          ...rawUpdate,
+          writeMode: rawUpdate.schema === 3 ? rawUpdate.writeMode : "replace",
+          creationPolicy: rawUpdate.schema === 3 ? rawUpdate.creationPolicy : null,
+        } as CheckpointGroup;
+        if (update.schema !== group.schema || update.id !== id || update.writeMode !== group.writeMode
+          || update.creationPolicy !== group.creationPolicy || !Array.isArray(update.files) || update.files.length !== capturedFiles.length) return null;
+        if (!update.files.every((file, index) => (group.schema !== 1 || !("dependsOn" in file))
+          && file.path === capturedFiles[index]!.path && file.before === capturedFiles[index]!.before
+          && (file.after === null || digestPattern.test(file.after))
+          && (group.writeMode === "create-only" ? file.before === null && file.after === capturedFiles[index]!.after
+            : group.reason === "before-wizard" || file.after === capturedFiles[index]!.after)
+          && JSON.stringify(file.dependsOn ?? []) === JSON.stringify(capturedFiles[index]!.dependsOn ?? [])
+          && file.retainedSlots?.[0] === capturedFiles[index]!.retainedSlots?.[0]
+          && file.retainedSlots?.[1] === capturedFiles[index]!.retainedSlots?.[1]
+          && ["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "kept-changed", "uncovered"].includes(file.status)
+          && (group.reason !== "before-restore" || !notRestored(capturedFiles[index]!) || file.status === capturedFiles[index]!.status)
+          && (file.message === null || typeof file.message === "string"))) return null;
+        return { kind: "snapshot", files: update.files };
+      };
+      const newerEvents: { readonly index: number; readonly file: CheckpointFile }[] = [];
+      for (let recordIndex = records.length - 1; recordIndex >= 0; recordIndex--) {
+        const record = records[recordIndex]!;
         const bytes = await history.read(`${ROOT}/progress/${id}/${record.name}`);
         if (!bytes.ok) continue;
         try {
-          const update = JSON.parse(utf8Decode(bytes.value)) as CheckpointGroup;
-          if (update.schema !== group.schema || update.id !== id || !Array.isArray(update.files) || update.files.length !== group.files.length) continue;
-          if (!update.files.every((file, i) => (group.schema !== 1 || !("dependsOn" in file))
-            && file.path === group.files[i]!.path && file.before === group.files[i]!.before
-            && (file.after === null || digestPattern.test(file.after))
-            && (group.reason === "before-wizard" || file.after === group.files[i]!.after)
-            && JSON.stringify(file.dependsOn ?? []) === JSON.stringify(group.files[i]!.dependsOn ?? [])
-            && file.retainedSlots?.[0] === group.files[i]!.retainedSlots?.[0]
-            && file.retainedSlots?.[1] === group.files[i]!.retainedSlots?.[1]
-            && ["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "kept-changed", "uncovered"].includes(file.status)
-            && (group.reason !== "before-restore" || !notRestored(group.files[i]!) || file.status === group.files[i]!.status)
-            && (file.message === null || typeof file.message === "string"))) continue;
-          group.files = update.files;
-          break;
+          const update = parseProgress(bytes.value);
+          if (update === null) continue;
+          if (update.kind === "snapshot") {
+            group.files = update.files;
+            break;
+          }
+          newerEvents.push(update);
         } catch { /* A partial progress record leaves the preceding durable record authoritative. */ }
+      }
+      for (let eventIndex = newerEvents.length - 1; eventIndex >= 0; eventIndex--) {
+        const event = newerEvents[eventIndex]!;
+        group.files[event.index] = event.file;
       }
     }
     return group;
@@ -320,7 +485,11 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     readonly restores?: string | null;
     readonly uncovered?: readonly CheckpointUncovered[];
     readonly isolateRefusals?: boolean;
-  } = {}, isCurrent?: () => boolean): Promise<CheckpointGroup> => {
+  } = {}, isCurrent?: (() => boolean) | null, creation?: {
+    readonly guard: (path: string, bytes: Uint8Array) => Promise<string | null>;
+    readonly isCurrent: (() => boolean) | null;
+    readonly policy: CheckpointCreationPolicy | null;
+  }): Promise<CheckpointGroup> => {
     if (targets.length === 0 && reason !== "named") throw new Error("A checkpoint needs at least one destination.");
     const seen = new Set<string>();
     const restoring = reason === "before-restore";
@@ -330,6 +499,10 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       if (seen.has(foldPath(target.path))) throw new Error(`Duplicate destination: ${target.path}`);
       seen.add(foldPath(target.path));
       const dependsOn = "dependsOn" in target ? await Promise.all((target.dependsOn ?? []).map((dependency) => canonical(dependency))) : [];
+      if (creation !== undefined) {
+        if (!("bytes" in target) || target.bytes === null) throw new Error("Creation-only checkpoints require file bytes and cannot delete destinations.");
+        requireCurrentProject(creation.isCurrent);
+      }
       if ("noOp" in target) {
         const receipt = "receipt" in target ? target.receipt : undefined;
         prepared.push({ path: target.path, before: receipt?.before?.slice() ?? null, after: receipt?.after?.slice() ?? null, noOp: target.noOp, dependsOn });
@@ -341,9 +514,16 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         continue;
       }
       const path = restoring ? target.path : await canonical(target.path);
-      if (reason === "before-script" && path !== target.path) throw new Error(spellingChanged(target.path, path));
+      if ((reason === "before-script" || creation !== undefined) && path !== target.path) throw new Error(spellingChanged(target.path, path));
       // Pre-save checkpoints compare persisted bytes instead of an editor's deliberately dirty buffer.
-      const before = reason === "named" && "expectedBefore" in target ? await savedCurrent(path) : await current(path);
+      if (creation !== undefined) {
+        requireCurrentProject(creation.isCurrent);
+        if (await fileEntryExists(path)) throw new Error(`Creation-only destination already exists: ${path}`);
+        requireCurrentProject(creation.isCurrent);
+      }
+      // Creation-only capture proves absence from the namespace; it must not read existing destination bytes.
+      const before = creation !== undefined ? null
+        : reason === "named" && "expectedBefore" in target ? await savedCurrent(path) : await current(path);
       const changed = "expectedBefore" in target && !sameBytes(before, target.expectedBefore);
       let bytes = target.bytes;
       let retainedSlots: RetainedSlots | undefined;
@@ -390,31 +570,35 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     };
     for (const path of dependencies.keys()) visitDependency(path);
     const collisions = prepared.filter((file) => file.before !== null).map((file) => file.path);
-    requireCurrentProject(isCurrent);
-    if (reason === "before-script" ? !await env.consent(collisions, "reviewed-scripts")
-      : reason === "before-wizard" && collisions.length > 0 && !await env.consent(collisions)) {
+    const currentRequest = creation?.isCurrent ?? isCurrent;
+    requireCurrentProject(currentRequest);
+    if (creation === undefined && (reason === "before-script" ? !await env.consent(collisions, "reviewed-scripts")
+      : reason === "before-wizard" && collisions.length > 0 && !await env.consent(collisions))) {
       throw new Error("Cancelled; no target files changed.");
     }
-    requireCurrentProject(isCurrent);
+    requireCurrentProject(currentRequest);
     const id = env.newId();
     if (!idPattern.test(id)) throw new Error("Invalid new checkpoint identity.");
     const known = await history.read(manifestPath(id));
+    requireCurrentProject(currentRequest);
     if (known.ok || known.error.code !== "not-found") throw new Error("Could not reserve a new checkpoint identity.");
     const group: CheckpointGroup = {
-      schema: prepared.some((file) => file.dependsOn.length > 0) ? 2 : 1,
+      schema: creation !== undefined ? 3 : prepared.some((file) => file.dependsOn.length > 0) ? 2 : 1,
+      writeMode: creation === undefined ? "replace" : "create-only",
+      creationPolicy: creation?.policy ?? null,
       id, reason, time: env.time(), name: options.name ?? null, restores: options.restores ?? null,
       files: [], uncovered: [...(options.uncovered ?? [])],
     };
     for (const file of prepared) group.files.push({
       path: file.path,
-      before: file.before === null ? null : await store(file.before, isCurrent),
-      after: file.after === null ? null : await store(file.after, isCurrent),
+      before: file.before === null ? null : await store(file.before, currentRequest),
+      after: file.after === null ? null : await store(file.after, currentRequest),
       status: file.noOp?.status ?? (reason === "named" ? "written" : "pending"),
       message: file.noOp?.message ?? null,
       ...(file.dependsOn.length === 0 ? {} : { dependsOn: file.dependsOn }),
       ...(file.retainedSlots === undefined ? {} : { retainedSlots: file.retainedSlots }),
     });
-    await captureManifest(group, isCurrent);
+    await captureManifest(group, currentRequest);
     return group;
   };
   const dependentsOf = (group: CheckpointGroup, path: string): CheckpointFile[] =>
@@ -443,17 +627,166 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     for (const file of files) visitPrerequisiteFirst(file);
     return ordered;
   };
-  const prerequisitesReady = async (group: CheckpointGroup, file: CheckpointFile): Promise<string | null> => {
+  const prerequisitesReady = async (group: CheckpointGroup, file: CheckpointFile, intended?: readonly Uint8Array[]): Promise<string | null> => {
+    const indices = fileIndexByPath(group);
     for (const path of file.dependsOn ?? []) {
-      const prerequisite = group.files.find((candidate) => foldPath(candidate.path) === foldPath(path));
-      if (prerequisite === undefined || prerequisite.status !== "written" && prerequisite.status !== "already-as-wanted"
-        || await canonical(path) !== prerequisite.path || await diskHash(path) !== prerequisite.after) {
+      const prerequisiteIndex = indices.get(foldPath(path));
+      const prerequisite = prerequisiteIndex === undefined ? undefined : group.files[prerequisiteIndex];
+      if (prerequisiteIndex === undefined || prerequisite === undefined
+        || prerequisite.status !== "written" && prerequisite.status !== "already-as-wanted"
+        || await canonical(path) !== prerequisite.path) {
         return `${file.path} depends on ${path}, which is not at the checkpoint's recorded version.`;
       }
+      const observed = intended === undefined
+        ? await diskHash(path)
+        : await boundedDiskHash(path, intended[prerequisiteIndex]!.byteLength);
+      if (observed !== prerequisite.after) return `${file.path} depends on ${path}, which is not at the checkpoint's recorded version.`;
     }
     return null;
   };
-  const execute = async (group: CheckpointGroup): Promise<CheckpointGroup> => {
+  const executeCreationOnly = async (group: CheckpointGroup, request?: CheckpointCreationAuthority): Promise<CheckpointGroup> => {
+    if (group.schema !== 3 || group.reason !== "before-wizard"
+      || group.files.some((file) => file.before !== null || file.after === null)) {
+      throw new Error("Invalid creation-only checkpoint intent.");
+    }
+    if (!group.files.some((file) => file.status !== "written" && file.status !== "uncovered")) return group;
+    const intended: Uint8Array[] = [];
+    for (const file of group.files) intended.push((await contents(file.after))!);
+    const ordered: CheckpointFile[] = [];
+    const indices = fileIndexByPath(group);
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const visit = (file: CheckpointFile): void => {
+      const key = foldPath(file.path);
+      if (visiting.has(key)) throw new Error("Checkpoint dependencies must not contain a cycle.");
+      if (visited.has(key)) return;
+      visiting.add(key);
+      for (const dependency of file.dependsOn ?? []) {
+        const prerequisiteIndex = indices.get(foldPath(dependency));
+        const prerequisite = prerequisiteIndex === undefined ? undefined : group.files[prerequisiteIndex];
+        if (prerequisite === undefined) throw new Error("Checkpoint dependency does not name a file in its group.");
+        visit(prerequisite);
+      }
+      visiting.delete(key);
+      visited.add(key);
+      ordered.push(file);
+    };
+    for (const file of group.files) visit(file);
+    if (request === undefined && group.creationPolicy !== null) {
+      if (group.creationPolicy !== "native-region-brush") throw new Error(`Unsupported checkpoint creation policy: ${String(group.creationPolicy)}.`);
+      const revalidator = env.revalidateCreation;
+      if (revalidator === undefined) throw new Error("The native region brush recovery validator is unavailable; no files were written.");
+      const targets: CheckpointTarget[] = group.files.map((file, index) => ({
+        path: file.path,
+        bytes: intended[index]!,
+        expectedBefore: null,
+        ...(file.dependsOn === undefined ? {} : { dependsOn: [...file.dependsOn] }),
+      }));
+      let authority: CheckpointCreationAuthority | null;
+      try {
+        authority = await revalidator(group.creationPolicy, targets);
+      } catch (error) {
+        throw new Error(`The native region brush recovery validator failed: ${message(error)}; no files were written.`);
+      }
+      if (authority === null) throw new Error("The native region brush recovery validator refused the current source graph or output claims; no files were written.");
+      request = authority;
+    }
+    for (const file of ordered) {
+      if (file.status === "written" || file.status === "uncovered") continue;
+      const index = indices.get(foldPath(file.path))!;
+      const bytes = intended[index]!;
+      const previousStatus = file.status;
+      const uncertain = previousStatus === "writing";
+      let writeInvoked = false;
+      let writeIntentRecorded = false;
+      try {
+        requireCurrentProject(request?.isCurrent);
+        const dependencyRefusal = await prerequisitesReady(group, file, intended);
+        if (dependencyRefusal !== null) throw new Error(dependencyRefusal);
+        file.status = "writing";
+        file.message = null;
+        try {
+          await persist(group, file);
+          writeIntentRecorded = true;
+        } catch (error) {
+          file.status = previousStatus;
+          file.message = `Could not record the write intent: ${message(error)}`;
+          break;
+        }
+        const refused = await env.guard(file.path, false, bytes);
+        if (refused !== null) throw new Error(refused);
+        requireCurrentProject(request?.isCurrent);
+        const requestRefusal = request === undefined ? null : await request.guard(file.path, bytes);
+        if (requestRefusal !== null) throw new Error(requestRefusal);
+        requireCurrentProject(request?.isCurrent);
+        const finalDependencyRefusal = await prerequisitesReady(group, file, intended);
+        if (finalDependencyRefusal !== null) throw new Error(finalDependencyRefusal);
+        requireCurrentProject(request?.isCurrent);
+        if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
+        requireCurrentProject(request?.isCurrent);
+        if (await fileEntryExists(file.path)) throw new Error(`Creation-only destination already exists: ${file.path}`);
+        const finalRequestRefusal = request === undefined ? null : await request.guard(file.path, bytes);
+        if (finalRequestRefusal !== null) throw new Error(finalRequestRefusal);
+        requireCurrentProject(request?.isCurrent);
+        if (await prerequisitesReady(group, file, intended) !== null) {
+          throw new Error(`${file.path} cannot be written because a dependency changed during the final check.`);
+        }
+        if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
+        requireCurrentProject(request?.isCurrent);
+        const finalRefusal = await env.guard(file.path, false, bytes);
+        if (finalRefusal !== null) throw new Error(finalRefusal);
+        requireCurrentProject(request?.isCurrent);
+        let result: PlatformResult<void>;
+        if (env.write === undefined) {
+          writeInvoked = true;
+          result = await fs.writeProject(projectId, file.path, bytes);
+        } else {
+          result = await env.write(file.path, bytes, {
+            groupId: group.id,
+            expected: null,
+            isCurrent: request?.isCurrent ?? null,
+            onTargetWriteStart: () => { writeInvoked = true; },
+          });
+        }
+        unwrap(result);
+      } catch (error) {
+        let uncertainWrite = uncertain;
+        let failure = message(error);
+        if (writeInvoked) {
+          try {
+            uncertainWrite = await fileEntryExists(file.path);
+          } catch (probeError) {
+            uncertainWrite = true;
+            failure += `; destination absence could not be confirmed: ${message(probeError)}`;
+          }
+          if (uncertainWrite) failure += "; write outcome is uncertain.";
+        }
+        file.status = writeInvoked
+          ? uncertainWrite ? "writing" : "failed"
+          : previousStatus;
+        file.message = failure;
+        if (writeIntentRecorded || writeInvoked) {
+          try { await persist(group, file); } catch (historyError) { file.message += `; recovery progress could not be saved: ${message(historyError)}`; }
+        }
+        break;
+      }
+      file.status = "written";
+      file.message = "Written";
+      try {
+        await persist(group, file);
+      } catch (error) {
+        file.status = "writing";
+        file.message = `Write receipt could not be saved; the destination is uncertain: ${message(error)}`;
+        break;
+      }
+    }
+    return group;
+  };
+  const execute = async (group: CheckpointGroup, request?: {
+    readonly guard: (path: string, bytes: Uint8Array) => Promise<string | null>;
+    readonly isCurrent: (() => boolean) | null;
+  }): Promise<CheckpointGroup> => {
+    if (group.writeMode === "create-only") return executeCreationOnly(group, request);
     if (group.reason === "before-script") throw new Error("Script checkpoints are restore-only. Review the current programs to apply again.");
     const ordered = group.schema === 2 ? { discardHistory: true } : undefined;
     for (const file of group.files) {
@@ -492,7 +825,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         if (group.reason === "before-restore" && now === file.after && (group.schema !== 2 && !isTileset(file.path) || await diskHash(file.path) === now)) {
           file.status = "already-as-wanted";
           file.message = file.retainedSlots === undefined ? "Already as wanted" : keptSlots(file.retainedSlots);
-          await persist(group);
+          await persist(group, file);
           continue;
         }
         if (group.reason === "before-restore" && now !== file.before && !interrupted) {
@@ -511,7 +844,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         }
         file.status = "writing";
         file.message = null;
-        await persist(group);
+        await persist(group, file);
         const bytes = intended[index]!;
         const lateRefusal = await env.guard(file.path, bytes === null, bytes, ordered);
         if (lateRefusal !== null) throw new Error(lateRefusal);
@@ -533,9 +866,20 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         }
         const lateDependencyRefusal = await prerequisitesReady(group, file);
         if (lateDependencyRefusal !== null) throw new Error(lateDependencyRefusal);
+        if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
+        const finalRefusal = await env.guard(file.path, bytes === null, bytes, ordered);
+        if (finalRefusal !== null) throw new Error(finalRefusal);
+        if (await prerequisitesReady(group, file) !== null) {
+          throw new Error(`${file.path} cannot be written because a dependency changed during the final check.`);
+        }
+        if (await canonical(file.path) !== file.path) throw new Error(`Destination spelling changed: ${file.path}`);
+        const lastRefusal = await env.guard(file.path, bytes === null, bytes, ordered);
+        if (lastRefusal !== null) throw new Error(lastRefusal);
         if (env.write !== undefined) unwrap(await env.write(file.path, bytes, {
           groupId: group.id,
           expected,
+          isCurrent: null,
+          onTargetWriteStart: null,
           ...ordered,
         }));
         else if (bytes !== null) unwrap(await fs.writeProject(projectId, file.path, bytes));
@@ -543,11 +887,11 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         file.status = "written";
         file.message = file.retainedSlots !== undefined ? `Restored earlier pixels. ${keptSlots(file.retainedSlots)}`
           : group.reason === "before-restore" ? "Restored" : "Written";
-        await persist(group);
+        await persist(group, file);
       } catch (error) {
         file.status = "failed";
         file.message = message(error);
-        try { await persist(group); } catch (historyError) { file.message += `; recovery progress could not be saved: ${message(historyError)}`; }
+        try { await persist(group, file); } catch (historyError) { file.message += `; recovery progress could not be saved: ${message(historyError)}`; }
         if (group.reason !== "before-restore") break;
       }
     }
@@ -564,10 +908,22 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       try { return platformOk(await capture(targets, "before-script", { name }, isCurrent)); }
       catch (error) { return platformError("io-error", message(error)); }
     },
+    async createOnly(
+      targets: readonly CheckpointTarget[],
+      guard: (path: string, bytes: Uint8Array) => Promise<string | null>,
+      isCurrent: (() => boolean) | null,
+      creationPolicy: CheckpointCreationPolicy | null,
+    ): Promise<PlatformResult<CheckpointGroup>> {
+      try {
+        const request = { guard, isCurrent, policy: creationPolicy };
+        const group = await capture(targets, "before-wizard", {}, isCurrent ?? undefined, request);
+        return platformOk(await execute(group, request));
+      } catch (error) { return platformError("io-error", message(error)); }
+    },
     async registerWritten(id: string, path: string, bytes: Uint8Array | null): Promise<PlatformResult<CheckpointGroup>> {
       try {
         const group = await load(id);
-        if (group.reason !== "before-wizard" && group.reason !== "before-script") throw new Error(`Checkpoint group ${id} does not accept wizard writes.`);
+        if (group.writeMode === "create-only" || group.reason !== "before-wizard" && group.reason !== "before-script") throw new Error(`Checkpoint group ${id} does not accept wizard writes.`);
         const canonicalPath = await canonical(path);
         const file = group.files.find((entry) => group.reason === "before-script"
           ? canonicalPath === path && entry.path === path
@@ -580,7 +936,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         }
         file.status = "written";
         file.message = "Written";
-        await persist(group);
+        await persist(group, file);
         return platformOk(group);
       } catch (error) { return platformError("io-error", message(error)); }
     },
@@ -619,7 +975,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         const deleteUncertain = new Set(options.deleteUncertain?.map(foldPath) ?? []);
         const selected = restoreOrder(source.files.filter((file) => only === null || only.has(foldPath(file.path))), source);
         if (selected.length === 0) throw new Error("No checkpoint files were selected for restore.");
-        if (source.schema === 2 && selected.length !== source.files.length) {
+        if (source.schema >= 2 && selected.length !== source.files.length) {
           throw new Error("Ordered checkpoint dependencies must be restored as a complete group.");
         }
         const selectedPaths = new Set(selected.map((file) => foldPath(file.path)));
@@ -710,17 +1066,48 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       } catch (error) { return platformError("io-error", message(error)); }
     },
   };
+  const recover = async (
+    id: string,
+    operation: (id: string) => Promise<PlatformResult<CheckpointGroup>>,
+  ): Promise<PlatformResult<CheckpointGroup>> => {
+    let creationOnly: boolean;
+    try {
+      if (!idPattern.test(id)) throw new Error("Invalid recovery group identity.");
+      const raw: unknown = JSON.parse(utf8Decode(unwrap(await history.read(manifestPath(id)))));
+      const record = typeof raw === "object" && raw !== null ? raw : null;
+      creationOnly = record !== null && "schema" in record && record.schema === 3
+        && "writeMode" in record && record.writeMode === "create-only";
+    } catch (error) { return platformError("io-error", message(error)); }
+    const run = () => serial(() => operation(id));
+    return creationOnly
+      ? withTilesetProjectWriteLock(projectId, () => withSceneBuildProjectWrite(projectId, run))
+      : run();
+  };
   return {
     ...api,
+    createOnly: (
+      targets: readonly CheckpointTarget[],
+      guard: (path: string, bytes: Uint8Array) => Promise<string | null>,
+      isCurrent: (() => boolean) | null,
+      creationPolicy: CheckpointCreationPolicy | null,
+    ) => {
+      const snapshot = targets.map((target) => ({
+        path: target.path,
+        bytes: target.bytes?.slice() ?? null,
+        ...(target.expectedBefore === undefined ? {} : { expectedBefore: target.expectedBefore?.slice() ?? null }),
+        ...(target.dependsOn === undefined ? {} : { dependsOn: [...target.dependsOn] }),
+      }));
+      return serial(() => api.createOnly(snapshot, guard, isCurrent, creationPolicy));
+    },
     begin: (paths: readonly string[], name?: string | null) => serial(() => api.begin(paths, name)),
     prepareScripts: (targets: readonly CheckpointTarget[], name: string, isCurrent?: () => boolean) => serial(() => api.prepareScripts(targets, name, isCurrent)),
     registerWritten: (id: string, path: string, bytes: Uint8Array | null) => serial(() => api.registerWritten(id, path, bytes)),
-    apply: (id: string) => serial(() => api.apply(id)),
+    apply: (id: string) => recover(id, api.apply),
     commit: (targets: readonly CheckpointTarget[]) => serial(() => api.commit(targets)),
     restoreTargets: (targets: readonly CheckpointTarget[], restores?: string | null, uncovered?: readonly CheckpointUncovered[]) => serial(() => api.restoreTargets(targets, restores, uncovered)),
     createNamedCheckpoint: (name: string, targets: readonly CheckpointTarget[], uncovered?: readonly CheckpointUncovered[]) => serial(() => api.createNamedCheckpoint(name, targets, uncovered)),
     preview: (id: string, path: string, version?: "before" | "after") => serial(() => api.preview(id, path, version)),
-    retry: (id: string) => serial(() => api.retry(id)),
+    retry: (id: string) => recover(id, api.retry),
     restore: (id: string, options?: RestoreOptions) => serial(() => api.restore(id, options)),
     list: () => serial(() => api.list()),
     deleteGroup: (id: string) => serial(() => api.deleteGroup(id)),

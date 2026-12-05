@@ -1,11 +1,13 @@
-import { createEditTracker, defineCommands, previewArtworkSource, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
+import { createEditTracker, defineCommands, previewArtworkSource, type ApplyResult, type ArtworkPixelAuthoring, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
 import { platformError, type Capability, type DocumentEdited, type FileSystemService, type ReadSignal } from "@tk-reawakened/platform-services";
-import { useContext, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { ArtworkPixelEditor } from "./artwork-pixel-editor.tsx";
 import { ArtworkRegionMap } from "./artwork-region-map.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { AssetRefreshContext } from "./asset-refresh.ts";
+import type { NativeRegionBrushAuthoring } from "./native-region-brush-port.ts";
 
 export type ArtworkSourceViewDocument = ViewDocument<ArtworkSourceSnapshot, ArtworkSourceCommand>;
 export interface ArtworkSourceViewProps {
@@ -14,7 +16,16 @@ export interface ArtworkSourceViewProps {
   readonly pendingEdits: PendingEdits;
   readonly onEdited: (event: DocumentEdited) => void;
   readonly previewStorage: Pick<FileSystemService, "listProject" | "readProjectBounded"> | null;
+  readonly nativeRegionBrushAuthoring: NativeRegionBrushAuthoring | null;
+  readonly nativeArtworkPixelAuthoring: ArtworkPixelAuthoring | null;
 }
+type ArtworkMode = "pixels" | "regions";
+interface ArtworkModeActions { readonly select: (mode: ArtworkMode) => void; readonly mode: ArtworkMode; readonly pixelsAvailable: boolean }
+const ARTWORK_MODE_COMMANDS = defineCommands<ArtworkModeActions>([
+  { id: "artworkSource.pixelsMode", label: "Pixels", description: "Switch to native pixel painting and editing. Crop commands stay unavailable until Named regions.", category: "Edit", keys: "1",
+    enabled: actions => actions.pixelsAvailable || "Native pixel editing is unavailable in this host", run: actions => actions.select("pixels") },
+  { id: "artworkSource.regionsMode", label: "Named regions", description: "Switch to named-region crop and geometry editing. Your pixel frame, layer and view stay as they were.", category: "Edit", keys: "2", run: actions => actions.select("regions") },
+]);
 type Drafts = Readonly<Record<string, string>>;
 const draftKey = (namespace: string, recordId: string, property: string): string => JSON.stringify([namespace, recordId, property]);
 const problem = (error: unknown): string => error instanceof Error ? error.message : String(error);
@@ -25,13 +36,14 @@ const UNAVAILABLE_PREVIEW_STORAGE: Pick<FileSystemService, "listProject" | "read
 
 interface RegionCropContext {
   readonly enabled: boolean;
+  readonly cropMode: boolean;
   readonly stale: boolean;
   readonly apply: () => void;
   readonly discard: () => void;
 }
 const REGION_CROP_COMMANDS = defineCommands<RegionCropContext>([
   { id: "artworkSource.applyRegionCrop", label: "Apply artwork region crop", description: "Save the edited bounds of this frame's existing artwork region.", category: "Edit",
-    enabled: (context) => context.enabled || "The artwork source cannot be edited now", run: (context) => context.apply() },
+    enabled: (context) => !context.cropMode ? "Switch to Named regions to edit crop geometry" : context.enabled || "The artwork source cannot be edited now", run: (context) => context.apply() },
   { id: "artworkSource.discardStaleRegionCrop", label: "Discard stale artwork region crop", description: "Discard this frame's stale unapplied crop drafts.", category: "Edit",
     enabled: (context) => context.stale || "There is no stale artwork crop draft to discard", run: (context) => context.discard() },
 ]);
@@ -55,10 +67,11 @@ interface RegionCropEditorProps extends GeometryDraft<CropRect> {
   readonly rect: CropRect;
   readonly canvas: CanvasSize;
   readonly disabled: boolean;
+  readonly cropMode: boolean;
   readonly run: (command: ArtworkSourceCommand) => Promise<boolean>;
   readonly report: (message: string) => void;
 }
-function RegionCropEditor({ frameId, regionId, rect, canvas, disabled, value, revision, hasDraft, baseline, setValue, run, accepted, discardDraft, report }: RegionCropEditorProps) {
+function RegionCropEditor({ frameId, regionId, rect, canvas, disabled, cropMode, value, revision, hasDraft, baseline, setValue, run, accepted, discardDraft, report }: RegionCropEditorProps) {
   const axes = CROP_AXES;
   const apply = (): void => {
     if (hasDraft && baseline !== undefined && axes.some((_, index) => baseline[index] !== rect[index])) {
@@ -83,7 +96,7 @@ function RegionCropEditor({ frameId, regionId, rect, canvas, disabled, value, re
     void run(command).then((wasAccepted) => { if (wasAccepted) accepted(revisions, next as unknown as CropRect); });
   };
   const stale = hasDraft && baseline !== undefined && axes.some((_, index) => baseline[index] !== rect[index]);
-  const commands = useEditorCommands(REGION_CROP_COMMANDS, { enabled: !disabled, stale, apply, discard: () => {
+  const commands = useEditorCommands(REGION_CROP_COMMANDS, { enabled: !disabled, cropMode, stale, apply, discard: () => {
     discardDraft();
     report(`The ${regionId} crop draft was discarded.`);
   } });
@@ -153,16 +166,23 @@ function CanvasGrowthEditor({ canvas, disabled, value, revision, hasDraft, basel
   </CommandScope>;
 }
 
-/** Edits approved artwork-source fields through the shared document lifecycle; pixels and recipes are not authored here. */
-export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, previewStorage }: ArtworkSourceViewProps) {
+/** Edits approved artwork-source fields through the shared document lifecycle and projects native pixels in the browser host. */
+export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, previewStorage, nativeRegionBrushAuthoring, nativeArtworkPixelAuthoring }: ArtworkSourceViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const assetRevision = useContext(AssetRefreshContext);
-  const loadPreview = useMemo(() => (frameId: string, signal: ReadSignal) => previewArtworkSource({
-    projectId: doc.identity.projectId, sourcePath: doc.identity.path, sourceText: snapshot.sourceText,
-    frameId, fs: previewStorage ?? UNAVAILABLE_PREVIEW_STORAGE, signal,
-  }), [doc.identity.projectId, doc.identity.path, snapshot.sourceText, previewStorage, assetRevision]);
+  const loadPreview = useMemo(() => (frameId: string, signal: ReadSignal) => nativeArtworkPixelAuthoring !== null
+    ? nativeArtworkPixelAuthoring.preview({ revision: snapshot.editRevision, frameId, layerId: null, projection: "composite" }, signal)
+    : previewArtworkSource({
+      projectId: doc.identity.projectId, sourcePath: doc.identity.path, sourceText: snapshot.sourceText,
+      frameId, fs: previewStorage ?? UNAVAILABLE_PREVIEW_STORAGE, signal,
+    }), [doc.identity.projectId, doc.identity.path, snapshot.sourceText, snapshot.editRevision, previewStorage, nativeArtworkPixelAuthoring, assetRevision]);
   const submitted = useRef(createEditTracker());
   const queue = useRef(Promise.resolve());
+  useLayoutEffect(() => () => {
+    if (nativeArtworkPixelAuthoring === null) return;
+    const pending = queue.current;
+    void pending.then(() => nativeArtworkPixelAuthoring.dispose(), () => nativeArtworkPixelAuthoring.dispose());
+  }, [nativeArtworkPixelAuthoring]);
   const pendingRegionNames = useRef(new Set<string>());
   const pendingRegionIds = useRef(new Set<string>());
   const revisions = useRef<Record<string, number>>({});
@@ -173,7 +193,29 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const dirtyGeometryAxes = useRef(new Set<string>());
   const [message, setMessage] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
+  // A host without a pixel port has no canvas to edit, so it shows the crop tools it can offer (see activeMode).
+  const [mode, setMode] = useState<ArtworkMode>("pixels");
+  // Pixels and Named regions are two views of one frame, so the selection lives here and both children follow it.
+  const [frameId, setFrameId] = useState(snapshot.artwork.frames[0]?.id ?? "");
+  const sharedFrameId = snapshot.artwork.frames.some((candidate) => candidate.id === frameId) ? frameId : snapshot.artwork.frames[0]?.id ?? "";
+  const pixelsAvailable = nativeArtworkPixelAuthoring !== null;
+  const activeMode: ArtworkMode = pixelsAvailable ? mode : "regions";
+  const modeCommands = useEditorCommands(ARTWORK_MODE_COMMANDS, { mode: activeMode, pixelsAvailable, select: setMode });
   const inspector = useRef<HTMLElement>(null);
+  const nativeBrushAbort = useRef<AbortController | null>(null);
+  const nativeBrushRequestId = useRef(0);
+  const nativeBrushViewAlive = useRef(true);
+  const nativeBrushSourceText = useRef(snapshot.sourceText);
+  const nativeBrushActionPending = useRef(false);
+  const nativeSelection = useRef<{ readonly frameId: string; readonly regionId: string | null }>({
+    frameId: doc.getSnapshot().artwork.frames[0]?.id ?? "", regionId: null,
+  });
+  const [nativeBrushFileName, setNativeBrushFileName] = useState("region-brush");
+  const [nativeBrushPath, setNativeBrushPath] = useState<string | null>(null);
+  const [nativeBrushCreating, setNativeBrushCreating] = useState(false);
+  const nativeBrushCreatingRef = useRef(false);
+  const [nativeBrushMessage, setNativeBrushMessage] = useState("");
+  nativeBrushCreatingRef.current = nativeBrushCreating;
   const discardDrafts = (): void => {
     setDrafts({});
     geometryBases.current = {};
@@ -207,7 +249,17 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     queue.current = operation.then(() => undefined);
     return operation;
   };
+  const submitPixel = (operation: () => Promise<ApplyResult>): Promise<ApplyResult> => {
+    const finish = submitted.current.begin();
+    const queued = queue.current.then(async () => {
+      try { return await operation(); }
+      finally { finish(); }
+    });
+    queue.current = queued.then(() => undefined, () => undefined);
+    return queued;
+  };
   const save = async (): Promise<void> => {
+    if (snapshot.pixelSaveBlocked !== null) { setMessage(snapshot.pixelSaveBlocked); return; }
     try {
       const settled = await pendingEdits.settle("explicit");
       if (!settled.ok) { setMessage(settled.message); return; }
@@ -278,7 +330,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   };
   const regionRect = (frameId: string, regionId: string, rect: CropRect) => {
     const key = `${frameId}:${regionId}`;
-    return <RegionCropEditor key={key} frameId={frameId} regionId={regionId} rect={rect}
+    return <RegionCropEditor key={key} frameId={frameId} regionId={regionId} rect={rect} cropMode={activeMode === "regions"}
       canvas={artwork.canvas} disabled={disabled} {...geometryDraft(key, CROP_AXES, rect)} run={run} report={setMessage} />;
   };
   const field = (collection: "layers" | "regions" | "frames", recordId: string, property: string, label: string, actual: string | number) => {
@@ -338,13 +390,137 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const editRegion = (frameId: string, regionId: string, previousRect: readonly [number, number, number, number], rect: readonly [number, number, number, number]): void => {
     void run({ type: "set-artwork-source-region-rect", frameId, regionId, previousRect, rect });
   };
+  const cancelNativeBrushAction = (): void => {
+    const controller = nativeBrushAbort.current;
+    if (controller === null) return;
+    nativeBrushAbort.current = null;
+    controller.abort();
+  };
+  useLayoutEffect(() => {
+    if (nativeBrushSourceText.current !== snapshot.sourceText) {
+      nativeBrushSourceText.current = snapshot.sourceText;
+      if (nativeBrushCreatingRef.current) {
+        setNativeBrushMessage("The artwork source changed. Brush creation was cancelled; wait for its checkpoint result before retrying.");
+      }
+    }
+    return () => {
+      nativeBrushAbort.current?.abort();
+      nativeBrushAbort.current = null;
+    };
+  }, [snapshot.sourceText, nativeRegionBrushAuthoring]);
+  useLayoutEffect(() => () => {
+    nativeBrushViewAlive.current = false;
+    nativeBrushRequestId.current += 1;
+  }, []);
+  const onNativeSelectionChange = useCallback((frameId: string, regionId: string | null) => {
+    const previous = nativeSelection.current;
+    if (previous.frameId === frameId && previous.regionId === regionId) return;
+    nativeSelection.current = { frameId, regionId };
+    if (nativeBrushAbort.current !== null) {
+      cancelNativeBrushAction();
+      setNativeBrushMessage(nativeBrushCreatingRef.current
+        ? "Brush creation cancelled because the frame or region selection changed; wait for its checkpoint result."
+        : "Brush selection cancelled because the frame or region selection changed.");
+    }
+  }, []);
+  const nativeBrushEnabled = nativeRegionBrushAuthoring !== null && !disabled && !snapshot.dirty && !nativeBrushCreating
+    && !submitted.current.busy() && !pendingEdits.busy() && !pendingEdits.holdsDraft()
+    && Object.keys(drafts).length === 0 && pendingRegionNames.current.size === 0;
+  const createNativeBrush = (frameId: string, regionId: string, fileName: string): void => {
+    const authoring = nativeRegionBrushAuthoring;
+    const selected = nativeSelection.current;
+    if (authoring === null || !nativeBrushEnabled || selected.frameId !== frameId || selected.regionId !== regionId
+      || cropDraftRegions.has(`${frameId}:${regionId}`)) {
+      setNativeBrushMessage("Cannot create a brush while the source or selected crop has unapplied, pending, read-only, or conflicted edits.");
+      return;
+    }
+    const expectedRevision = authoring.revision();
+    const request = { frameId, regionId, fileName, expectedRevision };
+    const controller = new AbortController();
+    cancelNativeBrushAction();
+    const requestId = ++nativeBrushRequestId.current;
+    nativeBrushActionPending.current = true;
+    nativeBrushAbort.current = controller;
+    setNativeBrushPath(null);
+    setNativeBrushCreating(true);
+    setNativeBrushMessage("Creating native brush files…");
+    void authoring.create(request, controller.signal).then((result) => {
+      if (requestId !== nativeBrushRequestId.current) return;
+      if (!result.ok) {
+        setNativeBrushMessage(controller.signal.aborted
+          ? `Creation was cancelled, but the host returned no checkpoint. File state may be uncertain; inspect the project before retrying. ${result.error.message}`
+          : result.error.message);
+        return;
+      }
+      const creation = result.value;
+      const complete = creation.checkpoint.files.length > 0 && creation.checkpoint.uncovered.length === 0
+        && creation.checkpoint.files.every((file) => file.status === "written");
+      const fileReport = complete ? "" : [
+        ...creation.checkpoint.files.map((file) => `${file.path}: ${file.status}${file.status === "writing" ? " (uncertain)" : file.status === "pending" ? " (unattempted)" : ""}${file.message === null ? "" : ` (${file.message})`}`),
+        ...creation.checkpoint.uncovered.map((file) => `${file.path}: uncovered (${file.reason}, ${file.size} bytes)`),
+      ].join("; ");
+      setNativeBrushPath(complete ? creation.tilesetPath : null);
+      setNativeBrushMessage(complete
+        ? `${controller.signal.aborted ? "Cancellation was requested, but the creation result completed. " : ""}Created ${creation.width} × ${creation.height} native brush at ${creation.tilesetPath}. All ${creation.checkpoint.files.length} native files were written; original artwork is unchanged. Use on board selects the brush without painting.`
+        : `${controller.signal.aborted ? "Cancellation was requested. " : ""}Brush creation is incomplete; it is not available for selection. Checkpoint file status: ${fileReport || "no files were written"}.`);
+    }).catch((error: unknown) => {
+      if (requestId === nativeBrushRequestId.current && nativeBrushViewAlive.current) {
+        setNativeBrushMessage(controller.signal.aborted
+          ? `Creation was cancelled, but no checkpoint was returned. File state may be uncertain; inspect the project before retrying. ${problem(error)}`
+          : problem(error));
+      }
+    }).finally(() => {
+      if (nativeBrushAbort.current === controller) nativeBrushAbort.current = null;
+      if (requestId === nativeBrushRequestId.current) nativeBrushActionPending.current = false;
+      if (requestId === nativeBrushRequestId.current && nativeBrushViewAlive.current) setNativeBrushCreating(false);
+    });
+  };
+  const useNativeBrush = (): void => {
+    const authoring = nativeRegionBrushAuthoring;
+    const path = nativeBrushPath;
+    if (authoring === null || path === null || !nativeBrushEnabled) return;
+    const controller = new AbortController();
+    cancelNativeBrushAction();
+    const requestId = ++nativeBrushRequestId.current;
+    nativeBrushActionPending.current = true;
+    nativeBrushAbort.current = controller;
+    void authoring.select(path, controller.signal).then((result) => {
+      if (requestId !== nativeBrushRequestId.current) return;
+      if (!result.ok) {
+        if (!controller.signal.aborted) setNativeBrushMessage(result.error.message);
+        return;
+      }
+      setNativeBrushMessage(`${path} selected in the shared project browser. No scene cells were stamped.`);
+    }).catch((error: unknown) => {
+      if (requestId === nativeBrushRequestId.current && !controller.signal.aborted) setNativeBrushMessage(problem(error));
+    }).finally(() => {
+      if (nativeBrushAbort.current === controller) nativeBrushAbort.current = null;
+      if (requestId === nativeBrushRequestId.current) nativeBrushActionPending.current = false;
+    });
+  };
+  const nativeBrushRail = nativeRegionBrushAuthoring === null ? undefined : {
+    enabled: nativeBrushEnabled,
+    fileName: nativeBrushFileName,
+    createdPath: nativeBrushPath,
+    creating: nativeBrushCreating,
+    message: nativeBrushMessage,
+    onFileNameChange: (value: string) => setNativeBrushFileName(value),
+    onCreate: createNativeBrush,
+    onUse: useNativeBrush,
+  };
   return <main class="tkr-artwork-source-editor" aria-label="Native artwork source">
     <header>
       <h1>Native artwork source</h1>
-      <button type="button" data-editor-save="true" disabled={snapshot.saving || snapshot.readOnly !== null || Object.keys(drafts).length > 0} onClick={() => void save()}>Save</button>
+      <button type="button" data-editor-save="true" disabled={snapshot.saving || snapshot.readOnly !== null || snapshot.pixelSaveBlocked !== null || Object.keys(drafts).length > 0} onClick={() => void save()}>Save</button>
       <p>Contract: artwork-source · version: 1.0.0-pre.1</p>
-      <p>Source records are editable here. Pixel drawing, recipes and generated outputs are not authored by this view.</p>
+      <p>{nativeArtworkPixelAuthoring === null ? "Named regions can be edited in this host; native pixel authoring is unavailable." : "Pixels are edited directly; named regions remain a separate crop-and-geometry mode."}</p>
+      {snapshot.pixelSaveBlocked !== null && <p role="status">{snapshot.pixelSaveBlocked}</p>}
     </header>
+    <CommandScope commands={modeCommands} class="tkr-artwork-source-modes" aria-label="Artwork editing mode">
+      <CommandButton command="artworkSource.pixelsMode" aria-pressed={activeMode === "pixels"} />
+      <CommandButton command="artworkSource.regionsMode" aria-pressed={activeMode === "regions"} />
+      <span>Crop handles are only active in Named regions mode.</span>
+    </CommandScope>
     {snapshot.readOnly !== null && <p role="status">Read only: {snapshot.readOnly.message}</p>}
     {snapshot.conflict !== null && <section role="alert">
       <p>{snapshot.conflict.message} Nothing was saved.</p>
@@ -352,8 +528,12 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <button type="button" disabled={resolving} onClick={() => void resolve("reload")}>Use the version on disk</button>}
     </section>}
     {Object.keys(drafts).length > 0 && <p role="status">Unapplied field changes will not be saved. <button type="button" onClick={discardDrafts}>Discard unapplied changes</button></p>}
-    <ArtworkRegionMap artwork={artwork} preview={loadPreview} inspectEnabled={!disabled} mutationsEnabled={!disabled}
-      cropDraftRegions={cropDraftRegions} onInspect={inspectCrop} onCreateRegion={createRegion} onEditRegion={editRegion}>
+    <ArtworkRegionMap artwork={artwork} preview={loadPreview} frameId={sharedFrameId} onFrameChange={setFrameId} inspectEnabled={!disabled} mutationsEnabled={!disabled}
+      cropDraftRegions={cropDraftRegions} regionMapVisible={activeMode === "regions"} {...(nativeBrushRail === undefined ? {} : { nativeBrushRail })} onSelectionChange={onNativeSelectionChange}
+      onInspect={inspectCrop} onCreateRegion={createRegion} onEditRegion={editRegion}>
+    {nativeArtworkPixelAuthoring !== null && <ArtworkPixelEditor artwork={artwork} frameId={sharedFrameId} onFrameChange={setFrameId} revision={snapshot.editRevision} disabled={disabled}
+      visible={activeMode === "pixels"} authoring={nativeArtworkPixelAuthoring} submit={(operation, _label) => submitPixel(operation)}
+      onAccepted={(editId, label) => onEdited({ document: doc.identity.key, editId, label })} onMessage={setMessage} />}
     <aside class="tkr-artwork-source-inspector" aria-label="Source inspector" ref={inspector}>
     <h2>Source inspector</h2>
     <CanvasGrowthEditor canvas={artwork.canvas} disabled={disabled}

@@ -5,10 +5,11 @@ import { retireSavedDocumentUndo, type DocumentHistorySink, type DocumentSnapsho
 import { asTerrainSceneDocument, kindById, kindForPath, type AnyDocument } from "./kinds.ts";
 import { createPendingEdits, type PendingEdits } from "./pending-edits.ts";
 import { createDocumentHistoryStore, createMemoryHistoryStorage, sha256Hex, type DocumentHistoryOptions, type DocumentHistoryStore, type GroupRestoreReport, type HistoryPolicy, type HistoryReason, type HistoryRestorer } from "./document-history.ts";
-import { createCheckpointGroups, type CheckpointGroup, type CheckpointGroups, type CheckpointTarget, type CheckpointUncovered } from "./checkpoint-groups.ts";
+import { createCheckpointGroups, type CheckpointEnvironment, type CheckpointGroup, type CheckpointGroups, type CheckpointTarget, type CheckpointUncovered } from "./checkpoint-groups.ts";
 import { DEFAULT_HISTORY_POLICY } from "./history-policy.ts";
 import { openHistoryPreview, type HistoryPreviewOpen } from "./history-support.ts";
 import { connectTerrainSceneSave } from "./terrain-scene-save.ts";
+import { createWorkspaceSceneInputCheck } from "./scene-input-state.ts";
 import { withTilesetProjectWriteLock } from "./project-path-write-lock.ts";
 
 /**
@@ -194,6 +195,8 @@ export interface WorkspaceOptions {
   readonly isExternalCustomEditorOpen?: (path: string) => boolean;
   /** Host-owned recovery that must be durable before a saved document is replaced. */
   readonly beforeDocumentWrite?: (path: string, previous: Uint8Array, reason: HistoryReason, groupId?: string | null) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+  /** Recover creation-only groups using fresh project authority, including after a host restart. */
+  readonly revalidateCheckpointCreation?: NonNullable<CheckpointEnvironment["revalidateCreation"]>;
 }
 
 function sameBytes(a: Uint8Array | null, b: Uint8Array | null): boolean {
@@ -201,6 +204,18 @@ function sameBytes(a: Uint8Array | null, b: Uint8Array | null): boolean {
   if (a.byteLength !== b.byteLength) return false;
   for (let index = 0; index < a.byteLength; index += 1) if (a[index] !== b[index]) return false;
   return true;
+}
+/** Native pixel edits have no serializable representation until pixel-aware persistence is implemented. */
+function pixelSaveRefusal(document: AnyDocument): string | null {
+  const snapshot = document.getSnapshot();
+  if (!("pixelSaveBlocked" in snapshot)) return null;
+  const blocked = snapshot.pixelSaveBlocked;
+  return typeof blocked === "string" && blocked.length > 0 ? blocked : null;
+}
+
+function pixelSaveRefusalMessage(document: AnyDocument): string | null {
+  const refusal = pixelSaveRefusal(document);
+  return refusal === null ? null : `${document.identity.path} has unsaved native pixel edits and cannot be replaced: ${refusal}`;
 }
 
 /** A Save As of a document whose kind is no longer registered cannot be reopened. */
@@ -254,7 +269,8 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   const documentStorage: DocumentStorage = { readProject: fs.readProject.bind(fs), writeProject: fs.writeProject.bind(fs), history: sink };
   const documents = new Map<string, AnyDocument>();
   const register = (document: AnyDocument): void => {
-    if (document.kind === "terrain-scene") connectTerrainSceneSave(asTerrainSceneDocument(document), fs, historyStore, projectId);
+    if (document.kind === "terrain-scene") connectTerrainSceneSave(asTerrainSceneDocument(document), fs, historyStore, projectId,
+      createWorkspaceSceneInputCheck({ documents: () => [...documents.values()], pendingEdits: pendingEditsOf }, document.identity.path));
     documents.set(document.identity.key, document);
   };
   const opening = new Map<string, Promise<WorkspaceOpenResult>>();
@@ -362,7 +378,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     const snapshot = document.getSnapshot();
     // Text a field holds and the document does not is unsaved work too: closing asks about it, so "Don't save" is always
     // an answer and a field the file cannot store never makes the close fail before the question.
-    if (documents.get(document.identity.key) === document && (snapshot.dirty || snapshot.conflict !== null || pendingEditsOf(document).holdsDraft())) {
+    if (documents.get(document.identity.key) === document && (snapshot.dirty || snapshot.conflict !== null || pendingEditsOf(document).holdsDraft() || pixelSaveRefusal(document) !== null)) {
       const path = document.identity.path;
       const answer = await dialogs.ask({
         message: `Save the changes to ${path} before closing it?`,
@@ -401,8 +417,12 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     async current(path) {
       const open = documents.get(createDocumentIdentity(projectId, path).key);
       if (open !== undefined && open.getSnapshot().readOnly === null) {
+        const refusal = pixelSaveRefusalMessage(open);
+        if (refusal !== null) return { ok: false, message: refusal };
         if (options.settleOpenDocument !== undefined && !await options.settleOpenDocument(open)) return { ok: false, message: "The host could not settle the open editor's accepted edits; nothing was restored." };
         await pendingEditsOf(open).settle();
+        const lateRefusal = pixelSaveRefusalMessage(open);
+        if (lateRefusal !== null) return { ok: false, message: lateRefusal };
         return { ok: true, bytes: open.serialize(), unsaved: open.getSnapshot().dirty };
       }
       const external = await options.externalHistory?.current(path);
@@ -412,14 +432,20 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       return read.error.code === "not-found" ? { ok: true, bytes: null, unsaved: false } : { ok: false, message: read.error.message };
     },
     async apply(path, bytes, context) {
+      const isCurrent = (): boolean => context.isCurrent === null || context.isCurrent();
+      const projectChanged = (): { readonly ok: false; readonly message: string } =>
+        ({ ok: false, message: "The selected project changed; no further files were written." });
+      if (!isCurrent()) return projectChanged();
       const open = documents.get(createDocumentIdentity(projectId, path).key);
-      // Whatever the restore captured must still be the current content: a document opened or edited while the restore
-      // recorded its history is never overwritten (D12.10 item 9).
       const changed = (): { readonly ok: false; readonly message: string } => ({ ok: false, message: `${path} changed after the restore started, so it was not restored. Choose the version again.` });
       if (open !== undefined) {
         if (bytes === null) return { ok: false, message: `${path} is open. Close it, then retry the restore to remove it.` };
         if (options.settleOpenDocument !== undefined && !await options.settleOpenDocument(open)) return { ok: false, message: "The host could not settle the open editor's accepted edits; nothing was restored." };
+        if (!isCurrent()) return projectChanged();
         await pendingEditsOf(open).settle();
+        if (!isCurrent()) return projectChanged();
+        const pixelRefusal = pixelSaveRefusalMessage(open);
+        if (pixelRefusal !== null) return { ok: false, message: pixelRefusal };
         if (context.discardHistory === true && open.getSnapshot().dirty) return { ok: false, message: `${path} has unsaved changes; save or discard them before ordered checkpoint recovery.` };
         if (!sameBytes(open.serialize(), context.expected)) return changed();
         const edits = historyOf(open.identity.key);
@@ -427,6 +453,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         const applied = open.restoreVersion(bytes);
         if (!applied.ok) return { ok: false, message: applied.rejection.message };
         if (priorIds !== null) {
+          if (!isCurrent()) return projectChanged();
           const saved = await open.save("manual", { groupId: context.groupId });
           if (!saved.ok) return { ok: false, message: `The restored version of ${path} is applied in the editor but could not be saved: ${saved.failure.message}` };
           if (!retireSavedDocumentUndo(open, applied.editId)) {
@@ -441,21 +468,22 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         }
         edits.undo.push(applied.editId);
         edits.redo.length = 0;
+        if (!isCurrent()) return projectChanged();
         const saved = options.restoreOpenDocument === undefined
           ? await open.save("manual", { groupId: context.groupId })
           : await options.restoreOpenDocument(open, applied.editId, context.groupId);
         return saved.ok ? { ok: true } : { ok: false, message: `The restored version of ${path} is applied in the editor but could not be saved: ${saved.failure.message}` };
       }
-      if (context.discardHistory !== true) {
+      if (context.discardHistory !== true && context.isCurrent === null) {
         const external = await options.externalHistory?.apply(path, bytes, context.expected, context.groupId);
         if (external !== null && external !== undefined) return external;
       }
       const onDisk = await fs.readProject(projectId, path);
+      if (!isCurrent()) return projectChanged();
       const actual = onDisk.ok ? onDisk.value : onDisk.error.code === "not-found" ? null : undefined;
       if (actual === undefined) return { ok: false, message: `Could not check ${path} before restoring it: ${onDisk.ok ? "" : onDisk.error.message}` };
-      // A document opened while this read was in flight is the editor's to change: writing the file now would bypass its
-      // dirty state and its own accepted edits, so the restore refuses and asks for it again (D12.10 item 9).
       const externalOpened = await options.externalHistory?.current(path);
+      if (!isCurrent()) return projectChanged();
       if (documents.get(createDocumentIdentity(projectId, path).key) !== undefined
         || externalOpened !== null && externalOpened !== undefined
         || context.discardHistory === true && options.isExternalCustomEditorOpen?.(path) === true) {
@@ -463,16 +491,18 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       }
       if (!sameBytes(actual, context.expected)) return changed();
       if (bytes === null) {
+        if (!isCurrent()) return projectChanged();
+        context.onTargetWriteStart?.();
         const removed = await fs.deleteProject(projectId, path);
         return removed.ok ? { ok: true } : { ok: false, message: removed.error.message };
       }
+      if (!isCurrent()) return projectChanged();
+      context.onTargetWriteStart?.();
       const written = await fs.writeProject(projectId, path, bytes);
       if (!written.ok) return { ok: false, message: written.error.message };
       try {
         await historyStore.recordSave(path, bytes, "manual", context.groupId);
-        // The checkpoint manifest already contains the restore's exact after hash and serves as ownership proof.
-      }
-      catch (error) { return { ok: false, message: `${path} was restored, but its history could not be recorded: ${error instanceof Error ? error.message : String(error)}` }; }
+      } catch (error) { return { ok: false, message: `${path} was restored, but its history could not be recorded: ${error instanceof Error ? error.message : String(error)}` }; }
       return { ok: true };
     },
   });
@@ -480,7 +510,11 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   const confirmUnsaved = async (paths: readonly string[]): Promise<ReadonlyMap<string, Uint8Array | null> | null> => {
     for (const path of paths) {
       const open = documents.get(createDocumentIdentity(projectId, path).key);
-      if (open !== undefined) await pendingEditsOf(open).settle();
+      if (open !== undefined) {
+        await pendingEditsOf(open).settle();
+        const refusal = pixelSaveRefusalMessage(open);
+        if (refusal !== null) throw new Error(refusal);
+      }
     }
     const expected = new Map<string, Uint8Array | null>();
     const dirty: string[] = [];
@@ -508,6 +542,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     hash: sha256Hex,
     newId: () => `history-${Date.now().toString(36)}-${(++checkpointSequence).toString(36)}`,
     time: () => new Date().toISOString(),
+    ...(options.revalidateCheckpointCreation === undefined ? {} : { revalidateCreation: options.revalidateCheckpointCreation }),
     async guard(path, removing, _intended, context) {
       const open = documents.get(createDocumentIdentity(projectId, path).key);
       if (open === undefined) {
@@ -519,6 +554,8 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         return null;
       }
       await pendingEditsOf(open).settle();
+      const pixelRefusal = pixelSaveRefusalMessage(open);
+      if (pixelRefusal !== null) return pixelRefusal;
       const snapshot = open.getSnapshot();
       if (snapshot.readOnly !== null) return `${path} is read-only and cannot be restored.`;
       if (snapshot.conflict !== null) return `${path} has an external change; resolve it before restoring.`;
@@ -579,21 +616,30 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       const preview = await historyStore.preview(entryId);
       if (preview === null) return { groupId: entryId, restoreGroupId: null, files: [{ path: "", result: "failed", message: `History entry ${entryId} does not exist.` }] };
       const path = preview.entry.path;
-      const expectedBefore = await confirmUnsaved([path]);
-      if (expectedBefore === null) return declined(entryId, [path]);
       const open = documents.get(createDocumentIdentity(projectId, path).key);
-      if (open !== undefined && open.getSnapshot().dirty) {
+      const initialRefusal = open === undefined ? null : pixelSaveRefusalMessage(open);
+      if (initialRefusal !== null) return { groupId: entryId, restoreGroupId: null, files: [{ path, result: "failed", message: initialRefusal }] };
+      let expectedBefore: ReadonlyMap<string, Uint8Array | null> | null;
+      try { expectedBefore = await confirmUnsaved([path]); }
+      catch (error) {
+        return { groupId: entryId, restoreGroupId: null, files: [{ path, result: "failed", message: error instanceof Error ? error.message : String(error) }] };
+      }
+      if (expectedBefore === null) return declined(entryId, [path]);
+      const currentOpen = documents.get(createDocumentIdentity(projectId, path).key);
+      const afterConfirmation = currentOpen === undefined ? null : pixelSaveRefusalMessage(currentOpen);
+      if (afterConfirmation !== null) return { groupId: entryId, restoreGroupId: null, files: [{ path, result: "failed", message: afterConfirmation }] };
+      if (currentOpen !== undefined && currentOpen.getSnapshot().dirty) {
         const unsaved = expectedBefore.get(path);
         if (unsaved === undefined || unsaved === null) return { groupId: entryId, restoreGroupId: null, files: [{ path, result: "failed", message: `${path} changed after the restore was requested, so the newer work was not replaced.` }] };
         try {
           const kept = await historyStore.keep(path, unsaved, "before-restore");
-          if (kept.outcome === "uncovered") {
-            return { groupId: entryId, restoreGroupId: null, files: [{ path, result: "failed", message: `${path} is not covered by history; the restore was not performed.` }] };
-          }
+          const afterKeep = pixelSaveRefusalMessage(currentOpen);
+          if (afterKeep !== null) return { groupId: entryId, restoreGroupId: null, files: [{ path, result: "failed", message: afterKeep }] };
+          if (kept.outcome === "uncovered") return { groupId: entryId, restoreGroupId: null, files: [{ path, result: "failed", message: `${path} is not covered by history; the restore was not performed.` }] };
         } catch (error) {
           return { groupId: entryId, restoreGroupId: null, files: [{ path, result: "failed", message: `Could not keep your unsaved version of ${path}; the restore was not performed: ${error instanceof Error ? error.message : String(error)}` }] };
         }
-        if (documents.get(open.identity.key) !== open || !sameBytes(open.serialize(), unsaved)) {
+        if (documents.get(currentOpen.identity.key) !== currentOpen || !sameBytes(currentOpen.serialize(), unsaved)) {
           return { groupId: entryId, restoreGroupId: null, files: [{ path, result: "failed", message: `${path} changed after the restore was requested, so the newer work was not replaced.` }] };
         }
       }
@@ -695,6 +741,11 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
           results.push({ document: document.identity.path, result: { ok: false, failure: { document: document.identity.path, kind: "format", code: null, message: outcome.message } } });
           continue;
         }
+        const pixelRefusal = pixelSaveRefusalMessage(document);
+        if (pixelRefusal !== null) {
+          results.push({ document: document.identity.path, result: { ok: false, failure: { document: document.identity.path, kind: "format", code: null, message: pixelRefusal } } });
+          continue;
+        }
         if (!document.getSnapshot().dirty) continue;
         results.push({ document: document.identity.path, result: await document.save(reason) });
       }
@@ -731,7 +782,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       const snapshot = document.getSnapshot();
       // The edit in force when the user answers: an edit accepted while the question was open is not silently dropped.
       let head = snapshot.edits.at(-1)?.editId ?? null;
-      if (snapshot.dirty || snapshot.conflict !== null || pendingEditsOf(document).holdsDraft()) {
+      if (snapshot.dirty || snapshot.conflict !== null || pendingEditsOf(document).holdsDraft() || pixelSaveRefusal(document) !== null) {
         const answer = await dialogs.ask({
           message: `Revert ${document.identity.path} to the version on disk?`,
           detail: "Your unsaved changes are discarded.",
@@ -753,6 +804,8 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       // A field the file cannot store refuses the copy too: nothing is written from a document whose settlement failed.
       const settled = await pendingEditsOf(document).settle("explicit");
       if (!settled.ok) return { ok: false, reason: "failed", failure: { document: document.identity.path, message: settled.message } };
+      const pixelRefusal = pixelSaveRefusalMessage(document);
+      if (pixelRefusal !== null) return { ok: false, reason: "failed", failure: { document: document.identity.path, message: pixelRefusal } };
       const source = document.identity.path;
       const requested = await dialogs.pickSavePath({ document: source, suggested: source });
       if (requested === null) return { ok: false, reason: "cancelled" };
@@ -768,6 +821,8 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         if (identity.key === document.identity.key) {
           // The destination lookup took time: settle any new work immediately before saving the same document.
           const settled = await pendingEditsOf(document).settle("explicit");
+          const pixelRefusal = pixelSaveRefusalMessage(document);
+          if (pixelRefusal !== null) return failed(source, pixelRefusal);
           if (!settled.ok) return failed(source, settled.message);
           const saved = await document.save();
           return saved.ok ? { ok: true, document } : failed(source, saved.failure.message);
@@ -798,6 +853,8 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
           // A lookup or confirmation can leave time for new field edits. Settle them before copying.
           const settled = await pendingEditsOf(document).settle("explicit");
           if (!settled.ok) return failed(resolved.path, settled.message);
+          const pixelRefusal = pixelSaveRefusalMessage(document);
+          if (pixelRefusal !== null) return failed(resolved.path, pixelRefusal);
           const copied = document.getSnapshot();
           const written = await document.saveAs(documentStorage, identity);
           if (!written.ok) return failed(resolved.path, written.failure.message);

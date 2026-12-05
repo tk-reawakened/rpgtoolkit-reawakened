@@ -3751,6 +3751,30 @@ fieldset.tkr-web-project-controls {
 .tkr-board-properties dialog h2 { font-size: var(--tkr-text-lg); }
 .tkr-return-to-board { order: 2; align-self: center; flex: 0 0 auto; white-space: nowrap; }
 .tkr-visit-message { flex: 0 0 auto; margin: 0; padding: 0.375rem 0.875rem; font-size: var(--tkr-text-sm); }
+.tkr-native-brush-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.tkr-native-brush-preview {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+  margin: 0;
+  min-inline-size: 0;
+}
+.tkr-native-brush-preview canvas {
+  max-inline-size: min(100%, 20rem);
+  max-block-size: 12rem;
+  border: 1px solid var(--tkr-border-subtle);
+  background: var(--tkr-bg-stage);
+  image-rendering: pixelated;
+}
+.tkr-native-brush-preview figcaption {
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-sm);
+  overflow-wrap: anywhere;
+}
 
 @media (forced-colors: active) {
   :is(.tkr-web-shell, .tkr-workbench, [class^="tkr-"]) :disabled { opacity: 1; }

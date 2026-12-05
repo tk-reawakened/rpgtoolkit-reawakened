@@ -261,7 +261,6 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     };
   }, []);
 
-  const tileCountRequest = useRef(0);
   const markedSources = useMemo(() => new Set(autotileMarks.map((path) => path.replaceAll("/", "\\"))), [autotileMarks]);
   const latest = useRef({ snapshot, brush: null as Brush | null, preferences, browser, doc, onEdited, autoTiling, markedSources });
   const brush = brushFor(brushSelection, stamp);
@@ -359,16 +358,14 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           // The shared browser's selection says whether it is a stamp; a tile is not one.
           stamp: null,
         };
-        const request = ++tileCountRequest.current;
+        // Only enrich this exact pick: a new explicit choice may have the same tile reference.
         context.session.update({ selection: picked });
         if (picked.autotileTileCount === undefined) {
           void context.fs.read(picked.path).then((result) => {
-            if (!result.ok || request !== tileCountRequest.current) return;
+            if (!result.ok || context.session.getSnapshot().selection !== picked) return;
             const parsed = readTileset(result.value, picked.path);
             if (!parsed.ok) return;
-            const current = context.session.getSnapshot().selection;
-            if (current?.kind !== "tiles" || current.path !== picked.path || current.reference !== picked.reference) return;
-            context.session.update({ selection: { ...current, autotileTileCount: parsed.value.tiles.length } });
+            context.session.update({ selection: { ...picked, autotileTileCount: parsed.value.tiles.length } }, "selection-metadata");
           });
         }
         return true;

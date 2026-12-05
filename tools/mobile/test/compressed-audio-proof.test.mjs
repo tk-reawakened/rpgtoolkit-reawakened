@@ -14,14 +14,19 @@ import {
   COMPRESSED_AUDIO_START_KEY,
   INVALID_AUDIO_ASSET,
   INVALID_AUDIO_BYTES,
+  INVALID_AUDIO_SHA256,
+  INVALID_AUDIO_SIZE,
 } from "../compressed-audio-proof-package.mjs";
 import {
   advanceScriptTick, applyInputEvent, CATALOGUE_STUBS_PLUGIN, CORE_PLUGIN, createGameState, createScriptServices, WORLD_PLUGIN,
   IR_VERSION, startProgram,
 } from "@tk-reawakened/core";
-import { validateCompressedAudioFixtureManifest, validateCompressedAudioProof } from "../compressed-audio-proof.mjs";
+import { validateAppleCompressedAudioProof, validateCompressedAudioFixtureManifest, validateCompressedAudioProof } from "../compressed-audio-proof.mjs";
+import { observedCapacitorIosIdentity } from "../apple-host-audio-runtime-identity.mjs";
 
-import { instrumentDistHostAudioSinkSource, instrumentDistHostAudioSource, instrumentHostAudioSinkSource, instrumentHostAudioSource } from "../host-audio-proof-instrumentation.mjs";
+import { instrumentDistHostAudioSinkSource, instrumentDistHostAudioSource, instrumentHostAudioSinkSource, instrumentHostAudioSource }
+  from "../host-audio-proof-instrumentation.mjs";
+import { derivePlayerBundle } from "../player-bundle.mjs";
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 test("proof-only mobile build instrumentation binds the decoder result to its sink load", () => {
@@ -29,55 +34,61 @@ test("proof-only mobile build instrumentation binds the decoder result to its si
   const decoder = readFileSync(resolve(repositoryRoot, "packages/runner-web/src/host-audio.ts"), "utf8");
   const instrumentedSink = instrumentHostAudioSinkSource(sink);
   const instrumentedDecoder = instrumentHostAudioSource(decoder);
-  assert.match(instrumentedSink, /mobileAudioProof\?\.prepared\(context, message, result, mobileAudioProofRequestId\)/);
+  assert.match(instrumentedSink, /mobileAudioProof\?\.prepared\?\.\(context, message, result, mobileAudioProofRequestId\)/);
   assert.match(instrumentedSink, /__tkrMobileActiveHostAudioRequestId/);
-  assert.match(instrumentedDecoder, /tagPrepared\(audio, prepared\)/);
+  assert.match(instrumentedSink, /__tkrMobileAudioProofGraph = \{ context, node \}/);
+  assert.match(instrumentedSink, /__tkrAppleAudioProofAttach\?\.\(context, node\)/);
+  assert.match(instrumentedDecoder, /__tkrMobileHostAudioProof\?\.decoderInput\?\.\(decodeContext, input\.buffer\)/);
+  assert.match(instrumentedDecoder, /tagPrepared\?\.\(audio, prepared, requestId\)/);
   assert.doesNotMatch(sink, /__tkrMobileHostAudioProof/);
   assert.doesNotMatch(decoder, /__tkrMobileHostAudioProof/);
 });
 
-test("proof-only mobile instrumentation reaches the built runner-web decoder modules", () => {
-  const sink = readFileSync(resolve(repositoryRoot, "packages/runner-web/dist/audio-sink.js"), "utf8");
-  const decoder = readFileSync(resolve(repositoryRoot, "packages/runner-web/dist/host-audio.js"), "utf8");
-  const instrumentedSink = instrumentDistHostAudioSinkSource(sink);
-  const instrumentedDecoder = instrumentDistHostAudioSource(decoder);
-  assert.match(instrumentedSink, /mobileAudioProof\?\.prepared\(context, message, result, mobileAudioProofRequestId\)/);
-  assert.match(instrumentedSink, /__tkrMobileActiveHostAudioRequestId/);
-  assert.match(instrumentedDecoder, /tagPrepared\(audio, prepared\)/);
-  assert.doesNotMatch(sink, /__tkrMobileHostAudioProof/);
-  assert.doesNotMatch(decoder, /__tkrMobileHostAudioProof/);
+test("the compiled mobile player includes proof hooks in its actual runner-web dist modules", async () => {
+  const player = await derivePlayerBundle(repositoryRoot, { instrumented: true, target: "safari15" });
+  const builtPlayer = player.toString("utf8");
+  assert.ok(builtPlayer.includes("__tkrAppleAudioProofAttach"));
+  assert.match(builtPlayer, /__tkrMobileAudioProofGraph = \{ context, node: node\d+ \}/);
+  assert.ok(builtPlayer.includes("resultProofRequestId") && builtPlayer.includes("mobileAudioProof?.prepared?.(context, message"));
+  assert.ok(builtPlayer.includes("tagPrepared?.(audio, prepared, requestId)"));
+  assert.ok(builtPlayer.includes("resultProofRequestId") && builtPlayer.includes("mobileAudioProof?.prepared?.(context, message"));
 });
 
 test("proof-only bundle instrumentation supports the package build's compiled sink call", () => {
   const compiledSink = `function sendHostLoad(context, adapter, message, onPrepared) {
+    const sink = { notifyWorkletFailure() {} };
+    const node = { port: {} };
     try {
-    void adapter.decode(context, message.data, message.asset).then((result) => {
-      if (result === null) return;
-      onPrepared(message, result);
-    }, failed);
+      void adapter.decode(context, message.data, message.asset).then((result) => {
+        if (result === null) return;
+        onPrepared(message, result);
+      }, failed);
+            node.port.onmessage = (event) => {
+        sink.notifyWorkletFailure(message.voice, code, error instanceof Error ? error.message : String(error));
+            };
     } catch (error) {
       failed(error);
     }
   }`;
   const instrumented = instrumentDistHostAudioSinkSource(compiledSink);
-  assert.match(instrumented, /mobileAudioProof\?\.begin\(context, message\)/);
+  assert.match(instrumented, /mobileAudioProof\?\.begin\?\.\(context, message\)/);
   assert.match(instrumented, /mobileProofRequestId = resultProofRequestId/);
-  assert.match(instrumented, /mobileAudioProof\?\.prepared\(context, message, result, mobileAudioProofRequestId\)/);
+  assert.match(instrumented, /mobileAudioProof\?\.prepared\?\.\(context, message, result, mobileAudioProofRequestId\)/);
 });
  
 
 const sha = (digit) => digit.repeat(64);
 const compressedAudio = {
-  fixtures: COMPRESSED_AUDIO_FIXTURES.map(({ format, file }, index) => ({
-    format,
-    asset: `Media/${file}`,
-    sha256: sha(String(index + 1)),
-    size: index + 100,
-    decoderInputSha256: format === "mp3" ? sha("e") : sha(String(index + 1)),
-    decoderInputSize: format === "mp3" ? 50 : index + 100,
+  fixtures: COMPRESSED_AUDIO_FIXTURES.map((fixture) => ({
+    format: fixture.format,
+    asset: `Media/${fixture.file}`,
+    sha256: fixture.sha256,
+    size: fixture.size,
+    decoderInputSha256: fixture.decoderInputSha256,
+    decoderInputSize: fixture.decoderInputSize,
     expectedLengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
   })),
-  invalid: { asset: INVALID_AUDIO_ASSET, sha256: sha("f"), size: INVALID_AUDIO_BYTES.length },
+  invalid: { asset: INVALID_AUDIO_ASSET, sha256: INVALID_AUDIO_SHA256, size: INVALID_AUDIO_SIZE },
   scriptPath: "Prg/mobile-compressed-audio-proof.prg",
   sequence: {
     fixtureCount: COMPRESSED_AUDIO_FIXTURES.length,
@@ -113,9 +124,13 @@ function observedProof() {
       cue: voice, loop: true, positionTicks: 27, currentFrame: 100, track: "music" });
     loopCaptures.push({ nodeIdentity, asset: fixture.asset.toLowerCase(), voice, track: "music", loop: true,
       lengthTicks: COMPRESSED_AUDIO_EXPECTED_LENGTH_TICKS,
-      sampleRate: 48_000, outputRateHz: 48_000, periodFrames, targetFrames: 96_000, capturedFrames: 96_000,
+      sampleRate: 48_000, outputRateHz: 48_000, channels: 1, periodFrames, targetFrames: 96_000, capturedFrames: 96_000,
       startFrame: 100, firstOutputFrame: 100, stopFrame: 100_200, frameSequenceValid: true, channelLayoutValid: true,
-      soleContributor: true, complete: true, outputPeak: 0.25, repeatMaxError: 0, sourceGain: 1, sourceMaxError: 0 });
+      soleContributor: true, complete: true, outputPeak: 0.25, repeatMaxError: 0, sourceGain: 1, sourceMaxError: 0,
+      periodStatistics: Array.from({ length: 4 }, (_, period) => ({ period: period + 1, sampleCount: periodFrames, rms: 0.1 })),
+      repeatComparisons: Array.from({ length: 3 }, (_, pair) => ({
+        fromPeriod: pair + 1, toPeriod: pair + 2, sampleCount: periodFrames, rmsError: 0, maxError: 0,
+      })) });
   }
   const invalidVoice = 99;
   const invalidStartFrame = 200_000;
@@ -136,6 +151,7 @@ function observedProof() {
   return {
     compressedAudio,
     packageSha256: sha("a"),
+    packageSize: 654_785,
     apkSha256: sha("b"),
     packagedAssetIntegrity,
     platform: "Android 16 API 36 x86_64",
@@ -152,6 +168,10 @@ function observedProof() {
     invalidAudioWarning: "audio: format.unsupported: invalid Ogg stream",
   };
 }
+function appleOnly(proof) {
+  const { apkSha256, platform, deviceModel, webView, ...appleProof } = proof;
+  return appleProof;
+}
 
 test("compressed-audio mobile proof validates all actual-format identities and four output periods", () => {
   const proof = validateCompressedAudioProof(observedProof());
@@ -164,6 +184,277 @@ test("compressed-audio mobile proof validates all actual-format identities and f
   assert.equal(proof.unsupportedControl.prepared, false);
   assert.equal(proof.unsupportedControl.played, false);
   assert.ok(proof.capture.includes("not Android speaker/acoustic evidence"));
+});
+
+test("Apple proof preserves strict PCM validation but fails closed on pre-capture or UA-only identity", () => {
+  const proof = observedProof();
+  const hostIdentity = {
+    kind: "unverified-host",
+    observedHostPlatform: "macos-safari",
+    identityFailure: "Safari was only checked before capture; no capture-bound identity or independently observed WebKit engine version is available.",
+    browserName: "Safari",
+    browserVersion: "26.1",
+    browserVersionSource: "same-host-osascript-safari-app-version",
+    browserIdentity: {
+      source: "osascript-frontmost-safari-current-tab",
+      verified: false,
+      preflightVerified: true,
+      binding: "preflight-only-active-safari-page-runtime-nonce-challenge",
+      pageRuntimeAuthenticated: false,
+      preflightPageRuntimeAuthenticated: true,
+      captureBoundToReport: false,
+      authenticationScope: "Preflight only: Safari active-tab JavaScript nonce checked before capture; neither the player capture nor the final report is authenticated.",
+      runToken: "a".repeat(64),
+      frontmostBundleId: "com.apple.Safari",
+      currentTabUrl: `http://127.0.0.1:4176/?run=${"a".repeat(64)}`,
+      requestedPageUrl: `http://127.0.0.1:4176/?run=${"a".repeat(64)}`,
+      safariVersion: "26.1",
+    },
+    capacitorPlatform: null,
+    userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.1 Safari/605.1.15",
+    osName: "macOS",
+    osVersion: "15.4.1",
+    osVersionSource: "same-host-sw_vers",
+    webkitVersion: null,
+    webkitVersionSource: "not-independently-observed",
+    webkitUserAgentToken: "605.1.15",
+    automationHints: [],
+    webdriver: false,
+    buildIdentity: {
+      appId: "com.tkreawakened.player",
+      appVersion: null,
+      appBuild: null,
+      capacitorCoreVersion: "8.5.3",
+      capacitorIosVersion: "8.4.3",
+      capacitorCliVersion: "8.6.2",
+    },
+    playerSha256: sha("c"),
+    workletSha256: sha("d"),
+  };
+  assert.throws(() => validateAppleCompressedAudioProof({ ...proof, hostIdentity }), /Android proof fields cannot be relabeled/);
+  const result = validateAppleCompressedAudioProof({ ...appleOnly(proof), hostIdentity });
+  assert.equal(result.status, "observed");
+  assert.equal(result.platform, "unverified-host");
+  assert.equal(result.hostIdentity.browserVersion, "26.1");
+  assert.equal(result.hostIdentity.webkitVersion, null);
+  assert.equal(result.hostIdentity.webkitUserAgentToken, "605.1.15");
+  assert.equal(result.fixtures.length, COMPRESSED_AUDIO_FIXTURES.length);
+  assert.equal(result.acceptanceStatus, "fail");
+  assert.equal(result.hostIdentityStatus, "unverified");
+  assert.match(result.hostIdentityFailure, /no capture-bound identity/u);
+
+  const preCaptureSafari = {
+    ...hostIdentity,
+    kind: "macos-safari-capture-bound",
+    webkitVersion: "605.1.15",
+    webkitVersionSource: "independent-runtime-engine-version",
+    browserIdentity: {
+      ...hostIdentity.browserIdentity,
+      verified: true,
+      captureBoundToReport: false,
+      captureDigest: sha("e"),
+      captureId: "capture-1",
+    },
+  };
+  const rejectedPreCapture = validateAppleCompressedAudioProof({ ...appleOnly(proof), hostIdentity: preCaptureSafari });
+  assert.equal(rejectedPreCapture.acceptanceStatus, "fail");
+  assert.match(rejectedPreCapture.hostIdentityFailure, /diagnostic-only; no production capture-bound Safari/u);
+
+  const iosIdentity = observedCapacitorIosIdentity(
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15",
+    [],
+    {
+      buildIdentity: { capacitorCoreVersion: "8.5.3", capacitorIosVersion: "8.4.3", capacitorCliVersion: "8.6.2" },
+      playerSha256: sha("c"),
+      workletSha256: sha("d"),
+    },
+  );
+  const iosResult = validateAppleCompressedAudioProof({ ...appleOnly(proof), hostIdentity: iosIdentity });
+  assert.equal(iosResult.platform, "unverified-host");
+  assert.equal(iosResult.hostIdentity.osName, null);
+  assert.equal(iosResult.hostIdentity.osVersion, null);
+  assert.equal(iosResult.hostIdentity.browserName, null);
+  assert.equal(iosResult.hostIdentity.webkitVersion, null);
+  assert.equal(iosResult.hostIdentity.webkitUserAgentToken, "605.1.15");
+  assert.ok(iosResult.fixtures.every(({ requiredBySupportFloor }) => requiredBySupportFloor === null));
+  assert.deepEqual(iosResult.hostIdentity.buildIdentity, {
+    capacitorCoreVersion: "8.5.3",
+    capacitorIosVersion: "8.4.3",
+    capacitorCliVersion: "8.6.2",
+  });
+  assert.equal(iosResult.acceptanceStatus, "fail");
+  assert.equal(iosResult.hostIdentityStatus, "unverified");
+  assert.match(iosResult.hostIdentityFailure, /exact iOS version.*not independently observed/u);
+  const purportedIOSPass = {
+    ...iosResult.hostIdentity,
+    kind: "capacitor-ios-engine-version-observed",
+    identityFailure: undefined,
+    webkitVersion: "605.1.15",
+    webkitVersionSource: "independent-runtime-engine-version",
+  };
+  const rejectedIOSPass = validateAppleCompressedAudioProof({ ...appleOnly(proof), hostIdentity: purportedIOSPass });
+  assert.equal(rejectedIOSPass.acceptanceStatus, "fail");
+  assert.match(rejectedIOSPass.hostIdentityFailure, /diagnostic-only; no production capture-bound Safari/u);
+
+  const automated = validateAppleCompressedAudioProof({
+    ...appleOnly(proof),
+    hostIdentity: { ...preCaptureSafari, automationHints: ["Playwright global present"] },
+  });
+  assert.equal(automated.acceptanceStatus, "fail");
+  assert.match(automated.hostIdentityFailure, /diagnostic-only; no production capture-bound Safari/u);
+  const spoofed = validateAppleCompressedAudioProof({
+    ...appleOnly(proof),
+    hostIdentity: { ...hostIdentity, browserIdentity: undefined },
+  });
+  assert.equal(spoofed.acceptanceStatus, "fail");
+  assert.equal(spoofed.hostIdentityStatus, "unverified");
+  assert.match(spoofed.hostIdentityFailure, /no capture-bound identity/u);
+  const unsupported = validateAppleCompressedAudioProof({
+    ...appleOnly(proof),
+    hostIdentity: { kind: "playwright-webkit", userAgent: "Playwright", automationHints: [] },
+  });
+  assert.equal(unsupported.status, "observed");
+  assert.equal(unsupported.acceptanceStatus, "fail");
+  assert.equal(unsupported.hostIdentityStatus, "unverified");
+  assert.equal(unsupported.fixtures.length, COMPRESSED_AUDIO_FIXTURES.length);
+  const incomplete = { ...appleOnly(proof), loopCaptures: proof.loopCaptures.map((capture, index) =>
+    index === 0 ? { ...capture, capturedFrames: capture.capturedFrames - 1 } : capture) };
+  assert.throws(() => validateAppleCompressedAudioProof({ ...incomplete, hostIdentity }), /full-period loop/u);
+});
+
+
+test("older Safari host diagnostics preserve unsupported-format evidence but remain unaccepted", () => {
+  const older = appleOnly(observedProof());
+  const hostIdentity = {
+    kind: "unverified-host",
+    observedHostPlatform: "macos-safari",
+    identityFailure: "Safari was only checked before capture; no capture-bound identity or independently observed WebKit engine version is available.",
+    browserName: "Safari",
+    browserVersion: "17.4",
+    browserVersionSource: "same-host-osascript-safari-app-version",
+    browserIdentity: {
+      source: "osascript-frontmost-safari-current-tab",
+      verified: false,
+      preflightVerified: true,
+      binding: "preflight-only-active-safari-page-runtime-nonce-challenge",
+      pageRuntimeAuthenticated: false,
+      preflightPageRuntimeAuthenticated: true,
+      captureBoundToReport: false,
+      authenticationScope: "Preflight only: Safari active-tab JavaScript nonce checked before capture; neither the player capture nor the final report is authenticated.",
+      runToken: "b".repeat(64),
+      frontmostBundleId: "com.apple.Safari",
+      currentTabUrl: `http://127.0.0.1:4176/?run=${"b".repeat(64)}`,
+      requestedPageUrl: `http://127.0.0.1:4176/?run=${"b".repeat(64)}`,
+      safariVersion: "17.4",
+    },
+    capacitorPlatform: null,
+    userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.4 Safari/605.1.15",
+    osName: "macOS",
+    osVersion: "14.4.1",
+    osVersionSource: "same-host-sw_vers",
+    webkitVersion: null,
+    webkitVersionSource: "not-independently-observed",
+    webkitUserAgentToken: "605.1.15",
+    automationHints: [],
+    webdriver: false,
+    buildIdentity: {
+      appId: "com.tkreawakened.player",
+      appVersion: null,
+      appBuild: null,
+      capacitorCoreVersion: "8.5.3",
+      capacitorIosVersion: "8.4.3",
+      capacitorCliVersion: "8.6.2",
+    },
+    playerSha256: sha("c"),
+    workletSha256: sha("d"),
+  };
+  older.unsupportedHostSilenceCaptures = [];
+  for (const [index, fixture] of compressedAudio.fixtures.filter(({ format }) =>
+    format === "ogg-opus" || format === "ogg-vorbis").entries()) {
+    const asset = fixture.asset.toLowerCase();
+    const input = older.hostAudioDecodeInputs.find((row) => row.asset === asset);
+    assert.ok(input);
+    input.resultRequestId = null;
+    input.resultVoice = null;
+    input.resultAsset = null;
+    older.records = older.records.filter((row) => row.asset !== asset
+      || !["prepared", "ready", "play"].includes(row.kind));
+    older.loopCaptures = older.loopCaptures.filter((row) => row.asset !== asset);
+    const startFrame = 300_000 + index * 20_000;
+    const voice = input.voice;
+    const nodeIdentity = input.nodeIdentity;
+    older.records.push(
+      { direction: "out", kind: "load", asset, voice, requestId: input.requestId, seq: 1_000 + index * 3, nodeIdentity,
+        currentFrame: startFrame, track: "music", assetDataByteLength: fixture.size, assetBytesSha256: fixture.sha256 },
+      { direction: "in", kind: "error", asset, voice, requestId: input.requestId,
+        seq: 1_001 + index * 3, nodeIdentity, code: "format.unsupported" },
+      { direction: "out", kind: "stop", asset, voice, seq: 1_002 + index * 3, nodeIdentity, currentFrame: startFrame + 12_000, track: "music" },
+    );
+    older.unsupportedHostSilenceCaptures.push({
+      nodeIdentity, voice, asset, track: "music", startFrame, firstOutputFrame: startFrame,
+      stopFrame: startFrame + 12_000, capturedFrames: 12_000, sampleRate: 48_000,
+      frameSequenceValid: true, complete: true, isolated: true, outputPeak: 0,
+    });
+  }
+
+  const observed = validateAppleCompressedAudioProof({ ...older, hostIdentity });
+  assert.equal(observed.acceptanceStatus, "fail");
+  assert.equal(observed.hostIdentityStatus, "unverified");
+  assert.deepEqual(observed.fixtures.filter(({ format }) => format.startsWith("ogg-")).map(({ status, code }) => [status, code]),
+    [["unsupported", "format.unsupported"], ["unsupported", "format.unsupported"]]);
+  const oldOggRows = observed.fixtures.filter(({ format }) => format.startsWith("ogg-"));
+  assert.ok(oldOggRows.every(({ requiredBySupportFloor, sampleRateHz }) => requiredBySupportFloor === true && sampleRateHz === 48_000));
+  const oldPlayedNonOgg = observed.fixtures.find(({ format }) => format === "mp3");
+  assert.equal(oldPlayedNonOgg.requiredBySupportFloor, false);
+  assert.equal(oldPlayedNonOgg.sampleRateHz, 48_000);
+  const mismatch = structuredClone(older);
+  const mismatchedAsset = compressedAudio.fixtures.find(({ format }) => format === "ogg-opus").asset.toLowerCase();
+  mismatch.records.find((record) => record.kind === "error" && record.asset === mismatchedAsset).requestId = "other-request";
+  assert.throws(() => validateAppleCompressedAudioProof({ ...mismatch, hostIdentity }), /exact request/u);
+
+  const otherFailure = structuredClone(older);
+  const mp3 = compressedAudio.fixtures.find(({ format }) => format === "mp3");
+  const mp3Asset = mp3.asset.toLowerCase();
+  const mp3Input = otherFailure.hostAudioDecodeInputs.find((row) => row.asset === mp3Asset);
+  assert.ok(mp3Input);
+  mp3Input.resultRequestId = null;
+  mp3Input.resultVoice = null;
+  mp3Input.resultAsset = null;
+  otherFailure.records = otherFailure.records.filter((row) => row.asset !== mp3Asset
+    || !["prepared", "ready", "play"].includes(row.kind));
+  otherFailure.loopCaptures = otherFailure.loopCaptures.filter((row) => row.asset !== mp3Asset);
+  const mp3Start = 400_000;
+  otherFailure.records.push(
+    { direction: "out", kind: "load", asset: mp3Asset, voice: mp3Input.voice, requestId: mp3Input.requestId, seq: 2_000,
+      nodeIdentity: mp3Input.nodeIdentity, currentFrame: mp3Start, track: "music",
+      assetDataByteLength: mp3.size, assetBytesSha256: mp3.sha256 },
+    { direction: "in", kind: "error", asset: mp3Asset, voice: mp3Input.voice, requestId: mp3Input.requestId,
+      seq: 2_001, nodeIdentity: mp3Input.nodeIdentity, code: "decoder.failed" },
+    { direction: "out", kind: "stop", asset: mp3Asset, voice: mp3Input.voice, seq: 2_002,
+      nodeIdentity: mp3Input.nodeIdentity, currentFrame: mp3Start + 12_000, track: "music" },
+  );
+  otherFailure.unsupportedHostSilenceCaptures.push({
+    nodeIdentity: mp3Input.nodeIdentity, voice: mp3Input.voice, asset: mp3Asset, track: "music",
+    startFrame: mp3Start, firstOutputFrame: mp3Start, stopFrame: mp3Start + 12_000,
+    capturedFrames: 12_000, sampleRate: 48_000, frameSequenceValid: true, complete: true, isolated: true, outputPeak: 0,
+  });
+  const otherFailureResult = validateAppleCompressedAudioProof({ ...otherFailure, hostIdentity });
+  assert.equal(otherFailureResult.acceptanceStatus, "fail");
+  assert.equal(otherFailureResult.hostIdentityStatus, "unverified");
+  assert.deepEqual(
+    otherFailureResult.fixtures.find(({ format }) => format === "mp3")?.status,
+    "failed",
+  );
+
+  const nonSilent = structuredClone(older);
+  nonSilent.unsupportedHostSilenceCaptures[0].outputPeak = 0.01;
+  const nonSilentResult = validateAppleCompressedAudioProof({ ...nonSilent, hostIdentity });
+  assert.equal(nonSilentResult.acceptanceStatus, "fail");
+  assert.equal(nonSilentResult.fixtures.find(({ format }) => format === "ogg-opus").status, "failed");
+
+  const oggPlayed = validateAppleCompressedAudioProof({ ...appleOnly(observedProof()), hostIdentity });
+  assert.equal(oggPlayed.fixtures.filter(({ format }) => format.startsWith("ogg-")).every(({ status }) => status === "played"), true);
+  assert.equal(oggPlayed.acceptanceStatus, "fail");
 });
 
 test("mobile proof package records the exact authored fixture bytes and bounded script", () => {
@@ -325,11 +616,12 @@ test("MP3 decoder identity is the demuxed audio span, distinct from the packaged
   const mp3Metadata = metadata.fixtures.find((fixture) => fixture.format === "mp3");
   const mp3Bytes = files.get(mp3Metadata.asset);
   const decoderSpan = mp3Bytes.subarray(237, 2973);
+  const decoderInput = decoderSpan;
   assert.equal(mp3Metadata.size, mp3Bytes.byteLength);
   assert.equal(mp3Metadata.sha256, createHash("sha256").update(mp3Bytes).digest("hex"));
   assert.equal(mp3Metadata.decoderInputSize, 2_736);
   assert.equal(mp3Metadata.decoderInputSha256, "a69ceb76bd04332eecbcf60fe9e67364b5d391caba0cd34d3ac3e2bf8b0085ff");
-  assert.equal(mp3Metadata.decoderInputSha256, createHash("sha256").update(decoderSpan).digest("hex"));
+  assert.equal(mp3Metadata.decoderInputSha256, createHash("sha256").update(decoderInput).digest("hex"));
   assert.notEqual(mp3Metadata.decoderInputSha256, mp3Metadata.sha256);
 });
 

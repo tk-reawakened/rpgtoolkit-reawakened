@@ -34,7 +34,7 @@ async function shown(bytes: Uint8Array = exampleMain(9)): Promise<Setup> {
   if (!opened.ok) throw new Error(JSON.stringify(opened.error));
   const el = document.createElement("div");
   document.body.append(el);
-  await act(() => { mount(el, { document: opened.document, services: host }); });
+  await act(() => { mount(el, { nativeRegionBrushAuthoring: null, document: opened.document, services: host }); });
   return { host, doc: opened.document, el };
 }
 

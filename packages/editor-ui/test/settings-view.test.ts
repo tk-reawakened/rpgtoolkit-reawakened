@@ -55,7 +55,7 @@ async function setup(bytes: Uint8Array = exampleMain(9), capabilities?: readonly
 function show(s: Setup) {
   let handle: ReturnType<Mount> | undefined;
   void act(() => {
-    handle = mount(s.el, { document: s.doc, services: s.host });
+    handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.doc, services: s.host });
   });
   if (handle === undefined) throw new Error("mount returned nothing");
   return handle;
@@ -105,7 +105,7 @@ test("the view shows the title, a labelled field, a clean state and a disabled S
 
 test("typing immediately after mount stays staged, can be applied, and then saved", async () => {
   const s = await setup();
-  const view = mount(s.el, { document: s.doc, services: s.host });
+  const view = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.doc, services: s.host });
   const field = input(s.el);
   field.value = "First draft";
   field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -242,6 +242,7 @@ test("disposing the view removes its listener and its DOM and leaves the documen
   const counted: MainDocument = {
     identity: s.doc.identity,
     kind: s.doc.kind,
+    get editRevision() { return s.doc.editRevision; },
     getSnapshot: () => s.doc.getSnapshot(),
     serialize: () => s.doc.serialize(),
     restoreVersion: (bytes, label) => s.doc.restoreVersion(bytes, label),
@@ -266,7 +267,7 @@ test("disposing the view removes its listener and its DOM and leaves the documen
   };
   let handle: ReturnType<Mount> | undefined;
   await act(() => {
-    handle = mount(s.el, { document: counted, services: s.host });
+    handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: counted, services: s.host });
   });
   equal(live, 1, "the view subscribed once");
   await type(s.el, "Edited in the view");
@@ -317,30 +318,37 @@ function cspViolations(dir: string): { readonly files: number; readonly problems
   const problems: string[] = [];
   for (const name of names) {
     const text = readFileSync(join(dir, name), "utf8");
-    if (/\bstyle\s*=/.test(text)) problems.push(`${name} sets a style attribute`);
-    if (/dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|setAttribute\(\s*["']style/.test(text)) problems.push(`${name} writes raw markup`);
+    if (/dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|setAttribute\(\s*["']style/.test(text)) problems.push(`${name} writes raw markup`);
     if (/<style[\s>]/.test(text)) problems.push(`${name} injects a <style> element`);
   }
   return { files: names.length, problems };
 }
 
-test("no source file of the package writes a style attribute or raw HTML into the page", () => {
+test("no source file of the package injects raw markup or style elements (ADR 0025 decision 6)", () => {
   const src = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
   const found = cspViolations(src);
   ok(found.files >= 3, "the scan sees the package's sources");
   deepEqual(found.problems, []);
 });
 
-test("the source scan looks inside subfolders", () => {
+test("the source scan permits CSSOM style props but finds each forbidden sink, also inside subfolders", () => {
   const dir = mkdtempSync(join(tmpdir(), "csp-scan-"));
   try {
     mkdirSync(join(dir, "deep", "deeper"), { recursive: true });
-    writeFileSync(join(dir, "top.ts"), "export const a = 1;\n");
-    writeFileSync(join(dir, "deep", "deeper", "view.tsx"), 'export const V = () => <p style="color:red">x</p>;\n');
+    // Permitted: a Preact `style` prop is applied through the CSSOM, not as an attribute.
+    writeFileSync(join(dir, "top.tsx"), 'export const V = () => <p style={{ color: "red" }}>x</p>;\n');
+    writeFileSync(join(dir, "deep", "deeper", "attribute.ts"), 'node.setAttribute("style", "color:red");\n');
+    writeFileSync(join(dir, "deep", "deeper", "inner.ts"), 'node.innerHTML = "<p>x</p>";\n');
+    writeFileSync(join(dir, "deep", "deeper", "outer.ts"), 'node.outerHTML = \'<p style="color:red">x</p>\';\n');
+    writeFileSync(join(dir, "deep", "deeper", "styles.tsx"), 'export const V = () => <style>p { color: red; }</style>;\n');
     const found = cspViolations(dir);
-    equal(found.files, 2);
-    equal(found.problems.length, 1, JSON.stringify(found));
-    match(found.problems[0] ?? "", /view\.tsx sets a style attribute/);
+    equal(found.files, 5);
+    deepEqual(found.problems.sort(), [
+      join("deep", "deeper", "attribute.ts") + " writes raw markup",
+      join("deep", "deeper", "inner.ts") + " writes raw markup",
+      join("deep", "deeper", "outer.ts") + " writes raw markup",
+      join("deep", "deeper", "styles.tsx") + " injects a <style> element",
+    ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -424,7 +432,7 @@ test("a pending asynchronous Apply locks the title and Cancel, and reports exact
     save: () => s.doc.save(),
     resolveConflict: (choice) => s.doc.resolveConflict(choice),
   };
-  await act(() => { mount(s.el, { document: delayed, services: s.host }); });
+  await act(() => { mount(s.el, { nativeRegionBrushAuthoring: null, document: delayed, services: s.host }); });
   await type(s.el, "First title");
   equal(s.doc.getSnapshot().gameTitle, "Example Game");
   equal(input(s.el).disabled, true);
@@ -458,7 +466,7 @@ test("Save is disabled and the state says Saving while a save is in flight", asy
   );
   ok(slow.ok);
   await act(() => {
-    mount(s.el, { document: slow.document, services: s.host });
+    mount(s.el, { nativeRegionBrushAuthoring: null, document: slow.document, services: s.host });
   });
   await type(s.el, "Slow");
   equal(button(s.el).disabled, false);
@@ -512,7 +520,7 @@ test("an external title change does not erase an invalid staged draft; Cancel re
 test("a change made between the first render and the subscription is not missed", async () => {
   const s = await setup();
   await act(() => {
-    mount(s.el, { document: s.doc, services: s.host });
+    mount(s.el, { nativeRegionBrushAuthoring: null, document: s.doc, services: s.host });
     // The view has rendered but its effects have not run, so it is not listening yet.
     s.doc.apply({ type: "set-game-title", title: "Slipped in" });
   });
@@ -568,6 +576,7 @@ test("a failure that replaces another with the same words, with no clean state b
   const stub: MainDocument = {
     identity: s.doc.identity,
     kind: s.doc.kind,
+    get editRevision() { return s.doc.editRevision; },
     getSnapshot: () => snapshot,
     serialize: () => s.doc.serialize(),
     restoreVersion: (bytes, label) => s.doc.restoreVersion(bytes, label),
@@ -585,7 +594,7 @@ test("a failure that replaces another with the same words, with no clean state b
     saveAs: (storage, target) => s.doc.saveAs(storage, target),
   };
   await act(() => {
-    mount(s.el, { document: stub, services: s.host });
+    mount(s.el, { nativeRegionBrushAuthoring: null, document: stub, services: s.host });
   });
   const before = s.el.querySelector('[role="alert"]');
   ok(before !== null);
@@ -672,6 +681,7 @@ test("a save that is rejected rather than answered leaves no unhandled rejection
   const rejecting: MainDocument = {
     identity: s.doc.identity,
     kind: s.doc.kind,
+    get editRevision() { return s.doc.editRevision; },
     getSnapshot: () => ({ ...s.doc.getSnapshot(), dirty: true }),
     serialize: () => s.doc.serialize(),
     restoreVersion: (bytes, label) => s.doc.restoreVersion(bytes, label),
@@ -692,7 +702,7 @@ test("a save that is rejected rather than answered leaves no unhandled rejection
   process.on("unhandledRejection", onUnhandled);
   try {
     await act(() => {
-      mount(s.el, { document: rejecting, services: s.host });
+      mount(s.el, { nativeRegionBrushAuthoring: null, document: rejecting, services: s.host });
     });
     await act(async () => {
       button(s.el).click();

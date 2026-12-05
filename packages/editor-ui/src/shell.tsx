@@ -163,13 +163,14 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
+  const [splitDocumentId] = useState(() => `tkr-split-document-${globalThis.crypto.randomUUID()}`);
   const hasSplitCommand = extraCommands?.some((command) => command.id === "browser.splitView") === true;
   const hasCloseSplitCommand = extraCommands?.some((command) => command.id === "browser.closeSplitView") === true;
   const splitAvailable = splitState !== undefined && hasSplitCommand && hasCloseSplitCommand;
   const primary = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
   const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
-  // Keep dock widths stable when clicking across panes. The standalone browser supplements the primary editor.
-  const primaryHasEmbeddedBrowser = primary !== null && /\.(brd|tbm)$/i.test(primary);
+  // Keep dock widths stable across pane focus; these primary editors already own their contextual inspector.
+  const primaryOwnsInspector = primary !== null && /\.(brd|tbm|tkrart)$/i.test(primary);
   const activeLayout = projectLayoutForPath?.(active) ?? projectLayout;
   const activeMain = mainForPath === undefined ? main ?? null : mainForPath(active);
   const browserForPrimary = browser === undefined ? undefined : { ...browser, layout: projectLayoutForPath?.(primary) ?? projectLayout };
@@ -191,7 +192,18 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     refreshFiles: () => { void tree.refresh(); },
     collapseFolders: () => tree.collapseAll(),
   });
-  const paletteSources = contextCommands === undefined ? [projectCommands] : [projectCommands, contextCommands];
+  const splitCommands = useMemo(() => createCommandRegistry(
+    splitAvailable && splitPane !== null && onSelectSplitDocument !== undefined
+      ? tabsSnapshot.tabs.map((tab): WorkbenchCommand => ({
+        id: `browser.splitDocument.${tab.key}`,
+        category: "View",
+        label: `Show ${tab.path} in second pane`,
+        description: "Keep this document beside the primary editor. Both views share its accepted edits and history.",
+        run: () => onSelectSplitDocument(tab.key),
+      }))
+      : [],
+  ), [splitAvailable, splitPane !== null, tabsSnapshot.tabs, onSelectSplitDocument]);
+  const paletteSources = contextCommands === undefined ? [projectCommands, splitCommands] : [projectCommands, splitCommands, contextCommands];
   const hostCommands = useMemo(() => createCommandRegistry(extraCommands), [extraCommands]);
   return (
     <CommandProvider commands={projectCommands}>
@@ -250,7 +262,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       panels={{
         files: <FilesView tree={tree} onOpened={onOpened} {...(onImportBoard === undefined ? {} : { onImportBoard })} />,
         game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} />,
-        ...(browserForPrimary === undefined ? {} : { tileset: primaryHasEmbeddedBrowser ? null : <TilesetBrowser context={browserForPrimary} /> }),
+        ...(browserForPrimary === undefined ? {} : { tileset: primaryOwnsInspector ? null : <TilesetBrowser context={browserForPrimary} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
         ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
       }}
@@ -263,12 +275,12 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
         {splitAvailable && splitPane != null ? (
           <section class="tkr-browser-split-pane" aria-label="Second editor pane">
             <div class="tkr-browser-split-toolbar">
-              <label>
-                <span>Board view</span>
-                <select aria-label="Board in second pane" value={splitPane.documentKey} onChange={(event) => onSelectSplitDocument?.((event.currentTarget as HTMLSelectElement).value)}>
+              <label for={splitDocumentId}>
+                <span>Document in second pane</span>
+                <select id={splitDocumentId} value={splitPane.documentKey} onChange={(event) => splitCommands.execute(`browser.splitDocument.${(event.currentTarget as HTMLSelectElement).value}`)}>
                   {splitPane.documentPath === null || tabsSnapshot.tabs.some((tab) => tab.key === splitPane.documentKey) ? null
                     : <option value={splitPane.documentKey}>{splitPane.documentPath}</option>}
-                  {tabsSnapshot.tabs.filter((tab) => tab.kind === "board").map((tab) => (
+                  {tabsSnapshot.tabs.map((tab) => (
                     <option key={tab.key} value={tab.key}>{tab.path}</option>
                   ))}
                 </select>

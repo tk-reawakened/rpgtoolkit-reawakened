@@ -1,7 +1,7 @@
 /** Native editable artwork source contract (docs/spec/formats/native-artwork-source.md). */
 import { isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument, type Document, type Node, type Pair } from "yaml";
 import { validatePluginData, type PluginBlockProblem } from "./plugin-data.ts";
-import { applySplices, type Splice } from "./splice.ts";
+import { appendSourceSequenceItem, applySplices, type Splice } from "./splice.ts";
 
 export const ARTWORK_SOURCE_CONTRACT = "artwork-source";
 export const ARTWORK_SOURCE_VERSION = "1.0.0-pre.1";
@@ -395,49 +395,8 @@ export function addArtworkSourceRegion(source: string, frameId: string, regionId
   const frameNode = parsed.document.getIn(["frames", frameIndex], true);
   const frameRegions = isMap(frameNode) ? frameNode.get("regions", true) : null;
   if (!isSeq(rootRegions) || !isSeq(frameRegions)) return problem(["frames", frameId, "regions"], "Region lists are not editable.");
-  const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  const append = (node: Node, record: unknown): Splice | null => {
-    if (!isSeq(node)) return null;
-    const list = node;
-    const range = list.range;
-    if (!range) return null;
-    const textRecord = JSON.stringify(record);
-    const last = list.items.at(-1) as Node | undefined;
-    if (list.flow === true) {
-      const close = range[1] - 1;
-      if (source[close] !== "]") return null;
-      if (last === undefined) return { start: close, end: close, text: textRecord };
-      if (!last.range) return null;
-      const suffix = source.slice(last.range[2], close);
-      let hasTrailingComma = false;
-      for (let index = 0; index < suffix.length;) {
-        const character = suffix[index]!;
-        if (character === " " || character === "\t" || character === "\r" || character === "\n") { index += 1; continue; }
-        if (character === "#") {
-          while (index < suffix.length && suffix[index] !== "\n") index += 1;
-          continue;
-        }
-        hasTrailingComma = character === ",";
-        break;
-      }
-      if (hasTrailingComma) return { start: close, end: close, text: textRecord };
-      return { start: last.range[2], end: last.range[2], text: `, ${textRecord}` };
-    }
-    if (last === undefined || !last.range) return null;
-    const first = list.items[0] as Node | undefined;
-    if (!first?.range) return null;
-    const firstLine = source.lastIndexOf("\n", first.range[0]) + 1;
-    const firstIndent = /^[ \t]*/.exec(source.slice(firstLine))?.[0] ?? "";
-    let at = last.range[2];
-    if (at === 0 || source[at - 1] !== "\n") {
-      while (at < source.length && source[at] !== "\n") at += 1;
-      if (at < source.length) at += 1;
-    }
-    const prefix = at === source.length && (at === 0 || source[at - 1] !== "\n") ? newline : "";
-    return { start: at, end: at, text: `${prefix}${firstIndent}- ${textRecord}${newline}` };
-  };
-  const globalSplice = append(rootRegions, { id: regionId, name });
-  const cropSplice = append(frameRegions, { region: regionId, rect });
+  const globalSplice = appendSourceSequenceItem(source, rootRegions, { id: regionId, name });
+  const cropSplice = appendSourceSequenceItem(source, frameRegions, { region: regionId, rect });
   if (!globalSplice || !cropSplice) return problem(["regions"], "Could not locate both region lists for a source-preserving insertion.");
   const text = applySplices(source, [globalSplice, cropSplice]);
   const checked = readArtworkSource(text);

@@ -51,15 +51,21 @@ export function createVscodeRunService(context: vscode.ExtensionContext, root: v
   const fs = createVscodeFileSystem(root);
   return {
     unavailable: {},
-    startGame: async (launch, guard = () => platformOk(undefined)) => await start(launch, guard),
-    startProgram: async (launch, guard = () => platformOk(undefined)) => await start(launch, guard),
+    startGame: async (launch, guard = { check: () => platformOk(undefined), signal: null }) => await start(launch, guard),
+    startProgram: async (launch, guard = { check: () => platformOk(undefined), signal: null }) => await start(launch, guard),
   };
 
   async function start(launch: Launch, callerGuard: RunStartGuard): Promise<PlatformResult<RunHandle>> {
     const savedResult = await saveBeforeRun(generation);
     if (!savedResult.ok) return savedResult;
     const savedGeneration = savedResult.value;
-    const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit });
+    function currentGuard(): PlatformResult<void> {
+      if (generation() !== savedGeneration) return platformError("unavailable", "A saved file changed while the run was being prepared; run it again.");
+      if (callerGuard.signal?.aborted) return platformError("io-error", "Project read was cancelled.");
+      return callerGuard.check();
+    }
+    const runGuard: RunStartGuard = { check: currentGuard, signal: callerGuard.signal };
+    const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit, guard: runGuard });
     if (!prepared.ok) return prepared;
     let scene: { readonly board: string; readonly program: string } | undefined;
     if (launch.kind === "board") {
@@ -73,12 +79,7 @@ export function createVscodeRunService(context: vscode.ExtensionContext, root: v
     }
     const beforePlayer = currentGuard();
     if (!beforePlayer.ok) return beforePlayer;
-    return await openPlayer(launch, prepared.value, scene, currentGuard);
-
-    function currentGuard(): PlatformResult<void> {
-      if (generation() !== savedGeneration) return platformError("unavailable", "A saved file changed while the run was being prepared; run it again.");
-      return callerGuard();
-    }
+    return await openPlayer(launch, prepared.value, scene, runGuard);
   }
 
 
@@ -132,7 +133,7 @@ export function createVscodeRunService(context: vscode.ExtensionContext, root: v
       const value = message as Record<string, unknown>;
       if (value.type === "ready" && !ready) {
         ready = true;
-        const lastCheck = guard();
+        const lastCheck = guard.check();
         if (!lastCheck.ok) {
           finish(lastCheck);
           panel.dispose();
@@ -154,7 +155,7 @@ export function createVscodeRunService(context: vscode.ExtensionContext, root: v
           ...(scene === undefined ? {} : { scene }),
         };
         // This is the last synchronous guard before the frozen bytes are handed to the player.
-        const handoffGuard = guard();
+        const handoffGuard = guard.check();
         if (!handoffGuard.ok) {
           finish(handoffGuard);
           panel.dispose();
@@ -224,7 +225,10 @@ function isBoardLaunch(value: unknown): value is BoardLaunch {
   const expectedFiles = launch.expectedFiles;
   if (expectedFiles !== null && (!Array.isArray(expectedFiles) || !expectedFiles.every((entry: unknown) => (
     typeof entry === "object" && entry !== null && "path" in entry && typeof entry.path === "string"
-    && "sha256" in entry && typeof entry.sha256 === "string" && /^[0-9a-f]{64}$/.test(entry.sha256)
+    && entry.path !== "" && !entry.path.includes("\\") && !entry.path.split("/").some((segment) => segment === "" || segment === "." || segment === "..")
+    && "sha256" in entry && (entry.sha256 === null || (typeof entry.sha256 === "string" && /^[0-9a-f]{64}$/.test(entry.sha256)))
+    && "readLimit" in entry && (entry.readLimit === null || (typeof entry.readLimit === "number" && Number.isSafeInteger(entry.readLimit) && entry.readLimit >= 0))
+    && ((entry.sha256 === null && entry.readLimit === null) || (entry.sha256 !== null))
   )))) return false;
   const start = launch.start;
   if (typeof start !== "object" || start === null || Array.isArray(start)) return false;
@@ -303,9 +307,12 @@ export function registerVscodeGameRunner(context: vscode.ExtensionContext, gener
       if (picked === undefined) return;
       projectFolder = picked.folder;
     }
-    const result = await runForProject(workspace.uri).startGame({ kind: "game", main, projectFolder }, () => generation() === savedGeneration
-      ? platformOk(undefined)
-      : platformError("unavailable", "A saved file changed while you were choosing run options; run it again."));
+    const result = await runForProject(workspace.uri).startGame({ kind: "game", main, projectFolder }, {
+      signal: null,
+      check: () => generation() === savedGeneration
+        ? platformOk(undefined)
+        : platformError("unavailable", "A saved file changed while you were choosing run options; run it again."),
+    });
     if (!result.ok) void vscode.window.showErrorMessage(`The game was not started: ${result.error.message}`);
   }));
   context.subscriptions.push(vscode.commands.registerCommand("tkr.startBoard", async (workspaceUri: unknown, launchValue: unknown) =>
@@ -341,9 +348,12 @@ export function registerVscodeGameRunner(context: vscode.ExtensionContext, gener
     const savedResult = await saveBeforeRun(generation);
     if (!savedResult.ok) return savedResult;
     const savedGeneration = savedResult.value;
-    return await runForProject(workspace.uri).startGame(launchValue, () => generation() === savedGeneration
-      ? platformOk(undefined)
-      : platformError("unavailable", "A saved file changed while the board test was being prepared; run it again."));
+    return await runForProject(workspace.uri).startGame(launchValue, {
+      signal: null,
+      check: () => generation() === savedGeneration
+        ? platformOk(undefined)
+        : platformError("unavailable", "A saved file changed while the board test was being prepared; run it again."),
+    });
   }
   async function startProgramRequest(
     workspaceUri: unknown,
@@ -360,8 +370,11 @@ export function registerVscodeGameRunner(context: vscode.ExtensionContext, gener
     const savedResult = await saveBeforeRun(generation);
     if (!savedResult.ok) return savedResult;
     const savedGeneration = expectedGeneration ?? savedResult.value;
-    return await runForProject(workspace.uri).startProgram(launchValue, () => generation() === savedGeneration
-      ? platformOk(undefined)
-      : platformError("unavailable", "A saved file changed while the program run was being prepared; run it again."));
+    return await runForProject(workspace.uri).startProgram(launchValue, {
+      signal: null,
+      check: () => generation() === savedGeneration
+        ? platformOk(undefined)
+        : platformError("unavailable", "A saved file changed while the program run was being prepared; run it again."),
+    });
   }
 }

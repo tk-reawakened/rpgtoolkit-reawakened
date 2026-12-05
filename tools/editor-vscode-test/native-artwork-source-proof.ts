@@ -194,7 +194,7 @@ export async function runVscodeNativeArtworkSourceProof(
   };
   const assertSavedArtworkSaveDoesNotClaimOutputFreshness = async (): Promise<void> => {
     const sourceView = (await editor()).getByRole("main", { name: "Native artwork source" });
-    await expect(sourceView.getByRole("status")).toHaveText("Artwork source saved.");
+    await expect(sourceView.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
     await expect(sourceView).not.toContainText(/\b(?:current|fresh(?:ness)?|up[-\s]to[-\s]date)\b/i);
   };
   const inkLayer = async () => stillRecord(await editor(), "layers");
@@ -246,7 +246,10 @@ export async function runVscodeNativeArtworkSourceProof(
   await expect(await layerName()).toHaveValue("Ink");
   const initialView = await editor();
   await expect(initialView.getByText(/2 cel\(s\).*1 recipe input\(s\)/)).toBeVisible();
-  await expect(initialView.getByText(/generated outputs are not authored by this view/i)).toBeVisible();
+  await expect(initialView.getByText("Named regions can be edited in this host; native pixel authoring is unavailable.", { exact: true })).toBeVisible();
+  await expect(initialView.getByRole("button", { name: "Named regions", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(initialView.getByRole("button", { name: "Pixels", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(initialView.locator(".tkr-artwork-pixel-editor")).toHaveCount(0);
   const crop = await cropRegion();
   const map = initialView.locator('svg[aria-label="Region map"]');
   const mappedCrop = initialView.locator('[data-artwork-map-region="still"]');

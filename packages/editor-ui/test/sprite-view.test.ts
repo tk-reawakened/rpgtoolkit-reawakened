@@ -85,7 +85,7 @@ function holdPreactScheduling(): () => Promise<void> {
 
 async function show(s: Setup, navigation?: ViewContext["navigation"]): Promise<ViewHandle> {
   let handle: ViewHandle | undefined;
-  await act(() => { handle = mount(s.el, { document: s.doc, services: s.host, ...(navigation === undefined ? {} : { navigation }) }); });
+  await act(() => { handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.doc, services: s.host, ...(navigation === undefined ? {} : { navigation }) }); });
   if (handle === undefined) throw new Error("mount returned nothing");
   return handle;
 }
@@ -122,7 +122,7 @@ test("settlement waits for an immediately accepted sprite or character edit", { 
         }
         return apply(candidate);
       });
-      handle = mount(s.el, { document: s.doc, services: s.host, pendingEdits });
+      handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.doc, services: s.host, pendingEdits });
 
       let verifyDeferredEdit = (): void => {};
       let verifyAppliedEdit = (): void => {};

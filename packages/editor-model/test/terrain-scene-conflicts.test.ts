@@ -32,7 +32,7 @@ async function modifiedCheck(host: MemoryPlatformServices): Promise<SceneBuildCh
     observations: [{
       path: boardPath, resolvedPath: boardPath, producer: scenePath,
       plannedHash: "b".repeat(64), currentHash: await sha256Hex(await bytesOf(host, boardPath)),
-      recordHash: "c".repeat(64), record: null, pending: false, skipReason: null,
+      recordHash: "c".repeat(64), record: null, pending: false, skipReason: null, provenanceHash: null,
     }],
     conflicts: [{ path: boardPath, kind: "modified", message: `${boardPath}: modified build output; review before replacing or recreating it.` }],
   };
@@ -143,7 +143,7 @@ test("other destination conflicts need explicitly authorized reviewed paths and 
   const host = createMemoryPlatformServices({ files: { [outputPath]: utf8Encode("existing"), "Other/generated.png": utf8Encode("other") } });
   const workspace = createDocumentWorkspace({ projectId: "output-review", services: host });
   const ownership: Ownership = createSceneBuildOwnership({ fs: host.fs, storage: createSceneBuildOwnershipStorage(host.fs), history: workspace.history, projectId: "output-review" });
-  const output = { path: outputPath, bytes: utf8Encode("planned") };
+  const output = { path: outputPath, bytes: utf8Encode("planned"), provenance: null };
   const checked = await ownership.check(scenePath, [output]);
   ok(checked.ok);
   if (!checked.ok) return;

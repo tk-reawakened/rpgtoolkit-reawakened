@@ -183,7 +183,7 @@ async function open(
   const root = document.createElement("div");
   document.body.append(root);
   const services = options.bounded === false ? { ...host, fs: { readProject: host.fs.readProject } } : host;
-  const handle = mount(root, { document: opened.document, services, browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" } } });
+  const handle = mount(root, { nativeRegionBrushAuthoring: null, document: opened.document, services, browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" } } });
   const text_ = () => new TextDecoder().decode(opened.document.serialize());
   return { doc: opened.document, root, handle, text: text_, host };
 }

@@ -5,6 +5,8 @@ import { createBrowserSession, type BrowserSession } from "@tk-reawakened/editor
 import { encodeBackup, recoverDocument, resolveRecoveryConflict } from "./document-backup.ts";
 import { handleEditorHostRequest, isEditorHostRequest, isNativeVisitPath, scopeEditorHostRequest, type AssetPickRequest, type BridgedDocument, type BridgeMessage, type ReturnOutcome, type VisitOutcome } from "./document-bridge.ts";
 import type { AssetRoot, HistoryPolicy, HistoryReason, SettleFailureKind, SettleReason } from "@tk-reawakened/editor-model";
+import { createSceneBuildOwnershipReader, createWorkspaceSceneInputCheck } from "@tk-reawakened/editor-model";
+import { revalidateVscodeNativeRegionBrushCreation } from "./native-region-brush-recovery.ts";
 
 /**
  * The custom editor of every registered document kind (ADR 0026) without the `vscode` module: the provider methods VS Code's workbench calls, written
@@ -581,6 +583,16 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
         return open === this.model && !removing && !state.dirty && !state.saving && state.conflict === null ? null : `Save or resolve your work and close ${path} before replacing or removing it.`;
       },
       consent: async (paths) => await this.#port.dialogs(folder).ask({ message: "Replace these files?", detail: `${paths.join(", ")}. Original contents remain in project recovery history.`, choices: [{ id: "replace", label: "Replace" }, { id: "cancel", label: "Cancel" }], cancel: "cancel" }) === "replace",
+      revalidateCreation: async (policy, targets) => {
+        if (policy !== "native-region-brush") return null;
+        return await revalidateVscodeNativeRegionBrushCreation({
+          fs: this.#fs,
+          projectId: this.model.identity.projectId,
+          targets,
+          checkInputState: createWorkspaceSceneInputCheck(this.#workspace, null),
+          isCurrent: () => this.#port.folderOf(this.uri)?.key === folder.key,
+        });
+      },
     };
     const authoring = createAnimationAuthoring(env, asAnimationDocument(this.model), async () => {
       const saved = await this.saveThroughWorkbench();
@@ -738,6 +750,7 @@ export interface GameEditorProvider<Uri extends UriLike> {
   /** The project workspace and files of a folder, for a host view outside a custom editor (the History command, #2833). */
   returnFromLinkedVisit(uri: Uri): Promise<ReturnOutcome>;
   /** The project workspace and files of a folder, for a host view outside a custom editor. */
+  browserSessionFor(folder: WorkspaceFolderLike<Uri>, mainPath: string): BrowserSession;
   workspaceFor(folder: WorkspaceFolderLike<Uri>): { readonly fs: FileSystemService; readonly workspace: DocumentWorkspace };
 }
 
@@ -752,7 +765,9 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
   const pendingSourceTiles = new Map<string, number>();
   const createWorkspace = (folder: WorkspaceFolderLike<Uri>, fs: FileSystemService): DocumentWorkspace => {
     const policy = port.historyPolicy;
-    return createDocumentWorkspace({
+    const ownership = createSceneBuildOwnershipReader(fs);
+    let workspace: DocumentWorkspace | undefined;
+    const created = createDocumentWorkspace({
       projectId: folder.key,
       services: { fs, dialogs: port.dialogs(folder), capabilities: new Set(port.capabilities) },
       ...(policy === undefined ? {} : { historyPolicy: () => policy.call(port, folder) }),
@@ -760,6 +775,18 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       externalHistory: {
         current: async (path) => await port.nativeTextDocument?.(port.uriFor(folder, path)) ?? null,
         apply: async (path, bytes, expected, groupId) => await port.restoreNativeTextDocument?.(port.uriFor(folder, path), bytes, expected, groupId) ?? null,
+      },
+      revalidateCheckpointCreation: async (creationPolicy, targets) => {
+        if (creationPolicy !== "native-region-brush") return null;
+        if (workspace === undefined) throw new Error("The project workspace is not ready to revalidate native brush recovery.");
+        return await revalidateVscodeNativeRegionBrushCreation({
+          fs,
+          projectId: folder.key,
+          ownership,
+          targets,
+          checkInputState: createWorkspaceSceneInputCheck(workspace, null),
+          isCurrent: () => workspaces.get(folder.key)?.workspace === workspace,
+        });
       },
       settleOpenDocument: async (model) => {
         const document = hostDocuments.get(model);
@@ -772,6 +799,8 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         return document.saveThroughWorkbench(groupId);
       },
     });
+    workspace = created;
+    return created;
   };
   type Project = { readonly fs: FileSystemService; readonly workspace: DocumentWorkspace; readonly visits: Visits; readonly browserSessions: Map<string, BrowserSession>; readonly path: string };
   const projectIn = (folder: WorkspaceFolderLike<Uri>, uri: Uri): Project => {
@@ -1132,6 +1161,9 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       return { ok: true, path: returned.originPath, message: wasOpen ? null : `${returned.originPath} was reopened.` };
     },
     workspaceFor,
+    browserSessionFor(folder, mainPath) {
+      return browserSessionFor(projectIn(folder, port.uriFor(folder, mainPath)), folder, mainPath);
+    },
     openDocument(uri) {
       const folder = port.folderOf(uri);
       if (folder === undefined) return undefined;
@@ -1142,7 +1174,10 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
     },
     resolveCustomEditor(document, webview) {
       const coalesceScope = `webview:${++nextWebviewEditScope}`;
-      const publish = () => { void webview.postMessage({ type: "snapshot", snapshot: document.model.getSnapshot() }); };
+      const publish = () => {
+        void webview.postMessage({ type: "snapshot", snapshot: document.model.getSnapshot() });
+        void webview.postMessage({ type: "document-revision", revision: document.model.editRevision });
+      };
       const subscription = document.model.subscribe(publish);
       const browserSubscription = document.browserSession.subscribe((changes) => {
         void webview.postMessage({ type: "browser-state", changes });

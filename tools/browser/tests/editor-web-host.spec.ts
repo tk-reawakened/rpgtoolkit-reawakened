@@ -6,6 +6,9 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { BinaryReader, createEmptyMainFile, decodeBoard, readMainFile, readPreVectorBoard, writeMainFile } from "@tk-reawakened/core";
+import type { CheckpointGroup } from "@tk-reawakened/editor-model";
+import { replayWizardProgress } from "@tk-reawakened/editor-vscode-test/history-proof";
+
 interface ProofWindow extends Window {
   __tkrCspViolations?: string[];
   __tkrTestFolder?: FileSystemDirectoryHandle;
@@ -892,7 +895,8 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await expect(page.getByLabel("Game title")).toHaveValue("Quest");
   await expect(wizard).toHaveCount(0);
 
-  const disk = await page.evaluate(async () => {
+  const plannedWrites = ["Prg/start.prg", "Boards/start.brd", "Chrs/start.tem", "Tiles/starter.tst", "Main/Quest.gam"];
+  const disk = await page.evaluate(async (expectedPaths) => {
     const root = (window as ProofWindow).__tkrTestFolder!;
     const found: string[] = [];
     const walk = async (directory: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
@@ -913,56 +917,32 @@ test("browser workbench creates a new project in the chosen folder, copies only 
     await walk(root, "");
     const historyDirectory = await root.getDirectoryHandle(".tkr-history");
     const groupsDirectory = await historyDirectory.getDirectoryHandle("groups");
-    const groups: {
-      readonly name: string;
-      readonly record: {
-        readonly id: string;
-        readonly schema: number;
-        readonly reason: string;
-        readonly name: string | null;
-        readonly restores: string | null;
-        readonly files: readonly { readonly path: string; readonly before: string | null; readonly after: string | null; readonly status: string }[];
-        readonly uncovered: readonly unknown[];
-      };
-      readonly progress: {
-        readonly files: readonly { readonly path: string; readonly before: string | null; readonly after: string | null; readonly status: string }[];
-      };
-    }[] = [];
+    const groups: { readonly name: string; readonly record: CheckpointGroup; readonly progress: Record<string, string> }[] = [];
     for await (const [name, handle] of groupsDirectory.entries()) {
       if (handle.kind !== "file") continue;
       const file = await (handle as FileSystemFileHandle).getFile();
-      const record = JSON.parse(await file.text()) as (typeof groups)[number]["record"];
+      const record = JSON.parse(await file.text()) as CheckpointGroup;
       const progressDirectory = await historyDirectory.getDirectoryHandle("progress");
       const groupProgress = await progressDirectory.getDirectoryHandle(record.id);
-      const updates: { readonly number: number; readonly record: (typeof groups)[number]["progress"] }[] = [];
+      const progress: Record<string, string> = {};
       for await (const [progressName, progressHandle] of groupProgress.entries()) {
-        const match = /^(\d+)\.json$/.exec(progressName);
-        if (progressHandle.kind !== "file" || match === null) continue;
-        const progressFile = await (progressHandle as FileSystemFileHandle).getFile();
-        updates.push({
-          number: Number(match[1]),
-          record: JSON.parse(await progressFile.text()) as (typeof groups)[number]["progress"],
-        });
+        if (progressHandle.kind !== "file") continue;
+        progress[progressName] = await (await (progressHandle as FileSystemFileHandle).getFile()).text();
       }
-      updates.sort((left, right) => right.number - left.number);
-      const latest = updates[0];
-      if (latest === undefined) throw new Error(`History group ${record.id} has no durable progress record.`);
-      groups.push({ name, record, progress: latest.record });
+      groups.push({ name, record, progress });
     }
     const written: Record<string, number[]> = {};
+    for (const path of expectedPaths) written[path] = await readProjectFile(path);
     const contents: Record<string, number[]> = {};
-    for (const { progress } of groups) {
-      for (const item of progress.files) {
-        written[item.path] = await readProjectFile(item.path);
-        if (item.after !== null) {
-          const file = await (await historyDirectory.getDirectoryHandle("contents")).getFileHandle(item.after);
-          contents[item.after] = [...new Uint8Array(await (await file.getFile()).arrayBuffer())];
-        }
-      }
+    const contentsDirectory = await historyDirectory.getDirectoryHandle("contents");
+    for await (const [digest, handle] of contentsDirectory.entries()) {
+      if (handle.kind !== "file") continue;
+      const file = await (handle as FileSystemFileHandle).getFile();
+      contents[digest] = [...new Uint8Array(await file.arrayBuffer())];
     }
     const notes = await (await root.getFileHandle("notes.txt")).getFile();
     return { found: found.sort(), notes: [...new Uint8Array(await notes.arrayBuffer())], groups, written, contents };
-  });
+  }, plannedWrites);
   const authoredFiles = [
     "Bitmap/", "Bkrounds/", "Boards/", "Boards/start.brd", "Chrs/", "Chrs/start.tem", "Enemy/", "Font/", "Item/", "Main/", "Main/Quest.gam", "Media/", "Misc/", "Plugin/",
     "Prg/", "Prg/start.prg", "SpcMove/", "StatusE/", "Tiles/", "Tiles/starter.tst", "notes.txt",
@@ -980,15 +960,15 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   expect(groupFile.record.name).toBe("New project");
   expect(groupFile.record.restores).toBeNull();
   expect(groupFile.record.uncovered).toEqual([]);
-  const plannedWrites = ["Boards/start.brd", "Chrs/start.tem", "Main/Quest.gam", "Prg/start.prg", "Tiles/starter.tst"];
-  expect(groupFile.record.files.map(({ path }) => path).sort()).toEqual(plannedWrites);
+  expect(groupFile.record.files.map(({ path }) => path)).toEqual(plannedWrites);
   expect(groupFile.record.files.every((file) => file.before === null && file.status === "pending")).toBe(true);
-  expect(groupFile.progress.files.map(({ path }) => path).sort()).toEqual(plannedWrites);
-  expect(groupFile.progress.files.every((file) => file.before === null && file.status === "written")).toBe(true);
-  expect(Object.keys(disk.written).sort()).toEqual(plannedWrites);
+  const files = await replayWizardProgress(groupFile.record, Object.keys(groupFile.progress), (name) => Promise.resolve(groupFile.progress[name] ?? null));
+  expect(files.map(({ path }) => path)).toEqual(plannedWrites);
+  expect(files.every((file) => file.before === null && file.status === "written")).toBe(true);
+  expect(Object.keys(disk.written).sort()).toEqual([...plannedWrites].sort());
   expect(disk.written["Tiles/starter.tst"]?.length).toBeGreaterThan(0);
   expect(disk.written["Chrs/start.tem"]?.length).toBeGreaterThan(0);
-  for (const item of groupFile.progress.files) {
+  for (const item of files) {
     const bytes = new Uint8Array(disk.written[item.path] ?? []);
     const contents = new Uint8Array(disk.contents[item.after ?? ""] ?? []);
     const actualHash = createHash("sha256").update(bytes).digest("hex");

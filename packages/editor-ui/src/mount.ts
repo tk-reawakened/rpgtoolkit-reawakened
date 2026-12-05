@@ -28,12 +28,13 @@ import {
   type TilesetArtSnapshot,
   type TileDestinationService,
   projectLayoutForDocumentPath,
+  type ArtworkPixelAuthoring,
 } from "@tk-reawakened/editor-model";
 import { NativeClipView, type NativeClipViewDocument } from "./native-clip-view.tsx";
 import { BattleBackgroundView, type BattleBackgroundViewDocument } from "./battle-background-view.tsx";
 import { NativeSkinView, type NativeSkinViewDocument } from "./skin-view.tsx";
 import { NativeGeometryView, type NativeGeometryViewDocument } from "./native-geometry-view.tsx";
-import { ArtworkSourceView, type ArtworkSourceViewDocument } from "./artwork-source-view.tsx";
+import type { NativeRegionBrushAuthoring } from "./native-region-brush-port.ts";
 import type { OutsideFile, PlatformResult, PlatformServices } from "@tk-reawakened/platform-services";
 import { createElement, Fragment, render } from "preact";
 import { AssetPickerView, type AssetPickerViewProps } from "./asset-picker-view.tsx";
@@ -71,6 +72,7 @@ import { CharacterAuthoringView, type CharacterAuthoringViewProps } from "./char
 import { SpecialMoveView, type SpecialMoveViewDocument } from "./special-move-view.tsx";
 import { StatusEffectView, type StatusEffectViewDocument } from "./status-effect-view.tsx";
 import { VisualFixtureView } from "./visual-fixture-view.tsx";
+import { ArtworkSourceView, type ArtworkSourceViewDocument } from "./artwork-source-view.tsx";
 
 /** The snapshot/save surface plus a command action; an adapter may acknowledge a command asynchronously. */
 export interface ViewDocument<Snapshot = MainDocumentSnapshot, Command = MainCommand> {
@@ -142,6 +144,10 @@ export interface ViewContext {
   readonly animationAuthoring?: AnimationAuthoring;
   /** One project-bound browser service is shared across this workspace's views, never a module-global selection. */
   readonly browser?: TilesetBrowserContext;
+  /** A source-bound, host-guarded route for creating/selecting native region brushes. */
+  readonly nativeRegionBrushAuthoring: NativeRegionBrushAuthoring | null;
+  /** The browser host's document-bound native pixel authority; absent hosts explain pixel authoring is unavailable. */
+  readonly nativeArtworkPixelAuthoring?: ArtworkPixelAuthoring | null;
   /** Where this document's project folders are now, re-resolved by the host on a refresh (tab activation, asset change). */
   readonly resolveLayout?: () => Promise<ProjectLayout>;
   /** Workbench asset picking is available in full hosts, but not in standalone document mounts. */
@@ -336,7 +342,9 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
     const fs = ctx.services.fs;
     const previewStorage = fs?.listProject !== undefined && fs.readProjectBounded !== undefined
       ? { listProject: fs.listProject.bind(fs), readProjectBounded: fs.readProjectBounded.bind(fs) } : null;
-    view = createElement(ArtworkSourceView, { doc: document, pendingEdits, capabilities, onEdited, previewStorage });
+    view = createElement(ArtworkSourceView, { doc: document, pendingEdits, capabilities, onEdited, previewStorage,
+      nativeRegionBrushAuthoring: ctx.nativeRegionBrushAuthoring,
+      nativeArtworkPixelAuthoring: ctx.nativeArtworkPixelAuthoring ?? null });
   } else if (isNativeSkinView(document)) {
     view = createElement(NativeSkinView, {
       doc: document,

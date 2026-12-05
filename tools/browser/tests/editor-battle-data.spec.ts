@@ -79,9 +79,9 @@ const STATUS_EDITED = (() => {
 interface ProofWindow extends Window { __tkrTestFolder?: FileSystemDirectoryHandle }
 
 /** The shipped editor page over a seeded origin-private project folder, opened the way a person does it. */
-async function openWorkbench(page: Page, extra: readonly { readonly path: string; readonly bytes: number[] }[] = [], mainBytes: number[] = bytes("game/Main/example.gam")): Promise<void> {
+async function openWorkbench(page: Page, extra: readonly { readonly path: string; readonly bytes: number[] }[] = [], mainBytes: number[] = bytes("game/Main/example.gam"), mainPath = "Main/example.gam"): Promise<void> {
   const files = [
-    { path: "Main/example.gam", bytes: mainBytes },
+    { path: mainPath, bytes: mainBytes },
     { path: "SpcMove/fireball.spc", bytes: FIREBALL },
     { path: "StatusE/burn.ste", bytes: BURN },
     ...extra,
@@ -182,7 +182,7 @@ test("a fight background resolves assets, auditions real media, routes palette a
     { path: "Game/Bitmap/forest.tbm", bytes: bytes("game/Game/Example/Bitmap/forest.tbm") },
     { path: imagePath, bytes: bytes("game/Game/Example/Bitmap/forest.tbm") },
     { path: "Game/Media/battle-tone.wav", bytes: battleTone() },
-  ], [...main.value]);
+  ], [...main.value], "Game/Main/example.gam");
   await openProjectFile(page, bkgPath);
   const editor = page.locator('[data-tkr-editor="Fight background"]').first();
   await expect(editor).toBeVisible();
@@ -258,7 +258,7 @@ test("a header-valid WAV at a .mp3 name is pickable and plays as stored, bytes t
     { path: "Game/Media/plain.wav", bytes: tone },
     { path: "Game/Media/tagged.mp3", bytes: notAudio },
     { path: "Game/Media/fake.wav", bytes: notAudio },
-  ], [...main.value]);
+  ], [...main.value], "Game/Main/example.gam");
   await openProjectFile(page, bkgPath);
   const editor = page.locator('[data-tkr-editor="Fight background"]').first();
   await expect(editor).toBeVisible();
@@ -489,7 +489,7 @@ test("the tileset dock keeps a mounted fight background's game after discovering
     { path: unopened, bytes: BKG },
     { path: "Game/Tiles/ground.tst", bytes: set },
     { path: "Game/Nested/Tiles/ground.tst", bytes: set },
-  ], [...outer.value]);
+  ], [...outer.value], "Game/Main/example.gam");
   const source = page.getByRole("region", { name: "Tileset browser" }).getByLabel("Source");
   const legacy = page.getByRole("region", { name: "Legacy autotile set" });
   await openProjectFile(page, mounted);
@@ -499,7 +499,7 @@ test("the tileset dock keeps a mounted fight background's game after discovering
   // Another tool discovers the new Main without closing the background or replacing its audition owner.
   await page.evaluate(async (data) => {
     const root = (window as ProofWindow).__tkrTestFolder!;
-    const main = await root.getDirectoryHandle("Main");
+    const main = await root.getDirectoryHandle("Main", { create: true });
     const file = await main.getFileHandle("nested.gam", { create: true });
     const writer = await file.createWritable();
     await writer.write(new Uint8Array(data));

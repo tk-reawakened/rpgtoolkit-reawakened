@@ -24,7 +24,7 @@ export function instrumentHostAudioSinkSource(source) {
         ) => string | null;
       };
     }).__tkrMobileHostAudioProof;
-    const mobileAudioProofRequestId = mobileAudioProof?.begin(context, message) ?? null;
+    const mobileAudioProofRequestId = mobileAudioProof?.begin?.(context, message) ?? null;
     const proofContext = context as AudioContext & { __tkrMobileActiveHostAudioRequestId?: string };
     const proofGlobal = window as typeof window & { __tkrMobileActiveHostAudioRequestId?: string };
     const previousProofRequestId = proofContext.__tkrMobileActiveHostAudioRequestId;
@@ -47,27 +47,44 @@ export function instrumentHostAudioSinkSource(source) {
     void decoding.then((result) => {`,
     "host decoder invocation",
   );
-  return replaceExactlyOnce(
+  output = replaceExactlyOnce(
     output,
     "        onPrepared(message, result);",
-    `        const resultProofRequestId = mobileAudioProof?.prepared(context, message, result, mobileAudioProofRequestId) ?? null;
-        if (resultProofRequestId !== null) result.mobileProofRequestId = resultProofRequestId;
-        onPrepared(message, result);`,
+    "        mobileAudioProof?.prepared?.(context, message, result, mobileAudioProofRequestId);\n        onPrepared(message, result);",
     "prepared host decoder result",
   );
+  output = replaceExactlyOnce(
+    output,
+    "      node.port.onmessage = (event:",
+    "      globalThis.__tkrMobileAudioProofGraph = { context, node };\n      globalThis.__tkrAppleAudioProofAttach?.(context, node);\n      node.port.onmessage = (event:",
+    "live proof worklet graph",
+  );
+  output = replaceExactlyOnce(
+    output,
+    "    sink.notifyWorkletFailure(message.voice, code, error instanceof Error ? error.message : String(error));",
+    "    globalThis.__tkrMobileHostAudioProof?.rejected?.(context, message, error);\n    sink.notifyWorkletFailure(message.voice, code, error instanceof Error ? error.message : String(error));",
+    "host decoder rejection event",
+  );
+  return output;
 }
 
 export function instrumentHostAudioSource(source) {
   return replaceExactlyOnce(
     source,
     "    const audio = await decodeContext.decodeAudioData(input.buffer);\n    return prepareHostDecodedAudio(audio, info, context.sampleRate);",
-    `    const audio = await decodeContext.decodeAudioData(input.buffer);
+    `    const requestId = (window as typeof window & {
+      __tkrMobileHostAudioProof?: {
+        decoderInput: (decodeContext: BaseAudioContext, buffer: ArrayBuffer) => string | null;
+        tagPrepared: (decoded: AudioBuffer, result: HostDecodedAudio, requestId: string | null) => void;
+      };
+    }).__tkrMobileHostAudioProof?.decoderInput?.(decodeContext, input.buffer) ?? null;
+    const audio = await decodeContext.decodeAudioData(input.buffer);
     const prepared = prepareHostDecodedAudio(audio, info, context.sampleRate);
     (window as typeof window & {
       __tkrMobileHostAudioProof?: {
-        tagPrepared: (decoded: AudioBuffer, result: HostDecodedAudio) => void;
+        tagPrepared: (decoded: AudioBuffer, result: HostDecodedAudio, requestId: string | null) => void;
       };
-    }).__tkrMobileHostAudioProof?.tagPrepared(audio, prepared);
+    }).__tkrMobileHostAudioProof?.tagPrepared?.(audio, prepared, requestId);
     return prepared;`,
     "decoded AudioBuffer to prepared PCM handoff",
   );
@@ -79,7 +96,7 @@ export function instrumentDistHostAudioSinkSource(source) {
             : Promise.resolve(observeDecodeInput(context, message.data, message.asset, message.voice))
                 .then(() => adapter.decode(context, message.data, message.asset, message.voice));`;
   const mobileAudioProofSetup = `        const mobileAudioProof = globalThis.__tkrMobileHostAudioProof;
-        const mobileAudioProofRequestId = mobileAudioProof?.begin(context, message) ?? null;
+        const mobileAudioProofRequestId = mobileAudioProof?.begin?.(context, message) ?? null;
         const proofContext = context;
         const proofGlobal = globalThis;
         const previousProofRequestId = proofContext.__tkrMobileActiveHostAudioRequestId;
@@ -118,7 +135,7 @@ export function instrumentDistHostAudioSinkSource(source) {
       source,
       "    void adapter.decode(context, message.data, message.asset).then((result) => {",
       `    const mobileAudioProof = globalThis.__tkrMobileHostAudioProof;
-    const mobileAudioProofRequestId = mobileAudioProof?.begin(context, message) ?? null;
+    const mobileAudioProofRequestId = mobileAudioProof?.begin?.(context, message) ?? null;
     const proofContext = context;
     const proofGlobal = globalThis;
     const previousProofRequestId = proofContext.__tkrMobileActiveHostAudioRequestId;
@@ -147,14 +164,29 @@ export function instrumentDistHostAudioSinkSource(source) {
     throw new Error(`built prepared host decoder result expected one callback, found ${preparedLine?.length ?? 0}`);
   }
   const indent = preparedLine[0].match(/^[ \t]*/)[0];
-  return replaceExactlyOnce(
+  output = replaceExactlyOnce(
     output,
     preparedLine[0],
-    `${indent}const resultProofRequestId = mobileAudioProof?.prepared(context, message, result, mobileAudioProofRequestId) ?? null;
+    `${indent}const resultProofRequestId = mobileAudioProof?.prepared?.(context, message, result, mobileAudioProofRequestId) ?? null;
 ${indent}if (resultProofRequestId !== null) result.mobileProofRequestId = resultProofRequestId;
 ${indent}onPrepared(message, result);`,
     "built prepared host decoder result",
   );
+  output = replaceExactlyOnce(
+    output,
+    "            node.port.onmessage = (event) => {",
+    `            globalThis.__tkrMobileAudioProofGraph = { context, node };
+            globalThis.__tkrAppleAudioProofAttach?.(context, node);
+            node.port.onmessage = (event) => {`,
+    "built production AudioWorklet graph attach",
+  );
+  output = replaceExactlyOnce(
+    output,
+    "        sink.notifyWorkletFailure(message.voice, code, error instanceof Error ? error.message : String(error));",
+    "        globalThis.__tkrMobileHostAudioProof?.rejected?.(context, message, error);\n        sink.notifyWorkletFailure(message.voice, code, error instanceof Error ? error.message : String(error));",
+    "built host decoder rejection event",
+  );
+  return output;
 }
 
 
@@ -163,9 +195,10 @@ export function instrumentDistHostAudioSource(source) {
     source,
     `        const audio = await decodeContext.decodeAudioData(input.buffer);
         return prepareHostDecodedAudio(audio, info, context.sampleRate);`,
-    `        const audio = await decodeContext.decodeAudioData(input.buffer);
+    `        const requestId = globalThis.__tkrMobileHostAudioProof?.decoderInput?.(decodeContext, input.buffer) ?? null;
+        const audio = await decodeContext.decodeAudioData(input.buffer);
         const prepared = prepareHostDecodedAudio(audio, info, context.sampleRate);
-        globalThis.__tkrMobileHostAudioProof?.tagPrepared(audio, prepared);
+        globalThis.__tkrMobileHostAudioProof?.tagPrepared?.(audio, prepared, requestId);
         return prepared;`,
     "built decoded AudioBuffer to prepared PCM handoff",
   );
@@ -175,7 +208,7 @@ export function mobileHostAudioProofPlugin() {
   return {
     name: "tkr-mobile-host-audio-proof",
     setup(build) {
-      build.onLoad({ filter: /[\\/]packages[\\/]runner-web[\\/](?:src[\\/](?:audio-sink|host-audio)\.ts|dist[\\/](?:audio-sink|host-audio)\.js)$/ }, (args) => {
+      build.onLoad({ filter: /[\\/]runner-web[\\/](?:src[\\/](?:audio-sink|host-audio)\.ts|dist[\\/](?:audio-sink|host-audio)\.js)$/ }, (args) => {
         const source = readFileSync(args.path, "utf8");
         const audioSink = basename(args.path).startsWith("audio-sink.");
         const sourceTypescript = args.path.endsWith(".ts");

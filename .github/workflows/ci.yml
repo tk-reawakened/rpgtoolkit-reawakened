@@ -647,6 +647,15 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm build
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      - name: Fetch assets for the player-lane proof package
+        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && matrix.lane == 'player'
+        run: pnpm fixtures:fetch
+      - name: Build the demo package before the mobile proof collector
+        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && matrix.lane == 'player'
+        run: pnpm make-package fixtures/legacy/demo --closing-plan golden/closing/plan.json --game demo --out fixtures/packages/demo.tpk --title Demo
+      - name: Built-player mobile audio proof harness (Chromium; not Apple-host evidence)
+        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && matrix.lane == 'player'
+        run: pnpm mobile:apple-proof:chromium
       - name: Build VS Code web editor and proof harness
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && (matrix.lane == 'editor-vscode' || matrix.lane == 'editor-vscode-creator')
         run: |
@@ -733,7 +742,7 @@ jobs:
         env:
           ELECTRON_DISABLE_SANDBOX: "1"
       - run: pnpm fixtures:fetch
-        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && (matrix.lane == 'player' || matrix.lane == 'closing' || matrix.lane == 'editor-web')
+        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && (matrix.lane == 'closing' || matrix.lane == 'editor-web')
       - run: xvfb-run -a pnpm browser:test
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && (matrix.lane == 'player' || matrix.lane == 'editor-web')
         env:
