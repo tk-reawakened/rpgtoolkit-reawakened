@@ -235,5 +235,97 @@
       }
     ],
     "note": "Five generated side-view battle poses facing left at 44 px in 64x64 cells with margins >=15."
+  },
+  "walkEastWest": {
+    "session": "01a24744-c61b-7c43-ad9b-d1447c5a4f64",
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/source-walk-side.png",
+      "sha256": "6cd00e2cf4f13d7fd8fe8c3015a18abc01fc810024e0dfe1125f57f6d241a6b2",
+      "bytes": 1571937
+    },
+    "eastFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-a-32x64.png",
+        "sha256": "6ef2e64e5f339e7c7c29fc7b16ab04cee288f93093073908c1fbfd0d0b8f649f",
+        "bytes": 1303
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-c-32x64.png",
+        "sha256": "7524071b3de4ea3a861e751f6f3c9eacd9fe7a36a014561bab543e0e85b2bf06",
+        "bytes": 1072
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-b-32x64.png",
+        "sha256": "0a0b0efccd3cee92a7ead29766be3836fef759419b1297c3b86184a5edf28767",
+        "bytes": 1251
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-d-32x64.png",
+        "sha256": "56aefaff7b3e301f2e5d49c797771c4e08e7188787b3bc8643071dbf84c99704",
+        "bytes": 1069
+      }
+    ],
+    "westFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-a-32x64.png",
+        "sha256": "50f98ac1d8955b9db1c06dde296cd124e9cd8da3d71a8c0cbbd505e2a261e1b1",
+        "bytes": 1306
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-c-32x64.png",
+        "sha256": "190f53ef73111ebf0f236898318f2318bafacf27ce621cfc901b357c90ca439a",
+        "bytes": 1081
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-b-32x64.png",
+        "sha256": "858ab1f2dc95baa314e898c791bc99b59c56f161bbe146648d2f745deb8b3b6f",
+        "bytes": 1247
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-d-32x64.png",
+        "sha256": "4d0de4e76ed5e94c144585b15b913d31248b9709854a0352385abe1e8df65d1b",
+        "bytes": 1057
+      }
+    ],
+    "eastAnm": null,
+    "westAnm": null,
+    "note": "Four generated facing-right side poses (diff 11-125); west frames mirrored (recorded)."
+  },
+  "walkNorth": {
+    "session": "01a24745-3f27-76a2-971b-4ecf06b53e46",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt",
+      "sha256": "59c68ec23ad618882def98ddd228710e7b9c9c33aebbb634bce79e32fac53954",
+      "bytes": 583
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/source-walk-rear.png",
+      "sha256": "0215484c3e8b069c94658fd6ebce80943b5db8fa5a154a6886a5c9bf3d7ff1f8",
+      "bytes": 1649560
+    },
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-a-32x64.png",
+        "sha256": "b7dde807ee5a3470fe421cec022fd9d425093f9e16553be74068e6281d2b5b16",
+        "bytes": 1258
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-c-32x64.png",
+        "sha256": "d66d936824970501b54f081b8295018a2f2540a346c7da8179a56e1284f25012",
+        "bytes": 1165
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-b-32x64.png",
+        "sha256": "b303e55dbfe6970c609c2d326e390ebe12c790ddb4eaa99effec0a63886bb490",
+        "bytes": 1240
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-d-32x64.png",
+        "sha256": "2a83c704603ebe830f47daffece12f6e99d250c416f190e5b47ca48f6fb279fe",
+        "bytes": 1165
+      }
+    ],
+    "anm": null,
+    "note": "Four generated rear-view walking poses; pose diffs 18-54 px (villager-like cadence); 0.12 s/frame."
   }
 }

@@ -295,5 +295,37 @@
     "eastAnm": null,
     "westAnm": null,
     "note": "Four generated facing-right side walk poses at 32 px (pose diffs 15-112); west frames mirrored (recorded)."
+  },
+  "walkNorth": {
+    "session": "01a24744-2ac1-78e1-9d87-48f1cc932b37",
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-walk-rear.png",
+      "sha256": "cdbd598c412fac67fffff60f367a8a90063ea045db47f16d051bd0c61ecd5ab2",
+      "bytes": 1576355
+    },
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-a-32x64.png",
+        "sha256": "3205353d64808112e252ff4e21d194fa45f4e16a854d1a7c5dee0f08a2336736",
+        "bytes": 1342
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-c-32x64.png",
+        "sha256": "a0cb413ab4aa333a1945154d0a4011e45f047f91ca599384319d986f5f1bc031",
+        "bytes": 1282
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-b-32x64.png",
+        "sha256": "1600c9b8a4271ec5fdbbef6fb5358023ff39f51f23c1dad3a271c8d1ecfcdace",
+        "bytes": 1316
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-d-32x64.png",
+        "sha256": "a6fe5d9a2af05a6f8d93f88d80cd9d2c1fc78d69291c8c11e76e30a9f24d5b56",
+        "bytes": 1298
+      }
+    ],
+    "anm": null,
+    "note": "Four generated rear-view walking poses; pose diffs 18-54 px; 0.12 s/frame."
   }
 }

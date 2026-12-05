@@ -29,3 +29,7 @@ Plate `plate-battle.png`.
 ## East/west walk
 
 Four generated facing-right side poses at 32 px (diff 15–112; margins ≥8), east clip and mirrored west clip; plates `plate-walk-east.png`/`plate-walk-west.png`.
+
+## North walk
+
+Four generated rear-view walking poses (diff 18–54), north clip, plate `plate-walk-north.png`.
