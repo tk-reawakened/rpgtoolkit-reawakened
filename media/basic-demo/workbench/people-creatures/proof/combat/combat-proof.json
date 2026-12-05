@@ -1,0 +1,49 @@
+{
+  "note": "Stock battle booted with candidate enemy battle ANMs/PNGs; screenshots captured during a real fight.",
+  "results": [
+    {
+      "candidate": "slime",
+      "enemy": "creatures/slime",
+      "restFrame": "slime-rest.png",
+      "restMatch": {
+        "slot": [
+          40,
+          40
+        ],
+        "score": 1
+      },
+      "fightMatch": {
+        "slot": [
+          40,
+          40
+        ],
+        "score": 1,
+        "frame": 71
+      },
+      "diagnostics": 0,
+      "windowFrames": 300
+    },
+    {
+      "candidate": "darren",
+      "enemy": "people/darren",
+      "restFrame": "darren-rest.png",
+      "restMatch": {
+        "slot": [
+          40,
+          40
+        ],
+        "score": 1
+      },
+      "fightMatch": {
+        "slot": [
+          40,
+          40
+        ],
+        "score": 1,
+        "frame": 71
+      },
+      "diagnostics": 0,
+      "windowFrames": 300
+    }
+  ]
+}
