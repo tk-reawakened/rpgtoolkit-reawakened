@@ -59,12 +59,17 @@ Run results at the time of writing:
   exactly match the released atlases, 15 vectors, zero diagnostics.
 - `verify_family_proofs.mjs`: 25 icons and 8 effects verified; every clip decodes with six frames at
   0.08 s and the declared frame references.
-- `inventory_check.mjs`: ten released icons rendered from real `itemcount` stacks on light and dark
-  panels; using the potion removes its stack and the captured pixels match the released PNGs exactly
-  (all other icons stay).
-- `effects_check.mjs`: all eight clips play through the engine on both backgrounds; each changes over
-  time, exceeds 120 changed pixels, keeps at least 40 luminance contrast and leaves a transparent
-  border inside its 48×48 frame.
+- `inventory_check.mjs`: twelve representative released icons rendered from real stacks on light and
+  dark panels. The stock `itemmenu()` opens, its Use action consumes the potion, the HP bar grows from
+  101 to 201 painted pixels, and every other icon stays. This covers twelve of the 25 released icons,
+  not all of them.
+- `effects_check.mjs`: all eight clips play through the engine on both backgrounds; every source frame
+  is checked over both panels for at least 8 visible pixels and average contrast ≥ 20; sampled engine
+  frames keep positive changed area and average contrast. Attack, heal and support are labelled
+  feedback roles in the action row; this is a representative action-feedback screen, not a full
+  combat encounter.
+- `geometry_occlusion.mjs`: actor-only control differences are asserted, and stall, well and cart are
+  checked on both sides; the tall-lamp walk-behind and fore/aft vehicle collision remain open (#4641).
 
 Captures are beside those scripts: `inventory-before.png`, `inventory-after.png`,
 `effects-t20.png`, `effects-t36.png`, and the scene capture in `previews/archived-scene-1x.png`.

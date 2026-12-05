@@ -7,12 +7,30 @@
   "title": "BASIC DEMO Theme Props",
   "summary": "A selection over released packs. It copies no artwork; the Demo's current screens remain the reference for presentation.",
   "dependsOn": [
-    "archived-vehicles",
-    "archived-street-props",
-    "archived-lighting",
-    "world-props-additions",
-    "item-icons",
-    "combat-effects"
+    {
+      "id": "archived-vehicles",
+      "version": "1.0.6"
+    },
+    {
+      "id": "archived-street-props",
+      "version": "1.0.6"
+    },
+    {
+      "id": "archived-lighting",
+      "version": "1.0.6"
+    },
+    {
+      "id": "world-props-additions",
+      "version": "1.0.0"
+    },
+    {
+      "id": "item-icons",
+      "version": "1.0.0"
+    },
+    {
+      "id": "combat-effects",
+      "version": "1.0.0"
+    }
   ],
   "compatibility": {
     "tileSize": 32,

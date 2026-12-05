@@ -38,18 +38,51 @@ const placements = EFFECTS.flatMap((effect, index) => {
     { effect, x: LEFT + column * (CELL + GAP), y: 248 + row * 88, light: false },
   ];
 });
+const ACTIONS = { "rune-seal": "ATTACK", "sunburst-heal": "HEAL", "arcane-ward": "SUPPORT" };
 const program = [
   "colorrgb(216, 208, 190)", "fillrect(0, 0, 640, 232)",
+  `colorrgb(20, 20, 20)`, `pixeltext(16, 2, "ACTION FEEDBACK: ATTACK / HEAL / SUPPORT")`,
   "colorrgb(26, 26, 38)", "fillrect(0, 232, 640, 480)",
+  ...Object.keys(ACTIONS).flatMap((effect) => {
+    const p = placements.find((entry) => entry.effect === effect && entry.light);
+    return p === undefined ? [] : [
+      `setimage("library/actors/hero.png", ${Math.max(0, p.x - 44)}, ${p.y + 8}, 32, 32)`,
+      `pixeltext(${Math.max(0, p.x - 22)}, ${p.y - 12}, "${ACTIONS[effect]}")`,
+    ];
+  }),
   ...placements.map(({ effect, x, y }) => `pinnedanimation("library/effects/${effect}.anm", ${x}, ${y}, true)`),
   "wait()", "end()",
 ].join("\n");
+files.set("Bitmap/library/actors/hero.png", read(join(root, "media/basic-demo/Bitmap/characters/hero/south-01.png")));
 files.set("Prg/effects.prg", new TextEncoder().encode(program));
 files.set("Boards/effects.brd", unwrap(writeBoard({ ...createEmptyBoard(), sizeX: 20, sizeY: 15, properties: { ...createEmptyBoard().properties, enterPrg: "effects.prg" } })));
 files.set("Chrs/hero.tem", unwrap(writeCharacter({ ...createEmptyCharacter(), minor: 5, name: "Hero", movementAnimations: Array(8).fill(""), battleStances: Array(6).fill("") })));
 files.set("main.gam", unwrap(writeMainFile({ ...createEmptyMainFile(), major: 2, minor: 9, startupPrg: "", initBoard: "effects.brd", initChar: "hero.tem" })));
 const bundled = new Map();
 for (const name of readdirSync(join(root, "media/fonts"))) bundled.set(`media/fonts/${name}`, read(join(root, "media/fonts", name)));
+const luminance = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const frameReadability = {};
+for (const effect of EFFECTS) {
+  const frames = frameFiles.get(effect);
+  let minimumPixels = Infinity, minimumContrast = Infinity;
+  for (const framesTexture of frames) {
+    for (const bg of [[216, 208, 190], [26, 26, 38]]) {
+      let pixels = 0, contrast = 0;
+      const bgLum = luminance(...bg);
+      for (let i = 0; i < framesTexture.rgba.length; i += 4) {
+        if ((framesTexture.rgba[i + 3] ?? 0) === 0) continue;
+        pixels += 1;
+        contrast += Math.abs(luminance(framesTexture.rgba[i], framesTexture.rgba[i + 1], framesTexture.rgba[i + 2]) - bgLum);
+      }
+      minimumPixels = Math.min(minimumPixels, pixels);
+      minimumContrast = Math.min(minimumContrast, pixels === 0 ? 0 : contrast / pixels);
+    }
+  }
+  frameReadability[effect] = { minimumPixels, minimumContrast };
+  console.log("frame", effect, minimumPixels, minimumContrast);
+  if (minimumPixels < 8) throw new Error(`${effect}: a frame has only ${minimumPixels} visible pixels`);
+  if (minimumContrast < 20) throw new Error(`${effect}: a frame averages only ${minimumContrast} luminance contrast`);
+}
 const plan = { schema: 1, seed: 7, width: 640, height: 480, maxTicks: 70, bundled: ["media/fonts"], batches: [1], keys: [], frames: [4, 12, 20, 28, 36].map((tick) => ({ label: `t${tick}`, tick })), games: [{ name: "effects", dialect: "tk3", main: { file: "main.gam" }, expect: { outcome: "boots" } }] };
 const run = runClosingFrames(plan, plan.games[0], files, bundled);
 if (run.diagnostics.length) throw new Error(JSON.stringify(run.diagnostics.slice(0, 4)));
@@ -58,11 +91,11 @@ for (const tick of [20, 36]) {
   const frame = frameAt(tick);
   writeFileSync(join(here, `effects-t${tick}.png`), encodeRgbaPng({ w: frame.width, h: frame.height, rgba: frame.pixels }, (s) => new Uint8Array(deflateSync(s))));
 }
-const luminance = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 const results = {};
 for (const { effect, x, y, light } of placements) {
   const bg = light ? [216, 208, 190] : [26, 26, 38];
-  let bestDiff = 0, bestContrast = 0, changed = false;
+  const bgLum = luminance(...bg);
+  let minimumChanged = Infinity, minimumContrast = Infinity, changed = false;
   let previous = null;
   for (const tick of [4, 12, 20, 28, 36]) {
     const frame = frameAt(tick);
@@ -72,18 +105,22 @@ for (const { effect, x, y, light } of placements) {
       const at = ((y + py) * frame.width + x + px) * 4;
       const rgb = [frame.pixels[at], frame.pixels[at + 1], frame.pixels[at + 2]];
       sample.push(...rgb);
-      if (Math.abs(rgb[0] - bg[0]) + Math.abs(rgb[1] - bg[1]) + Math.abs(rgb[2] - bg[2]) > 12) diff += 1;
-      contrast = Math.max(contrast, Math.abs(luminance(...rgb) - luminance(...bg)));
+      if (Math.abs(rgb[0] - bg[0]) + Math.abs(rgb[1] - bg[1]) + Math.abs(rgb[2] - bg[2]) > 12) {
+        diff += 1;
+        contrast += Math.abs(luminance(...rgb) - bgLum);
+      }
     }
-    bestDiff = Math.max(bestDiff, diff); bestContrast = Math.max(bestContrast, contrast);
+    minimumChanged = Math.min(minimumChanged, diff);
+    minimumContrast = Math.min(minimumContrast, diff === 0 ? 0 : contrast / diff);
     if (previous && sample.some((value, index) => value !== previous[index])) changed = true;
     previous = sample;
   }
   const key = `${effect}:${light ? "light" : "dark"}`;
-  results[key] = { background: light ? "light" : "dark", changedPixels: bestDiff, maxContrast: bestContrast, animates: changed };
-  if (bestDiff < 120) throw new Error(`${effect} invisible on ${light ? "light" : "dark"} background: ${bestDiff}`);
-  if (bestContrast < 40) throw new Error(`${effect} low contrast: ${bestContrast}`);
-  if (!changed) throw new Error(`${effect} did not animate`);
+  results[key] = { background: light ? "light" : "dark", minimumChangedPixels: minimumChanged,
+    minimumAverageContrast: minimumContrast, animates: changed, frameReadability: frameReadability[effect] };
+  if (minimumChanged < 20) throw new Error(`${key} is nearly invisible in a sampled frame: ${minimumChanged}`);
+  if (minimumContrast < 20) throw new Error(`${key} has weak average contrast: ${minimumContrast}`);
+  if (!changed) throw new Error(`${key} did not animate`);
   for (const frames of frameFiles.get(effect)) {
     const w = 48, h = 48;
     for (let py = 0; py < h; py += 1) for (let px = 0; px < w; px += 1) {

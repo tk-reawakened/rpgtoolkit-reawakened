@@ -108,7 +108,7 @@ def generated_source(source_id: str, provenance: dict, what: str) -> dict:
     call = provenance["executedCall"]
     return {
         "id": source_id, "method": "ai-assisted",
-        "tool": (f"OpenAI image generation through Codex built-in image_gen.imagegen; agent model {call['agentModel']}; "
+        "tool": (f"OpenAI image generation through Codex built-in image_gen.imagegen; agent model {str(call['agentModel']).rstrip(')')}; "
                  f"image backend {call['imageBackend']}"),
         "terms": TERMS,
         "inputs": [f"{attachment['path']} (sha256 {attachment['sha256']})" for attachment in provenance["attachments"]],
@@ -125,23 +125,24 @@ def generated_source(source_id: str, provenance: dict, what: str) -> dict:
 def main() -> None:
     icon_provenance = json.loads((CANDIDATES / "icons-1" / "provenance.json").read_text())
     effect_provenance = json.loads((CANDIDATES / "effects-1" / "provenance.json").read_text())
+    chest_provenance = {**icon_provenance["chest"], "attachments": icon_provenance["attachments"]}
     icon_sources = [
-        generated_source("generated-icons", icon_provenance, "24 icons in one sheet; the treasure chest in a second call."),
+        generated_source("generated-icons", icon_provenance, "24 icons in one sheet."),
+        generated_source("generated-chest", chest_provenance, "The treasure chest icon in a separate call."),
         {"id": "icon-split", "method": "manual", "tool": "Pillow (see candidates/icons-1/adopt_icons.py)",
          "terms": "MIT-CMU (Pillow)", "inputs": ["the raw generated sheets"], "licence": LICENCE["id"],
          "modifications": "6x4 grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation."},
         {"id": "notice", "method": "manual", "tool": None, "terms": None, "inputs": [],
          "modifications": "Written by hand from this pack's recorded provenance.", "licence": LICENCE["id"]},
     ]
-    effect_sources = [
-        generated_source("generated-effects", {"executedCall": effect_provenance["effects"][0]["executedCall"],
-            "attachments": effect_provenance["effects"][0]["attachments"],
-            "rawOutput": effect_provenance["effects"][0]["rawOutput"],
-            "modifications": effect_provenance["effects"][0]["modifications"]},
-            f"Eight 6-frame strips; each effect records its own session below."),
+    effect_sources = []
+    for record in effect_provenance["effects"]:
+        effect_sources.append(generated_source(f"generated-effect-{record['effect']}", record,
+            f"The {record['effect']} six-frame strip from its own recorded call."))
+    effect_sources += [
         {"id": "effect-split", "method": "manual", "tool": "Pillow (see candidates/effects-1/adopt_effects.py)",
          "terms": "MIT-CMU (Pillow)", "inputs": ["the eight raw strips"], "licence": LICENCE["id"],
-         "modifications": "6-cell split, background matte, BOX downscale to 48x48, centring, 32-colour quantisation."},
+         "modifications": "Shared per-clip origin/scale, 6-cell split, background matte, 48x48 alignment, 32-colour quantisation."},
         {"id": "anm-writer", "method": "procedural", "tool": "TK Reawakened writeAnimation through write-animations.mjs",
          "terms": "Repository code licence; the writer places no terms on the clips it writes.",
          "inputs": ["the effect frame PNGs in this pack"], "licence": LICENCE["id"],
@@ -154,7 +155,7 @@ def main() -> None:
     for icon, name in ICON_NAMES.items():
         data = (CANDIDATES / "icons-1" / "icons" / f"{icon}.png").read_bytes()
         path = f"Bitmap/library/icons/{icon}.png"
-        icon_files[path] = (data, f"{name} icon (32x32) for a {ICON_GROUPS[icon]} slot.", "generated-icons")
+        icon_files[path] = (data, f"{name} icon (32x32) for a {ICON_GROUPS[icon]} slot.", "generated-chest" if icon == "chest-treasure" else "generated-icons")
         icon_records.append({"id": icon, "name": name, "group": ICON_GROUPS[icon],
                              "file": f"content/library/item-icons/files/{path}",
                              "size": [32, 32], "itemSource": f"{icon}.itm in candidates/icons-1/inventory_check.mjs"})
@@ -177,7 +178,7 @@ def main() -> None:
         for index, frame in enumerate(names, start=1):
             data = frame.read_bytes()
             path = f"Bitmap/library/effects/{effect}/{effect}-{index:02d}.png"
-            effect_files[path] = (data, f"{EFFECT_NAMES[effect]} frame {index} of 6 (48x48).", "generated-effects")
+            effect_files[path] = (data, f"{EFFECT_NAMES[effect]} frame {index} of 6 (48x48).", f"generated-effect-{effect}")
             frame_refs.append(f"library/effects/{effect}/{effect}-{index:02d}.png")
         clips.append({"file": f"library/effects/{effect}.anm", "delay": FRAME_SECONDS, "frames": frame_refs})
         effect_records.append({"id": effect, "name": EFFECT_NAMES[effect], "purpose": EFFECT_PURPOSE[effect],
@@ -222,11 +223,17 @@ def main() -> None:
                       f"    anchor: {{x: {asset['anchor'][0]}, y: {asset['anchor'][1]}, snap: bottom-center}}",
                       f"    visuals: [{{source: {asset['source']}, rect: {json.dumps(asset['rect'])}}}]"]
             if asset.get("solid"):
-                lines += ["    solid:", f"      - label: {json.dumps(asset['solid_label'])}", "        closed: true",
-                          f"        points: {json.dumps(asset['solid'])}"]
+                if asset["id"] == "garden-arch":
+                    lines += ["    solid:", "      - label: \"Left post\"", "        closed: true",
+                              "        points: [[-24, -8], [-14, -8], [-14, 0], [-24, 0]]",
+                              "      - label: \"Right post\"", "        closed: true",
+                              "        points: [[14, -8], [24, -8], [24, 0], [14, 0]]"]
+                else:
+                    lines += ["    solid:", f"      - label: {json.dumps(asset['solid_label'])}", "        closed: true",
+                              f"        points: {json.dumps(asset['solid'])}"]
             if asset.get("under"):
                 lines += ["    under:", f"      - label: {json.dumps(asset['under_label'])}", "        closed: true",
-                          f"        points: {json.dumps(asset['under'])}", "        attributes: 4"]
+                          f"        points: {json.dumps(asset['under'])}", "        attributes: 0"]
         return "\n".join(lines) + "\n"
 
     prop_sources = [
@@ -290,7 +297,7 @@ def main() -> None:
     theme_pack = {
         "schema": "tkr.content-pack", "schemaVersion": 1, "id": "demo-theme-props", "version": VERSION,
         "kind": "theme", "title": "BASIC DEMO Theme Props", "summary": theme["note"],
-        "dependsOn": [entry["id"] for entry in theme["dependsOn"]],
+        "dependsOn": [{"id": entry["id"], "version": entry["version"]} for entry in theme["dependsOn"]],
         "compatibility": {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
                           "notes": "The selected packs keep their own 32-pixel-cell, 32x64-actor, 640x480 scale."},
         "licences": [LICENCE], "sources": theme_sources, "files": records(theme_files),
