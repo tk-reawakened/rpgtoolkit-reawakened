@@ -252,5 +252,54 @@
       }
     ],
     "note": "Five battle poses at 30 px in 64x64 cells with margins >=17."
+  },
+  "walkSouthNorth": {
+    "southSession": "01a24748-70ab-7dd3-8228-6a336b8f753c",
+    "northSession": "01a24748-e4f8-7dc0-b862-493db1cb8804",
+    "southFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-south-a-32x64.png",
+        "sha256": "83e8539a00afa03835c65663fa522d958590c96071af1e9dc82499799960f899",
+        "bytes": 2155
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-south-c-32x64.png",
+        "sha256": "1af6396b036e125b38fb82a1bac7508b42584aa12b878e21bd05ff96110d3d16",
+        "bytes": 2135
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-south-b-32x64.png",
+        "sha256": "d43c478c52d473f83468969588b69f24ef56d0593080752fb8ee928b0fdcf106",
+        "bytes": 2159
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-south-d-32x64.png",
+        "sha256": "5a83ed1246fcccfb073561324334fcba44b1e781b457222b34cb0b082146ced6",
+        "bytes": 2119
+      }
+    ],
+    "northFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-north-a-32x64.png",
+        "sha256": "98489935c7f136f9be3523617bed55292c20a020d67200744b8f2d6042b6f358",
+        "bytes": 2001
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-north-c-32x64.png",
+        "sha256": "d38da2169e2138f1e1756878f27b23542fd643ca943cadc11b6b6c9d0609ebf8",
+        "bytes": 2026
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-north-b-32x64.png",
+        "sha256": "40cbfe00462ea3f83f44b9b599478cf76c49a5206a5f97b67f83816a72713947",
+        "bytes": 2055
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-north-d-32x64.png",
+        "sha256": "296918b8a90766479d4770e6caccb6a75e02e22a5749dc19a06c39d365fa40ab",
+        "bytes": 2023
+      }
+    ],
+    "note": "Generated front and rear four-pose walk sheets at 30 px; fronts differ 47-100 px, rear poses differ as measured; 1+ px margins."
   }
 }

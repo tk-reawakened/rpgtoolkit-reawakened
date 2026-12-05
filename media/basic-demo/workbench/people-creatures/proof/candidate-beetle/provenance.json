@@ -263,5 +263,54 @@
       }
     ],
     "note": "Five facing-right battle poses at 26 px in 64x64 cells with margins >=13."
+  },
+  "walkSouthNorth": {
+    "southSession": "01a24746-a1d8-7853-adf6-ee4ce9110d3a",
+    "northSession": "01a24747-1e91-77f1-bd3b-29629fabbef7",
+    "southFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-a-32x64.png",
+        "sha256": "6736fa1325325c4949ea8bedfe16cab5547f219b9da731ec9e33d1e29fc6081a",
+        "bytes": 989
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-c-32x64.png",
+        "sha256": "ba0a5e7f7fce79d8507b68d0864438909ada96f0e2e34ac16dffa7018aec6384",
+        "bytes": 983
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-b-32x64.png",
+        "sha256": "7a541f3ac6202110bdf60764987bcc9e1c21416a8ab10628731de5a80aec7346",
+        "bytes": 1012
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-d-32x64.png",
+        "sha256": "258f86b55c9331a890bc6c28ea08bec155caf53d6ecebe72c8236975992a64db",
+        "bytes": 986
+      }
+    ],
+    "northFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-a-32x64.png",
+        "sha256": "c7488c11002915b82162bbe4423e9768a3dc943aeee72fdd6517c6a795c162af",
+        "bytes": 953
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-c-32x64.png",
+        "sha256": "bd5485c4f570a058a4659426b6820d603e8a474afa290aacda5620851f57a393",
+        "bytes": 966
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-b-32x64.png",
+        "sha256": "57565c01479597faa6de394d7044cf22efb0419131b393e742b30ab5f82cca9b",
+        "bytes": 945
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-d-32x64.png",
+        "sha256": "f56f6d03d71a645ae77561f7599c43f100b166435f22fa5a3cf6e8b4b0fa51b9",
+        "bytes": 952
+      }
+    ],
+    "note": "Generated front and rear four-pose walk sheets at 17 px; pose diffs 9-36 px; margins >=7."
   }
 }
