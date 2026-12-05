@@ -1,0 +1,200 @@
+"""Write the family manifest and the package notice from the files on disk.
+
+Usage: python3 build_manifest.py     (after build.py and the two node writers)
+
+Every byte count and hash comes from the committed files. Nothing here claims rights: each source says
+whether its provenance record is complete, and the two supplied-art sources say it is not.
+"""
+import hashlib
+import json
+from pathlib import Path
+
+ARCHIVE = Path(__file__).resolve().parents[2]
+OUT = ARCHIVE / "manifests" / "people-creatures.json"
+NOTICE = ARCHIVE / "Notices" / "people-creatures.md"
+
+HUMANS = [
+    # id, display name, role, existing art, notes
+    ("hero", "Hero", "party-lead", True, "The supplied chibi lead. The Demo names this role Rowan; the name is editable game content."),
+    ("mum", "Mum", "supporting-warrior", True, "The supplied chibi parent: yoga-warrior banter and an optional fighter."),
+    ("destiny", "Destiny", "contact", False, "The friend who sends the main objective; usable as a generic quest-giver or ally."),
+    ("pip", "Pip", "party-support", False, "The upbeat rival-school companion with healing and support poses."),
+    ("darren", "Darren", "rival-opponent", False, "The rival-school boss. `darren-enemy` is the same art mirrored to face the party."),
+    ("townsperson-shopkeeper", "Shopkeeper", "townsperson", False, "A generic shop or inn keeper with a broom."),
+    ("townsperson-villager", "Villager", "townsperson", False, "A generic villager in a green dress."),
+    ("townsperson-courier", "Courier", "townsperson", False, "A generic courier with a backpack and a parcel."),
+]
+CREATURES = [
+    ("slime", "Slime", "Hops. Squashes when it lands and melts when it falls."),
+    ("bat", "Bat", "Hangs a short way above the ground; wings flap in four steps."),
+    ("beetle", "Beetle", "A spotted woodland beetle with six legs and a charge attack."),
+    ("wolf", "Wolf", "A grey-blue quadruped with a bite attack and a howl for its special."),
+    ("wisp", "Wisp", "A floating flame spirit that flickers, flares and breaks into sparks."),
+    ("golem", "Small golem", "A mossy stone figure that collapses into rubble."),
+]
+STANCES = ["rest", "fight", "defend", "special", "die"]
+DIRS = ["south", "west", "east", "north"]
+
+LICENCES = [
+    {"id": "cc0-project", "spdx": "CC0-1.0",
+     "statement": "Dedicated to the public domain under CC0 1.0 by the project, to the extent it holds rights, as stated in media/basic-demo/README.md. No third-party image or audio went into these files."},
+    {"id": "supplied-art-unrecorded", "spdx": None,
+     "statement": "The supplied Hero and Mum sheets are covered by the repository's CC0 statement only to the extent the project holds rights. Which tools produced them was not recorded, so release rights are NOT established. This is a gap to close, not a clearance."},
+]
+SOURCES = [
+    {"id": "procedural-people", "method": "procedural",
+     "tool": "Python 3 and Pillow, driven by the drawing code in workbench/people-creatures/ (people.py, cast.py, pixel.py). The code was written with Claude Code (Anthropic).",
+     "terms": "Pillow: MIT-CMU (HPND). Output ownership under Anthropic's Commercial Terms, https://www.anthropic.com/legal/commercial-terms",
+     "inputs": [],
+     "modifications": "Drawn from shape primitives and fixed palettes in code. No reference image, photograph, model image output or existing character art was an input.",
+     "licence": "cc0-project", "provenanceComplete": True},
+    {"id": "procedural-creatures", "method": "procedural",
+     "tool": "Python 3 and Pillow, driven by the drawing code in workbench/people-creatures/ (creatures.py, rig.py, pixel.py). The code was written with Claude Code (Anthropic).",
+     "terms": "Pillow: MIT-CMU (HPND). Output ownership under Anthropic's Commercial Terms, https://www.anthropic.com/legal/commercial-terms",
+     "inputs": [],
+     "modifications": "Six original designs drawn from shape primitives and fixed palettes. No reference image or existing creature art was an input; the designs are generic fantasy staples, not copies of any franchise's monsters.",
+     "licence": "cc0-project", "provenanceComplete": True},
+    {"id": "procedural-battle-poses-new-people", "method": "procedural",
+     "tool": "Python 3 and Pillow (battle.py, fighters.py). Code written with Claude Code (Anthropic).",
+     "terms": "As procedural-people.",
+     "inputs": ["Bitmap/characters/<id>/west-01.png of each new person (itself procedural)"],
+     "modifications": "Whole-pixel shifts, row removal for crouching, a stepped lean, a 90 degree turn for the fall, and drawn arms, weapons and effects.",
+     "licence": "cc0-project", "provenanceComplete": True},
+    {"id": "supplied-hero-mum", "method": "imported", "tool": None, "terms": None,
+     "inputs": ["reference/hero-chibi-walk-corrected.png", "reference/mum-chibi-walk-corrected.png",
+                "reference/hero-chibi-reference.png", "reference/mum-chibi-study.png"],
+     "modifications": "Sliced into 32x64 cells by workbench/character-walk/build-frames.py; the last north-facing frame of each is moved 2 px right and 4 px down. Not changed by this family.",
+     "licence": "supplied-art-unrecorded", "provenanceComplete": False,
+     "gap": "Jensen supplied the sheets. The README records that OpenAI image generation produced the Mum study from supplied references, but the generation details of the corrected walk sheets are not recorded."},
+    {"id": "derived-hero-mum-battle", "method": "procedural",
+     "tool": "Python 3 and Pillow (battle.py, fighters.py). Code written with Claude Code (Anthropic).",
+     "terms": "As procedural-people.",
+     "inputs": ["Bitmap/characters/hero/west-01.png", "Bitmap/characters/mum/west-01.png"],
+     "modifications": "Shifts, row removal, a stepped lean and a 90 degree turn of the supplied standing frame, plus drawn arms, a foil and effects. The supplied frames are not edited; they are reused as the base of every pose.",
+     "licence": "supplied-art-unrecorded", "provenanceComplete": False,
+     "gap": "Inherits the supplied Hero and Mum art, so it cannot be cleared before that art is."},
+    {"id": "clip-and-actor-writers", "method": "procedural",
+     "tool": "Node scripts write-animations.mjs and write-actors.mjs, using the repository's own animation, character and enemy writers.",
+     "terms": "Repository code licence.",
+     "inputs": ["workbench/people-creatures/clips.json", "the frames named in each clip"],
+     "modifications": "Binary .anm clips, .tem characters and .ene enemies written from data; no art.",
+     "licence": "cc0-project", "provenanceComplete": True},
+]
+
+
+def digest(path):
+    data = path.read_bytes()
+    return len(data), hashlib.sha256(data).hexdigest()
+
+
+def files_of(globs):
+    out = []
+    for g in globs:
+        out += sorted(ARCHIVE.glob(g))
+    return [p for p in out if p.is_file()]
+
+
+def entry(path, purpose, source):
+    n, h = digest(path)
+    return {"path": path.relative_to(ARCHIVE).as_posix(), "bytes": n, "sha256": h, "purpose": purpose, "source": source}
+
+
+def main():
+    files = []
+    assets = []
+    for ident, name, role, existing, note in HUMANS:
+        src_world = "supplied-hero-mum" if existing else "procedural-people"
+        src_battle = "derived-hero-mum-battle" if existing else "procedural-battle-poses-new-people"
+        for p in files_of([f"Bitmap/characters/{ident}/*.png"]):
+            files.append(entry(p, f"{name} walking and standing frames and atlas (32x64 cells)", src_world))
+        for p in files_of([f"Misc/characters/{ident}/*.anm"]):
+            files.append(entry(p, f"{name} walk or idle clip", "clip-and-actor-writers"))
+        art_ids = [ident] + (["darren-enemy"] if ident == "darren" else [])
+        for art in art_ids:
+            for p in files_of([f"Bitmap/battle/{art}/*.png"]):
+                files.append(entry(p, f"{name} battle frames and atlas (64x64 cells)", src_battle))
+            for p in files_of([f"Misc/battle/{art}/*.anm"]):
+                files.append(entry(p, f"{name} battle stance clip", "clip-and-actor-writers"))
+        actor = f"Chrs/people/{ident}.tem" if (ARCHIVE / f"Chrs/people/{ident}.tem").exists() else None
+        if actor:
+            files.append(entry(ARCHIVE / actor, f"{name} starter character definition", "clip-and-actor-writers"))
+        enemy = f"Enemy/people/{ident}.ene" if (ARCHIVE / f"Enemy/people/{ident}.ene").exists() else None
+        if enemy:
+            files.append(entry(ARCHIVE / enemy, f"{name} starter opponent definition", "clip-and-actor-writers"))
+        assets.append({
+            "id": ident, "name": name, "kind": "person", "role": role, "existingArt": existing, "purpose": note,
+            "source": {"world": src_world, "battle": src_battle},
+            "world": {"cell": [32, 64], "anchor": [16, 64], "directions": DIRS, "walkFrames": 4,
+                      "clips": {f"{k}-{d}": f"Misc/characters/{ident}/{k}-{d}.anm" for k in ("walk", "idle") for d in DIRS}},
+            "battle": {"cell": [64, 64], "facing": "west", "stances": {s: f"Misc/battle/{ident}/{s}.anm" for s in STANCES}},
+            **({"opponentBattle": {"cell": [64, 64], "facing": "east", "stances": {s: f"Misc/battle/darren-enemy/{s}.anm" for s in STANCES}}} if ident == "darren" else {}),
+            "actor": actor, "enemy": enemy,
+        })
+    for ident, name, note in CREATURES:
+        for p in files_of([f"Bitmap/creatures/{ident}/*.png"]):
+            files.append(entry(p, f"{name} movement and standing frames and atlas (32x64 cells)", "procedural-creatures"))
+        for p in files_of([f"Misc/creatures/{ident}/*.anm"]):
+            files.append(entry(p, f"{name} walk or idle clip", "clip-and-actor-writers"))
+        for p in files_of([f"Bitmap/battle/{ident}/*.png"]):
+            files.append(entry(p, f"{name} battle frames and atlas (64x64 cells)", "procedural-creatures"))
+        for p in files_of([f"Misc/battle/{ident}/*.anm"]):
+            files.append(entry(p, f"{name} battle stance clip", "clip-and-actor-writers"))
+        files.append(entry(ARCHIVE / f"Enemy/creatures/{ident}.ene", f"{name} starter opponent definition", "clip-and-actor-writers"))
+        assets.append({
+            "id": ident, "name": name, "kind": "creature", "role": "opponent", "existingArt": False, "purpose": note,
+            "source": {"world": "procedural-creatures", "battle": "procedural-creatures"},
+            "world": {"cell": [32, 64], "anchor": [16, 64], "directions": DIRS, "walkFrames": 4,
+                      "clips": {f"{k}-{d}": f"Misc/creatures/{ident}/{k}-{d}.anm" for k in ("walk", "idle") for d in DIRS}},
+            "battle": {"cell": [64, 64], "facing": "east", "stances": {s: f"Misc/battle/{ident}/{s}.anm" for s in STANCES}},
+            "actor": None, "enemy": f"Enemy/creatures/{ident}.ene",
+        })
+    NOTICE.parent.mkdir(exist_ok=True)
+    NOTICE.write_text(notice(), encoding="utf-8")
+    files.append(entry(NOTICE, "Plain-language licence and provenance notice that travels with the family", "clip-and-actor-writers"))
+    files.sort(key=lambda f: f["path"])
+    manifest = {
+        "schema": "tkr.family-manifest", "schemaVersion": 1,
+        "id": "people-creatures", "version": "0.1.0",
+        "title": "People and creatures",
+        "summary": "Eight human roles and six creatures with four-direction world clips and five-stance battle clips, plus starter character and opponent files.",
+        "releaseStatus": {
+            "state": "provisional",
+            "reason": "The supplied Hero and Mum art has no complete provenance record, so the family cannot be marked release-cleared yet.",
+            "blockers": [s["id"] for s in SOURCES if not s["provenanceComplete"]],
+        },
+        "compatibility": {
+            "tileSize": 32, "actorCell": "32x64", "battleCell": "64x64", "view": "640x480",
+            "notes": "World actors share the Hero/Mum cell, bottom-centre anchor (16,64), south-west-east-north row order and a baseline on row 62. Battle pictures are 64x64 to fit the stock battle slots: party members face west, opponents face east. The six new humans and the creatures are flat-shaded procedural art, so beside the supplied painted chibi Hero and Mum they read as a related but not identical style.",
+        },
+        "licences": LICENCES, "sources": SOURCES, "assets": assets, "files": files,
+    }
+    OUT.parent.mkdir(exist_ok=True)
+    OUT.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print(len(files), "files,", len(assets), "assets")
+
+
+def notice():
+    lines = [
+        "# People and creatures: notice",
+        "",
+        "This family holds eight human roles and six creatures: art, animation clips and starter character and opponent files.",
+        "",
+        "## Licence",
+        "",
+        "The new artwork (Destiny, Pip, Darren, the three townspeople, all six creatures and every battle pose of the new people and creatures) was drawn by code and is dedicated under CC0 1.0 by the project, to the extent it holds rights. No third-party picture or sound went into it.",
+        "",
+        "## Not yet cleared",
+        "",
+        "The Hero and Mum walking art was supplied by Jensen. Its generation tools were not recorded, and the Hero and Mum battle poses reuse that art. Their release rights are not established, so this family is provisional until the record is completed or the art is replaced.",
+        "",
+        "## Sources",
+        "",
+    ]
+    for s in SOURCES:
+        lines += [f"- **{s['id']}** ({s['method']}). {s['modifications']} Licence: {s['licence']}." + ("" if s["provenanceComplete"] else f" Gap: {s['gap']}")]
+    lines += ["", "The full file list with sizes and hashes is `manifests/people-creatures.json`.", ""]
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    main()
