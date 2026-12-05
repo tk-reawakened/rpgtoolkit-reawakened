@@ -595,6 +595,60 @@ test("E-31 asset-free coverage redraws once at the highest tile layer", () => {
     "partial texture availability does not double-blend opaque canopy pixels");
 });
 
+test("E-31 missing upper tile coverage owns pixels already covered by a positioned image", () => {
+  const heroAsset = assetKey("tiles/hero.tst");
+  const imageAsset = assetKey("images/layer2.png");
+  const tileAsset = assetKey("tiles/layer3.tst");
+  const heroPixels = new Uint8Array(32 * 32 * 4);
+  const imagePixels = new Uint8Array(32 * 32 * 4);
+  const tilePixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 32 * 32; i += 1) {
+    heroPixels.set([200, 100, 50, 255], i * 4);
+    imagePixels.set([80, 120, 160, 255], i * 4);
+    tilePixels.set([40, 200, 60, 255], i * 4);
+  }
+  tilePixels.set([0, 1, 2, 255], (8 * 32 + 8) * 4);
+  const allAssets = new Map<AssetKey, DecodedTexture>([
+    [heroAsset, { w: 32, h: 32, rgba: heroPixels }],
+    [imageAsset, { w: 32, h: 32, rgba: imagePixels }],
+    [tileAsset, { w: 32, h: 32, rgba: tilePixels }],
+  ]);
+  const tileLayer = Array.from({ length: 16 }, () => null) as (WorldBoard["layers"][number]["tiles"][number])[];
+  tileLayer[5] = { asset: tileAsset, tile: 1 };
+  const board: WorldBoard = {
+    ...baseBoard,
+    sizeL: 3,
+    layers: [
+      { tiles: Array.from({ length: 16 }, () => null) },
+      { tiles: Array.from({ length: 16 }, () => null) },
+      { tiles: tileLayer },
+    ],
+    images: [{
+      file: "layer2.png", asset: imageAsset, left: 32, top: 32, layer: 2, drawType: 0,
+      transparent: { r: 0, g: 1, b: 2 }, reserved: 0,
+    }],
+  };
+  const hero: SpriteDraw = {
+    id: "hero", key: "player", layer: 1, x: 40, y: 64, drawId: 1, width: 32, height: 32,
+    frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const view = {
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 128, height: 128 }, alpha: 0,
+    include: { shading: false, images: true, sprites: true }, sprites: [hero],
+    assets: new Map<AssetKey, DecodedTexture>([
+      [heroAsset, allAssets.get(heroAsset)!],
+      [imageAsset, allAssets.get(imageAsset)!],
+    ]),
+  } as const;
+  const rendered = rasterize(composeBoard(view), allAssets);
+  equal(rendered.error, null);
+  const pixel = (x: number, y: number) => Array.from(rendered.rgba.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4));
+  deepEqual(pixel(40, 40), [140, 110, 105, 255],
+    "the keyed layer-3 gap keeps the image-backed scene and receives one E-31 blend");
+  deepEqual(pixel(42, 40), [120, 150, 55, 255],
+    "the opaque layer-3 leaf also receives one blend");
+});
+
 test("E-31 finds an overhanging tile rooted outside the sprite's cell", () => {
   const heroAsset = assetKey("tiles/hero.tst");
   const wideAsset = assetKey("tiles/wide.iso");
