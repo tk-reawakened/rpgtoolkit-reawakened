@@ -33,7 +33,6 @@ UTF-8 JSON with exactly these top-level fields. Unknown fields are refused, so a
 | `files` | List of `{ path, bytes, sha256, purpose, source }`, one per file the pack writes, sorted by `path`. `source` names a `sources` id. |
 | `start` | Only for `kind: "demo"`: the main-file fields the demo sets (`startupPrg`, `initBoard`, `initChar`, `menuPlugin`, `fightPlugin`, `fightingDisabled`); a field it leaves out keeps the project default. |
 | `state` | Only for `kind: "demo"`: the persisted script-variable keys the content defines, each `{ key, type, meaning }` with `type` `number` or `string`. Other stories (the phone, the quest chain) read these keys, so they are part of the contract, not an implementation detail. |
-| `selection` | Only for `kind: "theme"`: an object mapping each **direct dependency id** to the exact subset of that dependency's `files[].path` the theme installs. The dependency's `Notices/<id>.md` is always added so its licence travels. Only themes may carry it. |
 
 Rules that make the data trustworthy:
 
