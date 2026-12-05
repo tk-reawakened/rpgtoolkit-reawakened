@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { BinaryReader, PACKAGE_ROOT, assetKey, createAssetIndex, expandTileToRgba, readTileAnimation, readTileset, resolveTileReference, utf8Encode } from "@tk-reawakened/core";
 import type { NativeTile, NativeTileSample } from "@tk-reawakened/native-data";
 import { sha256Hex } from "../src/document-history.ts";
-import { lowerSceneTileSlots, type SceneTileSlot } from "../src/scene-tile-slots.ts";
+import { lowerSceneTileSlots, sceneTileAnimationNames, type SceneTileSlot } from "../src/scene-tile-slots.ts";
 
 const transparent = { mode: "alpha" } as const;
 const head = { contract: "tile", version: "1.0.0-pre.1", name: "Painted tile", projection: "2d", role: "floor" } as const;
@@ -56,6 +56,12 @@ void test("reorder, retirement and cel append preserve other output slots and an
   ok(tan.ok);
   equal(tan.value.speed, 5);
   deepEqual(tan.value.frames, ["Village\\pond.tst3", "Village\\pond.tst4", "Village\\pond.tst3"]);
+});
+
+void test("generated TAN names share the planner's folded native identity contract", async () => {
+  const names = await sceneTileAnimationNames("Tiles/Village/pond.tst", "Village/pond.tst", pond.path);
+  equal(names.path, "Tiles/Village/pond.tile-58b727160948d4906858bf49b238f540171dc2b47370e96bfe94d4dac8b9f693.tan");
+  equal(names.reference, "Village\\pond.tile-58b727160948d4906858bf49b238f540171dc2b47370e96bfe94d4dac8b9f693.tan");
 });
 
 void test("invalid allocation or timing refuses before looking up source pixels", async () => {

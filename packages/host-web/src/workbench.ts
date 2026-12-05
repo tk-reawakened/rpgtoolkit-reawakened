@@ -74,8 +74,9 @@ import {
   type DocumentViewLease,
   type CloseResult,
 } from "@tk-reawakened/editor-model";
-import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, mountCheckpoints, mountAssetPicker, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type BattleBackgroundAuditionTarget, type LanguageLease, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, mountCheckpoints, mountAssetPicker, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { mountDocumentView, programPreferencesModelFor, type DocumentView, type WebProject } from "./index.ts";
+import { webTilesetCurationPort } from "./tileset-curation.ts";
 import { rootFolderOf } from "./language.ts";
 import type { BrowserSession } from "@tk-reawakened/editor-ui";
 import { createBrowserSplitState } from "./browser-split.ts";
@@ -383,8 +384,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     // deliberately not restored here: a skin whose game went away must read the root folders, and the picker with it.
     return owner ?? { mainPath: null, layout: { projectFolder: "" } };
   };
-  registerDeclaredProjectOwnerResolver(project, async (path) =>
-    projectLayoutOwnerForDocumentPath(path, await declaredProjectLayouts(project, main, "declared")));
+  const resolveCurationOwner = async (path: string): Promise<ProjectLayoutOwner | null> =>
+    projectLayoutOwnerForDocumentPath(path, await declaredProjectLayouts(project, main, "declared"));
+  registerDeclaredProjectOwnerResolver(project, resolveCurationOwner);
   /** The audition controls of the board tab in front, or none when the front tab is not a board. */
   const activeAudition = (): AuditionControls | null => {
     if (focusedPane === "split") return splitEntry?.document.kind === "board" ? splitEntry.view.audition?.controls ?? null : null;
@@ -435,6 +437,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   const packageReads = new AbortController();
   let openPrefs: (() => void) | null = null;
   let openNewBoard: (() => void) | null = null;
+  let closeRecovery: (() => void) | null = null;
+  let closeCurationReview: (() => void) | null = null;
+  let curationReviewOrigin: HTMLDialogElement | null = null;
   /** Each run's pane, by its tab key. A pane is hidden, never detached, while another tab is in front: moving the player's frame would reload it. */
   const runPanes = new Map<string, HTMLElement>();
   let runs = 0;
@@ -542,7 +547,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       const command = boardUpgradeCommands.find(({ id }) => id === `board.upgrade.${operation}`);
       if (command !== undefined) void command.run();
     }, auditionFor(document), () => freshOwnerForPath(document.identity.path).then((current) => current.layout), boardWorkspace, owner,
-    async (path) => projectLayoutOwnerForDocumentPath(path, await declaredProjectLayouts(project, main, "declared")));
+    resolveCurationOwner);
   };
 
   /** Bring the editors in line with the tabs: the active tab's editor is in the slot, the others are hidden, a closed tab's is gone. */
@@ -1103,14 +1108,75 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     return result.path;
   };
 
+  const openCurationReview = async (...[recorded, request, origin]: [...Parameters<OpenCurationReview>, origin?: HTMLDialogElement]): Promise<string | null> => {
+    const canOpen = (): boolean => !disposed && project.isCurrent() && (origin === undefined || origin.open);
+    if (!canOpen()) return "The recovery view closed before the review could open.";
+    const owners = await declaredProjectLayouts(project, null, "declared");
+    if (!canOpen()) return "The recovery view closed before the review could open.";
+    const owner = owners.find((candidate) => candidate.mainPath === recorded.mainPath && candidate.layout.projectFolder === recorded.projectFolder);
+    if (owner === undefined) return `The original game ${recorded.mainPath} no longer declares the recorded folder (${recorded.projectFolder || "the project root"}). Nothing was changed.`;
+    if (closeCurationReview !== null) return "Finish the open tileset review first.";
+    const port = webTilesetCurationPort(project, owner, resolveCurationOwner);
+    if (port === null) return "The original game's Tileset Curator is unavailable.";
+    const dialog = element.ownerDocument.createElement("dialog");
+    dialog.setAttribute("aria-label", "Tileset recovery review");
+    element.append(dialog);
+    // ES2022 host libs do not include Promise.withResolvers.
+    return new Promise((resolve) => {
+      let published = false;
+      const view = mountTilesetCuration(dialog, {
+        port,
+        initialRequest: request,
+        onClose: () => dialog.close(),
+        onPublished: () => { published = true; },
+      });
+      const close = (): void => {
+        if (closeCurationReview !== close) return;
+        closeCurationReview = null;
+        if (curationReviewOrigin === origin) curationReviewOrigin = null;
+        if (dialog.open) dialog.close();
+        view.dispose();
+        dialog.remove();
+        if (published && !disposed) {
+          views.get(tabs.getSnapshot().active ?? "")?.view.refreshAssets?.();
+          splitEntry?.view.refreshAssets?.();
+          void tree.refresh();
+        }
+        resolve(null);
+      };
+      closeCurationReview = close;
+      curationReviewOrigin = origin ?? null;
+      dialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        dialog.querySelector<HTMLButtonElement>('[data-command="tilesetCuration.cancel"]')?.click();
+      });
+      dialog.addEventListener("close", close, { once: true });
+      dialog.showModal();
+    });
+  };
+
   const recovery = (): void => {
-    const dialog = document.createElement("dialog");
-    const content = document.createElement("div");
-    const close = document.createElement("button"); close.textContent = "Close recovery";
-    dialog.append(content, close); element.append(dialog);
-    const view = mountCheckpoints(content, createCheckpointGroups(webCheckpointEnvironment(project)));
-    const dispose = (): void => { view.dispose(); dialog.remove(); void tree.refresh(); };
-    close.addEventListener("click", () => dialog.close()); dialog.addEventListener("close", dispose, { once: true });
+    if (disposed || closeRecovery !== null) return;
+    const dialog = element.ownerDocument.createElement("dialog");
+    dialog.setAttribute("aria-label", "Project recovery");
+    element.append(dialog);
+    const view = mountCheckpoints(dialog, createCheckpointGroups(webCheckpointEnvironment(project)), (owner, request) =>
+      openCurationReview(owner, request, dialog), () => dialog.close());
+    const dispose = (): void => {
+      if (closeRecovery !== dispose) return;
+      closeRecovery = null;
+      if (curationReviewOrigin === dialog) closeCurationReview?.();
+      if (dialog.open) dialog.close();
+      view.dispose();
+      dialog.remove();
+      if (!disposed) void tree.refresh();
+    };
+    closeRecovery = dispose;
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      dispose();
+    });
+    dialog.addEventListener("close", dispose, { once: true });
     dialog.showModal();
   };
 
@@ -1263,6 +1329,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     ...workspace,
     historyPanel: {
       files: services.fs,
+      openCurationReview,
       mountPreview: async (previewElement: HTMLElement, previewDocument: AnyDocument) => {
         const owner = await ownerForPath(previewDocument.identity.path);
         return mountDocumentView(project, previewDocument, previewElement, owner.layout, openSource, undefined, owner.mainPath);
@@ -1305,7 +1372,12 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       },
       set: (name) => { void services.settings.set("user", RUN_SETUP_SETTING, name); },
     },
-    browser: { session: primaryBrowserSession, fs: services.fs, layout: projectLayout, openSource },
+    browser: { session: primaryBrowserSession, fs: services.fs, layout: projectLayout, openSource, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner) },
+    browserCurationPortForPath: (path) => webTilesetCurationPort(
+      project,
+      path === null ? { mainPath: main, layout: projectLayout } : shellOwnerForPath(path),
+      resolveCurationOwner,
+    ),
     onReturnFromVisit: async () => {
       const returned = await visits.returnFromVisit();
       if (!returned.ok) return returned.message;
@@ -1462,10 +1534,12 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     newFont,
     saveLayout,
     dispose() {
+      disposed = true;
+      closeCurationReview?.();
+      closeRecovery?.();
       openPrefs?.();
       openNewBoard?.();
       closeScripts?.();
-      disposed = true;
       packageReads.abort();
       project.setRunPresenter(null);
       launcher.dispose();

@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 40
+next_id = 209
 
 [[entry]]
 id = 2
@@ -494,3 +494,1375 @@ after = [23]
 hitl = false
 risk = "low"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4332", "Fixed and merged by PR #4321."]
+
+[[entry]]
+id = 40
+tracker_id = "#4399"
+type = "bug"
+title = "Use the chosen curation form and dragged tile inputs"
+description = "Native transfers omit the named destination, independent text fields share one value, and drag reorder moves the previous selection rather than the dragged tile."
+verify = "Model-backed UI journeys check exact saved native identities and legacy tile order, including dragging a tile other than the prior selection and preserving independent form values."
+after = [5]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4399", "Integration correction within #1730."]
+
+[[entry]]
+id = 41
+tracker_id = "#4400"
+type = "bug"
+title = "Require fresh consent for each curation review"
+description = "Acknowledgements from an earlier proposal remain checked when a new immutable review is presented."
+verify = "A changed or recovery proposal clears every required acknowledgement; no publication occurs until the new review is explicitly acknowledged."
+after = [5]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4400", "Integration correction within #1730."]
+
+[[entry]]
+id = 42
+tracker_id = "#4401"
+type = "bug"
+title = "Use one-based curation thumbnail pages consistently"
+description = "The panel initializes a zero-based start and adds one to the model's already one-based position, mislabeling the sheet and refusing its default paging request."
+verify = "Real first and partial-final pages display correct one-based ranges; empty sets show zero tiles and valid page requests retain the selected set."
+after = [5]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4401", "Integration correction within #1730."]
+
+[[entry]]
+id = 43
+tracker_id = "#4402"
+type = "bug"
+title = "Preserve completed curation prerequisites during recovery"
+description = "Remaining recovery duplicates completed copy targets and attempts to rewrite them instead of verifying their persisted receipt before publishing dependent palettes."
+verify = "After a successful native copy and failed palette write, fresh linked recovery completes while writes to the copied file are refused; failed accepted buffers still use normal Save."
+after = [5]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4402", "Integration correction within #1730."]
+
+[[entry]]
+id = 44
+tracker_id = "#4403"
+type = "bug"
+title = "Review persisted bytes behind accepted curation buffers"
+description = "After failed Save, review compares the accepted buffer with itself instead of the persisted tile order and does not distinguish partial disk bytes from valid intervening saved work."
+verify = "Fresh review shows a replacement and requires index consent; explicit repair can save a partial version after normal conflict resolution, while valid later saved content is refused and preserved."
+after = [5]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4403", "Integration correction within #1730."]
+
+[[entry]]
+id = 45
+tracker_id = "#4404"
+type = "bug"
+title = "Curation checkpoint locking can deadlock native authoring"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 46
+tracker_id = "#4405"
+type = "bug"
+title = "Curation invalidates its own review after saving an open target"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 47
+tracker_id = "#4406"
+type = "bug"
+title = "Protected timeline curation can be reviewed but not confirmed"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 48
+tracker_id = "#4407"
+type = "bug"
+title = "Curation can write after inventory changes during its writing receipt"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 49
+tracker_id = "#4408"
+type = "bug"
+title = "Ordinary history restore can overwrite edits accepted during settlement"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 50
+tracker_id = "#4409"
+type = "bug"
+title = "Old checkpoint Apply and Retry bypass curation protection"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 51
+tracker_id = "#4410"
+type = "bug"
+title = "Discarded curation buffers leave reopened documents unable to save"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 52
+tracker_id = "#4411"
+type = "bug"
+title = "Workspace drops native brush checkpoint recovery validation"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 53
+tracker_id = "#4412"
+type = "bug"
+title = "One game’s curator can discard another game’s failed buffer"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 54
+tracker_id = "#4413"
+type = "bug"
+title = "Save As can copy a newly failed curation buffer after its picker opens"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 55
+tracker_id = "#4414"
+type = "bug"
+title = "Failed curation publication discards the staged draft"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 56
+tracker_id = "#4415"
+type = "bug"
+title = "Failed checkpoint capture can leave orphaned curation protection"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 57
+tracker_id = "#4416"
+type = "bug"
+title = "Subset history restore is blocked by an unselected curated file"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 58
+tracker_id = "#4417"
+type = "bug"
+title = "Completed curation attempts retain live publication authority"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 59
+tracker_id = "#4418"
+type = "bug"
+title = "GPH and ISO insertions omit the required pre-insertion preview"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 60
+tracker_id = "#4419"
+type = "bug"
+title = "Curation order review hides the actual legacy tile permutation"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 61
+tracker_id = "#4420"
+type = "bug"
+title = "Native curation references never reach the Known uses review"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 62
+tracker_id = "#4421"
+type = "bug"
+title = "Legacy curation inverse renumbers later saved tile slots"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 63
+tracker_id = "#4422"
+type = "bug"
+title = "Native inverse retains a used copy but removes its membership and slots"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 64
+tracker_id = "#4423"
+type = "bug"
+title = "Native inverse retires generated slots used by legacy consumers"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 65
+tracker_id = "#4424"
+type = "bug"
+title = "Saved native scene references disappear behind unsaved versions"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 66
+tracker_id = "#4425"
+type = "bug"
+title = "Explicitly adopted curation copies cannot satisfy remaining prerequisites"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 67
+tracker_id = "#4426"
+type = "bug"
+title = "Native inverse moves unrelated intervening palette insertions"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 68
+tracker_id = "#4427"
+type = "bug"
+title = "Curation resolves native identities using legacy Tiles paths"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 69
+tracker_id = "#4428"
+type = "bug"
+title = "Curation impact omits generated animation filename consumers"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 70
+tracker_id = "#4429"
+type = "bug"
+title = "Curation declares incomplete native scene ownership graphs safe"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 71
+tracker_id = "#4430"
+type = "bug"
+title = "Palette reorder concatenates block YAML records at end of file"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 72
+tracker_id = "#4431"
+type = "bug"
+title = "Retiring a cel-first allocation removes its YAML sequence marker"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 73
+tracker_id = "#4432"
+type = "bug"
+title = "GPH-to-ISO tests cannot detect transposed imported artwork"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 74
+tracker_id = "#4433"
+type = "bug"
+title = "Native curation can publish against unrelated unsaved graph changes"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 75
+tracker_id = "#4434"
+type = "bug"
+title = "Loose scene views expose curation without a host callback"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 76
+tracker_id = "#4435"
+type = "bug"
+title = "Curation receipt tests do not prove durable prerequisite ordering"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 77
+tracker_id = "#4436"
+type = "bug"
+title = "Curation commands stay busy after their first request"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 78
+tracker_id = "#4437"
+type = "bug"
+title = "Curation host proofs are omitted from static verification"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 79
+tracker_id = "#4438"
+type = "bug"
+title = "The curation ISO fixture declares the wrong pixel depth"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 80
+tracker_id = "#4439"
+type = "bug"
+title = "Host proofs expect a preview for direct TST-to-TST insertion"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 81
+tracker_id = "#4440"
+type = "bug"
+title = "The native copy proof compares tile bytes with palette bytes"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 82
+tracker_id = "#4441"
+type = "bug"
+title = "The native curation proof reads generated output before building it"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 83
+tracker_id = "#4442"
+type = "bug"
+title = "Browser GPH proof wildcards cannot match their fixture paths"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 84
+tracker_id = "#4443"
+type = "bug"
+title = "The brush proof does not verify the stamped cell identities"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 85
+tracker_id = "#4444"
+type = "bug"
+title = "Packaged curation proof selectors target the wrong browsing context"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 86
+tracker_id = "#4445"
+type = "bug"
+title = "Curation proofs skip creation consent and publication completion"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 87
+tracker_id = "#4446"
+type = "bug"
+title = "A closed scene poisons the cached owning-game curator"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 88
+tracker_id = "#4447"
+type = "bug"
+title = "The packaged bridge drops browser-context updates"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 89
+tracker_id = "#4448"
+type = "bug"
+title = "Normally opened custom documents bypass host save and settlement"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 90
+tracker_id = "#4449"
+type = "bug"
+title = "Recovery and History reopen a still-closed curator snapshot"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 91
+tracker_id = "#4450"
+type = "bug"
+title = "Curator preview images violate the packaged editor CSP"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 92
+tracker_id = "#4451"
+type = "bug"
+title = "The curator has no accessible region for its host entry points"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 93
+tracker_id = "#4452"
+type = "bug"
+title = "Recovery cards execute another card’s checkpoint and options"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 94
+tracker_id = "#4453"
+type = "bug"
+title = "Paging hides the tile that selection actions still edit"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 95
+tracker_id = "#4454"
+type = "bug"
+title = "Declared workspace-root games are rejected by curation"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 96
+tracker_id = "#4455"
+type = "bug"
+title = "Standalone recovery panels lose initialization when remounted"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 97
+tracker_id = "#4456"
+type = "bug"
+title = "Curation publication trusts missing or corrupt recovery snapshots"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 98
+tracker_id = "#4457"
+type = "bug"
+title = "Uncompressed GPH diagnostics do not identify the bad sample line"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 99
+tracker_id = "#4458"
+type = "bug"
+title = "Generated animations incorrectly prevent their own inverse recovery"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 100
+tracker_id = "#4459"
+type = "bug"
+title = "Animated curation thumbnails show the wrong authored cel"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 101
+tracker_id = "#4460"
+type = "bug"
+title = "Native flow retirement deletes surviving member comments"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 102
+tracker_id = "#4461"
+type = "bug"
+title = "Remaining recovery can create a copy whose palette was refused"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 103
+tracker_id = "#4462"
+type = "bug"
+title = "A late script-restore mismatch aborts unrelated safe files"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 104
+tracker_id = "#4463"
+type = "bug"
+title = "Open-file curation can receipt someone else’s equal write"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 105
+tracker_id = "#4464"
+type = "bug"
+title = "Malformed curation requests leave packaged panels permanently busy"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 106
+tracker_id = "#4465"
+type = "bug"
+title = "The curator fails the registered-command gate"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 107
+tracker_id = "#4466"
+type = "bug"
+title = "Curated tilesets leave the open board showing old pixels"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 108
+tracker_id = "#4467"
+type = "bug"
+title = "The curation stylesheet is missing from shipped hosts"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 109
+tracker_id = "#4468"
+type = "bug"
+title = "Packaged VS Code cannot read the curator owning-game inventory"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 110
+tracker_id = "#4469"
+type = "bug"
+title = "The packaged curation proof assumes unavailable managed-art reads"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 111
+tracker_id = "#4470"
+type = "bug"
+title = "Use canonical RGBA PNG payloads in the native curation host proof"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 112
+tracker_id = "#4471"
+type = "bug"
+title = "Distinguish saved and proposed impact rows in native curation proofs"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 113
+tracker_id = "#4472"
+type = "bug"
+title = "Completed native brush stamps report cancellation when their anchor resets"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 114
+tracker_id = "#4474"
+type = "bug"
+title = "Use ordinary checkpoint reads without requiring managed-art capabilities"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 115
+tracker_id = "#4475"
+type = "bug"
+title = "Recheck curation target ownership after recording write intent"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 116
+tracker_id = "#4476"
+type = "bug"
+title = "Require a palette write receipt before inverse tile deletion"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 117
+tracker_id = "#4477"
+type = "bug"
+title = "Preserve pending curation authority across VS Code hot exit"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 118
+tracker_id = "#4478"
+type = "bug"
+title = "Receipt successful closed writes when timeline recording fails"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 119
+tracker_id = "#4479"
+type = "bug"
+title = "Report durable curation publication before pane refresh"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 120
+tracker_id = "#4480"
+type = "bug"
+title = "Keep YAML anchors attached to reordered native members"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 121
+tracker_id = "#4481"
+type = "bug"
+title = "Allow strict reads of shared managed payloads for nested games"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 122
+tracker_id = "#4482"
+type = "bug"
+title = "Validate generated animation destinations before native copy publication"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 123
+tracker_id = "#4483"
+type = "bug"
+title = "Group managed crop work before charging composition budgets"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 124
+tracker_id = "#4484"
+type = "bug"
+title = "Keep standalone YAML sequence dashes with native members"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 125
+tracker_id = "#4485"
+type = "bug"
+title = "Preserve slot comments when retiring animated cels"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 126
+tracker_id = "#4486"
+type = "bug"
+title = "Identify the failing GPH donor and physical EOF line"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 127
+tracker_id = "#4487"
+type = "bug"
+title = "Protect a curator draft from commands in another live panel"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 128
+tracker_id = "#4488"
+type = "bug"
+title = "Guard browser recovery dismissal and receiving lifetime"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 129
+tracker_id = "#4489"
+type = "bug"
+title = "Establish a real VS Code Undo boundary for structural curation"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 130
+tracker_id = "#4490"
+type = "bug"
+title = "Clear native VS Code dirty state when discarding a failed curation buffer"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 131
+tracker_id = "#4491"
+type = "bug"
+title = "Bind shelf curation to the game currently being browsed"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 132
+tracker_id = "#4492"
+type = "bug"
+title = "Preserve gallery rendering across curator entry and return"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 133
+tracker_id = "#4493"
+type = "bug"
+title = "Refresh consumers after partially successful curation publication"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 134
+tracker_id = "#4494"
+type = "bug"
+title = "Invalidate a board brush whose saved tileset slot was removed"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 135
+tracker_id = "#4495"
+type = "bug"
+title = "Bind each curator pager to its own pane and input"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 136
+tracker_id = "#4496"
+type = "bug"
+title = "Choose the intended protected file in checkpoint recovery"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 137
+tracker_id = "#4497"
+type = "bug"
+title = "Retain checkpoint deletion after structural review protection"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 138
+tracker_id = "#4498"
+type = "bug"
+title = "Explain numeric-reference and external-overwrite consequences before confirmation"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 139
+tracker_id = "#4499"
+type = "bug"
+title = "Recover the newly failed TST checkpoint in the packaged proof"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 140
+tracker_id = "#4500"
+type = "bug"
+title = "Prove live packaged board refresh before restarting or reopening"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 141
+tracker_id = "#4501"
+type = "bug"
+title = "Check converted persisted ISO and GPH pixels through both hosts"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 142
+tracker_id = "#4502"
+type = "bug"
+title = "Confirm and reopen deduplication through the actual curator"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 143
+tracker_id = "#4503"
+type = "bug"
+title = "Verify generated native animation files and existing animated consumers"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 144
+tracker_id = "#4504"
+type = "bug"
+title = "Prove saved brush reorder and isolated non-brush entry"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 145
+tracker_id = "#4505"
+type = "bug"
+title = "Verify all managed-refusal outputs and checkpoint manifests stay unchanged"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 146
+tracker_id = "#4506"
+type = "bug"
+title = "Exercise compact curator commands using real keyboard navigation"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 147
+tracker_id = "#4507"
+type = "bug"
+title = "Give curation a focused usable viewport instead of burying it under board controls"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 148
+tracker_id = "#4508"
+type = "bug"
+title = "Keep curation thumbnails and captions readable at chosen column widths"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 149
+tracker_id = "#4509"
+type = "bug"
+title = "Fix curation correction integration build failures"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 150
+tracker_id = "#4510"
+type = "bug"
+title = "Use package exports for shared curation host-proof helpers"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 151
+tracker_id = "#4511"
+type = "bug"
+title = "Isolate the native curation fixture from the packaged legacy recovery restart"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 152
+tracker_id = "#4512"
+type = "bug"
+title = "Use VS Code native tab navigation when returning from curation artwork proof"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 153
+tracker_id = "#4513"
+type = "bug"
+title = "Canonicalize nested native curation generated-output paths"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 154
+tracker_id = "#4514"
+type = "bug"
+title = "Keep custom-editor Undo gestures scoped to each webview"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 155
+tracker_id = "#4515"
+type = "bug"
+title = "Cancel native brush reads when disposing the terrain editor panel"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 156
+tracker_id = "#4516"
+type = "bug"
+title = "Keep build-lock identifiers separate from bound filesystem project identity"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 157
+tracker_id = "#4517"
+type = "bug"
+title = "Prove revocation at both receiving curation Save authority boundaries"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 158
+tracker_id = "#4518"
+type = "bug"
+title = "Exercise comment commas before native flow-sequence separators"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 159
+tracker_id = "#4519"
+type = "bug"
+title = "Test native insertion semantics without pinning incidental quote or error wording"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 160
+tracker_id = "#4520"
+type = "bug"
+title = "Exercise backslash normalization in legacy curation tests"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 161
+tracker_id = "#4521"
+type = "bug"
+title = "Isolate legacy tileset version and detail refusal fixtures"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 162
+tracker_id = "#4522"
+type = "bug"
+title = "Assert residue on the edited legacy curation draft"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 163
+tracker_id = "#4523"
+type = "bug"
+title = "Observe legacy curation bytes after refused overflow"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 164
+tracker_id = "#4524"
+type = "bug"
+title = "Allow fresh review of recovered curation buffers with revoked authority"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 165
+tracker_id = "#4525"
+type = "bug"
+title = "Resolve the native hot-exit conflict before continuing the curation proof"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 166
+tracker_id = "#4526"
+type = "bug"
+title = "Wait for asynchronous native curation publication with bounded backoff"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 167
+tracker_id = "#4527"
+type = "bug"
+title = "Avoid requesting native Revert from its already-delivered provider callback"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 168
+tracker_id = "#4528"
+type = "bug"
+title = "Recover valid curation backups when their reviewed disk baseline is malformed"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 169
+tracker_id = "#4529"
+type = "bug"
+title = "Store curation hot-exit pixel payloads as bounded binary sections"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 170
+tracker_id = "#4530"
+type = "bug"
+title = "Reset only the changed tileset pane’s pending page input"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 171
+tracker_id = "#4531"
+type = "bug"
+title = "Refresh curator drafts after discarding an accepted unsaved buffer"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 172
+tracker_id = "#4532"
+type = "bug"
+title = "Ignore curator replies after their receiving port has been replaced"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 173
+tracker_id = "#4533"
+type = "bug"
+title = "Clear an individually failed curator pane refresh after durable publication"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 174
+tracker_id = "#4534"
+type = "bug"
+title = "Exercise matching gesture tokens through two real custom-editor receivers"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 175
+tracker_id = "#4535"
+type = "bug"
+title = "Prove curation leaves generated outputs untouched until provider rebuild"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 176
+tracker_id = "#4536"
+type = "bug"
+title = "Prove recovered-buffer discard stops when its curator closes during the disk read"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 177
+tracker_id = "#4537"
+type = "bug"
+title = "Prove terrain-panel close aborts pending brush reads and subscriptions"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 178
+tracker_id = "#4538"
+type = "bug"
+title = "Challenge generated output claims appearing after recovery protection is written"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 179
+tracker_id = "#4539"
+type = "bug"
+title = "Clear recovered conflict state after a successful receipted curation repair"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 180
+tracker_id = "#4540"
+type = "bug"
+title = "Clear failed-buffer dirty state after explicit Revert to valid persisted content"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 181
+tracker_id = "#4541"
+type = "bug"
+title = "Keep live draft and external-text guards after curation discard"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 182
+tracker_id = "#4542"
+type = "bug"
+title = "Restore failed-publication curator discard interaction after exact Revert"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 183
+tracker_id = "#4547"
+type = "bug"
+title = "Protect unrelated staged drafts when discarding another accepted curation buffer"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 184
+tracker_id = "#4548"
+type = "bug"
+title = "Remove failed-to-refresh panes from subsequent curation review inputs"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 185
+tracker_id = "#4549"
+type = "bug"
+title = "Reset invalid page inputs after accepted-buffer discard"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 186
+tracker_id = "#4550"
+type = "bug"
+title = "Exercise authoritative-text refusal after a fresh curation capture"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 187
+tracker_id = "#4551"
+type = "bug"
+title = "Verify rebuilt donor animation sheet pixels in both host journeys"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 188
+tracker_id = "#4552"
+type = "bug"
+title = "Refuse curation discard when persisted bytes equal an unreceipted failed write"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 189
+tracker_id = "#4563"
+type = "bug"
+title = "Restore dependency graph boundaries for curation host and tests"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 190
+tracker_id = "#4564"
+type = "bug"
+title = "Fix browser document-switch cancellation proof after curation UI integration"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 191
+tracker_id = "#4565"
+type = "bug"
+title = "Keep legacy curation browser journey bounded under CI load"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 192
+tracker_id = "#4623"
+type = "bug"
+title = "Await the delivered native Revert callback before settling curation discard"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 193
+tracker_id = "#4674"
+type = "bug"
+title = "Protect earlier unreceipted curation writes during discard"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 194
+tracker_id = "#4675"
+type = "bug"
+title = "Preserve retained draft ownership across unrelated recovery"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 195
+tracker_id = "#4676"
+type = "bug"
+title = "Pass receiver guard to reviewed Revert lifecycle test"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 196
+tracker_id = "#4677"
+type = "bug"
+title = "Keep newer edits safe during reviewed save cleanup"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 197
+tracker_id = "#4678"
+type = "bug"
+title = "Preserve newer journal against stale workbench backup"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 198
+tracker_id = "#4679"
+type = "bug"
+title = "Restore native dirty state for journal-only recovery"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 199
+tracker_id = "#4680"
+type = "bug"
+title = "Preserve recovery across workspace root changes"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 200
+tracker_id = "#4681"
+type = "bug"
+title = "Retire discarded recovery despite failed view refresh"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 201
+tracker_id = "#4682"
+type = "bug"
+title = "Keep native backup available when journal refresh fails"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 202
+tracker_id = "#4689"
+type = "bug"
+title = "Preserve discard authority when retrying the retained draft"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 203
+tracker_id = "#4690"
+type = "bug"
+title = "Version undo and redo in recovery snapshots"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 204
+tracker_id = "#4691"
+type = "bug"
+title = "Retain recovered curation guards across workspace root changes"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 205
+tracker_id = "#4692"
+type = "bug"
+title = "Retire legacy journal after durable migration"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 206
+tracker_id = "#4693"
+type = "bug"
+title = "Preserve earlier unreceipted write authority across recovery"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 207
+tracker_id = "#4702"
+type = "bug"
+title = "Restore checkpoint reader in curation proof interface"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 208
+tracker_id = "#4703"
+type = "bug"
+title = "Retain default VS Code proof trace producers"
+after = [5]
+hitl = false

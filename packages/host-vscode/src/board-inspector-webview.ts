@@ -3,7 +3,7 @@ import { isBoardBookmark, type BoardCanvasMessage, type BoardCanvasRequest, type
 import { RemoteDocument, type EditorHostRequest, type VscodeApi } from "./document-bridge.ts";
 
 export type EditorPageApi = Omit<VscodeApi, "postMessage"> & {
-  postMessage(message: EditorHostRequest | BoardCanvasRequest | BoardShelfRequest): void;
+  postMessage(message: EditorHostRequest | BoardCanvasRequest | BoardShelfRequest | { readonly type: "tileset-curation-close" }): void;
 };
 
 export function boardCanvasPort(api: EditorPageApi): BoardWorkspacePort {

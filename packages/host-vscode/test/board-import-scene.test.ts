@@ -49,6 +49,56 @@ function harness(answers: ("cancel" | "import")[]) {
   };
   return { host, questions, opened, port, folder, uri };
 }
+void test("a browser selection without a request id reaches the next editor", async () => {
+  const { port, uri } = harness([]);
+  const provider = createGameEditorProvider(port, () => undefined);
+  const document = await provider.openCustomDocument(uri, undefined);
+  const replies: BridgeMessage[] = [];
+  const selection = { kind: "tiles" as const, path: "Tiles/stone.tst", reference: "stone.tst3", label: "Stone", boardTile: "stone.tst3", stamp: null };
+  const changes = [
+    { field: "path", value: selection.path },
+    { field: "selection", value: selection },
+    { field: "scrollTop", value: 84 },
+  ];
+  const attach = () => {
+    let receive!: (message: unknown) => unknown;
+    let dispose!: () => void;
+    provider.resolveCustomEditor(document, {
+      postMessage: async (reply) => { replies.push(reply); return true; },
+      onDidReceiveMessage: (listener) => { receive = listener; return { dispose: () => undefined }; },
+      onDidDispose: (listener) => { dispose = listener; return { dispose: () => undefined }; },
+    });
+    return { receive, dispose };
+  };
+  const original = attach();
+  await original.receive({ type: "browser-context", changes });
+  original.dispose();
+  const next = attach();
+  await next.receive({ type: "ready" });
+  const initialized = replies.findLast((reply) => reply.type === "initialize");
+  ok(initialized?.type === "initialize");
+  deepEqual(initialized.browserState, { path: selection.path, selection, scrollTop: 84, autotileMarks: [] });
+  equal(isEditorHostRequest({ type: "browser-context", changes: [{ field: "path", value: "../foreign.tst" }] }), false);
+  next.dispose();
+  document.dispose();
+});
+
+void test("a writable loose board does not advertise the curator without a declared owning game", async () => {
+  const { port, uri } = harness([]);
+  const document = await createGameEditorProvider(port, () => undefined).openCustomDocument(uri, undefined);
+  const replies: BridgeMessage[] = [];
+  await handleEditorHostRequest(document, { type: "ready" }, (reply) => replies.push(reply));
+  const initialized = replies[0];
+  ok(initialized?.type === "initialize");
+  const api: VscodeApi = { postMessage: () => { throw new Error("This loose editor must not send curation requests"); }, getState: () => undefined, setState: () => undefined };
+  equal(initialized.curationAvailable, false, "a loose workspace does not gain curation from being writable");
+  const mount = (capability: boolean | undefined, live = true) => new RemoteDocument(initialized.kind, initialized.snapshot, initialized.browserState, api, initialized.boardPreferences, undefined, live, [], false, initialized.revision, capability);
+  equal(mount(initialized.curationAvailable).curationPort, undefined);
+  equal(mount(true, false).curationPort, undefined);
+  ok(mount(true).curationPort !== undefined, "a session is available when the host supplies one");
+  document.dispose();
+});
+
 
 void test("the board view's import asks once, cancels without writing and otherwise opens only the new scene", async () => {
   const { host, questions, opened, port, uri } = harness(["cancel", "import"]);

@@ -1,5 +1,5 @@
 import { createTerrainSceneAssets, mountTerrainScene, type NativeRegionBrushSelection, type NativeRegionBrushStampRequest, type NativeSceneBrushPort, type TerrainSceneAssets, type ViewHandle } from "@tk-reawakened/editor-ui";
-import type { ApplyResult, BoardPicture, Scene } from "@tk-reawakened/editor-model";
+import type { ApplyResult, BoardPicture, CurationRequest, CurationSnapshot, Scene, TilesetCurationPort } from "@tk-reawakened/editor-model";
 import { platformError, type PlatformResult, type ReadSignal } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserState } from "@tk-reawakened/editor-ui/browser-session";
 import { applyBrowserStatePatch, isBrowserStatePatch } from "./document-bridge.ts";
@@ -16,6 +16,7 @@ root.append(status, content);
 let view: ViewHandle | undefined;
 let snapshot: { readonly scene: Scene } | undefined;
 let nativeBrushAvailable = false;
+let curationAvailable = false;
 // The scene's tilesets and packs, re-read by the extension when a recipe changes; an identical read notifies nobody.
 const assets = createTerrainSceneAssets({ tilesets: [], assetTiles: [], packs: [] });
 let revision = 0;
@@ -25,6 +26,18 @@ let unsubscribeBrowserSession = browserSession.subscribe((changes) => {
   if (!applyingBrowserState) api.postMessage({ type: "browser-context", changes });
 });
 let requestSequence = 0;
+const curationRequestScope = globalThis.crypto.randomUUID();
+const pendingCuration = new Map<string, (result: PlatformResult<CurationSnapshot>) => void>();
+const curationPort: TilesetCurationPort = {
+  dispatch(request: CurationRequest): Promise<PlatformResult<CurationSnapshot>> {
+    const requestId = `tileset-curation-${curationRequestScope}-${++requestSequence}`;
+    let resolve!: (result: PlatformResult<CurationSnapshot>) => void;
+    const promise = new Promise<PlatformResult<CurationSnapshot>>((complete) => { resolve = complete; });
+    pendingCuration.set(requestId, resolve);
+    api.postMessage({ type: "tileset-curation", requestId, request });
+    return promise;
+  },
+};
 type NativeBrushPreparation = { readonly resolve: (result: PlatformResult<NativeRegionBrushSelection>) => void; readonly signal: ReadSignal; readonly abort: () => void };
 type NativeBrushStamp = { readonly resolve: (result: ApplyResult) => void; readonly signal: ReadSignal; readonly abort: () => void };
 const nativeBrushPreparations = new Map<string, NativeBrushPreparation>();
@@ -95,6 +108,29 @@ function stampNativeBrush(request: NativeRegionBrushStampRequest, signal: ReadSi
   else api.postMessage({ type: "native-brush-stamp", requestId, request });
   return promise;
 }
+function isCurationSnapshot(value: unknown): value is CurationSnapshot {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  return "owner" in value && typeof value.owner === "object" && value.owner !== null
+    && "mainPath" in value.owner && typeof value.owner.mainPath === "string"
+    && "projectFolder" in value.owner && typeof value.owner.projectFolder === "string"
+    && "candidates" in value && Array.isArray(value.candidates)
+    && "left" in value && (value.left === null || typeof value.left === "object")
+    && "right" in value && (value.right === null || typeof value.right === "object")
+    && "activePane" in value && (value.activePane === "left" || value.activePane === "right")
+    && "columns" in value && typeof value.columns === "number" && Number.isSafeInteger(value.columns)
+    && "canUndo" in value && typeof value.canUndo === "boolean"
+    && "canRedo" in value && typeof value.canRedo === "boolean"
+    && "staged" in value && typeof value.staged === "boolean"
+    && "review" in value && (value.review === null || typeof value.review === "object")
+    && "recovery" in value && Array.isArray(value.recovery)
+    && "acceptedUnsaved" in value && Array.isArray(value.acceptedUnsaved)
+    && "message" in value && (value.message === null || typeof value.message === "string")
+    && "published" in value && typeof value.published === "boolean"
+    && "closed" in value && typeof value.closed === "boolean";
+}
+function isCurationResult(value: unknown): value is PlatformResult<CurationSnapshot> {
+  return isPlatformResult(value) && (!value.ok || isCurationSnapshot(value.value));
+}
 function isPlatformResult(value: unknown): value is PlatformResult<unknown> {
   if (typeof value !== "object" || value === null || !("ok" in value) || typeof value.ok !== "boolean") return false;
   if (value.ok) return "value" in value;
@@ -153,6 +189,7 @@ function mount(): void {
       subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     },
     assets: assets.source,
+    curationPort: curationAvailable ? curationPort : null,
     nativeBrushes: nativeBrushAvailable ? {
       session: browserSession,
       revision: () => revision,
@@ -167,6 +204,10 @@ function mount(): void {
       placements: scene.placedPacks ?? [],
     }),
     onPreview: previewPicture,
+    onCurateTileset: nativeBrushAvailable ? (path: string) => {
+      if (!path || path.startsWith("/") || path.includes("\\") || path.split("/").some((part) => part === "" || part === "." || part === "..")) return;
+      status.textContent = `Curating ${path}`;
+    } : null,
     onSave: () => api.postMessage({ type: "save" }),
     onRun: () => api.postMessage({ type: "play" }),
   });
@@ -174,6 +215,13 @@ function mount(): void {
 window.addEventListener("message", (event: MessageEvent) => {
   const message = event.data;
   if (typeof message !== "object" || message === null || !("type" in message)) return;
+  if (message.type === "tileset-curation-result" && "requestId" in message && typeof message.requestId === "string" && "result" in message) {
+    const pending = pendingCuration.get(message.requestId);
+    pendingCuration.delete(message.requestId);
+    if (pending !== undefined) pending(isCurationResult(message.result)
+      ? message.result : platformError("unavailable", "The host returned an invalid curation response."));
+    return;
+  }
   if (message.type === "native-brush-prepare-result" && "requestId" in message && typeof message.requestId === "string" && "result" in message) {
     const pending = nativeBrushPreparations.get(message.requestId);
     if (pending !== undefined) pending.resolve(isNativeBrushSelectionResult(message.result)
@@ -218,6 +266,7 @@ window.addEventListener("message", (event: MessageEvent) => {
   }
   if (message.type !== "initialize" || !("revision" in message) || typeof message.revision !== "number"
     || !Number.isSafeInteger(message.revision) || message.revision < 0 || !("nativeBrushAvailable" in message) || typeof message.nativeBrushAvailable !== "boolean"
+    || !("curationAvailable" in message) || typeof message.curationAvailable !== "boolean"
     || !("browserState" in message) || !isBrowserState(message.browserState)) return;
   advanceGeneration();
   cancelAllNativeBrushRequests();
@@ -226,6 +275,7 @@ window.addEventListener("message", (event: MessageEvent) => {
   browserSession = createBrowserSession(message.browserState);
   observeBrowserSession();
   nativeBrushAvailable = message.nativeBrushAvailable;
+  curationAvailable = message.curationAvailable;
   snapshot = message.snapshot as { readonly scene: Scene };
   assets.set(message.assets as TerrainSceneAssets);
   mount();
@@ -234,5 +284,7 @@ api.postMessage({ type: "ready" });
 window.addEventListener("beforeunload", () => {
   cancelAllNativeBrushRequests();
   unsubscribeBrowserSession();
+  for (const resolve of pendingCuration.values()) resolve(platformError("unavailable", "The terrain scene webview was disposed."));
+  pendingCuration.clear();
   view?.dispose();
 });

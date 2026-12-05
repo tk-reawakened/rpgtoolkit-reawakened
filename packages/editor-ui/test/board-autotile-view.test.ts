@@ -82,7 +82,7 @@ async function setup(system: BoardCoordSystem = "2d"): Promise<Setup> {
   if (centre === null) throw new Error("no centre cell");
   const source: BoardPreferencesSource = { get: () => DEFAULT_EDITOR_PREFERENCES, subscribe: () => () => undefined };
   let handle: ViewHandle | undefined;
-  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: view, services: host, browser: { session, fs: host.fs, layout: { projectFolder: "" } }, boardPreferences: source }); });
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: view, services: host, browser: { session, fs: host.fs, layout: { projectFolder: "" }, curationPort: null }, boardPreferences: source }); });
   await settle();
   return { host, doc, session, el, centre, dispose: () => handle?.dispose() };
 }

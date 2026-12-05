@@ -83,7 +83,7 @@ async function setup(bytes: Uint8Array = bytesOf(START), extra: Readonly<Record<
   const session = createBrowserSession();
   const el = document.createElement("div");
   document.body.append(el);
-  return { host, doc, view, session, browser: { session, fs: host.fs, layout: { projectFolder: "" } }, el, gate };
+  return { host, doc, view, session, browser: { session, fs: host.fs, layout: { projectFolder: "" }, curationPort: null }, el, gate };
 }
 
 async function show(s: Setup, browser: TilesetBrowserContext | undefined = s.browser): Promise<ViewHandle> {

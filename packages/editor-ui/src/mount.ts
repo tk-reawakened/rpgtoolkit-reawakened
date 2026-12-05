@@ -1,6 +1,7 @@
 import type { AuditionPanel } from "./board-audition.ts";
 import { CheckpointView } from "./checkpoint-view.tsx";
-import type { AnimationAuthoring } from "@tk-reawakened/editor-model";
+import type { AnimationAuthoring, CheckpointGroups } from "@tk-reawakened/editor-model";
+import type { OpenCurationReview } from "./curation-history.ts";
 import {
   createPendingEdits,
   type ApplyOptions,
@@ -74,6 +75,7 @@ import { StatusEffectView, type StatusEffectViewDocument } from "./status-effect
 import { VisualFixtureView } from "./visual-fixture-view.tsx";
 import { ArtworkSourceView, type ArtworkSourceViewDocument } from "./artwork-source-view.tsx";
 
+import { TilesetCurationPanel, type TilesetCurationPanelProps } from "./tileset-curation-panel.tsx";
 /** The snapshot/save surface plus a command action; an adapter may acknowledge a command asynchronously. */
 export interface ViewDocument<Snapshot = MainDocumentSnapshot, Command = MainCommand> {
   /** The registered kind of the document (ADR 0026 decision 1); `mount` picks the view by it. */
@@ -498,13 +500,16 @@ export function mountNewProject(el: HTMLElement, props: NewProjectViewProps): Vi
   return mountElement(el, createElement(NewProjectView, props));
 }
 
+/** Mount the shared curator for browser and history entry points with the host's existing port. */
+export function mountTilesetCuration(el: HTMLElement, props: TilesetCurationPanelProps): ViewHandle {
+  return mountElement(el, createElement(TilesetCurationPanel, props));
+}
 /** Render the IDE "No Game Opened" Explorer panel into `el`. */
 export function mountEmptyExplorer(el: HTMLElement, props: EmptyExplorerViewProps): ViewHandle {
   return mountElement(el, createElement(EmptyExplorerView, props));
 }
 
 /** Shared persistent project recovery, also available with every affected editor closed. */
-export function mountCheckpoints(element: HTMLElement, groups: import("@tk-reawakened/editor-model").CheckpointGroups): ViewHandle {
-  render(createElement(CheckpointView, { groups }), element);
-  return { dispose: () => render(null, element) };
+export function mountCheckpoints(element: HTMLElement, groups: CheckpointGroups, openCurationReview: OpenCurationReview | null = null, onClose: (() => void) | null = null): ViewHandle {
+  return mountElement(element, createElement(CheckpointView, { groups, openCurationReview, onClose }));
 }

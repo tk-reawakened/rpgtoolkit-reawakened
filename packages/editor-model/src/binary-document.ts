@@ -87,7 +87,8 @@ export interface RevertFailure {
   readonly document: string;
   /**
    * `read`: the file could not be read (or is gone); `format`: it is not a main file this editor reads; `changed`: an
-   * edit was accepted after the revert was asked for, so reverting would discard work the user had not been told about.
+   * edit was accepted after the revert was asked for, or the disk still matches an unreceipted write, so reverting
+   * cannot be proven safe.
    */
   readonly kind: "read" | "format" | "changed";
   readonly code: PlatformError["code"] | null;
@@ -409,7 +410,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   #model: Model;
   /** The comparison baseline: the bytes last read or successfully written, or `null` when known absent. */
   #disk: Uint8Array | null;
-  /** Bytes of the most recent write the host did not report durable, until a write succeeds. */
+  /** Bytes of the most recent write the host did not report durable, until a write succeeds or Revert accepts another version. */
   #failedWrite: Uint8Array | null = null;
   /** Failed bytes are attributable to our write only until a newer disk baseline is accepted. */
   #failedWriteMatchesBaseline = false;
@@ -419,6 +420,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   #keptLocalOverExternal = false;
   /** Saves asked for and not yet finished. */
   #pending = 0;
+  #reviewedSaveActive = false;
   #saveError: SaveFailure | null = null;
   #queue: Promise<unknown> = Promise.resolve();
   #snapshot: DocumentSnapshot<HistoryCommand> & Fields;
@@ -638,6 +640,32 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   }
 
   save(reason: HistoryReason = "manual", options: SaveOptions = {}): Promise<SaveResult> {
+    if (this.#reviewedSaveActive) {
+      const path = this.identity.path;
+      return Promise.resolve(this.#failNow({ document: path, kind: "write", code: null, message: `A reviewed curation save of ${path} is already in progress.` }));
+    }
+    return this.#save(reason, options, null);
+  }
+
+  /** @internal Use the checkpoint's reviewed disk baseline, never an unreviewed conflict resolution. */
+  async saveReviewed(groupId: string, reviewedDisk: { readonly bytes: Uint8Array | null }, editId: string, hasReceipt: () => boolean): Promise<{
+    readonly saved: SaveResult;
+    readonly retirement: { readonly beforeRevision: number; readonly afterRevision: number } | null;
+  }> {
+    this.#reviewedSaveActive = true;
+    try {
+      const saved = await this.#save("manual", { groupId }, reviewedDisk);
+      const beforeRevision = this.#generation;
+      const retirement = saved.ok && hasReceipt() && this.retireSavedUndo(editId)
+        ? { beforeRevision, afterRevision: this.#generation }
+        : null;
+      return { saved, retirement };
+    } finally {
+      this.#reviewedSaveActive = false;
+    }
+  }
+
+  #save(reason: HistoryReason, options: SaveOptions, reviewedDisk: { readonly bytes: Uint8Array | null } | null): Promise<SaveResult> {
     const path = this.identity.path;
     if (this.#readOnly !== null) {
       return Promise.resolve(
@@ -666,7 +694,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     this.#publish();
     // `#write` settles every outcome into a `SaveResult`, so the chain never holds a rejection and the next save runs.
     const groupId = options.groupId ?? null;
-    const run = this.#queue.then(() => this.#write(path, bytes, revision, head, reason, groupId));
+    const run = this.#queue.then(() => this.#write(path, bytes, revision, head, reason, groupId, reviewedDisk));
     this.#queue = run;
     return run;
   }
@@ -735,12 +763,27 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   }
 
   revert(expectedHead?: string | null): Promise<RevertResult> {
+    return this.#queueRevert(expectedHead, null, null, null);
+  }
+
+  /** @internal Copy the latest write whose failed durability still matches this document's disk baseline. */
+  unreceiptedWriteBuffer(): Uint8Array | null {
+    return this.#failedWriteMatchesBaseline && this.#failedWrite !== null ? this.#failedWrite.slice() : null;
+  }
+
+  /** @internal Compare accepted and earlier unreceipted bytes after the receiving boundary's fresh disk read. */
+  revertReviewed(expectedHead: string, acceptedBuffer: Uint8Array, priorUnreceiptedBuffer: Uint8Array | null, isCurrent: () => boolean): Promise<RevertResult> {
+    return this.#queueRevert(expectedHead, isCurrent, acceptedBuffer, priorUnreceiptedBuffer);
+  }
+
+  #queueRevert(expectedHead: string | null | undefined, isCurrent: (() => boolean) | null, acceptedBuffer: Uint8Array | null, priorUnreceiptedBuffer: Uint8Array | null): Promise<RevertResult> {
     const head = expectedHead === undefined ? (this.#stack[this.#applied - 1]?.editId ?? null) : expectedHead;
     const generation = this.#generation;
-    const run = this.#queue.then(() => this.#revert(head, generation));
+    const run = this.#queue.then(() => this.#revert(head, generation, isCurrent, acceptedBuffer, priorUnreceiptedBuffer));
     this.#queue = run;
     return run;
   }
+
 
   async saveAs(storage: DocumentStorage, target: DocumentIdentity): Promise<SaveResult> {
     const destination = target.path;
@@ -787,12 +830,12 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     return { ok: true };
   }
 
-  async #write(path: string, bytes: Uint8Array, revision: number, head: string | null, reason: HistoryReason, groupId: string | null): Promise<SaveResult> {
+  async #write(path: string, bytes: Uint8Array, revision: number, head: string | null, reason: HistoryReason, groupId: string | null, reviewedDisk: { readonly bytes: Uint8Array | null } | null): Promise<SaveResult> {
     try {
       this.#saveError = null;
-      if (this.#savedAt === revision && this.#isRevision(revision, head)) return { ok: true };
+      if (reviewedDisk === null && this.#savedAt === revision && this.#isRevision(revision, head)) return { ok: true };
       // A change already waiting for the user's choice is never written over (D3.5).
-      if (this.#external !== null) return this.#fail(this.#conflictFailure(this.#external.change));
+      if (reviewedDisk === null && this.#external !== null) return this.#fail(this.#conflictFailure(this.#external.change));
       // A failed write may have changed the file, but the last known baseline remains the comparison point.
       const onDisk = await this.#readDisk();
       if (!onDisk.ok) {
@@ -803,10 +846,13 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
           message: `Could not save ${path}: the file on disk could not be checked first: ${onDisk.error.message}`,
         });
       }
-      // Seeing our failed write's bytes is not proof of durability: retry the host write.
-      const matchesFailedWrite = this.#failedWriteMatchesBaseline && onDisk.bytes !== null && this.#failedWrite !== null
-        && sameBytes(onDisk.bytes, this.#failedWrite);
-      if (!sameContent(onDisk.bytes, this.#disk) && !matchesFailedWrite) {
+      if (reviewedDisk !== null) {
+        if (!sameContent(onDisk.bytes, reviewedDisk.bytes)) {
+          return this.#fail(this.#conflictFailure(this.#raise(onDisk.bytes)));
+        }
+      // Seeing ordinary failed write bytes is not proof of durability: still call the host write.
+      } else if (!sameContent(onDisk.bytes, this.#disk)
+        && !(this.#failedWriteMatchesBaseline && onDisk.bytes !== null && this.#failedWrite !== null && sameBytes(onDisk.bytes, this.#failedWrite))) {
         if (this.#failedWrite === null && onDisk.bytes !== null && sameBytes(onDisk.bytes, bytes)) {
           // An equal external revision is a valid baseline, but recovery still needs its own successful write.
           this.#disk = onDisk.bytes;
@@ -837,6 +883,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       // A failed record leaves the file durable and the document clean, and is reported by the sink (D12.10 item 4).
       await this.#storage.history?.recorded(path, bytes, reason, groupId);
       this.#keptLocalOverExternal = false;
+      this.#external = null;
       this.#disk = bytes;
       this.#failedWrite = null;
       this.#failedWriteMatchesBaseline = false;
@@ -884,16 +931,16 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     return "conflict";
   }
 
-  async #revert(expectedHead: string | null, generation: number): Promise<RevertResult> {
+  async #revert(expectedHead: string | null, generation: number, isCurrent: (() => boolean) | null, acceptedBuffer: Uint8Array | null, priorUnreceiptedBuffer: Uint8Array | null): Promise<RevertResult> {
     const path = this.identity.path;
-    if (this.#generation !== generation || (this.#stack[this.#applied - 1]?.editId ?? null) !== expectedHead) {
+    if (isCurrent?.() === false || this.#generation !== generation || (this.#stack[this.#applied - 1]?.editId ?? null) !== expectedHead) {
       return {
         ok: false,
         failure: { document: path, kind: "changed", code: null, message: `Could not revert ${path}: it was edited after the revert was chosen, so nothing was reverted.` },
       };
     }
     const onDisk = await this.#readDisk();
-    if (this.#generation !== generation || (this.#stack[this.#applied - 1]?.editId ?? null) !== expectedHead) {
+    if (isCurrent?.() === false || this.#generation !== generation || (this.#stack[this.#applied - 1]?.editId ?? null) !== expectedHead) {
       return {
         ok: false,
         failure: { document: path, kind: "changed", code: null, message: `Could not revert ${path}: it was edited after the revert was chosen, so nothing was reverted.` },
@@ -904,6 +951,17 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     }
     if (onDisk.bytes === null) {
       return { ok: false, failure: { document: path, kind: "read", code: "not-found", message: `Could not revert ${path}: the file is no longer on disk.` } };
+    }
+    const matchesAcceptedBuffer = acceptedBuffer !== null && sameBytes(onDisk.bytes, acceptedBuffer);
+    const matchesEarlierUnreceiptedWrite = acceptedBuffer !== null && (
+      (this.#failedWriteMatchesBaseline && this.#failedWrite !== null && sameBytes(onDisk.bytes, this.#failedWrite))
+      || (priorUnreceiptedBuffer !== null && sameBytes(onDisk.bytes, priorUnreceiptedBuffer))
+    );
+    if (matchesAcceptedBuffer || matchesEarlierUnreceiptedWrite) {
+      return {
+        ok: false,
+        failure: { document: path, kind: "changed", code: null, message: `Could not discard the accepted curation buffer for ${path}: accepted or earlier unreceipted bytes are still on disk and durability is not confirmed.` },
+      };
     }
     if (this.#savedAt !== null && sameContent(onDisk.bytes, this.#disk)) {
       // The saved revision is still the file: return to it, keep the history before it and drop what came after, as a
@@ -917,7 +975,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       this.#publish();
       return { ok: true };
     }
-    if (!this.#load(onDisk.bytes)) {
+    if (!this.#load(onDisk.bytes, true)) {
       return {
         ok: false,
         failure: { document: path, kind: "format", code: null, message: `Could not revert ${path}: the file on disk is not a main file this editor reads.` },
@@ -927,10 +985,11 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     return { ok: true };
   }
 
-  /** Replace the document's content with `bytes` and start a new history over it; `false` (and nothing changed) if they are not a main file. */
-  #load(bytes: Uint8Array): boolean {
+  /** Replace content with readable `bytes`; explicit discard can clear a different failed write, but not matching failed bytes. */
+  #load(bytes: Uint8Array, explicitDiscard = false): boolean {
     const read = this.#codec.read(bytes, this.identity.path);
     if (!read.ok) return false;
+    const clearFailedWrite = explicitDiscard && (this.#failedWrite === null || !sameBytes(bytes, this.#failedWrite));
     this.#generation += 1;
     this.#base = read.value;
     this.#model = read.value;
@@ -938,10 +997,11 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     this.#readOnly = this.#codec.readOnlyReason(read.value, this.#opened);
     this.#truncate(0);
     this.#applied = 0;
-    this.#savedAt = this.#failedWrite === null ? 0 : null;
+    this.#savedAt = clearFailedWrite || this.#failedWrite === null ? 0 : null;
     this.#recoveryRequiresWrite = false;
     this.#disk = this.#opened;
     this.#failedWriteMatchesBaseline = false;
+    if (clearFailedWrite) this.#failedWrite = null;
     this.#external = null;
     this.#saveError = null;
     return true;

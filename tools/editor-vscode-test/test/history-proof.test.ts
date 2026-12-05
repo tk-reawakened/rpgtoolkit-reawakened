@@ -53,25 +53,27 @@ test("the wizard-group proof rejects missing or tampered written receipts even w
 test("wizard progress accepts only captured checkpoint dependencies", async () => {
   for (const schema of [2, 3] as const) {
     const before = {
-      path: "Main/Proof.gam", before: null, after: "a".repeat(64), status: "pending" as const, message: null,
+      path: "Main/Proof.gam", before: null, after: "a".repeat(64), status: "pending" as const, writeReceipt: false, message: null,
       dependsOn: ["Prg/start.prg"], retainedSlots: [1, 2] as const,
     };
     const manifest = {
       schema,
       writeMode: schema === 3 ? "create-only" : "replace",
       creationPolicy: schema === 3 ? "native-region-brush" : null,
+      curationOwner: null,
+      curationPurpose: null,
       id: `group-${schema}`,
       reason: "before-wizard", time: "", name: "New project", restores: null, files: [before], uncovered: [],
     } as CheckpointGroup;
     const event = (dependsOn: string[]) => JSON.stringify({
       recordType: "file-progress", version: 1, id: manifest.id, schema,
       writeMode: manifest.writeMode, creationPolicy: manifest.creationPolicy,
-      file: { ...before, status: "written", dependsOn },
+      file: { ...before, status: "written", writeReceipt: true, dependsOn },
     });
     const replay = async (dependsOn: string[]) => replayWizardProgress(manifest, ["1.json"], async () => event(dependsOn));
     const snapshot = (dependsOn: string[]) => JSON.stringify({
       schema, id: manifest.id, reason: manifest.reason, time: manifest.time, name: manifest.name,
-      restores: manifest.restores, files: [{ ...before, status: "written", dependsOn }], uncovered: manifest.uncovered,
+      restores: manifest.restores, files: [{ ...before, status: "written", writeReceipt: true, dependsOn }], uncovered: manifest.uncovered,
       ...(schema === 3 ? { writeMode: manifest.writeMode, creationPolicy: manifest.creationPolicy } : {}),
     });
     const replaySnapshot = async (dependsOn: string[]) => replayWizardProgress(manifest, ["1.json"], async () => snapshot(dependsOn));

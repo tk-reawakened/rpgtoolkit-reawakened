@@ -68,7 +68,7 @@ async function setup(
   };
   const el = document.createElement("div");
   document.body.append(el);
-  return { host, doc, view, browser: { session, fs: host.fs, layout: { projectFolder: "" } }, previewRequests, el };
+  return { host, doc, view, browser: { session, fs: host.fs, layout: { projectFolder: "" }, curationPort: null }, previewRequests, el };
 }
 
 async function show(

@@ -29,6 +29,19 @@ type TileAllocation = { readonly cels: Map<string, CelAllocation>; readonly memb
 const fold = (path: string): string => documentId(path).replace(/[A-Z]/g, (c) => c.toLowerCase());
 const EXACT_MS = new Set([50, 100, 200, 250, 500, 1000]);
 
+const qualifiedTilesReference = (reference: string): string => /^tiles\\/i.test(reference) ? `Tiles\\${reference}` : reference;
+
+/** The generated TAN path and stored reference for one animated native tile. */
+export async function sceneTileAnimationNames(outputPath: string, relativeToTiles: string, tilePath: string): Promise<{ readonly path: string; readonly reference: string }> {
+  const id = fold(documentId(tilePath));
+  const hash = await sha256Hex(utf8Encode(id));
+  const relativeTan = `${relativeToTiles.slice(0, -4)}.tile-${hash}.tan`;
+  return {
+    path: `${outputPath.slice(0, -4)}.tile-${hash}.tan`,
+    reference: qualifiedTilesReference(relativeTan.replaceAll("/", "\\")),
+  };
+}
+
 export type SceneTileCropJob = {
   readonly group: string;
   readonly slot: number;
@@ -156,15 +169,13 @@ export function planSceneTileSlots(binding: Binding, members: readonly Member[],
       if (!tst.ok) return { ok: false, problems: [{ path: "outputBinding", message: tst.error.message }] };
       const outputs: Output[] = [{ path: outputPath, bytes: tst.value }];
       const references = new Map<string, string>();
-      const qualified = (reference: string): string => /^tiles\\/i.test(reference) ? `Tiles\\${reference}` : reference;
-      const tstRef = qualified(inside.inside ? inside.reference : "");
+      const tstRef = qualifiedTilesReference(inside.inside ? inside.reference : "");
       for (const id of [...tiles.keys()].sort()) {
         const { member, cels } = tiles.get(id)!;
         const timeline = member.tile.visual.timeline;
         if (timeline === undefined) { references.set(id, `${tstRef}${cels.get("")!.slot}`); continue; }
-        const hash = await sha256Hex(utf8Encode(id));
-        const relativeTan = `${relativeToTiles.slice(0, -4)}.tile-${hash}.tan`;
-        const path = `${outputPath.slice(0, -4)}.tile-${hash}.tan`;
+        const names = await sceneTileAnimationNames(outputPath, relativeToTiles, member.path);
+        const { path } = names;
         const frames = timeline.frames.map(({ cel }) => `${tstRef}${cels.get(cel)!.slot}`);
         const tan = writeTileAnimation({
           magic: TILE_ANIMATION_MAGIC, major: TILE_ANIMATION_MAJOR, minor: TILE_ANIMATION_MINOR,
@@ -172,7 +183,7 @@ export function planSceneTileSlots(binding: Binding, members: readonly Member[],
         });
         if (!tan.ok) return { ok: false, problems: [{ path, message: tan.error.message }] };
         outputs.push({ path, bytes: tan.value });
-        references.set(id, qualified(relativeTan.replaceAll("/", "\\")));
+        references.set(id, names.reference);
       }
       return { ok: true, outputs, references };
     },

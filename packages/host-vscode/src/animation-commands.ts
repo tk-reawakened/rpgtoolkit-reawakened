@@ -1,11 +1,16 @@
 import * as vscode from "vscode";
-import { animationDestination, createAnimationFile, createCheckpointGroups, type CheckpointEnvironment } from "@tk-reawakened/editor-model";
+import { animationDestination, createAnimationFile, createCheckpointGroups, type CheckpointEnvironment, type CurationOwner, type CurationRequest } from "@tk-reawakened/editor-model";
 import { vscodeSceneInputCheck } from "./scene-input-state.ts";
 import { createVscodeServices } from "./services.ts";
 import { revalidateVscodeNativeRegionBrushCreation } from "./native-region-brush-recovery.ts";
+import { checkpointCurationPaths, checkpointCurationRoute } from "./history-command.ts";
 
-export function registerAnimationCommands(context: vscode.ExtensionContext, generation: () => number): void {
-  const environment = async (): Promise<{ env: CheckpointEnvironment; root: vscode.Uri } | null> => {
+export function registerAnimationCommands(
+  context: vscode.ExtensionContext,
+  generation: () => number,
+  openCuration?: (folder: vscode.WorkspaceFolder, owner: CurationOwner, request: CurationRequest) => void,
+): void {
+  const environment = async (): Promise<{ env: CheckpointEnvironment; root: vscode.Uri; folder: vscode.WorkspaceFolder } | null> => {
     const folders = vscode.workspace.workspaceFolders ?? [];
     const folder = folders.length === 1 ? folders[0] : await vscode.window.showWorkspaceFolderPick();
     if (folder === undefined) { await vscode.window.showErrorMessage("Open a project folder first."); return null; }
@@ -33,7 +38,7 @@ export function registerAnimationCommands(context: vscode.ExtensionContext, gene
         })
         : null,
     };
-    return { env, root: folder.uri };
+    return { env, root: folder.uri, folder };
   };
   context.subscriptions.push(vscode.commands.registerCommand("tkr.newAnimation", async () => {
     const selected = await environment(); if (selected === null) return;
@@ -49,14 +54,55 @@ export function registerAnimationCommands(context: vscode.ExtensionContext, gene
     const groups = createCheckpointGroups(selected.env);
     const listed = await groups.list();
     if (!listed.ok) { await vscode.window.showErrorMessage(listed.error.message); return; }
-    const choice = await vscode.window.showQuickPick(listed.value.map((group) => ("error" in group ? { label: `Unavailable: ${group.id}`, description: `${group.path}: ${group.error}`, group } : { label: `${group.reason}: ${group.time}`, description: group.files.map((file) => `${file.path}: ${file.status}`).join(", "), group })), { title: "Project recovery", placeHolder: "Choose a persistent recovery group" });
-    if (choice === undefined) return;
-    const actions = "error" in choice.group ? [...(choice.group.deletable ? ["Delete recovery group"] : []), "Leave as is"]
-      : ["Restore group", ...(choice.group.reason === "before-script" ? [] : ["Retry remaining"]), "Leave as is", "Delete recovery group"];
+    const choices = listed.value.map((group) => ("error" in group
+      ? { id: group.id, label: `Unavailable: ${group.id}`, description: `${group.path}: ${group.error}` }
+      : { id: group.id, label: `${group.reason}: ${group.time}`, description: group.files.map((file) => `${file.path}: ${file.status}`).join(", ") }));
+    const selectionLabels = choices.map(({ id, label, description }) => `${label} — ${description} [${id}]`);
+    const selection = await vscode.window.showQuickPick(selectionLabels, { title: "Project recovery", placeHolder: "Choose a persistent recovery group" });
+    if (selection === undefined) return;
+    const group = listed.value[selectionLabels.indexOf(selection)];
+    if (group === undefined) return;
+    if (!("error" in group)) {
+      try {
+        let curation = await checkpointCurationRoute(groups, group);
+        if (curation !== null) {
+          if (curation.restore.action === "history-review") {
+            const protectedPaths = await checkpointCurationPaths(groups, group);
+            if (protectedPaths.length > 1) {
+              const selectedPath = await vscode.window.showQuickPick(protectedPaths, { title: "Protected file", placeHolder: "Choose the protected file to review" });
+              if (selectedPath === undefined) return;
+              curation = await checkpointCurationRoute(groups, group, selectedPath);
+              if (curation === null) throw new Error(`${selectedPath} is no longer protected.`);
+            }
+          }
+          const restore = "Restore original with Tileset Curator";
+          const remaining = "Review remaining with Tileset Curator";
+          const actions = [...(curation.remaining === null ? [] : [remaining]), restore, "Delete recovery group", "Leave as is"];
+          const action = await vscode.window.showQuickPick(actions, { title: "Tileset recovery", placeHolder: "Choose a reviewed curation recovery action" });
+          if (action === undefined || action === "Leave as is") return;
+          if (action === "Delete recovery group") {
+            if (await vscode.window.showWarningMessage("Permanently delete this recovery group?", { modal: true }, "Delete") !== "Delete") return;
+            const deleted = await groups.deleteGroup(group.id);
+            if (!deleted.ok) await vscode.window.showErrorMessage(deleted.error.message);
+            return;
+          }
+          const request = action === restore ? curation.restore : curation.remaining;
+          if (request === null) return;
+          if (openCuration === undefined) { await vscode.window.showErrorMessage("The Tileset Curator recovery panel is unavailable."); return; }
+          openCuration(selected.folder, curation.owner, request);
+          return;
+        }
+      } catch (error) {
+        await vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+        return;
+      }
+    }
+    const actions = "error" in group ? [...(group.deletable ? ["Delete recovery group"] : []), "Leave as is"]
+      : ["Restore group", ...(group.reason === "before-script" ? [] : ["Retry remaining"]), "Leave as is", "Delete recovery group"];
     const action = await vscode.window.showQuickPick(actions, { title: "Project recovery", placeHolder: "Restore creates its own recoverable group" });
     if (action === undefined || action === "Leave as is") return;
     if (action === "Delete recovery group" && await vscode.window.showWarningMessage("Permanently delete this recovery group?", { modal: true }, "Delete") !== "Delete") return;
-    const result = action === "Restore group" ? await groups.restore(choice.group.id) : action === "Retry remaining" ? await groups.retry(choice.group.id) : await groups.deleteGroup(choice.group.id);
+    const result = action === "Restore group" ? await groups.restore(group.id) : action === "Retry remaining" ? await groups.retry(group.id) : await groups.deleteGroup(group.id);
     if (!result.ok) await vscode.window.showErrorMessage(result.error.message);
     else if (result.value !== undefined) await vscode.window.showInformationMessage(result.value.files.map((file) => `${file.path}: ${file.status} ${file.message ?? ""}`).join("; "), { modal: true });
   }));

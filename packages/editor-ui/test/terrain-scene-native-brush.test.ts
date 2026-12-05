@@ -181,6 +181,27 @@ test("a scene cell chooses an anchor and only the explicit stamp action invokes 
   deepEqual(stampCalls[0], { token: "prepared-token", tilesetPath: path, floor: "ground", x: 2, y: 1, expectedRevision: 1 });
 });
 
+test("a completed native stamp retains success when its anchor resets under normal rendering", async () => {
+  const pending = deferred<ApplyResult>();
+  const state = await show({ stamp: () => pending.promise });
+  try {
+    await act(() => { chooser(state.el).value = path; chooser(state.el).dispatchEvent(new Event("change", { bubbles: true })); });
+    await turn();
+    await act(() => tool(state.el).click());
+    await act(() => cell(state.el, 1, 0).click());
+    await act(() => action(state.el, "Stamp brush").click());
+    equal(state.stampCalls.length, 1);
+    // act would batch away the browser's layout-effect / Promise.finally ordering.
+    pending.resolve({ ok: true } as ApplyResult);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    equal(state.el.querySelector('[aria-label="Native region brush"] [role="status"]')?.textContent, "Native region brush stamped.");
+    equal(state.stampSignals[0]?.aborted, false, "the completed stamp is not cancelled by its own anchor reset");
+    ok(action(state.el, "Stamp brush").disabled, "the completed stamp clears its anchor");
+  } finally {
+    state.dispose();
+  }
+});
+
 test("focused keyboard cell is a truthful registered palette anchor target", async () => {
   const { el, stampCalls } = await show();
   await act(() => { chooser(el).value = path; chooser(el).dispatchEvent(new Event("change", { bubbles: true })); });

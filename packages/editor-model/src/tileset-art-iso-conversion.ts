@@ -59,7 +59,8 @@ function writeDiagonalPixel(tile: TilesetArtTile, size: 16 | 32, n: number, x: n
   pixel[3] = 255;
 }
 
-function convertTile(tile: TilesetArtTile, size: 16 | 32, tileIndex: number): TilesetTile {
+/** Convert one already-expanded source tile into the stored ISO diamond. */
+export function convertTilesetArtTileToIso(tile: TilesetArtTile, size: 16 | 32, tileIndex: number): TilesetTile {
   if (tile.width !== size || tile.height !== size || tile.pixels.length !== size * size * 4) {
     throw new Error(`The tile must contain exactly ${size}×${size} RGBA pixels.`);
   }
@@ -107,7 +108,7 @@ function convertTile(tile: TilesetArtTile, size: 16 | 32, tileIndex: number): Ti
 export function convertTilesetArtToIso(snapshot: Pick<TilesetArtSnapshot, "tileSize" | "tiles">): Uint8Array {
   const detail = tilesetDetail(150);
   if (detail === undefined) throw new Error("The existing ISO tileset detail is unavailable.");
-  const tiles = snapshot.tiles.map((tile, index) => convertTile(tile, snapshot.tileSize, index));
+  const tiles = snapshot.tiles.map((tile, index) => convertTilesetArtTileToIso(tile, snapshot.tileSize, index));
   const encoded = writeTileset({ version: 30, detail, tiles, residue: new Uint8Array() });
   if (!encoded.ok) throw new Error(encoded.error.message);
   return encoded.value;

@@ -1,12 +1,15 @@
 import { createTileDestinationService, growTilesetSheet, saveTilesetSheetBrush, withTilesetProjectWriteLock, type TileDestinationService, type TilesetArtDocument, type TilesetSheetBrushAction, type TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
-import { boardPreviewRootForLayout, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ProjectLayout, createAnimationAuthoring, asAnimationDocument, asMainDocument, importSavedBoardAsScene, linkFor, projectLayoutOfMain, referencePath, type AnimationCommand, type AnimationBitmap, type CheckpointEntry, type CheckpointGroup, type CheckpointEnvironment, DEFAULT_EDITOR_PREFERENCES, createAssetPicker, createDocumentIdentity, createDocumentWorkspace, createVisits, kindForPath, previewBoard, previewTileBitmap, resolveDocumentPath, sameRevision, type AnyDocument, type BoardPicture, type BoardPreviewRequest, type ConflictChoice, type ConflictResult, type DocumentWorkspace, type EditorPreferences, type PickOutcome, type SaveResult, type Visits } from "@tk-reawakened/editor-model";
+import { boardPreviewRootForLayout, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ProjectLayout, createAnimationAuthoring, asAnimationDocument, asMainDocument, importSavedBoardAsScene, linkFor, projectLayoutOfMain, referencePath, type AnimationCommand, type AnimationBitmap, type CheckpointEntry, type CheckpointGroup, type CheckpointEnvironment, DEFAULT_EDITOR_PREFERENCES, createAssetPicker, createDocumentIdentity, createDocumentWorkspace, createVisits, kindForPath, previewBoard, previewTileBitmap, resolveDocumentPath, sameRevision, type AnyDocument, type BoardPicture, type BoardPreviewRequest, type ConflictChoice, type ConflictResult, type DocumentWorkspace, type EditorPreferences, type PickOutcome, type SaveResult, type Visits, type HistoryPolicy, type HistoryReason, type RevertOutcome, type SettleFailureKind, type SettleReason } from "@tk-reawakened/editor-model";
+import type { AssetRoot } from "@tk-reawakened/editor-model";
 import { platformOk, platformError, type Capability, type DialogService, type FileSystemService, type OutsideFile, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserSession } from "@tk-reawakened/editor-ui/browser-session";
-import { encodeBackup, recoverDocument, resolveRecoveryConflict } from "./document-backup.ts";
+import { decodeBackup, encodeBackup, recoverDocument, resolveRecoveryConflict } from "./document-backup.ts";
 import { handleEditorHostRequest, isEditorHostRequest, isNativeVisitPath, scopeEditorHostRequest, type AssetPickRequest, type BridgedDocument, type BridgeMessage, type ReturnOutcome, type VisitOutcome } from "./document-bridge.ts";
-import type { AssetRoot, HistoryPolicy, HistoryReason, SettleFailureKind, SettleReason } from "@tk-reawakened/editor-model";
+import type { CurationExternalDocument, ProjectLayoutOwner, TilesetCurationPort } from "@tk-reawakened/editor-model";
 import { createSceneBuildOwnershipReader, createWorkspaceSceneInputCheck } from "@tk-reawakened/editor-model";
 import { revalidateVscodeNativeRegionBrushCreation } from "./native-region-brush-recovery.ts";
+import { handleTilesetCurationBridgeRequest } from "./tileset-curation-bridge.ts";
+import { createVscodeTilesetCurationReceiver, releaseVscodeTilesetCurationPort, resolveVscodeCurationOwner } from "./tileset-curation-host.ts";
 
 /**
  * The custom editor of every registered document kind (ADR 0026) without the `vscode` module: the provider methods VS Code's workbench calls, written
@@ -15,8 +18,8 @@ import { revalidateVscodeNativeRegionBrushCreation } from "./native-region-brush
  * document per file in the extension host and answers the workbench's calls (ADR 0022 D2, AD-19).
  */
 
-type ProjectOwner = { readonly mainPath: string | null; readonly layout: ProjectLayout };
-async function owningProjectOwner(fs: FileSystemService, projectId: string, path: string, selectedMain?: string): Promise<ProjectOwner | null> {
+export type ProjectOwner = { readonly mainPath: string | null; readonly layout: ProjectLayout };
+export async function owningProjectOwner(fs: FileSystemService, projectId: string, path: string, selectedMain?: string): Promise<ProjectOwner | null> {
   const mainFolder = await resolveReservedFolderPath(fs, "Main");
   if (mainFolder.failure !== null) return null;
   const listing = await fs.list(mainFolder.path);
@@ -48,9 +51,52 @@ function defaultSettleTimer(onExpire: () => void): { cancel(): void } {
   const timer = setTimeout(onExpire, DEFAULT_SETTLE_TIMEOUT_MS);
   return { cancel: () => clearTimeout(timer) };
 }
+type ReviewedRevertRequest = {
+  readonly run: () => Promise<RevertOutcome>;
+  readonly started: Promise<void>;
+  readonly completed: Promise<void>;
+  readonly markStarted: () => void;
+  readonly markCompleted: () => void;
+  callbackStarted: boolean;
+  result: RevertOutcome | null;
+  failure: Error | null;
+};
+
+function reviewedRevertRequest(run: () => Promise<RevertOutcome>): ReviewedRevertRequest {
+  let resolveStarted!: () => void;
+  let resolveCompleted!: () => void;
+  let started = false;
+  let completed = false;
+  const request: ReviewedRevertRequest = {
+    run,
+    started: new Promise<void>((resolve) => { resolveStarted = resolve; }),
+    completed: new Promise<void>((resolve) => { resolveCompleted = resolve; }),
+    markStarted: () => {
+      if (started) return;
+      started = true;
+      request.callbackStarted = true;
+      resolveStarted();
+    },
+    markCompleted: () => {
+      if (completed) return;
+      completed = true;
+      resolveCompleted();
+    },
+    callbackStarted: false,
+    result: null,
+    failure: null,
+  };
+  return request;
+}
 
 export interface UriLike {
   readonly path: string;
+}
+export class RecoveryCleanupPendingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RecoveryCleanupPendingError";
+  }
 }
 
 /** A workspace folder: the project of every document below it (ADR 0022 D1.1). */
@@ -73,6 +119,13 @@ export interface GameEditorPort<Uri extends UriLike> {
   readBackup(id: string): Promise<Uint8Array>;
   writeBackup(destination: Uri, bytes: Uint8Array): Promise<string>;
   deleteBackup(destination: Uri): Promise<void>;
+  /** Durable fallback keyed by workspace identity and URI; legacy URI-only copies are marked for safe migration. */
+  readRefusedRevertBackup?(uri: Uri, projectId: string): Promise<{ readonly bytes: Uint8Array; readonly legacy: boolean } | undefined>;
+  writeRefusedRevertBackup?(uri: Uri, projectId: string, bytes: Uint8Array, cleanupLegacy: boolean): Promise<void>;
+  deleteRefusedRevertBackup?(uri: Uri, projectId: string, includeLegacy?: boolean): Promise<void>;
+  deleteLegacyRefusedRevertBackup?(uri: Uri): Promise<void>;
+  /** Schedule a dirty notification after VS Code registers a journal-only recovered custom document. */
+  scheduleAfterCustomDocumentOpen?(callback: () => void): void;
   /** Native text documents live outside the shared model workspace; replacement/removal must refuse while one is open. */
   isTextDocumentOpen?(uri: Uri): boolean;
   hasDirtyTextDocument?(uri: Uri): boolean;
@@ -80,16 +133,24 @@ export interface GameEditorPort<Uri extends UriLike> {
   /** Snapshot and restore a normal VS Code text editor through its native buffer and undo stack. */
   nativeTextDocument?(uri: Uri): Promise<{ readonly bytes: Uint8Array; readonly dirty: boolean } | null>;
   restoreNativeTextDocument?(uri: Uri, bytes: Uint8Array | null, expected: Uint8Array | null, groupId: string): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string } | null>;
-  /** Ask VS Code to save the editor for this URI, regardless of which editor has focus. */
+  curationExternalDocuments?(folder: WorkspaceFolderLike<Uri>): readonly CurationExternalDocument[];
+  openEditor(uri: Uri): Promise<void>;
   saveEditor(uri: Uri): Promise<Uri | undefined>;
+  /** A structural replacement dirties the workbench without adding an Undo entry. */
+  markContentChanged?(document: GameDocument<Uri>): void;
+  /** Reassert the custom-editor dirty marker after VS Code finishes its native Revert dispatch. */
+  scheduleAfterNativeRevert?(callback: () => void): void;
+  /** Surface a refused native Revert, whose callback rejection VS Code does not await. */
+  reportError?(message: string): void;
   /** The URI of the project-relative `path` in `folder`. */
   uriFor(folder: WorkspaceFolderLike<Uri>, path: string): Uri;
+  readonly createCurationPort?: (options: { readonly fs: FileSystemService; readonly projectId: string; readonly workspace: DocumentWorkspace; readonly owner: { readonly mainPath: string; readonly projectFolder: string }; readonly resolveOwner: (path: string) => Promise<ProjectLayoutOwner | null>; readonly isCurrent: () => boolean; readonly externalDocuments: () => readonly CurationExternalDocument[] }) => TilesetCurationPort;
   /**
    * Open the document at `uri` in an editor, as the workbench does for the file's own editor (a linked visit, a return,
    * the Game view). The workbench then asks the provider for the custom document, so the provider never opens a model for
    * a document the workbench is about to open (one model per identity, ADR 0022 D1.2).
    */
-  openEditor(uri: Uri): Promise<void>;
+  runCustomDocumentRevert?(uri: Uri): Promise<void>;
   /** Run native history only for the active custom-editor tab. */
   runWorkbenchHistory?(uri: Uri, direction: "undo" | "redo"): Promise<boolean>;
   /** Dispatch a reviewed board-upgrade command from its live editor surface. */
@@ -204,6 +265,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   readonly model: AnyDocument;
   readonly capabilities: readonly Capability[];
   readonly browserSession: BrowserSession;
+  readonly curationPort?: TilesetCurationPort;
   readonly #workspace: DocumentWorkspace;
   readonly #fs: FileSystemService;
   readonly #previewRoot: AssetRoot;
@@ -219,6 +281,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   #destinationAuthority: { readonly projectFolder: string; readonly service: TileDestinationService } | undefined;
   #nextSettle = 0;
   /** How many `saveCustomDocument` calls have finished, and the last one's result. */
+  #explicitSaves = 0;
   #saves = 0;
   #lastSave: SaveResult = { ok: true };
   /** When the document's latest accepted edit arrived and which edit that was, to tell an autosave from an explicit Save. */
@@ -226,7 +289,19 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   #lastHead: string | null = null;
   /** Explicit Save commands from this editor's own Save button that have not finished; their saves are never `auto`. */
   #restoreGroupId: string | null = null;
-  #explicitSaves = 0;
+  #reviewedSave: (() => Promise<SaveResult>) | null = null;
+  #reviewedRevert: ReviewedRevertRequest | null = null;
+  #nativeRevertCallbackDelivered = false;
+  get nativeRevertCallbackDelivered(): boolean { return this.#nativeRevertCallbackDelivered; }
+  async runInsideDeliveredNativeRevert<Result>(run: () => Promise<Result>): Promise<Result> {
+    this.#nativeRevertCallbackDelivered = true;
+    try {
+      return await run();
+    } finally {
+      this.#nativeRevertCallbackDelivered = false;
+    }
+  }
+  #hasNativeUndoRedoEntries = false;
   /**
    * The hot-exit backup VS Code last asked for, until it deletes it. VS Code schedules backups from edit events, and a
    * continued typing gesture fires none (ADR 0022 D16.2), so the provider refreshes this one itself (D16.4).
@@ -234,6 +309,14 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   #backup: Uri | null = null;
   #backupQueue: Promise<void> = Promise.resolve();
   #backupDirty = false;
+  // Native Revert may dispose its last backup after the refused callback; re-mark dirty after that disposal completes.
+  #reassertDirtyAfterBackupDelete = false;
+  #hasRefusedRevertBackup = false;
+  #legacyRefusedRevertBackup = false;
+  #refusedRevertBackupQueue: Promise<void> = Promise.resolve();
+  #refusedRevertBackupWriteScheduled = false;
+  #refusedRevertBackupWriteAgain = false;
+  #recoveryBackupRevision = 0;
 
   #now(): number {
     return this.#port.now?.() ?? Date.now();
@@ -260,8 +343,17 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     if (this.#explicitSaves > 0) return "explicit";
     return (this.#port.autoSaveMode?.(this.uri) ?? "off") === "off" ? "explicit" : "guard";
   }
+  get recoveryBackupRevision(): number { return this.#recoveryBackupRevision; }
+  get recoveryJournalWasLegacy(): boolean { return this.#legacyRefusedRevertBackup; }
+  #advanceRecoveryBackupRevision(): void {
+    this.#recoveryBackupRevision = Math.max(this.#recoveryBackupRevision + 1, this.model.editRevision);
+  }
+  #recordRecoveryBackupChange(): void {
+    this.#advanceRecoveryBackupRevision();
+    void this.refreshRefusedRevertBackup().catch((error) => this.#port.reportError?.(`Could not refresh the retained Revert recovery copy for ${this.model.identity.path}: ${error instanceof Error ? error.message : String(error)}. Newer edits may not survive a restart.`));
+  }
 
-  constructor(uri: Uri, model: AnyDocument, workspace: DocumentWorkspace, fs: FileSystemService, navigation: DocumentNavigation<Uri>, port: GameEditorPort<Uri>, fire: (event: GameEditEvent<Uri>) => void, browserSession: BrowserSession, onDispose: () => void = () => undefined, sourceTile: number | null = null, layout: ProjectLayout = { projectFolder: "" }) {
+  constructor(uri: Uri, model: AnyDocument, workspace: DocumentWorkspace, fs: FileSystemService, navigation: DocumentNavigation<Uri>, port: GameEditorPort<Uri>, fire: (event: GameEditEvent<Uri>) => void, browserSession: BrowserSession, onDispose: () => void = () => undefined, sourceTile: number | null = null, layout: ProjectLayout = { projectFolder: "" }, curationPort?: TilesetCurationPort, recoveryBackupRevision: number | null = null) {
     this.uri = uri;
     this.model = model;
     this.capabilities = port.capabilities;
@@ -274,7 +366,8 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     this.#fire = fire;
     this.#onDispose = onDispose;
     this.#sourceTile = sourceTile;
-    this.#lastEditAt = this.#now();
+    if (curationPort !== undefined) this.curationPort = curationPort;
+    this.#recoveryBackupRevision = Math.max(model.editRevision, recoveryBackupRevision ?? 0);
     this.#lastHead = model.getSnapshot().edits.at(-1)?.editId ?? null;
     model.subscribe(() => {
       const head = model.getSnapshot().edits.at(-1)?.editId ?? null;
@@ -291,15 +384,137 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     return { ok: false, message: "Focus this bitmap font's editor to use Undo or Redo." };
   }
 
+  /** Native edit events remain in VS Code's history after save and Undo; only disposing this adapter retires them. */
+  hasNativeUndoRedoEntries(): boolean { return this.#hasNativeUndoRedoEntries; }
+
+  /** Refuse only structural replacement that would strand this adapter's existing native Undo/Redo entries. */
+  curationHistoryRefusal(): string | null {
+    return this.#hasNativeUndoRedoEntries
+      ? `${this.model.identity.path} has existing native Undo/Redo history; close this editor before structural curation publication.`
+      : null;
+  }
+
   /** Hand an accepted edit to VS Code's undo stack; VS Code undoes it by its `editId` (AD-19). */
   didEdit(editId: string): void {
+    this.#recordRecoveryBackupChange();
+    this.#hasNativeUndoRedoEntries = true;
     const label = this.model.getSnapshot().edits.find((edit: { readonly editId: string; readonly label: string }) => edit.editId === editId)?.label ?? "Edit";
-    this.#fire({ document: this, label, undo: () => { this.model.undo(editId); }, redo: () => { this.model.redo(editId); } });
+    this.#fire({
+      document: this,
+      label,
+      undo: () => { this.model.undo(editId); this.#recordRecoveryBackupChange(); },
+      redo: () => { this.model.redo(editId); this.#recordRecoveryBackupChange(); },
+    });
+  }
+
+  /** Report structural acceptance as dirty, without putting that replacement in native Undo. */
+  didAcceptCuration(): void {
+    this.#recordRecoveryBackupChange();
+    this.#port.markContentChanged?.(this);
+  }
+  /** Preserve accepted curation bytes before a refused native Revert can lose the workbench's backup. */
+  async restoreDirtyAfterRefusedNativeRevert(message: string): Promise<void> {
+    this.#advanceRecoveryBackupRevision();
+    this.#reassertDirtyAfterBackupDelete = true;
+    const pending = this.#workspace.curationPending(this.model.identity.path);
+    let refusalMessage = message;
+    if (pending !== null && this.#port.writeRefusedRevertBackup !== undefined) {
+      this.#hasRefusedRevertBackup = true;
+      try {
+        await this.refreshRefusedRevertBackup();
+      } catch (error) {
+        refusalMessage += ` The accepted buffer could not be retained for restart: ${error instanceof Error ? error.message : String(error)}`;
+      }
+    }
+    const mark: () => void = () => this.#port.markContentChanged?.(this);
+    if (this.#port.scheduleAfterNativeRevert === undefined) mark();
+    else this.#port.scheduleAfterNativeRevert(mark);
+    this.#port.reportError?.(refusalMessage);
+  }
+  noteRefusedRevertBackup(legacy = false, revision?: number): void {
+    this.#hasRefusedRevertBackup = true;
+    this.#legacyRefusedRevertBackup ||= legacy;
+    this.#recoveryBackupRevision = Math.max(this.#recoveryBackupRevision, this.model.editRevision, revision ?? 0);
+  }
+  async refreshRefusedRevertBackup(): Promise<void> {
+    if (!this.#hasRefusedRevertBackup) return;
+    const pending = this.#workspace.curationPending(this.model.identity.path);
+    if (pending === null) {
+      await this.clearRefusedRevertBackup();
+      return;
+    }
+    const write = this.#port.writeRefusedRevertBackup;
+    if (write === undefined) return;
+    this.#refusedRevertBackupWriteAgain = true;
+    if (!this.#refusedRevertBackupWriteScheduled) {
+      this.#refusedRevertBackupWriteScheduled = true;
+      const update = this.#refusedRevertBackupQueue.catch(() => undefined).then(async () => {
+        try {
+          do {
+            this.#refusedRevertBackupWriteAgain = false;
+            if (!this.#hasRefusedRevertBackup) return;
+            const latestPending = this.#workspace.curationPending(this.model.identity.path);
+            if (latestPending === null) {
+              if (this.#port.deleteRefusedRevertBackup !== undefined) {
+                await this.#port.deleteRefusedRevertBackup(this.uri, this.model.identity.projectId, this.#legacyRefusedRevertBackup);
+              }
+              this.#hasRefusedRevertBackup = false;
+              this.#legacyRefusedRevertBackup = false;
+              return;
+            }
+            const legacyJournal = this.#legacyRefusedRevertBackup;
+            await write(this.uri, this.model.identity.projectId, encodeBackup(this.model, latestPending, this.#recoveryBackupRevision, legacyJournal), false);
+            if (legacyJournal && this.#port.deleteLegacyRefusedRevertBackup !== undefined) {
+              await this.#port.deleteLegacyRefusedRevertBackup(this.uri);
+              this.#legacyRefusedRevertBackup = false;
+              await write(this.uri, this.model.identity.projectId, encodeBackup(this.model, latestPending, this.#recoveryBackupRevision, false), false);
+            }
+          } while (this.#refusedRevertBackupWriteAgain);
+        } finally {
+          this.#refusedRevertBackupWriteScheduled = false;
+        }
+      });
+      this.#refusedRevertBackupQueue = update;
+    }
+    await this.#refusedRevertBackupQueue;
+  }
+  async clearRefusedRevertBackup(): Promise<void> {
+    if (!this.#hasRefusedRevertBackup) return;
+    this.#hasRefusedRevertBackup = false;
+    this.#refusedRevertBackupWriteAgain = false;
+    const includeLegacy = this.#legacyRefusedRevertBackup;
+    const clear = this.#refusedRevertBackupQueue.catch(() => undefined).then(async () => {
+      if (this.#port.writeRefusedRevertBackup !== undefined) {
+        await this.#port.writeRefusedRevertBackup(this.uri, this.model.identity.projectId, new Uint8Array(), includeLegacy);
+      }
+      if (this.#port.deleteRefusedRevertBackup !== undefined) {
+        await this.#port.deleteRefusedRevertBackup(this.uri, this.model.identity.projectId, includeLegacy);
+      }
+    });
+    this.#refusedRevertBackupQueue = clear;
+    try {
+      await clear;
+      this.#legacyRefusedRevertBackup = false;
+    } catch (error) {
+      this.#hasRefusedRevertBackup = true;
+      const message = `Could not remove the retained Revert recovery copy for ${this.model.identity.path}: ${error instanceof Error ? error.message : String(error)}`;
+      this.#port.reportError?.(message);
+      throw new RecoveryCleanupPendingError(message);
+    }
   }
 
   /** VS Code took a backup at `destination`; later gestures refresh it until it is deleted. */
   rememberBackup(destination: Uri): void { this.#backup = destination; }
-  forgetBackup(destination: Uri): void { if (this.#backup === destination) this.#backup = null; }
+  forgetBackup(destination: Uri): boolean {
+    if (this.#backup !== destination) return false;
+    this.#backup = null;
+    return true;
+  }
+  backupWasDeleted(): void {
+    if (!this.#reassertDirtyAfterBackupDelete) return;
+    this.#reassertDirtyAfterBackupDelete = false;
+    if (this.model.getSnapshot().dirty) this.#port.markContentChanged?.(this);
+  }
   /** Resolves once no refresh is writing, so a deleted backup is not written again afterwards. */
   backupsSettled(): Promise<void> { return this.#backupQueue; }
 
@@ -308,6 +523,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
    * backup. Rewrite the last backup with the current content, one write at a time, the last write always the latest model.
    */
   didAmend(): void {
+    this.#recordRecoveryBackupChange();
     if (this.#backup === null) return;
     if (this.#backupDirty) return;
     this.#backupDirty = true;
@@ -316,16 +532,81 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
       const destination = this.#backup;
       if (destination === null) return;
       try {
-        await this.#port.writeBackup(destination, encodeBackup(this.model));
+        await this.#port.writeBackup(destination, encodeBackup(this.model, this.#workspace.curationPending(this.model.identity.path), this.#recoveryBackupRevision, this.#legacyRefusedRevertBackup));
       } catch {
         // A failed refresh leaves VS Code's own backup, which is older but whole; the next keystroke tries again.
       }
     });
   }
+  /** Ask VS Code's native Revert to run the exact-revision callback supplied by the workspace. */
+  async revertThroughWorkbench(run: () => Promise<RevertOutcome>): Promise<RevertOutcome> {
+    if (this.#reviewedRevert !== null) throw new Error(`A reviewed Revert is already active for ${this.model.identity.path}.`);
+    if (this.#port.runCustomDocumentRevert === undefined) throw new Error(`VS Code cannot safely Revert ${this.model.identity.path} through its native editor.`);
+    const request = reviewedRevertRequest(run);
+    this.#reviewedRevert = request;
+    try {
+      await this.#port.runCustomDocumentRevert(this.uri);
+      if (!request.callbackStarted) {
+        const startTimer = this.#port.startSettleTimer ?? defaultSettleTimer;
+        const delivered = await new Promise<boolean>((resolve) => {
+          let settled = false;
+          let timer: { cancel(): void } | null = null;
+          const finish = (started: boolean): void => {
+            if (settled) return;
+            settled = true;
+            timer?.cancel();
+            resolve(started);
+          };
+          timer = startTimer(() => finish(false));
+          void request.started.then(() => finish(true));
+        });
+        if (!delivered) throw new Error(`VS Code did not deliver native Revert for ${this.model.identity.path}; the failed curation buffer remains unchanged.`);
+      }
+      await request.completed;
+      if (request.failure !== null) throw request.failure;
+      if (request.result !== null) return request.result;
+      throw new Error(`The native Revert callback did not complete for ${this.model.identity.path}; the failed curation buffer remains unchanged.`);
+    } finally {
+      if (this.#reviewedRevert === request) this.#reviewedRevert = null;
+    }
+  }
+
+  /** The provider's native Revert callback executes only the workspace's guarded discard operation. */
+  async runReviewedRevertFromWorkbench(): Promise<boolean> {
+    const request = this.#reviewedRevert;
+    if (request === null) return false;
+    request.markStarted();
+    try {
+      const unsettled = await this.settleViews("query");
+      if (unsettled !== null) {
+        const message = `Could not discard ${this.model.identity.path}: ${unsettled}. Nothing was reverted.`;
+        await this.restoreDirtyAfterRefusedNativeRevert(message);
+        throw new Error(message);
+      }
+      const result = await this.runInsideDeliveredNativeRevert(request.run);
+      request.result = result;
+      if (!result.ok) {
+        const message = result.reason === "failed" ? result.failure.message : "The curation buffer was not discarded.";
+        await this.restoreDirtyAfterRefusedNativeRevert(message);
+        throw new Error(message);
+      }
+      await this.clearRefusedRevertBackup();
+      const refresh = await this.settleViews("revert");
+      if (refresh !== null) throw new Error(`The curation buffer was discarded, but its editor could not be refreshed: ${refresh}.`);
+      return true;
+    } catch (error) {
+      request.failure = error instanceof Error ? error : new Error(String(error));
+      throw error;
+    } finally {
+      request.markCompleted();
+    }
+  }
+
 
   /** VS Code disposes a custom document when its last editor closes; the workbench has already asked about unsaved work. */
   dispose(): void {
     this.#workspace.release(this.model);
+    releaseVscodeTilesetCurationPort(this.curationPort);
     this.#onDispose();
   }
 
@@ -618,7 +899,20 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
    * before it records the save is outside the provider's reach (ADR 0022 D14.6, #2225).
    */
   async save(): Promise<SaveResult> {
-    return this.withSaveLock(async (saveLock) => this.#save(saveLock));
+    return this.withSaveLock(async (saveLock) => {
+      let result = await this.#save(saveLock);
+      if (result.ok) {
+        const savedRevision = this.model.editRevision;
+        await this.clearRefusedRevertBackup();
+        if (this.model.editRevision !== savedRevision) {
+          const path = this.model.identity.path;
+          result = { ok: false, failure: { document: path, kind: "write", code: null, message: `Could not save ${path}: it changed while retiring its Revert recovery copy. The newer edits remain unsaved; save again.` } };
+        }
+      }
+      this.#saves += 1;
+      this.#lastSave = result;
+      return result;
+    });
   }
 
   #nextSaveLock = 0;
@@ -646,24 +940,30 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     if (unsettled !== null) {
       const path = this.model.identity.path;
       const failed: SaveResult = { ok: false, failure: { document: path, kind: "write", code: null, message: `Could not save ${path}: ${unsettled.replace(/\.+$/, "")}. Nothing was written and the edits it holds stay unsaved; save again.` } };
-      this.#saves += 1;
-      this.#lastSave = failed;
       return failed;
     }
-    const reason = this.#saveReason();
-    let result = await this.model.save(reason, { groupId: this.#restoreGroupId });
-    for (let round = 1; result.ok && this.model.getSnapshot().dirty && round < SAVE_ROUNDS; round += 1) {
+    const reviewed = this.#reviewedSave;
+    let result: SaveResult;
+    if (reviewed !== null) {
+      this.#reviewedSave = null;
+      // One receiving write is authorized: a later ordinary edit must not be saved in a second workbench round.
+      result = await reviewed();
+    } else {
+      const reason = this.#saveReason();
       result = await this.model.save(reason, { groupId: this.#restoreGroupId });
+      for (let round = 1; result.ok && this.model.getSnapshot().dirty && round < SAVE_ROUNDS; round += 1) {
+        result = await this.model.save(reason, { groupId: this.#restoreGroupId });
+      }
     }
     if (result.ok && this.model.getSnapshot().dirty) {
       const path = this.model.identity.path;
       result = {
         ok: false,
-        failure: { document: path, kind: "write", code: null, message: `Could not save ${path}: it was edited during each of ${SAVE_ROUNDS} writes. The latest edits are kept unsaved; save again.` },
+        failure: { document: path, kind: "write", code: null, message: reviewed === null
+          ? `Could not save ${path}: it was edited during each of ${SAVE_ROUNDS} writes. The latest edits are kept unsaved; save again.`
+          : `${path} was edited during curation Save. The reviewed bytes were written; the newer edits are kept unsaved.` },
       };
     }
-    this.#saves += 1;
-    this.#lastSave = result;
     return result;
   }
 
@@ -672,7 +972,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
    * `saveCustomDocument` (#2092). The result is that call's, so an edit made during the write is written by the same
    * save (see `save`), and a workbench that never called it is reported as not saving.
    */
-  async saveThroughWorkbench(groupId: string | null = null): Promise<SaveResult> {
+  async saveThroughWorkbench(groupId: string | null = null, reviewed: (() => Promise<SaveResult>) | null = null): Promise<SaveResult> {
     const path = this.model.identity.path;
     const before = this.#saves;
     const previousRestoreGroupId = this.#restoreGroupId;
@@ -680,6 +980,9 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     try {
       this.#restoreGroupId = groupId;
       this.#explicitSaves += 1;
+      if (reviewed !== null) {
+        this.#reviewedSave = reviewed;
+      }
       accepted = (await this.#port.saveEditor(this.uri)) !== undefined;
     } catch (error) {
       // The provider's own failure when it ran (a refused write, or edits that kept outrunning it); otherwise VS Code's.
@@ -693,6 +996,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
       } };
     } finally {
       this.#explicitSaves -= 1;
+      if (this.#reviewedSave === reviewed) this.#reviewedSave = null;
       this.#restoreGroupId = previousRestoreGroupId;
     }
     if (!accepted && this.#saves !== before && !this.#lastSave.ok) return this.#lastSave;
@@ -772,6 +1076,12 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       services: { fs, dialogs: port.dialogs(folder), capabilities: new Set(port.capabilities) },
       ...(policy === undefined ? {} : { historyPolicy: () => policy.call(port, folder) }),
       isExternalCustomEditorOpen: (path) => port.isCustomDocumentOpen?.(port.uriFor(folder, path)) === true,
+      discardCurationPending: async (model, revertReviewed) => {
+        const document = hostDocuments.get(model);
+        if (document === undefined || document.nativeRevertCallbackDelivered) return await revertReviewed();
+        return await document.revertThroughWorkbench(revertReviewed);
+      },
+      validateCurationOpenDocument: (model) => hostDocuments.get(model)?.curationHistoryRefusal() ?? null,
       externalHistory: {
         current: async (path) => await port.nativeTextDocument?.(port.uriFor(folder, path)) ?? null,
         apply: async (path, bytes, expected, groupId) => await port.restoreNativeTextDocument?.(port.uriFor(folder, path), bytes, expected, groupId) ?? null,
@@ -792,11 +1102,12 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         const document = hostDocuments.get(model);
         return document === undefined || await document.settleViews("autosave") === null;
       },
-      restoreOpenDocument: async (model, editId, groupId) => {
+      markCurationAccepted: (model) => hostDocuments.get(model)?.didAcceptCuration(),
+      restoreOpenDocument: async (model, editId, groupId, saveReviewed) => {
         const document = hostDocuments.get(model);
-        if (document === undefined) return model.save("manual", { groupId });
-        document.didEdit(editId);
-        return document.saveThroughWorkbench(groupId);
+        if (document === undefined) return saveReviewed === null ? model.save("manual", { groupId }) : saveReviewed();
+        if (saveReviewed === null) document.didEdit(editId);
+        return document.saveThroughWorkbench(groupId, saveReviewed);
       },
     });
     workspace = created;
@@ -1038,33 +1349,145 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
     },
   };
 
+  const curationPortFor = async (folder: WorkspaceFolderLike<Uri>, fs: FileSystemService, workspace: DocumentWorkspace, path: string): Promise<TilesetCurationPort | undefined> => {
+    if (port.createCurationPort === undefined) return undefined;
+    const owner = await resolveVscodeCurationOwner(fs, folder.key, path);
+    if (owner === null || owner.mainPath === null) return undefined;
+    return port.createCurationPort({
+      fs,
+      projectId: folder.key,
+      workspace,
+      owner: { mainPath: owner.mainPath, projectFolder: owner.layout.projectFolder },
+      resolveOwner: (path) => resolveVscodeCurationOwner(fs, folder.key, path),
+      isCurrent: () => port.folderOf(folder.uri)?.key === folder.key,
+      externalDocuments: () => port.curationExternalDocuments?.(folder) ?? [],
+    });
+  };
   return {
     async openCustomDocument(uri, backupId) {
       const folder = port.folderOf(uri);
       if (folder === undefined) throw new Error(`${nameOf(uri)} is outside the open workspace`);
       const project = projectIn(folder, uri);
       const { workspace, fs, path } = project;
-      if (backupId !== undefined) {
+      let refusedFallback: { readonly bytes: Uint8Array; readonly legacy: boolean } | undefined;
+      try { refusedFallback = await port.readRefusedRevertBackup?.(uri, folder.key); }
+      catch (error) {
+        if (error instanceof RecoveryCleanupPendingError) throw error;
+        const message = `The retained Revert recovery copy for ${path} could not be read: ${error instanceof Error ? error.message : String(error)}.`;
+        if (backupId === undefined) throw new Error(`${message} The disk version was not opened to avoid discarding retained work.`);
+        port.reportError?.(`${message} The workbench backup will be used, but retained changes may be missing.`);
+      }
+      let fallbackDecoded: ReturnType<typeof decodeBackup> | null = null;
+      let fallbackDecodeError: unknown = null;
+      if (refusedFallback !== undefined) {
+        try { fallbackDecoded = decodeBackup(refusedFallback.bytes); }
+        catch (error) { fallbackDecodeError = error; }
+      }
+      if (backupId !== undefined || refusedFallback !== undefined) {
         const resolved = await resolveDocumentPath(fs, path);
         if (!resolved.ok) throw new Error(resolved.kind === "case-conflict" ? resolved.message : `${nameOf(uri)}: ${resolved.error.message}`);
         const identity = createDocumentIdentity(folder.key, resolved.path);
         const kind = kindForPath(resolved.path);
         if (kind === null) throw new Error(`${nameOf(uri)} is not a file type the editor opens.`);
-        // The recovered document keeps its history sink, so a recovered save still keeps the version it replaces (D12.10 items 4 and 5).
-        const recovered = await recoverDocument(kind, workspace.storage, identity, await port.readBackup(backupId));
-        if (!recovered.ok) throw new Error(`${nameOf(uri)}: ${recovered.error.error.message}`);
-        if (!workspace.adopt(recovered.document)) throw new Error(`${path} is already open in another editor under another spelling.`);
-        const sourceTile = pendingSourceTiles.get(identity.key);
-        pendingSourceTiles.delete(identity.key);
-        const owner = await owningProjectOwner(fs, folder.key, recovered.document.identity.path, recovered.document.kind === "main" ? recovered.document.identity.path : undefined);
-        const layout = owner?.layout ?? { projectFolder: "" };
-        const browserSession = browserSessionFor(project, folder, owner?.mainPath ?? null);
-        const document = new GameDocument(uri, recovered.document, workspace, fs, navigation, port, fire, browserSession, () => {
-          if (openDocuments.get(recovered.document.identity.key)?.model === recovered.document) openDocuments.delete(recovered.document.identity.key);
-        }, sourceTile ?? null, layout);
-        hostDocuments.set(document.model, document);
-        openDocuments.set(document.model.identity.key, document);
-        return document;
+        const fallbackMatchesPath = fallbackDecoded !== null && fallbackDecoded.pending !== null
+          && fallbackDecoded.pending.path === resolved.path;
+        const fallbackHasOtherOwner = fallbackDecoded !== null && fallbackDecoded.pending !== null
+          && fallbackDecoded.pending.path !== resolved.path;
+        if (fallbackDecodeError !== null) {
+          port.reportError?.(`The retained Revert recovery copy for ${resolved.path} is invalid: ${fallbackDecodeError instanceof Error ? fallbackDecodeError.message : String(fallbackDecodeError)}.`);
+        } else if (fallbackHasOtherOwner) {
+          port.reportError?.(`The retained Revert recovery copy belongs to ${fallbackDecoded!.pending!.path}, not ${resolved.path}; it was preserved for its original project.`);
+        }
+        let workbenchBackup: Uint8Array | undefined;
+        let workbenchDecoded: ReturnType<typeof decodeBackup> | null = null;
+        let workbenchError: unknown = null;
+        if (backupId !== undefined) {
+          try {
+            workbenchBackup = await port.readBackup(backupId);
+            workbenchDecoded = decodeBackup(workbenchBackup);
+          } catch (error) {
+            workbenchError = error;
+            workbenchBackup = undefined;
+            if (fallbackMatchesPath) {
+              port.reportError?.(`The VS Code backup for ${resolved.path} could not be read; the retained journal will be used.`);
+            }
+          }
+        }
+        if (workbenchError !== null && !fallbackMatchesPath) throw workbenchError;
+        const journalFirst = fallbackMatchesPath && (
+          workbenchBackup === undefined
+          || workbenchDecoded === null
+          || workbenchDecoded.pending?.path !== resolved.path
+          || fallbackDecoded!.modelRevision === null
+          || workbenchDecoded.modelRevision === null
+          || fallbackDecoded!.modelRevision >= workbenchDecoded.modelRevision
+        );
+        const candidates: { readonly bytes: Uint8Array; readonly fromJournal: boolean }[] = [];
+        if (journalFirst) candidates.push({ bytes: refusedFallback!.bytes, fromJournal: true });
+        if (workbenchBackup !== undefined) candidates.push({ bytes: workbenchBackup, fromJournal: false });
+        if (fallbackMatchesPath && !journalFirst) candidates.push({ bytes: refusedFallback!.bytes, fromJournal: true });
+        let recovered: Awaited<ReturnType<typeof recoverDocument>> | null = null;
+        let recoveredFromJournal = false;
+        let recoveryFailure: unknown = workbenchError;
+        for (const candidate of candidates) {
+          try {
+            const attempt = await recoverDocument(kind, workspace.storage, identity, candidate.bytes);
+            if (attempt.ok) {
+              recovered = attempt;
+              recoveredFromJournal = candidate.fromJournal;
+              break;
+            }
+            recoveryFailure = new Error(attempt.error.error.message);
+          } catch (error) {
+            recoveryFailure = error;
+          }
+        }
+        if (recovered?.ok) {
+          if (!workspace.adopt(recovered.document, recovered.pending)) throw new Error(`${path} is already open in another editor under another spelling.`);
+          const sourceTile = pendingSourceTiles.get(identity.key);
+          pendingSourceTiles.delete(identity.key);
+          const owner = await owningProjectOwner(fs, folder.key, recovered.document.identity.path, recovered.document.kind === "main" ? recovered.document.identity.path : undefined);
+          const layout = owner?.layout ?? { projectFolder: "" };
+          const browserSession = browserSessionFor(project, folder, owner?.mainPath ?? null);
+          const curationPort = await curationPortFor(folder, fs, workspace, recovered.document.identity.path);
+          const document = new GameDocument(uri, recovered.document, workspace, fs, navigation, port, fire, browserSession, () => {
+            if (openDocuments.get(recovered.document.identity.key)?.model === recovered.document) openDocuments.delete(recovered.document.identity.key);
+            hostDocuments.delete(recovered.document);
+          }, sourceTile ?? null, layout, curationPort, recovered.modelRevision);
+          if (recovered.pending !== null) {
+            const matchingLegacyJournal = fallbackMatchesPath && Boolean(refusedFallback?.legacy || fallbackDecoded?.legacyJournal);
+            document.noteRefusedRevertBackup(matchingLegacyJournal, recovered.modelRevision ?? undefined);
+            try { await document.refreshRefusedRevertBackup(); }
+            catch (error) { port.reportError?.(`The retained Revert recovery copy for ${resolved.path} could not be refreshed: ${error instanceof Error ? error.message : String(error)}. It remains available, but newer changes may not survive a restart.`); }
+          } else if (fallbackMatchesPath) {
+            await document.clearRefusedRevertBackup();
+          } else if (refusedFallback !== undefined && !refusedFallback.legacy && (fallbackDecodeError !== null || fallbackDecoded?.pending === null)) {
+            try { await port.deleteRefusedRevertBackup?.(uri, folder.key); }
+            catch (error) { port.reportError?.(`Could not remove the invalid Revert recovery copy for ${resolved.path}: ${error instanceof Error ? error.message : String(error)}`); }
+          }
+          hostDocuments.set(document.model, document);
+          openDocuments.set(document.model.identity.key, document);
+          if (backupId === undefined && recoveredFromJournal && recovered.pending !== null) {
+            const notifyDirty = () => port.markContentChanged?.(document);
+            if (port.scheduleAfterCustomDocumentOpen === undefined) setTimeout(notifyDirty, 0);
+            else port.scheduleAfterCustomDocumentOpen(notifyDirty);
+          }
+          return document;
+        }
+        if (backupId !== undefined) {
+          if (workbenchError !== null && !fallbackMatchesPath) throw workbenchError;
+          throw new Error(`${nameOf(uri)}: ${recoveryFailure instanceof Error ? recoveryFailure.message : "The custom editor backup could not be recovered."}`);
+        }
+        if (fallbackMatchesPath) {
+          port.reportError?.(`The retained Revert recovery copy for ${resolved.path} is invalid: ${recoveryFailure instanceof Error ? recoveryFailure.message : "The recovery envelope is invalid."}. The disk version will be opened.`);
+          if (!refusedFallback!.legacy) {
+            try { await port.deleteRefusedRevertBackup?.(uri, folder.key); }
+            catch (error) { port.reportError?.(`Could not remove the invalid Revert recovery copy for ${resolved.path}: ${error instanceof Error ? error.message : String(error)}`); }
+          }
+        } else if (refusedFallback !== undefined && !fallbackHasOtherOwner && !refusedFallback.legacy) {
+          try { await port.deleteRefusedRevertBackup?.(uri, folder.key); }
+          catch (error) { port.reportError?.(`Could not remove the invalid Revert recovery copy for ${resolved.path}: ${error instanceof Error ? error.message : String(error)}`); }
+        }
       }
       const known = new Set(workspace.documents());
       const opened = await workspace.open(path);
@@ -1080,10 +1503,11 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       const owner = await owningProjectOwner(fs, folder.key, opened.document.identity.path, opened.document.kind === "main" ? opened.document.identity.path : undefined);
       const layout = owner?.layout ?? { projectFolder: "" };
       const browserSession = browserSessionFor(project, folder, owner?.mainPath ?? null);
-      pendingSourceTiles.delete(opened.document.identity.key);
+      const curationPort = await curationPortFor(folder, fs, workspace, opened.document.identity.path);
       const document = new GameDocument(uri, opened.document, workspace, fs, navigation, port, fire, browserSession, () => {
         if (openDocuments.get(opened.document.identity.key)?.model === opened.document) openDocuments.delete(opened.document.identity.key);
-      }, sourceTile ?? null, layout);
+        hostDocuments.delete(opened.document);
+      }, sourceTile ?? null, layout, curationPort);
       hostDocuments.set(document.model, document);
       openDocuments.set(document.model.identity.key, document);
       return document;
@@ -1093,7 +1517,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       if (!result.ok) throw new Error(result.failure.message);
     },
     async saveCustomDocumentAs(document, destination) {
-      return document.withSaveLock(async (saveLock) => {
+      await document.withSaveLock(async (saveLock) => {
         // VS Code's save dialog has already chosen the destination and confirmed replacing an existing file (D3.4).
         // Edits the webview accepted but has not sent are part of the copy (#2613).
         const unsettled = await document.settleViews("explicit", saveLock);
@@ -1106,6 +1530,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
           throw new Error(`${nameOf(destination)} is in another workspace folder (${nameOf(folder.uri) || folder.uri.path}); Save As saves inside the project of ${document.model.identity.path}. Nothing was written.`);
         }
         const project = projectIn(folder, destination);
+        let copiedRevision: number | null = null;
         const copy = async (): Promise<void> => {
           const resolved = await resolveDocumentPath(project.fs, project.path);
           if (!resolved.ok) throw new Error(resolved.kind === "case-conflict" ? resolved.message : `Could not check ${project.path}: ${resolved.error.message}`);
@@ -1114,8 +1539,9 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
             throw new Error(`${resolved.path} is open in another editor; close it before saving another document over it. Nothing was written.`);
           }
           const copied = document.model.getSnapshot();
+          copiedRevision = document.model.editRevision;
           // Workspace storage retains an existing destination's prior bytes in history (D12.10 items 4 and 6).
-          const result = await document.model.saveAs(project.workspace.storage, identity);
+          const result = await project.workspace.saveCopy(document.model, identity);
           if (!result.ok) throw new Error(result.failure.message);
           // VS Code replaces the source tab once this resolves. Late settlement can hand over an edit the copy lacks.
           const late = await document.settleViewsOutcome("guard", saveLock);
@@ -1124,17 +1550,47 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
             throw new Error(`${resolved.path} was written, but ${document.model.identity.path} changed during Save As and remains open with its work.`);
           }
         };
-        return kindForPath(project.path)?.id === "tileset" ? withTilesetProjectWriteLock(folder.key, copy) : copy();
+        if (kindForPath(project.path)?.id === "tileset") await withTilesetProjectWriteLock(folder.key, copy);
+        else await copy();
+        if (copiedRevision === null) throw new Error(`Could not save ${document.model.identity.path}: the source revision was not captured.`);
+        await document.clearRefusedRevertBackup();
+        if (document.model.editRevision !== copiedRevision) {
+          throw new Error(`${document.model.identity.path} changed while retiring its Revert recovery copy after Save As; the newer edits remain open.`);
+        }
       });
     },
     async revertCustomDocument(document) {
-      // VS Code's Revert File is itself the user's choice to discard; the workbench asks nothing more and drops its own
-      // edits after the save point, which `revert` mirrors (D3.6). First require every live webview to hand over its
-      // accepted edits; if that cannot be confirmed, leave the model untouched.
+      // Native Revert clears its dirty marker without awaiting this callback; refused curation must reassert the marker
+      // with a content-change event (not a fabricated Undo entry) and report its reason through the host.
+      if (await document.runReviewedRevertFromWorkbench()) return;
+      const workspace = workspaceFor(folderOfDocument(document)).workspace;
+      const pendingCuration = workspace.curationPending(document.model.identity.path);
+      if (pendingCuration !== null) {
+        const refuse = async (message: string): Promise<never> => {
+          await document.restoreDirtyAfterRefusedNativeRevert(message);
+          throw new Error(message);
+        };
+        const unsettled = await document.settleViews("query");
+        if (unsettled !== null) await refuse(`Could not discard ${document.model.identity.path}: ${unsettled}. Nothing was reverted.`);
+        let discarded: RevertOutcome;
+        try {
+          discarded = await document.runInsideDeliveredNativeRevert(
+            () => workspace.discardCurationPending(document.model.identity.path, pendingCuration.acceptedEditId),
+          );
+        } catch (error) {
+          return await refuse(error instanceof Error ? error.message : String(error));
+        }
+        if (!discarded.ok) await refuse(discarded.reason === "failed" ? discarded.failure.message : "The curation buffer was not discarded.");
+        await document.clearRefusedRevertBackup();
+        const refresh = await document.settleViews("revert");
+        if (refresh !== null) throw new Error(`The curation buffer was discarded, but its editor could not be refreshed: ${refresh}.`);
+        return;
+      }
       const unsettled = await document.settleViews("query");
       if (unsettled !== null) throw new Error(`Could not revert ${document.model.identity.path}: ${unsettled}. Nothing was reverted.`);
-      const result = await document.model.revert();
-      if (!result.ok) throw new Error(result.failure.message);
+      const result = await workspace.revert(document.model, "confirmed");
+      if (!result.ok) throw new Error(result.reason === "failed" ? result.failure.message : "The document was not reverted.");
+      await document.clearRefusedRevertBackup();
       // Only a revert that really reloaded the file discards what the author typed against the old version.
       await document.settleViews("revert");
     },
@@ -1142,9 +1598,13 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       // A hot-exit backup must not commit a half-typed field: autosave leaves the gesture alone (ADR 0022 D11.2).
       const unsettled = await document.settleViews("autosave");
       if (unsettled !== null) throw new Error(`Could not back up ${document.model.identity.path}: ${unsettled}. No backup was written.`);
-      const id = await port.writeBackup(destination, encodeBackup(document.model));
+      try { await document.refreshRefusedRevertBackup(); }
+      catch (error) {
+        port.reportError?.(`The retained Revert recovery copy for ${document.model.identity.path} could not be refreshed: ${error instanceof Error ? error.message : String(error)}. The workbench backup will still be written.`);
+      }
+      const id = await port.writeBackup(destination, encodeBackup(document.model, workspaceFor(folderOfDocument(document)).workspace.curationPending(document.model.identity.path), document.recoveryBackupRevision, document.recoveryJournalWasLegacy));
       document.rememberBackup(destination);
-      return { id, delete: async () => { document.forgetBackup(destination); await document.backupsSettled(); await port.deleteBackup(destination); } };
+      return { id, delete: async () => { const wasCurrent = document.forgetBackup(destination); await document.backupsSettled(); await port.deleteBackup(destination); if (wasCurrent) document.backupWasDeleted(); } };
     },
     async returnFromLinkedVisit(uri) {
       const folder = port.folderOf(uri);
@@ -1173,7 +1633,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       return openDocuments.get(createDocumentIdentity(folder.key, path).key);
     },
     resolveCustomEditor(document, webview) {
-      const coalesceScope = `webview:${++nextWebviewEditScope}`;
+      const curationPort = createVscodeTilesetCurationReceiver(document.curationPort);
       const publish = () => {
         void webview.postMessage({ type: "snapshot", snapshot: document.model.getSnapshot() });
         void webview.postMessage({ type: "document-revision", revision: document.model.editRevision });
@@ -1191,7 +1651,15 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         ...(reason === undefined ? {} : { reason }),
         ...(saveLock === undefined ? {} : { saveLock }),
       }), (message) => { void webview.postMessage(message); });
+      let disposed = false;
+      const coalesceScope = `webview:${++nextWebviewEditScope}`;
       const messages = webview.onDidReceiveMessage(async (message: unknown) => {
+        if (disposed) return;
+        if (typeof message === "object" && message !== null && "type" in message && message.type === "tileset-curation") {
+          const response = await handleTilesetCurationBridgeRequest(message, curationPort, () => !disposed);
+          if (response !== null) await webview.postMessage(response);
+          return;
+        }
         if (!isEditorHostRequest(message)) return;
         const scopedMessage = scopeEditorHostRequest(message, coalesceScope);
         if (document.model.kind === "font" && (message.type === "edit" || message.type === "workbench-history")) {
@@ -1211,10 +1679,12 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         await handleEditorHostRequest(document, scopedMessage, (reply) => webview.postMessage(reply));
       });
       const disposal = webview.onDidDispose(() => {
+        disposed = true;
         subscription();
         detach();
         browserSubscription();
         preferenceWatch?.dispose();
+        releaseVscodeTilesetCurationPort(curationPort);
         messages.dispose();
         disposal.dispose();
       });
