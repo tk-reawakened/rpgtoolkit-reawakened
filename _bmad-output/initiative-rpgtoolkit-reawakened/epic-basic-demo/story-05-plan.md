@@ -467,3 +467,8 @@ keys, actual animation typed paths/tile frames, plan snapshot TOCTOU, and demo l
 Opening is fixing. Our theme patch stays outside the branch at
 `/tmp/theme-integration-corrected/0001-feat-basic-demo-install-curated-theme-subsets.patch`; no
 rebase, integration or merge until an exact-head provider passes review.
+
+Preparation against fcd2cb2602: applying the saved selection patch standalone to a provider-only tree
+fails because that tree lacks the 33.5 family packs; actual integration requires rebasing the full
+feat/4383 branch onto the accepted provider head, then regenerating the theme selection and offline
+catalog. Held until the exact-head follow-up accepts the provider; no rebase/merge yet.
