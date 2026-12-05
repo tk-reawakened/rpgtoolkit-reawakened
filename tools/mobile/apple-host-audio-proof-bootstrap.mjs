@@ -498,6 +498,12 @@ async function finishProof(audioEvents, manifest, identity, initialError = null)
     };
   }
   result.workletAudioEvents ??= records;
+  result.compressedAudio = manifest.compressedAudio;
+  result.hostAudioDecodeInputs = decodeInputs;
+  result.loopCaptures = loops;
+  result.invalidAudioSilenceCaptures = invalidSilence;
+  result.unsupportedHostSilenceCaptures = unsupportedSilence;
+  result.invalidAudioWarning = document.querySelector("#live-status")?.textContent ?? "";
   const artifactIdentity = projectAppleProofAssetIdentity(manifest.assetDelivery, {
     playerExecuted: playerExecutionObserved,
     workletExecuted: records.some((row) => row.direction === "out" && row.kind === "load"),

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { once } from "node:events";
 import { chromium } from "@playwright/test";
 import { readAppleProofAssetSnapshot, serveAppleProofSnapshotAsset } from "../apple-host-audio-proof-assets.mjs";
+import { validateAppleCompressedAudioProof } from "../compressed-audio-proof.mjs";
 
 const root = resolve(fileURLToPath(new URL("../../../packages/runner-mobile/dist/", import.meta.url)));
 const assetSnapshot = readAppleProofAssetSnapshot(root);
@@ -121,6 +122,10 @@ try {
   const report = await page.evaluate(() => globalThis.__tkrAppleAudioProofReport);
   assert.ok(Array.isArray(report.fixtures), `host-neutral collection failed before validation: ${JSON.stringify(report)}`);
   assert.equal(report.collectionStatus, "complete");
+  const { platform: _observedPlatform, ...validationInputs } = report;
+  const revalidated = validateAppleCompressedAudioProof({ ...validationInputs, records: report.workletAudioEvents });
+  assert.deepEqual(revalidated.fixtures, report.fixtures, "saved observations must reproduce the fixture validation");
+  assert.deepEqual(revalidated.unsupportedControl, report.unsupportedControl);
   assert.ok(report.fixtures.every(({ status }) => status === "played"), "host-neutral path must validate all seven actual fixture outputs");
   assert.equal(report.unsupportedControl.prepared, false);
   assert.equal(report.unsupportedControl.played, false);
