@@ -88,15 +88,19 @@ function paste(canvas, cw, image, x, y) {
 for (const role of roles) {
   const worldFolder = role.kind === "person" ? "characters" : "creatures";
   const source = join(proof, `candidate-${role.id}`);
+  const fixedArchive = ["townsperson-villager", "townsperson-courier"].includes(role.family);
+  const fixedWorld = join(archive, "Bitmap/characters", role.family);
   const worldAtlas = new Uint8Array(128 * 256 * 4);
   const walkClips = new Map();
   for (const [row, dir] of DIRS.entries()) {
-    const sourceAnm = readAnimation(new BinaryReader(readFileSync(join(source, `candidate-walk-${dir}.anm`)), `${role.id}-walk-${dir}`));
+    const anmPath = fixedArchive ? join(archive, `Misc/characters/${role.family}/walk-${dir}.anm`) : join(source, `candidate-walk-${dir}.anm`);
+    const sourceAnm = readAnimation(new BinaryReader(readFileSync(anmPath), `${role.id}-walk-${dir}`));
     if (!sourceAnm.ok) throw new Error(sourceAnm.error.message);
     walkClips.set(dir, sourceAnm.value);
     for (const [col, image] of sourceAnm.value.frames.entries()) {
-      put(join(source, image.image), `Bitmap/${worldFolder}/${role.family}/${dir}-0${col + 1}.png`);
-      paste(worldAtlas, 128, readPixels(join(source, image.image)), col * 32, row * 64);
+      const imagePath = fixedArchive ? join(archive, "Bitmap", image.image) : join(source, image.image);
+      put(imagePath, `Bitmap/${worldFolder}/${role.family}/${dir}-0${col + 1}.png`);
+      paste(worldAtlas, 128, readPixels(imagePath), col * 32, row * 64);
     }
   }
   write(`Bitmap/${worldFolder}/${role.family}/atlas.png`, png(128, 256, worldAtlas));
@@ -113,13 +117,13 @@ for (const role of roles) {
     write(`Misc/${worldFolder}/${role.family}/walk-${dir}.anm`, walk.value);
     let idleFrames;
     let idleDelay;
-    const sourceIdlePath = join(source, `candidate-idle-${dir}.anm`);
+    const sourceIdlePath = fixedArchive ? join(archive, `Misc/characters/${role.family}/idle-${dir}.anm`) : join(source, `candidate-idle-${dir}.anm`);
     if (existsSync(sourceIdlePath)) {
       const sourceIdle = readAnimation(new BinaryReader(readFileSync(sourceIdlePath), `${role.id}-idle-${dir}`));
       if (!sourceIdle.ok) throw new Error(sourceIdle.error.message);
       idleFrames = sourceIdle.value.frames.map((frame, index) => {
         const out = `${worldFolder}/${role.family}/idle-${dir}-0${index + 1}.png`;
-        put(join(source, frame.image), `Bitmap/${out}`); return out;
+        put(fixedArchive ? join(archive, "Bitmap", frame.image) : join(source, frame.image), `Bitmap/${out}`); return out;
       });
       idleDelay = sourceIdle.value.delay;
     } else {

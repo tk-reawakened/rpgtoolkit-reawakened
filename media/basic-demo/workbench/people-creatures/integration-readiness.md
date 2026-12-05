@@ -5,7 +5,7 @@
 art is never read for writing. `package-library.mjs` bundles the staged tree into `packs/people-creatures/`, and `publish-library.mjs` publishes the
 shared library pack at `content/library/people-creatures/`: accepted `tkr.content-pack` `pack.json` (schemaVersion 1, kind library, version 1.0.0, dependsOn, files relative to
 `files/`), notice and exact per-file provenance as payload entries, atlas maps under `Bitmap/*/atlas.json`. Map image
-paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tree. Publisher reruns are idempotent and failure-safe under an ownership lock: a hard-linked owner file carries PID and token, a live owner is waited for, a dead-PID lock is atomically renamed and recovered (never age-only theft), and release removes the lock only when its token still matches. Each run builds in a private `mkdtemp` scratch beside the destination so renames stay on one filesystem. Missing staging, an actual rename failure, an interrupted `dest → .old` state and a broken frame preserve every payload byte; stale-lock recovery and a held lock with a contending publisher are tested (`proof/install/publish-idempotent.json`).
+paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tree. Publisher reruns are idempotent and failure-safe under a fail-closed ownership lock: a hard-linked owner file carries PID and token, a live owner is waited for, a stale lock is never stolen or auto-recovered, and release removes the lock only when its token still matches. After the wait window the publisher refuses with a manual-recovery instruction. Each run builds in a private `mkdtemp` scratch beside the destination so renames stay on one filesystem. Missing staging, an actual rename failure, an interrupted `dest → .old` state and a broken frame preserve every payload byte; stale-lock recovery and a held lock with a contending publisher are tested (`proof/install/publish-idempotent.json`).
 
 ## What the staging build produces
 
@@ -45,10 +45,13 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
   re-runs and asserts the sequence, cadence, actor deltas, absolute world x, tick checks and scope. Root cause of the earlier 3-tick cadence was a duplicate
   harness `animationPhaseRegistration`; the engine already runs its own animation phase. The fixed harness registers
   movement only, and the ANM delay and engine clock agree.
-- `east-walk-installed-proof.mjs` captures the **published installed candidate pack** without archive overlays:
-  01,02,03,04,01 at a 7-tick cadence, actor deltas 8/8/12/8 px, every captured installed pixel matching (0 mismatches).
-  Boot clusters are reported but **no anatomical planting claim** is made for the candidate art. `test-east-walk-installed.mjs`
-  asserts the sequence, cadence, deltas, matches and explicit scope.
+- `east-walk-installed-proof.mjs` captures the **published installed pack** built from the fixed archive Villager world
+  cels and clips (battle poses remain reviewed candidate art): 01,02,03,04,01 at a 9-tick cadence, 12 px actor deltas,
+  every installed pixel matching (0 mismatches). With the 16 px anchor, near sole world x is 99.5 and far 123.5 across
+  the steady cycle, both 0.0 spread; all 72 ticks have present, unclipped, pixel-exact blits. The pack's Villager/Courier
+  world frames and clips are sourced from the fixed archive family and attributed to `procedural-archive`; battle poses
+  remain reviewed candidate art.
+  `test-east-walk-installed.mjs` asserts the sequence, cadence, deltas, absolute world x, tick checks and scope.
 - `pack-boot.mjs`, run against the **installed** pack, drives ENTER through the stock player command menu until the
   party attacks. `proof/playback/pack/pack-battle-party-fight.png` shows "Villager attacks Golem" with the party fight
   pose; the installed `bitmap/battle/townsperson-villager/fight-01.png` is matched at the engine blit position

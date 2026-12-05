@@ -12,6 +12,8 @@ mkdirSync(dirname(dest), { recursive: true });
 mkdirSync(join(testRoot, "packages/editor-model/src"), { recursive: true });
 cpSync("content/library/people-creatures", dest, { recursive: true });
 const destEnv = { TKR_PUBLISH_DEST: dest };
+if (process.env.TKR_PUBLISH_TEST_ROOT_MARKER !== undefined) writeFileSync(process.env.TKR_PUBLISH_TEST_ROOT_MARKER, testRoot);
+process.on("exit", () => rmSync(testRoot, { recursive: true, force: true }));
 const run = (env = {}) => execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", "/tmp/tkr-people-creatures-pack/packs/people-creatures"], { encoding: "utf8", env: { ...process.env, ...destEnv, ...env } });
 
 
@@ -64,18 +66,30 @@ rmSync(`${dest}.lock`, { force: true });
 run();
 const staleLockRecovered = !existsSync(`${dest}.lock`);
 if (!staleLockRecovered) throw new Error("manual stale-lock recovery did not publish");
+const beforeOwner = treeHash();
 const ready = join(testRoot, "owner-ready");
 const release = join(testRoot, "owner-release");
-const ownerRun = runExit({ TKR_PUBLISH_TEST_READY_FILE: ready, TKR_PUBLISH_TEST_RELEASE_FILE: release });
-for (let attempt = 0; attempt < 100 && !existsSync(ready); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 50));
-if (!existsSync(ready)) throw new Error("owner never signalled that it held the lock");
-const contenderWhileHeld = await runExit({ TKR_PUBLISH_LOCK_WAIT_MS: "0" });
-const contenderRefusedWhileHeld = contenderWhileHeld.code !== 0 && /Fail closed/.test(contenderWhileHeld.stderr);
-const duringHold = treeHash();
-if (!contenderRefusedWhileHeld || duringHold !== preserved) throw new Error("contender did not fail closed while the owner held the lock");
-writeFileSync(release, "release");
-const ownerResult = await ownerRun;
-if (ownerResult.code !== 0) throw new Error(ownerResult.stderr || "owner publication failed");
+let ownerRun = null;
+let ownerResult = null;
+let contenderRefusedWhileHeld = false;
+try {
+  ownerRun = runExit({ TKR_PUBLISH_TEST_READY_FILE: ready, TKR_PUBLISH_TEST_RELEASE_FILE: release });
+  for (let attempt = 0; attempt < 100 && !existsSync(ready); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 50));
+  if (!existsSync(ready)) throw new Error("owner never signalled that it held the lock");
+  const contenderWhileHeld = await runExit({ TKR_PUBLISH_LOCK_WAIT_MS: "0" });
+  contenderRefusedWhileHeld = contenderWhileHeld.code !== 0 && /Fail closed/.test(contenderWhileHeld.stderr);
+  const duringHold = treeHash();
+  if (!contenderRefusedWhileHeld || duringHold !== beforeOwner) throw new Error(`contender did not fail closed while the owner held the lock: code=${contenderWhileHeld.code}`);
+  if (process.env.TKR_PUBLISH_TEST_PERTURB_CLEANUP === "1") throw new Error("perturbed after contender refusal");
+  writeFileSync(release, "release");
+  ownerResult = await ownerRun;
+  if (ownerResult.code !== 0) throw new Error(ownerResult.stderr || "owner publication failed");
+} finally {
+  if (!existsSync(release)) writeFileSync(release, "cleanup");
+  if (ownerRun !== null && ownerResult === null) {
+    try { await ownerRun; } catch {}
+  }
+}
 await runAsync();
 const contenderSucceededAfterRelease = !existsSync(`${dest}.lock`) && existsSync(`${dest}/pack.json`);
 if (!contenderSucceededAfterRelease) throw new Error("contender did not publish after lock release");
