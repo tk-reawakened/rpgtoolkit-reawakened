@@ -55,9 +55,11 @@ audit = inventory.get("audit")
 if audit:
     print(f"audit: {audit.get('file')}")
     collision = audit.get("collision", {})
-    print(f"- collision vectors: solid {collision.get('solidVectors')}, under {collision.get('underVectors')} (issue #{collision.get('issue')})")
+    solids = collision.get("solidVectors")
+    solids_text = ", ".join(f"{k}={v}" for k, v in solids.items()) if isinstance(solids, dict) else solids
+    print(f"- collision vectors: solid {solids_text}; under {collision.get('underVectors')}")
     anchors = audit.get("anchors", {})
-    print(f"- anchors: {anchors.get('baselineMismatch')}/{anchors.get('frames')} frames differ from the art baseline (issue #{anchors.get('issue')})")
+    print(f"- anchors: {anchors.get('classification')} (max padding {anchors.get('maxPaddingPx')} px)")
     print(f"- lighting frames with partial alpha: {audit.get('lightingPartialAlphaFrames')}")
 
 proof = inventory.get("proofRequirements", {})

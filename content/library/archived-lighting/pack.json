@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "archived-lighting",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "kind": "library",
   "title": "Owner-supplied Lighting",
   "summary": "The established lighting set (lamps, lanterns, signs, fixtures, string lights, traffic runes), preserved as supplied with their baked glows.",
@@ -37,6 +37,15 @@
       "licence": "project-dedication"
     },
     {
+      "id": "collision-authoring",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Solid footprints derived from each supplied frame's bottom silhouette and ground-standing role; the artwork is unchanged and no anchor was moved.",
+      "licence": "project-dedication"
+    },
+    {
       "id": "notice",
       "method": "manual",
       "tool": null,
@@ -49,8 +58,8 @@
   "files": [
     {
       "path": "Bitmap/library/packs/epic-33-lighting.tkrpack",
-      "bytes": 5108,
-      "sha256": "b4c51210e1bf4f953bb4519e2bf0984c22d697e07c3f7fd511a2a4d12259db40",
+      "bytes": 6800,
+      "sha256": "efe55851de70fba2e46f534cb2bf1cb7aeb868f91d7fe6b5a1cbd22e07ca9e76",
       "purpose": "Scene asset pack (anchors and footprints) for the supplied atlas.",
       "source": "supplied-sheets"
     },
@@ -63,8 +72,8 @@
     },
     {
       "path": "Notices/archived-lighting.md",
-      "bytes": 1599,
-      "sha256": "0bb3eae353f6477df67a00011b07d31c04e7137d8a719f4d90494926cb6a7f77",
+      "bytes": 1805,
+      "sha256": "9c6f8acbd754491195d8a7c7a7938aa0ba7c2a64379b00695f79c53efa8536a5",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }

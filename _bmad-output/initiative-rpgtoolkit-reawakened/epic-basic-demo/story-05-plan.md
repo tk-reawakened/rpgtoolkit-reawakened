@@ -93,12 +93,21 @@ Re-review pending.
 ## Supplied-asset audit (2026-12-05)
 
 `audit_supplied.mjs` wrote `content/library/archived-assets.audit.json` for all 100 supplied
-frames. It found: no collision/walk-behind vectors in any pack (#4641); every anchor differs from
-the last opaque art row, so placements float above the authored ground line (#4642); 22 lighting
-frames carry partial alpha (baked glow, recorded not treated as a defect); no duplicate frames and
-no edge-touching art. Heuristic name grouping gives street 20 + lighting 22 = 42 design groups,
-which is not an audited distinct-design count, so the world-prop minimum stays `needs-audit`.
-Vehicles remain the known five supplied designs.
+frames. Follow-up classification after the owner's warning not to rewrite supplied anchors blindly:
+
+- **Anchors (was #4642):** every frame's anchor differs from the last opaque row by exactly 1 px
+  (2 px for four vehicle frames). That is deliberate outline padding inside the cell, not a
+  consumer-visible float; the item is closed as not a defect and no anchor was moved.
+- **Collision (was #4641):** the packs shipped zero vectors. Solid footprints were authored from
+  each frame's bottom silhouette for ground-standing assets (vehicles 48, street props 30,
+  lighting 15; wall-mounted/string assets intentionally none), with the art and anchors unchanged.
+  A movement-phase check now blocks a step at a supplied bench (`check_collision.mjs`), and the
+  engine scene renders all six placements exactly (14,978/14,978). Walk-behind authoring is still
+  absent and recorded as a limitation, not disguised as done.
+- 22 lighting frames carry partial alpha (baked glow, recorded as a property); no duplicates or
+  edge-touching art. Heuristic grouping gives 42 world-prop design groups, still `needs-audit`.
+  Vehicles remain the known five supplied designs. Packs bumped to 1.0.2 with a
+  `collision-authoring` source entry.
 
 ## Missing-family inventory and proof infrastructure
 

@@ -37,6 +37,7 @@ for (const [packId, file, label, minimumDesigns] of PACKS) {
   const hashes = new Map();
   const designs = new Map();
   let solidCount = 0, underCount = 0, baselineMismatch = 0, edgeTouch = 0, partialAlpha = 0, duplicates = 0;
+  const padding = [];
   for (const asset of pack.assets) {
     const visual = asset.visuals[0];
     const source = pack.sources.find((entry) => entry.id === visual.source);
@@ -57,6 +58,7 @@ for (const [packId, file, label, minimumDesigns] of PACKS) {
     if (alphaPartial) partialAlpha += 1;
     const baseline = right < 0 ? null : bottom;
     if (baseline !== null && baseline !== asset.anchor.y) baselineMismatch += 1;
+    if (baseline !== null) padding.push(asset.anchor.y - baseline);
     if (!(asset.anchor.x >= 0 && asset.anchor.x < w && asset.anchor.y >= 0 && asset.anchor.y < h)) problems.push(`${packId}/${asset.id}: anchor outside the rect`);
     solidCount += asset.solid?.length ?? 0;
     underCount += asset.under?.length ?? 0;
@@ -74,6 +76,8 @@ for (const [packId, file, label, minimumDesigns] of PACKS) {
   const estimate = packId === "archived-vehicles" ? 5 : designGroups.length;
   audit.packs[packId] = { file, label, assets: records, designGroups, designEstimate: estimate,
     designEstimateKind: packId === "archived-vehicles" ? "known five supplied designs" : "heuristic grouping by category + name without view suffix; require design audit",
+    anchorPadding: padding.length === 0 ? null : { max: Math.max(...padding), min: Math.min(...padding),
+      classification: Math.max(...padding) <= 2 ? "intentional 1-2 px outline padding inside the cell; not a consumer-visible float" : "needs review" },
     totals: { assets: pack.assets.length, solidVectors: solidCount, underVectors: underCount, baselineMismatch, edgeTouch, partialAlpha, duplicateFrames: duplicates } };
   summary.push(`${packId}: ${pack.assets.length} frames, ${designGroups.length} name groups, solid ${solidCount}, under ${underCount}, baseline mismatch ${baselineMismatch}, edge-touch ${edgeTouch}, partial alpha ${partialAlpha}, duplicate frames ${duplicates}${minimumDesigns ? `, minimum designs ${minimumDesigns}` : ""}`);
 }

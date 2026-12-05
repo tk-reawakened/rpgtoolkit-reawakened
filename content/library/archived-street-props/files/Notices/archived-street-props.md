@@ -10,6 +10,7 @@ The established street-prop set (solar bench, mailbox, potion vending machine, r
 
 - **supplied-sheets** (imported; tool: none recorded) — Owner-supplied source sheets. Their upstream generator, model and terms are not recorded in the archive and are unverified; no per-sheet evidence establishes them. The archived build script cropped, matte-removed, scaled and recoloured body panels into the atlases and packs. Artwork preserved as supplied; no redraw, restyle or replacement. The original sheets are kept outside the release packs.
   - Tool terms: none recorded
+- **collision-authoring** (manual; tool: none recorded) — Solid footprints derived from each supplied frame's bottom silhouette and ground-standing role; the artwork is unchanged and no anchor was moved.
   - Inputs (reference/source sheets, not redistributed in this pack):
     - media/basic-demo/reference/cars-and-suv.png
     - media/basic-demo/reference/shuttle-moped-bike.png
