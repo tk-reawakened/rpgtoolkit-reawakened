@@ -645,6 +645,51 @@ test("E-31 only redraws opaque pixels from a third layer and leaves its upper sp
   equal(heroRedraws.length > 0, true);
   equal(upperIndex > heroRedraws.at(-1)!.index, true);
 });
+test("E-31 uses positioned-image pixels for canopy-gap redraws", () => {
+  const canopyAsset = assetKey("images/canopy.png");
+  const heroAsset = assetKey("images/hero.png");
+  const canopyPixels = new Uint8Array(32 * 32 * 4);
+  const heroPixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 32 * 32; i += 1) {
+    canopyPixels.set([0, 1, 2, 255], i * 4);
+    heroPixels.set([200, 100, 50, 255], i * 4);
+  }
+  canopyPixels.set([80, 120, 160, 255], (8 * 32 + 28) * 4);
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [canopyAsset, { w: 32, h: 32, rgba: canopyPixels }],
+    [heroAsset, { w: 32, h: 32, rgba: heroPixels }],
+  ]);
+  const board: WorldBoard = {
+    ...baseBoard,
+    layers: [
+      { tiles: Array.from({ length: 16 }, () => null) },
+      { tiles: Array.from({ length: 16 }, () => null) },
+    ],
+    sizeL: 2,
+    images: [{
+      file: "canopy.png", asset: canopyAsset, left: 32, top: 32, layer: 2, drawType: 0,
+      transparent: { r: 0, g: 1, b: 2 }, reserved: 0, width: 32, height: 32,
+    }],
+  };
+  const hero: SpriteDraw = {
+    id: "hero", key: "player", layer: 1, x: 48, y: 64, drawId: 1,
+    frame: { asset: heroAsset, width: 32, height: 32, anchorX: 16, anchorY: 32, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const view = {
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 128, height: 128 }, alpha: 0,
+    include: { shading: false, images: true, sprites: true }, sprites: [hero], assets,
+  } as const;
+  const withImage = rasterize(composeBoard(view), assets);
+  const withoutImageBoard = { ...board, images: [] };
+  const withoutImage = rasterize(composeBoard({
+    ...view, board: withoutImageBoard, include: { shading: false, images: false, sprites: true },
+  }), assets);
+  equal(withImage.error, null);
+  equal(withoutImage.error, null);
+  const pixel = (rgba: Uint8Array, x: number, y: number) => Array.from(rgba.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4));
+  deepEqual(pixel(withImage.rgba, 35, 40), pixel(withoutImage.rgba, 35, 40), "the positioned image key hole leaves the Hero at its actor-only blend");
+  deepEqual(pixel(withImage.rgba, 60, 40), [140, 110, 105, 255], "the positioned image's opaque leaf receives the exact 50% redraw");
+});
 
 test("E-31: spriteTranslucency(percent) is a real command that stores a clamped percentage in the sprites section", async () => {
   const { applySpriteEffect, createGameState, MOVEMENT_COMMANDS, CATALOGUE_PLUGIN } = await import("../src/index.ts");
