@@ -1,29 +1,23 @@
 # Props, icons, effects and vehicles (story 33.5)
 
-> **Draft record, not accepted art.** Owner review (2026-12-05) rejected this flat procedural style
-> as not matching the previously supplied art. The supplied reference work is the settled direction:
-> preserve established identity and appearance, never redesign or substitute it, and leave unknown
-> attributes unknown. Do not merge this family from this PR. The reference-guided capability
-> investigation is in
-> `_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/art-generation-capability.md`.
-
-The reusable prop, vehicle, item/action-icon and effect family of the BASIC DEMO starter library. The
-family is a separate catalog from the Demo story: nothing here contains demo programs, dialogue or
-startup content, and the demo theme is a selection *over* these packs, not a dependency of them.
-
-The binding inventory is the "Reusable library release manifest" section of the
-[production contract](../../../../docs/design/basic-demo/starter-contract.md); the pack/manifest
-boundary is [release-manifest.md](../../../../docs/design/basic-demo/release-manifest.md) (story 33.2).
+> **Procedural set withdrawn.** Owner review rejected the flat procedural art as not matching the
+> supplied work. Its generated release packs were removed from `content/`; the drawing sources and
+> previews stay here as draft history and must not be merged as release assets. The owner-supplied
+> street-prop, lighting and vehicle art is the source of truth and is published as the
+> `archived-*` packs. New art is allowed only for genuinely missing assets, reference-conditioned
+> on the supplied designs (see `candidates/missing-props/`), and nothing supplied is replaced.
 
 ## What ships
 
 | Pack | Kind | Contents |
 |---|---|---|
-| `props-world` | library | 51 distinct world props (55 placeable states): storage, market, town street, garden, farm/camp, fantasy/dungeon, signs, workshops and demo props, each with an anchor, most with a collision footprint and tall props with a walk-behind region |
-| `vehicles` | library | Five designs (round hatchback, touring SUV, school shuttle, moped, rune bicycle) in south/north/west/east, plus seven colour variants (12 vehicles × 4 views) |
-| `item-icons` | library | 33 distinct 32×32 icons: potions, three herbs, Packed Lunch, pendant, rubber duck, mascot, key, coins, foil, jacket, buckler, shoes, ring, 10 action icons and 7 menu/interaction icons |
-| `combat-effects` | library | Ten effects (slash, impact, lightning, heal, support, guard, special, pickup, dust, poison) as 64×64 frame PNGs and `RPGTLKIT ANIM` clips |
-| `demo-theme-props` | theme | The curated demo selection: 12 of the props, the five base vehicles, ten icons and six effects; it copies no `Bitmap/library` file and depends on the libraries |
+| `archived-vehicles` | library | The five owner-supplied vehicle designs and seven colour variants, four parked views each, preserved as supplied |
+| `archived-street-props` | library | The owner-supplied street-prop set (bench, mailbox, potion vending, recycling, posts, signs, hydrants), preserved as supplied |
+| `archived-lighting` | library | The owner-supplied lighting set, preserved as supplied |
+
+Missing families (item/action icons, combat effects, additional world props, the demo theme) are not
+in the release tree until they are produced reference-conditioned on the supplied designs and
+reviewed. The rejected procedural packs exist only in this branch's history.
 
 Every pack lives at `content/library/<pack>/` or `content/theme/<pack>/` as `pack.json` + `files/`,
 exactly as the release-manifest contract requires. `content/library/props-icons-effects.family.json`

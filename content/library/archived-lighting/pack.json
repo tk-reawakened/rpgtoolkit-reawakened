@@ -1,0 +1,72 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "archived-lighting",
+  "version": "1.0.0",
+  "kind": "library",
+  "title": "Owner-supplied Lighting",
+  "summary": "The established lighting set (lamps, lanterns, signs, fixtures, string lights, traffic runes), preserved as supplied with their baked glows.",
+  "dependsOn": [],
+  "compatibility": {
+    "tileSize": 32,
+    "actorCell": "32x64",
+    "view": "640x480",
+    "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors."
+  },
+  "licences": [
+    {
+      "id": "project-dedication",
+      "spdx": "CC0-1.0",
+      "statement": "Owner-supplied artwork for the BASIC DEMO project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Generated with the OpenAI image tool in Codex session 01a23e8c-1b72-7253-9891-d80229060632 (2026-12-03); applicable terms recorded in the sources. No independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance."
+    }
+  ],
+  "sources": [
+    {
+      "id": "supplied-sheets",
+      "method": "ai-assisted",
+      "tool": "OpenAI Codex built-in image_gen; image models gpt-image-2 / gpt-image-1.5 (as recorded in the Codex session log); agent model gpt-6.2-sol",
+      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)",
+      "inputs": [
+        "media/basic-demo/reference/cars-and-suv.png",
+        "media/basic-demo/reference/shuttle-moped-bike.png",
+        "media/basic-demo/reference/street-props-a.png",
+        "media/basic-demo/reference/street-props-b.png",
+        "media/basic-demo/reference/town-lighting.png"
+      ],
+      "modifications": "Owner-supplied source sheets generated with the OpenAI image tool in Codex session 01a23e8c-1b72-7253-9891-d80229060632 (2026-12-03); the archived build script cropped, matte-removed, scaled and recoloured body panels into the atlases and packs. Preserved as supplied; no redraw, restyle or replacement. The original sheets are kept outside the release packs.",
+      "licence": "project-dedication"
+    },
+    {
+      "id": "notice",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Written by hand from this pack's recorded provenance.",
+      "licence": "project-dedication"
+    }
+  ],
+  "files": [
+    {
+      "path": "Bitmap/library/packs/epic-33-lighting.tkrpack",
+      "bytes": 5108,
+      "sha256": "b4c51210e1bf4f953bb4519e2bf0984c22d697e07c3f7fd511a2a4d12259db40",
+      "purpose": "Scene asset pack (anchors and footprints) for the supplied atlas.",
+      "source": "supplied-sheets"
+    },
+    {
+      "path": "Bitmap/library/props/lighting.png",
+      "bytes": 133806,
+      "sha256": "caa7ddca4baf3456f00f294df784132b5ee3b202d8a608701c4c4afc1d67f92b",
+      "purpose": "Atlas of the owner-supplied assets, preserved as supplied.",
+      "source": "supplied-sheets"
+    },
+    {
+      "path": "Notices/archived-lighting.md",
+      "bytes": 1742,
+      "sha256": "0f8fb40a5234ebe78d69e1c08b0642b99719e5ea69c18704c2460442e2b53dd8",
+      "purpose": "Licence and provenance notice that travels with the copied files.",
+      "source": "notice"
+    }
+  ]
+}

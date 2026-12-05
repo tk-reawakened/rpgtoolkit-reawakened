@@ -2,7 +2,7 @@
 type: feature
 title: "Finish reusable props icons and effects"
 ticket: 5
-status: built
+status: in-progress
 risk: medium
 ---
 
@@ -34,19 +34,46 @@ Use focused tests of the changed behaviour and callers, authored data from the c
 
 Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
 
-## Owner review correction (2026-12-05, supersedes the acceptance reading below)
+## Owner corrections and current direction (2026-12-05)
 
-Owner review: the flat procedural result **does not match the previously supplied art** and must not
-be mergeable. The supplied reference work is the settled art direction: preserve established
-race/ancestry/class, appearance, costume and character identity as depicted and documented; do not
-redesign, substitute, invent or replace Hero/Mum or any supplied design, and treat unknown attributes
-as unknown. No further flat procedural placeholders.
+- The supplied artwork is the creative decision and the source of truth. Preserve it exactly; do not
+  redesign, substitute, invent unknown attributes, or replace Hero/Mum, scenery, props, vehicles,
+  title or audio. The title's upper rainbow stays exactly as supplied.
+- The flat procedural set was rejected as not matching the supplied art. Its generated packs were
+  removed from the candidate release tree on 2026-12-05; the sources, previews and checks remain in
+  `media/basic-demo/workbench/props-icons-effects` as labelled draft history (the pushed branch
+  keeps them). Defects found by independent review are filed separately and not closed by removal.
+- Supplied art is now published as `content/library/archived-vehicles`,
+  `archived-street-props` and `archived-lighting`, preserved as supplied, with honest provenance:
+  owner-supplied; OpenAI Codex built-in image_gen, session
+  `01a23e8c-1b72-7253-9891-d80229060632` (2026-12-03), image models gpt-image-2 / gpt-image-1.5 as
+  recorded in the session log, terms OpenAI Terms of Use; project dedication only to the extent the
+  project holds rights. The record does not claim verified clearance; the exact unestablished legal
+  fact is whether those output terms plus owner authorization suffice for a CC0 dedication of
+  derived output.
+- New art is allowed only for genuinely missing assets, reference-conditioned on the supplied
+  designs, with the same recorded provenance. First representative sample: a market stall beside
+  the supplied street props at 1x and 2x in
+  `media/basic-demo/workbench/props-icons-effects/candidates/missing-props/` (session
+  `01a24694-2ef0-7c20-b1ff-b7401bd924ec`, gpt-6.1-terra). It is a draft candidate, not release art,
+  and independent review has not accepted it.
 
-Consequently the packs in PR #4560 are a **draft record only**: their file/hash/bounds checks and the
-engine reuse proof show the plumbing works, not that the family is accepted. The five procedural
-vehicle redraws must not replace the supplied designs. PR #4560 stays draft, the issue stays open,
-and no new art is produced until the reference-guided path in
-[art-generation-capability.md](discovery/art-generation-capability.md) is reviewed.
+## Independent review findings (filed, not closed)
+
+#4582 family checker scans unrelated packs; #4585 stale generated catalog/bundle; #4587 synthetic
+icon grid instead of a real inventory; #4590 effects proof and clip verification; #4593 theme not
+installable as its advertised subset; #4595 east/west moped and bicycle; #4596 display-case
+walk-behind hides an actor in front; #4597 provenance omits archived inputs and AI-authored code;
+#4598 poison bubbles never pop. #4559 (pack folder) and #4562 (owner style) remain separate and are
+not duplicated. Items 1, 2 and 5 are restructured by the removal of the procedural packs, but stay
+open until the replacement release tree is reworked and rechecked; 6, 7 and 9 concern assets that
+are withdrawn and must be fixed before any replacement reuses that code; 8 is addressed for the
+supplied packs by their new provenance records and remains open for the missing families.
+
+## Verification record (procedural draft, historical)
+
+The following results describe the withdrawn procedural set; they are not acceptance of the current
+candidate and are kept only as draft history.
 
 ## Implementation record (2026-12-05)
 
