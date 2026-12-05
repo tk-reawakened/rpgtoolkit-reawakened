@@ -249,5 +249,172 @@
     },
     "note": "Air frame: detached stray removed then body recentred 2 px; provenance hash/size updated to the final 1358-byte asset. Squash 2 px side margins; eyes readable.",
     "recordedAt": "2026-12-05T16:32:39+00:00"
+  },
+  "directions": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-slime-dir -i <source-rest.png> -i <slime world atlas> -i <hero atlas> - < prompt-directions.txt",
+    "session": "01a24709-e3e4-7b01-95b3-358bd5cce058",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/prompt-directions.txt",
+      "sha256": "02ce9f18bcba564c0fc2f72c15de4df2b7eba2b7d4d2734baa88c501b422b7ae",
+      "bytes": 1225
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/source-directions.png",
+      "sha256": "efcbfca239a7ef9e11f2f0f28c2dd0c7a68e78c5208f859b375fb0fa1a014c58",
+      "bytes": 1210841
+    },
+    "derivations": [
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/source-directions.png",
+        "sourceSize": [
+          1774,
+          887
+        ],
+        "sourceCrop": null,
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-view-1.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          4,
+          43,
+          27,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0525,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.052 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/source-directions.png",
+        "sourceSize": [
+          1774,
+          887
+        ],
+        "sourceCrop": null,
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-view-2.png",
+        "cellIndex": 1,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          4,
+          43,
+          27,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0525,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.052 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/source-directions.png",
+        "sourceSize": [
+          1774,
+          887
+        ],
+        "sourceCrop": null,
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-view-3.png",
+        "cellIndex": 2,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          4,
+          43,
+          27,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0525,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.052 for the whole sheet, binary alpha, baseline 62."
+      }
+    ],
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-west-32x64.png",
+        "sha256": "a62426d449dd5c5c31bb726076ace53bd993b82a4fc4d3e01b579a49d65b09ea",
+        "bytes": 1264
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-east-32x64.png",
+        "sha256": "b9679077a5048ed364f9723a7039a8b9f0b0d6a84d72ede775122da2086ac92f",
+        "bytes": 1280
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-north-32x64.png",
+        "sha256": "e318cc37b450c1dae4092e41409409062f5f53b855bd63351b02cebcc9555e94",
+        "bytes": 1210
+      }
+    ],
+    "idleAnms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/candidate-idle-west.anm",
+        "sha256": "7f9d5f3907c3a0fa31aaa6b81dd78fd9db46b59a0a8edf26767ad07893bf0390",
+        "bytes": 64
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/candidate-idle-east.anm",
+        "sha256": "f4d9c200909665ba99c5f8294f77a0faab5f0ec7527a2dd96369b140f49dc1a6",
+        "bytes": 64
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/candidate-idle-north.anm",
+        "sha256": "27aea3dbd611737776d7397f5af4dedd05e945f1a3e89944eb9de28ebb81a1ab",
+        "bytes": 65
+      }
+    ],
+    "readback": {
+      "west": {
+        "file": "candidate-idle-west.anm",
+        "frames": [
+          "slime-west-32x64.png"
+        ],
+        "delay": 0.15
+      },
+      "east": {
+        "file": "candidate-idle-east.anm",
+        "frames": [
+          "slime-east-32x64.png"
+        ],
+        "delay": 0.15
+      },
+      "north": {
+        "file": "candidate-idle-north.anm",
+        "frames": [
+          "slime-north-32x64.png"
+        ],
+        "delay": 0.15
+      }
+    },
+    "margins": {
+      "west": 4,
+      "east": 4,
+      "north": 4
+    },
+    "recordedAt": "2026-12-05T16:33:19+00:00"
   }
 }
