@@ -1,6 +1,6 @@
 # Additional character-art extras
 
-These are preserved **proposal extras**, not additional official Demo-theme artwork. They are **not shipped and not creator-visible through the content catalog yet** (tracked in #4733). They preserve their actual generation source, prompts and digests so that, after identity/style selection and a rights decision, they can become an optional extras pack for creators who want a less futuristic/traditional variant. They do not replace any established character identity or supplied Hero/Mum source.
+These are packaged as the optional, catalog-visible `people-creatures-extras` 0.1.0 pack with distinct `extra-*` IDs. They are not part of the curated Demo theme and are not selected by default. They preserve their actual generation source, prompts and digests. The pack is provisional/NOASSERTION; rights clearance and fuller identity selection remain tracked in #4733. They do not replace any established character identity or supplied Hero/Mum source.
 
 | Extra | Source | Status |
 | --- | --- | --- |
@@ -8,4 +8,4 @@ These are preserved **proposal extras**, not additional official Demo-theme artw
 | `darren-ns/` additional caped north/south walk | `proof/reference/darren-ns/` with `derive-darren-ns.py` | Promoted after review as additional exact-identity motion; source and frame hashes recorded. |
 | `battle-sample-villager/` exact-identity special | `proof/reference/battle-sample-villager/` with approved v2 pose | Promoted after independent visual review as an additional special gesture. |
 
-The Demo's curated modern-fantasy direction remains distinct. Owner decision: keep traditional/less-futuristic additions rather than discard them. Packaging them into a creator-visible optional extras pack requires the #4733 steps; no clearance is implied.
+The Demo's curated modern-fantasy direction remains distinct. Owner decision: keep traditional/less-futuristic additions rather than discard them. They are installable through the existing content catalog/installer as an optional library pack. No clearance is implied.
