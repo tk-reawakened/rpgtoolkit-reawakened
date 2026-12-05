@@ -21,10 +21,12 @@ teeth, weapon or crown. Hard pixel edges and a limited palette.
 
 ## Scales
 
-- World: `slime-world-32x64.png` — **16 px body** on baseline row 62, 22 px wide (existing slime: 16 tall, 26 wide).
+- World: `slime-world-32x64.png` — **20 px body** on baseline row 62, 27 px wide (existing slime: 16 tall, 26 wide).
+  The review found the face too faint at 16 px, so the world cel is one size up to keep the eyes readable; the band
+  and base still fit with 2 px margins. At maximum squash the band and base must stay inside the cell.
 - Battle: `slime-battle-64x64.png` — **32 px body** on baseline row 62, 44 px wide (existing: 32 tall, 42 wide).
-- `plate-design.png` (1x/4x), `plate-compare.png` (old procedural vs this proposal) and `plate-cast.png` (Hero/Mum
-  scale context).
+- `plate-design.png` (1x/4x, width fits the enlarged battle cel), `plate-compare.png` (old procedural vs this
+  proposal) and `plate-cast.png` (Hero/Mum scale context).
 
 ## Call record
 

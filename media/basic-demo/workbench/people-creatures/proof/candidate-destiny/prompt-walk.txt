@@ -1,0 +1,14 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: ONE image with FOUR side-by-side south-facing (front) walk poses of the SAME character design as the input references, equal scale, plain flat light-gray background, no labels, no grid, all full-body, feet level.
+
+Pose A: left foot planted forward, right heel lifting; right arm forward.
+Pose C: left leg planted under the body, right knee passing forward; right arm back.
+Pose B: right foot planted forward, left heel lifting; left arm forward.
+Pose D: right leg planted under the body, left knee passing forward; left arm back.
+
+GROUNDING: in pose A the planted left foot is on the ground directly below the body centre; pose C keeps the SAME planted foot at the SAME ground position directly below the body centre. Pose B's planted right foot and pose D's planted right foot likewise share one ground position below the body centre. Keep every head at the SAME horizontal centre and height; only legs and arms move. Each planted foot flat on the same baseline.
+
+Preserve the v2 design from the references: long dark-auburn side ponytail over one shoulder; longer teal belted messenger coat below the hips; dark trousers; brown shoes. **Keep the phone close to the torso** (near the chest/waist, not at the arm's full extent) with clearance inside the sprite; the envelope stays tucked in the coat. Normal rounded ears, no horns, no tail, no weapon, no armour, no text.
+
+Chibi proportions (head about one third of body height, short legs), hard crisp pixel-art edges, limited palette, no extra props, no shadows.
