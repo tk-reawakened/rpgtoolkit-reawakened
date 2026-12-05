@@ -5887,8 +5887,8 @@
     },
     {
       "path": "Notices/people-creatures.md",
-      "bytes": 3395,
-      "sha256": "3c489d2e8d93d406d9418c8e9bacf2665c1f8ce7e52e380692ccfb3b3943212d",
+      "bytes": 3489,
+      "sha256": "d4fae1183c7813abae7c3c762ad6360dea2e316b781ce152dfa85aff8bbd9db0",
       "purpose": "Plain-language licence and provenance notice that travels with the family",
       "source": "clip-and-actor-writers"
     },

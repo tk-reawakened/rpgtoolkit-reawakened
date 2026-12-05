@@ -4,7 +4,7 @@ This family holds eight human roles and six creatures: art, animation clips and 
 
 ## Licence
 
-The new artwork (Destiny, Pip, Darren, the three townspeople, all six creatures and every battle pose of the new people and creatures) was drawn by code and is dedicated under CC0 1.0 by the project, to the extent it holds rights. No third-party picture or sound went into it.
+This family mixes recorded sources. Reviewed existing candidate/pack art (Darren and the wolf world cels) is imported; additional exact-identity Darren north/south walk cels are AI-assisted; wolf battle cells and other procedural archive cells are code-drawn. Supplied Hero/Mum sheets remain under their recorded rights gap. No third-party picture or sound was supplied.
 
 ## Not yet cleared
 

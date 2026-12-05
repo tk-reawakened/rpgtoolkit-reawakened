@@ -1,27 +1,27 @@
 {
-  "sourceOfTruth": "proof/candidate-villager (reviewed candidate)",
-  "legacyArchivePlaceholder": "archive long-hair/flower sprite, not design authority",
+  "sourceOfTruth": "proof/candidate-villager",
   "identity": {
     "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-west-32x64.png",
     "sha256": "c1c2055942e4892ae28dda72b7d9b228cc0c768ab95873d664bcf1d63892b54f"
   },
   "prompt": {
-    "path": "media/basic-demo/workbench/people-creatures/proof/reference/battle-sample-villager/prompt-special.txt",
-    "sha256": "4696633362ea33496b6d982fefda22e7b7c58f6c8bc608744ee7cc09613b13b5"
+    "path": "media/basic-demo/workbench/people-creatures/proof/reference/battle-sample-villager/prompt-special-v2.txt",
+    "sha256": "c07c0c854e835186fc8f9ec7651a904a7c7ad424f3f97a574c572632a791da29"
   },
   "source": {
-    "path": "media/basic-demo/workbench/people-creatures/proof/reference/battle-sample-villager/special-source.png",
-    "sha256": "ad6d7c0be6db6e10865ce76c9ef7ac8bd5bdfd9b7fc2bd82e1e3e3755bafc0d2"
+    "path": "media/basic-demo/workbench/people-creatures/proof/reference/battle-sample-villager/special-source-v2.png",
+    "sha256": "088d00bfd891d5e5904b4f38748c9b928ec525d612fa6855650be344d359ba38"
   },
   "output": {
     "path": "media/basic-demo/workbench/people-creatures/proof/reference/battle-sample-villager/special-64x64.png",
-    "sha256": "01166d4895b5fb7900bb0fc8367d9669ff7c6ce2df40ec6a263f312cc6e9152c",
+    "sha256": "510c0ce3d6381f10c5ac9f187072a93698d93b8f82634b98b0ad47e2109a7202",
     "bbox": [
-      8,
-      9,
-      56,
+      13,
+      19,
+      51,
       63
-    ]
+    ],
+    "height": 44
   },
   "status": "sample only; independent pose review required before promotion"
 }

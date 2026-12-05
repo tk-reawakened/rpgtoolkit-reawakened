@@ -13,6 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import { awaitMenu, bootUiRig } from "../../../../packages/core/test/battle-ui-rig.ts";
+import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
 
 /** A PNG with deflated rows (the rig's encoder stores rows uncompressed, which makes a screen-sized file 1.2 MB). */
 function png(width, height, rgba) {
@@ -68,23 +69,5 @@ if (rig.diagnostics.length > 0) throw new Error(rig.diagnostics.map((d) => `${d.
 const screen = rig.frame();
 writeFileSync(join(out, "archive-darren-boss-screen.png"), png(screen.w, screen.h, screen.rgba));
 
-// Fight, then the first target; sample the acting member's 64x64 slot while the stance plays.
-rig.press("ENTER", 1);
-rig.press("ENTER", 1);
-const slot = { x: 536, y: 24 };
-const columns = 12;
-const strip = new Uint8Array(columns * 64 * 64 * 4);
-for (let frame = 0; frame < columns; frame += 1) {
-  rig.tick(4);
-  const shown = rig.frame();
-  for (let row = 0; row < 64; row += 1) {
-    for (let column = 0; column < 64; column += 1) {
-      const from = ((slot.y + row) * shown.w + slot.x + column) * 4;
-      const to = ((row * columns + frame) * 64 + column) * 4;
-      strip.set(shown.rgba.subarray(from, from + 4), to);
-    }
-  }
-}
-writeFileSync(join(out, "archive-darren-boss-attack.png"), png(columns * 64, 64, strip));
-if (rig.diagnostics.length > 0) throw new Error(rig.diagnostics.map((d) => `${d.code}: ${d.message}`).join("\n"));
-console.log("wrote proof/battle-screen.png and proof/battle-attack.png");
+// Boss attack is not claimed here: this rig did not reach a boss turn; the screen capture is the boss-rest proof.
+console.log("wrote proof/archive-darren-boss-screen.png");

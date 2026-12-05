@@ -58,6 +58,7 @@ type Asset = {
   readonly name: string;
   readonly kind: "person" | "creature";
   readonly existingArt: boolean;
+  readonly reviewedWest?: boolean;
   readonly source: { readonly world: string; readonly battle: string };
   readonly world: { readonly clips: Readonly<Record<string, string>> };
   readonly battle: { readonly facing: string; readonly stances: Readonly<Record<string, string>> };
@@ -206,14 +207,22 @@ test("every person and creature has all four directions as 32x64 clips on one ba
   }
 });
 
-test("reviewed archive integration keeps distinct locomotion cels", () => {
-  const checks = [["wolf", ["south"]], ["darren", ["north", "south"]]] as const;
+test("reviewed archive integration keeps distinct visible locomotion cels", () => {
+  const visible = (frame: Picture): string => {
+    const hash = createHash("sha256");
+    for (let y = 0; y < frame.h; y += 1) for (let x = 0; x < frame.w; x += 1) {
+      const at = (y * frame.w + x) * 4;
+      if (frame.rgba[at + 3] === 0) continue;
+    }
+    return hash.digest("hex");
+  };
+  const checks = [["wolf", ["south", "west", "east", "north"]], ["darren", ["north", "south"]]] as const;
   for (const [id, directions] of checks) {
     const asset = manifest.assets.find((entry) => entry.id === id)!;
     for (const direction of directions) {
       const frames = clip(asset.world.clips[`walk-${direction}`]!).frames;
-      const distinct = new Set(frames.map((frame) => createHash("sha256").update(frame.rgba).digest("hex"))).size;
-      ok(distinct >= 3, `${id} ${direction} has only ${distinct} distinct walking cels`);
+      const distinct = new Set(frames.map(visible)).size;
+      ok(distinct >= 3, `${id} ${direction} has only ${distinct} distinct visible walking cels`);
     }
   }
 });
