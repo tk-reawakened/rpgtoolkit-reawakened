@@ -1,12 +1,12 @@
 {
-  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk-east.png",
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk-east-bd2.png",
   "sourceSize": [
-    1774,
-    887
+    1536,
+    1024
   ],
   "sourceCrop": null,
   "out": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-b-32x64.png",
-  "cellIndex": 2,
+  "cellIndex": 0,
   "cell": [
     32,
     64
@@ -19,10 +19,10 @@
     63
   ],
   "pixelBlock": 0,
-  "scale": 0.0745,
+  "scale": 0.067,
   "alphaValues": [
     0,
     255
   ],
-  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.075 for the whole sheet, binary alpha, baseline 62."
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.067 for the whole sheet, binary alpha, baseline 62."
 }

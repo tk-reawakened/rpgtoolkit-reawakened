@@ -632,13 +632,13 @@
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-b-32x64.png",
-          "sha256": "805791d3958971ee67c2fe304929f4ac1f5be5fe831948fa720864d143b6de5a",
-          "bytes": 3192
+          "sha256": "3aedd1cce2deb2220c0e1f6286ee83b2081a550ddaa96551b17f17ec2da793ff",
+          "bytes": 3318
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-d-32x64.png",
-          "sha256": "6481c3f9a39d00138fb08c79b64912fb96525f43044f345310c01042e8ce5249",
-          "bytes": 2983
+          "sha256": "b1a32fd85001fe565039d3ef7c262d069ad3a91cee7d6ce33e08b968d0f388b9",
+          "bytes": 3111
         }
       ],
       "anm": {
@@ -672,13 +672,13 @@
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-b-32x64.png",
-          "sha256": "54741e57aeb655b44112900642c442231427366831cce11220869c233069c776",
-          "bytes": 3411
+          "sha256": "3bd75d4d44f4159d0014fbd40cacd9fee3e27a050d4abe5a53bf83a33c85cd74",
+          "bytes": 3422
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-d-32x64.png",
-          "sha256": "2804788240cac29db5600b4523cd446cdea70681cc32b283d80c5cc4ef50d749",
-          "bytes": 3396
+          "sha256": "4d45f19d02edb6ce5fdf2d349742e89f965a3c69d00869625c47baadf07b86c1",
+          "bytes": 3384
         }
       ],
       "anm": {
@@ -759,6 +759,6 @@
         "delay": 0.15
       }
     },
-    "note": "Four poses per direction at 0.15 s; profile/north footfall pairing under review; phone same hand, envelope stowed."
+    "note": "Four poses per direction at 0.15 s; profile/north footfall pairing under review; phone same hand, envelope stowed. East/west B/D redrawn with far-leg-leading shading (sessions 01a24723/01a24724); re-review pending."
   }
 }

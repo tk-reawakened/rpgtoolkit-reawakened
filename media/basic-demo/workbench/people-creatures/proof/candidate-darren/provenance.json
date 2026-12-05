@@ -384,46 +384,47 @@
   },
   "walkBD": {
     "east": {
-      "session": "01a2471a-afa8-7c53-a468-b70cc4796d98",
+      "session": "01a24722-c3d8-79d2-9fca-bcf759a13c45",
       "source": {
-        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-walk-east-bd.png",
-        "sha256": "c407f20332d8fa651e41b9e9eca5556f555402adca617bbf5039bc825d3c9932",
-        "bytes": 1466381
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-walk-east-bd2.png",
+        "sha256": "dc8a3b901cc8b88f33be35fbf06761db6ca5412b77b7d6bba5539a553531a8cd",
+        "bytes": 1457885
       },
       "derived": [
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-b-32x64.png",
-          "sha256": "97291ef8ef222050fd9c9efdf5ba48a54c2c6286b29ec3d534f724d141c1b2f1",
-          "bytes": 3353
+          "sha256": "16b9f2117912239901daffe2790e5b65d22604ccdb9dc8fb6b58a4a695ac2068",
+          "bytes": 3466
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-d-32x64.png",
-          "sha256": "0221a3f2817f721531431fee3f6af7f1dfb22c10c8f6e01def8ebad1c58d8866",
-          "bytes": 3275
+          "sha256": "e7b5279e010eacd12649e8ff259c42b14ca2b50bf6be90f43a757489ab60f29f",
+          "bytes": 3348
         }
-      ]
+      ],
+      "note": "Second contact/pass redrawn with far-leg-leading shading; re-review pending, no fixed-slide claim."
     },
     "west": {
-      "session": "01a2471b-23cf-7611-9862-209f2fdbf0d4",
+      "session": "01a24723-5bfd-7a01-aa3b-135ce72fe98b",
       "source": {
-        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-walk-west-bd.png",
-        "sha256": "4b6ad01463de58955f55a029f0e56996945697180608006471e608dbe5222ca7",
-        "bytes": 1490800
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-walk-west-bd2.png",
+        "sha256": "97f171a61ec233511ca71a850a8e83eeb275dd8a08159c05c30cc4841620cb76",
+        "bytes": 1470265
       },
       "derived": [
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-b-32x64.png",
-          "sha256": "1080ed3f254c3c997dca22269ea2a039969cd77364388284b13b0134ff43db1f",
-          "bytes": 3296
+          "sha256": "df5242782c4194bfeced14cc988b80c8776019647a35c310c3a3ed5fe07d56ed",
+          "bytes": 3378
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-d-32x64.png",
-          "sha256": "b58fb8c26dd9490ef0b10430e1bb657b5e331608e5d77d55efb913250f28a04a",
-          "bytes": 3229
+          "sha256": "2033d0ed2090260c16cbbb6c8280482b338f9fdaa6a772db9ff504046a7b9de3",
+          "bytes": 3267
         }
-      ]
-    },
-    "note": "Second contact and pass redrawn as an opposite-leg pair after review; actual planting pending re-review, no fixed-slide claim."
+      ],
+      "note": "Second contact/pass redrawn with far-leg-leading shading; re-review pending, no fixed-slide claim."
+    }
   },
   "combat": {
     "proof": {
