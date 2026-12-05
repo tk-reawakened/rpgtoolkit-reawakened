@@ -213,6 +213,7 @@ test("reviewed archive integration keeps distinct visible locomotion cels", () =
     for (let y = 0; y < frame.h; y += 1) for (let x = 0; x < frame.w; x += 1) {
       const at = (y * frame.w + x) * 4;
       if (frame.rgba[at + 3] === 0) continue;
+      hash.update(Uint8Array.from([x, y, frame.rgba[at], frame.rgba[at + 1], frame.rgba[at + 2], frame.rgba[at + 3]]));
     }
     return hash.digest("hex");
   };
