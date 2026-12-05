@@ -74,9 +74,10 @@ that explicitly. Screenshots: `proof/combat/darren-{rest,fight,die}.png`; `comba
 
 ### Opposite-leg redraw (review)
 
-Sessions `01a2471a…` (east B/D) and `01a2471b…` (west B/D): the second contact and its pass were redrawn as an
-opposite-leg pair after review found A/B used the same foreground leg; B/D cels, ANMs, plates and cadence GIFs were
-rebuilt. Re-review of the actual planting is pending; no claim that the slide is fixed.
+Sessions `01a24722…` (east) and `01a24723…` (west): the second contact and pass were redrawn again with explicit
+**far-leg-leading shading** (far leg darker, near leg lighter) after review still read both contacts as the foreground
+leg. B/D cels, ANMs, plates and cadence GIFs rebuilt. Re-review of the actual planting is pending; #4670 remains open and
+no fixed-slide claim is made.
 
 ### Original four-pose sheets
 

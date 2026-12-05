@@ -100,7 +100,7 @@ for (const candidate of candidates) {
     const fight = best(frame, "fight", "fight");
     if (fight.score > bestFight.score) { bestFight = { ...fight, frame: step }; writeFileSync(join(out, `${candidate.id}-fight.png`), png(frame.w, frame.h, frame.rgba)); }
     const special = best(frame, "special", "special");
-    if (special.score > bestSpecial.score) { bestSpecial = { ...special, frame: step }; writeFileSync(join(out, `${candidate.id}-special.png`), png(frame.w, frame.h, frame.rgba)); }
+    if (special.score > bestSpecial.score) { bestSpecial = { ...special, frame: step }; if (special.score > 0.9) writeFileSync(join(out, `${candidate.id}-special.png`), png(frame.w, frame.h, frame.rgba)); }
     const die = best(frame, "die", "die");
     if (die.score > bestDie.score) { bestDie = { ...die, frame: step }; writeFileSync(join(out, `${candidate.id}-die.png`), png(frame.w, frame.h, frame.rgba)); if (die.score > 0.9) sawDie = true; }
     if (rig.ui()?.["mode"] === "command" && step % 12 === 0) { rig.press("ENTER", 1); rig.press("ENTER", 1); }

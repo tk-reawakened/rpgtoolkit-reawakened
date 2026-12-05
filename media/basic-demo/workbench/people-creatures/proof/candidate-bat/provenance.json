@@ -18,8 +18,8 @@
   },
   "derived": {
     "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-front-32x64.png",
-    "sha256": "f78a522280960bc91de124a33d919acc47d2a24f68984bb786eaf2fc94380502",
-    "bytes": 988
+    "sha256": "ce95a8638bb6c4a0ad66b83f444778ae89ad356641eecb3694ebc96c4654feb9",
+    "bytes": 970
   },
   "plate": {
     "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/plate-compare.png",
@@ -28,5 +28,6 @@
   },
   "note": "Ground-shadow component removed after derivation; final 14 px tall, 28 wide, margins 2/2; smaller than the existing 27 px procedural bat.",
   "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
-  "recordedAt": "2026-12-05T16:55:20+00:00"
+  "recordedAt": "2026-12-05T16:55:20+00:00",
+  "cleanup": "Ground shadow removed; 8 wing-rib dark pixels simplified to membrane colour; final bbox (2,45)-(29,58)."
 }

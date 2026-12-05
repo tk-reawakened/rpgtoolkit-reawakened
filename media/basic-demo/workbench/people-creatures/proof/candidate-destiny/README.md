@@ -72,8 +72,10 @@ tucked in the coat as the stowed state. Tracked as **#4669**; walk/idle ANMs and
 - Sessions `01a24718…` (east), `01a24719…` (west) and `01a2471a…` (north), prompts `prompt-walk-{east,west,north}.txt`,
   sources `source-walk-*`. Four poses per direction at 32x64, ~55 px body, baseline 62, margins 2-6 px.
 - ANMs `candidate-walk-{east,west,north}.anm` at 0.15 s, written and read back (`destiny-walks.json`); plates
-  `plate-walk-{east,west,north}.png` and cadence GIFs. Footfall pairing on the profile/north views is under review;
-  the phone stays in the same hand and the envelope is stowed.
+  `plate-walk-{east,west,north}.png` and cadence GIFs.
+- The east/west second contact and pass were redrawn with far-leg-leading shading after review read the contacts as
+  near-identical (sessions `01a24723…`/`01a24724…`); profile footfall pairing stays under review, the phone remains in
+  the same hand and the envelope stays stowed.
 
 ## Next (only after independent review)
 

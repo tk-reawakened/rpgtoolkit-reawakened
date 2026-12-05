@@ -67,9 +67,10 @@
   },
   "derived": {
     "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/shopkeeper-front-32x64.png",
-    "sha256": "ccca8b71ae5c84e775e0bb58203dbc8102b2400499080c980b1784a600d37f95",
-    "bytes": 3853
+    "sha256": "51cb92a7135d3494e8b4fb2ee24ebed393337968522d5fa4a57018bafd6f81ef",
+    "bytes": 3837
   },
   "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content'. https://openai.com/policies/terms-of-use/",
-  "recordedAt": "2026-12-05T16:52:59+00:00"
+  "recordedAt": "2026-12-05T16:52:59+00:00",
+  "cleanup": "Enclosed neutral-gray background keyed transparent (19 px) between broom and apron; bbox unchanged."
 }
