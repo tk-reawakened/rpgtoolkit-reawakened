@@ -12,9 +12,9 @@
       "reachableCells": 804,
       "png": "proof/woodland-route.png",
       "seam": {
-        "boundary": 5.822036210317459,
-        "interior": 6.7643124065769795,
-        "ratio": 0.8606988944887672
+        "boundary": 5.819878472222222,
+        "interior": 6.764157480069752,
+        "ratio": 0.86039961212763
       }
     },
     "village-green": {

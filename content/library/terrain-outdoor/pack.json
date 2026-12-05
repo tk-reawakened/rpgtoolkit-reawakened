@@ -27,16 +27,17 @@
   ],
   "sources": [
     {
-      "id": "terrain-supplied-and-generated",
+      "id": "terrain-outdoor-source",
       "method": "imported",
-      "tool": "Python 3 with Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
-      "terms": "Supplied source tiles carry the project-supplied record (see project-supplied licence); generated material squares carry the OpenAI image-generation record and terms.",
+      "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
+      "terms": "Supplied samples and edge frames remain under the project-supplied NOASSERTION record. Generated terrain squares carry the OpenAI image-generation record and terms.",
       "inputs": [
-        "media/basic-demo/workbench/terrain-samples/atlas.png (supplied 32-pixel samples)",
-        "media/basic-demo/workbench/house-ground/atlas.png (supplied 32-pixel samples)",
-        "media/basic-demo/reference/scenery/terrain-materials.png and wall-materials.png (generated squares)"
+        "media/basic-demo/workbench/terrain-samples/terrain-samples.grid.json and atlas.png",
+        "media/basic-demo/workbench/house-ground/ground-samples.grid.json and atlas.png",
+        "media/basic-demo/workbench/combined/atlas.json and media/basic-demo/Bitmap/epic-33-combined-atlas.png (combined supplied edge samples, including water-near-grass)",
+        "media/basic-demo/reference/scenery/terrain-materials.png (generated squares)"
       ],
-      "modifications": "Supplied 32-pixel ground samples are used as source textures with 2-pixel wrap blends. For shoreline and curb transitions, supplied edge frames are oriented for each exposed side and shifted scanline-by-scanline onto that side of the generated signed-distance contour; only unchanged source pixels within a 4.5-pixel contour band are composited. Generated surfaces use OpenAI-generated reference-guided squares: a half-size roll and 0.22 blend make them periodic; wood variants use horizontal offsets of 0, one-third and two-thirds; BOX resampling preserves each square at 32x32 and a restrained 64-color palette is applied before a 2-pixel wrap blend.",
+      "modifications": "Supplied ground samples are source textures with 2-pixel wrap blends. Water bank and curb frames from the supplied sample grids are oriented and aligned to generated contours without changing source pixels; bank bends are translated to meet both corner crossings. Straight curb treatments keep a fixed source edge. The combined atlas also supplies unchanged standalone edge tiles, including water-near-grass. Generated outdoor materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. Wood offsets belong to the interior atlas, not this one.",
       "licence": "cc0-1.0"
     },
     {
@@ -56,15 +57,15 @@
   "files": [
     {
       "path": "Bitmap/library/scenery/terrain-outdoor.png",
-      "bytes": 78341,
-      "sha256": "26a9d5382b46d6de7bd5face5537e7fbf16cca547be87457fb3ea3b53484add4",
+      "bytes": 78724,
+      "sha256": "da64ed7e8ddd748de631635df7fa0a34bfe9fa4d899aee31bedfcec60fccfd66",
       "purpose": "Atlas image.",
-      "source": "terrain-supplied-and-generated"
+      "source": "terrain-outdoor-source"
     },
     {
       "path": "Notices/terrain-outdoor.md",
-      "bytes": 2774,
-      "sha256": "14172a2fd3bf5a59260bc2e7063bcb6a83589b6057e710de6544ebd369f252d5",
+      "bytes": 3597,
+      "sha256": "8809faacf64bc51ded31d25cabb4cbb626e16deed6f7dfc8c0dd888d3b3b64e7",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "documents"
     },

@@ -31,7 +31,6 @@ _spec = importlib.util.spec_from_file_location("build_terrain", HERE / "build-te
 bt = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(bt)
 S = bt.S
-DATA = json.loads((HERE / "terrain.json").read_text())
 
 
 SET_OF = {"dirt-on-grass": "outdoor", "water-on-grass": "outdoor", "road-on-paving": "outdoor",
@@ -48,11 +47,38 @@ MATERIAL_DATA = json.loads((HERE / "materials.json").read_text())
 
 
 
+@lru_cache(maxsize=None)
 def tiles_of(set_name):
-    import layout
-    data = DATA[set_name]
-    atlas = np.array(Image.open(layout.atlas_file(f"terrain-{set_name}")).convert("RGB"))
-    return {t["id"]: atlas[t["rect"][1]:t["rect"][1] + S, t["rect"][0]:t["rect"][0] + S] for t in data["tiles"]}
+    pack = "interiors" if set_name == "interior" else f"terrain-{set_name}"
+    root = HERE.parents[3] / "content" / "library" / pack / "files"
+    tiles = {}
+    atlases = {}
+    for item in tileset_spec(set_name)["tiles"]:
+        tile_path = root / item["tile"]
+        tile = yaml.safe_load(tile_path.read_text())
+        sample = tile["visual"]["sample"]
+        atlas_path = root / sample["file"]
+        if atlas_path not in atlases:
+            atlases[atlas_path] = np.array(Image.open(atlas_path).convert("RGB"))
+        atlas = atlases[atlas_path]
+        x, y, width, height = sample["rect"]
+        tiles[tile_path.stem] = atlas[y:y + height, x:x + width]
+    return tiles
+
+
+SET_ROOT = {"interior": "interiors"}
+
+
+@lru_cache(maxsize=1)
+def source_root():
+    return HERE.parents[3] / "content" / "library"
+
+
+@lru_cache(maxsize=None)
+def tileset_spec(set_name: str) -> dict:
+    pack = SET_ROOT.get(set_name, f"terrain-{set_name}")
+    spec_path = source_root() / pack / "files" / "Tiles" / "library" / "scenery" / f"terrain-{set_name}.tkrtst"
+    return yaml.safe_load(spec_path.read_text())
 
 
 DIRS = ("n", "e", "s", "w", "ne", "se", "sw", "nw")
@@ -183,7 +209,8 @@ def reference_edges(tid: str, bits: dict) -> list[tuple[np.ndarray, str | None, 
     return selected
 
 
-def reference_align(frame: np.ndarray, contour: np.ndarray, axis: str, side: str):
+def reference_align(frame: np.ndarray, contour: np.ndarray, axis: str, side: str,
+                    corner: str | None = None):
     """Align a decoded source frame independently of the production painter."""
     transposed = axis.endswith("horizontal")
     fixed_line = axis.startswith("straight-")
@@ -197,10 +224,14 @@ def reference_align(frame: np.ndarray, contour: np.ndarray, axis: str, side: str
     valid = np.zeros(distance.shape, dtype=bool)
     x_coords = np.arange(source.shape[1])
     crossings_by_row = []
-    for values in distance:
+    for row, values in enumerate(distance):
         crossings = np.flatnonzero((values[:-1] >= 0) != (values[1:] >= 0))
-        crossings_by_row.append(
-            (crossings[0] if side in ("w", "n") else crossings[-1]) if crossings.size else None)
+        if crossings.size:
+            crossing = (crossings[np.abs(crossings - source_edges[row]).argmin()]
+                        if corner else crossings[0] if side in ("w", "n") else crossings[-1])
+            crossings_by_row.append(crossing)
+        else:
+            crossings_by_row.append(None)
     target_edge = (int(np.median([edge for edge in crossings_by_row if edge is not None]))
                    if fixed_line and any(edge is not None for edge in crossings_by_row) else None)
     for row, crossing in enumerate(crossings_by_row):
@@ -286,10 +317,18 @@ def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B):
             gy, gx = np.gradient(local_contour)
             for frame, axis, side in references:
                 if axis.startswith("arm-"):
-                    corner, edge_side = side.split(":")
-                    aligned, valid = reference_align(
-                        frame, local_contour, axis.removeprefix("arm-"), edge_side
+                    corner, _ = side.split(":")
+                    anchor_side = corner[1] if axis == "arm-horizontal" else corner[0]
+                    baseline, baseline_valid = reference_align(
+                        frame, local_contour, axis.removeprefix("arm-"), anchor_side
                     )
+                    aligned, valid = reference_align(
+                        frame, local_contour, axis.removeprefix("arm-"), anchor_side, corner=corner
+                    )
+                    aligned[[0, -1], :] = baseline[[0, -1], :]
+                    aligned[:, [0, -1]] = baseline[:, [0, -1]]
+                    valid[[0, -1], :] = baseline_valid[[0, -1], :]
+                    valid[:, [0, -1]] = baseline_valid[:, [0, -1]]
                     orientation = (np.abs(gy) >= np.abs(gx) if axis == "arm-horizontal"
                                    else np.abs(gx) > np.abs(gy))
                     valid &= (owners == corners.index(corner)) & orientation
@@ -324,11 +363,6 @@ def is_fill(bits: dict) -> bool:
     return all(bits.get(k, 0) for k in bt.CARD) and all(bits.get(d, 0) for d in bt.DIAG if d in bits)
 
 
-@lru_cache(maxsize=None)
-def tileset_spec(set_name: str) -> dict:
-    root = HERE.parents[3] / "content" / "library" / f"terrain-{set_name}" / "files"
-    spec_path = root / "Tiles" / "library" / "scenery" / f"terrain-{set_name}.tkrtst"
-    return yaml.safe_load(spec_path.read_text())
 
 
 def material_variants(material: str, set_name: str) -> list[int]:
@@ -362,6 +396,27 @@ def texture_for(tile_id: str) -> np.ndarray:
     material, variant = tile_id.rsplit("-", 1)
     asset = MATERIAL_DATA["materials"][material]["tiles"][int(variant) - 1]
     return np.array(Image.open(HERE / "materials" / f"{asset}.png").convert("RGB"))
+
+def check_interior_wood_seams() -> int:
+    """Compare every mixed wood-floor join with the authored material tile edges."""
+    tiles = tiles_of("interior")
+    variants = [f"wood-floor-{index}" for index in (1, 2, 3)]
+    sources = {tile_id: texture_for(tile_id) for tile_id in variants}
+    failures = 0
+    worst = 0
+    for first in variants:
+        for second in variants:
+            for axis in (0, 1):
+                actual_join = (np.take(tiles[first], -1, axis=axis).astype(int)
+                               - np.take(tiles[second], 0, axis=axis).astype(int))
+                source_join = (np.take(sources[first], -1, axis=axis).astype(int)
+                               - np.take(sources[second], 0, axis=axis).astype(int))
+                error = int(np.abs(actual_join - source_join).max())
+                worst = max(worst, error)
+                failures += int(error != 0)
+    print(f"wood-floor mixed joins: {len(variants) ** 2 * 2} source-anchored join checks"
+          f"  worst join pixel error {worst}")
+    return failures
 
 
 
@@ -434,8 +489,9 @@ def main() -> int:
                   + (f"  e.g. {example}" if worst else ""))
             if worst:
                 failures += 1
-    print("independent tile proof:", "FAILED" if failures else
-          "every legal pair's tiles match the source-based reference")
+    failures += check_interior_wood_seams()
+    print("independent seam proof:", "FAILED" if failures else
+          "every legal terrain pair and mixed wood-floor join match source references")
     return 1 if failures else 0
 
 

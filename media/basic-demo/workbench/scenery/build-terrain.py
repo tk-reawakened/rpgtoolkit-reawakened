@@ -109,8 +109,8 @@ def hash01(seed, w=S):
 
 # ----------------------------------------------------------------------- band styles
 def align_edge_frame(frame: np.ndarray, contour: np.ndarray, axis: str, side: str,
-                     fixed_line: bool = False):
-    """Align supplied edge pixels to the contour without moving a straight source edge."""
+                     fixed_line: bool = False, corner: str | None = None):
+    """Align source pixels; corner arms choose the crossing nearest their own edge."""
     transposed = axis == "horizontal"
     source = frame.transpose(1, 0, 2) if transposed else frame
     distance = contour.T if transposed else contour
@@ -123,10 +123,12 @@ def align_edge_frame(frame: np.ndarray, contour: np.ndarray, axis: str, side: st
     valid = np.zeros(distance.shape, dtype=bool)
     x_coords = np.arange(source.shape[1])
     crossings_by_row = []
-    for values in distance:
+    for row, values in enumerate(distance):
         crossings = np.flatnonzero((values[:-1] >= 0) != (values[1:] >= 0))
         if len(crossings):
-            crossings_by_row.append(crossings[0] if side in ("w", "n") else crossings[-1])
+            crossing = (crossings[np.abs(crossings - source_edges[row]).argmin()]
+                        if corner else crossings[0] if side in ("w", "n") else crossings[-1])
+            crossings_by_row.append(crossing)
         else:
             crossings_by_row.append(None)
     target_edge = (int(np.median([edge for edge in crossings_by_row if edge is not None]))
@@ -200,10 +202,19 @@ def paint(A, B, d, lit, style, seed, supplied_edge=None):
         gy, gx = np.gradient(dn)
         for edge_pixels, axis, side in supplied_edge:
             if axis.startswith("arm-"):
-                corner, edge_side = side.split(":")
-                aligned, valid = align_edge_frame(
-                    edge_pixels, dn, axis.removeprefix("arm-"), edge_side
+                corner, _ = side.split(":")
+                anchor_side = corner[1] if axis == "arm-horizontal" else corner[0]
+                baseline, baseline_valid = align_edge_frame(
+                    edge_pixels, dn, axis.removeprefix("arm-"), anchor_side
                 )
+                aligned, valid = align_edge_frame(
+                    edge_pixels, dn, axis.removeprefix("arm-"), anchor_side, corner=corner
+                )
+                # Keep shared tile borders on the stable side-selected alignment.
+                aligned[[0, -1], :] = baseline[[0, -1], :]
+                aligned[:, [0, -1]] = baseline[:, [0, -1]]
+                valid[[0, -1], :] = baseline_valid[[0, -1], :]
+                valid[:, [0, -1]] = baseline_valid[:, [0, -1]]
                 orientation = np.abs(gy) >= np.abs(gx) if axis == "arm-horizontal" else np.abs(gx) > np.abs(gy)
                 valid &= (owners == corners.index(corner)) & orientation
             elif axis.startswith("corner-"):

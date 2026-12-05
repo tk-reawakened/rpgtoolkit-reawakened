@@ -18,11 +18,6 @@
       "id": "cc0-1.0",
       "spdx": "CC0-1.0",
       "statement": "Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened project, to the extent the project holds rights in it. Images made with an AI image service are included on the service's output terms (see each source); whether copyright subsists in machine-generated output depends on the jurisdiction."
-    },
-    {
-      "id": "project-supplied",
-      "spdx": "NOASSERTION",
-      "statement": "Supplied to the project by Jensen for Epic 33. The Codex session of 2026-12-03 (01a23e8c-1b72-7253-9891-d80229060632) records these sheets arriving as clipboard-pasted images, and media/basic-demo/README.md records the buildings as supplied after the Gemini design exploration: the artwork was made outside the recorded sessions and its service terms are not in the repository. Recorded here rather than assumed: no separate licence grant is asserted, and the project's CC0 dedication covers these files only to the extent the project holds rights. Missing terms are not evidence of forbidden reuse; the owner directed that this art is used rather than replaced."
     }
   ],
   "sources": [
@@ -39,16 +34,14 @@
       "licence": "cc0-1.0"
     },
     {
-      "id": "terrain-supplied-and-generated",
-      "method": "imported",
-      "tool": "Python 3 with Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
-      "terms": "Supplied source tiles carry the project-supplied record (see project-supplied licence); generated material squares carry the OpenAI image-generation record and terms.",
+      "id": "terrain-cave-generated",
+      "method": "generated",
+      "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
+      "terms": "Generated material squares carry the OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which assign the user the rights in the output the service holds, as between the user and OpenAI.",
       "inputs": [
-        "media/basic-demo/workbench/terrain-samples/atlas.png (supplied 32-pixel samples)",
-        "media/basic-demo/workbench/house-ground/atlas.png (supplied 32-pixel samples)",
         "media/basic-demo/reference/scenery/terrain-materials.png and wall-materials.png (generated squares)"
       ],
-      "modifications": "Supplied 32-pixel ground samples are used as source textures with 2-pixel wrap blends. For shoreline and curb transitions, supplied edge frames are oriented for each exposed side and shifted scanline-by-scanline onto that side of the generated signed-distance contour; only unchanged source pixels within a 4.5-pixel contour band are composited. Generated surfaces use OpenAI-generated reference-guided squares: a half-size roll and 0.22 blend make them periodic; wood variants use horizontal offsets of 0, one-third and two-thirds; BOX resampling preserves each square at 32x32 and a restrained 64-color palette is applied before a 2-pixel wrap blend.",
+      "modifications": "Generated cave floor and wall materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. The floor-to-wall transition uses the authored depth/shadow treatment; this atlas uses no supplied bank or curb frames.",
       "licence": "cc0-1.0"
     },
     {
@@ -85,12 +78,12 @@
       "bytes": 24238,
       "sha256": "b870d399a5f884a903641990c92a8a690f4398c97c1d495f0ee11ec885e1e6bd",
       "purpose": "Atlas image.",
-      "source": "terrain-supplied-and-generated"
+      "source": "terrain-cave-generated"
     },
     {
       "path": "Notices/terrain-cave.md",
-      "bytes": 3635,
-      "sha256": "25f01da33409cce9da14e2ca6694b71bd67e8ad3dd25d25e070f5660ddf5e690",
+      "bytes": 2790,
+      "sha256": "2bf9054deb11edd5ba6353d81987efd8026b0e61cd0520d8f952626bacf7fcc4",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "documents"
     },
