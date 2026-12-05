@@ -1,0 +1,16 @@
+# Candidate: generic courier front design (proposal for review)
+
+One front-facing design for the generic **courier** townsperson role. A proposal, additive only; Hero/Mum and existing family
+art are untouched. No personal identity, ancestry or class is established.
+
+## Design
+
+a generic courier with a practical mustard-yellow jacket, dark trousers, brown boots and one large canvas backpack with a tied parcel; one hand on the strap. Normal rounded ears, no horns or tail, no weapon, armour, badge text or crown.
+
+## Scale and call
+
+- `derive-frames.py --tolerance 40 --body-height 55 --cell 32x64`: 55 px body, baseline 62, side margins as listed in
+  the derived JSON; `plate-cast.png` compares Hero, Mum and the courier at 1x/8x.
+- Session source and prompt are recorded in `provenance.json`; the CLI log has no image-load error. Agent model
+  `gpt-6.1-terra`; image backend `gpt-image`; OpenAI Terms of Use, effective 2026-01-01.
+- Turnaround, walk and any battle set only after review; no manifest wiring.
