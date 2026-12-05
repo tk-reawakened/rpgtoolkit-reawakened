@@ -28,6 +28,7 @@ REF = HERE.parents[1] / "reference" / "scenery"
 SAMPLES = HERE.parents[1] / "workbench"
 ARCHIVE = HERE.parents[1]                     # media/basic-demo
 OUT = HERE / "materials"
+OUTDOOR_MATERIALS = ("grass", "dirt", "sand", "stone", "water", "asphalt", "paving")
 SEAM_VARIANTS = {"grass": 4, "paving": 2}
 
 
@@ -209,14 +210,21 @@ def main() -> None:
     for material, record in manifest["materials"].items():
         source = np.array(Image.open(OUT / f"{record['tiles'][0]}.png").convert("RGB"), dtype=np.uint16)
         source_profiles[material] = (source[0].copy(), source[:, 0].copy())
-    endpoints = [edge for horizontal, vertical in source_profiles.values()
-                 for edge in (horizontal[0], horizontal[-1], vertical[0], vertical[-1])]
+    endpoints = [
+        pixel
+        for material in OUTDOOR_MATERIALS
+        for pixel in (
+            source_profiles[material][0][0], source_profiles[material][0][-1],
+            source_profiles[material][1][0], source_profiles[material][1][-1],
+        )
+    ]
     corner = min(endpoints, key=lambda candidate: (
         sum(int(np.abs(candidate.astype(np.int32) - other.astype(np.int32)).sum())
             for other in endpoints),
         tuple(int(channel) for channel in candidate),
     )).copy()
-    for horizontal, vertical in source_profiles.values():
+    for material in OUTDOOR_MATERIALS:
+        horizontal, vertical = source_profiles[material]
         horizontal[0] = horizontal[-1] = corner
         vertical[0] = vertical[-1] = corner
     for material, count in SEAM_VARIANTS.items():
@@ -236,8 +244,8 @@ def main() -> None:
             derived_ids.append(derived_id)
             manifest["derived"][derived_id] = {
                 "from": source_id,
-                "edgeProfiles": "canonical top row and left column from the first authored material tile",
-                "corner": "selected exact authored edge pixel with minimum total RGB distance",
+                "edgeProfiles": "canonical top row and left column from the first authored outdoor material tile",
+                "corner": "selected exact authored outdoor edge pixel with minimum total RGB distance",
             }
         if len(derived_ids) != count:
             raise SystemExit(f"{material}: expected {count} seam variants, found {len(derived_ids)}")

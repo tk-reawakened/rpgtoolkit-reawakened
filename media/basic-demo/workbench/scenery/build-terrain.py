@@ -323,6 +323,13 @@ TRANSITIONS = {
     "paving-on-grass": ("paving", "grass", None),
     "floor-in-cave-wall": ("cave-floor", "cave-wall", "B"),
 }
+EDGE_SCOPES = {
+    "outdoor": ("grass", "dirt", "sand", "stone", "water", "asphalt", "paving"),
+    "cave": ("cave-floor", "cave-wall"),
+}
+MATERIAL_SCOPE = {
+    material: scope for scope, materials in EDGE_SCOPES.items() for material in materials
+}
 EDGE_MATERIALS = {material for inside, outside, _ in TRANSITIONS.values()
                   for material in (inside, outside)}
 
@@ -480,17 +487,17 @@ def material_edge_profiles(mid: str) -> tuple[np.ndarray, np.ndarray]:
     source = art.texture(MATERIALS[mid][0][0]).astype(np.uint16)
     horizontal = source[0].copy()
     vertical = source[:, 0].copy()
-    corner = shared_corner_pixel()
+    corner = shared_corner_pixel(MATERIAL_SCOPE[mid])
     horizontal[0] = horizontal[-1] = corner
     vertical[0] = vertical[-1] = corner
     return horizontal.astype(np.uint8), vertical.astype(np.uint8)
 
 
-@lru_cache(maxsize=1)
-def shared_corner_pixel() -> np.ndarray:
-    """Select one exact authored edge pixel as the shared four-way corner."""
+@lru_cache(maxsize=None)
+def shared_corner_pixel(scope: str) -> np.ndarray:
+    """Choose a shared source corner only from materials in the same atlas."""
     endpoints = []
-    for mid in MATERIALS:
+    for mid in EDGE_SCOPES[scope]:
         source = art.texture(MATERIALS[mid][0][0])
         endpoints.extend((source[0, 0], source[0, -1], source[-1, 0], source[-1, -1]))
     return min(endpoints, key=lambda candidate: (
@@ -508,7 +515,7 @@ def normalize_material_edges(image: np.ndarray, mid: str) -> np.ndarray:
     result[-1, :] = horizontal
     result[:, 0] = vertical
     result[:, -1] = vertical
-    corner = shared_corner_pixel()
+    corner = shared_corner_pixel(MATERIAL_SCOPE[mid])
     result[0, 0] = result[0, -1] = result[-1, 0] = result[-1, -1] = corner
     return result
 
@@ -528,9 +535,11 @@ def normalize_transition_edges(image: np.ndarray, tid: str, bits: dict[str, int]
             result[:, 0] = vertical
         else:
             result[:, -1] = vertical
-    corner = shared_corner_pixel()
+    corner = shared_corner_pixel(MATERIAL_SCOPE[inside_material])
     result[0, 0] = result[0, -1] = result[-1, 0] = result[-1, -1] = corner
     return result
+
+
 
 
 def build_materials(atlas: Atlas, ids, variants=None):
@@ -580,12 +589,14 @@ def main() -> None:
     result = {}
 
     outdoor = Atlas("terrain-outdoor")
-    build_materials(outdoor, ["grass", "dirt", "sand", "stone", "water", "asphalt", "paving"])
+    base_variants = {"grass": range(4), "paving": range(2)}
+    build_materials(outdoor, ["grass", "dirt", "sand", "stone", "water", "asphalt", "paving"], base_variants)
     build_supplied_edges(outdoor, EDGE_FRAMES[:8])
     terrains = {}
     for tid, seed in (("dirt-on-grass", 101), ("water-on-grass", 202), ("road-on-paving", 303), ("paving-on-grass", 505)):
         terrains[tid] = build_transition(outdoor, tid, seed)
     build_supplied_edges(outdoor, EDGE_FRAMES[8:])
+    build_materials(outdoor, ["grass", "paving"], {"grass": range(4, 8), "paving": range(2, 4)})
     result["outdoor"] = {**outdoor.save(), "terrains": terrains}
 
     cave = Atlas("terrain-cave")

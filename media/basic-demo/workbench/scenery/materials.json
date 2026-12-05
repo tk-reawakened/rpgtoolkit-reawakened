@@ -1,33 +1,33 @@
 {
  "derived": {
   "grass-seam-1": {
-   "corner": "selected exact authored edge pixel with minimum total RGB distance",
-   "edgeProfiles": "canonical top row and left column from the first authored material tile",
+   "corner": "selected exact authored outdoor edge pixel with minimum total RGB distance",
+   "edgeProfiles": "canonical top row and left column from the first authored outdoor material tile",
    "from": "grass"
   },
   "grass-seam-2": {
-   "corner": "selected exact authored edge pixel with minimum total RGB distance",
-   "edgeProfiles": "canonical top row and left column from the first authored material tile",
+   "corner": "selected exact authored outdoor edge pixel with minimum total RGB distance",
+   "edgeProfiles": "canonical top row and left column from the first authored outdoor material tile",
    "from": "grass-tufts"
   },
   "grass-seam-3": {
-   "corner": "selected exact authored edge pixel with minimum total RGB distance",
-   "edgeProfiles": "canonical top row and left column from the first authored material tile",
+   "corner": "selected exact authored outdoor edge pixel with minimum total RGB distance",
+   "edgeProfiles": "canonical top row and left column from the first authored outdoor material tile",
    "from": "white-flowers"
   },
   "grass-seam-4": {
-   "corner": "selected exact authored edge pixel with minimum total RGB distance",
-   "edgeProfiles": "canonical top row and left column from the first authored material tile",
+   "corner": "selected exact authored outdoor edge pixel with minimum total RGB distance",
+   "edgeProfiles": "canonical top row and left column from the first authored outdoor material tile",
    "from": "yellow-flowers"
   },
   "paving-seam-1": {
-   "corner": "selected exact authored edge pixel with minimum total RGB distance",
-   "edgeProfiles": "canonical top row and left column from the first authored material tile",
+   "corner": "selected exact authored outdoor edge pixel with minimum total RGB distance",
+   "edgeProfiles": "canonical top row and left column from the first authored outdoor material tile",
    "from": "brick-road"
   },
   "paving-seam-2": {
-   "corner": "selected exact authored edge pixel with minimum total RGB distance",
-   "edgeProfiles": "canonical top row and left column from the first authored material tile",
+   "corner": "selected exact authored outdoor edge pixel with minimum total RGB distance",
+   "edgeProfiles": "canonical top row and left column from the first authored outdoor material tile",
    "from": "sidewalk-slab"
   }
  },

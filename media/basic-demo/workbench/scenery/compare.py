@@ -81,8 +81,8 @@ def terrain_tile(tile_id: str) -> Image.Image:
 
 
 def source_scene_pair() -> None:
-    scenes = [("woodland route (compiled scene)", HERE / "proof" / "woodland-route.png"),
-              ("village green (compiled scene)", HERE / "proof" / "village-green.png")]
+    scenes = [("woodland route (compiled 1x, no overlays)", HERE / "proof" / "woodland-route-clean.png"),
+              ("village green (compiled 1x, no overlays)", HERE / "proof" / "village-green-clean.png")]
     images = [(label, Image.open(path).convert("RGB")) for label, path in scenes]
     pad, label_h = 12, 20
     width = sum(image.width for _, image in images) + pad * 3

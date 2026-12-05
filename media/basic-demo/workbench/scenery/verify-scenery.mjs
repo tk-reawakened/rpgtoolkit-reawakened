@@ -120,7 +120,7 @@ function grid(width, height, pick) {
 const pickBy = (seed) => (options) => (x, y) => options[createHash("sha256").update(`${seed}:${x}:${y}`).digest()[0] % options.length];
 
 // ------------------------------------------------------------------ boards
-const GRASS = ["grass-1", "grass-2", "grass-3", "grass-4"].map((id) => T("terrain-outdoor", id));
+const GRASS = ["grass-5", "grass-6", "grass-7", "grass-8"].map((id) => T("terrain-outdoor", id));
 const WOOD = ["wood-floor-1", "wood-floor-2", "wood-floor-3"].map((id) => T("terrain-interior", id));
 const TILEFLOOR = [T("terrain-interior", "tile-floor-1")];
 const CAVEFLOOR = [T("terrain-cave", "cave-floor-1")];
@@ -145,7 +145,7 @@ const RETURNS = {
   "inn-taproom": { board: "village-green", at: [20, 13], program: "inn-return.prg" },
 };
 
-function scene({ name, width, height, pick, regions = [], placed = [], triggers = [], start, extraTiles = [] }) {
+function scene({ name, width, height, pick, regions = [], placed = [], triggers = [], start, extraTiles = [], tileOverrides = [] }) {
   const { cells, palette } = grid(width, height, pick);
   return {
     contract: "scene", version: "1.0.0-pre.2", name, projection: "2d",
@@ -153,6 +153,7 @@ function scene({ name, width, height, pick, regions = [], placed = [], triggers 
     floors: [{ id: "ground", tiles: runs(cells, width, height) }],
     tilePalette: palette,
     ...(regions.length ? { terrainRegions: regions } : {}),
+    ...(tileOverrides.length ? { tileOverrides } : {}),
     ...(placed.length ? { placedPacks: placed } : {}),
     ...(triggers.length ? { triggers } : {}),
     start,
@@ -215,7 +216,15 @@ function buildBoards(manifest) {
   // Village green: paving, road, the modern shop and other assemblies.
   const vw = 30, vh = 20;
   const square = (x, y) => x >= 3 && x <= 20 && y >= 3 && y <= 13;
-  const road = (x, y) => square(x, y) && y >= 9 && y <= 11;
+  const road = (x, y) => square(x, y) && x >= 5 && x <= 18 && y >= 9 && y <= 11;
+  const pavingBuffer = [];
+  for (let y = 3; y <= 13; y += 1) for (let x = 3; x <= 20; x += 1) {
+    if (road(x, y) || ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => road(x + dx, y + dy))) continue;
+    pavingBuffer.push({
+      floor: "ground", cell: [x, y],
+      tile: { tile: T("terrain-outdoor", `paving-${3 + ((x + y) % 2)}`) },
+    });
+  }
   const villagePlaced = placementsFor([
     ["house", "slate-porch-house", "scenery-buildings", "ground", 6 * 32, 6 * 32],
     ["cafe", "awning-cafe", "scenery-buildings", "ground", 15 * 32, 6 * 32],
@@ -239,7 +248,8 @@ function buildBoards(manifest) {
       { id: "square", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: "paving-on-grass" }, coverage: { shape: "tile-grid", spans: spansOf(square, vw, vh) } },
       { id: "road", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: "road-on-paving" }, coverage: { shape: "tile-grid", spans: spansOf(road, vw, vh) } },
     ],
-    placed: villagePlaced, triggers: villageDoors, start: { x: 3 * 32, y: 18 * 32, floor: "ground" },
+    placed: villagePlaced, triggers: villageDoors, tileOverrides: pavingBuffer,
+    start: { x: 3 * 32, y: 18 * 32, floor: "ground" },
   });
 
   // Cave room: cave floor with a rock wall all round, dressing and an exit.
@@ -386,13 +396,62 @@ async function tileImage(tilePath) {
   return { image, x, y, w, h };
 }
 
+async function checkCompiledOutdoorJoins(name, board, check) {
+  const tileCache = new Map();
+  const at = async (x, y) => {
+    const index = board.tileMatrix[y * board.sizeX + x];
+    if (!index) return null;
+    const reference = (board.lut[index] ?? "").split("\\").join("/");
+    const match = /^(.*)\.tst(\d+)$/.exec(reference);
+    if (!match || !match[1].includes("terrain-outdoor")) return null;
+    const setPath = `Tiles/${match[1]}.tkrtst`;
+    const tilePath = (await tileset(setPath)).get(Number(match[2]));
+    if (!tilePath) return null;
+    if (!tileCache.has(tilePath)) tileCache.set(tilePath, await tileImage(tilePath));
+    return { id: tilePath.split("/").at(-1).replace(/\.tkrtle$/, ""), sample: tileCache.get(tilePath) };
+  };
+  const edgeDifference = (first, second, direction) => {
+    for (let offset = 0; offset < 32; offset += 1) {
+      const a = direction === "east"
+        ? pixel(first.sample.image, first.sample.x + 31, first.sample.y + offset)
+        : pixel(first.sample.image, first.sample.x + offset, first.sample.y + 31);
+      const b = direction === "east"
+        ? pixel(second.sample.image, second.sample.x, second.sample.y + offset)
+        : pixel(second.sample.image, second.sample.x + offset, second.sample.y);
+      if (a.some((channel, index) => channel !== b[index])) return { offset, a, b };
+    }
+    return null;
+  };
+  let grassTiles = 0, joins = 0, mismatches = 0, firstMismatch = "";
+  for (let y = 0; y < board.sizeY; y += 1) for (let x = 0; x < board.sizeX; x += 1) {
+    const first = await at(x, y);
+    if (first?.id.startsWith("grass-")) {
+      grassTiles += 1;
+      if (!/^grass-[5-8]$/.test(first.id)) check(false, `${name}: compiled grass uses seam-compatible variant`, `${first.id} at (${x}, ${y})`);
+    }
+    for (const [dx, dy, direction] of [[1, 0, "east"], [0, 1, "south"]]) {
+      if (x + dx >= board.sizeX || y + dy >= board.sizeY) continue;
+      const second = await at(x + dx, y + dy);
+      if (first === null || second === null) continue;
+      joins += 1;
+      const difference = edgeDifference(first, second, direction);
+      if (difference) {
+        mismatches += 1;
+        if (!firstMismatch) firstMismatch = `${first.id} (${x},${y}) ${direction} ${second.id} (${x + dx},${y + dy}), offset ${difference.offset}: ${difference.a} != ${difference.b}`;
+      }
+    }
+  }
+  check(grassTiles > 0, `${name}: compiled scene uses appended seam-compatible grass`);
+  check(joins > 0 && mismatches === 0, `${name}: compiled outdoor tile joins match`, `${joins} joins, ${mismatches} mismatches${firstMismatch ? `; ${firstMismatch}` : ""}`);
+}
+
 function pixel(image, x, y) {
   if (x < 0 || y < 0 || x >= image.w || y >= image.h) return [0, 0, 0, 0];
   const at = (y * image.w + x) * 4;
   return [image.rgba[at], image.rgba[at + 1], image.rgba[at + 2], image.rgba[at + 3]];
 }
 
-async function renderBoard(name, board, built, library) {
+async function renderBoard(name, board, built, library, { overlays = true, suffix = "" } = {}) {
   const scale = 1;
   const width = board.sizeX * 32 * scale;
   const height = board.sizeY * 32 * scale;
@@ -454,29 +513,32 @@ async function renderBoard(name, board, built, library) {
   for (let x = 2; x < width; x += 1) if (x % 32 !== 0) { interior += step(x - 1, 0, x, 0); interiors += 1; }
   const seam = { boundary: boundary / Math.max(1, boundaries), interior: interior / Math.max(1, interiors) };
   seam.ratio = seam.boundary / Math.max(0.001, seam.interior);
-  // Overlays: collision red, walk-behind blue, door areas green.
-  const line = (a, b, colour, widthPx = 1) => {
-    const steps = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
-    for (let i = 0; i <= steps; i += 1) {
-      const x = Math.round(a[0] + ((b[0] - a[0]) * i) / (steps || 1));
-      const y = Math.round(a[1] + ((b[1] - a[1]) * i) / (steps || 1));
-      for (let d = 0; d < widthPx; d += 1) put(x * scale + d, y * scale, colour);
+  if (overlays) {
+    // Overlays: collision red, walk-behind blue, door areas green.
+    const line = (a, b, colour, widthPx = 1) => {
+      const steps = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+      for (let i = 0; i <= steps; i += 1) {
+        const x = Math.round(a[0] + ((b[0] - a[0]) * i) / (steps || 1));
+        const y = Math.round(a[1] + ((b[1] - a[1]) * i) / (steps || 1));
+        for (let d = 0; d < widthPx; d += 1) put(x * scale + d, y * scale, colour);
+      }
+    };
+    for (const vector of board.vectors) {
+      const colour = vector.type === 1 ? [255, 64, 64, 210] : vector.type === 2 ? [80, 140, 255, 160] : null;
+      if (!colour) continue;
+      for (let i = 1; i < vector.points.length; i += 1) line(xy(vector.points[i - 1]), xy(vector.points[i]), colour, 2);
     }
-  };
-  for (const vector of board.vectors) {
-    const colour = vector.type === 1 ? [255, 64, 64, 210] : vector.type === 2 ? [80, 140, 255, 160] : null;
-    if (!colour) continue;
-    for (let i = 1; i < vector.points.length; i += 1) line(xy(vector.points[i - 1]), xy(vector.points[i]), colour, 2);
+    for (const program of board.programs) {
+      if (program.points.length < 2) continue;
+      for (let i = 1; i < program.points.length; i += 1) line(xy(program.points[i - 1]), xy(program.points[i]), [80, 235, 120, 230], 2);
+      line(xy(program.points[program.points.length - 1]), xy(program.points[0]), [80, 235, 120, 230], 2);
+    }
   }
-  for (const program of board.programs) {
-    if (program.points.length < 2) continue;
-    for (let i = 1; i < program.points.length; i += 1) line(xy(program.points[i - 1]), xy(program.points[i]), [80, 235, 120, 230], 2);
-    line(xy(program.points[program.points.length - 1]), xy(program.points[0]), [80, 235, 120, 230], 2);
-  }
+  const outputName = `${name}${suffix}`;
   const png = encodeRgbaPng({ w: width, h: height, rgba: out }, (scanlines) => deflate(scanlines));
-  await writeFile(join(PROOF, `${name}.png`), png);
-  check(seam.ratio <= 2.5 && seam.boundary <= 24, `${name}: cell boundaries look continuous`, `boundary ${seam.boundary.toFixed(1)} vs interior ${seam.interior.toFixed(1)} (ratio ${seam.ratio.toFixed(2)})`);
-  return { png: `proof/${name}.png`, seam };
+  await writeFile(join(PROOF, `${outputName}.png`), png);
+  if (overlays) check(seam.ratio <= 2.5 && seam.boundary <= 24, `${name}: cell boundaries look continuous`, `boundary ${seam.boundary.toFixed(1)} vs interior ${seam.interior.toFixed(1)} (ratio ${seam.ratio.toFixed(2)})`);
+  return { png: `proof/${outputName}.png`, seam };
 }
 
 
@@ -514,6 +576,7 @@ for (const [name, sceneText] of Object.entries(boards)) {
   }
   const board = built.built.board;
   compiled[name] = board;
+  if (name === "woodland-route" || name === "village-green") await checkCompiledOutdoorJoins(name, board, check);
   const info = { ok: true, size: [board.sizeX, board.sizeY], images: board.images.length, vectors: board.vectors.length, programs: board.programs.length };
   report.boards[name] = info;
 
@@ -581,6 +644,10 @@ for (const [name, sceneText] of Object.entries(boards)) {
   }
   const render = await renderBoard(name, board, built, files);
   info.png = render.png; info.seam = render.seam;
+  if (name === "woodland-route" || name === "village-green") {
+    const clean = await renderBoard(`${name}-clean`, board, built, files, { overlays: false });
+    info.cleanPng = clean.png;
+  }
 }
 
 // Destination proof: every Send lands on a walkable tile of the built target board.

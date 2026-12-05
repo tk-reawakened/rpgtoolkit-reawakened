@@ -45,6 +45,13 @@ REFERENCE_MATERIALS = {
     "paving-on-grass": ("paving", "grass"),
     "floor-in-cave-wall": ("cave-floor", "cave-wall"),
 }
+EDGE_SCOPES = {
+    "outdoor": ("grass", "dirt", "sand", "stone", "water", "asphalt", "paving"),
+    "cave": ("cave-floor", "cave-wall"),
+}
+MATERIAL_SCOPE = {
+    material: scope for scope, materials in EDGE_SCOPES.items() for material in materials
+}
 MATERIAL_DATA = json.loads((HERE / "materials.json").read_text())
 
 
@@ -428,21 +435,21 @@ def texture_for(tile_id: str) -> np.ndarray:
 
 @lru_cache(maxsize=None)
 def source_edge_profiles(material: str) -> tuple[np.ndarray, np.ndarray]:
-    """Derive canonical shared profiles independently from the generated material sources."""
+    """Derive canonical shared profiles from the same material family as production."""
     source = texture_for(f"{material}-1").astype(np.uint16)
     horizontal = source[0].copy()
     vertical = source[:, 0].copy()
-    corner = source_corner_pixel().astype(np.uint16)
+    corner = source_corner_pixel(MATERIAL_SCOPE[material]).astype(np.uint16)
     horizontal[0] = horizontal[-1] = corner
     vertical[0] = vertical[-1] = corner
     return horizontal.astype(np.uint8), vertical.astype(np.uint8)
 
 
-@lru_cache(maxsize=1)
-def source_corner_pixel() -> np.ndarray:
-    """Select one exact authored edge pixel as the shared four-way corner."""
+@lru_cache(maxsize=None)
+def source_corner_pixel(scope: str) -> np.ndarray:
+    """Select one exact authored edge pixel within a material family."""
     endpoints = []
-    for material in MATERIAL_DATA["materials"]:
+    for material in EDGE_SCOPES[scope]:
         source = texture_for(f"{material}-1")
         endpoints.extend((source[0, 0], source[0, -1], source[-1, 0], source[-1, -1]))
     return min(endpoints, key=lambda candidate: (
@@ -465,7 +472,8 @@ def source_edge_paint(tile: np.ndarray, edges: dict[str, str]) -> np.ndarray:
             result[:, 0] = vertical
         else:
             result[:, -1] = vertical
-    corner = source_corner_pixel()
+    scope = MATERIAL_SCOPE[next(iter(edges.values()))]
+    corner = source_corner_pixel(scope)
     result[0, 0] = result[0, -1] = result[-1, 0] = result[-1, -1] = corner
     return result
 
@@ -602,11 +610,11 @@ def write_scene_proof(rows) -> None:
                 proof.paste(scaled, (x + offset, y + label_h))
     path = HERE / "proof" / "edge-painter-scenes.png"
     proof.save(path)
-    print(f"whole-scene visual proof: {path.relative_to(HERE)} {proof.size}")
+    print(f"2x2 occupancy tile-assembly panels: {path.relative_to(HERE)} {proof.size}")
 
 
 def check_whole_scenes() -> int:
-    """Assemble every 2x2 source occupancy scene from retained tile states and variants."""
+    """Assemble all 2x2 occupancy combinations from independently rendered tile samples."""
     failures = 0
     scene_count = 0
     proof_rows = []
@@ -669,7 +677,7 @@ def check_whole_scenes() -> int:
                 )
         proof_rows.append((tid, proof_examples))
     write_scene_proof(proof_rows)
-    print(f"whole-scene proof: {scene_count} 2x2 occupancy scenes, "
+    print(f"2x2 occupancy tile assembly: {scene_count} cases, "
           f"{failures} output or shared-edge errors")
     return failures
 
@@ -682,7 +690,7 @@ def check_seam_compatible_sources() -> int:
         assets = MATERIAL_DATA["materials"][material]["tiles"]
         derived = MATERIAL_DATA.get("derived", {})
         edge_profile = source_edge_profiles(material)
-        corner = source_corner_pixel()
+        corner = source_corner_pixel("outdoor")
         for index, asset in enumerate(assets, start=1):
             tile_id = f"{material}-{index}"
             tile = texture_for(tile_id)
@@ -766,14 +774,14 @@ def main() -> int:
                   + (f"  e.g. {example}" if worst else ""))
             if worst or shared_edge_errors:
                 failures += 1
-    print(f"omitted-diagonal source-board differences: {omitted_diagonal_differences}")
+    print(f"omitted-diagonal differences after reduced-state sampling: {omitted_diagonal_differences}")
     if omitted_diagonal_differences:
         failures += 1
     failures += check_seam_compatible_sources()
     failures += check_interior_wood_seams()
     failures += check_whole_scenes()
-    print("independent tile-output and whole-scene proof:", "FAILED" if failures else
-          "reduced-neighborhood tiles, shared edges, whole scenes and mixed wood-floor joins match source references")
+    print("independent tile-output and occupancy proof:", "FAILED" if failures else
+          "reduced-neighborhood tiles, shared edges, occupancy samples and mixed wood-floor joins match source references")
     return 1 if failures else 0
 
 

@@ -12,10 +12,11 @@
       "reachableCells": 804,
       "png": "proof/woodland-route.png",
       "seam": {
-        "boundary": 5.819878472222222,
-        "interior": 6.764157480069752,
-        "ratio": 0.86039961212763
-      }
+        "boundary": 2.693303571428571,
+        "interior": 7.053974370951673,
+        "ratio": 0.381813631549275
+      },
+      "cleanPng": "proof/woodland-route-clean.png"
     },
     "village-green": {
       "ok": true,
@@ -29,10 +30,11 @@
       "reachableCells": 543,
       "png": "proof/village-green.png",
       "seam": {
-        "boundary": 11.066379310344828,
-        "interior": 8.073812006637967,
-        "ratio": 1.3706511002790864
-      }
+        "boundary": 4.684177442528735,
+        "interior": 8.43269925098672,
+        "ratio": 0.5554778254401321
+      },
+      "cleanPng": "proof/village-green-clean.png"
     },
     "cave-room": {
       "ok": true,
@@ -46,9 +48,9 @@
       "reachableCells": 187,
       "png": "proof/cave-room.png",
       "seam": {
-        "boundary": 6.242520363408522,
-        "interior": 7.298831881298561,
-        "ratio": 0.855276633978024
+        "boundary": 1.1030310150375942,
+        "interior": 7.408260971997845,
+        "ratio": 0.14889203001985105
       }
     },
     "shop-interior": {
@@ -104,6 +106,16 @@
     }
   },
   "checks": [
+    {
+      "ok": true,
+      "label": "woodland-route: compiled scene uses appended seam-compatible grass",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: compiled outdoor tile joins match",
+      "detail": "1668 joins, 0 mismatches"
+    },
     {
       "ok": true,
       "label": "woodland-route: cottage collision and walk-behind",
@@ -267,7 +279,17 @@
     {
       "ok": true,
       "label": "woodland-route: cell boundaries look continuous",
-      "detail": "boundary 5.8 vs interior 6.8 (ratio 0.86)"
+      "detail": "boundary 2.7 vs interior 7.1 (ratio 0.38)"
+    },
+    {
+      "ok": true,
+      "label": "village-green: compiled scene uses appended seam-compatible grass",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: compiled outdoor tile joins match",
+      "detail": "1150 joins, 0 mismatches"
     },
     {
       "ok": true,
@@ -392,7 +414,7 @@
     {
       "ok": true,
       "label": "village-green: cell boundaries look continuous",
-      "detail": "boundary 11.1 vs interior 8.1 (ratio 1.37)"
+      "detail": "boundary 4.7 vs interior 8.4 (ratio 0.56)"
     },
     {
       "ok": true,
@@ -472,7 +494,7 @@
     {
       "ok": true,
       "label": "cave-room: cell boundaries look continuous",
-      "detail": "boundary 6.2 vs interior 7.3 (ratio 0.86)"
+      "detail": "boundary 1.1 vs interior 7.4 (ratio 0.15)"
     },
     {
       "ok": true,
