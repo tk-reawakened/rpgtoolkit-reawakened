@@ -1,0 +1,77 @@
+{
+  "designStatus": "proposal; role established, appearance/ancestry/class not established",
+  "command": "codex exec --skip-git-repo-check -C /tmp/tkr-destiny -i <hero atlas> -i <mum atlas> -i <Pip source-v2.png> - < prompt-front.txt",
+  "agentModel": "gpt-6.1-terra",
+  "agentModelNote": "Codex CLI agent model; not evidence of the image backend version.",
+  "imageBackend": "gpt-image",
+  "imageBackendNote": "Identifier reported for the image tool; exact version not exposed.",
+  "session": "01a246ed-b629-7c23-ad20-b1779a9cc6c1",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/prompt-front.txt",
+    "sha256": "25e9da8510097229d41078d3661d6920da309fb457a8459e7a8cfd85b411539f",
+    "bytes": 1174
+  },
+  "inputs": [
+    {
+      "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+      "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+      "bytes": 43408
+    },
+    {
+      "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+      "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11",
+      "bytes": 50073
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-v2.png",
+      "sha256": "82f37ce6155f6aea6c638ddf705b43ff5c39d84576c31913891b14ccdbb5b353",
+      "bytes": 1291939
+    }
+  ],
+  "output": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-front.png",
+    "sha256": "dd095695ba6112b8ca536f908ec42f1b57d1887817dd5ee7a7c65aa2f9bc2325",
+    "bytes": 1307646,
+    "width": 1210,
+    "height": 1300
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-front.png",
+    "sourceSize": [
+      1210,
+      1300
+    ],
+    "sourceCrop": null,
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-front-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      4,
+      8,
+      28,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0542,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.054 for the whole sheet, binary alpha, baseline 62."
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-front-32x64.png",
+    "sha256": "fbe51af00fd405c9b08f7518a5cfc2ecc20b383da22bd6a2b01c39f312d2f82e",
+    "bytes": 3359
+  },
+  "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content': the user owns the Output and OpenAI assigns its rights; output may not be unique. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T15:59:58+00:00"
+}
