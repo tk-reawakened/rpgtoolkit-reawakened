@@ -48,7 +48,7 @@ Fantasy grew up, got broadband, and now has a school board. Phones, magic, slime
 
 Recognisable small-town places carry the fantasy details. Potions sit in a drinks fridge. Enchanted fencing blades need a safety charm. Slimes wear rival-school colours. This is one world, not separate modern and fantasy zones.
 
-**Optional content, not a Demo requirement:** keep the modern-fantasy town direction above. A modern trailer or wagon, and a street-food stand selling Health Burgers and Mana Dogs, are possible playful additions—not a reason to replace existing art or required starter content.
+**Optional content, not a Demo requirement:** extend the modern-fantasy town with restaurants, hotels, bars, convenience stores, grocery stores, and a parody big-box superstore using generic, non-branded, MIT-licensed art. Health Burgers and Mana Dogs street-food vendors and a modern trailer or wagon are further playful concepts. These are creative direction, not claims that stock art exists or immediate deliverables; do not use unauthorized real-world trademarks or replace approved originals.
 
 **Reusable-library extras:** less-futuristic or more traditional artwork can stay available as separately selectable creator content, distinct from the Demo's modern-fantasy theme. Preserve the supplied originals and their provenance; do not mix standalone cart or well candidates with released-sheet art or claim rights clearance without evidence. Any newly made modern trailer needs its own asset identity and provenance.
 
