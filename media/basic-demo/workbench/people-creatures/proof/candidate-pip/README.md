@@ -96,6 +96,20 @@ satchel/potion cluster collapsed into spots at 1× (#4660, #4661). Kept for comp
 Review both footfalls at 1x before the full walk set is derived. Hero and Mum stay untouched; no family/manifest
 wiring until acceptance.
 
+## In-game moving proof (real compositor, 1x)
+
+`moving-walk-proof.mjs` composes the stock example village board through the project's `composeBoard` and `rasterize`
+at 320x240, scrolls the camera (x 32 -> 74), and draws the four walk cels as image sprites at 32x64 in the world. Eight
+frames cover two cycles at the 0.15 s delay:
+
+- `moving/moving-game.gif` is the 1x playback; `moving-game-2x.gif` is a 2x review copy; `moving-game-strip.png`
+  shows A/C/B/D at 2x.
+- Checks (`moving/moving-proof.json`): 66,441 terrain channel values change between the first and last frame; the
+  sprite stays at screen rect x 160-191, y 63-126 while the terrain scrolls; 2,016 sprite pixels change A->C; 3 of 4
+  fixed terrain sample points change between frames 0 and 2.
+- This proves the cels in a moving, scrolling game composition with the real engine, **not** a Demo scene or a story
+  acceptance: the board is the stock example village, and the harness is a proof script.
+
 ## Next (only after independent review of this slice)
 
 Build the full walk set and the remaining support poses, one reviewed slice at a time.

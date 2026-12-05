@@ -1,0 +1,78 @@
+{
+  "note": "Real in-game composition: village board through composeBoard + rasterize at 1x, camera scrolling, Pip walk cels drawn as an image sprite.",
+  "viewport": {
+    "width": 320,
+    "height": 240
+  },
+  "frames": [
+    {
+      "i": 0,
+      "cameraX": 32,
+      "worldX": 208,
+      "cel": "pip-walk-a-32x64.png",
+      "file": "frame-0.png"
+    },
+    {
+      "i": 1,
+      "cameraX": 38,
+      "worldX": 214,
+      "cel": "pip-walk-c-32x64.png",
+      "file": "frame-1.png"
+    },
+    {
+      "i": 2,
+      "cameraX": 44,
+      "worldX": 220,
+      "cel": "pip-walk-b-32x64.png",
+      "file": "frame-2.png"
+    },
+    {
+      "i": 3,
+      "cameraX": 50,
+      "worldX": 226,
+      "cel": "pip-walk-d-32x64.png",
+      "file": "frame-3.png"
+    },
+    {
+      "i": 4,
+      "cameraX": 56,
+      "worldX": 232,
+      "cel": "pip-walk-a-32x64.png",
+      "file": "frame-4.png"
+    },
+    {
+      "i": 5,
+      "cameraX": 62,
+      "worldX": 238,
+      "cel": "pip-walk-c-32x64.png",
+      "file": "frame-5.png"
+    },
+    {
+      "i": 6,
+      "cameraX": 68,
+      "worldX": 244,
+      "cel": "pip-walk-b-32x64.png",
+      "file": "frame-6.png"
+    },
+    {
+      "i": 7,
+      "cameraX": 74,
+      "worldX": 250,
+      "cel": "pip-walk-d-32x64.png",
+      "file": "frame-7.png"
+    }
+  ],
+  "checks": {
+    "frames": 8,
+    "terrainPixelsChangedFirstToLast": 66441,
+    "spriteScreenRect": {
+      "x": 160,
+      "y": 63,
+      "w": 32,
+      "h": 64
+    },
+    "spritePixelsChangedAtoC": 2012,
+    "terrainSampleChanges0to2": 3,
+    "opaquePixelsFrame0": 76800
+  }
+}

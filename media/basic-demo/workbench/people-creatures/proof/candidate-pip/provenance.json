@@ -878,5 +878,52 @@
     },
     "note": "Rendered and verified at the project walk delay (0.15 s): ANM round-trip (4 frames, delay 0.15) and GIF 4x150 ms. Sole left-edge slide 0 px per stance pair; full-cycle max head-centre motion 1.15 px (C->B 0.03). Shading is softer than the cast; no exact finish match claimed.",
     "recordedAt": "2026-12-05T15:56:41+00:00"
+  },
+  "movingProof": {
+    "script": {
+      "path": "media/basic-demo/workbench/people-creatures/moving-walk-proof.mjs",
+      "sha256": "ca39f027044b443f8e29e290ee24e11b0dd3ac9eee7c84ded3f1c3292363cd64",
+      "bytes": 7761
+    },
+    "board": "golden/scenes/S-01c.json -> docs/spec/examples/game/Game/Example/Boards/village.brd (stock example, not the Demo)",
+    "viewport": {
+      "width": 320,
+      "height": 240
+    },
+    "frames": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/moving-proof.json",
+      "sha256": "35b4c7feef7451e26894ebd8e303084bcde6c050c4673a586aa9be2d671571e1",
+      "bytes": 1580
+    },
+    "gif": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/moving-game.gif",
+      "sha256": "d8767400f882601b84dcaaa30890a9a7fc681a667e6a955ae218a3cbd26a3ec3",
+      "bytes": 389282
+    },
+    "gif2x": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/moving-game-2x.gif",
+      "sha256": "4c18bd0c84232ea2a8a4deb9de86d09c79a9480836076111b4750ad06a28e284",
+      "bytes": 1042923
+    },
+    "strip": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/moving-game-strip.png",
+      "sha256": "c02cc69026a682977311ccc20de76aab4568335867a5776efae1305e7317a5ba",
+      "bytes": 67429
+    },
+    "checks": {
+      "frames": 8,
+      "terrainPixelsChangedFirstToLast": 66441,
+      "spriteScreenRect": {
+        "x": 160,
+        "y": 63,
+        "w": 32,
+        "h": 64
+      },
+      "spritePixelsChangedAtoC": 2012,
+      "terrainSampleChanges0to2": 3,
+      "opaquePixelsFrame0": 76800
+    },
+    "note": "Real core compositor + rasterizer, camera-scrolling terrain, image-sprite walk cels at 1x. Proof harness only; no Demo scene or story acceptance is claimed.",
+    "recordedAt": "2026-12-05T16:02:11+00:00"
   }
 }
