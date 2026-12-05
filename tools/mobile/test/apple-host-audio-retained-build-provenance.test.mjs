@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { writeZipArchive } from "@tk-reawakened/core";
+import { writeDistributionPackage, writeZipArchive } from "@tk-reawakened/core";
 import {
   COMPRESSED_AUDIO_FIXTURES,
   INVALID_AUDIO_ASSET,
@@ -26,13 +26,29 @@ function makePackageBytes({ omit, alter } = {}) {
     bytes: readFileSync(join(fixtureRoot, file)),
   }));
   files.push({ path: INVALID_AUDIO_ASSET, bytes: INVALID_AUDIO_BYTES });
+  files.push({ path: "Prg/main.prg", bytes: Buffer.from("playable test game\n") });
   if (alter !== undefined) {
     const entry = files.find(({ path }) => path === alter);
     entry.bytes = Buffer.from(entry.bytes);
     entry.bytes[0] ^= 1;
   }
   const included = omit === undefined ? files : files.filter(({ path }) => path !== omit);
-  const result = writeZipArchive(included);
+  const result = writeDistributionPackage({
+    files: included,
+    manifest: { schema: 1, main: "Prg/main.prg", index: included.map(({ path }) => path) },
+  });
+  assert.equal(result.ok, true, result.ok ? "" : result.error.message);
+  return result.value;
+}
+
+function makeFixtureOnlyPackage() {
+  const fixtureRoot = join(repoRoot, "tools/browser/fixtures/host-audio");
+  const files = COMPRESSED_AUDIO_FIXTURES.map(({ file }) => ({
+    path: `Media/${file}`,
+    bytes: readFileSync(join(fixtureRoot, file)),
+  }));
+  files.push({ path: INVALID_AUDIO_ASSET, bytes: INVALID_AUDIO_BYTES });
+  const result = writeZipArchive(files);
   assert.equal(result.ok, true, result.ok ? "" : result.error.message);
   return result.value;
 }
@@ -131,13 +147,14 @@ test("rejects missing or altered pinned archive members even with matching whole
     makePackageBytes({ alter: "Media/host-vorbis.ogg" }),
     makePackageBytes({ omit: INVALID_AUDIO_ASSET }),
     makePackageBytes({ alter: INVALID_AUDIO_ASSET }),
+    makeFixtureOnlyPackage(),
     Buffer.from("not a TPK archive"),
   ]) {
     const { report, retainedBuild } = proofFixture(packageBytes);
     assert.equal(report.packageSha256, hash(packageBytes));
     assert.equal(report.resourceObservations.package.sha256, hash(packageBytes));
     assert.throws(() => verifyAppleProofRetainedBuildProvenance(report, retainedBuild),
-      /valid TPK archive|pinned identity/u);
+      /valid TPK archive|valid distribution package|pinned identity/u);
   }
 });
 

@@ -1,4 +1,4 @@
-import { readZip } from "@tk-reawakened/core";
+import { loadPackage, readDistributionManifest } from "@tk-reawakened/core";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -44,10 +44,12 @@ export function readAppleProofRetainedBuildFromDirectory(distDirectory) {
 }
 
 function verifyRetainedPackage(packageBytes) {
-  const parsed = readZip(packageBytes, "retained demo.tpk");
-  if (!parsed.ok) throw new Error(`retained package is not a valid TPK archive: ${parsed.error.message}`);
+  const loaded = loadPackage({ kind: "tpk", name: "retained demo.tpk", bytes: packageBytes });
+  if (!loaded.ok) throw new Error(`retained package is not a valid TPK archive: ${loaded.error.message}`);
+  const manifest = readDistributionManifest(loaded.value);
+  if (!manifest.ok) throw new Error(`retained package is not a valid distribution package: ${manifest.error.message}`);
   const members = new Map();
-  for (const { path, bytes } of parsed.value) {
+  for (const { path, bytes } of loaded.value.files) {
     const key = path.replaceAll("\\", "/").replace(/^\/+/, "").toLowerCase();
     if (members.has(key)) throw new Error(`retained package contains duplicate member ${path}`);
     members.set(key, bytes);

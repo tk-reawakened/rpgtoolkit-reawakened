@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-import { writeZipArchive } from "@tk-reawakened/core";
+import { writeDistributionPackage, writeZipArchive } from "@tk-reawakened/core";
 import { addCompressedAudioProofAssets, COMPRESSED_AUDIO_FIXTURES, INVALID_AUDIO_ASSET, INVALID_AUDIO_BYTES } from "../compressed-audio-proof-package.mjs";
 import { observedCapacitorIosIdentity } from "../apple-host-audio-runtime-identity.mjs";
 
@@ -15,7 +15,17 @@ const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../.
 const cliPath = join(repositoryRoot, "tools/mobile/review-apple-audio-attestation.mjs");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const bytesIdentity = (bytes) => ({ sha256: hash(bytes), size: bytes.length });
-function realTpkBytes() {
+function realTpkBytes(files, main) {
+  const entries = [...files].map(([path, bytes]) => ({ path, bytes }));
+  const result = writeDistributionPackage({
+    files: entries,
+    manifest: { schema: 1, main, index: entries.map(({ path }) => path) },
+  });
+  assert.equal(result.ok, true, result.ok ? "" : result.error.message);
+  return result.value;
+}
+
+function fixtureOnlyTpkBytes() {
   const fixtureRoot = join(repositoryRoot, "tools/browser/fixtures/host-audio");
   const files = COMPRESSED_AUDIO_FIXTURES.map(({ file }) => ({
     path: `Media/${file}`,
@@ -151,7 +161,7 @@ test("iOS attestation CLI reviews a native-shaped capture and retained build art
       playerOriginalSha256: playerProvenance.playerOriginalSha256,
       playerInstrumentedSha256: playerProvenance.playerInstrumentedSha256,
     }));
-    const packageBytes = realTpkBytes();
+    const packageBytes = realTpkBytes(assets, packageMetadata.scriptPath);
     const resources = {
       player: bytesIdentity(instrumentedPlayerBytes),
       worklet: bytesIdentity(instrumentedWorkletBytes),
@@ -162,7 +172,7 @@ test("iOS attestation CLI reviews a native-shaped capture and retained build art
     };
     const report = syntheticCapturedReport(packageMetadata, resources);
     const reportPath = join(directory, "original-report.json");
-    const reportBytes = Buffer.from(JSON.stringify(report));
+    let reportBytes = Buffer.from(JSON.stringify(report));
     writeFileSync(reportPath, reportBytes);
 
     const bundleIdentifier = "org.example.tkreawakened";
@@ -215,6 +225,24 @@ test("iOS attestation CLI reviews a native-shaped capture and retained build art
     assert.equal(review.fixtures.length, packageMetadata.fixtures.length);
     assert.ok(review.fixtures.every((fixture) => fixture.status === "played"));
     assert.equal(review.unsupportedControl.code, "format.unsupported");
+
+    const fixtureOnlyPackage = fixtureOnlyTpkBytes();
+    const fixtureOnlyIdentity = bytesIdentity(fixtureOnlyPackage);
+    report.packageSha256 = fixtureOnlyIdentity.sha256;
+    report.packageSize = fixtureOnlyIdentity.size;
+    report.package = fixtureOnlyIdentity;
+    report.resourceObservations.package = fixtureOnlyIdentity;
+    reportBytes = Buffer.from(JSON.stringify(report));
+    writeFileSync(reportPath, reportBytes);
+    writeFileSync(join(appRoot, "public/public/demo.tpk"), fixtureOnlyPackage);
+    attestation.reportSha256 = hash(reportBytes);
+    writeFileSync(attestationPath, JSON.stringify(attestation));
+    rmSync(artifactPath, { force: true });
+    execFileSync("zip", ["-q", "-r", artifactPath, "Payload"], { cwd: artifactRoot });
+    assert.throws(
+      () => execFileSync(process.execPath, [cliPath, reportPath, attestationPath], { encoding: "utf8" }),
+      (error) => String(error.stderr).includes("not a valid distribution package"),
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
