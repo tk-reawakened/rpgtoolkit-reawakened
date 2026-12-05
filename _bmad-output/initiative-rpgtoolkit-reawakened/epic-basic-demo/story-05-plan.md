@@ -288,3 +288,17 @@ scenes; no broader coverage is asserted.
 - Theme subset installation and #4585 remain gated on 33.2 and are not claimed. Supplied-art upstream
   rights remain unresolved; PR #4560 stays draft. Scene coverage is still 2/12 additions and geometry
   3 additions.
+
+## Action feedback blocker (2026-12-05)
+
+The stock-action dispatch test now asserts exact callback sequences once, after the action resolves:
+attack (rune-seal), an ally support action (arcane-ward, ally SMP 10→15, HP 20), and item heal
+(sunburst-heal, HP 10→15). Focused test duration is 82 ms.
+
+This is **not** claimed as visible battle feedback. The production `stock_battle` default
+`animate` returns without drawing (`stock/stock_battle/startup.prg:482–485`), no shipped battle UI
+binds a renderer for the released clips, and the test overrides the hook with a string recorder. A
+visible proof needs a production binding of the supported hook in the battle screen plus a captured
+battle frame; that is not present in this revision and is left as a concrete blocker rather than
+simulated with labels or the gallery. The garden-arch gate now requires the actor centre at x
+298–302 with at least one crossing sample, so the full 30 px base fits the 34 px opening.

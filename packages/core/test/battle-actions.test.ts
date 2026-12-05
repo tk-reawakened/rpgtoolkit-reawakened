@@ -636,20 +636,22 @@ test("special move presentation order: user stance animation, move animation, pr
   ok(result.requested.includes("hero.tem"), "the stance file is read from the user's actor.source asset");
 });
 
-test("released attack, support and heal effect clips start when the stock battle action resolves", () => {
+test("released attack, support and heal effect clip dispatch is exact after the stock battle action resolves", () => {
   const attack = run({
     scenario: "special", file: "fire.spc", hookmode: "record",
     attacker: { smp: 20 }, target: { hp: 20, smp: 20 },
     assets: specialAssets({ fp: 5, targetSmp: 0, cost: 1, animation: "library/effects/rune-seal.anm" }),
   });
-  ok(attack.state.vm.globals.order.includes(`library/effects/rune-seal.anm@${TARGET}:15:20;`), `attack order: ${attack.state.vm.globals.order}`);
+  equal(attack.state.vm.globals.order, `cast.anm@${ATTACKER}:20:19;library/effects/rune-seal.anm@${TARGET}:15:20;`, "one attack callback after the resolved damage");
 
   const support = run({
     scenario: "special", file: "fire.spc", hookmode: "record",
-    attacker: { smp: 20 }, target: { hp: 20, smp: 20 },
-    assets: specialAssets({ fp: 1, targetSmp: -5, cost: 1, animation: "library/effects/arcane-ward.anm" }),
+    attacker: { smp: 20 }, target: { kind: "party", hp: 20, maxHp: 20, smp: 10, maxSmp: 20 },
+    assets: specialAssets({ fp: 0, targetSmp: -5, cost: 1, animation: "library/effects/arcane-ward.anm" }),
   });
-  ok(support.state.vm.globals.order.includes(`library/effects/arcane-ward.anm@${TARGET}:19:20;`), `support order: ${support.state.vm.globals.order}`);
+  equal(support.state.vm.globals.order, `cast.anm@${ATTACKER}:20:19;library/effects/arcane-ward.anm@${TARGET}:20:15;`, "one support callback after the ally SMP change");
+  equal(stat(support.state, TARGET, "hp"), 20);
+  equal(stat(support.state, TARGET, "smp"), 15, "support raises the ally from 10 to 15 SMP");
 
   const inventory: GameState["inventory"] = {
     ...createGameState({ seed: 2 }).inventory,

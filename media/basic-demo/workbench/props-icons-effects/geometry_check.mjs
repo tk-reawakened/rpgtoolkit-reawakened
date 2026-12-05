@@ -72,7 +72,7 @@ for (const [asset, packPath, expectedBlocked, direction, startX, startY, passThr
     x = nextX; y = nextY;
   }
   const traversed = passThrough === true && y < 260;
-  const stayedInOpening = passThrough !== true || crossingXs.every((crossingX) => crossingX >= 283 && crossingX <= 317);
+  const stayedInOpening = passThrough !== true || (crossingXs.length > 0 && crossingXs.every((crossingX) => crossingX >= 298 && crossingX <= 302));
   results.push({ asset, direction, expectedBlocked, blocked, blockedByVector, blockedBy, traversed, stayedInOpening, crossingXs, passThrough: passThrough === true, x, y, solidVectors: board.vectors.filter((v) => v.type === 1).length, underVectors: board.vectors.filter((v) => v.type === 2).length });
 }
 const report = { schema: "tkr.geometry-review", version: 1, note: "Solid footprints are authored for ground-standing supplied assets; wall-mounted assets intentionally have none. Tall ground lamps now carry foot-triggered walk-behind; garden-arch clearance and fore/aft vehicle blocking are exercised by movement-phase cases.", results };
