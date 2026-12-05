@@ -101,7 +101,6 @@ A theme can install editor-only documents without putting them in the game packa
 1. Only `kind: "theme"` may carry `authoring`; every key is a direct dependency and every value is a path in that dependency's manifest.
 2. `authoring` and `selection` are independent maps. Their selected paths union per dependency; a full route still wins over both. Duplicates are refused at parse time inside one map and deduplicated across the two.
 3. Only `.tkrpack` native asset-pack stamp documents are supported by `authoring`. An exporter-stripped `.tkrscn`, `.tkrTst`, `.spec.prg` or other file is refused; `.tkrscn` in particular would be compiled by the exporter and can abort on inputs the theme does not install.
-4. Each authoring `.tkrpack` is parsed with the native asset-pack reader on the same immutable verified snapshots handed to the project writer. Every `sources[].file` image it references must be in the final installed write set; an unparseable stamp or a missing atlas refuses the install.
 5. Runtime export semantics do not change: the existing exporter still strips authoring paths from the ZIP, and a launch reference still may not name an exporter-stripped file.
 6. The generator validates both maps and the authoring stamp closure, and the authoring install is hash-verified like every other file.
 
