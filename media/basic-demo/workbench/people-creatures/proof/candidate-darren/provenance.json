@@ -97,5 +97,168 @@
     "reason": "the wide cape touched/clipped both 32 px cell edges (check-frames failed); v2 narrows it behind the shoulders."
   },
   "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content'. https://openai.com/policies/terms-of-use/",
-  "recordedAt": "2026-12-05T16:06:37+00:00"
+  "recordedAt": "2026-12-05T16:06:37+00:00",
+  "turnaround": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-darren-turn -i <hero atlas> -i <mum atlas> -i <Darren source-front.png> -i <Destiny source-front.png> - < prompt-turnaround.txt",
+    "session": "01a24709-bce4-7d82-af4f-f740da2d2a8b",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/prompt-turnaround.txt",
+      "sha256": "2b2f9a1d1be25319756a8080182c3ae120e8eb3b79a18f98280754899023f722",
+      "bytes": 1505
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-turnaround.png",
+      "sha256": "0d296d28429fd8eb418ae9723c8282c46e58c633e8fa5d4782d85412e390c3d6",
+      "bytes": 1476504
+    },
+    "derivations": [
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-turnaround.png",
+        "sourceSize": [
+          1536,
+          1024
+        ],
+        "sourceCrop": null,
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-view-1.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          5,
+          8,
+          26,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0621,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.062 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-turnaround.png",
+        "sourceSize": [
+          1536,
+          1024
+        ],
+        "sourceCrop": null,
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-view-2.png",
+        "cellIndex": 1,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          5,
+          8,
+          26,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0621,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.062 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-turnaround.png",
+        "sourceSize": [
+          1536,
+          1024
+        ],
+        "sourceCrop": null,
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-view-3.png",
+        "cellIndex": 2,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          4,
+          8,
+          27,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0621,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.062 for the whole sheet, binary alpha, baseline 62."
+      }
+    ],
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-west-32x64.png",
+        "sha256": "0956de6933d78c668deae8989f1e53587d38ad9dbf9b0f638490834157587b72",
+        "bytes": 2642
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-east-32x64.png",
+        "sha256": "8ffa44448e8a89481dcf69e0ad404272a0ec1c90cbfe0ebfb58f2900cdf6138e",
+        "bytes": 2674
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-north-32x64.png",
+        "sha256": "fba1fdbb348279eae41aeaf3b5ea118e8ad7c11197bc5d89d4c346317f35e809",
+        "bytes": 2769
+      }
+    ],
+    "idleAnms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-idle-west.anm",
+        "sha256": "353ba0a6d469d2546ed47b5b1403c1c8db7ff769bee9a054db0ebbc51ff8cab0",
+        "bytes": 65
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-idle-east.anm",
+        "sha256": "5c4621802495c6967271de106e4ae337aefe330f061af71e523eb19df8250716",
+        "bytes": 65
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-idle-north.anm",
+        "sha256": "1727ff40e195ae87edb02e512f0eb582eeaf4d375f6255d93288c247591d5e57",
+        "bytes": 66
+      }
+    ],
+    "readback": {
+      "west": {
+        "file": "candidate-idle-west.anm",
+        "frames": [
+          "darren-west-32x64.png"
+        ],
+        "delay": 0.15
+      },
+      "east": {
+        "file": "candidate-idle-east.anm",
+        "frames": [
+          "darren-east-32x64.png"
+        ],
+        "delay": 0.15
+      },
+      "north": {
+        "file": "candidate-idle-north.anm",
+        "frames": [
+          "darren-north-32x64.png"
+        ],
+        "delay": 0.15
+      }
+    },
+    "note": "High collar and cape silhouette preserved in both profiles and the rear view; margins 5/5/6.",
+    "recordedAt": "2026-12-05T16:32:39+00:00"
+  }
 }

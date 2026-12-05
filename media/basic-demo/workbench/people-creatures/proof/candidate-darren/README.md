@@ -45,6 +45,15 @@ no exact match is claimed.
 `prompt-front-v1.txt`, `source-front-v1.png`, session `01a246f2…`: the cape spanned the full 32 px cell and clipped
 under `check-frames.py`. The historical prompt is unchanged; v2 narrows the cape behind the shoulders.
 
+## Turnaround and idle ANMs
+
+- Session `01a24709-bce4-7d82-af4f-f740da2d2a8b` (`prompt-turnaround.txt`, `source-turnaround.png`): west (facing
+  left), east (facing right) and north (rear) cels at 32x64, body ~55, baseline 62, margins 5/5/6. The **high collar and
+  cape silhouette** read in both profiles and the rear view, per the review constraint.
+- Runtime idles: `candidate-idle-west.anm`, `candidate-idle-east.anm`, `candidate-idle-north.anm` (1 frame, 0.15 s),
+  written with the project writer and read back (`darren-directions.json`). `plate-directions.png` at 1x/8x.
+- Battle stances and walk cycles remain a separate slice.
+
 ## Next (only after independent review)
 
 Side/rear turnaround, then pose animation as a separate reviewed slice. Any turnaround keeps the high collar and the

@@ -161,8 +161,8 @@
       },
       "hopAir": {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-hop-air-32x64.png",
-        "sha256": "2aea92319f7798be0b4c264984cfbb0ebc0f3cb2049e3c47c365f060b9e327e7",
-        "bytes": 1366
+        "sha256": "55e769bd3845034af97984da18518bb5a86c81034ad8dc2476378a50356c2a74",
+        "bytes": 1358
       }
     },
     "anm": {
@@ -247,7 +247,7 @@
       },
       "note": "Four-frame hop (rest, air, squash, rest) at 0.15 s. The air frame is lifted 12 px; squash keeps 2 px side margins and 19 dark face pixels; hop 34; rest 27."
     },
-    "note": "Hop air frame lifted 12 px after derivation; squash derived at 2 px side margins. Eyes readable (19/34/27 dark face px).",
-    "recordedAt": "2026-12-05T16:22:48+00:00"
+    "note": "Air frame: detached stray removed then body recentred 2 px; provenance hash/size updated to the final 1358-byte asset. Squash 2 px side margins; eyes readable.",
+    "recordedAt": "2026-12-05T16:32:39+00:00"
   }
 }

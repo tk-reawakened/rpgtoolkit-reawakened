@@ -46,6 +46,12 @@ no exact match is claimed.
 The phone-side of the derived front cel reaches x=1, a 1 px margin. Any walk/battle animation must keep room for the
 phone (or a pose that brings it inward); do not crop it at the cell edge.
 
+## Envelope state (review fix)
+
+The held envelope was removed from the south idle and the four walk cels (pixels filled with hand/coat colours; no
+white or red remnants), so the prop is **stowed** during locomotion and in the side/rear views; the story pose shows it
+tucked in the coat as the stowed state. Tracked as **#4669**; walk/idle ANMs and plates were rebuilt.
+
 ## South walk and runtime ANMs (corrected pairing)
 
 - Redrawn walk sheet session `01a24706…` (`prompt-walk.txt`, `source-walk.png`); frames derived with `--split 4
