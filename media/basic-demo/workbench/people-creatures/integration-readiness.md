@@ -49,11 +49,12 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
   into a fresh project and captures **Villager and Courier, east and west**. The candidate upper bodies (apron/basket,
   jacket/parcel, head) are preserved; only lower limbs are manually authored at 32 px. East/west clips are 0.15 s;
   north/south remain .12 s. Every trace: **9-tick/12 px**, near/far boot colours tracked with **≤1.4 px spread** at frame
-  transitions (near 99.7→99.1→98.3 east and 139.3→139.9→140.7 west; far 123.7→123.1→122.3 east and 115.3→115.9→116.7 west), all 72 checked ticks present, unclipped and pixel-exact. Planting is
+  transitions (near 99.7→99.1→98.3 east and 139.3→139.9→140.7 west; far 124.2→123.6→123.0 east and 114.8→115.4→116.0 west), all 72 checked ticks present, unclipped and pixel-exact. Planting is
   explicitly **transition-sampled, not continuous** across actor microsteps. `verify-candidate-gait-art.mjs` proves west
   is the exact east mirror and boot colours stay off the native cell edges. `proof/candidate-gait-loop.png` is the 4× loop.
-- `verify-installed-identity.mjs` checks 32 world frames and 30 battle cells against the reviewed candidate sources
-  (62 exact hashes) and refuses `procedural-archive` lineage. `proof/visual-regression-comparison.png` records the
+- `verify-installed-identity.mjs` checks all six installed roles: **96 world frames** and **90 battle cells** against the
+  reviewed candidate sources (**186 exact hashes**) and refuses `procedural-archive` lineage. `candidate-cast-alignment.png`
+  places Hero/Mum with the four creature candidates and two townspeople for 1× style comparison. `proof/visual-regression-comparison.png` records the
   ee8c2 procedural substitution versus Hero/Mum and the reviewed candidate; the substitute pack was reverted.
 - `pack-boot.mjs`, run against the **installed** pack, drives ENTER through the stock player command menu until the
   party attacks. `proof/playback/pack/pack-battle-party-fight.png` shows "Villager attacks Golem" with the party fight

@@ -9,11 +9,11 @@ ROOT = Path("media/basic-demo/workbench/people-creatures/proof")
 ORIGINALS = ROOT / "candidate-gait-originals"
 # Runtime order A,C,B,D. Near = character right, far = left. Contact targets keep a transparent edge.
 POSES = {
-    # near foot, far foot, near hip, far hip, near role, far role
-    "a": ((27, 0, "near", "heel"), (3, 0, "far", "toe"), (18, 14)),
-    "c": ((15, 0, "near", "flat"), (23, -2, "far", "swing"), (16, 16)),
-    "b": ((3, 0, "near", "toe"), (27, 0, "far", "heel"), (14, 18)),
-    "d": ((23, -2, "near", "swing"), (15, 0, "far", "flat"), (16, 16)),
+    # near foot, far foot, near hip, far hip; (x, lift, role, step, loaded)
+    "a": ((27, 0, "near", "heel", True), (3, 0, "far", "toe", False), (18, 14)),
+    "c": ((15, 0, "near", "flat", True), (23, -2, "far", "swing", False), (17, 15)),
+    "b": ((3, 0, "near", "toe", False), (27, 0, "far", "heel", True), (14, 18)),
+    "d": ((23, -2, "near", "swing", False), (15, 0, "far", "flat", True), (15, 17)),
 }
 STYLE = {
     "villager": {"leg": (204, 140, 110, 255), "light": (255, 227, 186, 255), "knee": 2},
@@ -26,31 +26,37 @@ BOOT_DARK = (55, 35, 30, 255)
 BOOT_LIGHT = (186, 128, 88, 255)
 TIMING = {"east": 0.15, "west": 0.15, "south": 0.12, "north": 0.12}
 
-def leg(draw, hip_x, foot_x, lift, colours, boot, role, swing, heel):
+def leg(draw, hip_x, foot_x, lift, colours, boot, role, swing, heel, loaded):
     knee_x = (hip_x + foot_x) // 2
-    knee_y = 52 + int(swing) * 2 + colours["knee"]
-    foot_y = 59 + lift
-    draw.line((hip_x, 51, knee_x, knee_y, foot_x, foot_y), fill=OUTLINE, width=5)
-    draw.line((hip_x, 51, knee_x, knee_y, foot_x, foot_y), fill=colours["leg"], width=3)
-    draw.line((hip_x + (1 if role == "near" else -1), 51, knee_x, knee_y, foot_x, foot_y), fill=colours["light"], width=1)
-    left = foot_x - 2
-    top = 57 + lift
-    # heel strike raises the toe; toe-off raises the heel; swing drops the toe.
-    if heel == "heel":
-        draw.rectangle((left, top, left + 4, top + 2), fill=BOOT_DARK)
-        draw.rectangle((left + 1, top, left + 4, top + 1), fill=boot)
-        draw.point((left + 1, top), fill=BOOT_LIGHT)
-        draw.line((left + 1, top + 2, left + 3, top + 2), fill=OUTLINE)
-    elif heel == "toe":
-        draw.rectangle((left, top + 1, left + 4, top + 3), fill=BOOT_DARK)
-        draw.rectangle((left, top + 1, left + 3, top + 2), fill=boot)
-        draw.point((left + 3, top + 2), fill=BOOT_LIGHT)
-        draw.line((left, top + 3, left + 3, top + 3), fill=OUTLINE)
+    if loaded:
+        knee_y = 54
+        ankle_x, ankle_y = foot_x, 57 + lift
     else:
-        draw.rectangle((left, top, left + 4, top + 3), fill=BOOT_DARK)
-        draw.rectangle((left + 1, top, left + 3, top + 2), fill=boot)
+        knee_x = hip_x + (foot_x - hip_x) // 3
+        knee_y = 52 + int(swing) * 2
+        ankle_x, ankle_y = foot_x, 57 + lift
+    leg_width = 4 if role == "near" else 3
+    draw.line((hip_x, 51, knee_x, knee_y, ankle_x, ankle_y), fill=OUTLINE, width=leg_width + 2)
+    draw.line((hip_x, 51, knee_x, knee_y, ankle_x, ankle_y), fill=colours["leg"], width=leg_width)
+    draw.line((hip_x + (1 if role == "near" else -1), 51, knee_x, knee_y, ankle_x, ankle_y), fill=colours["light"], width=1)
+    left = foot_x - (2 if role == "near" else 1)
+    boot_right = left + (4 if role == "near" else 3)
+    top = 57 + lift
+    if heel == "heel":
+        draw.rectangle((left, top, boot_right, top + 2), fill=BOOT_DARK)
+        draw.rectangle((left + 1, top, boot_right, top + 1), fill=boot)
         draw.point((left + 1, top), fill=BOOT_LIGHT)
-        draw.line((left + 1, top + 3, left + 3, top + 3), fill=OUTLINE)
+        draw.line((left + 1, top + 2, boot_right - 1, top + 2), fill=OUTLINE)
+    elif heel == "toe":
+        draw.rectangle((left, top + 1, boot_right, top + 3), fill=BOOT_DARK)
+        draw.rectangle((left, top + 1, boot_right - 1, top + 2), fill=boot)
+        draw.point((left + 3, top + 2), fill=BOOT_LIGHT)
+        draw.line((left, top + 3, boot_right - 1, top + 3), fill=OUTLINE)
+    else:
+        draw.rectangle((left, top, boot_right, top + 3), fill=BOOT_DARK)
+        draw.rectangle((left + 1, top, boot_right - 1, top + 2), fill=boot)
+        draw.point((left + 1, top), fill=BOOT_LIGHT)
+        draw.line((left + 1, top + 3, boot_right - 1, top + 3), fill=OUTLINE)
 
 
 def redraw_role(role):
@@ -60,9 +66,9 @@ def redraw_role(role):
         image = original.copy()
         draw = ImageDraw.Draw(image)
         draw.rectangle((0, 51, 31, 63), fill=(0, 0, 0, 0))
-        (near_x, near_lift, near_role, near_step), (far_x, far_lift, far_role, far_step), hips = POSES[frame]
-        leg(draw, hips[1], far_x, far_lift, colours, FAR_BOOT, far_role, far_step == "swing", far_step)
-        leg(draw, hips[0], near_x, near_lift, colours, NEAR_BOOT, near_role, near_step == "swing", near_step)
+        (near_x, near_lift, near_role, near_step, near_loaded), (far_x, far_lift, far_role, far_step, far_loaded), hips = POSES[frame]
+        leg(draw, hips[1], far_x, far_lift, colours, FAR_BOOT, far_role, far_step == "swing", far_step, far_loaded)
+        leg(draw, hips[0], near_x, near_lift, colours, NEAR_BOOT, near_role, near_step == "swing", near_step, near_loaded)
         east = ROOT / f"candidate-{role}" / f"{role}-walk-east-{frame}-32x64.png"
         west = ROOT / f"candidate-{role}" / f"{role}-walk-west-{frame}-32x64.png"
         image.save(east)

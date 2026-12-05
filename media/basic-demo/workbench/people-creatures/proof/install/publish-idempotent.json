@@ -1,6 +1,6 @@
 {
-  "firstSha256": "c161435db8bf23122ae3adc3a6f6b07ed812b95430e1112aa8b8ef68c53ea421",
-  "secondSha256": "c161435db8bf23122ae3adc3a6f6b07ed812b95430e1112aa8b8ef68c53ea421",
+  "firstSha256": "c6b3eeeebc965365908ebea697200a8cf34618ad7baefacc4423ad18fc0e7059",
+  "secondSha256": "c6b3eeeebc965365908ebea697200a8cf34618ad7baefacc4423ad18fc0e7059",
   "identical": true,
   "parser": "ok",
   "generatorCheck": "content:generate ok",
@@ -11,6 +11,8 @@
   "interruptedRecovered": true,
   "brokenFrameRefused": true,
   "brokenFramePreserved": true,
+  "reorderedRefused": true,
+  "reorderedPreserved": true,
   "staleLockRefused": true,
   "staleLockPreserved": true,
   "staleLockRecovered": true,

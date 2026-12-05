@@ -778,36 +778,36 @@
     },
     {
       "path": "Bitmap/characters/townsperson-courier/atlas.png",
-      "bytes": 39504,
-      "sha256": "e0753c02089259fffacf096763d4f9dd0af40ae2ab832009fe52cc192bde8450",
+      "bytes": 39605,
+      "sha256": "f05f2f071346eee804cd3c57feef29dedcc5427afeff09413401036991f0896a",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/east-01.png",
-      "bytes": 2760,
-      "sha256": "97ecf74153ca15a49874b440ee742ed21ec8f59ab49e31d55c94b17c7c9981f4",
+      "bytes": 2766,
+      "sha256": "a4d580f522fe3b277ff1937061942f116b618d569a4ddbbd6cca4c2adf0f22b2",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/east-02.png",
-      "bytes": 2582,
-      "sha256": "9a06b6c9868dbda2b00a8c464cbd58f89b340a824178c665d4ab320e25693a6f",
+      "bytes": 2598,
+      "sha256": "063fc6fe491223418e860da38e46bfad28164d34f683304ca14e2779beedbff4",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/east-03.png",
-      "bytes": 2745,
-      "sha256": "f4dea2c383d0e8c4d64768234205df534efa49f471e1ce1835d10e2954d92acc",
+      "bytes": 2763,
+      "sha256": "5f2d812899df4ad43494a8651185702e740ae7691aa6c23934576fee7aa2ac98",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/east-04.png",
-      "bytes": 2651,
-      "sha256": "4f0e7f69bc1a9cd410c5f8fff1ab93fa18c8d38c32f8c9ec1c9e0a1bb1881520",
+      "bytes": 2652,
+      "sha256": "f75523e0bec2238d63f55dbecfa25accb0a854622a038e34aed82c8eee196555",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
@@ -897,29 +897,29 @@
     },
     {
       "path": "Bitmap/characters/townsperson-courier/west-01.png",
-      "bytes": 2801,
-      "sha256": "2b649410fdd58d89c513ee7b94f78e8251904c2e914f25d11f6af965544cb7a0",
+      "bytes": 2795,
+      "sha256": "7274c6583aea10b0a664723c71308270483644135befdd30f7c8e9f441dd6027",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/west-02.png",
-      "bytes": 2595,
-      "sha256": "c460d31562ed92fc5199def308c9664ea7cc12d003934b089e32058f09f498c1",
+      "bytes": 2610,
+      "sha256": "f1f7e136243458cd5763e9ea4b3bc8e956fb6eb1ec9f0c4248b430184d8faad9",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/west-03.png",
-      "bytes": 2770,
-      "sha256": "6158baf121c1b8c64dcf999a30503e99ccfaf4d874ed84a62366d36ffc396e5a",
+      "bytes": 2742,
+      "sha256": "58532f73b0d95d5a2db2710db6da506553fdfa582577faaa6201641ef373d44f",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/west-04.png",
-      "bytes": 2654,
-      "sha256": "6177726df3047f7b8be668079a181cb7816d68de5a1882a0472c2f5988c4b57e",
+      "bytes": 2638,
+      "sha256": "0e82142a0c6a2a2c23965a4ec464b396a61473080466673f2c0b93b081a36761",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
@@ -932,36 +932,36 @@
     },
     {
       "path": "Bitmap/characters/townsperson-villager/atlas.png",
-      "bytes": 43072,
-      "sha256": "2f4e21be8093605221cee99f5fb8df89a1f1bf6482ec09ffe95429c41ea6de4d",
+      "bytes": 43136,
+      "sha256": "04deb12e5013a1f35b5d3fbb8dbc7b032c8ebddf4f4061b69260640f66734803",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/east-01.png",
-      "bytes": 3063,
-      "sha256": "67cb7e3188d63e8cb45b66fa979cde98c6fa394f6b83e0fa26daa2a087d7f65f",
+      "bytes": 3075,
+      "sha256": "980b2bc4222400862c2b0949b667fe8090f27ae7772fe0981484c7dffabe60ca",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/east-02.png",
-      "bytes": 2781,
-      "sha256": "cf9b36aac240814d4c91d874e2616deccab9292dbda4d21b836bc2112ad4c814",
+      "bytes": 2778,
+      "sha256": "9310b54aa83f06360001b890b4159c3609a620d935268e1d9d2da991c4468883",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/east-03.png",
-      "bytes": 2982,
-      "sha256": "7dae84e4a5bfefac57cdfc68ab49a9e09beadde9baebf1cb5c1d3b5ddc0b0a62",
+      "bytes": 2975,
+      "sha256": "1b5820d177d6a9b76d1f4b303b1695f38dac21e67be46c48ab4e30616edbcc43",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/east-04.png",
-      "bytes": 2820,
-      "sha256": "efcf965302e988a197cb665389f9a0d56370ef6b5c680a8b176758b348a45212",
+      "bytes": 2823,
+      "sha256": "29009e5e95fd80dcfe0b428fd71858b3bd9b0b8efb154f75af0f97a2a5189c4e",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
@@ -1051,29 +1051,29 @@
     },
     {
       "path": "Bitmap/characters/townsperson-villager/west-01.png",
-      "bytes": 3050,
-      "sha256": "eeb4667e3d7f73d7fb3189407ae06002b796dd7deedc94751e0f8cf0c0a2bfb0",
+      "bytes": 3041,
+      "sha256": "fc78b3ebe5313b28b089f5c347b647d2e597f8de363a84ab1476b1519f704166",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/west-02.png",
-      "bytes": 2772,
-      "sha256": "a13fb1051184a2887ecc50070f5ad5689360b913d58e576cef2cb5d0c7bba8b5",
+      "bytes": 2792,
+      "sha256": "b3e52c7bbce1e7e24cb81ccb6da93a2d2aa18cba949d5195a4dec259ea247b35",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/west-03.png",
-      "bytes": 2990,
-      "sha256": "af2062bedbc90cdcbecbb2c6a281cbbadecca865db26123fcefbd438e4fe5348",
+      "bytes": 2961,
+      "sha256": "fc3fa2c578a332a8140a44d42c1fbd2fe7a12a449c054a77b39af0c05adaf1e5",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/west-04.png",
-      "bytes": 2834,
-      "sha256": "c741a2c03576bccff687a7d3e8a149e7559879ae3a7d6f4143ceb6547cc6bb7b",
+      "bytes": 2823,
+      "sha256": "679a74bf3cf14bb1f9ff846763fbbbf1e9c9faeeda71b336d9441dd277876eca",
       "purpose": "Packaged file; exact lineage in Notices/people-creatures-provenance.json.",
       "source": "generated-image-tools"
     },
@@ -2284,7 +2284,7 @@
     {
       "path": "Notices/people-creatures-provenance.json",
       "bytes": 151548,
-      "sha256": "0479c39316775ab33fa70be9fe1e91df718bdcca83bf30431f1357d3ca154084",
+      "sha256": "ad3ddfc27cfec3107274e839e512a0d813258c2ab9638791d7a353bae564c5be",
       "purpose": "Exact per-file generation, prompt and derivation lineage.",
       "source": "documents"
     },

@@ -1,8 +1,8 @@
 {
   "pack": "content/library/people-creatures",
-  "checked": 62,
-  "worldFrames": 32,
-  "battleCells": 30,
+  "checked": 186,
+  "worldFrames": 96,
+  "battleCells": 90,
   "failures": [],
   "records": [
     {
@@ -499,6 +499,998 @@
       "stance": "die",
       "held": 3,
       "source": "candidate-courier/courier-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "south",
+      "frame": 1,
+      "source": "candidate-beetle/beetle-walk-south-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "south",
+      "frame": 2,
+      "source": "candidate-beetle/beetle-walk-south-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "south",
+      "frame": 3,
+      "source": "candidate-beetle/beetle-walk-south-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "south",
+      "frame": 4,
+      "source": "candidate-beetle/beetle-walk-south-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "west",
+      "frame": 1,
+      "source": "candidate-beetle/beetle-walk-west-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "west",
+      "frame": 2,
+      "source": "candidate-beetle/beetle-walk-west-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "west",
+      "frame": 3,
+      "source": "candidate-beetle/beetle-walk-west-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "west",
+      "frame": 4,
+      "source": "candidate-beetle/beetle-walk-west-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "east",
+      "frame": 1,
+      "source": "candidate-beetle/beetle-walk-east-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "east",
+      "frame": 2,
+      "source": "candidate-beetle/beetle-walk-east-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "east",
+      "frame": 3,
+      "source": "candidate-beetle/beetle-walk-east-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "east",
+      "frame": 4,
+      "source": "candidate-beetle/beetle-walk-east-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "north",
+      "frame": 1,
+      "source": "candidate-beetle/beetle-walk-north-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "north",
+      "frame": 2,
+      "source": "candidate-beetle/beetle-walk-north-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "north",
+      "frame": 3,
+      "source": "candidate-beetle/beetle-walk-north-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "world",
+      "dir": "north",
+      "frame": 4,
+      "source": "candidate-beetle/beetle-walk-north-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 1,
+      "source": "candidate-beetle/beetle-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 2,
+      "source": "candidate-beetle/beetle-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 3,
+      "source": "candidate-beetle/beetle-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 1,
+      "source": "candidate-beetle/beetle-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 2,
+      "source": "candidate-beetle/beetle-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 3,
+      "source": "candidate-beetle/beetle-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 1,
+      "source": "candidate-beetle/beetle-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 2,
+      "source": "candidate-beetle/beetle-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 3,
+      "source": "candidate-beetle/beetle-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "special",
+      "held": 1,
+      "source": "candidate-beetle/beetle-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "special",
+      "held": 2,
+      "source": "candidate-beetle/beetle-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "special",
+      "held": 3,
+      "source": "candidate-beetle/beetle-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "die",
+      "held": 1,
+      "source": "candidate-beetle/beetle-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "die",
+      "held": 2,
+      "source": "candidate-beetle/beetle-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "beetle",
+      "kind": "battle",
+      "stance": "die",
+      "held": 3,
+      "source": "candidate-beetle/beetle-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "south",
+      "frame": 1,
+      "source": "candidate-wolf/wolf-walk-south-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "south",
+      "frame": 2,
+      "source": "candidate-wolf/wolf-walk-south-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "south",
+      "frame": 3,
+      "source": "candidate-wolf/wolf-walk-south-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "south",
+      "frame": 4,
+      "source": "candidate-wolf/wolf-walk-south-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "west",
+      "frame": 1,
+      "source": "candidate-wolf/wolf-walk-west-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "west",
+      "frame": 2,
+      "source": "candidate-wolf/wolf-walk-west-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "west",
+      "frame": 3,
+      "source": "candidate-wolf/wolf-walk-west-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "west",
+      "frame": 4,
+      "source": "candidate-wolf/wolf-walk-west-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "east",
+      "frame": 1,
+      "source": "candidate-wolf/wolf-walk-east-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "east",
+      "frame": 2,
+      "source": "candidate-wolf/wolf-walk-east-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "east",
+      "frame": 3,
+      "source": "candidate-wolf/wolf-walk-east-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "east",
+      "frame": 4,
+      "source": "candidate-wolf/wolf-walk-east-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "north",
+      "frame": 1,
+      "source": "candidate-wolf/wolf-walk-north-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "north",
+      "frame": 2,
+      "source": "candidate-wolf/wolf-walk-north-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "north",
+      "frame": 3,
+      "source": "candidate-wolf/wolf-walk-north-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "world",
+      "dir": "north",
+      "frame": 4,
+      "source": "candidate-wolf/wolf-walk-north-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 1,
+      "source": "candidate-wolf/wolf-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 2,
+      "source": "candidate-wolf/wolf-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 3,
+      "source": "candidate-wolf/wolf-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 1,
+      "source": "candidate-wolf/wolf-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 2,
+      "source": "candidate-wolf/wolf-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 3,
+      "source": "candidate-wolf/wolf-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 1,
+      "source": "candidate-wolf/wolf-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 2,
+      "source": "candidate-wolf/wolf-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 3,
+      "source": "candidate-wolf/wolf-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "special",
+      "held": 1,
+      "source": "candidate-wolf/wolf-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "special",
+      "held": 2,
+      "source": "candidate-wolf/wolf-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "special",
+      "held": 3,
+      "source": "candidate-wolf/wolf-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "die",
+      "held": 1,
+      "source": "candidate-wolf/wolf-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "die",
+      "held": 2,
+      "source": "candidate-wolf/wolf-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wolf",
+      "kind": "battle",
+      "stance": "die",
+      "held": 3,
+      "source": "candidate-wolf/wolf-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "south",
+      "frame": 1,
+      "source": "candidate-wisp/wisp-hover-south-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "south",
+      "frame": 2,
+      "source": "candidate-wisp/wisp-hover-south-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "south",
+      "frame": 3,
+      "source": "candidate-wisp/wisp-hover-south-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "south",
+      "frame": 4,
+      "source": "candidate-wisp/wisp-hover-south-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "west",
+      "frame": 1,
+      "source": "candidate-wisp/wisp-hover-west-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "west",
+      "frame": 2,
+      "source": "candidate-wisp/wisp-hover-west-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "west",
+      "frame": 3,
+      "source": "candidate-wisp/wisp-hover-west-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "west",
+      "frame": 4,
+      "source": "candidate-wisp/wisp-hover-west-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "east",
+      "frame": 1,
+      "source": "candidate-wisp/wisp-hover-east-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "east",
+      "frame": 2,
+      "source": "candidate-wisp/wisp-hover-east-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "east",
+      "frame": 3,
+      "source": "candidate-wisp/wisp-hover-east-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "east",
+      "frame": 4,
+      "source": "candidate-wisp/wisp-hover-east-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "north",
+      "frame": 1,
+      "source": "candidate-wisp/wisp-hover-north-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "north",
+      "frame": 2,
+      "source": "candidate-wisp/wisp-hover-north-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "north",
+      "frame": 3,
+      "source": "candidate-wisp/wisp-hover-north-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "world",
+      "dir": "north",
+      "frame": 4,
+      "source": "candidate-wisp/wisp-hover-north-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 1,
+      "source": "candidate-wisp/wisp-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 2,
+      "source": "candidate-wisp/wisp-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 3,
+      "source": "candidate-wisp/wisp-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 1,
+      "source": "candidate-wisp/wisp-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 2,
+      "source": "candidate-wisp/wisp-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 3,
+      "source": "candidate-wisp/wisp-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 1,
+      "source": "candidate-wisp/wisp-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 2,
+      "source": "candidate-wisp/wisp-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 3,
+      "source": "candidate-wisp/wisp-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "special",
+      "held": 1,
+      "source": "candidate-wisp/wisp-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "special",
+      "held": 2,
+      "source": "candidate-wisp/wisp-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "special",
+      "held": 3,
+      "source": "candidate-wisp/wisp-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "die",
+      "held": 1,
+      "source": "candidate-wisp/wisp-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "die",
+      "held": 2,
+      "source": "candidate-wisp/wisp-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "wisp",
+      "kind": "battle",
+      "stance": "die",
+      "held": 3,
+      "source": "candidate-wisp/wisp-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "south",
+      "frame": 1,
+      "source": "candidate-golem/golem-walk-south-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "south",
+      "frame": 2,
+      "source": "candidate-golem/golem-walk-south-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "south",
+      "frame": 3,
+      "source": "candidate-golem/golem-walk-south-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "south",
+      "frame": 4,
+      "source": "candidate-golem/golem-walk-south-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "west",
+      "frame": 1,
+      "source": "candidate-golem/golem-walk-west-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "west",
+      "frame": 2,
+      "source": "candidate-golem/golem-walk-west-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "west",
+      "frame": 3,
+      "source": "candidate-golem/golem-walk-west-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "west",
+      "frame": 4,
+      "source": "candidate-golem/golem-walk-west-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "east",
+      "frame": 1,
+      "source": "candidate-golem/golem-walk-east-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "east",
+      "frame": 2,
+      "source": "candidate-golem/golem-walk-east-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "east",
+      "frame": 3,
+      "source": "candidate-golem/golem-walk-east-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "east",
+      "frame": 4,
+      "source": "candidate-golem/golem-walk-east-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "north",
+      "frame": 1,
+      "source": "candidate-golem/golem-walk-north-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "north",
+      "frame": 2,
+      "source": "candidate-golem/golem-walk-north-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "north",
+      "frame": 3,
+      "source": "candidate-golem/golem-walk-north-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "world",
+      "dir": "north",
+      "frame": 4,
+      "source": "candidate-golem/golem-walk-north-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 1,
+      "source": "candidate-golem/golem-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 2,
+      "source": "candidate-golem/golem-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 3,
+      "source": "candidate-golem/golem-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 1,
+      "source": "candidate-golem/golem-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 2,
+      "source": "candidate-golem/golem-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 3,
+      "source": "candidate-golem/golem-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 1,
+      "source": "candidate-golem/golem-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 2,
+      "source": "candidate-golem/golem-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 3,
+      "source": "candidate-golem/golem-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "special",
+      "held": 1,
+      "source": "candidate-golem/golem-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "special",
+      "held": 2,
+      "source": "candidate-golem/golem-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "special",
+      "held": 3,
+      "source": "candidate-golem/golem-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "die",
+      "held": 1,
+      "source": "candidate-golem/golem-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "die",
+      "held": 2,
+      "source": "candidate-golem/golem-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "golem",
+      "kind": "battle",
+      "stance": "die",
+      "held": 3,
+      "source": "candidate-golem/golem-battle-die-64x64.png",
       "match": true
     }
   ]

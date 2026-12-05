@@ -1,5 +1,5 @@
 {
-  "pack": "content/library/people-creatures/files",
+  "pack": "/tmp/tkr-people-pack-gait/packs/people-creatures",
   "animations": [
     {
       "path": "Misc/characters/townsperson-villager/walk-south.anm",
@@ -72,79 +72,6 @@
       "resolvedRefs": 13
     }
   ],
-  "maps": [
-    {
-      "path": "Bitmap/battle/beetle/atlas.json",
-      "frames": 15,
-      "resolved": 15,
-      "image": "Bitmap/battle/beetle/atlas.png"
-    },
-    {
-      "path": "Bitmap/battle/golem/atlas.json",
-      "frames": 15,
-      "resolved": 15,
-      "image": "Bitmap/battle/golem/atlas.png"
-    },
-    {
-      "path": "Bitmap/battle/townsperson-courier/atlas.json",
-      "frames": 15,
-      "resolved": 15,
-      "image": "Bitmap/battle/townsperson-courier/atlas.png"
-    },
-    {
-      "path": "Bitmap/battle/townsperson-villager/atlas.json",
-      "frames": 15,
-      "resolved": 15,
-      "image": "Bitmap/battle/townsperson-villager/atlas.png"
-    },
-    {
-      "path": "Bitmap/battle/wisp/atlas.json",
-      "frames": 15,
-      "resolved": 15,
-      "image": "Bitmap/battle/wisp/atlas.png"
-    },
-    {
-      "path": "Bitmap/battle/wolf/atlas.json",
-      "frames": 15,
-      "resolved": 15,
-      "image": "Bitmap/battle/wolf/atlas.png"
-    },
-    {
-      "path": "Bitmap/characters/townsperson-courier/atlas.json",
-      "frames": 16,
-      "resolved": 16,
-      "image": "Bitmap/characters/townsperson-courier/atlas.png"
-    },
-    {
-      "path": "Bitmap/characters/townsperson-villager/atlas.json",
-      "frames": 16,
-      "resolved": 16,
-      "image": "Bitmap/characters/townsperson-villager/atlas.png"
-    },
-    {
-      "path": "Bitmap/creatures/beetle/atlas.json",
-      "frames": 16,
-      "resolved": 16,
-      "image": "Bitmap/creatures/beetle/atlas.png"
-    },
-    {
-      "path": "Bitmap/creatures/golem/atlas.json",
-      "frames": 16,
-      "resolved": 16,
-      "image": "Bitmap/creatures/golem/atlas.png"
-    },
-    {
-      "path": "Bitmap/creatures/wisp/atlas.json",
-      "frames": 16,
-      "resolved": 16,
-      "image": "Bitmap/creatures/wisp/atlas.png"
-    },
-    {
-      "path": "Bitmap/creatures/wolf/atlas.json",
-      "frames": 16,
-      "resolved": 16,
-      "image": "Bitmap/creatures/wolf/atlas.png"
-    }
-  ],
+  "maps": [],
   "failures": []
 }

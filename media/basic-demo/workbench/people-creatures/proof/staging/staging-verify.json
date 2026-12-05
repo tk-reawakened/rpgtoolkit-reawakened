@@ -1,5 +1,5 @@
 {
-  "pack": "/tmp/tkr-people-creatures-pack",
+  "pack": "/tmp/tkr-people-pack-gait/packs/people-creatures",
   "walks": [
     {
       "role": "villager",
@@ -11,13 +11,13 @@
       "role": "villager",
       "dir": "east",
       "frames": 4,
-      "delay": 0.12
+      "delay": 0.15
     },
     {
       "role": "villager",
       "dir": "west",
       "frames": 4,
-      "delay": 0.12
+      "delay": 0.15
     },
     {
       "role": "villager",
@@ -35,13 +35,13 @@
       "role": "courier",
       "dir": "east",
       "frames": 4,
-      "delay": 0.12
+      "delay": 0.15
     },
     {
       "role": "courier",
       "dir": "west",
       "frames": 4,
-      "delay": 0.12
+      "delay": 0.15
     },
     {
       "role": "courier",

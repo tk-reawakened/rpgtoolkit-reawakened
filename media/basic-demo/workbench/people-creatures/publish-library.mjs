@@ -138,6 +138,13 @@ for (const clip of gaitRepair.clips) {
   if (entry === undefined) throw new Error(`staged gait clip missing for ${clip.path}`);
   const parsedClip = readAnimation(new BinaryReader(bytes, clip.path));
   if (!parsedClip.ok || parsedClip.value.delay !== clip.delay) throw new Error(`staged gait clip delay mismatch for ${clip.path}`);
+  const sourceAnm = readAnimation(new BinaryReader(readFileSync(sourceClip), sourceClip));
+  if (!sourceAnm.ok || sourceAnm.value.frames.length !== parsedClip.value.frames.length) throw new Error(`staged gait clip frame count mismatch for ${clip.path}`);
+  for (const [index, frame] of parsedClip.value.frames.entries()) {
+    const expectedPath = join("media/basic-demo/workbench/people-creatures/proof", `candidate-${sourceRole}`, sourceAnm.value.frames[index].image);
+    const stagedPath = join(filesRoot, "Bitmap", frame.image);
+    if (!readFileSync(expectedPath).equals(readFileSync(stagedPath))) throw new Error(`staged gait clip frame order mismatch for ${clip.path} frame ${index + 1}`);
+  }
 }
 const packText = JSON.stringify(pack, null, 2) + "\n";
 const parsed = parsePackManifest(packText);

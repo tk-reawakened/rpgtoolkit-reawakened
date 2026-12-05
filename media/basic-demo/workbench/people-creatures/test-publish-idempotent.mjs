@@ -3,10 +3,14 @@ import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { parsePackManifest } from "../../../../packages/editor-model/src/content-pack.ts";
+import { BinaryReader, readAnimation, writeAnimation } from "../../../../packages/core/src/index.ts";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 
 const testRoot = mkdtempSync("/tmp/tkr-publish-test-");
+if (process.env.TKR_PUBLISH_TEST_ROOT_MARKER !== undefined) writeFileSync(process.env.TKR_PUBLISH_TEST_ROOT_MARKER, testRoot);
+process.on("exit", () => rmSync(testRoot, { recursive: true, force: true }));
+if (process.env.TKR_TEST_PERTURB_STAGING === "1") throw new Error("perturbed staging failure");
 const stagingRoot = join(testRoot, "staging");
 execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/build-family-pack.mjs", stagingRoot], { encoding: "utf8" });
 execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/package-library.mjs", stagingRoot], { encoding: "utf8" });
@@ -16,8 +20,6 @@ mkdirSync(dirname(dest), { recursive: true });
 mkdirSync(join(testRoot, "packages/editor-model/src"), { recursive: true });
 cpSync("content/library/people-creatures", dest, { recursive: true });
 const destEnv = { TKR_PUBLISH_DEST: dest };
-if (process.env.TKR_PUBLISH_TEST_ROOT_MARKER !== undefined) writeFileSync(process.env.TKR_PUBLISH_TEST_ROOT_MARKER, testRoot);
-process.on("exit", () => rmSync(testRoot, { recursive: true, force: true }));
 const run = (env = {}) => execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", staging], { encoding: "utf8", env: { ...process.env, ...destEnv, ...env } });
 
 
@@ -53,6 +55,20 @@ catch { brokenFrameRefused = true; }
 const afterBrokenFrame = treeHash();
 if (!brokenFrameRefused || preserved !== afterBrokenFrame) throw new Error("broken frame did not preserve the existing pack");
 rmSync(brokenStage, { recursive: true, force: true });
+const reorderedStage = mkdtempSync("/tmp/tkr-stage-reordered-");
+cpSync(staging, reorderedStage, { recursive: true });
+const reorderPath = `${reorderedStage}/Misc/characters/townsperson-villager/walk-east.anm`;
+const reorderAnm = readAnimation(new BinaryReader(readFileSync(reorderPath), reorderPath));
+if (!reorderAnm.ok) throw new Error(reorderAnm.error.message);
+const reversed = writeAnimation({ ...reorderAnm.value, frames: [...reorderAnm.value.frames].reverse(), residue: new Uint8Array() });
+if (!reversed.ok) throw new Error(reversed.error.message);
+writeFileSync(reorderPath, reversed.value);
+let reorderedRefused = false;
+try { execFileSync(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", reorderedStage], { encoding: "utf8", stdio: "pipe", env: { ...process.env, ...destEnv } }); }
+catch { reorderedRefused = true; }
+const afterReordered = treeHash();
+if (!reorderedRefused || preserved !== afterReordered) throw new Error("reordered staged frames were not rejected");
+rmSync(reorderedStage, { recursive: true, force: true });
 const runExit = (env = {}) => new Promise((resolve, reject) => {
   const child = spawn(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", staging], { env: { ...process.env, ...destEnv, ...env } });
   let stderr = "";
@@ -113,7 +129,7 @@ const parsed = parsePackManifest(second.toString("utf8"));
 execFileSync(process.execPath, ["tools/content/generate.mjs", "--root", testRoot], { encoding: "utf8" });
 const gate = execFileSync(process.execPath, ["tools/content/generate.mjs", "--check", "--root", testRoot], { encoding: "utf8" });
 if (gate.trim() !== "content:generate ok") throw new Error(`private fixture generator check failed: ${gate}`);
-const report = { firstSha256: sha(first), secondSha256: sha(second), identical: first.equals(second), parser: parsed.ok ? "ok" : parsed.problems, generatorCheck: gate.trim().split("\n").at(-1), missingStageRefused, missingStagePreserved: preserved === preservedAfter, actualRenameFailureRefused: renameFailureRefused, actualRenameFailurePreserved: preserved === afterRenameFailure, interruptedRecovered: preserved === afterInterrupted, brokenFrameRefused, brokenFramePreserved: preserved === afterBrokenFrame, staleLockRefused, staleLockPreserved, staleLockRecovered, contenderRefusedWhileHeld, contenderSucceededAfterRelease, concurrentPublication: concurrent.ok ? "valid" : concurrent.problems };
+const report = { firstSha256: sha(first), secondSha256: sha(second), identical: first.equals(second), parser: parsed.ok ? "ok" : parsed.problems, generatorCheck: gate.trim().split("\n").at(-1), missingStageRefused, missingStagePreserved: preserved === preservedAfter, actualRenameFailureRefused: renameFailureRefused, actualRenameFailurePreserved: preserved === afterRenameFailure, interruptedRecovered: preserved === afterInterrupted, brokenFrameRefused, brokenFramePreserved: preserved === afterBrokenFrame, reorderedRefused, reorderedPreserved: preserved === afterReordered, staleLockRefused, staleLockPreserved, staleLockRecovered, contenderRefusedWhileHeld, contenderSucceededAfterRelease, concurrentPublication: concurrent.ok ? "valid" : concurrent.problems };
 mkdirSync("media/basic-demo/workbench/people-creatures/proof/install", { recursive: true });
 writeFileSync("media/basic-demo/workbench/people-creatures/proof/install/publish-idempotent.json", JSON.stringify(report, null, 2) + "\n");
 if (!first.equals(second) || !parsed.ok) throw new Error(JSON.stringify(report));
