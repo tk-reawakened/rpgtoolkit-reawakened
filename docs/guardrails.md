@@ -156,7 +156,7 @@ Until the shared log and its CI checks exist (#1896), record the exception where
 
 | Rule | Where | Why today | Bound | Way out |
 |---|---|---|---|---|
-| fast-test (ordinary tests under 1 second) | `packages/core/test/battle-action-effects.test.ts` attack and replacement/finish cases | The same resolved state is already recomposed through the existing draw-list path (enabled vs effect-hidden at one tick), reducing the attack case from ~1.9 s to ~1.03 s. The remainder is the real stock battle boot plus legal menus; a smaller recorder/unit proof would miss the menu→target→action→refresh→pinned-render path, and the lifecycle case needs two actions and teardown. | 2.5 s per case | Enhancement **#4667** (shared/faster battle harness) |
+| fast-test (ordinary tests under 1 second) | `packages/core/test/battle-action-effects.test.ts` visual screen cases (attack, heal, support, replacement/finish) | The same resolved state is already recomposed through the existing draw-list path (enabled vs effect-hidden at one tick), cutting the attack case from ~1.9 s to roughly 1.0–1.3 s depending on load. The remainder is the real stock battle boot and legal menu. Going comfortably under 1 s needs a persistent/pre-booted battle fixture or shared engine across tests, which changes the battle-ui rig's per-test ownership/reset contract for every existing battle-UI test (a breaking harness change), not a production change. The lifecycle case also needs two actions and teardown. | 2.5 s per case | Enhancement **#4667** (shared/faster battle harness) |
 
 
 ## Rollout

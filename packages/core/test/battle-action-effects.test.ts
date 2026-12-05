@@ -168,12 +168,15 @@ test("a second action replaces the one-shot and battle finish clears it", () => 
   const first = activatedAnimations(rig);
   equal(first.length, 1);
   const firstId = rig.state().fx.animations.find((animation) => animation.file === "library/effects/rune-seal.anm")?.id;
-  rig.tick(100);
+  rig.until((state) => {
+    const held = state.fx.animations.find((animation) => animation.id === firstId);
+    return held !== undefined && held.frame === held.frames.length - 1;
+  }, 300);
   const stillHeld = rig.state().fx.animations.find((animation) => animation.id === firstId);
   ok(stillHeld !== undefined && stillHeld.loop !== true && stillHeld.hidden !== true, "the first one-shot is still present before replacement");
   equal(stillHeld.frame, stillHeld.frames.length - 1, "the first one-shot holds its final frame before replacement");
   rig.mutateNextTick((state) => { state.battle!.parties[1]![0]!.charge = 100; });
-  rig.tick(30);
+  rig.until(() => ui(rig)?.[ "mode" ] === "command", 300);
   attack();
   const second = activatedAnimations(rig);
   equal(second.length, 1, "replacement leaves one action effect");

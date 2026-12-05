@@ -78,7 +78,8 @@ Run results at the time of writing:
   attack and replacement cases are logged in `docs/guardrails.md` under Current logged exceptions
   (fast-test, bound 2.5 s, enhancement #4667). The attack comparison now recomposes the same resolved
   state through the draw-list path with only effect visibility changed; the remainder is real battle
-  boot and legal menus. Core test typecheck passes. Fast probes cover a stale
+  boot and legal menus, and going below 1 s would need a breaking per-test battle-rig ownership change
+  (#4667). Core test typecheck passes. Fast probes cover a stale
   target cursor, inactive rejection, begin reset queued after finish, and a real AI dispatcher special
   after a real player target menu, asserting the exact damaged actor's slot (0.51–0.75 s). Core test
   typecheck passes.
