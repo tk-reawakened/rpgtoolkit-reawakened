@@ -25,3 +25,7 @@ Four generated poses (`source-walk-south.png`, session `01a2473b…`), derived a
 Five generated side-view poses facing left (`source-battle.png`, session `01a2473c…`), derived at 44 px in 64×64
 cells with margins ≥12, written as `candidate-battle-{rest,fight,defend,special,die}.anm` and read back.
 Plate `plate-battle.png`.
+
+## East/west walk
+
+Four generated facing-right side poses at 32 px (diff 15–112; margins ≥8), east clip and mirrored west clip; plates `plate-walk-east.png`/`plate-walk-west.png`.
