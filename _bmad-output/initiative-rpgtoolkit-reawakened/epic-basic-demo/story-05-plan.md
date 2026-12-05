@@ -327,3 +327,22 @@ decision, not a TK3 claim. #4664 carries the exact gap and implementation outlin
 #4664 screen-proof acceptance additionally requires legal target selection through the actual stock
 Special/Items menus and capture after resolution. The current dispatch fixture passes targets directly
 (Ward fp:0 ally; heal opposing-side target), so it is not offered as a player-selectable screen proof.
+
+## Optional effect presentation implemented (2026-12-05)
+
+Docs-first commits: `ca163004cc` adds `docs/spec/engine/battle.md#optional-action-effect-presentation`
+and `1fd9f0997b` corrects the anchor to the target slot's top-left (no documented size query).
+
+Production binding: `stock/stock_battle/startup.prg` records a request from `stockBattle.animate`,
+starts one one-shot `pinnedanimation` at the resolved target slot in the next refresh, replaces an
+active effect with `endanimation`, and ends it on battle finish. It does nothing when `file` is empty
+or no battle UI exists. No core wait/thread/effect was added.
+
+Visible proof: `packages/core/test/battle-action-effects.test.ts` boots the real stock battle UI and
+uses the legal Special and Items menus: fire→enemy, Potion→Hero, Ether→Hero. Each composed frame has
+exactly one pinned released clip over the target slot and >100 changed pixels in its 64×64 slot.
+Screenshots are in `media/basic-demo/workbench/props-icons-effects/previews/battle-action-effects/`.
+Durations: 1.15 s attack, 0.94 s heal, 0.94 s support; the attack is a recorded one-second-rule
+exception for full battle boot. #4664 is implemented and remains open for independent review/merge.
+
+Theme installer/#4585 and supplied-art upstream rights remain open. PR #4560 stays draft.
