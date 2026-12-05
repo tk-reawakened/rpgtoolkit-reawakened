@@ -93,6 +93,14 @@ move by **-12 px** between contact and passing. `proof/gait-world-speed.json` me
 range roughly **14-24 px** (for example Darren east A->C +14, B->D +14; Destiny east A->C +2, B->D +16), so the gait is
 **not** speed-synchronised. The earlier "equal sole x" target was wrong for a moving sprite; #4670 remains open.
 
+### Speed-relation result (#4670)
+
+Because the actor speed can be chosen, `proof/gait-speed-relation.json` solves the required advance per stance pair.
+It shows the pairs disagree or even require a **negative** advance (the foot moves with the body, not against it):
+Darren east needs −2 px/frame on both pairs (negative is impossible for an east mover); Darren west needs 3 and 10 px;
+Destiny east needs 10 and −4 px; Destiny west needs 2 and 12 px. No single actor speed makes both pairs world-stable,
+so the fix must be a native redraw of the planted foot/leg (contact forward, pass back), not a speed or frame-shift hack.
+
 ## Next (only after independent review)
 
 South/north walk cycles and installation into `Misc/`/manifest are still pending. No family manifest or project wiring
