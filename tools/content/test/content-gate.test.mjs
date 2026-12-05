@@ -3,7 +3,8 @@
 // generator, so this is an integration check rather than a sub-second unit test.
 import { test } from "node:test";
 import { equal, ok } from "node:assert/strict";
-import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -25,7 +26,7 @@ test("both distribution builds accept the current generated metadata", () => {
 
 test("both distribution builds refuse stale metadata with an actionable message", () => {
   const original = readFileSync(catalog, "utf8");
-  const backup = `${catalog}.test-backup`;
+  const backup = `${tmpdir()}/tkr-catalog-${process.pid}.json`;
   copyFileSync(catalog, backup);
   try {
     const stale = JSON.parse(original);
@@ -39,5 +40,6 @@ test("both distribution builds refuse stale metadata with an actionable message"
     }
   } finally {
     writeFileSync(catalog, original);
+    rmSync(backup, { force: true });
   }
 });
