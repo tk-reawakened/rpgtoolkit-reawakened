@@ -23,14 +23,28 @@ def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def executed_call(session: str) -> tuple[str | None, str | None]:
-    for file in SESSION_LOG.rglob(f"rollout-*{session}*.jsonl"):
-        text = file.read_text(errors="ignore")
-        match = re.search(r'imagegen\(\{prompt:\\?"(.*?)\\?"', text)
-        if match:
-            prompt = match.group(1).encode().decode("unicode_escape", errors="ignore")
-            return prompt, str(file)
-    return None, None
+
+def drop_small_islands(image: Image.Image, minimum: int = 6) -> Image.Image:
+    """Remove detached specks smaller than `minimum` pixels; keeps the well's interior and cart rim."""
+    from collections import deque
+    width, height = image.size
+    pixels = image.load()
+    seen = bytearray(width * height)
+    for y in range(height):
+        for x in range(width):
+            if seen[y * width + x] or pixels[x, y][3] == 0:
+                continue
+            queue = deque([(x, y)]); component = []
+            seen[y * width + x] = 1
+            while queue:
+                cx, cy = queue.popleft(); component.append((cx, cy))
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if 0 <= nx < width and 0 <= ny < height and not seen[ny * width + nx] and pixels[nx, ny][3] > 0:
+                        seen[ny * width + nx] = 1; queue.append((nx, ny))
+            if len(component) < minimum:
+                for cx, cy in component:
+                    r, g, b, _ = pixels[cx, cy]; pixels[cx, cy] = (r, g, b, 0)
+    return image
 
 
 def zoom(image: Image.Image, factor: int) -> Image.Image:
@@ -41,14 +55,12 @@ def main():
     produced = {}
     for name, cells in ITEMS:
         raw = Image.open(HERE / f"{name}.raw.png")
-        cut = trim_shadow_remnants(key_enclosed_background(matte(raw)))
+        bg = raw.convert("RGB").getpixel((2, 2))
+        cut = trim_shadow_remnants(key_enclosed_background(matte(raw, bg=bg, tolerance=12), bg=bg, tolerance=3))
+        cut = drop_small_islands(cut)
         sprite = downscale(cut, cells)
         sprite.save(HERE / f"{name}-{cells}x{cells}.png", optimize=True)
         produced[name] = sprite
-        log = Path(f"/tmp/gen-{name}.log").read_text()
-        session = re.search(r"session ([0-9a-f-]+)", log).group(1)
-        model = re.search(r"model ([^\s,]+)", log).group(1)
-        prompt, session_file = executed_call(session)
         # Provenance manifests are kept separately from sprite conversion; this script never rewrites them.
     atlas = Image.open(ROOT / "media/basic-demo/Bitmap/epic-33-street-props-atlas.png").convert("RGBA")
     frames = json.loads((ROOT / "media/basic-demo/workbench/street-props/atlas.json").read_text())["frames"]
