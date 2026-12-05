@@ -388,12 +388,16 @@ test("a generic party and encounter assemble from the family alone and play the 
  * already cover the files, and a faster test cannot prove the screen composition.
  */
 /*
- * Logged exception to the fast-test rule (AGENTS.md, "Tests stay fast", 2026-10-28; docs/guardrails.md logging rules).
- * This is the real 640x480 stock-battle proof, not an ordinary unit test: it boots the whole game and the stock
- * battle package, which costs ~0.7 s before the menu and ~0.8 s to play one attack through to the command box.
- * Limit: it must finish under 3 s (measured ~1.7 s on an M-series laptop; the 3 s cap leaves CI headroom).
- * Resolution: replace the full boot with a fixture-only battle screen, which no current test seam offers; until that
- * enhancement exists this is the smallest real-host proof that the family's pixels reach the stock slots.
+ * Logged exception to the fast-test rule.
+ * Rule: the fast-test owner rule (AGENTS.md, "Tests stay fast", 2026-10-28) and the logging rules in
+ * docs/guardrails.md ("Exceptions"). Bound: this test may take at most 3 s; it measured 1.7 s locally.
+ * Where: this test only ("the family draws in the stock battle slots on a real 640x480 screen").
+ * Why over 1 s: it boots the whole game and the stock battle package (~0.7-1.1 s before the menu) and plays one
+ * attack turn to prove the rest pose returns (~0.8 s). The work is already reduced (pictures decoded once, stance
+ * scan stops at the first match, one rasterised frame per assertion), and splitting it does not help: each half
+ * still pays the boot. It is kept because it is the only proof that the family's pixels reach the stock slots.
+ * Way out: enhancement #4615 adds a fixture-only battle-screen seam, after which this proof drops the exception.
+ * Refs #4382, #4558, #4572.
  */
 test("the family draws in the stock battle slots on a real 640x480 screen, and its fight stance plays", () => {
   // Only the family's own files, at their published project paths: no renaming into the rig's slots, no moved
