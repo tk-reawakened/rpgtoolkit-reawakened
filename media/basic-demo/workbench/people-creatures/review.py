@@ -31,6 +31,23 @@ def world_scale():
     sheet.save(OUT / "world-scale.png")
 
 
+def style_side_by_side():
+    """The supplied reference next to the new art, at the shipped size and at 3x, in one row order."""
+    supplied = [("characters", "hero"), ("characters", "mum")]
+    new = [("characters", i) for i in PEOPLE] + [("creatures", i) for i in CREATURES]
+    width = 4 * 96
+    sheet = Image.new("RGBA", (width * (len(supplied) + len(new)), 192 + 8 + 64), GROUND)
+    for index, (group, ident) in enumerate(supplied + new):
+        atlas = Image.open(ARCHIVE / "Bitmap" / group / ident / "atlas.png").convert("RGBA")
+        standing = Image.new("RGBA", (4 * 32, 64), GROUND)
+        for row in range(4):
+            standing.alpha_composite(atlas.crop((0, row * 64, 32, row * 64 + 64)), (row * 32, 0))
+        x = index * width
+        sheet.alpha_composite(standing.resize((4 * 96, 192), Image.NEAREST), (x, 0))
+        sheet.alpha_composite(standing, (x + 32, 200))
+    sheet.save(OUT / "style-side-by-side.png")
+
+
 def battle_poses():
     rows = PEOPLE + CREATURES
     columns = sum(count for _, count in STANCES)
@@ -49,5 +66,6 @@ def battle_poses():
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     world_scale()
+    style_side_by_side()
     battle_poses()
-    print("wrote proof/world-scale.png and proof/battle-poses.png")
+    print("wrote proof/world-scale.png, proof/style-side-by-side.png and proof/battle-poses.png")

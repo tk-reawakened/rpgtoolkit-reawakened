@@ -47,14 +47,44 @@ python3 media/basic-demo/workbench/people-creatures/review.py            # world
 
 This file is the family's own manifest, not the installed `pack.json` that 33.2's boundary (#4380) defines. It mirrors that boundary's fields — `sources` with method/tool/terms/inputs, `licences`, and `files` with size and SHA-256 — so 33.11 can assemble the pack without re-recording provenance; its extra `releaseStatus`, `compatibility` and `assets` fields describe this family rather than the pack format.
 
-- **New art and every new battle pose** were drawn procedurally by the code here, written with Claude Code, using Python and Pillow. There were no image inputs. They are dedicated under CC0 1.0 to the extent the project holds rights, as `../README.md` states. The shapes are generic fantasy types (slime, bat, beetle, wolf, wisp, golem, townspeople), not copies of any franchise's designs.
-- **The supplied Hero and Mum sheets** have no recorded generation detail. This family therefore reports `releaseStatus: provisional`, names `supplied-hero-mum` and `derived-hero-mum-battle` as blockers, and does not claim their rights are cleared. Completing that record or replacing the art is what makes the family release-cleared; the automatic check in `packages/core/test/starter-people-creatures.test.ts` fails if a source with no licence dedication is ever marked complete.
+- **The independently drawn cast and creatures** (the six new people and the six creatures, and the battle poses of the new people and creatures) were drawn procedurally by the code here, written with Claude Code, using Python and Pillow. There were no image inputs. They are dedicated under CC0 1.0 to the extent the project holds rights, as `../README.md` states. The shapes are library archetypes, not copies of any franchise's designs.
+- **The Hero and Mum battle poses are a different source.** They are derived from the supplied `Bitmap/characters/hero/west-01.png` and `mum/west-01.png` (whole-pixel shifts, row removal, a lean, drawn arm/effect and a quarter turn). They are **not** image-input-free and are **not** covered by the CC0 claim above: they inherit the supplied art's provenance, which is unresolved.
+- **The supplied Hero and Mum sheets** have no recorded generation detail. This family therefore reports `releaseStatus: provisional`, names `supplied-hero-mum` and `derived-hero-mum-battle` as blockers, and does not claim their rights are cleared. Missing source/tool evidence is not evidence of infringement, and it is not permission to substitute different art: the supplied art is the authority and stays. The automatic check in `packages/core/test/starter-people-creatures.test.ts` fails if a source with no licence dedication is ever marked complete.
+
+## Design authority
+
+The supplied reference is the owner's creative decision and is authoritative. The manifest records it per asset as `designAuthority`:
+
+- **Hero and Mum**: supplied reference, preserved and not redrawn.
+- **Destiny, Pip and Darren**: the story establishes name and role (and Pip's they/them dialogue); it does **not** establish their appearance in the material this family had. The procedural art for them is a provisional library archetype, not a depiction, and unrecorded attributes stay unknown.
+- **Townspeople and creatures**: generic library archetypes with no established identity.
+
+The new art's finish also does not meet the supplied painted reference: see `proof/style-side-by-side.png`, where the supplied Hero and Mum stand beside every new role at the same scale. This family is not release art and must not be shipped as a substitute for the approved designs.
 
 ## Known limits
 
 - **Style.** The new art is flat-shaded with a single light rim and a per-part outline. Beside the supplied softly shaded chibi Hero and Mum it reads as a related but not identical style. It is not described as matching or polished to their finish.
 - **Creature size.** Creatures are drawn at the same pixel density as the people, so a slime or bat occupies a small part of a battle slot. That is deliberate (no zoom), but a game that wants large monsters needs its own larger designs.
 - **Name labels.** The stock battle panel clips a fighter name longer than about seven characters ("Shopkeeper" shows as "Shopkepe"). That is the stock panel's width, not this art; it is reported as a defect rather than hidden by renaming the roles.
+
+## Reference-guided production (proposed, not done)
+
+The owner permits new artwork that follows the established designs for genuinely missing assets, while the supplied
+art stays authoritative and is never replaced. The working route, proven by the probe in `proof/probe/`:
+
+1. **Reference each call** with the approved sheets (`codex exec -i ref.png … - < prompt.txt`; the Codex CLI's built-in
+   image tool, model `gpt-6.1-terra`, no API key). State the established appearance explicitly in the prompt and ask for
+   no redesign. Multiple references are accepted; say which reference carries which trait.
+2. **One pose per image, or one row per call.** Ask for fully visible figures in separate roomy cells on a flat
+   background; a 4×4 sheet in one call risks frames drifting from each other.
+3. **Derive the cell deterministically**: crop, matte the flat background, downscale with Lanczos on premultiplied
+   alpha to 32×64, then make alpha binary and check the baseline, registration and palette against the neighbours.
+4. **Record every call** (model, session, prompt hash, input hashes, output hash) beside the frames; the result is
+   AI-assisted, reference-conditioned work, not CC0-by-code, and must not be described as the latter.
+5. **Gate on motion and side-by-side**: compare with Hero/Mum at 1× on real terrain, and review the walk in motion;
+   a single standing study is not enough.
+
+Until that pipeline produces reviewed frames, this family stays `releaseStatus: provisional` and PR #4558 stays draft.
 
 ## Review pictures
 

@@ -7,13 +7,14 @@
   "summary": "Eight human roles and six creatures with four-direction world clips and five-stance battle clips, plus starter character and opponent files.",
   "releaseStatus": {
     "state": "provisional",
-    "reason": "The supplied Hero and Mum art has no complete provenance record, so the family cannot be marked release-cleared yet.",
+    "reason": "Provisional for two reasons: the supplied Hero and Mum art has no complete provenance record, and the new art is flat procedural library art whose visual quality does not meet the established painted reference. The supplied reference remains authoritative for Hero and Mum; the new characters are labelled by their design authority, and the named cast's undepicted appearances stay unknown.",
     "blockers": [
       "supplied-hero-mum",
       "derived-hero-mum-battle"
     ]
   },
   "compatibility": {
+    "visualQuality": "not release quality: the new people and creatures are flat-shaded procedural art; see workbench/people-creatures/proof/style-side-by-side.png. The supplied Hero and Mum art is the visual reference and is not matched.",
     "tileSize": 32,
     "actorCell": "32x64",
     "battleCell": "64x64",
@@ -116,7 +117,8 @@
       "kind": "person",
       "role": "party-lead",
       "existingArt": true,
-      "purpose": "The supplied chibi lead. The Demo names this role Rowan; the name is editable game content.",
+      "purpose": "The supplied chibi lead. This art is preserved exactly as supplied and is the authority for the character's appearance. The Demo names this role Rowan; the name is editable game content.",
+      "designAuthority": "supplied reference; preserved, not redrawn",
       "source": {
         "world": "supplied-hero-mum",
         "battle": "derived-hero-mum-battle"
@@ -171,7 +173,8 @@
       "kind": "person",
       "role": "supporting-warrior",
       "existingArt": true,
-      "purpose": "The supplied chibi parent: yoga-warrior banter and an optional fighter.",
+      "purpose": "The supplied chibi parent. Preserved exactly as supplied and authoritative for the character's appearance.",
+      "designAuthority": "supplied reference; preserved, not redrawn",
       "source": {
         "world": "supplied-hero-mum",
         "battle": "derived-hero-mum-battle"
@@ -226,7 +229,8 @@
       "kind": "person",
       "role": "contact",
       "existingArt": false,
-      "purpose": "The friend who sends the main objective; usable as a generic quest-giver or ally.",
+      "purpose": "The friend who sends the main objective. The story establishes the name and role only; this art is a PROVISIONAL library archetype, not a depiction of the character, and no appearance is asserted.",
+      "designAuthority": "name and role are established; appearance is NOT established - provisional library art, not a depiction",
       "source": {
         "world": "procedural-people",
         "battle": "procedural-battle-poses-new-people"
@@ -281,7 +285,8 @@
       "kind": "person",
       "role": "party-support",
       "existingArt": false,
-      "purpose": "The upbeat rival-school companion with healing and support poses.",
+      "purpose": "The upbeat rival-school companion with healing and support poses. The story establishes the role and they/them dialogue only; this art is a PROVISIONAL archetype, not a depiction, and no appearance is asserted.",
+      "designAuthority": "name and role are established; appearance is NOT established - provisional library art, not a depiction",
       "source": {
         "world": "procedural-people",
         "battle": "procedural-battle-poses-new-people"
@@ -336,7 +341,8 @@
       "kind": "person",
       "role": "rival-opponent",
       "existingArt": false,
-      "purpose": "The rival-school boss. `darren-enemy` is the same art mirrored to face the party.",
+      "purpose": "The rival-school boss (the `darren-enemy` set is the same art mirrored). The story establishes the role only; this art is a PROVISIONAL archetype and no appearance is asserted.",
+      "designAuthority": "name and role are established; appearance is NOT established - provisional library art, not a depiction",
       "source": {
         "world": "procedural-people",
         "battle": "procedural-battle-poses-new-people"
@@ -405,7 +411,8 @@
       "kind": "person",
       "role": "townsperson",
       "existingArt": false,
-      "purpose": "A generic shop or inn keeper with a broom.",
+      "purpose": "A generic shop or inn keeper with a broom. A library archetype with no established identity.",
+      "designAuthority": "generic library archetype; no established identity",
       "source": {
         "world": "procedural-people",
         "battle": "procedural-battle-poses-new-people"
@@ -460,7 +467,8 @@
       "kind": "person",
       "role": "townsperson",
       "existingArt": false,
-      "purpose": "A generic villager in a green dress.",
+      "purpose": "A generic villager in a green dress. A library archetype with no established identity.",
+      "designAuthority": "generic library archetype; no established identity",
       "source": {
         "world": "procedural-people",
         "battle": "procedural-battle-poses-new-people"
@@ -515,7 +523,8 @@
       "kind": "person",
       "role": "townsperson",
       "existingArt": false,
-      "purpose": "A generic courier with a backpack and a parcel.",
+      "purpose": "A generic courier with a backpack and a parcel. A library archetype with no established identity.",
+      "designAuthority": "generic library archetype; no established identity",
       "source": {
         "world": "procedural-people",
         "battle": "procedural-battle-poses-new-people"
@@ -571,6 +580,7 @@
       "role": "opponent",
       "existingArt": false,
       "purpose": "Hops. Squashes when it lands and melts when it falls.",
+      "designAuthority": "generic library creature type; the release manifest names the type, not a specific appearance",
       "source": {
         "world": "procedural-creatures",
         "battle": "procedural-creatures"
@@ -626,6 +636,7 @@
       "role": "opponent",
       "existingArt": false,
       "purpose": "Hangs a short way above the ground; wings flap in four steps.",
+      "designAuthority": "generic library creature type; the release manifest names the type, not a specific appearance",
       "source": {
         "world": "procedural-creatures",
         "battle": "procedural-creatures"
@@ -681,6 +692,7 @@
       "role": "opponent",
       "existingArt": false,
       "purpose": "A spotted woodland beetle with six legs and a charge attack.",
+      "designAuthority": "generic library creature type; the release manifest names the type, not a specific appearance",
       "source": {
         "world": "procedural-creatures",
         "battle": "procedural-creatures"
@@ -736,6 +748,7 @@
       "role": "opponent",
       "existingArt": false,
       "purpose": "A grey-blue quadruped with a bite attack and a howl for its special.",
+      "designAuthority": "generic library creature type; the release manifest names the type, not a specific appearance",
       "source": {
         "world": "procedural-creatures",
         "battle": "procedural-creatures"
@@ -791,6 +804,7 @@
       "role": "opponent",
       "existingArt": false,
       "purpose": "A floating flame spirit that flickers, flares and breaks into sparks.",
+      "designAuthority": "generic library creature type; the release manifest names the type, not a specific appearance",
       "source": {
         "world": "procedural-creatures",
         "battle": "procedural-creatures"
@@ -846,6 +860,7 @@
       "role": "opponent",
       "existingArt": false,
       "purpose": "A mossy stone figure that collapses into rubble.",
+      "designAuthority": "generic library creature type; the release manifest names the type, not a specific appearance",
       "source": {
         "world": "procedural-creatures",
         "battle": "procedural-creatures"
