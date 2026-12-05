@@ -5,11 +5,24 @@
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { TextEncoder } from "node:util";
+import { deflateSync } from "node:zlib";
 import {
   addActor, assetKey, BATTLE_BACKGROUND_MAGIC, IR_VERSION, createAssetIndex, createEmptyBoard,
   createEmptyMainFile, createEngine, registerActorObject, PACKAGE_ROOT,
   writeBattleBackground, writeBoard, writeMainFile,
 } from "../../../../packages/core/src/index.ts";
+
+
+const CRCTABLE = (() => { const table = new Uint32Array(256); for (let n = 0; n < 256; n += 1) { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; } return table; })();
+const crc32 = (bytes) => { let c = 0xffffffff; for (const b of bytes) c = CRCTABLE[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+const chunk = (type, data) => { const t = new TextEncoder().encode(type); const body = new Uint8Array(t.length + data.length); body.set(t); body.set(data, t.length); const out = new Uint8Array(12 + data.length); const view = new DataView(out.buffer); view.setUint32(0, data.length); out.set(body, 4); view.setUint32(8 + data.length, crc32(body)); return out; };
+function png(width, height, rgba) {
+  const raw = new Uint8Array(height * (1 + width * 4));
+  for (let y = 0; y < height; y += 1) { raw[y * (1 + width * 4)] = 0; raw.set(rgba.subarray(y * width * 4, (y + 1) * width * 4), y * (1 + width * 4) + 1); }
+  const ihdr = new DataView(new ArrayBuffer(13)); ihdr.setUint32(0, width); ihdr.setUint32(4, height); ihdr.setUint8(8, 8); ihdr.setUint8(9, 6);
+  const parts = [new Uint8Array([137,80,78,71,13,10,26,10]), chunk("IHDR", new Uint8Array(ihdr.buffer)), chunk("IDAT", deflateSync(raw)), chunk("IEND", new Uint8Array())];
+  const total = parts.reduce((n, p) => n + p.length, 0); const out = new Uint8Array(total); let at = 0; for (const part of parts) { out.set(part, at); at += part.length; } return out;
+}
 
 const pack = process.argv[2] ?? "/tmp/tkr-people-creatures-pack";
 const proof = "media/basic-demo/workbench/people-creatures/proof/playback/pack";
@@ -41,7 +54,7 @@ for (let i=0;i<400;i+=1) {
   const r=engine.advance(5,pending); pending=[];
   for (const request of r.requests) if (request.kind==="asset") { seen.add(request.key); pending.push({tick:r.tickAfter,event:{kind:"asset",reqId:request.reqId,bytes:files.get(request.key)??null}}); }
   diagnostics.push(...r.diagnostics.map((d)=>`${d.code}: ${d.message}`));
-  if (latest?.battle) { battleTicks+=r.ticksRun; if (battleTicks%1===0 && captures.length<8) { let shot=null; for(let rev=0;rev<4096&&shot===null;rev+=1) shot=engine.surfacePixels(0,rev); if (shot!==null && shot.rgba.some((b,index)=>index%4!==3&&b!==0)) { const label=`pack-battle-${String(battleTicks).padStart(3,"0")}`; writeFileSync(`${proof}/${label}.rgba`,shot.rgba); captures.push({label,tick:battleTicks,width:shot.w,height:shot.h}); } } }
+  if (latest?.battle) { battleTicks+=r.ticksRun; if (battleTicks%1===0 && captures.length<8) { let shot=null; for(let rev=0;rev<4096&&shot===null;rev+=1) shot=engine.surfacePixels(0,rev); if (shot!==null && shot.rgba.some((b,index)=>index%4!==3&&b!==0)) { const label=`pack-battle-${String(battleTicks).padStart(3,"0")}`; writeFileSync(`${proof}/${label}.png`,png(shot.w,shot.h,shot.rgba)); captures.push({label,png:`${label}.png`,tick:battleTicks,width:shot.w,height:shot.h}); } } }
   if (r.diagnostics.some((d)=>d.code==="asset.missing")) break;
 }
 writeFileSync(`${proof}/pack-boot-report.json`, JSON.stringify({ pack, battleActiveTicks:battleTicks, captures, requested:[...seen].filter((k)=>k.includes("townsperson-villager")||k.includes("golem")), diagnostics:[...new Set(diagnostics)] },null,2)+"\n");

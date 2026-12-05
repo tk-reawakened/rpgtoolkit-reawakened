@@ -119,3 +119,7 @@ Bottom-band planted-foot courses adjusted per pair so every direction is world-s
 ## Clean C/D redraw
 
 Destiny east C and D and west C were regenerated as clean full silhouettes with the planted rear boot connected through a shin and coat hem, then shifted so contact points stay at the tuned values. Plates rebuilt; see `gait-verification.json`.
+
+## Alternate support legs
+
+Destiny east C is rear-planted with the front knee raised and east D is front-planted with the rear knee raised; both are palette-mapped to the A/B colours. See `plate-walk-east-1x.png` for the 1x alternation check.
