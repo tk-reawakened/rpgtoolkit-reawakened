@@ -72,11 +72,14 @@ satchel/potion cluster collapsed into spots at 1× (#4660, #4661). Kept for comp
 ## Walk/support slice (footfalls accepted as draft extension; passing poses and support sequence under review)
 
 - **East** (above) is separately drawn and reference-guided; the far flask is fully occluded.
-- **Walk cycle (A, C, B, D):** contact A/B plus regenerated passing C/D. At the project walk delay (0.15 s), all four
-  frames keep the planted foot on baseline row 62 and the head top on row 8; head-centre drift is 2.17 px and opaque
-  centroid drift 1.52 px (recorded in `walk-cadence.json`). The first passing sheet leaned ~5 px sideways and was
-  regenerated. `plate-walk-cycle.png` (1x/8x) and `plate-walk-cadence.gif` (150 ms/frame) are the review surfaces.
-  Flask stays on the character's left hip (viewer's right) throughout; footfalls A/B centroid x 19.6 / 21.1.
+- **Walk cycle (A, C, B, D):** contact A/B and passing C/D were both regenerated with a torso-centred prompt, then
+  derived with `--front-foot-x` so each contact/passing pair shares the planted sole's left edge (A/C at x 14, B/D at
+  x 10). At the project walk delay (0.15 s): baseline row 62 and head top row 8 in all four frames; sole left-edge
+  slide A->C and B->D is **0 px**; the right sole edge differs by 1 px because the boot silhouettes differ. Measured
+  head-centre pair drift: A->C **1.15 px**, B->D **0.31 px**, A->B **0.88 px**; opaque centroid drift 2.48 px. These
+  are measurements, not a claim of a perfectly rigid body (`walk-cadence.json`). `plate-walk-cycle.png` (1x/8x) and
+  `plate-walk-cadence.gif` (150 ms/frame) are the review surfaces. Flask stays on the character's left hip (viewer's
+  right) throughout.
 - **Support (reach, draw, offer):** the bottle starts on the left hip (`pip-support-r`: green centroid x 19.9), crosses
   to the right hand at the waist (`pip-support-d`: x 12.8), then is offered forward (`pip-support`: x 9.2).
   `plate-support-sequence.png` shows the three poses at 1x/8x. The motion is a draw across the body, not a teleport.
@@ -84,7 +87,8 @@ satchel/potion cluster collapsed into spots at 1× (#4660, #4661). Kept for comp
   healing was exercised separately in the real battle VM (`battle-ai.test.ts`, `battle-actions.test.ts`,
   `battle-api.test.ts`) with `node --test --test-name-pattern="heal" ...` -> 3 passed, 0 failed: a healing special
   targets a living ally and restores HP (stopping at max), and `givehp` applies the damage/heal transition. No starter
-  Pip-specific battle ability exists yet, so this record claims engine healing, not a Pip battle action.
+  Pip-specific battle ability exists yet, so this record claims only engine healing. The ability belongs to story 33.10
+  (#4388, "distinct attack/healing specials"), where the acceptance and proof are recorded; #4382 does not claim it.
 - Both sources were reference-guided with absolute input paths; their logs record no image-load errors.
 
 Review both footfalls at 1x before the full walk set is derived. Hero and Mum stay untouched; no family/manifest
