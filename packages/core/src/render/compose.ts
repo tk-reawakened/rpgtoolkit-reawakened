@@ -750,6 +750,10 @@ function fallbackTileCoverage(
         const firstY = Math.max(0, Math.floor((top + view.camera.y - data.reach.y) / TILE_SIZE));
         const lastY = Math.min(board.sizeY - 1, Math.floor((bottom - 1 + view.camera.y) / TILE_SIZE));
         const layerNumber = layerIndex + 1;
+        if (data.imageCoverage?.some(({ blit, texture }) =>
+          texture === null && "asset" in blit.source && blit.source.tile !== null
+          && blit.dst.x < right && blit.dst.x + blit.dst.w > left
+          && blit.dst.y < bottom && blit.dst.y + blit.dst.h > top)) hasMissingTexture = true;
         for (let y = firstY; y <= lastY; y += 1) {
           for (let x = firstX; x <= lastX; x += 1) {
             const tile = layer.tiles[y * board.sizeX + x];

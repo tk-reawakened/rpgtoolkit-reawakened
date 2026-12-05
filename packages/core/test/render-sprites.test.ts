@@ -649,26 +649,33 @@ test("E-31 missing upper tile coverage owns pixels already covered by a position
     "the opaque layer-3 leaf also receives one blend");
 });
 
-test("E-31 includes missing-texture tile-bitmap cells in fallback coverage", () => {
+test("E-31 assigns missing tile-bitmap coverage across decoded tile layers", () => {
   const heroAsset = assetKey("tiles/hero.tst");
+  const groundAsset = assetKey("tiles/ground.tst");
   const canopyAsset = assetKey("tiles/canopy.tst");
   const heroPixels = new Uint8Array(32 * 32 * 4);
+  const groundPixels = new Uint8Array(32 * 32 * 4);
   const canopyPixels = new Uint8Array(32 * 32 * 4);
   for (let i = 0; i < 32 * 32; i += 1) {
     heroPixels.set([200, 100, 50, 255], i * 4);
-    canopyPixels.set([80, 120, 160, 255], i * 4);
+    groundPixels.set([80, 120, 160, 255], i * 4);
+    canopyPixels.set([40, 200, 60, 255], i * 4);
   }
   canopyPixels.set([0, 1, 2, 255], (8 * 32 + 8) * 4);
   const assets = new Map<AssetKey, DecodedTexture>([
     [heroAsset, { w: 32, h: 32, rgba: heroPixels }],
+    [groundAsset, { w: 32, h: 32, rgba: groundPixels }],
     [canopyAsset, { w: 32, h: 32, rgba: canopyPixels }],
   ]);
   const emptyLayer = (): (WorldBoard["layers"][number]["tiles"][number])[] => Array.from({ length: 16 }, () => null);
+  const groundTiles = emptyLayer();
+  groundTiles[5] = { asset: groundAsset, tile: 1 };
   const board: WorldBoard = {
     ...baseBoard,
-    layers: [{ tiles: emptyLayer() }, { tiles: emptyLayer() }],
+    sizeL: 3,
+    layers: [{ tiles: emptyLayer() }, { tiles: groundTiles }, { tiles: emptyLayer() }],
     images: [{
-      file: "canopy.tbm", left: 32, top: 32, layer: 2, drawType: 0,
+      file: "canopy.tbm", left: 32, top: 32, layer: 3, drawType: 0,
       transparent: { r: 0, g: 1, b: 2 }, reserved: 0,
       cells: [{ x: 0, y: 0, tile: { asset: canopyAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } } }],
     }],
@@ -680,15 +687,18 @@ test("E-31 includes missing-texture tile-bitmap cells in fallback coverage", () 
   const view = {
     board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 128, height: 128 }, alpha: 0,
     include: { shading: false, images: true, sprites: true }, sprites: [hero],
-    assets: new Map<AssetKey, DecodedTexture>([[heroAsset, assets.get(heroAsset)!]]),
+    assets: new Map<AssetKey, DecodedTexture>([
+      [heroAsset, assets.get(heroAsset)!],
+      [groundAsset, assets.get(groundAsset)!],
+    ]),
   } as const;
   const rendered = rasterize(composeBoard(view), assets);
   equal(rendered.error, null);
   const pixel = (x: number, y: number) => Array.from(rendered.rgba.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4));
-  deepEqual(pixel(40, 40), [200, 100, 50, 255],
-    "the keyed canopy-cell hole leaves the Hero visible");
-  deepEqual(pixel(42, 40), [140, 110, 105, 255],
-    "an opaque canopy-cell pixel receives one E-31 blend");
+  deepEqual(pixel(40, 40), [140, 110, 105, 255],
+    "the decoded lower tile remains beneath the keyed upper canopy gap with one actor blend");
+  deepEqual(pixel(42, 40), [120, 150, 55, 255],
+    "the missing-texture upper canopy cell owns opaque pixels with one actor blend");
 });
 
 test("E-31 assembles large keyed coverage without overflowing layer insertion", () => {
