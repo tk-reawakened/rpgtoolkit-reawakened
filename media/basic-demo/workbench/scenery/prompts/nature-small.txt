@@ -1,0 +1,18 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: a production sprite sheet of TWELVE small outdoor nature objects for a 2D pixel-art RPG, laid out as a loose 4-column by 3-row arrangement (each object roughly 1 to 2 tiles in size at the reference scale). Match EXACTLY the art style, pixel density, outline treatment, palette warmth and lighting of the attached reference image(s): chunky painterly pixel art like modern farming/adventure RPGs, dark selective outlines, rich saturated colour, warm light from the upper left, soft contact edges. View: top-down three-quarter (camera slightly above, front faces visible). Every object is a separate, fully visible, original design, centred in its own roomy cell with at least 40 pixels of flat empty background around it in every direction (objects never touch each other or the image edge). Plain flat solid dark slate-blue background (#3a4252) everywhere: no gradient, no vignette, no floor or ground plane under objects, no cast shadows onto the background, no text, no letters, no numbers, no labels, no grid lines, no borders, no watermark. Do not reproduce any existing game, brand or character.
+
+Objects, left to right, top row then middle row then bottom row:
+1. BLOSSOM SHRUB: a round green shrub covered in pink and white blossoms.
+2. BERRY BUSH: a round bush with dark green leaves and clusters of red berries.
+3. HOLLY BUSH: a dense dark-green spiky-leaved bush with a few red berries.
+4. FERN CLUMP: a lush clump of bright green fern fronds.
+5. BOULDER: one large grey angular boulder with moss on top.
+6. THREE SMALL STONES: a cluster of three small rounded grey pebbles stones, one with moss.
+7. CAIRN: a neat stack of five flat stones balanced as a trail cairn.
+8. STANDING STONE: a tall pointed weathered grey standing stone with faint cracks.
+9. DAISIES: a compact tuft of green leaves with white daisies with yellow centres.
+10. POPPIES: a compact tuft of green stems with bright red poppies.
+11. LAVENDER: a compact bunch of purple lavender spikes on green stems.
+12. SUNFLOWERS: three tall sunflowers with yellow petals and brown centres on green stems.
+Flowers and plants are free-standing sprites with no ground or soil patch underneath.
