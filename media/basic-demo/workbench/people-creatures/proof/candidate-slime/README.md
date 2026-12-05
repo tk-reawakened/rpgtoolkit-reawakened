@@ -44,9 +44,10 @@ re-scales to the cell and clipped the puddle; `--body-height` keeps the intended
 
 ## Combat playback proof
 
-The same `battle-candidate-proof.mjs` boots the stock battle with the candidate slime stances; rest and fight cels match
-**1.0** at enemy slot (40,40) (fight frame 71), no diagnostics. Screenshots `proof/combat/slime-rest.png`,
-`slime-fight.png`.
+The same `battle-candidate-proof.mjs` boots the stock battle with the **committed candidate ANMs** (path-rebased,
+frames/order/delay preserved); rest, fight and die match **1.0** at enemy slot (40,40) (fight frame 71, die frame 144),
+no diagnostics. Defend and special are not exercised by this enemy-AI fight and are labelled, not claimed. Screenshots
+`proof/combat/slime-{rest,fight,die}.png`.
 
 ## Battle stances
 

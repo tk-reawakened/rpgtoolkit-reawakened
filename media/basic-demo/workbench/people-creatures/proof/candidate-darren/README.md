@@ -56,10 +56,11 @@ under `check-frames.py`. The historical prompt is unchanged; v2 narrows the cape
 
 ## Combat playback proof
 
-`workbench/people-creatures/battle-candidate-proof.mjs` boots the **stock battle package** with the candidate Darren
-enemy stances overridden and captures a real fight. The candidate rest and fight cels match **1.0** of opaque pixels at
-enemy slot (40,40) (frame 71 for the fight), with no diagnostics. Screenshots: `proof/combat/darren-rest.png`,
-`darren-fight.png`; `combat-proof.json`.
+`workbench/people-creatures/battle-candidate-proof.mjs` boots the **stock battle package** with the **committed
+candidate ANMs** installed (only the image paths are rebased; frames/order/delay preserved) and captures a real fight.
+Darren's rest, fight and die cels match **1.0** of opaque pixels at enemy slot (40,40) (fight frame 71, die frame 1133);
+zero diagnostics. Defend and special are **not exercised** by this enemy-AI fight and are not claimed; the proof labels
+that explicitly. Screenshots: `proof/combat/darren-{rest,fight,die}.png`; `combat-proof.json`.
 
 ## Battle stances (right-facing, stock orientation)
 
