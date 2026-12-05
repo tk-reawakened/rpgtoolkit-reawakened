@@ -1,4 +1,5 @@
 import { ASSET_FOLDERS, foldPath, stripTypeFolder } from "@tk-reawakened/core";
+import { exporterExcludesPath } from "./packaging-exclusions.ts";
 import type { StarterContribution, StarterDefinition } from "./new-project.ts";
 import { sha256Hex } from "./document-history.ts";
 
@@ -246,7 +247,11 @@ export function parsePackManifest(text: string): ManifestResult {
         const value = start[field];
         if (typeof value !== "string" || value === "") continue;
         const resolved = launchAssetPath(folder as "Prg" | "Boards" | "Chrs", kind, value);
-        if (resolved === null || !filePaths.has(foldPath(resolved))) problems.push(`start.${field} "${value}" is not a ${folder} file in this pack.`);
+        if (resolved !== null && filePaths.has(foldPath(resolved)) && exporterExcludesPath(resolved)) {
+          problems.push(`start.${field} "${value}" is an editor-only file the exporter strips, so the game would not start.`);
+        } else if (resolved === null || !filePaths.has(foldPath(resolved))) {
+          problems.push(`start.${field} "${value}" is not a ${folder} file in this pack.`);
+        }
       }
     }
   }

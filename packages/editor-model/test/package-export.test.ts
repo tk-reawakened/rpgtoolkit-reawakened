@@ -484,3 +484,24 @@ test("export refuses a launch reference it cannot resolve exactly", async () => 
   ok(!outcome.ok);
   if (!outcome.ok) match(outcome.message, /startup program/);
 });
+
+test("export accepts an ordinary initial board and refuses an editor-only one", async () => {
+  const ordinary = packageHost({
+    "Main/demo.gam": authoredMain("start.prg", "home.brd"),
+    "Prg/start.prg": utf8Encode("END\n"),
+    "Boards/home.brd": exampleBoard(4),
+  });
+  const accepted = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace: ordinary.workspace, services: ordinary.services, mainPath: "Main/demo.gam", version: "1.0.0" });
+  ordinary.workspace.dispose();
+  ok(accepted.ok, accepted.ok ? "" : accepted.message);
+
+  const editorOnly = packageHost({
+    "Main/demo.gam": authoredMain("start.prg", "home.tkrscn"),
+    "Prg/start.prg": utf8Encode("END\n"),
+    "Boards/home.tkrscn": utf8Encode("editor scene"),
+  });
+  const refused = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace: editorOnly.workspace, services: editorOnly.services, mainPath: "Main/demo.gam", version: "1.0.0" });
+  editorOnly.workspace.dispose();
+  ok(!refused.ok);
+  if (!refused.ok) match(refused.message, /home\.tkrscn/);
+});

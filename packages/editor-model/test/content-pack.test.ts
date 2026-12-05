@@ -108,6 +108,11 @@ test("a manifest is strict: unknown fields, missing provenance, an unlisted star
     prefixed.files.sort((a, b) => (String(a["path"]) < String(b["path"]) ? -1 : 1));
     equal(problems(JSON.stringify(prefixed)).includes("start.startupPrg"), false, "the resolved file satisfies membership");
     // A reference the exporter would resolve literally (with ".") is refused here instead of copied and failing export.
+    const editorOnly = JSON.parse(manifest()) as { files: Record<string, unknown>[]; start: Record<string, unknown> };
+    editorOnly.start["initBoard"] = "home.tkrscn";
+    const tilesAt = editorOnly.files.findIndex((file) => String(file["path"]).startsWith("Tiles/"));
+    editorOnly.files.splice(tilesAt, 0, { path: "Boards/home.tkrscn", bytes: 0, sha256: "0".repeat(64), purpose: "editor scene", source: "authored" });
+    match(problems(JSON.stringify(editorOnly)), /start\.initBoard "home\.tkrscn" is an editor-only file the exporter strips/);
     const dotted = JSON.parse(manifest()) as { start: Record<string, unknown> };
     dotted.start["initBoard"] = "./home.brd";
     match(problems(JSON.stringify(dotted)), /start\.initBoard "\.\/home\.brd" is not a Boards file/);
