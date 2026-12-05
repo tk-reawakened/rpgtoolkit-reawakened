@@ -58,12 +58,12 @@ const boss = readEnemy(new BinaryReader(bytes("Enemy/people/darren.ene"), "darre
 if (!boss.ok) throw new Error(boss.error.message);
 const strong = writeEnemy({ ...boss.value, hp: 9999 });
 if (!strong.ok) throw new Error(strong.error.message);
-extraFiles.set("Enemy/darren.ene", strong.value);
 if (process.env.TKR_BOSS_PERTURB_REST === "1") extraFiles.set("Misc/battle/darren-enemy/fight.anm", bytes("Misc/battle/darren-enemy/rest.anm"));
 const party = [["hero", "townsperson-shopkeeper", 24]];
 for (const [slot, id] of party) extraFiles.set(`Chrs/${slot}.tem`, bytes(`Chrs/people/${id}.tem`));
 const encounter = ["darren"];
 for (const id of encounter) extraFiles.set(`Enemy/${id}.ene`, bytes(`Enemy/people/${id}.ene`));
+extraFiles.set("Enemy/darren.ene", strong.value);
 const name = (id) => manifest.assets.find((asset) => asset.id === id).name;
 
 const rig = bootUiRig({
