@@ -760,5 +760,62 @@
       }
     },
     "note": "Four poses per direction at 0.15 s; profile/north footfall pairing under review; phone same hand, envelope stowed. East/west B/D redrawn with far-leg-leading shading (sessions 01a24723/01a24724); re-review pending."
+  },
+  "pairTuning": {
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-a-32x64.png",
+        "sha256": "0023ff6c79cac288c71de099ce17be34df27e56d37624534fccfdcb2dc0dcec1",
+        "bytes": 3199
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-c-32x64.png",
+        "sha256": "199d7f515bacc33208f3be479b03616810c93a748a09b80aa27bbf9d043f9159",
+        "bytes": 2969
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-b-32x64.png",
+        "sha256": "3aedd1cce2deb2220c0e1f6286ee83b2081a550ddaa96551b17f17ec2da793ff",
+        "bytes": 3318
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-d-32x64.png",
+        "sha256": "650a179c902afc04716b4614f9e8535c0c009c822553f1cb3d28bc5fbb2d1b94",
+        "bytes": 3120
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-a-32x64.png",
+        "sha256": "9120fc1dad436b4765c672f4b794dcd8ca384429e6a3e0a99da2cde6c62508f7",
+        "bytes": 3511
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-c-32x64.png",
+        "sha256": "5df27ddcf78d18d04d7044ad2531548e431ede638b944afaf8022e1d148d616a",
+        "bytes": 3270
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-b-32x64.png",
+        "sha256": "3bd75d4d44f4159d0014fbd40cacd9fee3e27a050d4abe5a53bf83a33c85cd74",
+        "bytes": 3422
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-d-32x64.png",
+        "sha256": "4d45f19d02edb6ce5fdf2d349742e89f965a3c69d00869625c47baadf07b86c1",
+        "bytes": 3384
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/candidate-walk-east.anm",
+        "sha256": "cb24c31393ad24fa405ac5c7352120d586521b57713d320729474934b64702e6",
+        "bytes": 178
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/candidate-walk-west.anm",
+        "sha256": "310c869b1490851af4ee3e6d6451ee3c3dfdc90c494c960be0511cc0cee3a5c0",
+        "bytes": 178
+      }
+    ],
+    "note": "Planted-foot bottom-band courses adjusted per pair so every direction is world-stable within 1 px (east Darren 1 px is the accepted treadmill). Side margins kept at 1 px or more."
   }
 }

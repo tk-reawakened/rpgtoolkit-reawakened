@@ -126,5 +126,46 @@
         }
       }
     }
+  },
+  "walkSouth": {
+    "session": "01a2473c-b126-73f0-adfd-f7c0a2ab3956",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt",
+      "sha256": "d48ce1e55adeb02583174646e0adf991968ad887e2a721c420bec57543d7f096",
+      "bytes": 695
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/source-walk-south.png",
+      "sha256": "4a9fded3d4bf23d8c2c7919ebc664cc7a39ebd20a08c09a26bfa0a80099f7ec0",
+      "bytes": 1677738
+    },
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-a-32x64.png",
+        "sha256": "b5b337fb1e44888f61efd85f11b4463db4afcef29f88f93b4228af0fba7c2a8a",
+        "bytes": 1319
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-c-32x64.png",
+        "sha256": "553593718def2da4b367694af40827a78ae5f732dce51026eac1eac7063d6d68",
+        "bytes": 1287
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-b-32x64.png",
+        "sha256": "62d3d44c338d83f2b88e0023d5a228e855babd92726e92c523968e924d83c70f",
+        "bytes": 1272
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-d-32x64.png",
+        "sha256": "55155f22b8b16e855d7a2dd21dc8c76666c31cee5f08f03db47d9586e53668d6",
+        "bytes": 1284
+      }
+    ],
+    "anm": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+      "sha256": "6cc622d6b67e961b00d5b9688dfd1cd92150043cc0097b4567957a951b9da483",
+      "bytes": 182
+    },
+    "note": "Four generated front walk poses derived at 32 px; pose differences 10-44 px."
   }
 }

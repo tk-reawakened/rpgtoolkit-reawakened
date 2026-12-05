@@ -1,0 +1,8 @@
+Use your image generation tool to create ONE image with FIVE side-by-side battle poses of the SAME villager, FACING LEFT like the reference battle sprite: brown hair, green dress with white apron, holding a straw basket. Plain flat light-gray background, no labels, no grid, equal scale, left to right:
+1 REST: standing relaxed, facing left, basket low.
+2 FIGHT: braced ready stance, facing left.
+3 DEFEND: crouched guard with basket arm raised across the body, facing left.
+4 SPECIAL / cast: leaning forward, basket forward, other hand raised, facing left.
+5 DIE: fallen to the side on the ground, facing left; no blood, eyes closed.
+
+Shaded cartoon style with hard crisp pixel edges, same palette and two-big-eyes cute face as the reference, mouth closed, no text. Each figure inside its fifth with margins; no weapons, no blood, no shadows.

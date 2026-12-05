@@ -14,3 +14,7 @@ a generic courier with a practical mustard-yellow jacket, dark trousers, brown b
 - Session source and prompt are recorded in `provenance.json`; the CLI log has no image-load error. Agent model
   `gpt-6.1-terra`; image backend `gpt-image`; OpenAI Terms of Use, effective 2026-01-01.
 - Turnaround, walk and any battle set only after review; no manifest wiring.
+
+## Walk south clip
+
+Four generated front walk poses (session `01a2473c-b126…`), derived at 32 px, written as `candidate-walk-south.anm` (0.12 s/frame) and read back. Plate `plate-walk-south.png`.
