@@ -42,6 +42,13 @@ teeth, weapon or crown. Hard pixel edges and a limited palette.
 premultiplied Lanczos, binary alpha, baseline row 62. `--fit-height` was rejected for the world cel because `place()`
 re-scales to the cell and clipped the puddle; `--body-height` keeps the intended scale.
 
+## Directions (idle ANMs)
+
+Turnaround session `01a24709…` (`prompt-directions.txt`, `source-directions.png`): west (face left), east (face right)
+and north (rear, no face) at 32x64, 20 px body, baseline 62, margins 4/5. Idle ANMs
+`candidate-idle-{west,east,north}.anm` (1 frame, 0.15 s) written and read back (`slime-directions.json`);
+`plate-directions.png` at 1x/8x. Directional walk/hop and battle clips remain.
+
 ## Hop clip (squash/hop, margin and eye proof)
 
 - `candidate-hop-south.anm` — four frames at 0.15 s: rest -> airborne hop -> landing squash -> rest, written with the
