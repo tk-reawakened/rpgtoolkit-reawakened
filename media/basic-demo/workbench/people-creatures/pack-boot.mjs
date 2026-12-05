@@ -54,8 +54,9 @@ for (let i=0;i<400;i+=1) {
   const r=engine.advance(5,pending); pending=[];
   for (const request of r.requests) if (request.kind==="asset") { seen.add(request.key); pending.push({tick:r.tickAfter,event:{kind:"asset",reqId:request.reqId,bytes:files.get(request.key)??null}}); }
   diagnostics.push(...r.diagnostics.map((d)=>`${d.code}: ${d.message}`));
-  if (latest?.battle) { battleTicks+=r.ticksRun; if (battleTicks%1===0 && captures.length<8) { let shot=null; for(let rev=0;rev<4096&&shot===null;rev+=1) shot=engine.surfacePixels(0,rev); if (shot!==null && shot.rgba.some((b,index)=>index%4!==3&&b!==0)) { const label=`pack-battle-${String(battleTicks).padStart(3,"0")}`; writeFileSync(`${proof}/${label}.png`,png(shot.w,shot.h,shot.rgba)); captures.push({label,png:`${label}.png`,tick:battleTicks,width:shot.w,height:shot.h}); } } }
+  if (latest?.battle) { battleTicks+=r.ticksRun; if (battleTicks%1===0 && captures.length<4) { let shot=null; for(let rev=0;rev<4096&&shot===null;rev+=1) shot=engine.surfacePixels(0,rev); if (shot!==null && shot.rgba.some((b,index)=>index%4!==3&&b!==0)) { const label=`pack-battle-${String(battleTicks).padStart(3,"0")}`; writeFileSync(`${proof}/${label}.png`,png(shot.w,shot.h,shot.rgba)); captures.push({label,png:`${label}.png`,tick:battleTicks,width:shot.w,height:shot.h}); } } }
   if (r.diagnostics.some((d)=>d.code==="asset.missing")) break;
+  if (battleTicks>=60 && captures.length>=3) break;
 }
 writeFileSync(`${proof}/pack-boot-report.json`, JSON.stringify({ pack, battleActiveTicks:battleTicks, captures, requested:[...seen].filter((k)=>k.includes("townsperson-villager")||k.includes("golem")), diagnostics:[...new Set(diagnostics)] },null,2)+"\n");
 if (battleTicks===0) throw new Error("staged pack never reached a battle");

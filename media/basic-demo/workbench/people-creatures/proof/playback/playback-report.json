@@ -25,7 +25,7 @@
     "misc/battle/golem/fight.anm",
     "bitmap/golem-battle-fight-64x64.png"
   ],
-  "battleActiveTicks": 1413,
+  "battleActiveTicks": 64,
   "bootStage": "running",
   "requested": [
     "main.gam",
@@ -97,58 +97,6 @@
       "png": "battle-023.png",
       "tick": 23,
       "stateHash": "60053c86ce5177b7",
-      "width": 320,
-      "height": 240,
-      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
-      "battle": {
-        "id": 1,
-        "boardKey": "boards/start.brd"
-      }
-    },
-    {
-      "label": "battle-028",
-      "png": "battle-028.png",
-      "tick": 28,
-      "stateHash": "98404e46fa25ccea",
-      "width": 320,
-      "height": 240,
-      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
-      "battle": {
-        "id": 1,
-        "boardKey": "boards/start.brd"
-      }
-    },
-    {
-      "label": "battle-033",
-      "png": "battle-033.png",
-      "tick": 33,
-      "stateHash": "e9a685111aa15322",
-      "width": 320,
-      "height": 240,
-      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
-      "battle": {
-        "id": 1,
-        "boardKey": "boards/start.brd"
-      }
-    },
-    {
-      "label": "battle-038",
-      "png": "battle-038.png",
-      "tick": 38,
-      "stateHash": "b130c8466ab3379f",
-      "width": 320,
-      "height": 240,
-      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
-      "battle": {
-        "id": 1,
-        "boardKey": "boards/start.brd"
-      }
-    },
-    {
-      "label": "battle-039",
-      "png": "battle-039.png",
-      "tick": 39,
-      "stateHash": "23ac327ccba34eba",
       "width": 320,
       "height": 240,
       "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",

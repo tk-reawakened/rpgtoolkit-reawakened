@@ -2,7 +2,8 @@
 
 `build-family-pack.mjs` builds the six repaired roles into the runtime layout the game and editor load, **outside**
 `media/basic-demo`. The real `Bitmap`, `Misc`, `Chrs`, `Enemy` and `manifests` trees are untouched; the original Hero/Mum
-art is never read for writing.
+art is never read for writing. `package-library.mjs` bundles the staged tree into
+`packs/people-creatures/` with a truthful `manifest.json`, `catalog.json` and notice.
 
 ## What the staging build produces
 
@@ -21,10 +22,15 @@ art is never read for writing.
 - 295 files, 6 roles.
 - All `.tem`/`.ene` files parse with `readCharacter`/`readEnemy`; 78 `.anm` clips read back; 0 missing frame images.
 - 186 atlas cells compared byte-for-byte with their source frames: 0 mismatches; all 12 atlases are the expected sizes.
-- `pack-boot.mjs` boots a real engine game from the staging tree, loads the staged `.tem`/`.ene` and 3-frame battle
-  clips through the game's own asset areas, starts a real stock battle (1923 active ticks), requests the staged
-  character, enemy, ANMs and all three battle cells per stance, and captures 8 scenes with zero diagnostics
+- `pack-boot.mjs` boots a real engine game from the staged tree, loads the staged `.tem`/`.ene` and 3-frame battle
+  clips through the game's own asset areas, starts a real stock battle, and stops after the focused 64 battle ticks /
+  four scenes; it requests the staged character, enemy, ANMs and all three battle cells per stance with zero diagnostics
   (`proof/playback/pack/`).
+- `editor-pack-proof.mjs` opens staged walk/battle animations and character files through the real editor document
+  codecs and checks 4-frame walks, 3-frame battle clips, and 4 walk + 4 idle + 5 battle character animation slots.
+- `package-library.mjs` writes `packs/people-creatures/` (282 files + `manifest.json`, `catalog.json`, notice, LICENSE)
+  with SHA-256 per file and a `generated-image-tools` source; the manifest validates byte-for-byte. Editor and game
+  proofs both run against that bundled pack.
 
 ## Licence/provenance correction required before release
 

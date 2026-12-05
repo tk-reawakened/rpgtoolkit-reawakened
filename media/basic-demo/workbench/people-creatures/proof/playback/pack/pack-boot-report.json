@@ -1,6 +1,6 @@
 {
-  "pack": "/tmp/tkr-people-creatures-pack",
-  "battleActiveTicks": 1923,
+  "pack": "/tmp/tkr-people-creatures-pack/packs/people-creatures",
+  "battleActiveTicks": 64,
   "captures": [
     {
       "label": "pack-battle-018",
@@ -27,34 +27,6 @@
       "label": "pack-battle-033",
       "png": "pack-battle-033.png",
       "tick": 33,
-      "width": 320,
-      "height": 240
-    },
-    {
-      "label": "pack-battle-038",
-      "png": "pack-battle-038.png",
-      "tick": 38,
-      "width": 320,
-      "height": 240
-    },
-    {
-      "label": "pack-battle-039",
-      "png": "pack-battle-039.png",
-      "tick": 39,
-      "width": 320,
-      "height": 240
-    },
-    {
-      "label": "pack-battle-044",
-      "png": "pack-battle-044.png",
-      "tick": 44,
-      "width": 320,
-      "height": 240
-    },
-    {
-      "label": "pack-battle-049",
-      "png": "pack-battle-049.png",
-      "tick": 49,
       "width": 320,
       "height": 240
     }

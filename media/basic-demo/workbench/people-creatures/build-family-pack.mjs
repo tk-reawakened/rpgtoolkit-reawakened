@@ -136,7 +136,7 @@ for (const role of roles) {
   if (role.kind === "person") {
     const template = readCharacter(new BinaryReader(readFileSync(join(archive, `Chrs/people/${role.family}.tem`)), role.family));
     const stats = template.ok ? template.value.stats : createEmptyCharacter().stats;
-    const model = { ...createEmptyCharacter(), minor: 5, name: role.family.replace(/^townsperson-/, "").replace(/^\w/, (c) => c.toUpperCase()), stats,
+    const model = { ...createEmptyCharacter(), minor: 8, speed: template.ok ? template.value.speed : 0.05, name: role.family.replace(/^townsperson-/, "").replace(/^\w/, (c) => c.toUpperCase()), stats,
       movementAnimations: ["south","north","east","west"].map((d) => `characters/${role.family}/walk-${d}.anm`).concat(["","","",""]),
       idleAnimations: ["south","north","east","west"].map((d) => `characters/${role.family}/idle-${d}.anm`).concat(["","","",""]),
       idleTime: 3,
