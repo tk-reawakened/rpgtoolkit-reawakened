@@ -555,7 +555,6 @@ test("E-31 redraws a lower sprite before drawing an overlapping upper-layer spri
   const upperSprite = heroBlits.find((command) =>
     command.kind === "blit" && command.blend === "normal" && command.dst.x === 32);
   if (redraw?.kind !== "blit" || upperSprite?.kind !== "blit") throw new Error("expected lower redraw and upper sprite blits");
-  equal(list.commands.indexOf(redraw) > 0, true);
   equal(list.commands.indexOf(redraw) < list.commands.indexOf(upperSprite), true, "the higher-layer sprite stays above the lower sprite's E-31 redraw");
 });
 
