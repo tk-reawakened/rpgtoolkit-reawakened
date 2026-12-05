@@ -231,6 +231,20 @@ test("reviewed archive integration keeps distinct visible locomotion cels", () =
   }
 });
 
+test("reviewed Villager north/south clips keep the reviewed A/C/B/D order", () => {
+  const asset = manifest.assets.find((entry) => entry.id === "townsperson-villager")!;
+  for (const direction of ["south", "north"] as const) {
+    const frames = clip(asset.world.clips[`walk-${direction}`]!).frames;
+    for (const [index, letter] of ["a", "c", "b", "d"].entries()) {
+      const path = `workbench/people-creatures/proof/candidate-villager/villager-walk-${direction}-${letter}-32x64.png`;
+      const expected = decodePng(bytesOf(path), path);
+      ok(expected.ok, `${path} reads`);
+      if (!expected.ok) continue;
+      deepEqual([...frames[index]!.rgba], [...expected.value.rgba], `${direction} slot ${index + 1} is reviewed ${letter}`);
+    }
+  }
+});
+
 test("a new person's east clip is the exact mirror of their west clip", () => {
   for (const asset of manifest.assets.filter((entry) => (entry.kind === "creature" || !entry.existingArt) && !entry.reviewedWest)) {
     const west = clip(asset.world.clips["walk-west"]!).frames;

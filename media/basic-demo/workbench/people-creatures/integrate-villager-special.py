@@ -4,11 +4,11 @@ from PIL import Image, ImageOps
 import json
 
 ARCHIVE=Path('media/basic-demo'); CAND=ARCHIVE/'workbench/people-creatures/proof/candidate-villager'
-SAMPLE=ARCHIVE/'workbench/people-creatures/proof/reference/battle-sample-villager/special-64x64.png'
+SAMPLE=ARCHIVE/'workbench/people-creatures/proof/reference/battle-sample-villager/special-source-v2.png'
 SRC=ARCHIVE/'Bitmap/characters/townsperson-villager'; BST=ARCHIVE/'Bitmap/battle/townsperson-villager'
 # world: reviewed candidate, east A/C/B/D and west mirrored
 for d in ('south','north'):
-    for i,l in enumerate('abcd',1): Image.open(CAND/f'villager-walk-{d}-{l}-32x64.png').convert('RGBA').save(SRC/f'{d}-0{i}.png')
+    for i,l in enumerate('acbd',1): Image.open(CAND/f'villager-walk-{d}-{l}-32x64.png').convert('RGBA').save(SRC/f'{d}-0{i}.png')
 raw_east=[Image.open(CAND/f'villager-walk-east-{l}-32x64.png').convert('RGBA') for l in 'acbd']
 def planted(im):
     out=Image.new('RGBA',(32,64)); out.alpha_composite(im,(0,2)); return out
@@ -25,7 +25,14 @@ atlas.save(SRC/'atlas.png')
 for stance in ('rest','fight','defend','die'):
     frame=Image.open(CAND/f'villager-battle-{stance}-64x64.png').convert('RGBA')
     for i in (1,2,3): frame.save(BST/f'{stance}-0{i}.png')
-special=Image.open(SAMPLE).convert('RGBA')
+raw=Image.open(SAMPLE).convert('RGBA'); px=raw.load()
+for y in range(raw.height):
+    for x in range(raw.width):
+        r,g,b,a=px[x,y]
+        if a and min(r,b)-g>140: px[x,y]=(0,0,0,0)
+box=raw.getchannel('A').getbbox(); fig=raw.crop(box); scale=44/fig.height
+fig=fig.resize((max(1,round(fig.width*scale)),44),Image.LANCZOS); fig.putalpha(fig.getchannel('A').point(lambda v:255 if v>=128 else 0))
+special=Image.new('RGBA',(64,64)); special.alpha_composite(fig,((64-fig.width)//2,63-fig.height))
 for i in (1,2,3): special.save(BST/f'special-0{i}.png')
 brows=[]
 for stance in ('rest','fight','defend','special','die'):

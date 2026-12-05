@@ -3695,7 +3695,7 @@
     {
       "path": "Bitmap/characters/townsperson-villager/atlas.png",
       "bytes": 46161,
-      "sha256": "223a7f2a10f31a6698678d38fdc649667782b7e4f3d1ee269c9721dfff3a161c",
+      "sha256": "ebd9666317999515d0828b4e15968246a41800a76a0049b4c0af3c02e0be4f35",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "reviewed-villager-candidate"
     },
@@ -3764,15 +3764,15 @@
     },
     {
       "path": "Bitmap/characters/townsperson-villager/north-02.png",
-      "bytes": 3270,
-      "sha256": "392087eec0b7eb72eabfc7d8fbbdb44b64257a0cc022f58964295ea446fd2d57",
+      "bytes": 3166,
+      "sha256": "d7135cfd2870e8130c92fe9e197a00bcd88fe1cf8c4b51ef9cf9194845adf14f",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/north-03.png",
-      "bytes": 3166,
-      "sha256": "d7135cfd2870e8130c92fe9e197a00bcd88fe1cf8c4b51ef9cf9194845adf14f",
+      "bytes": 3270,
+      "sha256": "392087eec0b7eb72eabfc7d8fbbdb44b64257a0cc022f58964295ea446fd2d57",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "reviewed-villager-candidate"
     },
@@ -3792,15 +3792,15 @@
     },
     {
       "path": "Bitmap/characters/townsperson-villager/south-02.png",
-      "bytes": 3391,
-      "sha256": "c9a3a19e91ed3b4ae682541a886f43a1247e5d68d967c63446c158b93323489a",
+      "bytes": 3345,
+      "sha256": "cb769f9dafa5277fd22039ffe967e9515e3ce1c08aa7fed9d37920e6b8aaeee1",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/south-03.png",
-      "bytes": 3345,
-      "sha256": "cb769f9dafa5277fd22039ffe967e9515e3ce1c08aa7fed9d37920e6b8aaeee1",
+      "bytes": 3391,
+      "sha256": "c9a3a19e91ed3b4ae682541a886f43a1247e5d68d967c63446c158b93323489a",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "reviewed-villager-candidate"
     },

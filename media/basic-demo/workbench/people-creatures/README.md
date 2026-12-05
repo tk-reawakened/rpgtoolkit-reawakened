@@ -26,7 +26,7 @@ From the repository root, use the promoted-input rebuild, not the retired proced
 bash media/basic-demo/workbench/people-creatures/rebuild-reviewed-archive.sh
 ```
 
-That script re-applies the reviewed Darren north/south derived cels from their committed raw source, the reviewed pfleged wolf/Darren archive bytes, the reviewed Villager identity and its approved additional special pose, then regenerates the manifest. It hashes the complete archive, maps, manifest and notice before and after and fails unless the rerun is byte-identical. `build.py` is retired and must not be run; it would overwrite the reviewed promoted art with placeholders.
+That script is a **partial overlay** on a retained reviewed base, not a full clean rebuild: it re-applies the promoted Darren north/south cels from their raw source, the reviewed wolf/Darren archive bytes, the reviewed Villager identity/special and clips, then regenerates the manifest. It proves in-place rerun byte equality; it does not recreate `.tem`/`.ene` files from nothing. `build.py` is retired and must not be run; it would overwrite the reviewed promoted art with placeholders.
 
 ## Format decisions
 

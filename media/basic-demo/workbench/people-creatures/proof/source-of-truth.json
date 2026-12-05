@@ -76,8 +76,8 @@
   "legacyPlaceholders": [
     {
       "path": "media/basic-demo/Bitmap/characters/townsperson-villager/west-01.png",
-      "status": "superseded by promoted reviewed identity",
-      "sha256": "1f4ceb1bd72c1c93b20ef5ac6dfd5868c1563bf816fc1841b78d3d7e7db3ad3c"
+      "sha256": "2bedfbdd1f9af3e06ba6c80c4c0cdd5dfd842558e3f45fb8ffb783701ae0d9c9",
+      "status": "historical legacy placeholder from e853, superseded by promoted reviewed identity"
     }
   ]
 }
