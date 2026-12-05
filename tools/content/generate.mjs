@@ -12,7 +12,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 // The model's source is imported directly so the first run does not need an editor build that already embeds content.
-import { animationClosureProblems, parsePackManifest, planContentInstall } from "../../packages/editor-model/src/content-pack.ts";
+import { animationClosureProblems, authoringClosureProblems, parsePackManifest, planContentInstall } from "../../packages/editor-model/src/content-pack.ts";
 
 const checkOnly = process.argv.includes("--check");
 const rootFlag = process.argv.indexOf("--root");
@@ -82,6 +82,8 @@ export function validateSelections(packs) {
     const plannedByPath = new Map(planned.plan.files.map((file) => [file.path, file]));
     const closure = animationClosureProblems(planned.plan.files.map((file) => file.path), (path) => plannedByPath.get(path)?.read());
     if (closure.length > 0) throw new Error(`${label.replace(" selection", "").replace(" install", "")} animation closure is invalid: ${closure.join(" ")}`);
+    const authoring = authoringClosureProblems(planned.plan.files.map((file) => file.path), (path) => plannedByPath.get(path)?.read());
+    if (authoring.length > 0) throw new Error(`${label.replace(" selection", "").replace(" install", "")} authoring closure is invalid: ${authoring.join(" ")}`);
   }
 }
 

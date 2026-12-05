@@ -1,4 +1,5 @@
-import { ASSET_FOLDERS, BinaryReader, PACKAGE_ROOT, classifyImageReference, createAssetIndex, foldPath, readAnimation, readTileAnimation, readTileBitmap, resolveAsset, resolveTileReference, stripTypeFolder, tileBitmapCell } from "@tk-reawakened/core";
+import { ASSET_FOLDERS, BinaryReader, PACKAGE_ROOT, classifyImageReference, createAssetIndex, foldPath, readAnimation, readTileAnimation, readTileBitmap, resolveAsset, resolveTileReference, stripTypeFolder, tileBitmapCell, utf8Decode } from "@tk-reawakened/core";
+import { readAssetPack } from "@tk-reawakened/native-data";
 import { exporterExcludesPath } from "./packaging-exclusions.ts";
 import type { StarterContribution, StarterDefinition } from "./new-project.ts";
 import { sha256Hex } from "./document-history.ts";
@@ -427,6 +428,10 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
             problems.push(`${pack.manifest.id} ${label} names ${path}, which the exporter strips; a runtime selection must stay playable.`);
             continue;
           }
+          if (allowStripped && !foldPath(file.path).endsWith(".tkrpack")) {
+            problems.push(`${pack.manifest.id} ${label} names ${path}; only .tkrpack stamp documents are supported for authoring.`);
+            continue;
+          }
           subset.add(file.path);
         }
       }
@@ -466,6 +471,29 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
     read: () => pack.read(file.path),
   }));
   return { ok: true, plan: { packs: ordered.map((pack) => pack.manifest), files, totalBytes: files.reduce((sum, file) => sum + file.bytes, 0), start: starts[0]?.manifest.start ?? {} } };
+}
+
+/** Parse every installed `.tkrpack` on the verified snapshots and require every source image it names. */
+export function authoringClosureProblems(paths: readonly string[], read: (path: string) => Uint8Array | undefined): string[] {
+  const problems: string[] = [];
+  const installed = new Set(paths.map((path) => foldPath(path)));
+  for (const path of paths) {
+    if (!foldPath(path).endsWith(".tkrpack")) continue;
+    const bytes = read(path);
+    if (bytes === undefined) {
+      problems.push(`${path}: its bytes are missing.`);
+      continue;
+    }
+    const parsed = readAssetPack(utf8Decode(bytes));
+    if (!parsed.ok) {
+      problems.push(`${path}: not a readable native asset-pack stamp: ${parsed.problems.map((problem) => problem.message).join("; ")}`);
+      continue;
+    }
+    for (const source of parsed.assetPack.sources) {
+      if (!installed.has(foldPath(source.file))) problems.push(`${path}: source ${source.file} is not in the installed assets.`);
+    }
+  }
+  return problems;
 }
 
 export type VerifiedWriteSet = { readonly ok: true; readonly files: ReadonlyMap<string, Uint8Array> } | { readonly ok: false; readonly message: string };
@@ -575,6 +603,8 @@ export async function verifyContentInstall(plan: ContentInstallPlan): Promise<Ve
   }
   const closure = animationClosureProblems([...kept.keys()], (path) => kept.get(path));
   if (closure.length > 0) return { ok: false, message: closure[0]! };
+  const authoring = authoringClosureProblems([...kept.keys()], (path) => kept.get(path));
+  if (authoring.length > 0) return { ok: false, message: authoring[0]! };
   return { ok: true, files: kept };
 }
 

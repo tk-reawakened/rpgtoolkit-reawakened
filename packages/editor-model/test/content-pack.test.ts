@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BinaryReader, TILE_ANIMATION_MAGIC, TILE_BITMAP_MAGIC, readAnimation, readBoard, readCharacter, readItem, readMainFile, readZip, utf8Decode, utf8Encode, writeAnimation, writeTileAnimation, writeTileBitmap } from "@tk-reawakened/core";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import { ASSET_PACK_CONTRACT, ASSET_PACK_VERSION, writeAssetPack } from "@tk-reawakened/native-data";
 import { platformOk } from "@tk-reawakened/platform-services";
 import {
   BUNDLED_CATALOG,
@@ -584,17 +585,30 @@ test("only a theme may carry a selection, and its paths must be project-relative
 test("a theme selection installs only its named dependency files through creation and export", async () => {
   const iconA = utf8Encode("icon-a-exact-bytes");
   const iconB = utf8Encode("icon-b-must-not-be-installed");
+  const atlas = utf8Encode("theme-atlas-exact-bytes");
+  const stampText = writeAssetPack({
+    contract: ASSET_PACK_CONTRACT,
+    version: ASSET_PACK_VERSION,
+    name: "Theme stamp",
+    projection: "2d",
+    grid: { tileWidth: 16, tileHeight: 16 },
+    sources: [{ id: "atlas", file: "Bitmap/theme-atlas.png" }],
+    assets: [{ id: "theme-stamp", name: "Theme stamp", kind: "prop", anchor: { x: 0, y: 0, snap: "bottom-center" }, visuals: [{ source: "atlas", rect: [0, 0, 1, 1] }] }],
+  });
+  if (!stampText.ok) throw new Error(stampText.problems.map((problem) => problem.message).join("; "));
+  const stampBytes = utf8Encode(stampText.text);
   const library = fixturePack("theme-icons", "library", [
     { path: "Bitmap/library/icons/a.png", bytes: iconA, purpose: "selected icon" },
     { path: "Bitmap/library/icons/b.png", bytes: iconB, purpose: "unselected icon" },
-    { path: "Tiles/theme-stamp.tkrpack", bytes: utf8Encode("theme stamp pack"), purpose: "editor stamp document" },
+    { path: "Tiles/theme-stamp.tkrpack", bytes: stampBytes, purpose: "editor stamp document" },
+    { path: "Bitmap/theme-atlas.png", bytes: atlas, purpose: "stamp atlas" },
     { path: "Notices/Theme-Icons.md", bytes: utf8Encode("# Theme-Icons\n"), purpose: "notice" },
   ]);
   const projectFrame = utf8Encode("theme-frame-exact-bytes");
   const theme = fixturePack("round-theme", "theme", [
     { path: "Bitmap/theme/frame.png", bytes: projectFrame, purpose: "theme frame" },
     { path: "Notices/round-theme.md", bytes: utf8Encode("# round-theme\n"), purpose: "notice" },
-  ], [{ id: "theme-icons", version: "1.0.0" }], { "theme-icons": ["Bitmap/library/icons/a.png"] }, { "theme-icons": ["Tiles/theme-stamp.tkrpack"] });
+  ], [{ id: "theme-icons", version: "1.0.0" }], { "theme-icons": ["Bitmap/library/icons/a.png", "Bitmap/theme-atlas.png"] }, { "theme-icons": ["Tiles/theme-stamp.tkrpack"] });
   const catalog: ContentCatalog = { release: "theme-test", packs: [library, theme] };
 
   const planned = planContentInstall(catalog, ["round-theme"]);
@@ -605,6 +619,7 @@ test("a theme selection installs only its named dependency files through creatio
   ok(paths.includes("Notices/Theme-Icons.md"), "the dependency notice is matched case-insensitively and keeps its manifest spelling");
   ok(paths.includes("Bitmap/theme/frame.png"));
   ok(paths.includes("Tiles/theme-stamp.tkrpack"), "an authored editor stamp is installed in the authoring project");
+  ok(paths.includes("Bitmap/theme-atlas.png"), "the stamp's source atlas is installed");
   ok(!paths.includes("Bitmap/library/icons/b.png"), "an unselected dependency file is not installed");
   const verified = await verifyContentInstall(planned.plan);
   ok(verified.ok, verified.ok ? "" : verified.message);
@@ -624,6 +639,52 @@ test("a theme selection installs only its named dependency files through creatio
   const missingAuthoringPlan = planContentInstall({ release: "theme-test", packs: [library, missingAuthoring] }, ["round-theme"]);
   ok(!missingAuthoringPlan.ok);
   if (!missingAuthoringPlan.ok) match(missingAuthoringPlan.problems.join(" "), /authoring names Tiles\/missing\.tkrpack/);
+
+  const invalidStampLibrary = fixturePack("invalid-stamp", "library", [
+    { path: "Tiles/invalid-stamp.tkrpack", bytes: utf8Encode("not a native stamp"), purpose: "invalid stamp" },
+    { path: "Notices/invalid-stamp.md", bytes: utf8Encode("# invalid-stamp\n"), purpose: "notice" },
+  ]);
+  const invalidStamp = fixturePack("round-theme", "theme", [
+    { path: "Bitmap/theme/frame.png", bytes: projectFrame, purpose: "theme frame" },
+    { path: "Notices/round-theme.md", bytes: utf8Encode("# round-theme\n"), purpose: "notice" },
+  ], [{ id: "invalid-stamp", version: "1.0.0" }], {}, { "invalid-stamp": ["Tiles/invalid-stamp.tkrpack"] });
+  const invalidStampPlan = planContentInstall({ release: "theme-test", packs: [invalidStampLibrary, invalidStamp] }, ["round-theme"]);
+  ok(invalidStampPlan.ok, invalidStampPlan.ok ? "" : invalidStampPlan.problems.join(" "));
+  if (invalidStampPlan.ok) {
+    const invalidStampCheck = await verifyContentInstall(invalidStampPlan.plan);
+    ok(!invalidStampCheck.ok);
+    if (!invalidStampCheck.ok) match(invalidStampCheck.message, /readable native asset-pack stamp/);
+  }
+
+  const missingAtlasStamp = writeAssetPack({
+    contract: ASSET_PACK_CONTRACT, version: ASSET_PACK_VERSION, name: "Missing atlas stamp", projection: "2d", grid: { tileWidth: 16, tileHeight: 16 },
+    sources: [{ id: "atlas", file: "Bitmap/missing-atlas.png" }],
+    assets: [{ id: "missing", name: "Missing", kind: "prop", anchor: { x: 0, y: 0, snap: "bottom-center" }, visuals: [{ source: "atlas", rect: [0, 0, 1, 1] }] }],
+  });
+  if (!missingAtlasStamp.ok) throw new Error(missingAtlasStamp.problems.map((problem) => problem.message).join("; "));
+  const missingAtlasLibrary = fixturePack("missing-atlas", "library", [
+    { path: "Tiles/missing-atlas.tkrpack", bytes: utf8Encode(missingAtlasStamp.text), purpose: "stamp with missing atlas" },
+    { path: "Notices/missing-atlas.md", bytes: utf8Encode("# missing-atlas\n"), purpose: "notice" },
+  ]);
+  const missingAtlasTheme = fixturePack("missing-atlas-theme", "theme", [
+    { path: "Bitmap/theme/missing-atlas.png", bytes: utf8Encode("missing atlas theme"), purpose: "theme asset" },
+    { path: "Notices/missing-atlas-theme.md", bytes: utf8Encode("# missing-atlas-theme\n"), purpose: "notice" },
+  ], [{ id: "missing-atlas", version: "1.0.0" }], {}, { "missing-atlas": ["Tiles/missing-atlas.tkrpack"] });
+  const missingAtlasPlan = planContentInstall({ release: "missing-atlas-test", packs: [missingAtlasLibrary, missingAtlasTheme] }, ["missing-atlas-theme"]);
+  ok(missingAtlasPlan.ok, missingAtlasPlan.ok ? "" : missingAtlasPlan.problems.join(" "));
+  if (missingAtlasPlan.ok) {
+    const missingAtlasCheck = await verifyContentInstall(missingAtlasPlan.plan);
+    ok(!missingAtlasCheck.ok);
+    if (!missingAtlasCheck.ok) match(missingAtlasCheck.message, /Bitmap\/missing-atlas\.png is not in the installed assets/);
+  }
+
+  const sceneAuthoring = fixturePack("round-theme", "theme", [
+    { path: "Bitmap/theme/frame.png", bytes: projectFrame, purpose: "theme frame" },
+    { path: "Notices/round-theme.md", bytes: utf8Encode("# round-theme\n"), purpose: "notice" },
+  ], [{ id: "theme-icons", version: "1.0.0" }], {}, { "theme-icons": ["Tiles/editor.tkrscn"] });
+  const sceneRefused = planContentInstall({ release: "theme-test", packs: [{ ...library, manifest: { ...library.manifest, files: [...library.manifest.files, { path: "Tiles/editor.tkrscn", bytes: 1, sha256: "0".repeat(64), purpose: "scene", source: "authored" }].sort((a, b) => a.path < b.path ? -1 : 1) } }, sceneAuthoring] }, ["round-theme"]);
+  ok(!sceneRefused.ok);
+  if (!sceneRefused.ok) match(sceneRefused.problems.join(" "), /only \.tkrpack stamp documents are supported/);
 
   const nonDependency = fixturePack("round-theme", "theme", [
     { path: "Bitmap/theme/frame.png", bytes: projectFrame, purpose: "theme frame" },
@@ -689,7 +750,8 @@ test("a theme selection installs only its named dependency files through creatio
   const installedB = await host.fs.read("Bitmap/library/icons/b.png");
   ok(installedA.ok && Buffer.from(installedA.value).equals(Buffer.from(iconA)));
   equal(installedB.ok, false, "the unselected icon was never written");
-  ok((await host.fs.read("Tiles/theme-stamp.tkrpack")).ok, "the editor stamp is written into the authoring project");
+  const installedStamp = await host.fs.read("Tiles/theme-stamp.tkrpack");
+  ok(installedStamp.ok && Buffer.from(installedStamp.value).equals(Buffer.from(stampBytes)), "the editor stamp is written into the authoring project with exact bytes");
 
   const workspace = createDocumentWorkspace({ projectId: "theme-round-trip", services: host });
   const outcome = await prepareGamePackage({
@@ -718,6 +780,8 @@ test("a theme selection installs only its named dependency files through creatio
   if (exportedA !== undefined) ok(Buffer.from(exportedA).equals(Buffer.from(iconA)), "its bytes and path are unchanged, so references stay valid");
   ok(!exported.has("Bitmap/library/icons/b.png"));
   ok(!exported.has("Tiles/theme-stamp.tkrpack"), "the exporter strips the authoring-only stamp from the runtime ZIP");
+  const exportedAtlas = exported.get("Bitmap/theme-atlas.png");
+  ok(exportedAtlas !== undefined && Buffer.from(exportedAtlas).equals(Buffer.from(atlas)), "the stamp's atlas remains a playable runtime file");
   ok(exported.has("Bitmap/theme/frame.png"));
   const notice = exported.get("Notices/Theme-Icons.md");
   ok(notice !== undefined, "the accepted notice spelling is exported");
