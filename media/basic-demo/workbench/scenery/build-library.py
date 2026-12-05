@@ -1,0 +1,438 @@
+"""Write the scenery family's released content: packs, tiles, tilesets, pack.json and the family manifest.
+
+Requires Python 3.10+ and PyYAML (only to read the archived architecture pack). Run after
+build-sprites.py and build-terrain.py, from this folder:
+
+    python build-library.py
+
+Everything it writes is generated and deterministic; edit spec.py, terrain_art.py or this
+file, not the output.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+from pathlib import Path
+
+import yaml
+
+import layout
+import spec
+
+HERE = layout.HERE
+CONTENT = layout.CONTENT
+ARCHIVE = HERE.parents[1]                       # media/basic-demo
+ARCH_PACK = ARCHIVE / "packs" / "epic-33-architecture.tkrpack"
+ARCH_ATLAS = ARCHIVE / "Bitmap" / "epic-33-architecture-atlas.png"
+ARCH_PATH = "Bitmap/library/scenery/architecture-archive.png"
+ATTR_BEHIND = 4          # walk-behind also covers sprites that intersect the frame
+SPRITES = json.loads((HERE / "sprites.json").read_text())["sprites"]
+TERRAIN = json.loads((HERE / "terrain.json").read_text())
+
+
+def write(path: Path, text: str | bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(text.encode() if isinstance(text, str) else text)
+
+
+# ------------------------------------------------------------------ geometry
+def rects_for(item, w, h):
+    """Resolve a spec geometry item to [(x0, y0, x1, y1)] in sprite pixels (top-left origin)."""
+    kind = item[0]
+    ay = h - 1
+    if kind == "base":
+        _, fx0, fx1, depth = item
+        return [(round(fx0 * w), round(h * (1 - depth)), round(fx1 * w), ay)]
+    if kind == "top":
+        _, fx0, fx1, below = item
+        return [(round(fx0 * w), 0, round(fx1 * w), round(h * (1 - below)))]
+    if kind == "px":
+        _, c0, depth, c1 = item
+        return [(round((0.5 + c0) * w), ay - depth, round((0.5 + c1) * w), ay)]
+    if kind == "rect":
+        _, fx0, fy0, fx1, fy1 = item
+        return [(round(fx0 * w), round(fy0 * h), round(fx1 * w), round(fy1 * h))]
+    if kind == "px_posts":
+        _, fl, fr, depth = item
+        return [(0, ay - depth, round(fl * w), ay), (round(w - fr * w), ay - depth, w, ay)]
+    raise ValueError(item)
+
+
+def points(rect, anchor):
+    x0, y0, x1, y1 = rect
+    ax, ay = anchor
+    return [[x0 - ax, y0 - ay], [x1 - ax, y0 - ay], [x1 - ax, y1 - ay], [x0 - ax, y1 - ay]]
+
+
+def fmt_points(pts):
+    return "[" + ", ".join(f"[{x}, {y}]" for x, y in pts) + "]"
+
+
+def vectors(lines, key, label, rects, anchor, attributes=None):
+    if not rects:
+        return
+    lines.append(f"    {key}:")
+    for i, r in enumerate(rects):
+        suffix = f" {i + 1}" if len(rects) > 1 else ""
+        lines.append(f"      - label: {label}{suffix}")
+        lines.append("        closed: true")
+        if attributes is not None:
+            lines.append(f"        attributes: {attributes}")
+        lines.append(f"        points: {fmt_points(points(r, anchor))}")
+
+
+# existing archived assemblies: geometry authored in sprite pixels from the archived atlas (rects in the atlas)
+EXISTING_BUILDINGS = {
+    # id: (solid rects, under rects, door rect, entrance note); coordinates are sprite-local pixels
+    "slate-porch-house": dict(
+        role="Contemporary house",
+        solid=[(12, 112, 104, 184), (104, 118, 200, 150), (200, 118, 282, 182), (104, 152, 150, 176), (200, 152, 216, 176)],
+        under=[(8, 4, 284, 118)], door=(160, 146, 196, 178)),
+    "awning-cafe": dict(
+        role="Shop",
+        solid=[(14, 96, 104, 152), (104, 96, 134, 120), (134, 96, 150, 152)],
+        under=[(6, 4, 154, 96)], door=(106, 144, 134, 160)),
+    "crested-civic-entrance": dict(
+        role="School",
+        solid=[(8, 110, 72, 196), (72, 110, 120, 140), (120, 110, 184, 196)],
+        under=[(4, 6, 188, 110)], door=(76, 182, 116, 214)),
+    "brick-cottage-garden": dict(
+        role="Brick cottage",
+        solid=[(14, 76, 100, 132), (100, 76, 148, 124), (148, 76, 236, 132)],
+        under=[(6, 6, 252, 76)], door=(108, 122, 140, 146)),
+    "timber-garage": dict(
+        role="Garage",
+        solid=[(12, 60, 150, 122)], under=[(4, 0, 156, 60)], door=None),
+    "glass-bus-shelter": dict(
+        role="Bus shelter",
+        solid=[(4, 44, 12, 92), (12, 44, 82, 58), (82, 44, 92, 92)], under=[(0, 0, 96, 44)], door=None),
+}
+
+
+def sprite_assets(asset_list):
+    out = []
+    for a in asset_list:
+        m = SPRITES[a.id]
+        w, h = m["size"]
+        out.append((a, m, w, h))
+    return out
+
+
+def asset_yaml(a, m, w, h, source):
+    anchor = (w // 2, h - 1)
+    x, y, rw, rh = m["rect"]
+    lines = [f"  - id: {a.id}", f"    name: {json.dumps(a.name)}", f"    category: {json.dumps(a.category)}", f"    kind: {a.kind}",
+             f"    anchor: {{x: {anchor[0]}, y: {anchor[1]}, snap: bottom-center}}", "    visuals:", f"      - {{source: {source}, rect: [{x}, {y}, {rw}, {rh}]}}"]
+    solid = [r for item in a.solid for r in rects_for(item, w, h)]
+    under = [r for item in a.under for r in rects_for(item, w, h)]
+    vectors(lines, "solid", "Footprint", solid, anchor)
+    vectors(lines, "under", "Walk-behind", under, anchor, ATTR_BEHIND)
+    return lines, {"anchor": list(anchor), "solid": [points(r, anchor) for r in solid], "under": [points(r, anchor) for r in under]}
+
+
+def door_record(a, w, h):
+    if a.door is None:
+        return None
+    anchor = (w // 2, h - 1)
+    fx0, fy0, fx1, fy1 = a.door
+    r = (round(fx0 * w), round(fy0 * h), round(fx1 * w), round(fy1 * h))
+    return points(r, anchor)
+
+
+def pack_header(name, source_lines, grid=32):
+    return ["contract: asset-pack", "version: 1.0.0-pre.1", f"name: {json.dumps(name)}", "projection: 2d", f"grid: {{tileWidth: {grid}, tileHeight: {grid}}}", "sources:", *source_lines, "assets:"]
+
+
+def source_line(sid, path):
+    return f"  - {{id: {sid}, file: {path}, transparent: {{mode: alpha}}}}"
+
+
+def build_asset_pack(pack_id, filename, name, source_atlases, groups):
+    """groups: list of (asset list, atlas id -> source id). Returns the manifest records."""
+    lines = pack_header(name, [source_line(sid, layout.project_path(at) if at != "archive" else ARCH_PATH) for sid, at in source_atlases])
+    records = []
+    for asset_list, source in groups:
+        for a, m, w, h in sprite_assets(asset_list):
+            body, geom = asset_yaml(a, m, w, h, source)
+            lines.extend(body)
+            records.append({"id": a.id, "name": a.name, "category": a.category, "purpose": a.purpose, "kind": a.kind, "placement": a.placement,
+                            "size": [w, h], "footprintCells": [-(-w // 32), -(-h // 32)], "rect": m["rect"], "source": source, **geom,
+                            "door": door_record(a, w, h), **({"note": a.note} if a.note else {})})
+    path = layout.pack_files(pack_id) / "Bitmap" / "library" / "packs" / filename
+    write(path, "\n".join(lines) + "\n")
+    return records
+
+
+def build_existing_buildings():
+    existing = yaml.safe_load(ARCH_PACK.read_text())
+    byid = {a["id"]: a for a in existing["assets"]}
+    lines, records = [], []
+    for aid, geo in EXISTING_BUILDINGS.items():
+        a = byid[aid]
+        ax, ay = a["anchor"]["x"], a["anchor"]["y"]
+        x, y, w, h = a["visuals"][0]["rect"]
+        lines.extend([f"  - id: {aid}", f"    name: {json.dumps(a['name'])}", f"    category: Buildings", "    kind: stamp",
+                      f"    anchor: {{x: {ax}, y: {ay}, snap: bottom-center}}", "    visuals:", f"      - {{source: archive, rect: [{x}, {y}, {w}, {h}]}}"])
+        vectors(lines, "solid", "Walls", geo["solid"], (ax, ay))
+        vectors(lines, "under", "Roof walk-behind", geo["under"], (ax, ay), ATTR_BEHIND)
+        door = points(geo["door"], (ax, ay)) if geo["door"] else None
+        records.append({"id": aid, "name": a["name"], "category": "Buildings", "role": geo["role"], "purpose": f"{geo['role']}: archived building with authored collision, walk-behind and entrance.",
+                        "kind": "stamp", "placement": "floor", "size": [w, h], "footprintCells": [-(-w // 32), -(-h // 32)], "rect": [x, y, w, h], "source": "archive",
+                        "anchor": [ax, ay], "solid": [points(r, (ax, ay)) for r in geo["solid"]], "under": [points(r, (ax, ay)) for r in geo["under"]], "door": door})
+    return lines, records
+
+
+def archive_parts():
+    """The archived modular pieces (roofs, walls, trim, fixtures) with geometry by category."""
+    existing = yaml.safe_load(ARCH_PACK.read_text())
+    lines, records = [], []
+    for a in existing["assets"]:
+        if a["category"] == "Buildings":
+            continue
+        ax, ay = a["anchor"]["x"], a["anchor"]["y"]
+        x, y, w, h = a["visuals"][0]["rect"]
+        solid, under, door = [], [], None
+        cat = a["category"]
+        if cat == "Roofs and chimneys":
+            under = [(0, 0, w, h - 1)]
+        elif cat == "Walls":
+            solid = [(0, h - 32, w, h - 1)]
+            under = [(0, 0, w, h - 32)]
+        elif a["id"] in ("door-amber", "door-glass-double"):
+            door = (round(0.15 * w), round(0.85 * h), round(0.85 * w), round(1.12 * h))
+        lines.extend([f"  - id: {a['id']}", f"    name: {json.dumps(a['name'])}", f"    category: {json.dumps(cat)}", "    kind: prop",
+                      f"    anchor: {{x: {ax}, y: {ay}, snap: bottom-center}}", "    visuals:", f"      - {{source: archive, rect: [{x}, {y}, {w}, {h}]}}"])
+        vectors(lines, "solid", "Wall base", solid, (ax, ay))
+        vectors(lines, "under", "Walk-behind", under, (ax, ay), ATTR_BEHIND)
+        records.append({"id": a["id"], "name": a["name"], "category": cat, "purpose": f"Archived modular {cat.lower()} piece.", "kind": "prop",
+                        "placement": "wall" if cat != "Roofs and chimneys" else "roof", "size": [w, h], "footprintCells": [-(-w // 32), -(-h // 32)], "rect": [x, y, w, h],
+                        "source": "archive", "anchor": [ax, ay], "solid": [points(r, (ax, ay)) for r in solid], "under": [points(r, (ax, ay)) for r in under],
+                        "door": points(door, (ax, ay)) if door else None})
+    return lines, records
+
+
+# ------------------------------------------------------------------ tiles and tilesets
+def tile_path(set_id, tile_id):
+    return f"Tiles/library/scenery/{set_id}/{tile_id}.tkrtle"
+
+
+def write_tile(set_id, atlas_path, t, projection="2d"):
+    x, y, w, h = t["rect"]
+    lines = ["contract: tile", "version: 1.0.0-pre.1", f"tags: {json.dumps(t['tags'])}", f"name: {json.dumps(t['name'])}", f"projection: {projection}", f"role: {t['role']}",
+             "visual:", "  transparent: {mode: alpha}", f"  sample: {{file: {atlas_path}, rect: [{x}, {y}, {w}, {h}]}}"]
+    if t["solid"]:
+        lines.append("solid:")
+        for i, pts in enumerate(t["solid"]):
+            lines.append(f"  - {{label: Blocked {i + 1}, closed: true, points: {fmt_points(pts)}}}")
+    return "\n".join(lines) + "\n"
+
+
+NEIGHBOURS = ("n", "e", "s", "w", "ne", "se", "sw", "nw")
+
+
+def write_tileset(set_id, pack, data, title):
+    atlas_path = data["file"]
+    tiles = data["tiles"]
+    paths = [tile_path(set_id, t["id"]) for t in tiles]
+    for t, p in zip(tiles, paths):
+        write(layout.pack_files(pack) / p, write_tile(set_id, atlas_path, t))
+    target = f"Tiles/library/scenery/{set_id}.tst"
+    lines = ["contract: tileset", "version: 1.0.0-pre.2", f"name: {json.dumps(title)}", "expects: {projection: 2d, cellSize: [32, 32]}", "tiles:"]
+    lines += [f"  - {{tile: {p}}}" for p in paths]
+    byid = {t["id"]: p for t, p in zip(tiles, paths)}
+    if data["terrains"]:
+        lines.append("terrains:")
+        for tid, info in data["terrains"].items():
+            lines += [f"  - id: {tid}", f"    name: {json.dumps(tid.replace('-', ' ').capitalize())}",
+                      "    resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}",
+                      "    neighbours: blob-8", "    coverage: complete", "    sync: independent", "    rules:"]
+            for rule in info["rules"]:
+                bits = rule["bits"]
+                when = ", ".join(f"{k}: {'same' if bits[k] else 'other'}" for k in NEIGHBOURS if k in bits)
+                lines.append(f"      - id: {rule['code']}")
+                lines.append(f"        when: {{{when}}}")
+                if rule.get("fill"):
+                    fills = [t for t in tiles if t["id"].startswith(info["a"] + "-") and t["id"][len(info["a"]) + 1:].isdigit()]
+                    lines.append("        variants:")
+                    for f in fills:
+                        lines.append(f"          - {{tile: {byid[f['id']]}, weight: 1}}")
+                else:
+                    lines.append(f"        use: {{tile: {byid[tid + '-' + rule['code']]}}}")
+    lines += ["outputBinding:", f"  target: {target}", "  detail: 1", "  slots:"]
+    lines += [f"    - {{slot: {i + 1}, tile: {p}}}" for i, p in enumerate(paths)]
+    path = f"Tiles/library/scenery/{set_id}.tkrtst"
+    write(layout.pack_files(pack) / path, "\n".join(lines) + "\n")
+    return path, paths
+
+
+# ------------------------------------------------------------------ pack.json
+PROJECT_SUPPLIED = {"id": "project-supplied", "spdx": "NOASSERTION",
+    "statement": "Supplied to the project by Jensen for Epic 33 (samples drawn from media/basic-demo/reference/landscape-and-water.png, street-and-masonry.png and mums-house.png). The generation tool and prompts for those supplied sheets were not recorded, so their rights are not independently verified here. They are carried under the project's CC0 1.0 dedication only to the extent the project holds rights, and this pack must not be called rights-cleared until the owner confirms them."}
+LICENCE = {"id": "cc0-1.0", "spdx": "CC0-1.0",
+           "statement": "Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened project, to the extent the project holds rights in it. Images made with an AI image service are included on the service's output terms (see each source); whether copyright subsists in machine-generated output depends on the jurisdiction."}
+OPENAI_TERMS = "OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which assign the user the rights in the output the service holds, as between the user and OpenAI."
+GOOGLE_TERMS = "Google Terms of Service (https://policies.google.com/terms?hl=en-US)."
+SOURCES = {
+    "ai-sheets": {"id": "ai-sheets", "method": "ai-assisted",
+                  "tool": "OpenAI image generation through Codex CLI 0.166.0 (headless `codex exec`, image-generation tool); sheets then cut, scaled and packed with Python 3 Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1 (media/basic-demo/workbench/scenery/build-sprites.py)",
+                  "terms": OPENAI_TERMS,
+                  "inputs": ["media/basic-demo/reference/finished-buildings.png (supplied by Jensen after the Gemini exploration; style reference only, Google terms above)", "media/basic-demo/reference/scenery/*.png (the generated sheets, archived; prompts in media/basic-demo/workbench/scenery/prompts/ and session records in provenance.json)"],
+                  "modifications": "Each object was separated from the flat sheet background, scaled with Lanczos to its game size (32-pixel cells), given binary transparency and packed into an atlas; no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
+                  "licence": "cc0-1.0"},
+    "terrain-script": {"id": "terrain-script", "method": "procedural",
+                       "tool": "Python 3 with Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1; terrain_art.py and build-terrain.py in media/basic-demo/workbench/scenery (written with AI assistance; the scripts contain all of the artwork)",
+                       "terms": "Pillow is distributed under the MIT-CMU licence (https://github.com/python-pillow/Pillow/blob/main/LICENSE), NumPy under the BSD-3-Clause licence and SciPy under the BSD-3-Clause licence; none places terms on images or data its users write.",
+                       "inputs": [], "modifications": "Every material texture, 46-tile transition set and wall tile is drawn procedurally from seeded tileable noise and palettes chosen for this project; no third-party artwork was read or traced.",
+                       "licence": "cc0-1.0"},
+    "archive-architecture": {"id": "archive-architecture", "method": "imported",
+                             "tool": "Google Gemini image generation (design exploration supplied by Jensen), cropped and scaled by the Epic 33 architecture atlas builder (PR #4126; media/basic-demo/workbench/street-atlas-source/build-atlases.py family)",
+                             "terms": GOOGLE_TERMS,
+                             "inputs": ["media/basic-demo/reference/finished-buildings.png", "media/basic-demo/reference/architecture-pieces.png", "media/basic-demo/Bitmap/epic-33-architecture-atlas.png (byte copy)"],
+                             "modifications": "Byte copy of the archived atlas. The original generation prompts were not archived; only the tool, service terms and supplier are recorded. Collision, walk-behind and entrance outlines were authored for this release.",
+                             "licence": "cc0-1.0"},
+    "documents": {"id": "documents", "method": "procedural",
+                  "tool": "media/basic-demo/workbench/scenery/build-library.py (Python 3, PyYAML)",
+                  "terms": "Repository tooling; no third-party terms apply to the documents it writes.",
+                  "inputs": ["media/basic-demo/workbench/scenery/spec.py", "media/basic-demo/workbench/scenery/sprites.json", "media/basic-demo/workbench/scenery/terrain.json"],
+                  "modifications": "Generated pack, tile and tileset documents and notices.", "licence": "cc0-1.0"},
+}
+
+
+def source_for(pack, path):
+    if path.startswith("Notices/") or path.endswith((".tkrpack", ".tkrtle", ".tkrtst")):
+        return "documents"
+    if path == ARCH_PATH:
+        return "archive-architecture"
+    name = Path(path).stem
+    if name.startswith("terrain-"):
+        return "terrain-script"
+    return "ai-sheets"
+
+
+def purpose_for(path):
+    if path.endswith(".tkrpack"):
+        return "Scene asset pack: placeable pieces with anchors, collision, walk-behind and entrance records."
+    if path.endswith(".tkrtst"):
+        return "Tileset: tile palette, terrain recipes and persistent output slots."
+    if path.endswith(".tkrtle"):
+        return "One standalone tile document."
+    if path.startswith("Notices/"):
+        return "Licence and provenance notice that travels with the copied files."
+    if path == ARCH_PATH:
+        return "Archived architecture atlas (reused, not regenerated)."
+    return "Atlas image."
+
+
+def write_notice(pack, title, sources):
+    lines = [f"# {title}", "", f"Pack `{pack}` (release 1.0.0) of the BASIC DEMO starter library.", "", "## Licence", "", LICENCE["statement"], "", "## Sources", ""]
+    for sid in sources:
+        s = SOURCES[sid]
+        lines += [f"### {sid}", "", f"- Method: {s['method']}", f"- Tool: {s['tool']}", f"- Terms: {s['terms']}", f"- Modifications: {s['modifications']}", ""]
+    lines += ["## Rights not fully recorded", "",
+              "Ground textures in this pack are taken from the supplied Epic 33 terrain samples "
+              "(the archive's own 32-pixel tiles, unchanged apart from a two-pixel wrap blend). "
+              "The generation tool, prompts and service terms for those supplied sheets were not recorded. "
+              "Their rights are therefore NOASSERTION here: the project's CC0 dedication applies only to the extent "
+              "the project holds rights, and this pack must not be described as rights-cleared until the owner confirms them. "
+              "Materials with no supplied design (sand, wood floor, tile floor, cave floor, cave wall) were generated "
+              "with OpenAI image generation, with the supplied art passed as reference images; those calls are recorded in "
+              "media/basic-demo/workbench/scenery/materials.json and prompts/.", ""]
+    write(layout.pack_files(pack) / "Notices" / f"{pack}.md", "\n".join(lines))
+
+
+def write_pack_json(pack, kind="library", deps=None, notes=""):
+    root = layout.pack_files(pack)
+    files = sorted(p for p in root.rglob("*") if p.is_file())
+    used, records = set(), []
+    for f in files:
+        rel = f.relative_to(root).as_posix()
+        src = source_for(pack, rel)
+        used.add(src)
+        data = f.read_bytes()
+        records.append({"path": rel, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "purpose": purpose_for(rel), "source": src})
+    title, summary = layout.PACKS[pack]
+    doc = {"schema": "tkr.content-pack", "schemaVersion": 1, "id": pack, "version": "1.0.0", "kind": kind, "title": title, "summary": summary,
+           "dependsOn": deps or [],
+           "compatibility": {"tileSize": 32, "actorCell": "32x64", "view": "640x480", "notes": notes},
+           "licences": [LICENCE, PROJECT_SUPPLIED], "sources": [SOURCES[s] for s in SOURCES if s in used], "files": records}
+    write(CONTENT / pack / "pack.json", json.dumps(doc, indent=2) + "\n")
+    return doc
+
+
+def main() -> None:
+    for pack in layout.PACKS:
+        shutil.rmtree(CONTENT / pack / "files" / "Tiles", ignore_errors=True)
+        shutil.rmtree(CONTENT / pack / "files" / "Notices", ignore_errors=True)
+        shutil.rmtree(CONTENT / pack / "files" / "Bitmap" / "library" / "packs", ignore_errors=True)
+    family = {}
+
+    # nature and terrain ---------------------------------------------------------
+    nature = [a for a in spec.NATURE if a.sheet != "cave-props"]
+    cave = [a for a in spec.NATURE if a.sheet == "cave-props"]
+    family["nature"] = build_asset_pack("nature-plants", "scenery-nature.tkrpack", "Scenery: trees, shrubs, rocks and flowers", [("nature", "nature")], [(nature, "nature")])
+    family["caveDressing"] = build_asset_pack("terrain-cave", "scenery-cave-dressing.tkrpack", "Scenery: cave dressing", [("cave", "cave-dressing")], [(cave, "cave")])
+
+    # buildings and parts ---------------------------------------------------------
+    shutil.copyfile(ARCH_ATLAS, layout.pack_files("buildings") / ARCH_PATH)
+    old_lines, old_records = build_existing_buildings()
+    new_lines = []
+    new_records = []
+    for a, m, w, h in sprite_assets(spec.NEW_BUILDINGS):
+        body, geom = asset_yaml(a, m, w, h, "buildings")
+        new_lines += body
+        new_records.append({"id": a.id, "name": a.name, "category": a.category, "purpose": a.purpose, "kind": a.kind, "placement": "floor", "size": [w, h],
+                            "footprintCells": [-(-w // 32), -(-h // 32)], "rect": m["rect"], "source": "buildings", **geom, "door": door_record(a, w, h),
+                            **({"note": a.note} if a.note else {})})
+    header = pack_header("Scenery: building assemblies", [source_line("buildings", layout.project_path("buildings")), source_line("archive", ARCH_PATH)])
+    write(layout.pack_files("buildings") / "Bitmap/library/packs/scenery-buildings.tkrpack", "\n".join(header + new_lines + old_lines) + "\n")
+    family["buildings"] = new_records + old_records
+
+    part_lines, part_records = archive_parts()
+    opening_lines, opening_records = [], []
+    for a, m, w, h in sprite_assets(spec.OPENINGS):
+        body, geom = asset_yaml(a, m, w, h, "parts")
+        opening_lines += body
+        opening_records.append({"id": a.id, "name": a.name, "category": a.category, "purpose": a.purpose, "kind": a.kind, "placement": a.placement, "size": [w, h],
+                                "footprintCells": [-(-w // 32), -(-h // 32)], "rect": m["rect"], "source": "parts", **geom, "door": door_record(a, w, h)})
+    header = pack_header("Scenery: building parts", [source_line("parts", layout.project_path("building-parts")), source_line("archive", ARCH_PATH)])
+    write(layout.pack_files("buildings") / "Bitmap/library/packs/scenery-building-parts.tkrpack", "\n".join(header + opening_lines + part_lines) + "\n")
+    family["buildingParts"] = opening_records + part_records
+
+    # interiors -------------------------------------------------------------------
+    family["furniture"] = build_asset_pack("interiors", "scenery-furniture.tkrpack", "Scenery: interior furnishings", [("furniture", "furniture")], [(spec.FURNITURE, "furniture")])
+
+    # tilesets --------------------------------------------------------------------
+    sets = {}
+    for key, pack, title in (("outdoor", "terrain-outdoor", "Outdoor terrain"), ("cave", "terrain-cave", "Cave terrain"), ("interior", "interiors", "Interior floors and walls")):
+        data = TERRAIN[key]
+        set_id = f"terrain-{key}"
+        path, tile_paths = write_tileset(set_id, pack, data, title)
+        sets[key] = {"pack": pack, "tileset": path, "tiles": len(tile_paths), "atlas": data["file"],
+                     "terrains": {k: {"material": v["a"], "situations": len(v["rules"])} for k, v in data["terrains"].items()}}
+    family["tilesets"] = sets
+    (HERE / "library.json").write_text(json.dumps(family, indent=1, sort_keys=True) + "\n")
+
+    # notices and pack.json ----------------------------------------------------------
+    notes = {
+        "terrain-outdoor": "Seamless on a 32-pixel grid. Transition sets assume the painted material sits on the surrounding one; every variant of a material shares its edge pixels.",
+        "terrain-cave": "Cave floor, rock wall and a cave-room transition on a 32-pixel grid; dressing sprites are bottom-centre anchored.",
+        "nature-plants": "Sprites for 32-pixel scenery; trees are 3 to 5 cells tall, footprints are authored per piece.",
+        "buildings": "Stamps on a 32-pixel grid (5 to 9 cells wide). Entrances are recorded per piece in the family manifest; the player's feet touch the entrance rectangle just below the wall footprint.",
+        "interiors": "Floors and walls on a 32-pixel grid; furniture sized for 32x64 actors.",
+    }
+    srcs = {
+        "terrain-outdoor": ["terrain-script", "documents"],
+        "terrain-cave": ["terrain-script", "ai-sheets", "documents"],
+        "nature-plants": ["ai-sheets", "documents"],
+        "buildings": ["ai-sheets", "archive-architecture", "documents"],
+        "interiors": ["terrain-script", "ai-sheets", "documents"],
+    }
+    for pack in layout.PACKS:
+        write_notice(pack, layout.PACKS[pack][0], srcs[pack])
+        write_pack_json(pack, notes=notes[pack])
+    print({k: (len(v) if isinstance(v, list) else v) for k, v in family.items() if k != "tilesets"}, {k: v["tiles"] for k, v in sets.items()})
+
+
+if __name__ == "__main__":
+    main()

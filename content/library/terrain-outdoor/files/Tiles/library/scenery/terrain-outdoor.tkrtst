@@ -1,0 +1,1000 @@
+contract: tileset
+version: 1.0.0-pre.2
+name: "Outdoor terrain"
+expects: {projection: 2d, cellSize: [32, 32]}
+tiles:
+  - {tile: Tiles/library/scenery/terrain-outdoor/grass-1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/grass-2.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/grass-3.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/grass-4.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/sand-1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/stone-1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-2.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/asphalt-1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-2.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s0w1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s1w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s1w1-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s1w1-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s0w1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w0-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w0-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se0-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se0-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se1-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se1-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s0w1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s0w1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w0-ne0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w0-ne1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne0-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne0-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne1-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne1-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s0w1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s1w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s1w1-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s1w1-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s0w1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w0-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w0-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se0-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se0-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se1-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se1-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s0w1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s0w1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w0-ne0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w0-ne1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne0-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne0-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne1-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne1-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s0w1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s1w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s1w1-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s1w1-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s0w1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w0-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w0-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se0-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se0-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se1-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se1-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s0w1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s0w1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w0-ne0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w0-ne1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne0-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne0-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne1-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne1-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s0w1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s1w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s1w1-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s1w1-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s0w1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w0-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w0-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se0-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se0-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se1-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se1-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s0w1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s0w1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w0-ne0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w0-ne1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne0-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne0-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne1-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne1-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+terrains:
+  - id: dirt-on-grass
+    name: "Dirt on grass"
+    resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}
+    neighbours: blob-8
+    coverage: complete
+    sync: independent
+    rules:
+      - id: n0e0s0w0
+        when: {n: other, e: other, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s0w0.tkrtle}
+      - id: n0e0s0w1
+        when: {n: other, e: other, s: other, w: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s0w1.tkrtle}
+      - id: n0e0s1w0
+        when: {n: other, e: other, s: same, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s1w0.tkrtle}
+      - id: n0e0s1w1-sw0
+        when: {n: other, e: other, s: same, w: same, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s1w1-sw0.tkrtle}
+      - id: n0e0s1w1-sw1
+        when: {n: other, e: other, s: same, w: same, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s1w1-sw1.tkrtle}
+      - id: n0e1s0w0
+        when: {n: other, e: same, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s0w0.tkrtle}
+      - id: n0e1s0w1
+        when: {n: other, e: same, s: other, w: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s0w1.tkrtle}
+      - id: n0e1s1w0-se0
+        when: {n: other, e: same, s: same, w: other, se: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w0-se0.tkrtle}
+      - id: n0e1s1w0-se1
+        when: {n: other, e: same, s: same, w: other, se: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w0-se1.tkrtle}
+      - id: n0e1s1w1-se0-sw0
+        when: {n: other, e: same, s: same, w: same, se: other, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se0-sw0.tkrtle}
+      - id: n0e1s1w1-se0-sw1
+        when: {n: other, e: same, s: same, w: same, se: other, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se0-sw1.tkrtle}
+      - id: n0e1s1w1-se1-sw0
+        when: {n: other, e: same, s: same, w: same, se: same, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se1-sw0.tkrtle}
+      - id: n0e1s1w1-se1-sw1
+        when: {n: other, e: same, s: same, w: same, se: same, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se1-sw1.tkrtle}
+      - id: n1e0s0w0
+        when: {n: same, e: other, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s0w0.tkrtle}
+      - id: n1e0s0w1-nw0
+        when: {n: same, e: other, s: other, w: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s0w1-nw0.tkrtle}
+      - id: n1e0s0w1-nw1
+        when: {n: same, e: other, s: other, w: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s0w1-nw1.tkrtle}
+      - id: n1e0s1w0
+        when: {n: same, e: other, s: same, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w0.tkrtle}
+      - id: n1e0s1w1-sw0-nw0
+        when: {n: same, e: other, s: same, w: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw0-nw0.tkrtle}
+      - id: n1e0s1w1-sw0-nw1
+        when: {n: same, e: other, s: same, w: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw0-nw1.tkrtle}
+      - id: n1e0s1w1-sw1-nw0
+        when: {n: same, e: other, s: same, w: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw1-nw0.tkrtle}
+      - id: n1e0s1w1-sw1-nw1
+        when: {n: same, e: other, s: same, w: same, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw1-nw1.tkrtle}
+      - id: n1e1s0w0-ne0
+        when: {n: same, e: same, s: other, w: other, ne: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w0-ne0.tkrtle}
+      - id: n1e1s0w0-ne1
+        when: {n: same, e: same, s: other, w: other, ne: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w0-ne1.tkrtle}
+      - id: n1e1s0w1-ne0-nw0
+        when: {n: same, e: same, s: other, w: same, ne: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne0-nw0.tkrtle}
+      - id: n1e1s0w1-ne0-nw1
+        when: {n: same, e: same, s: other, w: same, ne: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne0-nw1.tkrtle}
+      - id: n1e1s0w1-ne1-nw0
+        when: {n: same, e: same, s: other, w: same, ne: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne1-nw0.tkrtle}
+      - id: n1e1s0w1-ne1-nw1
+        when: {n: same, e: same, s: other, w: same, ne: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne1-nw1.tkrtle}
+      - id: n1e1s1w0-ne0-se0
+        when: {n: same, e: same, s: same, w: other, ne: other, se: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne0-se0.tkrtle}
+      - id: n1e1s1w0-ne0-se1
+        when: {n: same, e: same, s: same, w: other, ne: other, se: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne0-se1.tkrtle}
+      - id: n1e1s1w0-ne1-se0
+        when: {n: same, e: same, s: same, w: other, ne: same, se: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne1-se0.tkrtle}
+      - id: n1e1s1w0-ne1-se1
+        when: {n: same, e: same, s: same, w: other, ne: same, se: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne1-se1.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: same}
+        variants:
+          - {tile: Tiles/library/scenery/terrain-outdoor/dirt-1.tkrtle, weight: 1}
+  - id: paving-on-grass
+    name: "Paving on grass"
+    resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}
+    neighbours: blob-8
+    coverage: complete
+    sync: independent
+    rules:
+      - id: n0e0s0w0
+        when: {n: other, e: other, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s0w0.tkrtle}
+      - id: n0e0s0w1
+        when: {n: other, e: other, s: other, w: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s0w1.tkrtle}
+      - id: n0e0s1w0
+        when: {n: other, e: other, s: same, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s1w0.tkrtle}
+      - id: n0e0s1w1-sw0
+        when: {n: other, e: other, s: same, w: same, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s1w1-sw0.tkrtle}
+      - id: n0e0s1w1-sw1
+        when: {n: other, e: other, s: same, w: same, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s1w1-sw1.tkrtle}
+      - id: n0e1s0w0
+        when: {n: other, e: same, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s0w0.tkrtle}
+      - id: n0e1s0w1
+        when: {n: other, e: same, s: other, w: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s0w1.tkrtle}
+      - id: n0e1s1w0-se0
+        when: {n: other, e: same, s: same, w: other, se: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w0-se0.tkrtle}
+      - id: n0e1s1w0-se1
+        when: {n: other, e: same, s: same, w: other, se: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w0-se1.tkrtle}
+      - id: n0e1s1w1-se0-sw0
+        when: {n: other, e: same, s: same, w: same, se: other, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se0-sw0.tkrtle}
+      - id: n0e1s1w1-se0-sw1
+        when: {n: other, e: same, s: same, w: same, se: other, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se0-sw1.tkrtle}
+      - id: n0e1s1w1-se1-sw0
+        when: {n: other, e: same, s: same, w: same, se: same, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se1-sw0.tkrtle}
+      - id: n0e1s1w1-se1-sw1
+        when: {n: other, e: same, s: same, w: same, se: same, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se1-sw1.tkrtle}
+      - id: n1e0s0w0
+        when: {n: same, e: other, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s0w0.tkrtle}
+      - id: n1e0s0w1-nw0
+        when: {n: same, e: other, s: other, w: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s0w1-nw0.tkrtle}
+      - id: n1e0s0w1-nw1
+        when: {n: same, e: other, s: other, w: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s0w1-nw1.tkrtle}
+      - id: n1e0s1w0
+        when: {n: same, e: other, s: same, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w0.tkrtle}
+      - id: n1e0s1w1-sw0-nw0
+        when: {n: same, e: other, s: same, w: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw0-nw0.tkrtle}
+      - id: n1e0s1w1-sw0-nw1
+        when: {n: same, e: other, s: same, w: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw0-nw1.tkrtle}
+      - id: n1e0s1w1-sw1-nw0
+        when: {n: same, e: other, s: same, w: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw1-nw0.tkrtle}
+      - id: n1e0s1w1-sw1-nw1
+        when: {n: same, e: other, s: same, w: same, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw1-nw1.tkrtle}
+      - id: n1e1s0w0-ne0
+        when: {n: same, e: same, s: other, w: other, ne: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w0-ne0.tkrtle}
+      - id: n1e1s0w0-ne1
+        when: {n: same, e: same, s: other, w: other, ne: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w0-ne1.tkrtle}
+      - id: n1e1s0w1-ne0-nw0
+        when: {n: same, e: same, s: other, w: same, ne: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne0-nw0.tkrtle}
+      - id: n1e1s0w1-ne0-nw1
+        when: {n: same, e: same, s: other, w: same, ne: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne0-nw1.tkrtle}
+      - id: n1e1s0w1-ne1-nw0
+        when: {n: same, e: same, s: other, w: same, ne: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne1-nw0.tkrtle}
+      - id: n1e1s0w1-ne1-nw1
+        when: {n: same, e: same, s: other, w: same, ne: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne1-nw1.tkrtle}
+      - id: n1e1s1w0-ne0-se0
+        when: {n: same, e: same, s: same, w: other, ne: other, se: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne0-se0.tkrtle}
+      - id: n1e1s1w0-ne0-se1
+        when: {n: same, e: same, s: same, w: other, ne: other, se: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne0-se1.tkrtle}
+      - id: n1e1s1w0-ne1-se0
+        when: {n: same, e: same, s: same, w: other, ne: same, se: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne1-se0.tkrtle}
+      - id: n1e1s1w0-ne1-se1
+        when: {n: same, e: same, s: same, w: other, ne: same, se: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne1-se1.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: same}
+        variants:
+          - {tile: Tiles/library/scenery/terrain-outdoor/paving-1.tkrtle, weight: 1}
+          - {tile: Tiles/library/scenery/terrain-outdoor/paving-2.tkrtle, weight: 1}
+  - id: road-on-paving
+    name: "Road on paving"
+    resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}
+    neighbours: blob-8
+    coverage: complete
+    sync: independent
+    rules:
+      - id: n0e0s0w0
+        when: {n: other, e: other, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s0w0.tkrtle}
+      - id: n0e0s0w1
+        when: {n: other, e: other, s: other, w: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s0w1.tkrtle}
+      - id: n0e0s1w0
+        when: {n: other, e: other, s: same, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s1w0.tkrtle}
+      - id: n0e0s1w1-sw0
+        when: {n: other, e: other, s: same, w: same, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s1w1-sw0.tkrtle}
+      - id: n0e0s1w1-sw1
+        when: {n: other, e: other, s: same, w: same, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s1w1-sw1.tkrtle}
+      - id: n0e1s0w0
+        when: {n: other, e: same, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s0w0.tkrtle}
+      - id: n0e1s0w1
+        when: {n: other, e: same, s: other, w: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s0w1.tkrtle}
+      - id: n0e1s1w0-se0
+        when: {n: other, e: same, s: same, w: other, se: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w0-se0.tkrtle}
+      - id: n0e1s1w0-se1
+        when: {n: other, e: same, s: same, w: other, se: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w0-se1.tkrtle}
+      - id: n0e1s1w1-se0-sw0
+        when: {n: other, e: same, s: same, w: same, se: other, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se0-sw0.tkrtle}
+      - id: n0e1s1w1-se0-sw1
+        when: {n: other, e: same, s: same, w: same, se: other, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se0-sw1.tkrtle}
+      - id: n0e1s1w1-se1-sw0
+        when: {n: other, e: same, s: same, w: same, se: same, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se1-sw0.tkrtle}
+      - id: n0e1s1w1-se1-sw1
+        when: {n: other, e: same, s: same, w: same, se: same, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se1-sw1.tkrtle}
+      - id: n1e0s0w0
+        when: {n: same, e: other, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s0w0.tkrtle}
+      - id: n1e0s0w1-nw0
+        when: {n: same, e: other, s: other, w: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s0w1-nw0.tkrtle}
+      - id: n1e0s0w1-nw1
+        when: {n: same, e: other, s: other, w: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s0w1-nw1.tkrtle}
+      - id: n1e0s1w0
+        when: {n: same, e: other, s: same, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w0.tkrtle}
+      - id: n1e0s1w1-sw0-nw0
+        when: {n: same, e: other, s: same, w: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw0-nw0.tkrtle}
+      - id: n1e0s1w1-sw0-nw1
+        when: {n: same, e: other, s: same, w: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw0-nw1.tkrtle}
+      - id: n1e0s1w1-sw1-nw0
+        when: {n: same, e: other, s: same, w: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw1-nw0.tkrtle}
+      - id: n1e0s1w1-sw1-nw1
+        when: {n: same, e: other, s: same, w: same, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw1-nw1.tkrtle}
+      - id: n1e1s0w0-ne0
+        when: {n: same, e: same, s: other, w: other, ne: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w0-ne0.tkrtle}
+      - id: n1e1s0w0-ne1
+        when: {n: same, e: same, s: other, w: other, ne: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w0-ne1.tkrtle}
+      - id: n1e1s0w1-ne0-nw0
+        when: {n: same, e: same, s: other, w: same, ne: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne0-nw0.tkrtle}
+      - id: n1e1s0w1-ne0-nw1
+        when: {n: same, e: same, s: other, w: same, ne: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne0-nw1.tkrtle}
+      - id: n1e1s0w1-ne1-nw0
+        when: {n: same, e: same, s: other, w: same, ne: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne1-nw0.tkrtle}
+      - id: n1e1s0w1-ne1-nw1
+        when: {n: same, e: same, s: other, w: same, ne: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne1-nw1.tkrtle}
+      - id: n1e1s1w0-ne0-se0
+        when: {n: same, e: same, s: same, w: other, ne: other, se: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne0-se0.tkrtle}
+      - id: n1e1s1w0-ne0-se1
+        when: {n: same, e: same, s: same, w: other, ne: other, se: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne0-se1.tkrtle}
+      - id: n1e1s1w0-ne1-se0
+        when: {n: same, e: same, s: same, w: other, ne: same, se: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne1-se0.tkrtle}
+      - id: n1e1s1w0-ne1-se1
+        when: {n: same, e: same, s: same, w: other, ne: same, se: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne1-se1.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: same}
+        variants:
+          - {tile: Tiles/library/scenery/terrain-outdoor/asphalt-1.tkrtle, weight: 1}
+  - id: water-on-grass
+    name: "Water on grass"
+    resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}
+    neighbours: blob-8
+    coverage: complete
+    sync: independent
+    rules:
+      - id: n0e0s0w0
+        when: {n: other, e: other, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s0w0.tkrtle}
+      - id: n0e0s0w1
+        when: {n: other, e: other, s: other, w: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s0w1.tkrtle}
+      - id: n0e0s1w0
+        when: {n: other, e: other, s: same, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s1w0.tkrtle}
+      - id: n0e0s1w1-sw0
+        when: {n: other, e: other, s: same, w: same, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s1w1-sw0.tkrtle}
+      - id: n0e0s1w1-sw1
+        when: {n: other, e: other, s: same, w: same, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s1w1-sw1.tkrtle}
+      - id: n0e1s0w0
+        when: {n: other, e: same, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s0w0.tkrtle}
+      - id: n0e1s0w1
+        when: {n: other, e: same, s: other, w: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s0w1.tkrtle}
+      - id: n0e1s1w0-se0
+        when: {n: other, e: same, s: same, w: other, se: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w0-se0.tkrtle}
+      - id: n0e1s1w0-se1
+        when: {n: other, e: same, s: same, w: other, se: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w0-se1.tkrtle}
+      - id: n0e1s1w1-se0-sw0
+        when: {n: other, e: same, s: same, w: same, se: other, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se0-sw0.tkrtle}
+      - id: n0e1s1w1-se0-sw1
+        when: {n: other, e: same, s: same, w: same, se: other, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se0-sw1.tkrtle}
+      - id: n0e1s1w1-se1-sw0
+        when: {n: other, e: same, s: same, w: same, se: same, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se1-sw0.tkrtle}
+      - id: n0e1s1w1-se1-sw1
+        when: {n: other, e: same, s: same, w: same, se: same, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se1-sw1.tkrtle}
+      - id: n1e0s0w0
+        when: {n: same, e: other, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s0w0.tkrtle}
+      - id: n1e0s0w1-nw0
+        when: {n: same, e: other, s: other, w: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s0w1-nw0.tkrtle}
+      - id: n1e0s0w1-nw1
+        when: {n: same, e: other, s: other, w: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s0w1-nw1.tkrtle}
+      - id: n1e0s1w0
+        when: {n: same, e: other, s: same, w: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w0.tkrtle}
+      - id: n1e0s1w1-sw0-nw0
+        when: {n: same, e: other, s: same, w: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw0-nw0.tkrtle}
+      - id: n1e0s1w1-sw0-nw1
+        when: {n: same, e: other, s: same, w: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw0-nw1.tkrtle}
+      - id: n1e0s1w1-sw1-nw0
+        when: {n: same, e: other, s: same, w: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw1-nw0.tkrtle}
+      - id: n1e0s1w1-sw1-nw1
+        when: {n: same, e: other, s: same, w: same, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw1-nw1.tkrtle}
+      - id: n1e1s0w0-ne0
+        when: {n: same, e: same, s: other, w: other, ne: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w0-ne0.tkrtle}
+      - id: n1e1s0w0-ne1
+        when: {n: same, e: same, s: other, w: other, ne: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w0-ne1.tkrtle}
+      - id: n1e1s0w1-ne0-nw0
+        when: {n: same, e: same, s: other, w: same, ne: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne0-nw0.tkrtle}
+      - id: n1e1s0w1-ne0-nw1
+        when: {n: same, e: same, s: other, w: same, ne: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne0-nw1.tkrtle}
+      - id: n1e1s0w1-ne1-nw0
+        when: {n: same, e: same, s: other, w: same, ne: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne1-nw0.tkrtle}
+      - id: n1e1s0w1-ne1-nw1
+        when: {n: same, e: same, s: other, w: same, ne: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne1-nw1.tkrtle}
+      - id: n1e1s1w0-ne0-se0
+        when: {n: same, e: same, s: same, w: other, ne: other, se: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne0-se0.tkrtle}
+      - id: n1e1s1w0-ne0-se1
+        when: {n: same, e: same, s: same, w: other, ne: other, se: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne0-se1.tkrtle}
+      - id: n1e1s1w0-ne1-se0
+        when: {n: same, e: same, s: same, w: other, ne: same, se: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne1-se0.tkrtle}
+      - id: n1e1s1w0-ne1-se1
+        when: {n: same, e: same, s: same, w: other, ne: same, se: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne1-se1.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: same}
+        variants:
+          - {tile: Tiles/library/scenery/terrain-outdoor/water-1.tkrtle, weight: 1}
+          - {tile: Tiles/library/scenery/terrain-outdoor/water-2.tkrtle, weight: 1}
+outputBinding:
+  target: Tiles/library/scenery/terrain-outdoor.tst
+  detail: 1
+  slots:
+    - {slot: 1, tile: Tiles/library/scenery/terrain-outdoor/grass-1.tkrtle}
+    - {slot: 2, tile: Tiles/library/scenery/terrain-outdoor/grass-2.tkrtle}
+    - {slot: 3, tile: Tiles/library/scenery/terrain-outdoor/grass-3.tkrtle}
+    - {slot: 4, tile: Tiles/library/scenery/terrain-outdoor/grass-4.tkrtle}
+    - {slot: 5, tile: Tiles/library/scenery/terrain-outdoor/dirt-1.tkrtle}
+    - {slot: 6, tile: Tiles/library/scenery/terrain-outdoor/sand-1.tkrtle}
+    - {slot: 7, tile: Tiles/library/scenery/terrain-outdoor/stone-1.tkrtle}
+    - {slot: 8, tile: Tiles/library/scenery/terrain-outdoor/water-1.tkrtle}
+    - {slot: 9, tile: Tiles/library/scenery/terrain-outdoor/water-2.tkrtle}
+    - {slot: 10, tile: Tiles/library/scenery/terrain-outdoor/asphalt-1.tkrtle}
+    - {slot: 11, tile: Tiles/library/scenery/terrain-outdoor/paving-1.tkrtle}
+    - {slot: 12, tile: Tiles/library/scenery/terrain-outdoor/paving-2.tkrtle}
+    - {slot: 13, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s0w0.tkrtle}
+    - {slot: 14, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s0w1.tkrtle}
+    - {slot: 15, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s1w0.tkrtle}
+    - {slot: 16, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s1w1-sw0.tkrtle}
+    - {slot: 17, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e0s1w1-sw1.tkrtle}
+    - {slot: 18, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s0w0.tkrtle}
+    - {slot: 19, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s0w1.tkrtle}
+    - {slot: 20, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w0-se0.tkrtle}
+    - {slot: 21, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w0-se1.tkrtle}
+    - {slot: 22, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se0-sw0.tkrtle}
+    - {slot: 23, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se0-sw1.tkrtle}
+    - {slot: 24, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se1-sw0.tkrtle}
+    - {slot: 25, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n0e1s1w1-se1-sw1.tkrtle}
+    - {slot: 26, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s0w0.tkrtle}
+    - {slot: 27, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s0w1-nw0.tkrtle}
+    - {slot: 28, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s0w1-nw1.tkrtle}
+    - {slot: 29, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w0.tkrtle}
+    - {slot: 30, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw0-nw0.tkrtle}
+    - {slot: 31, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw0-nw1.tkrtle}
+    - {slot: 32, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw1-nw0.tkrtle}
+    - {slot: 33, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e0s1w1-sw1-nw1.tkrtle}
+    - {slot: 34, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w0-ne0.tkrtle}
+    - {slot: 35, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w0-ne1.tkrtle}
+    - {slot: 36, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne0-nw0.tkrtle}
+    - {slot: 37, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne0-nw1.tkrtle}
+    - {slot: 38, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne1-nw0.tkrtle}
+    - {slot: 39, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s0w1-ne1-nw1.tkrtle}
+    - {slot: 40, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne0-se0.tkrtle}
+    - {slot: 41, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne0-se1.tkrtle}
+    - {slot: 42, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne1-se0.tkrtle}
+    - {slot: 43, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w0-ne1-se1.tkrtle}
+    - {slot: 44, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+    - {slot: 45, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+    - {slot: 46, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+    - {slot: 47, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+    - {slot: 48, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+    - {slot: 49, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+    - {slot: 50, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+    - {slot: 51, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+    - {slot: 52, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+    - {slot: 53, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+    - {slot: 54, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+    - {slot: 55, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+    - {slot: 56, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+    - {slot: 57, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+    - {slot: 58, tile: Tiles/library/scenery/terrain-outdoor/dirt-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+    - {slot: 59, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s0w0.tkrtle}
+    - {slot: 60, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s0w1.tkrtle}
+    - {slot: 61, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s1w0.tkrtle}
+    - {slot: 62, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s1w1-sw0.tkrtle}
+    - {slot: 63, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e0s1w1-sw1.tkrtle}
+    - {slot: 64, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s0w0.tkrtle}
+    - {slot: 65, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s0w1.tkrtle}
+    - {slot: 66, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w0-se0.tkrtle}
+    - {slot: 67, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w0-se1.tkrtle}
+    - {slot: 68, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se0-sw0.tkrtle}
+    - {slot: 69, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se0-sw1.tkrtle}
+    - {slot: 70, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se1-sw0.tkrtle}
+    - {slot: 71, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n0e1s1w1-se1-sw1.tkrtle}
+    - {slot: 72, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s0w0.tkrtle}
+    - {slot: 73, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s0w1-nw0.tkrtle}
+    - {slot: 74, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s0w1-nw1.tkrtle}
+    - {slot: 75, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w0.tkrtle}
+    - {slot: 76, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw0-nw0.tkrtle}
+    - {slot: 77, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw0-nw1.tkrtle}
+    - {slot: 78, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw1-nw0.tkrtle}
+    - {slot: 79, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e0s1w1-sw1-nw1.tkrtle}
+    - {slot: 80, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w0-ne0.tkrtle}
+    - {slot: 81, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w0-ne1.tkrtle}
+    - {slot: 82, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne0-nw0.tkrtle}
+    - {slot: 83, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne0-nw1.tkrtle}
+    - {slot: 84, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne1-nw0.tkrtle}
+    - {slot: 85, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s0w1-ne1-nw1.tkrtle}
+    - {slot: 86, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne0-se0.tkrtle}
+    - {slot: 87, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne0-se1.tkrtle}
+    - {slot: 88, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne1-se0.tkrtle}
+    - {slot: 89, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w0-ne1-se1.tkrtle}
+    - {slot: 90, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+    - {slot: 91, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+    - {slot: 92, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+    - {slot: 93, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+    - {slot: 94, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+    - {slot: 95, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+    - {slot: 96, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+    - {slot: 97, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+    - {slot: 98, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+    - {slot: 99, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+    - {slot: 100, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+    - {slot: 101, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+    - {slot: 102, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+    - {slot: 103, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+    - {slot: 104, tile: Tiles/library/scenery/terrain-outdoor/water-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+    - {slot: 105, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s0w0.tkrtle}
+    - {slot: 106, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s0w1.tkrtle}
+    - {slot: 107, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s1w0.tkrtle}
+    - {slot: 108, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s1w1-sw0.tkrtle}
+    - {slot: 109, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e0s1w1-sw1.tkrtle}
+    - {slot: 110, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s0w0.tkrtle}
+    - {slot: 111, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s0w1.tkrtle}
+    - {slot: 112, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w0-se0.tkrtle}
+    - {slot: 113, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w0-se1.tkrtle}
+    - {slot: 114, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se0-sw0.tkrtle}
+    - {slot: 115, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se0-sw1.tkrtle}
+    - {slot: 116, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se1-sw0.tkrtle}
+    - {slot: 117, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n0e1s1w1-se1-sw1.tkrtle}
+    - {slot: 118, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s0w0.tkrtle}
+    - {slot: 119, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s0w1-nw0.tkrtle}
+    - {slot: 120, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s0w1-nw1.tkrtle}
+    - {slot: 121, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w0.tkrtle}
+    - {slot: 122, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw0-nw0.tkrtle}
+    - {slot: 123, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw0-nw1.tkrtle}
+    - {slot: 124, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw1-nw0.tkrtle}
+    - {slot: 125, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e0s1w1-sw1-nw1.tkrtle}
+    - {slot: 126, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w0-ne0.tkrtle}
+    - {slot: 127, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w0-ne1.tkrtle}
+    - {slot: 128, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne0-nw0.tkrtle}
+    - {slot: 129, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne0-nw1.tkrtle}
+    - {slot: 130, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne1-nw0.tkrtle}
+    - {slot: 131, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s0w1-ne1-nw1.tkrtle}
+    - {slot: 132, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne0-se0.tkrtle}
+    - {slot: 133, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne0-se1.tkrtle}
+    - {slot: 134, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne1-se0.tkrtle}
+    - {slot: 135, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w0-ne1-se1.tkrtle}
+    - {slot: 136, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+    - {slot: 137, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+    - {slot: 138, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+    - {slot: 139, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+    - {slot: 140, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+    - {slot: 141, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+    - {slot: 142, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+    - {slot: 143, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+    - {slot: 144, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+    - {slot: 145, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+    - {slot: 146, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+    - {slot: 147, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+    - {slot: 148, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+    - {slot: 149, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+    - {slot: 150, tile: Tiles/library/scenery/terrain-outdoor/road-on-paving-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+    - {slot: 151, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s0w0.tkrtle}
+    - {slot: 152, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s0w1.tkrtle}
+    - {slot: 153, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s1w0.tkrtle}
+    - {slot: 154, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s1w1-sw0.tkrtle}
+    - {slot: 155, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e0s1w1-sw1.tkrtle}
+    - {slot: 156, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s0w0.tkrtle}
+    - {slot: 157, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s0w1.tkrtle}
+    - {slot: 158, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w0-se0.tkrtle}
+    - {slot: 159, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w0-se1.tkrtle}
+    - {slot: 160, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se0-sw0.tkrtle}
+    - {slot: 161, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se0-sw1.tkrtle}
+    - {slot: 162, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se1-sw0.tkrtle}
+    - {slot: 163, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n0e1s1w1-se1-sw1.tkrtle}
+    - {slot: 164, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s0w0.tkrtle}
+    - {slot: 165, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s0w1-nw0.tkrtle}
+    - {slot: 166, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s0w1-nw1.tkrtle}
+    - {slot: 167, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w0.tkrtle}
+    - {slot: 168, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw0-nw0.tkrtle}
+    - {slot: 169, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw0-nw1.tkrtle}
+    - {slot: 170, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw1-nw0.tkrtle}
+    - {slot: 171, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e0s1w1-sw1-nw1.tkrtle}
+    - {slot: 172, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w0-ne0.tkrtle}
+    - {slot: 173, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w0-ne1.tkrtle}
+    - {slot: 174, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne0-nw0.tkrtle}
+    - {slot: 175, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne0-nw1.tkrtle}
+    - {slot: 176, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne1-nw0.tkrtle}
+    - {slot: 177, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s0w1-ne1-nw1.tkrtle}
+    - {slot: 178, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne0-se0.tkrtle}
+    - {slot: 179, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne0-se1.tkrtle}
+    - {slot: 180, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne1-se0.tkrtle}
+    - {slot: 181, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w0-ne1-se1.tkrtle}
+    - {slot: 182, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+    - {slot: 183, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+    - {slot: 184, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+    - {slot: 185, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+    - {slot: 186, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+    - {slot: 187, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+    - {slot: 188, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+    - {slot: 189, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+    - {slot: 190, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+    - {slot: 191, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+    - {slot: 192, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+    - {slot: 193, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+    - {slot: 194, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+    - {slot: 195, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+    - {slot: 196, tile: Tiles/library/scenery/terrain-outdoor/paving-on-grass-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}

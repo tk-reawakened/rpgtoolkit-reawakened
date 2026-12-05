@@ -1,0 +1,9 @@
+contract: tile
+version: 1.0.0-pre.1
+tags: ["material", "sand"]
+name: "Sand"
+projection: 2d
+role: floor
+visual:
+  transparent: {mode: alpha}
+  sample: {file: Bitmap/library/scenery/terrain-outdoor.png, rect: [160, 0, 32, 32]}

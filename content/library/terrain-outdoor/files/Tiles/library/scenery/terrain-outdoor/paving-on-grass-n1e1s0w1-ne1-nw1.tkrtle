@@ -1,0 +1,9 @@
+contract: tile
+version: 1.0.0-pre.1
+tags: ["transition", "paving-on-grass"]
+name: "paving-on-grass n1e1s0w1-ne1-nw1"
+projection: 2d
+role: floor
+visual:
+  transparent: {mode: alpha}
+  sample: {file: Bitmap/library/scenery/terrain-outdoor.png, rect: [0, 352, 32, 32]}

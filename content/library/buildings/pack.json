@@ -1,0 +1,112 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "buildings",
+  "version": "1.0.0",
+  "kind": "library",
+  "title": "Buildings and building parts",
+  "summary": "Eleven building assemblies with placed collision, walk-behind and entrances, plus modular roofs, walls, doors, windows and trim.",
+  "dependsOn": [],
+  "compatibility": {
+    "tileSize": 32,
+    "actorCell": "32x64",
+    "view": "640x480",
+    "notes": "Stamps on a 32-pixel grid (5 to 9 cells wide). Entrances are recorded per piece in the family manifest; the player's feet touch the entrance rectangle just below the wall footprint."
+  },
+  "licences": [
+    {
+      "id": "cc0-1.0",
+      "spdx": "CC0-1.0",
+      "statement": "Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened project, to the extent the project holds rights in it. Images made with an AI image service are included on the service's output terms (see each source); whether copyright subsists in machine-generated output depends on the jurisdiction."
+    },
+    {
+      "id": "project-supplied",
+      "spdx": "NOASSERTION",
+      "statement": "Supplied to the project by Jensen for Epic 33 (samples drawn from media/basic-demo/reference/landscape-and-water.png, street-and-masonry.png and mums-house.png). The generation tool and prompts for those supplied sheets were not recorded, so their rights are not independently verified here. They are carried under the project's CC0 1.0 dedication only to the extent the project holds rights, and this pack must not be called rights-cleared until the owner confirms them."
+    }
+  ],
+  "sources": [
+    {
+      "id": "ai-sheets",
+      "method": "ai-assisted",
+      "tool": "OpenAI image generation through Codex CLI 0.166.0 (headless `codex exec`, image-generation tool); sheets then cut, scaled and packed with Python 3 Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1 (media/basic-demo/workbench/scenery/build-sprites.py)",
+      "terms": "OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which assign the user the rights in the output the service holds, as between the user and OpenAI.",
+      "inputs": [
+        "media/basic-demo/reference/finished-buildings.png (supplied by Jensen after the Gemini exploration; style reference only, Google terms above)",
+        "media/basic-demo/reference/scenery/*.png (the generated sheets, archived; prompts in media/basic-demo/workbench/scenery/prompts/ and session records in provenance.json)"
+      ],
+      "modifications": "Each object was separated from the flat sheet background, scaled with Lanczos to its game size (32-pixel cells), given binary transparency and packed into an atlas; no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "archive-architecture",
+      "method": "imported",
+      "tool": "Google Gemini image generation (design exploration supplied by Jensen), cropped and scaled by the Epic 33 architecture atlas builder (PR #4126; media/basic-demo/workbench/street-atlas-source/build-atlases.py family)",
+      "terms": "Google Terms of Service (https://policies.google.com/terms?hl=en-US).",
+      "inputs": [
+        "media/basic-demo/reference/finished-buildings.png",
+        "media/basic-demo/reference/architecture-pieces.png",
+        "media/basic-demo/Bitmap/epic-33-architecture-atlas.png (byte copy)"
+      ],
+      "modifications": "Byte copy of the archived atlas. The original generation prompts were not archived; only the tool, service terms and supplier are recorded. Collision, walk-behind and entrance outlines were authored for this release.",
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "documents",
+      "method": "procedural",
+      "tool": "media/basic-demo/workbench/scenery/build-library.py (Python 3, PyYAML)",
+      "terms": "Repository tooling; no third-party terms apply to the documents it writes.",
+      "inputs": [
+        "media/basic-demo/workbench/scenery/spec.py",
+        "media/basic-demo/workbench/scenery/sprites.json",
+        "media/basic-demo/workbench/scenery/terrain.json"
+      ],
+      "modifications": "Generated pack, tile and tileset documents and notices.",
+      "licence": "cc0-1.0"
+    }
+  ],
+  "files": [
+    {
+      "path": "Bitmap/library/packs/scenery-building-parts.tkrpack",
+      "bytes": 13341,
+      "sha256": "faa16d498ef23bc994d6787eecf6f051a96f791ff5f551e162637e86ad9cae8c",
+      "purpose": "Scene asset pack: placeable pieces with anchors, collision, walk-behind and entrance records.",
+      "source": "documents"
+    },
+    {
+      "path": "Bitmap/library/packs/scenery-buildings.tkrpack",
+      "bytes": 8035,
+      "sha256": "bc196c7ca9f45aa5b1d172361f5e022e55041822276e1a4ba99aebd7e5f6fcbb",
+      "purpose": "Scene asset pack: placeable pieces with anchors, collision, walk-behind and entrance records.",
+      "source": "documents"
+    },
+    {
+      "path": "Bitmap/library/scenery/architecture-archive.png",
+      "bytes": 513063,
+      "sha256": "895c772344d3c9f5b6af2018839f5a4d0b871c00cad009b424ce1d5164ba7b27",
+      "purpose": "Archived architecture atlas (reused, not regenerated).",
+      "source": "archive-architecture"
+    },
+    {
+      "path": "Bitmap/library/scenery/building-parts.png",
+      "bytes": 66375,
+      "sha256": "3066fd97a11ac688211f70d93e14209862d1d37a6fe44386cf59a4c9a96de68d",
+      "purpose": "Atlas image.",
+      "source": "ai-sheets"
+    },
+    {
+      "path": "Bitmap/library/scenery/buildings.png",
+      "bytes": 400448,
+      "sha256": "a55a6aca91b8214c826ab86a99977cc114e2f2e87197a6aa266dc3e5e6dd9ae0",
+      "purpose": "Atlas image.",
+      "source": "ai-sheets"
+    },
+    {
+      "path": "Notices/buildings.md",
+      "bytes": 2797,
+      "sha256": "9b6745cda31983ca87f3dca2b61cd4218a647bed565b4d8b5d70ab43316056b5",
+      "purpose": "Licence and provenance notice that travels with the copied files.",
+      "source": "documents"
+    }
+  ]
+}

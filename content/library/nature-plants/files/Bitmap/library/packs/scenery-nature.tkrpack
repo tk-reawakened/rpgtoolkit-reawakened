@@ -1,0 +1,225 @@
+contract: asset-pack
+version: 1.0.0-pre.1
+name: "Scenery: trees, shrubs, rocks and flowers"
+projection: 2d
+grid: {tileWidth: 32, tileHeight: 32}
+sources:
+  - {id: nature, file: Bitmap/library/scenery/nature.png, transparent: {mode: alpha}}
+assets:
+  - id: pine
+    name: "Pine"
+    category: "Trees"
+    kind: prop
+    anchor: {x: 56, y: 150, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [0, 0, 112, 151]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-9, -10], [9, -10], [9, 0], [-9, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-49, -150], [49, -150], [49, -11], [-49, -11]]
+  - id: birch
+    name: "Birch"
+    category: "Trees"
+    kind: prop
+    anchor: {x: 48, y: 136, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [114, 0, 96, 137]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-6, -10], [6, -10], [6, 0], [-6, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-44, -136], [44, -136], [44, -10], [-44, -10]]
+  - id: autumn-oak
+    name: "Autumn oak"
+    category: "Trees"
+    kind: prop
+    anchor: {x: 64, y: 117, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [212, 0, 128, 118]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-13, -12], [13, -12], [13, 0], [-13, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-61, -117], [61, -117], [61, -16], [-61, -16]]
+  - id: dead-tree
+    name: "Dead tree"
+    category: "Trees"
+    kind: prop
+    anchor: {x: 51, y: 112, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [342, 0, 103, 113]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-10, -10], [11, -10], [11, 0], [-10, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-45, -112], [46, -112], [46, -15], [-45, -15]]
+  - id: fruit-tree
+    name: "Apple tree"
+    category: "Trees"
+    kind: prop
+    anchor: {x: 48, y: 96, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [0, 153, 96, 97]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-9, -10], [9, -10], [9, 0], [-9, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-44, -96], [44, -96], [44, -11], [-44, -11]]
+  - id: fallen-log
+    name: "Fallen log"
+    category: "Rocks and logs"
+    kind: prop
+    anchor: {x: 48, y: 44, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [190, 153, 96, 45]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-44, -22], [44, -22], [44, 0], [-44, 0]]
+  - id: blossom-shrub
+    name: "Blossom shrub"
+    category: "Shrubs"
+    kind: prop
+    anchor: {x: 20, y: 32, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [463, 153, 40, 33]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-16, -16], [16, -16], [16, 0], [-16, 0]]
+  - id: berry-bush
+    name: "Berry bush"
+    category: "Shrubs"
+    kind: prop
+    anchor: {x: 20, y: 33, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [380, 153, 40, 34]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-16, -16], [16, -16], [16, 0], [-16, 0]]
+  - id: holly-bush
+    name: "Holly bush"
+    category: "Shrubs"
+    kind: prop
+    anchor: {x: 19, y: 33, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [422, 153, 39, 34]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-15, -16], [16, -16], [16, 0], [-15, 0]]
+  - id: fern-clump
+    name: "Fern clump"
+    category: "Shrubs"
+    kind: prop
+    anchor: {x: 20, y: 30, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [34, 252, 40, 31]}
+  - id: boulder
+    name: "Boulder"
+    category: "Rocks and logs"
+    kind: prop
+    anchor: {x: 28, y: 44, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [132, 153, 56, 45]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-26, -26], [26, -26], [26, 0], [-26, 0]]
+  - id: stone-trio
+    name: "Three small stones"
+    category: "Rocks and logs"
+    kind: prop
+    anchor: {x: 24, y: 35, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [330, 153, 48, 36]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-19, -17], [19, -17], [19, 0], [-19, 0]]
+  - id: cairn
+    name: "Trail cairn"
+    category: "Rocks and logs"
+    kind: prop
+    anchor: {x: 14, y: 28, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [110, 252, 28, 29]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-11, -11], [11, -11], [11, 0], [-11, 0]]
+  - id: standing-stone
+    name: "Standing stone"
+    category: "Rocks and logs"
+    kind: prop
+    anchor: {x: 16, y: 50, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [98, 153, 32, 51]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-14, -14], [14, -14], [14, 0], [-14, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-13, -50], [13, -50], [13, -14], [-13, -14]]
+  - id: daisies
+    name: "Daisies"
+    category: "Flowers"
+    kind: prop
+    anchor: {x: 16, y: 27, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [140, 252, 32, 28]}
+  - id: poppies
+    name: "Poppies"
+    category: "Flowers"
+    kind: prop
+    anchor: {x: 16, y: 30, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [76, 252, 32, 31]}
+  - id: lavender
+    name: "Lavender"
+    category: "Flowers"
+    kind: prop
+    anchor: {x: 16, y: 32, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [0, 252, 32, 33]}
+  - id: sunflowers
+    name: "Sunflowers"
+    category: "Flowers"
+    kind: prop
+    anchor: {x: 20, y: 41, snap: bottom-center}
+    visuals:
+      - {source: nature, rect: [288, 153, 40, 42]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-6, -6], [6, -6], [6, 0], [-6, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-20, -41], [20, -41], [20, -3], [-20, -3]]
