@@ -395,7 +395,7 @@ test("a conflicting Demo choice reopens the picker and keeps the other answers",
     await run(new Map());
     const picks = fake.state.calls.filter((call) => call[0] === "quickPick");
     equal(picks.length, 2, "the picker is asked once more");
-    ok((picks[1]![2] as string[]).includes("start-board:unavailable"), `the conflicting item is shown unavailable: ${JSON.stringify(picks[1]![2])}`);
+    ok(!(picks[1]![2] as string[]).includes("start-board"), `the conflicting choice is not offered: ${JSON.stringify(picks[1]![2])}`);
     equal(fake.files.has("/games/demo-conflict/Boards/home.brd"), true, `the kept Demo choice is created: errors=${JSON.stringify(fake.state.errors)} files=${[...fake.files.keys()].filter((k) => k.includes("demo-conflict")).slice(0, 5).join(",")}`);
     equal(fake.files.has("/games/demo-conflict/Boards/start.brd"), false);
   } finally { await rm(dir, { recursive: true, force: true }); }

@@ -396,7 +396,7 @@ function main(argv) {
     for (const [path, bytes] of tree) {
       const file = join(PACK_DIRECTORY, path);
       if (!existsSync(file)) problems.push(`missing ${path}`);
-      else if (Buffer.compare(readFileSync(file), Buffer.from(bytes)) !== 0) problems.push(`differs ${path}`);
+      else if (Buffer.compare(Buffer.from(readContained(PACK_DIRECTORY, path)), Buffer.from(bytes)) !== 0) problems.push(`differs ${path}`);
     }
     if (problems.length > 0) {
       console.error(`content:opening is out of date (run node tools/content/basic-demo-opening/author.mjs):\n${problems.join("\n")}`);

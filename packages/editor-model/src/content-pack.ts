@@ -217,8 +217,19 @@ export function parsePackManifest(text: string): ManifestResult {
       for (const field of ["startupPrg", "initBoard", "initChar", "menuPlugin", "fightPlugin"] as const) if (start[field] !== undefined && typeof start[field] !== "string") problems.push(`start.${field} must be text.`);
       const startup = start["startupPrg"];
       if (typeof startup === "string") {
-        const startupPath = foldPath(`prg/${startup.replaceAll("\\", "/")}`);
-        if (/\.spec\.prg$/i.test(startup) || startupPath === "prg/script-spec" || startupPath.startsWith("prg/script-spec/")) {
+        const raw = startup.replaceAll("\\", "/");
+        const base = foldPath(raw).startsWith("prg/") ? raw : `Prg/${raw}`;
+        const parts: string[] = [];
+        let escaped = false;
+        for (const part of base.split("/")) {
+          if (part === "" || part === ".") continue;
+          if (part === "..") {
+            if (parts.length === 0) { escaped = true; break; }
+            parts.pop();
+          } else parts.push(part);
+        }
+        const normalized = escaped ? null : foldPath(parts.join("/"));
+        if (/\.spec\.prg$/i.test(startup) || normalized === null || normalized === "prg/script-spec" || normalized.startsWith("prg/script-spec/")) {
           problems.push("start.startupPrg cannot be a creator test or a Prg/script-spec file: the exporter strips it, so the game would not start.");
         }
       }

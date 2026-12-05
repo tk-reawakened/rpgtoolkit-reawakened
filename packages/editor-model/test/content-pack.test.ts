@@ -99,8 +99,10 @@ test("a manifest is strict: unknown fields, missing provenance, an unlisted star
   const scriptSpec = JSON.parse(manifest()) as { files: Record<string, unknown>[]; start: Record<string, unknown> };
   const beforeTiles = scriptSpec.files.findIndex((file) => String(file["path"]).startsWith("Tiles/"));
   scriptSpec.files.splice(beforeTiles, 0, { path: "Prg/script-spec/start.prg", bytes: 0, sha256: "0".repeat(64), purpose: "stripped helper", source: "authored" });
-  scriptSpec.start["startupPrg"] = "script-spec/start.prg";
-  match(problems(JSON.stringify(scriptSpec)), /Prg\/script-spec file/);
+  for (const startupPrg of ["script-spec/start.prg", "./script-spec/start.prg", "Script-Spec/../script-spec/start.prg", "Prg/script-spec/start.prg"]) {
+    scriptSpec.start["startupPrg"] = startupPrg;
+    match(problems(JSON.stringify(scriptSpec)), /Prg\/script-spec file/, startupPrg);
+  }
   match(problems("not json"), /not valid JSON/);
 });
 

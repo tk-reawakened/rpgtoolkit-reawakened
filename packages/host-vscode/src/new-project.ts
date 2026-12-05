@@ -26,7 +26,7 @@ export interface NewProjectUi {
    */
   pickMany(question: {
     readonly title: string;
-    readonly items: readonly { readonly id: string; readonly label: string; readonly description: string; readonly detail: string; readonly available: boolean; readonly picked?: boolean }[];
+    readonly items: readonly { readonly id: string; readonly label: string; readonly description: string; readonly detail: string; readonly available: boolean; readonly picked?: boolean; readonly selectable?: boolean }[];
     /** A line the picker shows above the list (for example why it is being asked again). */
     readonly message?: string;
   }): Promise<readonly string[] | undefined>;
@@ -85,6 +85,7 @@ export async function runNewProject<Handle>(env: NewProjectEnvironment<Handle>):
         detail: available ? `${item.description} Provenance: ${item.provenance}` : reason ?? "No material is available.",
         available,
         picked: chosen.includes(item.id),
+        selectable: conflict === undefined,
       };
     }),
   });

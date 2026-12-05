@@ -16,8 +16,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
 // The shipped content must be the committed source of truth before a distribution is built (#4579). Both the ordinary
 // build and the cheap --check-content probe run this same gate on the root being shipped.
+const gateRootIndex = process.argv.indexOf("--gate-root");
+const gateRoot = process.argv.includes("--check-content") && gateRootIndex !== -1 && process.argv[gateRootIndex + 1] !== undefined
+  ? resolve(process.argv[gateRootIndex + 1])
+  : root;
 try {
-  assertContentCurrent(root, "distribution build");
+  assertContentCurrent(gateRoot, "distribution build");
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
