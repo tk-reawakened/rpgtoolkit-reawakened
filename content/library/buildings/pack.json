@@ -68,15 +68,15 @@
   "files": [
     {
       "path": "Bitmap/library/packs/scenery-building-parts.tkrpack",
-      "bytes": 13341,
-      "sha256": "faa16d498ef23bc994d6787eecf6f051a96f791ff5f551e162637e86ad9cae8c",
+      "bytes": 13610,
+      "sha256": "2b7b6ada476a50562fbf1ca93714c1bf81e98f43237df938970475cf01105a9a",
       "purpose": "Scene asset pack: placeable pieces with anchors, collision, walk-behind and entrance records.",
       "source": "documents"
     },
     {
       "path": "Bitmap/library/packs/scenery-buildings.tkrpack",
-      "bytes": 8035,
-      "sha256": "bc196c7ca9f45aa5b1d172361f5e022e55041822276e1a4ba99aebd7e5f6fcbb",
+      "bytes": 8573,
+      "sha256": "194dbdee535355eb4d8e876d9325df96ec788d6337c6138a221cae963ad515cb",
       "purpose": "Scene asset pack: placeable pieces with anchors, collision, walk-behind and entrance records.",
       "source": "documents"
     },

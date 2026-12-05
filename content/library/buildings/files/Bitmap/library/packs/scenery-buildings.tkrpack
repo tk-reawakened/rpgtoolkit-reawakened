@@ -1,5 +1,15 @@
 contract: asset-pack
 version: 1.0.0-pre.1
+metadata:
+  entrances:
+    timber-cottage: [[-16, -31], [20, -31], [20, -1], [-16, -1]]
+    stone-inn: [[-26, -40], [26, -40], [26, -1], [-26, -1]]
+    clubhouse: [[-22, -45], [22, -45], [22, 1], [-22, 1]]
+    cave-entrance: [[-31, -28], [27, -28], [27, 0], [-31, 0]]
+    slate-porch-house: [[-17, -44], [19, -44], [19, -12], [-17, -12]]
+    awning-cafe: [[-6, -15], [22, -15], [22, 1], [-6, 1]]
+    crested-civic-entrance: [[-19, -40], [21, -40], [21, -8], [-19, -8]]
+    brick-cottage-garden: [[-16, -23], [16, -23], [16, 1], [-16, 1]]
 name: "Scenery: building assemblies"
 projection: 2d
 grid: {tileWidth: 32, tileHeight: 32}

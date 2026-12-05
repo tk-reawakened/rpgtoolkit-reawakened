@@ -91,6 +91,13 @@
       "source": "documents"
     },
     {
+      "path": "Tiles/library/scenery/terrain-cave.tkrtst",
+      "bytes": 19227,
+      "sha256": "4d52165fb574b196a989c488bdb3d740a334894abe5dbe536f6e82b8fe8e16ad",
+      "purpose": "Tileset: tile palette, terrain recipes and persistent output slots.",
+      "source": "documents"
+    },
+    {
       "path": "Tiles/library/scenery/terrain-cave/cave-floor-1.tkrtle",
       "bytes": 232,
       "sha256": "af00c9a315fa6d45a7f9ef5446284f9dc49ab69492c8c3b3c5bb5741cc7892cc",
@@ -424,13 +431,6 @@
       "bytes": 278,
       "sha256": "f5f3352df8dd3f66eb38efd5b9d7b227e53c612a4eaf134e904eb1e878ed615a",
       "purpose": "One standalone tile document.",
-      "source": "documents"
-    },
-    {
-      "path": "Tiles/library/scenery/terrain-cave.tkrtst",
-      "bytes": 19227,
-      "sha256": "4d52165fb574b196a989c488bdb3d740a334894abe5dbe536f6e82b8fe8e16ad",
-      "purpose": "Tileset: tile palette, terrain recipes and persistent output slots.",
       "source": "documents"
     }
   ]

@@ -140,8 +140,15 @@ def door_record(a, w, h):
     return points(r, anchor)
 
 
-def pack_header(name, source_lines, grid=32):
-    return ["contract: asset-pack", "version: 1.0.0-pre.1", f"name: {json.dumps(name)}", "projection: 2d", f"grid: {{tileWidth: {grid}, tileHeight: {grid}}}", "sources:", *source_lines, "assets:"]
+def pack_header(name, source_lines, grid=32, entrances=None):
+    header = ["contract: asset-pack", "version: 1.0.0-pre.1"]
+    if entrances:
+        header.append("metadata:")
+        header.append("  entrances:")
+        for asset_id, points in entrances.items():
+            header.append(f"    {asset_id}: {fmt_points(points)}")
+    header += [f"name: {json.dumps(name)}", "projection: 2d", f"grid: {{tileWidth: {grid}, tileHeight: {grid}}}", "sources:", *source_lines, "assets:"]
+    return header
 
 
 def source_line(sid, path):
@@ -150,7 +157,15 @@ def source_line(sid, path):
 
 def build_asset_pack(pack_id, filename, name, source_atlases, groups):
     """groups: list of (asset list, atlas id -> source id). Returns the manifest records."""
-    lines = pack_header(name, [source_line(sid, layout.project_path(at) if at != "archive" else ARCH_PATH) for sid, at in source_atlases])
+    entrances = {}
+    for asset_list, _source in groups:
+        for a in asset_list:
+            if a.door is not None:
+                m = SPRITES[a.id]
+                points_ = door_record(a, *m["size"])
+                if points_:
+                    entrances[a.id] = points_
+    lines = pack_header(name, [source_line(sid, layout.project_path(at) if at != "archive" else ARCH_PATH) for sid, at in source_atlases], entrances=entrances)
     records = []
     for asset_list, source in groups:
         for a, m, w, h in sprite_assets(asset_list):
@@ -346,7 +361,7 @@ def write_notice(pack, title, sources):
 
 def write_pack_json(pack, kind="library", deps=None, notes=""):
     root = layout.pack_files(pack)
-    files = sorted(p for p in root.rglob("*") if p.is_file())
+    files = sorted((p for p in root.rglob("*") if p.is_file()), key=lambda p: p.relative_to(root).as_posix())
     used, records = set(), []
     for f in files:
         rel = f.relative_to(root).as_posix()
@@ -387,7 +402,8 @@ def main() -> None:
         new_records.append({"id": a.id, "name": a.name, "category": a.category, "purpose": a.purpose, "kind": a.kind, "placement": "floor", "size": [w, h],
                             "footprintCells": [-(-w // 32), -(-h // 32)], "rect": m["rect"], "source": "buildings", **geom, "door": door_record(a, w, h),
                             **({"note": a.note} if a.note else {})})
-    header = pack_header("Scenery: building assemblies", [source_line("buildings", layout.project_path("buildings")), source_line("archive", ARCH_PATH)])
+    entrances = {record["id"]: record["door"] for record in new_records + old_records if record.get("door")}
+    header = pack_header("Scenery: building assemblies", [source_line("buildings", layout.project_path("buildings")), source_line("archive", ARCH_PATH)], entrances=entrances)
     write(layout.pack_files("buildings") / "Bitmap/library/packs/scenery-buildings.tkrpack", "\n".join(header + new_lines + old_lines) + "\n")
     family["buildings"] = new_records + old_records
 
@@ -398,7 +414,8 @@ def main() -> None:
         opening_lines += body
         opening_records.append({"id": a.id, "name": a.name, "category": a.category, "purpose": a.purpose, "kind": a.kind, "placement": a.placement, "size": [w, h],
                                 "footprintCells": [-(-w // 32), -(-h // 32)], "rect": m["rect"], "source": "parts", **geom, "door": door_record(a, w, h)})
-    header = pack_header("Scenery: building parts", [source_line("parts", layout.project_path("building-parts")), source_line("archive", ARCH_PATH)])
+    entrances = {record["id"]: record["door"] for record in opening_records if record.get("door")}
+    header = pack_header("Scenery: building parts", [source_line("parts", layout.project_path("building-parts")), source_line("archive", ARCH_PATH)], entrances=entrances)
     write(layout.pack_files("buildings") / "Bitmap/library/packs/scenery-building-parts.tkrpack", "\n".join(header + opening_lines + part_lines) + "\n")
     family["buildingParts"] = opening_records + part_records
 

@@ -47,15 +47,30 @@ def sprite(name: str) -> Image.Image:
 
 
 def strip(items, title, width):
-    height = max(max(image.height for _, image in items), CELL * 3)
-    out = Image.new("RGBA", (width, height + LABEL + PAD), (28, 32, 44, 255))
+    """Lay a strip out with wrapping, so no item is ever cropped at the plate edge."""
+    positions, x, row, row_height = [], PAD, 0, 0
+    for label, image in items:
+        cell_width = max(image.width, 96)
+        if x + cell_width > width - PAD:
+            x, row, row_height = PAD, row + 1, 0
+        positions.append((label, image, x, row))
+        row_height = max(row_height, image.height)
+        x += cell_width + PAD
+    height = (row + 1) * (max(row_height, CELL * 3) + LABEL + PAD)
+    out = Image.new("RGBA", (width, height), (28, 32, 44, 255))
     draw = ImageDraw.Draw(out)
     draw.text((PAD, 2), title, fill=(255, 220, 120, 255))
-    x = PAD
-    for label, image in items:
-        out.alpha_composite(image, (x, LABEL))
-        draw.text((x, LABEL + height + 1), label, fill=(220, 220, 220, 255))
-        x += max(image.width, 96) + PAD
+    # Recompute row tops: each row is as tall as its tallest item.
+    tops, current, tallest = [], LABEL, 0
+    row_items = {}
+    for _label, image, _x, item_row in positions:
+        row_items.setdefault(item_row, []).append(image.height)
+    for item_row in sorted(row_items):
+        tops.append(current)
+        current += max(max(row_items[item_row]), CELL * 3) + LABEL + PAD
+    for label, image, x, item_row in positions:
+        out.alpha_composite(image, (x, tops[item_row]))
+        draw.text((x, tops[item_row] + max(image.height, CELL * 3) + 1), label, fill=(220, 220, 220, 255))
     return out
 
 
@@ -97,7 +112,7 @@ added_furniture = [
     ("new bed", sprite("bed-single-quilt")),
     ("new fridge", sprite("fridge-green")),
 ]
-width = 8 * (96 + PAD) + 96 * 2
+width = 1240
 strips = [
     strip(supplied, "SUPPLIED ARCHIVE ARTWORK (the source of truth for this style)", width),
     strip(added_terrain, "ADDED: surfaces with no supplied design (generated, reference-guided)", width),

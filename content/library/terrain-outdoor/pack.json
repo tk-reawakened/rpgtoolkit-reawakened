@@ -65,6 +65,13 @@
       "source": "documents"
     },
     {
+      "path": "Tiles/library/scenery/terrain-outdoor.tkrtst",
+      "bytes": 76541,
+      "sha256": "9f3a1d51728e03fe16157f0ae66be18a6d92d10d1456f8358a9b08e9db6fefef",
+      "purpose": "Tileset: tile palette, terrain recipes and persistent output slots.",
+      "source": "documents"
+    },
+    {
       "path": "Tiles/library/scenery/terrain-outdoor/asphalt-1.tkrtle",
       "bytes": 231,
       "sha256": "736db2401d53e407b5130e6e64bb3dac752cc2ab04502bc4ab6a719038e1dc71",
@@ -1434,13 +1441,6 @@
       "bytes": 364,
       "sha256": "c80d30e8e339b5f8104ce6f47bfecce2bba4a8c2bf227c66ec8ca95c9b93b0a6",
       "purpose": "One standalone tile document.",
-      "source": "documents"
-    },
-    {
-      "path": "Tiles/library/scenery/terrain-outdoor.tkrtst",
-      "bytes": 76541,
-      "sha256": "9f3a1d51728e03fe16157f0ae66be18a6d92d10d1456f8358a9b08e9db6fefef",
-      "purpose": "Tileset: tile palette, terrain recipes and persistent output slots.",
       "source": "documents"
     }
   ]

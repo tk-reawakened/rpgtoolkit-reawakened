@@ -91,6 +91,13 @@
       "source": "documents"
     },
     {
+      "path": "Tiles/library/scenery/terrain-interior.tkrtst",
+      "bytes": 521,
+      "sha256": "d0105353e99877e5c7e71c7eba66e75d394dc35ae71725934f7c622839ea563d",
+      "purpose": "Tileset: tile palette, terrain recipes and persistent output slots.",
+      "source": "documents"
+    },
+    {
       "path": "Tiles/library/scenery/terrain-interior/tile-floor-1.tkrtle",
       "bytes": 237,
       "sha256": "f5afe2acc4a7ce9e4fac29e93a1d7c2aa269580e5e10ad18c803788d09f18ea3",
@@ -102,13 +109,6 @@
       "bytes": 236,
       "sha256": "d90221b0419306abac5c9b7d7c2dac0c98ee4831b5cb1e05413d19c76eeca1cb",
       "purpose": "One standalone tile document.",
-      "source": "documents"
-    },
-    {
-      "path": "Tiles/library/scenery/terrain-interior.tkrtst",
-      "bytes": 521,
-      "sha256": "d0105353e99877e5c7e71c7eba66e75d394dc35ae71725934f7c622839ea563d",
-      "purpose": "Tileset: tile palette, terrain recipes and persistent output slots.",
       "source": "documents"
     }
   ]

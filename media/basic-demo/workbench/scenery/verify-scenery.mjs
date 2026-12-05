@@ -130,17 +130,19 @@ function placementsFor(entries) {
 }
 
 // Door links: asset -> [{ board, program }]
+// Send uses one-based tile coordinates: the pair below is the tile the player lands on,
+// chosen one clear row in front of the partner board's door area (checked at compile time).
 const LINKS = {
-  "timber-cottage": { board: "cottage-bedroom", at: [7, 4], program: "cottage-door.prg" },
+  "timber-cottage": { board: "cottage-bedroom", at: [7, 5], program: "cottage-door.prg" },
   "cave-entrance": { board: "cave-room", at: [10, 12], program: "cave-door.prg" },
-  "awning-cafe": { board: "shop-interior", at: [10, 3], program: "shop-door.prg" },
-  "stone-inn": { board: "inn-taproom", at: [9, 3], program: "inn-door.prg" },
+  "awning-cafe": { board: "shop-interior", at: [10, 5], program: "shop-door.prg" },
+  "stone-inn": { board: "inn-taproom", at: [9, 5], program: "inn-door.prg" },
 };
 const RETURNS = {
   "cottage-bedroom": { board: "woodland-route", at: [5, 9], program: "cottage-return.prg" },
-  "cave-room": { board: "woodland-route", at: [33, 8], program: "cave-return.prg" },
-  "shop-interior": { board: "village-green", at: [8, 12], program: "shop-return.prg" },
-  "inn-taproom": { board: "village-green", at: [20, 12], program: "inn-return.prg" },
+  "cave-room": { board: "woodland-route", at: [31, 12], program: "cave-return.prg" },
+  "shop-interior": { board: "village-green", at: [8, 13], program: "shop-return.prg" },
+  "inn-taproom": { board: "village-green", at: [20, 13], program: "inn-return.prg" },
 };
 
 function scene({ name, width, height, pick, regions = [], placed = [], triggers = [], start, extraTiles = [] }) {
@@ -213,7 +215,7 @@ function buildBoards(manifest) {
   // Village green: paving, road, the modern shop and other assemblies.
   const vw = 30, vh = 20;
   const square = (x, y) => x >= 3 && x <= 20 && y >= 3 && y <= 13;
-  const road = (x, y) => y >= 9 && y <= 11;
+  const road = (x, y) => square(x, y) && y >= 9 && y <= 11;
   const villagePlaced = placementsFor([
     ["house", "slate-porch-house", "scenery-buildings", "ground", 6 * 32, 6 * 32],
     ["cafe", "awning-cafe", "scenery-buildings", "ground", 15 * 32, 6 * 32],
@@ -420,6 +422,20 @@ async function renderBoard(name, board, built, library) {
       for (let dy = 0; dy < scale; dy += 1) for (let dx = 0; dx < scale; dx += 1) put((image.left + sx) * scale + dx, (image.top + sy) * scale + dy, px);
     }
   }
+  // Visual seams: the colour step across a cell boundary must stay inside the range of
+  // ordinary steps between neighbouring pixels of the same board.
+  const step = (x0, y0, x1, y1) => {
+    let sum = 0;
+    for (let y = 0; y < height; y += 1) {
+      for (let d = 0; d < 3; d += 1) sum += Math.abs(out[(y * width + x0) * 4 + d] - out[(y * width + x1) * 4 + d]);
+    }
+    return sum / (height * 3);
+  };
+  let boundary = 0, boundaries = 0, interior = 0, interiors = 0;
+  for (let x = 32; x < width; x += 32) { boundary += step(x - 1, 0, x, 0); boundaries += 1; }
+  for (let x = 2; x < width; x += 1) if (x % 32 !== 0) { interior += step(x - 1, 0, x, 0); interiors += 1; }
+  const seam = { boundary: boundary / Math.max(1, boundaries), interior: interior / Math.max(1, interiors) };
+  seam.ratio = seam.boundary / Math.max(0.001, seam.interior);
   // Overlays: collision red, walk-behind blue, door areas green.
   const line = (a, b, colour, widthPx = 1) => {
     const steps = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
@@ -439,20 +455,6 @@ async function renderBoard(name, board, built, library) {
     for (let i = 1; i < program.points.length; i += 1) line(xy(program.points[i - 1]), xy(program.points[i]), [80, 235, 120, 230], 2);
     line(xy(program.points[program.points.length - 1]), xy(program.points[0]), [80, 235, 120, 230], 2);
   }
-  // Visual seams: the colour step across a cell boundary must stay inside the range of
-  // ordinary steps between neighbouring pixels of the same board.
-  const step = (x0, y0, x1, y1) => {
-    let sum = 0;
-    for (let y = 0; y < height; y += 1) {
-      for (let d = 0; d < 3; d += 1) sum += Math.abs(out[(y * width + x0) * 4 + d] - out[(y * width + x1) * 4 + d]);
-    }
-    return sum / (height * 3);
-  };
-  let boundary = 0, boundaries = 0, interior = 0, interiors = 0;
-  for (let x = 32; x < width; x += 32) { boundary += step(x - 1, 0, x, 0); boundaries += 1; }
-  for (let x = 2; x < width; x += 1) if (x % 32 !== 0) { interior += step(x - 1, 0, x, 0); interiors += 1; }
-  const seam = { boundary: boundary / Math.max(1, boundaries), interior: interior / Math.max(1, interiors) };
-  seam.ratio = seam.boundary / Math.max(0.001, seam.interior);
   const png = encodeRgbaPng({ w: width, h: height, rgba: out }, (scanlines) => deflate(scanlines));
   await writeFile(join(PROOF, `${name}.png`), png);
   check(seam.ratio <= 2.5 && seam.boundary <= 24, `${name}: cell boundaries look continuous`, `boundary ${seam.boundary.toFixed(1)} vs interior ${seam.interior.toFixed(1)} (ratio ${seam.ratio.toFixed(2)})`);
@@ -472,6 +474,7 @@ for (const target of Object.values(RETURNS)) programs[target.program] = programF
 
 const { createMemoryPlatformServices } = await import("@tk-reawakened/platform-services/testing");
 const report = { boards: {}, checks: [], failures: [] };
+const compiled = {};
 const check = (ok, label, detail = "") => { report.checks.push({ ok, label, detail }); if (!ok) report.failures.push(`${label}${detail ? `: ${detail}` : ""}`); return ok; };
 
 await mkdir(PROOF, { recursive: true });
@@ -492,6 +495,7 @@ for (const [name, sceneText] of Object.entries(boards)) {
     continue;
   }
   const board = built.built.board;
+  compiled[name] = board;
   const info = { ok: true, size: [board.sizeX, board.sizeY], images: board.images.length, vectors: board.vectors.length, programs: board.programs.length };
   report.boards[name] = info;
 
@@ -559,6 +563,20 @@ for (const [name, sceneText] of Object.entries(boards)) {
   }
   const render = await renderBoard(name, board, built, files);
   info.png = render.png; info.seam = render.seam;
+}
+
+// Destination proof: every Send lands on a walkable tile of the built target board.
+for (const [from, scene] of Object.entries(boards)) {
+  for (const each of scene.triggers ?? []) {
+    const body = programs[each.program];
+    const match = body === undefined ? null : /Send\("([^"]+)\.brd",\s*(\d+),\s*(\d+)/.exec(body);
+    if (!match) continue;
+    const target = compiled[match[1]];
+    if (!target) continue;
+    const centre = [(Number(match[2]) - 1) * 32 + 16, (Number(match[3]) - 1) * 32 + 28];
+    const solid = target.vectors.some((v) => v.type === 1 && inside(centre, v.points));
+    check(!solid, `${from}: ${each.id} lands on walkable ground in ${match[1]}`, `tile ${match[2]},${match[3]}`);
+  }
 }
 
 await writeFile(join(PROOF, "report.json"), JSON.stringify(report, null, 2) + "\n");

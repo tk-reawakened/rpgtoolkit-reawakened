@@ -1,5 +1,11 @@
 contract: asset-pack
 version: 1.0.0-pre.1
+metadata:
+  entrances:
+    door-plank: [[-15, -6], [15, -6], [15, 7], [-15, 7]]
+    door-arched-double: [[-22, -8], [22, -8], [22, 8], [-22, 8]]
+    door-iron-bound: [[-18, -7], [18, -7], [18, 8], [-18, 8]]
+    door-round-teal: [[-15, -7], [15, -7], [15, 7], [-15, 7]]
 name: "Scenery: building parts"
 projection: 2d
 grid: {tileWidth: 32, tileHeight: 32}

@@ -12,9 +12,9 @@
       "reachableCells": 804,
       "png": "proof/woodland-route.png",
       "seam": {
-        "boundary": 9.946602182539683,
-        "interior": 7.116983137144989,
-        "ratio": 1.397586869445613
+        "boundary": 6.012934027777776,
+        "interior": 6.83942840682612,
+        "ratio": 0.8791573900790514
       }
     },
     "village-green": {
@@ -29,9 +29,9 @@
       "reachableCells": 543,
       "png": "proof/village-green.png",
       "seam": {
-        "boundary": 10.173275862068964,
-        "interior": 8.187345824363117,
-        "ratio": 1.2425609080535365
+        "boundary": 10.80210129310345,
+        "interior": 8.126082032651617,
+        "ratio": 1.3293123610737931
       }
     },
     "cave-room": {
@@ -46,9 +46,9 @@
       "reachableCells": 233,
       "png": "proof/cave-room.png",
       "seam": {
-        "boundary": 8.901707393483711,
-        "interior": 7.895497970997769,
-        "ratio": 1.1274409069804099
+        "boundary": 5.624490914786968,
+        "interior": 7.479128202169394,
+        "ratio": 0.752024936964649
       }
     },
     "shop-interior": {
@@ -63,9 +63,9 @@
       "reachableCells": 204,
       "png": "proof/shop-interior.png",
       "seam": {
-        "boundary": 11.235562865497078,
-        "interior": 11.270841747442102,
-        "ratio": 0.9968698982085318
+        "boundary": 7.208333333333334,
+        "interior": 11.292185536707949,
+        "ratio": 0.6383470507016488
       }
     },
     "cottage-bedroom": {
@@ -80,9 +80,9 @@
       "reachableCells": 130,
       "png": "proof/cottage-bedroom.png",
       "seam": {
-        "boundary": 8.9634324009324,
-        "interior": 7.289661190426202,
-        "ratio": 1.2296089169006137
+        "boundary": 6.3135198135198145,
+        "interior": 7.142336325145213,
+        "ratio": 0.8839572271740441
       }
     },
     "inn-taproom": {
@@ -97,9 +97,9 @@
       "reachableCells": 185,
       "png": "proof/inn-taproom.png",
       "seam": {
-        "boundary": 8.167534722222223,
-        "interior": 6.6332052289048455,
-        "ratio": 1.2313104208854244
+        "boundary": 6.2895731209150325,
+        "interior": 6.53454923449032,
+        "ratio": 0.9625106331310097
       }
     }
   },
@@ -267,7 +267,7 @@
     {
       "ok": true,
       "label": "woodland-route: cell boundaries look continuous",
-      "detail": "boundary 9.9 vs interior 7.1 (ratio 1.40)"
+      "detail": "boundary 6.0 vs interior 6.8 (ratio 0.88)"
     },
     {
       "ok": true,
@@ -392,7 +392,7 @@
     {
       "ok": true,
       "label": "village-green: cell boundaries look continuous",
-      "detail": "boundary 10.2 vs interior 8.2 (ratio 1.24)"
+      "detail": "boundary 10.8 vs interior 8.1 (ratio 1.33)"
     },
     {
       "ok": true,
@@ -472,7 +472,7 @@
     {
       "ok": true,
       "label": "cave-room: cell boundaries look continuous",
-      "detail": "boundary 8.9 vs interior 7.9 (ratio 1.13)"
+      "detail": "boundary 5.6 vs interior 7.5 (ratio 0.75)"
     },
     {
       "ok": true,
@@ -582,7 +582,7 @@
     {
       "ok": true,
       "label": "shop-interior: cell boundaries look continuous",
-      "detail": "boundary 11.2 vs interior 11.3 (ratio 1.00)"
+      "detail": "boundary 7.2 vs interior 11.3 (ratio 0.64)"
     },
     {
       "ok": true,
@@ -677,7 +677,7 @@
     {
       "ok": true,
       "label": "cottage-bedroom: cell boundaries look continuous",
-      "detail": "boundary 9.0 vs interior 7.3 (ratio 1.23)"
+      "detail": "boundary 6.3 vs interior 7.1 (ratio 0.88)"
     },
     {
       "ok": true,
@@ -782,7 +782,47 @@
     {
       "ok": true,
       "label": "inn-taproom: cell boundaries look continuous",
-      "detail": "boundary 8.2 vs interior 6.6 (ratio 1.23)"
+      "detail": "boundary 6.3 vs interior 6.5 (ratio 0.96)"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: timber-cottage-door lands on walkable ground in cottage-bedroom",
+      "detail": "tile 7,5"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: cave-entrance-door lands on walkable ground in cave-room",
+      "detail": "tile 10,12"
+    },
+    {
+      "ok": true,
+      "label": "village-green: awning-cafe-door lands on walkable ground in shop-interior",
+      "detail": "tile 10,5"
+    },
+    {
+      "ok": true,
+      "label": "village-green: stone-inn-door lands on walkable ground in inn-taproom",
+      "detail": "tile 9,5"
+    },
+    {
+      "ok": true,
+      "label": "cave-room: cave-exit lands on walkable ground in woodland-route",
+      "detail": "tile 31,12"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: shop-exit lands on walkable ground in village-green",
+      "detail": "tile 8,13"
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: cottage-exit lands on walkable ground in woodland-route",
+      "detail": "tile 5,9"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: inn-exit lands on walkable ground in village-green",
+      "detail": "tile 20,13"
     }
   ],
   "failures": []
