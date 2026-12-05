@@ -133,4 +133,3 @@ test("legal Items support shows the released arcane-ward clip over the ally slot
   assertShown(rig, "arcane-ward", 536, 24);
   shot(rig, "support-arcane-ward");
 });
-
