@@ -2,7 +2,7 @@
 type: plan
 title: "Differentiate title distribution rights from CC0 library dedication"
 ticket: 35
-status: in-review
+status: done
 ---
 
 # Differentiate title distribution rights from CC0 library dedication

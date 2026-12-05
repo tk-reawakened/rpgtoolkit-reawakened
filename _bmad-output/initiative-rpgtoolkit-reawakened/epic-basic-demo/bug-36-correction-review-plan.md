@@ -2,7 +2,7 @@
 type: plan
 title: "Title review proof lacks motion and audio comparison"
 ticket: 36
-status: in-review
+status: done
 ---
 
 # Title review proof lacks motion and audio comparison

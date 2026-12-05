@@ -2,7 +2,7 @@
 type: plan
 title: "Title ticket weakens explicit Continue error-path checks"
 ticket: 38
-status: in-review
+status: done
 ---
 
 # Title ticket weakens explicit Continue error-path checks

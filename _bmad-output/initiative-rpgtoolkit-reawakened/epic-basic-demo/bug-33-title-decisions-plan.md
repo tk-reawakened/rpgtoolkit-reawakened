@@ -2,7 +2,7 @@
 type: plan
 title: "Preserve the approved title and music as decisions"
 ticket: 33
-status: in-review
+status: done
 ---
 
 # Preserve the approved title and music as decisions

@@ -2,7 +2,7 @@
 type: plan
 title: "Title rights check omits creator export and reuse"
 ticket: 41
-status: in-review
+status: done
 ---
 
 # Title rights check omits creator export and reuse

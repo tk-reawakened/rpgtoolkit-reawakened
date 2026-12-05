@@ -2,7 +2,7 @@
 type: plan
 title: "Rejected starter art is not gated at its production consumers"
 ticket: 39
-status: in-review
+status: done
 ---
 
 # Rejected starter art is not gated at its production consumers

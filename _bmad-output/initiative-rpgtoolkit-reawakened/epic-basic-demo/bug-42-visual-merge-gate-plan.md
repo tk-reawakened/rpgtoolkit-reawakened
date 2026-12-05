@@ -2,7 +2,7 @@
 type: plan
 title: "Active asset consumers can bypass visual-signoff dependency"
 ticket: 42
-status: in-review
+status: done
 ---
 
 # Active asset consumers can bypass visual-signoff dependency

@@ -2,7 +2,7 @@
 type: plan
 title: "Active title draft still contains replacement artwork and music"
 ticket: 40
-status: in-review
+status: done
 ---
 
 # Active title draft still contains replacement artwork and music

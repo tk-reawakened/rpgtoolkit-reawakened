@@ -2,7 +2,7 @@
 type: plan
 title: "Visual fidelity proof does not require reuse of supplied art"
 ticket: 37
-status: in-review
+status: done
 ---
 
 # Visual fidelity proof does not require reuse of supplied art
