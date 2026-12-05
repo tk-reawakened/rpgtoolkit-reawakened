@@ -338,15 +338,27 @@ export async function verifyContentInstall(plan: ContentInstallPlan): Promise<Ve
   return { ok: true, files: kept };
 }
 
-/** The project-creation contribution for a verified plan: its files and main-file fields. */
-export function contentContribution(plan: ContentInstallPlan, verified?: ReadonlyMap<string, Uint8Array>): StarterContribution {
+/** A planning preview: read the files afresh for a plan's file list. Never the installation boundary. */
+export function previewContentContribution(plan: ContentInstallPlan): StarterContribution {
   return {
     files: plan.files.map((file) => {
-      // Installation passes the write set its own verification returned; planning without one reads a preview. The bytes
-      // handed out are fresh copies, so a caller cannot change the verified set before a pending write.
-      const bytes = verified?.get(file.path) ?? file.read();
       const bytes = file.read();
       if (bytes === undefined) throw new Error(`${file.path} is missing from the content bundle.`);
+      return { path: file.path, bytes: new Uint8Array(bytes) };
+    }),
+    main: plan.start,
+  };
+}
+
+/**
+ * The installation contribution: mandatory verified bytes from this plan's own verification, handed out as fresh copies.
+ * There is deliberately no unverified overload, so an existing-project install cannot reuse this helper without verifying.
+ */
+export function contentContribution(plan: ContentInstallPlan, verified: ReadonlyMap<string, Uint8Array>): StarterContribution {
+  return {
+    files: plan.files.map((file) => {
+      const bytes = verified.get(file.path);
+      if (bytes === undefined) throw new Error(`${file.path} must be verified before it can be installed.`);
       return { path: file.path, bytes: new Uint8Array(bytes) };
     }),
     main: plan.start,
@@ -407,7 +419,7 @@ export function packStarter(catalog: ContentCatalog, id: string, item: { readonl
       verifiedFiles = checked.files;
       return null;
     },
-    contribute: () => contentContribution(plan, verifiedFiles ?? undefined),
+    contribute: () => (verifiedFiles === null ? previewContentContribution(plan) : contentContribution(plan, verifiedFiles)),
   };
 }
 
