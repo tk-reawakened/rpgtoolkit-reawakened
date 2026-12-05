@@ -8,8 +8,11 @@ import { animationClosureProblems, parsePackManifest } from "../../../../package
 const staging = resolve(process.argv[2] ?? "/tmp/tkr-people-creatures-pack/packs/people-creatures");
 const dest = resolve("content/library/people-creatures");
 const proof = "media/basic-demo/workbench/people-creatures/proof";
-if (!existsSync(staging)) throw new Error(`staging pack is missing: ${staging}`);
 const build = `${dest}.tmp`;
+const backup = `${dest}.old`;
+const previous = `${dest}.previous`;
+if (!existsSync(dest) && existsSync(backup)) renameSync(backup, dest);
+if (!existsSync(staging)) throw new Error(`staging pack is missing: ${staging}`);
 rmSync(build, { recursive: true, force: true });
 const roles = [["villager","townsperson-villager","person"],["courier","townsperson-courier","person"],["beetle","beetle","creature"],["wolf","wolf","creature"],["wisp","wisp","creature"],["golem","golem","creature"]];
 const familyOf = new Map(roles.map(([id,family]) => [family,id]));
@@ -97,16 +100,17 @@ const closure = animationClosureProblems(all, (file) => tempFiles.get(file));
 if (closure.length > 0) throw new Error(`publisher produced a broken animation closure: ${closure.join(" ")}`);
 writeFileSync(join(build, "pack.json"), packText);
 writeFileSync(join(build, "pack.sha256"), pack.files.map((f) => `${f.sha256}  ${f.path}`).join("\n") + "\n");
-const backup = `${dest}.old`;
-rmSync(backup, { recursive: true, force: true });
+rmSync(previous, { recursive: true, force: true });
+if (existsSync(backup)) renameSync(backup, previous);
 const hadOld = existsSync(dest);
 if (hadOld) renameSync(dest, backup);
 try {
-  if (process.env.TKR_PUBLISH_SIMULATE_RENAME_FAILURE === "1") throw new Error("simulated replacement failure");
+  if (process.env.TKR_PUBLISH_DELETE_TEMP_BEFORE_SWAP === "1") rmSync(build, { recursive: true, force: true });
   renameSync(build, dest);
 } catch (error) {
   if (hadOld && !existsSync(dest)) renameSync(backup, dest);
   throw error;
 }
-if (hadOld) rmSync(backup, { recursive: true, force: true });
+rmSync(backup, { recursive: true, force: true });
+rmSync(previous, { recursive: true, force: true });
 console.log(JSON.stringify({ dest, files: pack.files.length, sources: pack.sources.length }, null, 2));

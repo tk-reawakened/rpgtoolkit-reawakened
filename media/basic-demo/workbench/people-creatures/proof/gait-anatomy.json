@@ -1,0 +1,105 @@
+{
+  "method": "Boot brightness by half-cell at rows 57-62. Contacts A/C must put the shaded far leg on opposite sides; passing frames stay balanced.",
+  "directions": {
+    "east": {
+      "frames": [
+        {
+          "frame": 1,
+          "left": {
+            "mean": 201,
+            "pixels": 46
+          },
+          "right": {
+            "mean": 161,
+            "pixels": 58
+          }
+        },
+        {
+          "frame": 2,
+          "left": {
+            "mean": 193,
+            "pixels": 34
+          },
+          "right": {
+            "mean": 192,
+            "pixels": 34
+          }
+        },
+        {
+          "frame": 3,
+          "left": {
+            "mean": 155,
+            "pixels": 46
+          },
+          "right": {
+            "mean": 198,
+            "pixels": 58
+          }
+        },
+        {
+          "frame": 4,
+          "left": {
+            "mean": 169,
+            "pixels": 34
+          },
+          "right": {
+            "mean": 202,
+            "pixels": 34
+          }
+        }
+      ],
+      "contactAlternates": true,
+      "passingBalanced": false
+    },
+    "west": {
+      "frames": [
+        {
+          "frame": 1,
+          "left": {
+            "mean": 161,
+            "pixels": 58
+          },
+          "right": {
+            "mean": 201,
+            "pixels": 46
+          }
+        },
+        {
+          "frame": 2,
+          "left": {
+            "mean": 192,
+            "pixels": 34
+          },
+          "right": {
+            "mean": 193,
+            "pixels": 34
+          }
+        },
+        {
+          "frame": 3,
+          "left": {
+            "mean": 198,
+            "pixels": 58
+          },
+          "right": {
+            "mean": 155,
+            "pixels": 46
+          }
+        },
+        {
+          "frame": 4,
+          "left": {
+            "mean": 202,
+            "pixels": 34
+          },
+          "right": {
+            "mean": 169,
+            "pixels": 34
+          }
+        }
+      ],
+      "contactAlternates": true,
+      "passingBalanced": false
+    }
+  }
+}

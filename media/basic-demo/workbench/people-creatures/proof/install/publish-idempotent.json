@@ -6,8 +6,9 @@
   "generatorCheck": "content:generate ok",
   "missingStageRefused": true,
   "missingStagePreserved": true,
-  "renameFailureRefused": true,
-  "renameFailurePreserved": true,
+  "actualRenameFailureRefused": true,
+  "actualRenameFailurePreserved": true,
+  "interruptedRecovered": true,
   "brokenFrameRefused": true,
   "brokenFramePreserved": true
 }

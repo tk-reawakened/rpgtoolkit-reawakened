@@ -5,7 +5,7 @@
 art is never read for writing. `package-library.mjs` bundles the staged tree into `packs/people-creatures/`, and `publish-library.mjs` publishes the
 shared library pack at `content/library/people-creatures/`: accepted `tkr.content-pack` `pack.json` (schemaVersion 1, kind library, version 1.0.0, dependsOn, files relative to
 `files/`), notice and exact per-file provenance as payload entries, atlas maps under `Bitmap/*/atlas.json`. Map image
-paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tree. Publisher reruns are idempotent and failure-safe (missing staging, simulated rename failure, broken frame all preserve the old pack byte-for-byte; `proof/install/publish-idempotent.json`).
+paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tree. Publisher reruns are idempotent and failure-safe: an interrupted `dest → .old` state is recovered before staging validation, and missing staging, an actual rename failure (temp removed before swap) and a broken frame all preserve every payload byte of the old pack (`proof/install/publish-idempotent.json`).
 
 ## What the staging build produces
 
@@ -25,10 +25,13 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
 - All `.tem`/`.ene` files parse with `readCharacter`/`readEnemy`; 78 `.anm` clips read back; 0 missing frame images.
 - 186 atlas cells compared byte-for-byte with their source frames: 0 mismatches; all 12 atlases are the expected sizes.
 - `verify-staging.mjs` checks each staged walk frame order and delay against the reviewed candidate ANM, each idle against the reviewed idle ANM or standing cel, and each held battle cell: 24 walks / 24 idles / 30 battle clips, 0 failures.
-- `world-pack-proof.mjs` hydrates the shared `.tem`, drives the actor south and rasterises the engine draw list at two
-  positions (`world-before.png`, `world-after.png`): engine-decoded sprite alpha over terrain at the two actor positions,
-  939 pixels, dy 4, 0 mismatched pixels, equal. Battle remains smoke evidence.
+- `world-pack-proof.mjs` hydrates the shared `.tem`, boots a live board (no held startup screen), drives the actor south
+  and rasterises **engine draw-list** output at two positions (`engine-before.png`, `engine-after.png`) with a positive
+  actor displacement and a non-zero changed-pixel count asserted. A separate registration check (`world-before.png`,
+  `world-after.png`) paints the decoded south-01 cel at the two actor offsets and compares sprite pixels (939 px, dy 8,
+  0 mismatches); that is registration evidence, not an engine screenshot. Battle remains smoke evidence.
 - Manifest validation: 320 files, 2 sources (method ai-assisted/procedural), SHA-256 all matching; notice is a payload entry; 0 missing per-cel provenance sources.
+- Side walks use opposite-leg contacts: `verify-gait.mjs` reads the Darren east/west boot halves and asserts the shaded far boot swaps sides between contacts A and C (left/right brightness 201/161 vs 155/198 east; mirrored west), so the two contacts are not the same foreground leg (`proof/gait-anatomy.json`). This corrects the #4670 cycle; it is a contact-identity check, not a full locomotion closure.
 - `pack-boot.mjs` boots a real engine game from the bundled pack, loads the staged `.tem`/`.ene` and 3-frame battle
   clips through the game's own asset areas, starts a real stock battle, and stops after the focused 64 battle ticks /
   four scenes; it requests the staged character, enemy, ANMs and battle cells with zero diagnostics
