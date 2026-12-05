@@ -40,6 +40,18 @@ def matte(image: Image.Image, bg=BG, tolerance: int = 18) -> Image.Image:
     return image
 
 
+def key_enclosed_background(image: Image.Image, bg=BG, tolerance: int = 10) -> Image.Image:
+    """Remove every pixel that is the flat background, including gaps enclosed by the artwork."""
+    width, height = image.size
+    pixels = image.load()
+    for y in range(height):
+        for x in range(width):
+            r, g, b, a = pixels[x, y]
+            if a and abs(r - bg[0]) + abs(g - bg[1]) + abs(b - bg[2]) <= tolerance * 3:
+                pixels[x, y] = (r, g, b, 0)
+    return image
+
+
 def drop_shadow(image: Image.Image) -> Image.Image:
     """Remove the flat contact shadow the generator baked in: low-saturation dark pixels touching transparency."""
     width, height = image.size
@@ -57,14 +69,38 @@ def drop_shadow(image: Image.Image) -> Image.Image:
             r, g, b, a = pixels[nx, ny]
             if a == 0:
                 continue
-            if max(r, g, b) - min(r, g, b) < 20 and max(r, g, b) < 118:
+            if max(r, g, b) - min(r, g, b) < 32 and b >= r - 3 and max(r, g, b) < 135:
                 pixels[nx, ny] = (r, g, b, 0)
                 queue.append((nx, ny))
     return image
 
 
+def art_box(image: Image.Image) -> tuple[int, int, int, int]:
+    """Bounding box of the coloured artwork: drop the flat bluish contact shadow below the feet."""
+    width, height = image.size
+    pixels = image.load()
+    rows = []
+    for y in range(height):
+        count = 0
+        for x in range(width):
+            r, g, b, a = pixels[x, y]
+            if a and max(r, g, b) - min(r, g, b) > 34 and max(r, g, b) > 70:
+                count += 1
+        rows.append(count)
+    bottom = max(y for y, count in enumerate(rows) if count >= 8)
+    left = width; right = 0
+    for y in range(height):
+        if not rows[y]:
+            continue
+        for x in range(width):
+            r, g, b, a = pixels[x, y]
+            if a and max(r, g, b) - min(r, g, b) > 34 and max(r, g, b) > 70:
+                left = min(left, x); right = max(right, x)
+    return (max(0, left - 1), 0, min(width, right + 2), min(height, bottom + 1))
+
+
 def downscale(image: Image.Image, cells: int) -> Image.Image:
-    bbox = image.getbbox()
+    bbox = art_box(image)
     art = image.crop(bbox)
     target = cells * 32
     scale = min((target - 2) / art.width, (target - 2) / art.height)
@@ -76,7 +112,13 @@ def downscale(image: Image.Image, cells: int) -> Image.Image:
     quant = rgb.quantize(colors=32, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGBA")
     quant.putalpha(alpha)
     canvas = Image.new("RGBA", (target, target), (0, 0, 0, 0))
-    canvas.alpha_composite(quant, ((target - size[0]) // 2, (target - size[1]) // 2))
+    canvas.alpha_composite(quant, ((target - size[0]) // 2, 0))
+    # Anchor row: the lowest opaque foot pixel sits on target - 2, matching the pack's bottom-centre anchors.
+    opaque = canvas.getchannel("A").getbbox()
+    if opaque is not None:
+        moved = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+        moved.alpha_composite(canvas, (0, target - 2 - (opaque[3] - 1)))
+        canvas = moved
     return canvas
 
 
@@ -91,7 +133,7 @@ def supplied_frames() -> dict[str, tuple[int, int, int, int]]:
 
 def main():
     raw = Image.open(RAW)
-    cut = drop_shadow(matte(raw))
+    cut = drop_shadow(key_enclosed_background(matte(raw)))
     cut.save(HERE / "market-stall-matted.png", optimize=True)
     sizes = {}
     for cells in (2, 3):
