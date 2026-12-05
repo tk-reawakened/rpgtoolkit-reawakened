@@ -547,5 +547,6 @@
       }
     ]
   },
-  "standingScaleRepairNote": "All walk directions re-derived at the 55 px idle standing scale (courier side regenerated compact at 55 px). Frames and clips rebuilt; old 32 px derivations superseded."
+  "standingScaleRepairNote": "All walk directions re-derived at the 55 px idle standing scale (courier side regenerated compact at 55 px). Frames and clips rebuilt; old 32 px derivations superseded.",
+  "gaitRepair": "media/basic-demo/workbench/people-creatures/proof/candidate-gait-transform.json"
 }

@@ -658,11 +658,11 @@
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
-          "sha256": "2194bde5e46d153bb3d79538b1ded5389c486462a0fb73f656f405cec65b6661"
+          "sha256": "8f479f69b1a6f96e436c31de1a3f7ca0c5a506cf42a9a07c9eab53baab29c3f5"
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
-          "sha256": "f19c40648cfdc177d2657af163570d02a606fbb375594aa083ea3615c9d8088b"
+          "sha256": "87252095b615d420ea33e3742893d581a39aeb19794142c1dc236c28922f7548"
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
@@ -675,25 +675,65 @@
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-a-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
-      "derivation": "reviewed east ANM slot 1 in reviewed order"
+      "derivation": "reviewed east ANM slot 1 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-a-32x64.png (d01320de1bc851cc463317ed01f188e0fbd31d473ca076ca66c1bf9cda9e776b) -> output 1600ee2d70d5823907841b9f519ce56b3362d4fe218cf9fc68f1f3b780fc46e4; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-a-32x64.png",
+      "gaitInputSha256": "d01320de1bc851cc463317ed01f188e0fbd31d473ca076ca66c1bf9cda9e776b",
+      "gaitOutputSha256": "1600ee2d70d5823907841b9f519ce56b3362d4fe218cf9fc68f1f3b780fc46e4",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-courier/east-02.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-c-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
-      "derivation": "reviewed east ANM slot 2 in reviewed order"
+      "derivation": "reviewed east ANM slot 2 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-c-32x64.png (b35b7ac04003b2d21b59be194f94a998d360359c5e06d9f192dc9e91c9c76a1a) -> output 4136617c66585317c3ea350fed64eba88b020ead3c0420521de150b55236fad7; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-c-32x64.png",
+      "gaitInputSha256": "b35b7ac04003b2d21b59be194f94a998d360359c5e06d9f192dc9e91c9c76a1a",
+      "gaitOutputSha256": "4136617c66585317c3ea350fed64eba88b020ead3c0420521de150b55236fad7",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-courier/east-03.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-b-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
-      "derivation": "reviewed east ANM slot 3 in reviewed order"
+      "derivation": "reviewed east ANM slot 3 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-b-32x64.png (cb3f519714a65c82f3bd93e5b340035efc2e43fe0176c48e99272b229c228d49) -> output c45f3a0464c2b51dc38f3efceda41fd723cec5ae4dae268b0f6cab8f8772791a; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-b-32x64.png",
+      "gaitInputSha256": "cb3f519714a65c82f3bd93e5b340035efc2e43fe0176c48e99272b229c228d49",
+      "gaitOutputSha256": "c45f3a0464c2b51dc38f3efceda41fd723cec5ae4dae268b0f6cab8f8772791a",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-courier/east-04.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-d-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
-      "derivation": "reviewed east ANM slot 4 in reviewed order"
+      "derivation": "reviewed east ANM slot 4 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-d-32x64.png (d257f4cfc5afa275de26502dfe2f02f18c1f669cd2deb9015fc79968030cf323) -> output 0ec836e0d25cfecc6f444d5b91207c3ac24e736e5c10ccef05ac9e57b66bcf19; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-d-32x64.png",
+      "gaitInputSha256": "d257f4cfc5afa275de26502dfe2f02f18c1f669cd2deb9015fc79968030cf323",
+      "gaitOutputSha256": "0ec836e0d25cfecc6f444d5b91207c3ac24e736e5c10ccef05ac9e57b66bcf19",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-courier/idle-east-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-east.anm",
@@ -767,25 +807,65 @@
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-a-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
-      "derivation": "reviewed west ANM slot 1 in reviewed order"
+      "derivation": "reviewed west ANM slot 1 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-a-32x64.png (d01320de1bc851cc463317ed01f188e0fbd31d473ca076ca66c1bf9cda9e776b) -> output 15e9cf3af6f85f3a2c10de06b68bfa03efad7728b30eeb931ccbf306e98588bf; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-a-32x64.png",
+      "gaitInputSha256": "d01320de1bc851cc463317ed01f188e0fbd31d473ca076ca66c1bf9cda9e776b",
+      "gaitOutputSha256": "15e9cf3af6f85f3a2c10de06b68bfa03efad7728b30eeb931ccbf306e98588bf",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-courier/west-02.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-c-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
-      "derivation": "reviewed west ANM slot 2 in reviewed order"
+      "derivation": "reviewed west ANM slot 2 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-c-32x64.png (b35b7ac04003b2d21b59be194f94a998d360359c5e06d9f192dc9e91c9c76a1a) -> output 9e095a45cb5cc6f33a96ed3e91b1dc7e0760894c56d73c48b1d0f1402e390948; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-c-32x64.png",
+      "gaitInputSha256": "b35b7ac04003b2d21b59be194f94a998d360359c5e06d9f192dc9e91c9c76a1a",
+      "gaitOutputSha256": "9e095a45cb5cc6f33a96ed3e91b1dc7e0760894c56d73c48b1d0f1402e390948",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-courier/west-03.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-b-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
-      "derivation": "reviewed west ANM slot 3 in reviewed order"
+      "derivation": "reviewed west ANM slot 3 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-b-32x64.png (cb3f519714a65c82f3bd93e5b340035efc2e43fe0176c48e99272b229c228d49) -> output 3d675844eee1de85770212b8ddf2e88750fde31255b8625b9b54ef91d25058d5; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-b-32x64.png",
+      "gaitInputSha256": "cb3f519714a65c82f3bd93e5b340035efc2e43fe0176c48e99272b229c228d49",
+      "gaitOutputSha256": "3d675844eee1de85770212b8ddf2e88750fde31255b8625b9b54ef91d25058d5",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-courier/west-04.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-d-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
-      "derivation": "reviewed west ANM slot 4 in reviewed order"
+      "derivation": "reviewed west ANM slot 4 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-d-32x64.png (d257f4cfc5afa275de26502dfe2f02f18c1f669cd2deb9015fc79968030cf323) -> output b6e6164bfbabde7fdac4a1716e165003ca76f270e1840dcd0ebf3ee701791286; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-d-32x64.png",
+      "gaitInputSha256": "d257f4cfc5afa275de26502dfe2f02f18c1f669cd2deb9015fc79968030cf323",
+      "gaitOutputSha256": "b6e6164bfbabde7fdac4a1716e165003ca76f270e1840dcd0ebf3ee701791286",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-villager/atlas.json": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
@@ -802,11 +882,11 @@
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
-          "sha256": "d5b1054218828007b8fe9ea2690f25d7bc8802d81682f51873639d36b313d14f"
+          "sha256": "b25077db03ef9a83a80b30933fb0a11baf6e630f40299e43644aaf9832c239f6"
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
-          "sha256": "a9cf160d7d1f514fd9a9804718ba47d658dc6dd04c90d6191cab9b038b80d5c7"
+          "sha256": "6d5a73819b9aa86cb377ac66c80d5a926bf9a398fb8698f224fd0bbb983f32ee"
         },
         {
           "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
@@ -819,25 +899,65 @@
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-a-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
-      "derivation": "reviewed east ANM slot 1 in reviewed order"
+      "derivation": "reviewed east ANM slot 1 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-a-32x64.png (f62d6d5935aa66dc14fd4a3745b6c937a8635b4a9624ca74b2023dd912fdad83) -> output 1f2183e1169afa68820fd063caa0c43fef80e1064e3f8331eca80e63dcf1db6f; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-a-32x64.png",
+      "gaitInputSha256": "f62d6d5935aa66dc14fd4a3745b6c937a8635b4a9624ca74b2023dd912fdad83",
+      "gaitOutputSha256": "1f2183e1169afa68820fd063caa0c43fef80e1064e3f8331eca80e63dcf1db6f",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-villager/east-02.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-c-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
-      "derivation": "reviewed east ANM slot 2 in reviewed order"
+      "derivation": "reviewed east ANM slot 2 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-c-32x64.png (ad8b3f4e9ba5c115b307a19e7d96a53d51e5d70fac7676c3175f25385951a547) -> output 1a6ae4e718643611ca5beca8d52e0d45b4590b05dd3c55054083ee31791eb1e2; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-c-32x64.png",
+      "gaitInputSha256": "ad8b3f4e9ba5c115b307a19e7d96a53d51e5d70fac7676c3175f25385951a547",
+      "gaitOutputSha256": "1a6ae4e718643611ca5beca8d52e0d45b4590b05dd3c55054083ee31791eb1e2",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-villager/east-03.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-b-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
-      "derivation": "reviewed east ANM slot 3 in reviewed order"
+      "derivation": "reviewed east ANM slot 3 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-b-32x64.png (3368f8d61422508ad2d96bb6d964d8a68e0ba1e8c3682124a2c8668b89a88fa8) -> output 8fa3bd9d93e27c2a71fe4402d34d74bce8bf7f0f038ce477a0823db33487f5e9; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-b-32x64.png",
+      "gaitInputSha256": "3368f8d61422508ad2d96bb6d964d8a68e0ba1e8c3682124a2c8668b89a88fa8",
+      "gaitOutputSha256": "8fa3bd9d93e27c2a71fe4402d34d74bce8bf7f0f038ce477a0823db33487f5e9",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-villager/east-04.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-d-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
-      "derivation": "reviewed east ANM slot 4 in reviewed order"
+      "derivation": "reviewed east ANM slot 4 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-d-32x64.png (4b6b44a5771cb2f1213533990c77f3712a31e861815b8ae0fa841ad70b3d8405) -> output cd992ec4185f94a3f956f3790a6ad87878bfb06dc9fe28b6e161bda405feb379; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-d-32x64.png",
+      "gaitInputSha256": "4b6b44a5771cb2f1213533990c77f3712a31e861815b8ae0fa841ad70b3d8405",
+      "gaitOutputSha256": "cd992ec4185f94a3f956f3790a6ad87878bfb06dc9fe28b6e161bda405feb379",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-villager/idle-east-01.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-east.anm",
@@ -911,25 +1031,65 @@
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-a-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
-      "derivation": "reviewed west ANM slot 1 in reviewed order"
+      "derivation": "reviewed west ANM slot 1 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-a-32x64.png (f62d6d5935aa66dc14fd4a3745b6c937a8635b4a9624ca74b2023dd912fdad83) -> output 02ac7bc0a9be7d27791e3d6609cf3a8e156f3c00ea7f741940d36dd88ff57f15; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-a-32x64.png",
+      "gaitInputSha256": "f62d6d5935aa66dc14fd4a3745b6c937a8635b4a9624ca74b2023dd912fdad83",
+      "gaitOutputSha256": "02ac7bc0a9be7d27791e3d6609cf3a8e156f3c00ea7f741940d36dd88ff57f15",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-villager/west-02.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-c-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
-      "derivation": "reviewed west ANM slot 2 in reviewed order"
+      "derivation": "reviewed west ANM slot 2 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-c-32x64.png (ad8b3f4e9ba5c115b307a19e7d96a53d51e5d70fac7676c3175f25385951a547) -> output b501904430a027ddb98b65ef3aaa13256cf63705aad416d62cd6f5da441df4af; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-c-32x64.png",
+      "gaitInputSha256": "ad8b3f4e9ba5c115b307a19e7d96a53d51e5d70fac7676c3175f25385951a547",
+      "gaitOutputSha256": "b501904430a027ddb98b65ef3aaa13256cf63705aad416d62cd6f5da441df4af",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-villager/west-03.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-b-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
-      "derivation": "reviewed west ANM slot 3 in reviewed order"
+      "derivation": "reviewed west ANM slot 3 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-b-32x64.png (3368f8d61422508ad2d96bb6d964d8a68e0ba1e8c3682124a2c8668b89a88fa8) -> output 71a098b7c10d608127f420c94d2e522798122141c5a449d8605519b4586d1a96; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-b-32x64.png",
+      "gaitInputSha256": "3368f8d61422508ad2d96bb6d964d8a68e0ba1e8c3682124a2c8668b89a88fa8",
+      "gaitOutputSha256": "71a098b7c10d608127f420c94d2e522798122141c5a449d8605519b4586d1a96",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/characters/townsperson-villager/west-04.png": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-d-32x64.png",
       "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
       "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
-      "derivation": "reviewed west ANM slot 4 in reviewed order"
+      "derivation": "reviewed west ANM slot 4 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-d-32x64.png (4b6b44a5771cb2f1213533990c77f3712a31e861815b8ae0fa841ad70b3d8405) -> output 910fb981cd8fae26ab82014d6d859a0bff491ce5ec971abb5a2cb0ae76d53923; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-d-32x64.png",
+      "gaitInputSha256": "4b6b44a5771cb2f1213533990c77f3712a31e861815b8ae0fa841ad70b3d8405",
+      "gaitOutputSha256": "910fb981cd8fae26ab82014d6d859a0bff491ce5ec971abb5a2cb0ae76d53923",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west is an exact mirror of east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
     },
     "Bitmap/creatures/beetle/atlas.json": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",

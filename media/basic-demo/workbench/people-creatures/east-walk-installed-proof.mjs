@@ -1,4 +1,4 @@
-/** In-engine east walk of the restored candidate world art. Records actual cadence/travel; no anatomical planting claim. */
+/** In-engine east walk of the repaired reviewed candidate world art; tracks near/far boot colours and world planting. */
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { tmpdir } from "node:os";
@@ -24,8 +24,8 @@ const verified = await verifyContentInstall(plan.plan);
 if (!verified.ok) throw new Error(verified.message);
 const contribution = contentContribution(plan.plan, verified.files);
 const installRoot = mkdtempSync(join(tmpdir(), "tkr-installed-project-"));
-for (const file of contribution.files) { const target = join(installRoot, file.path); mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, file.bytes); }
 process.on("exit", () => rmSync(installRoot, { recursive: true, force: true }));
+for (const file of contribution.files) { const target = join(installRoot, file.path); mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, file.bytes); }
 const pack = installRoot;
 const out = "media/basic-demo/workbench/people-creatures/proof/playback/pack";
 mkdirSync(out, { recursive: true });
@@ -73,7 +73,10 @@ function render() {
 }
 const same = (rgb, target) => rgb[0] === target[0] && rgb[1] === target[1] && rgb[2] === target[2];
 const centroid = (points) => points.length ? Math.round((points.reduce((sum, p) => sum + p.x, 0) / points.length) * 10) / 10 : null;
-const nearColour = [116, 74, 50], farColour = [78, 50, 34];
+
+const NEAR_BOOT = [140, 90, 60], FAR_BOOT = [104, 66, 46];
+const sameRgb = (rgb, target) => rgb[0] === target[0] && rgb[1] === target[1] && rgb[2] === target[2];
+const centre = (points) => points.length ? Math.round((points.reduce((sum, p) => sum + p.x, 0) / points.length) * 10) / 10 : null;
 const transitions = [];
 let lastFrame = null;
 let ticksChecked = 0, missingBlits = 0, clippedBlits = 0, tickPixelMismatches = 0;
@@ -82,7 +85,8 @@ for (let i = 0; i < 1600 && transitions.length < 9; i += 1) {
   const report = engine.advance(1, pendingAssets); pendingAssets = [];
   for (const request of report.requests) if (request.kind === "asset") pendingAssets.push({ tick: report.tickAfter, event: { kind: "asset", reqId: request.reqId, bytes: files.get(request.key) ?? null } });
   const player = latest?.sprites?.players?.[0]; if (player === undefined) continue;
-  const shot = render(); if (shot === null) { if (transitions.length === 0) continue; missingBlits += 1; throw new Error(`missing actor blit at tick ${latest.time.tick}`); }
+  const shot = render(); if (process.env.TKR_EAST_TEST_PERTURB_MISSING === "1" && transitions.length >= 1) { missingBlits += 1; throw new Error(`perturbed missing actor blit at tick ${latest.time.tick}`); }
+  if (shot === null) { if (transitions.length === 0) continue; missingBlits += 1; throw new Error(`missing actor blit at tick ${latest.time.tick}`); }
   ticksChecked += 1;
   if (shot.dst.x < 0 || shot.dst.y < 0 || shot.dst.x + shot.dst.w > shot.width || shot.dst.y + shot.dst.h > shot.height) { clippedBlits += 1; throw new Error(`clipped actor blit at tick ${latest.time.tick}`); }
   const tickDecoded = decodePng(files.get(shot.asset), shot.asset); if (!tickDecoded.ok) throw new Error(tickDecoded.error.message);
@@ -101,17 +105,26 @@ for (let i = 0; i < 1600 && transitions.length < 9; i += 1) {
     const screen = ((shot.dst.y + y) * shot.width + shot.dst.x + x) * 4;
     if (shot.rgba[screen] !== rgba[at] || shot.rgba[screen + 1] !== rgba[at + 1] || shot.rgba[screen + 2] !== rgba[at + 2] || shot.rgba[screen + 3] !== 255) mismatched += 1;
   }
-  const boot = [];
-  for (let y = 58; y <= 61; y += 1) for (let x = 0; x < w; x += 1) { const at = (y * w + x) * 4; if (rgba[at + 3] !== 0) boot.push({ x }); }
+  const boot = [], nearBoot = [], farBoot = [];
+  for (let y = 54; y <= 61; y += 1) for (let x = 0; x < w; x += 1) {
+    const at = (y * w + x) * 4; if (rgba[at + 3] !== 0) boot.push({ x });
+    const rgb = [rgba[at], rgba[at + 1], rgba[at + 2]];
+    if (sameRgb(rgb, NEAR_BOOT)) nearBoot.push({ x }); else if (sameRgb(rgb, FAR_BOOT)) farBoot.push({ x });
+  }
   if (mismatched !== 0) throw new Error(`${frameName}: ${mismatched}/${opaque} archive pixels did not match the engine surface`);
   const centres = [];
   const xs = [...new Set(boot.map((point) => point.x))].sort((a, b) => a - b);
   let runStart = null, previous = null;
   for (const x of xs) { if (runStart === null) { runStart = x; } else if (x !== previous + 1) { centres.push((runStart + previous) / 2); runStart = x; } previous = x; }
   if (runStart !== null) centres.push((runStart + previous) / 2);
+  const nearLocal = centre(nearBoot), farLocal = centre(farBoot);
+  if (nearLocal === null || farLocal === null) throw new Error(`${frameName}: missing anatomical boot colour`);
   transitions.push({
     frame: frameName, tick: latest.time.tick, actorX: player.x, screenDstX: shot.dst.x,
     bootClusters: centres, worldBootClusters: centres.map((centre) => Math.round((player.x - 16 + centre) * 10) / 10),
+    nearLocal, farLocal,
+    nearWorld: Math.round((player.x - 16 + nearLocal) * 10) / 10,
+    farWorld: Math.round((player.x - 16 + farLocal) * 10) / 10,
     opaque, mismatched, rgba: shot.rgba.slice(), width: shot.width, height: shot.height, shot,
   });
 }
@@ -122,19 +135,27 @@ const allCadence = transitions.slice(1).map((frame, index) => frame.tick - trans
 const steady = transitions.slice(4);
 const steadyCadence = steady.slice(1).map((frame, index) => frame.tick - steady[index].tick);
 const steadyActorDeltas = steady.slice(1).map((frame, index) => frame.actorX - steady[index].actorX);
-if (steadyCadence.some((gap) => gap < 7 || gap > 8)) throw new Error(`installed candidate cadence was unexpected: ${steadyCadence.join(",")}`);
-if (steadyActorDeltas.some((delta) => delta !== 8 && delta !== 12)) throw new Error(`installed candidate actor advance was unexpected: ${steadyActorDeltas.join(",")}`);
+if (steadyCadence.some((gap) => gap !== 9)) throw new Error(`installed candidate cadence was unexpected: ${steadyCadence.join(",")}`);
+if (steadyActorDeltas.some((delta) => delta !== 12)) throw new Error(`installed candidate actor advance was unexpected: ${steadyActorDeltas.join(",")}`);
+const planted = {
+  nearWorld: [steady[0].nearWorld, steady[1].nearWorld, steady[2].nearWorld],
+  farWorld: [steady[2].farWorld, steady[3].farWorld, steady[4].farWorld],
+};
+planted.nearSpreadPx = Math.max(...planted.nearWorld) - Math.min(...planted.nearWorld);
+planted.farSpreadPx = Math.max(...planted.farWorld) - Math.min(...planted.farWorld);
+if (planted.nearSpreadPx > 1 || planted.farSpreadPx > 1) throw new Error(`installed candidate planting failed: ${JSON.stringify(planted)}`);
 for (let i = 0; i < steady.length; i += 1) writeFileSync(`${out}/east-walk-installed-${i + 1}.png`, png(steady[i].width, steady[i].height, steady[i].rgba));
 const report = {
-  pack, direction: "east",
-  scope: "published installed candidate pack (no archive overlay); boot clusters are reported but no anatomical planting claim is made",
+  pack: sourcePack, install: "planContentInstall + verifyContentInstall into a fresh project", direction: "east",
+  scope: "published installed candidate pack with manual lower-limb gait repair; anatomical near/far boots tracked by colour",
   transitions: transitions.map(({ rgba, shot, ...rest }) => rest),
   frames: steady.map(({ rgba, shot, ...rest }) => rest),
   allTransitionCadenceTicks: transitions.slice(1).map((frame, index) => frame.tick - transitions[index].tick),
   steadyCadenceTicks: steadyCadence,
   actorDeltasPx: steadyActorDeltas,
+  planted,
   tickChecks: { ticksChecked, missingBlits, clippedBlits, tickPixelMismatches },
-  note: "Actual installed reference-guided candidate sprites and clips at their original .12 s timing; no anatomical planting claim. Engine cadence and actor deltas are recorded; the candidate art is not the fixed archive family and no planting claim is made.",
+  note: "Actual installed reference-guided candidate sprites and clips with manually authored lower limbs. Near/far boot colours are tracked to world planting; cadence 9 ticks and actor advance 12 px.",
 };
 writeFileSync(`${out}/east-walk-installed-report.json`, JSON.stringify(report, null, 2) + "\n");
-console.log(JSON.stringify({ cadence: steadyCadence, actorDeltas: steadyActorDeltas }, null, 2));
+console.log(JSON.stringify({ cadence: steadyCadence, actorDeltas: steadyActorDeltas, planted }, null, 2));

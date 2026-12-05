@@ -45,6 +45,8 @@ if (!existsSync(staging)) throw new Error(`staging pack is missing: ${staging}`)
 rmSync(build, { recursive: true, force: true });
 const roles = [["villager","townsperson-villager","person"],["courier","townsperson-courier","person"],["beetle","beetle","creature"],["wolf","wolf","creature"],["wisp","wisp","creature"],["golem","golem","creature"]];
 const familyOf = new Map(roles.map(([id,family]) => [family,id]));
+const gaitRepair = JSON.parse(readFileSync("media/basic-demo/workbench/people-creatures/proof/candidate-gait-transform.json", "utf8"));
+const gaitBySource = new Map(gaitRepair.records.map((record) => [record.path.split("/").at(-1), record]));
 const filesRoot = join(build, "files");
 mkdirSync(filesRoot, { recursive: true });
 function copyDir(dir) { for (const name of readdirSync(join(staging, dir))) { const from = join(staging, dir, name); const to = join(filesRoot, dir, name); if (statSync(from).isDirectory()) { mkdirSync(to, { recursive: true }); copyDir(join(dir, name)); } else { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to); } } }
@@ -86,7 +88,8 @@ function lineage(path) {
   if (dirName === "Bitmap" && parts[1] === "battle") { const stance = name.match(/^(rest|fight|defend|special|die)-0\d\.png$/); if (stance) return { candidateSource: `${source}/${id}-battle-${stance[1]}-64x64.png`, prompt: promptOf(recorded(id), recorded(id).battle, `${source}/prompt-battle.txt`), derivation: "reviewed battle cel duplicated into held frames" }; }
   if (dirName === "Bitmap") {
     const m = name.match(/^(south|west|east|north)-0(\d)\.png$/);
-    if (m) { const anmPath = `${source}/candidate-walk-${m[1]}.anm`; const anm = readAnimation(new BinaryReader(readFileSync(anmPath), anmPath)); const frame = anm.ok ? anm.value.frames[Number(m[2]) - 1]?.image : null; const prov = recorded(id); return { candidateSource: frame ? `${source}/${frame}` : anmPath, candidateAnm: anmPath, prompt: promptOf(prov, walkSection(prov, m[1]), `${source}/prompt-walk-${m[1]}.txt`), derivation: `reviewed ${m[1]} ANM slot ${Number(m[2])} in reviewed order` }; }
+    if (m) { const anmPath = `${source}/candidate-walk-${m[1]}.anm`; const anm = readAnimation(new BinaryReader(readFileSync(anmPath), anmPath)); const frame = anm.ok ? anm.value.frames[Number(m[2]) - 1]?.image : null; const prov = recorded(id); const gait = frame === null ? null : gaitBySource.get(frame);
+      return { candidateSource: frame ? `${source}/${frame}` : anmPath, candidateAnm: anmPath, prompt: promptOf(prov, walkSection(prov, m[1]), `${source}/prompt-walk-${m[1]}.txt`), derivation: `reviewed ${m[1]} ANM slot ${Number(m[2])} in reviewed order` + (gait ? `; gait repair input ${gait.input} (${gait.inputSha256}) -> output ${gait.outputSha256}; ${gait.transform}; timing ${JSON.stringify(gait.timing)}` : ""), ...(gait ? { gaitInput: gait.input, gaitInputSha256: gait.inputSha256, gaitOutputSha256: gait.outputSha256, gaitTransform: gait.transform, gaitTiming: gait.timing } : {}) }; }
     const idle = name.match(/^idle-(south|west|east|north)-0\d\.png$/); if (idle) return idleLineage(id, idle[1]);
   }
   if (dirName === "Misc" && name.endsWith(".anm")) {
