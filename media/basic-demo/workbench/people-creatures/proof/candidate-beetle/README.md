@@ -10,7 +10,7 @@ One side-view design for the **beetle** creature. A proposal, additive; existing
 
 ## Scale and call
 
-- `derive-frames.py --tolerance 40 --body-height 16 --cell 32x64`: 16 px tall, 25 wide, margins 3/4. The existing
+- `derive-frames.py --tolerance 40 --body-height 18 --cell 32x64`: 18 px tall, 29 wide, margins 1/2; 1-px transparent gaps carved between the six legs for 1x readability. The existing
   procedural beetle is 20 tall and 24 wide; this candidate is smaller to keep clearance.
 - `plate-compare.png` shows the existing beetle, the candidate and the Hero.
 - Session source/prompt in `provenance.json`; no image-load error. Terms: OpenAI Terms of Use, effective 2026-01-01.

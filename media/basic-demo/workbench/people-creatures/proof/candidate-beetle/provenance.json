@@ -17,8 +17,8 @@
   },
   "derived": {
     "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-side-32x64.png",
-    "sha256": "0a6b5ecfbb005008c76d193824fd08791ec0cec05c72356f1c5c759dca581a26",
-    "bytes": 1177
+    "sha256": "4d1484516a1b9ab96cae6c5f4c45aea471fcceb391c5fc2562f623061e2dfc36",
+    "bytes": 1416
   },
   "derivation": {
     "source": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/source-side.png",
@@ -35,25 +35,25 @@
     ],
     "baseline": 62,
     "bbox": [
-      3,
-      47,
-      28,
+      1,
+      45,
+      30,
       63
     ],
     "pixelBlock": 0,
-    "scale": 0.0352,
+    "scale": 0.0396,
     "alphaValues": [
       0,
       255
     ],
-    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.035 for the whole sheet, binary alpha, baseline 62."
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.040 for the whole sheet, binary alpha, baseline 62. Carved 1-px transparent gaps between the six legs in the lowest rows."
   },
   "plate": {
     "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/plate-compare.png",
-    "sha256": "3b548fc0ecc77d6c7d3a77cc830b1ea6c32604062c801d1a663948df0deddf8e",
-    "bytes": 7612
+    "sha256": "d78963b4a105f3e38dc46da49ee2beaad11def48eecb3f5fb440079005827e71",
+    "bytes": 7956
   },
-  "note": "Side-on design; 16 px tall, 25 wide, margins 3/4; existing beetle 20 tall.",
+  "note": "18 px tall/29 wide, margins 1/2; 1-px transparent gaps carved between the six legs for 1x readability.",
   "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
   "recordedAt": "2026-12-05T17:04:56+00:00"
 }

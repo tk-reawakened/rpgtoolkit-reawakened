@@ -54,5 +54,77 @@
     "bytes": 17405
   },
   "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
-  "recordedAt": "2026-12-05T17:04:56+00:00"
+  "recordedAt": "2026-12-05T17:04:56+00:00",
+  "turnaround": {
+    "session": "01a2472f-3599-7272-a07c-ed6d2a1c6a71",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "sha256": "fe1990fe1420cd92803fb3f949d9453c3c781b940f2d2c5b712c9a186a1ba666",
+      "bytes": 761
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-turnaround.png",
+      "sha256": "a3bd8adaa1712034f8e8da4ae38e31615da00938ffee46298743b4f112151d0f",
+      "bytes": 1409929
+    },
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-west-32x64.png",
+        "sha256": "c1c2055942e4892ae28dda72b7d9b228cc0c768ab95873d664bcf1d63892b54f",
+        "bytes": 2969
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-east-32x64.png",
+        "sha256": "6fede2fc6249ce7db5ed0cbcac0bead8f32717043f8eae7c04cdefbbc7f6f867",
+        "bytes": 3106
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-north-32x64.png",
+        "sha256": "4c50efed3db3204314cf786dd7096f17967eb9199ef0474a9ea5c5131b70df21",
+        "bytes": 3157
+      }
+    ],
+    "idleAnms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-west.anm",
+        "sha256": "bfa4cef9af5fa95e533a292cea8ec842daa15033b47a55db36d99b174865071f",
+        "bytes": 67
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-east.anm",
+        "sha256": "ec9b11980cee0eb23ad03f8b4a58fdbb9c3ef0078f4e003030f4792843ff10b4",
+        "bytes": 67
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-north.anm",
+        "sha256": "5db567fba5bd58636e5f45822e6708eb3cb93a6be4d8055a856cf223cea8dc9d",
+        "bytes": 68
+      }
+    ],
+    "readback": {
+      "directions": {
+        "west": {
+          "file": "candidate-idle-west.anm",
+          "frames": [
+            "villager-west-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "east": {
+          "file": "candidate-idle-east.anm",
+          "frames": [
+            "villager-east-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "north": {
+          "file": "candidate-idle-north.anm",
+          "frames": [
+            "villager-north-32x64.png"
+          ],
+          "delay": 0.15
+        }
+      }
+    }
+  }
 }

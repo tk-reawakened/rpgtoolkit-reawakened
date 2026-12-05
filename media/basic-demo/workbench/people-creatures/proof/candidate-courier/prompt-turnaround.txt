@@ -1,0 +1,7 @@
+Use your image generation tool to create ONE image with THREE side-by-side standing views of the SAME generic courier design as the input references, equal scale, plain flat light-gray background, no labels, no grid, full-body, feet level.
+
+1. LEFT PROFILE (facing the LEFT edge): mustard jacket, large canvas backpack with the tied parcel, dark trousers and boots.
+2. RIGHT PROFILE (facing the RIGHT edge): same design from the other side.
+3. REAR VIEW: the large backpack and parcel dominate the back; no face.
+
+Preserve: mustard jacket, dark trousers, brown boots, brown hair, normal rounded ears, no horns/tail/weapon/armour/text, no personal identity. Chibi proportions, hard crisp pixel edges, limited palette, no shadows. Keep every figure inside the cell with clearance.

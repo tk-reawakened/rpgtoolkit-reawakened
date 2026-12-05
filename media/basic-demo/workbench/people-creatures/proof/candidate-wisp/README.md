@@ -10,7 +10,7 @@ Design for the **wisp** creature. Additive proposal; existing art untouched.
 
 ## Scale and call
 
-- `derive-frames.py --tolerance 40 --body-height 30 --cell 32x64`: 30 px tall, 18 wide, margins 7/7 (floating above the
-  baseline as the existing wisp does).
+- `derive-frames.py --tolerance 40 --body-height 30 --cell 32x64`, then lifted 8 px for a **visible hover gap** (bottom
+  row 54, 8 px above the 62 baseline); a second frame lifted 12 px forms `candidate-hover-south.anm` (2 frames, 0.15 s).
 - `plate-compare.png` shows the existing wisp, the candidate and the Hero.
 - Session source/prompt in `provenance.json`; no image-load error. Terms: OpenAI Terms of Use, effective 2026-01-01.
