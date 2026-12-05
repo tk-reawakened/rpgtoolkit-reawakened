@@ -14,7 +14,8 @@ Copy a cue or effect into a project's `Media/` folder and play it with the ordin
 on the demo's programs, and nothing needs special audio settings:
 
 ```
-mediaPlay("music/town.mid")                                  // music track, loops
+mediaPlay("music/town.mid")                                    // music track; loops by default
+mediaPlay("music/victory.mid", { loop: false })                // the fanfare plays once, so say so
 mediaPlay("sfx/ui-confirm.wav", { track: "sfx", loop: false }) // one-shot effect
 ```
 
