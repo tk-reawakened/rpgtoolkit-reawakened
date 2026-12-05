@@ -39,11 +39,14 @@ interface CurationContext {
   readonly canCancelInsertion: boolean;
   readonly insertionPageStart: number;
   readonly needsRecovery: boolean;
+  readonly deniedOpen: boolean;
+  readonly onClose: () => void;
   readonly request: (request: CurationRequest) => Promise<boolean>;
   readonly refreshInputs: () => void;
 }
 
 const CURATION_COMMANDS = defineCommands<CurationContext>([
+  { id: "tilesetCuration.cancel", label: "Cancel tileset curator", description: "Close the curator and preserve the prior browser selection.", category: "View", run: async (c) => { if (c.deniedOpen) c.onClose(); else await c.request({ action: "cancel" }); } },
   { id: "tilesetCuration.pageLeft", label: "Show Set A page", description: "Show another page of tiles in Set A.", category: "View", enabled: (c) => !c.busy || "Wait for the current request.", run: async (c) => { await c.request({ action: "page", pane: "left", start: c.pageStartLeft }); } },
   { id: "tilesetCuration.pageRight", label: "Show Set B page", description: "Show another page of tiles in Set B.", category: "View", enabled: (c) => !c.busy || "Wait for the current request.", run: async (c) => { await c.request({ action: "page", pane: "right", start: c.pageStartRight }); } },
   { id: "tilesetCuration.chooseLeft", label: "Choose left tileset", description: "Choose the saved set shown in the left pane.", category: "Selection", enabled: (c) => !c.busy && !c.needsRecovery && !c.canCancelInsertion || "Wait for recovery or finish the insertion preview.", run: async (c) => { await c.request({ action: "choose", pane: "left", path: c.path, discardDraft: c.discardDraft }); } },
@@ -73,7 +76,6 @@ const CURATION_COMMANDS = defineCommands<CurationContext>([
   { id: "tilesetCuration.review", label: "Review tileset changes", description: "Build a fresh impact review for the current draft.", category: "Edit", enabled: (c) => !c.busy && !c.needsRecovery && !c.canCancelInsertion || "Wait for recovery or finish the insertion preview.", run: async (c) => { await c.request({ action: "review" }); } },
   { id: "tilesetCuration.confirm", label: "Confirm reviewed tileset changes", description: "Publish only the current explicitly acknowledged review.", category: "Edit", enabled: (c) => c.canConfirm || "Review current changes and acknowledge each required impact.", run: async (c) => { await c.request({ action: "confirm", reviewId: c.reviewId, acknowledgeIndices: c.acknowledgeIndices, acknowledgeFootprint: c.acknowledgeFootprint, acknowledgeNonAtomic: c.acknowledgeNonAtomic }); } },
   { id: "tilesetCuration.discard", label: "Discard tileset draft", description: "Discard staged changes while keeping the curator open.", category: "Edit", enabled: (c) => !c.busy && !c.canCancelInsertion || "Cancel or accept the insertion preview first.", run: async (c) => { await c.request({ action: "discard" }); } },
-  { id: "tilesetCuration.cancel", label: "Cancel tileset curator", description: "Close the curator and preserve the prior browser selection.", category: "View", run: async (c) => { await c.request({ action: "cancel" }); } },
   { id: "tilesetCuration.recoveryList", label: "Refresh curation recovery", description: "Refresh saved curation recovery groups.", category: "View", enabled: (c) => !c.busy && (!c.canCancelInsertion || c.needsRecovery) || "Finish the insertion preview first.", run: async (c) => { await c.request({ action: "recovery-list" }); } },
   { id: "tilesetCuration.discardAccepted", label: "Discard accepted unsaved curation", description: "Discard the listed accepted-but-unsaved buffer through the host port.", category: "Edit", enabled: (c) => !c.busy && !c.canCancelInsertion && c.acceptedPath !== null || "No accepted unsaved buffer is selected.", run: async (c) => { if (c.acceptedPath !== null) await c.request({ action: "discard-accepted", path: c.acceptedPath }); } },
   { id: "tilesetCuration.input", label: "Update curator input", description: "Update the active curator form value used by the next command.", category: "Selection", run: (c) => c.refreshInputs() },
@@ -165,7 +167,7 @@ export function TilesetCurationPanel({ port, initialRequest, onClose, onPublishe
   snapshotRef.current = snapshot;
   const busyRef = useRef(busy);
   busyRef.current = busy;
-  const fields = useRef({ path: initialRequest.action === "open" ? initialRequest.path : null, pane: "left" as CurationPaneId, index: null as number | null, drag: null as { readonly pane: CurationPaneId; readonly index: number } | null, dropPosition: null as number | null, position: 1, pageStartLeft: 1, pageStartRight: 1, insertionPageStart: 1, columns: 8, nativePath: "", insertDestination: "", gphWildcard: "", exportPath: "", reviewId: "", acceptedPath: null as string | null, discardDraft: false, acknowledgeIndices: false, acknowledgeFootprint: false, acknowledgeNonAtomic: false });
+  const fields = useRef({ path: initialRequest.action === "open" ? initialRequest.path : null, pane: "left" as CurationPaneId, index: null as number | null, drag: null as { readonly pane: CurationPaneId; readonly index: number } | null, dropPosition: null as number | null, position: 1, pageStartLeft: 1, pageStartRight: 1, insertionPageStart: 1, columns: 8, nativePath: "", insertDestination: "", gphWildcard: "", exportPath: "", reviewId: "", acceptedPath: null as string | null, discardDraft: false, acknowledgeIndices: false, acknowledgeFootprint: false, acknowledgeNonAtomic: false, deniedOpen: false });
   const initialRequestRef = useRef(initialRequest);
   useLayoutEffect(() => {
     busyRef.current = false;
@@ -180,18 +182,21 @@ export function TilesetCurationPanel({ port, initialRequest, onClose, onPublishe
     const previousPaths = snapshotRef.current?.review?.files.filter((file) => file.action !== "unchanged").map((file) => file.path) ?? [];
     try {
       const result = await port.dispatch(item, isReceivingCurrent);
-      if (!isReceivingCurrent()) return false;
-      if (!result.ok) { setMessage(result.error.message); return false; }
+      if (!result.ok) {
+        if (item.action === "open") fields.current.deniedOpen = true;
+        setMessage(result.error.message);
+        return false;
+      }
+      const previous = snapshotRef.current;
       snapshotRef.current = result.value;
-      if (item.action === "open") {
-        fields.current.pageStartLeft = result.value.left?.pageStart ?? fields.current.pageStartLeft;
-        fields.current.pageStartRight = result.value.right?.pageStart ?? fields.current.pageStartRight;
-      } else if (item.action === "page") {
-        if (item.pane === "left") fields.current.pageStartLeft = result.value.left?.pageStart ?? fields.current.pageStartLeft;
-        else fields.current.pageStartRight = result.value.right?.pageStart ?? fields.current.pageStartRight;
-      } else if (item.action === "choose") {
-        if (item.pane === "left") fields.current.pageStartLeft = result.value.left?.pageStart ?? fields.current.pageStartLeft;
-        else fields.current.pageStartRight = result.value.right?.pageStart ?? fields.current.pageStartRight;
+      fields.current.deniedOpen = false;
+      for (const pane of ["left", "right"] as const) {
+        const pageField = pane === "left" ? "pageStartLeft" : "pageStartRight";
+        const previousPage = previous?.[pane]?.pageStart;
+        const nextPage = result.value[pane]?.pageStart;
+        if (item.action === "open" || previousPage !== nextPage) {
+          if (nextPage !== undefined) fields.current[pageField] = nextPage;
+        }
       }
       setSnapshot(result.value);
       const { acceptedUnsaved } = result.value;
@@ -228,10 +233,12 @@ export function TilesetCurationPanel({ port, initialRequest, onClose, onPublishe
       const path = fields.current.acceptedPath;
       return path !== null && snapshotRef.current?.acceptedUnsaved.includes(path) === true ? path : null;
     }
-    if (typeof key === "string" && Object.hasOwn(fields.current, key)) return fields.current[key as keyof typeof fields.current];
     if (key === "request") return request;
     if (key === "refreshInputs") return refreshInputs;
     if (key === "busy") return busyRef.current;
+    if (key === "deniedOpen") return fields.current.deniedOpen;
+    if (key === "onClose") return onClose;
+    if (typeof key === "string" && Object.hasOwn(fields.current, key)) return fields.current[key as keyof typeof fields.current];
     const current = snapshotRef.current;
     const active = current?.activePane ?? "left";
     const destination = current?.[active] ?? null;

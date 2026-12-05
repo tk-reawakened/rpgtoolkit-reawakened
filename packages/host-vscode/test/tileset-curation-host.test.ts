@@ -21,7 +21,7 @@ const emptyTileset = Uint8Array.of(20, 0, 0, 0, 6, 0);
 
 // Drive the actual VS Code receivers. Only VS Code APIs are substituted; checkpoints and drafts use real project files.
 const fakeVscode = `
-export const state = { fs: null, open: true, commands: new Map(), picks: [], errors: [], choiceIndex: 0 };
+export const state = { fs: null, open: true, commands: new Map(), picks: [], errors: [], choiceIndex: 0, pathChoiceIndex: 0 };
 const disposable = { dispose() {} };
 const event = () => disposable;
 export class Uri {
@@ -77,7 +77,7 @@ export function createPanel() {
 export const window = {
   tabGroups: { all: [] },
   createWebviewPanel: createPanel,
-  async showQuickPick(items) { state.picks.push(items); return items[state.picks.length === 1 ? state.choiceIndex : 0]; },
+  async showQuickPick(items) { state.picks.push(items); return items[state.picks.length === 1 ? state.choiceIndex : state.picks.length === 2 ? state.pathChoiceIndex : 0]; },
   async showErrorMessage(message) { state.errors.push(message); },
 };
 export const commands = {
@@ -275,7 +275,7 @@ test("hot-exit backups retain pending curation provenance and decode ordinary ba
   const { workspace } = fixture();
   const opened = await workspace.open(path);
   ok(opened.ok, opened.ok ? "" : opened.error.error.message);
-  const pending = { path, groupId: "curation-group", acceptedEditId: "accepted-edit", acceptedRevision: opened.document.editRevision };
+  const pending = { path, groupId: "curation-group", acceptedEditId: "accepted-edit", acceptedRevision: opened.document.editRevision, acceptedBuffer: emptyTileset, reviewedDisk: emptyTileset, authorityExactAtBackup: false };
   const recovered = decodeBackup(encodeBackup(opened.document, pending));
   deepEqual(recovered.pending, pending);
   deepEqual(recovered.bytes, emptyTileset);
@@ -587,6 +587,7 @@ test("Project recovery asks which protected file to review in a multi-file check
   fake.state.picks = [];
   fake.state.errors = [];
   fake.state.choiceIndex = groups.value.findIndex((group) => group.id === named.value.id);
+  fake.state.pathChoiceIndex = 1;
   const opened: unknown[] = [];
   registerAnimationCommands(context, () => 0, (_folder, game, request) => opened.push({ owner: game, request }));
   const command = fake.state.commands.get("tkr.animationRecovery");
@@ -595,7 +596,7 @@ test("Project recovery asks which protected file to review in a multi-file check
   deepEqual(fake.state.picks[1], [path, otherPath]);
   deepEqual(opened, [{
     owner,
-    request: { action: "history-review", source: { kind: "checkpoint", groupId: named.value.id, path } },
+    request: { action: "history-review", source: { kind: "checkpoint", groupId: named.value.id, path: otherPath } },
   }]);
   workspace.dispose();
 });

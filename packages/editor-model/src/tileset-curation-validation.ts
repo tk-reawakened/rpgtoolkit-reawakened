@@ -24,15 +24,16 @@ export async function validateCurationNativeProposal(options: {
   readonly projectFolder: string;
   readonly targets: readonly { readonly path: string; readonly bytes: Uint8Array | null }[];
   readonly validateGeneratedOutput: (path: string, producer: string, inputs: CurationProjectInputs, proposedPaths: ReadonlySet<string>) => Promise<string | null>;
-}): Promise<{ readonly problems: readonly { readonly path: string; readonly message: string }[]; readonly footprintChanged: boolean }> {
+}): Promise<{ readonly problems: readonly { readonly path: string; readonly message: string }[]; readonly footprintChanged: boolean; readonly generatedOutputs: readonly { readonly path: string; readonly producer: string }[] }> {
   const { current, projectId, projectFolder, targets } = options;
   const proposed = proposedCurationInputs(current, projectId, targets);
   const proposedPaths = new Set(targets.map((target) => curationPathKey(target.path)));
   const palette = [...proposed.files.values()].find((file) => /\.tkrtst$/i.test(file.path));
-  if (palette === undefined || palette.bytes === null) return { problems: [{ path: "(native ownership)", message: "The proposed graph has no readable native palette." }], footprintChanged: false };
+  if (palette === undefined || palette.bytes === null) return { problems: [{ path: "(native ownership)", message: "The proposed graph has no readable native palette." }], footprintChanged: false, generatedOutputs: [] };
   const parsed = readTileset(utf8Decode(palette.bytes));
-  if (!parsed.ok) return { problems: parsed.problems.map((problem) => ({ path: palette.path, message: problem.message })), footprintChanged: false };
+  if (!parsed.ok) return { problems: parsed.problems.map((problem) => ({ path: palette.path, message: problem.message })), footprintChanged: false, generatedOutputs: [] };
   const artwork = createCurationArtwork(proposed, projectId);
+  let generatedOutputs: readonly { readonly path: string; readonly producer: string }[] = [];
   try {
     const planned = await planNativeTilesetCuration({
       inventory: proposed, projectId, projectFolder, signal: current.signal,
@@ -42,7 +43,8 @@ export async function validateCurationNativeProposal(options: {
         validateGeneratedOutput: (path, producer) => options.validateGeneratedOutput(path, producer, proposed, proposedPaths),
       },
     });
-    if (!planned.ok) return { problems: planned.problems, footprintChanged: false };
+    if (!planned.ok) return { problems: planned.problems, footprintChanged: false, generatedOutputs: [] };
+    generatedOutputs = planned.outputsAfter.flatMap((entry) => entry.outputs.map((output) => ({ path: output.path, producer: entry.tilesetPath })));
   } finally { artwork.release(); }
   const problems: { path: string; message: string }[] = [];
   let footprintChanged = false;
@@ -56,5 +58,5 @@ export async function validateCurationNativeProposal(options: {
       || before.brush.cells.length !== after.brush.cells.length
       || before.brush.cells.some((cell) => !after.brush.cells.some((other) => cell.x === other.x && cell.y === other.y));
   }
-  return { problems, footprintChanged };
+  return { problems, footprintChanged, generatedOutputs };
 }

@@ -1,7 +1,7 @@
 import { foldPath, toSlashes } from "@tk-reawakened/core";
 import { platformError, platformOk, type Disposable, type DocumentService, type FileSystemService, type PlatformError, type PlatformServices } from "@tk-reawakened/platform-services";
 import { createDocumentIdentity, type DocumentIdentity } from "./identity.ts";
-import { BinaryDocument, retireSavedDocumentUndo, type DocumentHistorySink, type DocumentSnapshot, type DocumentStorage, type HistoryResult, type OpenError, type RevertFailure, type SaveFailure, type SaveResult } from "./binary-document.ts";
+import { BinaryDocument, retireSavedDocumentUndo, type DocumentHistorySink, type DocumentSnapshot, type DocumentStorage, type HistoryResult, type OpenError, type RevertFailure, type RevertResult, type SaveFailure, type SaveResult } from "./binary-document.ts";
 import { asTerrainSceneDocument, kindById, kindForPath, type AnyDocument } from "./kinds.ts";
 import { createPendingEdits, type PendingEdits } from "./pending-edits.ts";
 import { createDocumentHistoryStore, createMemoryHistoryStorage, sha256Hex, type DocumentHistoryOptions, type DocumentHistoryStore, type GroupRestoreReport, type HistoryPolicy, type HistoryReason, type HistoryRestorer } from "./document-history.ts";
@@ -114,11 +114,21 @@ export type SaveAsOutcome =
   | { readonly ok: true; readonly document: AnyDocument }
   | { readonly ok: false; readonly reason: "cancelled" }
   | { readonly ok: false; readonly reason: "failed"; readonly failure: SaveAsFailure };
+type ReviewedCurationDocument = AnyDocument & {
+  saveReviewed(groupId: string, reviewedDisk: { readonly bytes: Uint8Array | null }, editId: string, hasReceipt: () => boolean): Promise<{
+    readonly saved: SaveResult;
+    readonly retirement: { readonly beforeRevision: number; readonly afterRevision: number } | null;
+  }>;
+};
+type ReviewedRevert = (expectedHead: string, isCurrent: () => boolean) => Promise<RevertResult>;
 export interface CurationPendingState {
   readonly path: string;
   readonly groupId: string;
   readonly acceptedEditId: string;
   readonly acceptedRevision: number;
+  readonly acceptedBuffer: Uint8Array;
+  readonly reviewedDisk: Uint8Array | null;
+  readonly authorityExactAtBackup: boolean;
 }
 
 export interface DocumentWorkspace {
@@ -396,7 +406,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     }
     return history;
   };
-  const rememberCurationFailure = (document: AnyDocument, groupId: string, acceptedEditId: string): void => {
+  const rememberCurationFailure = (document: AnyDocument, groupId: string, acceptedEditId: string, reviewedDisk: Uint8Array | null): void => {
     pendingCuration.set(document.identity.key, {
       document,
       state: {
@@ -404,6 +414,9 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         groupId,
         acceptedEditId,
         acceptedRevision: document.editRevision,
+        acceptedBuffer: document.serialize(),
+        reviewedDisk: reviewedDisk?.slice() ?? null,
+        authorityExactAtBackup: true,
       },
     });
   };
@@ -558,7 +571,10 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         const pixelRefusal = pixelSaveRefusalMessage(open);
         if (pixelRefusal !== null) return { ok: false, message: pixelRefusal };
         const reviewedDisk = context.reviewedDisk;
-        const curationDocument = reviewedDisk !== null && open instanceof BinaryDocument ? open : null;
+        const curationDocument = reviewedDisk !== null
+          && typeof (open as AnyDocument & { readonly saveReviewed?: unknown }).saveReviewed === "function"
+          ? open as ReviewedCurationDocument
+          : null;
         if (reviewedDisk !== null && curationDocument === null) {
           return { ok: false, message: `${path} is open in an editor that cannot safely reset structural Undo; close it before curation publication.` };
         }
@@ -582,7 +598,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         const applied = open.restoreVersion(bytes);
         if (!applied.ok) return { ok: false, message: applied.rejection.message };
         if (reviewedDisk !== null) {
-          rememberCurationFailure(open, context.groupId, applied.editId);
+          rememberCurationFailure(open, context.groupId, applied.editId, reviewedDisk.bytes);
           options.markCurationAccepted?.(open);
           const acceptedHead = open.getSnapshot().edits.at(-1)?.editId ?? null;
           if (open.editRevision !== beforeRevision + 1 || acceptedHead !== applied.editId) {
@@ -976,9 +992,12 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       const key = document.identity.key;
       if (document.identity.projectId !== projectId || documents.has(key) || opening.has(key)) return false;
       if (pending !== null) {
+        const exactAcceptedBuffer = sameBytes(document.serialize(), pending.acceptedBuffer);
+        const currentHead = document.getSnapshot().edits.at(-1)?.editId;
+        const exactAcceptedEdit = pending.authorityExactAtBackup && exactAcceptedBuffer && currentHead === pending.acceptedEditId;
         pendingCuration.set(key, {
           document,
-          state: { ...pending, acceptedRevision: document.editRevision },
+          state: exactAcceptedEdit ? { ...pending, acceptedRevision: document.editRevision } : pending,
         });
       }
       documents.set(key, document);
@@ -1001,11 +1020,12 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         const settled = await pendingEditsOf(document).settle("query");
         if (!settled.ok) return { ok: false, reason: "failed", failure: { document: path, kind: "changed", code: null, message: settled.message } };
         const head = document.getSnapshot().edits.at(-1)?.editId ?? null;
-        if (isReceivingCurrent?.() === false || documents.get(document.identity.key) !== document || document.editRevision !== state.acceptedRevision || head !== state.acceptedEditId) {
-          return { ok: false, reason: "failed", failure: { document: path, kind: "changed", code: null, message: "The document changed after curation was accepted; newer edits were kept." } };
+        if (!state.authorityExactAtBackup || isReceivingCurrent?.() === false || documents.get(document.identity.key) !== document || document.editRevision !== state.acceptedRevision || head !== state.acceptedEditId) {
+          return { ok: false, reason: "failed", failure: { document: path, kind: "changed", code: null, message: "The document changed after curation was accepted; newer edits were kept. Review the retained buffer before discarding it." } };
         }
-        const reverted = document instanceof BinaryDocument && isReceivingCurrent !== null
-          ? await document.revertReviewed(state.acceptedEditId, isReceivingCurrent)
+        const reviewRevert = (document as AnyDocument & { readonly revertReviewed?: ReviewedRevert }).revertReviewed;
+        const reverted = isReceivingCurrent !== null && reviewRevert !== undefined
+          ? await reviewRevert.call(document, state.acceptedEditId, isReceivingCurrent)
           : await document.revert(state.acceptedEditId);
         if (!reverted.ok) return { ok: false, reason: "failed", failure: reverted.failure };
         if (pendingCuration.get(document.identity.key) === pending) pendingCuration.delete(document.identity.key);

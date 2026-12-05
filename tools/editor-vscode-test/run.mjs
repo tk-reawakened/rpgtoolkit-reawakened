@@ -590,8 +590,7 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
       try {
         const entries = await readdir(directory);
         return await Promise.all(entries.filter((name) => name.endsWith(".json")).map(async (name) => {
-          const group = JSON.parse(await readFile(resolve(directory, name), "utf8"));
-          return { id: group.id, name: group.name, time: group.time, files: group.files.map((file) => ({ path: file.path, before: file.before, after: file.after })) };
+          return JSON.parse(await readFile(resolve(directory, name), "utf8"));
         }));
       } catch (error) {
         if (error?.code === "ENOENT") return [];
@@ -709,10 +708,6 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
         await writeBacking(`Game/Example/${file.path}`, file.bytes);
       }
       const nativeFixtures = nativeCurationFixtureFiles();
-      for (const file of nativeFixtures.ordinary) {
-        await mkdir(dirname(resolve(proofWorkspace, file.path)), { recursive: true });
-        await writeBacking(file.path, file.bytes);
-      }
       const screenshotDirectory = process.env.TKR_VSCODE_CURATION_SCREENSHOT_DIR === undefined
         ? await mkdtemp(join(tmpdir(), "tkr-1730-curation-shots-"))
         : resolve(process.env.TKR_VSCODE_CURATION_SCREENSHOT_DIR);
@@ -723,6 +718,12 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
       await runVscodeCurationProof(page, expect, workbenchUrl, {
         readBacking, readCheckpointGroups: checkpointGroups, screenshotDirectory,
         failWritesUnder: persistentFs.failWritesUnder, allowWrites: persistentFs.allowWrites, withBackingWriteRefused, restart,
+        async installNativeFixture() {
+          for (const file of nativeFixtures.ordinary) {
+            await mkdir(dirname(resolve(proofWorkspace, file.path)), { recursive: true });
+            await writeBacking(file.path, file.bytes);
+          }
+        },
         async installManagedFixture() {
           for (const file of nativeFixtures.managed) await writeBacking(file.path, file.bytes);
           return nativeFixtures.managed;

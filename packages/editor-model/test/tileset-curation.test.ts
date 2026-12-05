@@ -36,6 +36,7 @@ function fixture(extra: Record<string, Uint8Array> = {}) {
   let externalDocuments: readonly CurationExternalDocument[] = [];
   let current = true;
   let mainPath = MAIN;
+  let failOwnerOnce = false;
   const fileReads = new Map<string, number>();
   const fs = {
     ...host.fs,
@@ -64,7 +65,10 @@ function fixture(extra: Record<string, Uint8Array> = {}) {
     projectId: PROJECT, services: { ...host, fs },
     historyStorage: { fs: { ...fs, write: (path, bytes) => fs.writeProject(PROJECT, path, bytes) }, description: "Authored project-backed curation history" },
   });
-  const port = createTilesetCurationSession({ fs, projectId: PROJECT, workspace, owner: { mainPath: MAIN, projectFolder: "" }, resolveOwner: async () => ({ mainPath, layout: { projectFolder: "" } }), isCurrent: () => current, externalDocuments: () => externalDocuments });
+  const port = createTilesetCurationSession({ fs, projectId: PROJECT, workspace, owner: { mainPath: MAIN, projectFolder: "" }, resolveOwner: async () => {
+    if (failOwnerOnce) { failOwnerOnce = false; return null; }
+    return { mainPath, layout: { projectFolder: "" } };
+  }, isCurrent: () => current, externalDocuments: () => externalDocuments });
   const send = async (request: CurationRequest): Promise<CurationSnapshot> => {
     const result = await port.dispatch(request);
     ok(result.ok, result.ok ? "" : result.error.message); return result.value;
@@ -79,6 +83,7 @@ function fixture(extra: Record<string, Uint8Array> = {}) {
     afterProtection: (callback: () => void) => { onProtectionWritten = callback; },
     afterAuthoredWrite: (callback: (path: string) => Promise<void>) => { onAuthoredWrite = callback; },
     setExternal: (documents: readonly CurationExternalDocument[]) => { externalDocuments = documents; },
+    failNextOwnerResolution: () => { failOwnerOnce = true; },
     close: () => { current = false; }, moveOwner: () => { mainPath = "Main/other.gam"; },
   };
 }
@@ -544,6 +549,82 @@ test("copy receipt survives a palette failure and fresh remaining review never r
   ok(recovery.files.every((file) => file.status === "written"));
   equal(recovery.files.find((file) => file.path === "Tiles/copy.tkrtle")?.writeReceipt, false);
   deepEqual(f.host.bytesOf("Tiles/copy.tkrtle"), native.animated);
+});
+test("late generated-output marker blocks recovery writes after its clean review", async () => {
+  const native = nativeFiles(); const f = fixture(native.files);
+  await f.send({ action: "open", path: native.donor });
+  await f.send({ action: "choose", pane: "right", path: native.destination, discardDraft: false });
+  await f.send({ action: "operate", operation: { kind: "insert", position: 2, newTilePath: "Tiles/copy.tkrtle" } });
+  const review = (await f.send({ action: "review" })).review!;
+  f.refuse(native.destination);
+  const partial = await f.confirm(review);
+  equal(partial.published, true);
+  const source = (await f.groups())[0]!;
+  deepEqual(f.host.bytesOf(native.destination), native.files["Tiles/destination.tkrtst"]);
+  deepEqual(f.host.bytesOf("Tiles/copy.tkrtle"), native.animated);
+  const recovered = await f.send({ action: "recover", groupId: source.id, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  deepEqual(recovered.review!.refusals, []);
+  const generated = "Tiles/generated-destination.tst";
+  const hash = createHash("sha256").update(generated.toLowerCase()).digest("hex");
+  f.host.seed(`.tkr-history/scene-build/${hash}.PENDING`, utf8Encode("pending\n"));
+  const refused = await f.port.dispatch({ action: "confirm", reviewId: recovered.review!.id, acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true });
+  ok(!refused.ok);
+  match(refused.error.message, /unresolved generated-output claim/);
+  deepEqual(f.host.bytesOf(native.destination), native.files["Tiles/destination.tkrtst"]);
+  deepEqual(f.host.bytesOf("Tiles/copy.tkrtle"), native.animated);
+});
+
+test("durable publication survives recapture failure without restoring stale pane write authority", async () => {
+  const f = fixture();
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  f.afterAuthoredWrite(async (path) => { if (path === A) f.failNextOwnerResolution(); });
+  const result = await f.confirm((await f.send({ action: "review" })).review!);
+  equal(result.published, true);
+  match(result.message!, /^Curation saved\./);
+  match(result.message!, /Could not refresh the published panes/);
+  equal(result.left, null);
+  equal(result.right, null);
+  deepEqual(reds(f.host.bytesOf(A)!), [20, 30, 10]);
+});
+test("remaining inverse recovery receipts matching palette bytes before deleting its standalone tile", async () => {
+  const establishInverse = async () => {
+    const native = nativeFiles(); const f = fixture(native.files);
+    await f.send({ action: "open", path: native.donor });
+    await f.send({ action: "choose", pane: "right", path: native.destination, discardDraft: false });
+    await f.send({ action: "operate", operation: { kind: "insert", position: 2, newTilePath: "Tiles/copy.tkrtle" } });
+    await f.confirm((await f.send({ action: "review" })).review!);
+    const source = (await f.groups())[0]!;
+    const inverse = await f.send({ action: "recover", groupId: source.id, mode: "inverse", repairPaths: [], adoptPaths: [] });
+    await f.confirm(inverse.review!);
+    return { inverseBytes: f.host.bytesOf(native.destination)! };
+  };
+  const inverseBytes = (await establishInverse()).inverseBytes;
+  const native = nativeFiles(); const f = fixture(native.files);
+  await f.send({ action: "open", path: native.donor });
+  await f.send({ action: "choose", pane: "right", path: native.destination, discardDraft: false });
+  await f.send({ action: "operate", operation: { kind: "insert", position: 2, newTilePath: "Tiles/copy.tkrtle" } });
+  await f.confirm((await f.send({ action: "review" })).review!);
+  const source = (await f.groups())[0]!;
+  const inverse = await f.send({ action: "recover", groupId: source.id, mode: "inverse", repairPaths: [], adoptPaths: [] });
+  f.refuse(native.destination, inverseBytes);
+  await f.confirm(inverse.review!);
+  deepEqual(f.host.bytesOf(native.destination), inverseBytes);
+  deepEqual(f.host.bytesOf("Tiles/copy.tkrtle"), native.animated, "failed palette publication cannot delete its dependent standalone tile");
+  const inverseGroup = (await f.groups()).find((group) => group.restores === source.id)!;
+  equal(inverseGroup.files.find((file) => file.path === native.destination)?.writeReceipt, false);
+  f.refuse(native.destination);
+  const blocked = await f.send({ action: "recover", groupId: inverseGroup.id, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  ok(blocked.review!.files.some((file) => file.path === native.destination));
+  await f.confirm(blocked.review!);
+  deepEqual(f.host.bytesOf("Tiles/copy.tkrtle"), native.animated, "a matching palette buffer without a receipt still cannot authorize deletion");
+  f.refuse(null);
+  const retry = await f.send({ action: "recover", groupId: inverseGroup.id, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  await f.confirm(retry.review!);
+  equal(f.host.bytesOf("Tiles/copy.tkrtle"), undefined);
+  const retryGroup = (await f.groups()).find((group) => group.id !== source.id && group.id !== inverseGroup.id)!;
+  equal(retryGroup.files.find((file) => file.path === native.destination)?.writeReceipt, true);
+  equal(retryGroup.files.find((file) => file.path === "Tiles/copy.tkrtle")?.status, "written");
 });
 
 test("fresh native repair keeps the malformed saved Before and cannot mask an unrelated invalid graph", async () => {

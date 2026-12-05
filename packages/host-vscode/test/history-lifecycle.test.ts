@@ -218,9 +218,13 @@ function curationHarness(main: Uint8Array) {
   const root = { path: "/project" };
   const folder = { uri: root, key: "memory-project" };
   const uri = (path: string) => ({ path: `/project/${path}` });
+  const backups = new Map<string, Uint8Array>();
+  let backupSequence = 0;
   let nextTargetWrite: (() => Promise<void>) | null = null;
   let refuse = false;
   let bypassWorkbenchCallback = false;
+  let bypassWorkbenchRevert = false;
+  let beforeWorkbenchRevert: (() => void) | null = null;
   let workbenchSaves = 0;
   let contentChanges = 0;
   const events: GameEditEvent<UriLike>[] = [];
@@ -245,15 +249,27 @@ function curationHarness(main: Uint8Array) {
       },
     }),
     dialogs: () => ({ ...host.dialogs, ask: async () => { prompts += 1; throw new Error("Workbench already confirmed Revert"); } }),
-    readBackup: async () => new Uint8Array(),
-    writeBackup: async () => "",
-    deleteBackup: async () => undefined,
+    readBackup: async (id) => backups.get(id)?.slice() ?? new Uint8Array(),
+    writeBackup: async (_destination, bytes) => {
+      const id = `backup-${++backupSequence}`;
+      backups.set(id, bytes.slice());
+      return id;
+    },
+    deleteBackup: async (destination) => { backups.delete(destination.path); },
     saveEditor: async (target) => {
       workbenchSaves += 1;
       const document = provider.openDocument(target);
       if (document === undefined) return undefined;
       if (!bypassWorkbenchCallback) await provider.saveCustomDocument(document);
       return target;
+    },
+    runCustomDocumentRevert: async (target) => {
+      if (bypassWorkbenchRevert) return;
+      const before = beforeWorkbenchRevert;
+      beforeWorkbenchRevert = null;
+      before?.();
+      const document = provider.openDocument(target);
+      if (document !== undefined) await provider.revertCustomDocument(document);
     },
     markContentChanged: () => { contentChanges += 1; },
     uriFor: (_folder, path) => uri(path),
@@ -286,6 +302,8 @@ function curationHarness(main: Uint8Array) {
   return {
     host, provider, workspace, uri, events, publishCuration, failCuration,
     skipWorkbenchCallback: () => { bypassWorkbenchCallback = true; },
+    skipWorkbenchRevertCallback: () => { bypassWorkbenchRevert = true; },
+    editBeforeWorkbenchRevert: (edit: () => void) => { beforeWorkbenchRevert = edit; },
     pauseNextWrite: (beforeWrite: () => Promise<void>) => { nextTargetWrite = beforeWrite; },
     get contentChanges() { return contentChanges; },
     get workbenchSaves() { return workbenchSaves; },
@@ -345,6 +363,161 @@ test("Workbench Revert clears only the discarded curation guard and never asks a
   deepEqual(f.host.bytesOf(curationPath), curationAfter);
   detach();
   document.dispose();
+  f.workspace.dispose();
+});
+
+test("curator Revert keeps the accepted buffer when VS Code does not deliver native Revert", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  f.skipWorkbenchRevertCallback();
+  await rejects(f.provider.revertCustomDocument(document), /did not deliver native Revert/);
+  ok(f.workspace.curationPending(curationPath));
+  deepEqual(document.model.serialize(), curationAfter);
+  deepEqual(f.host.bytesOf(curationPath), curationBefore);
+  document.dispose();
+  f.workspace.dispose();
+});
+
+test("curator Revert refuses a newer edit accepted before VS Code delivers native Revert", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  f.editBeforeWorkbenchRevert(() => { ok(document.model.restoreVersion(curationBefore).ok); });
+  await rejects(f.provider.revertCustomDocument(document), /newer work was kept|changed after curation was accepted/i);
+  ok(f.workspace.curationPending(curationPath));
+  deepEqual(document.model.serialize(), curationBefore);
+  deepEqual(f.host.bytesOf(curationPath), curationBefore);
+  document.dispose();
+  f.workspace.dispose();
+});
+
+test("provider hot exit restores exact pending curation authority for reviewed Revert", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  const originalPending = f.workspace.curationPending(curationPath);
+  ok(originalPending);
+  deepEqual(originalPending.acceptedBuffer, curationAfter);
+  const backup = await f.provider.backupCustomDocument(document, f.uri("backup/curation"));
+  document.dispose();
+
+  const reopened = await f.provider.openCustomDocument(f.uri(curationPath), backup.id);
+  const recoveredPending = f.workspace.curationPending(curationPath);
+  ok(recoveredPending);
+  deepEqual(reopened.model.serialize(), curationAfter);
+  deepEqual(recoveredPending.acceptedBuffer, curationAfter);
+  equal(recoveredPending.acceptedEditId, reopened.model.getSnapshot().edits.at(-1)?.editId, "the exact-head backup is rebound to the recovered model's own edit");
+  equal(recoveredPending.acceptedRevision, reopened.model.editRevision, "and to the recovered model's revision");
+  await f.provider.revertCustomDocument(reopened);
+  equal(f.workspace.curationPending(curationPath), null);
+  deepEqual(reopened.model.serialize(), curationBefore);
+  deepEqual(f.host.bytesOf(curationPath), curationBefore);
+  reopened.dispose();
+  f.workspace.dispose();
+});
+
+test("provider hot exit refuses old curation authority over a newer buffer or changed disk bytes", async () => {
+  for (const change of ["newer-buffer", "edit-undo-same-bytes", "changed-disk"] as const) {
+    const f = curationHarness(rootMain);
+    const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+    await f.failCuration();
+    if (change === "newer-buffer") ok(document.model.restoreVersion(curationBefore).ok);
+    if (change === "edit-undo-same-bytes") {
+      const edited = document.model.restoreVersion(curationBefore);
+      ok(edited.ok);
+      if (edited.ok) ok(document.model.undo(edited.editId).ok);
+      deepEqual(document.model.serialize(), curationAfter, "Undo returns the accepted bytes");
+      equal(document.model.getSnapshot().edits.at(-1)?.editId, f.workspace.curationPending(curationPath)?.acceptedEditId, "and the accepted edit is again the head");
+    }
+    const backup = await f.provider.backupCustomDocument(document, f.uri(`backup/${change}`));
+    document.dispose();
+    if (change === "changed-disk") f.host.seed(curationPath, curationAfter);
+
+    const reopened = await f.provider.openCustomDocument(f.uri(curationPath), backup.id);
+    const currentBuffer = change === "newer-buffer" ? curationBefore : curationAfter;
+    deepEqual(reopened.model.serialize(), currentBuffer, `${change}: the recovered buffer is ${currentBuffer.length} bytes`);
+    const pending = f.workspace.curationPending(curationPath);
+    ok(pending);
+    deepEqual(pending.acceptedBuffer, curationAfter);
+    await rejects(f.provider.revertCustomDocument(reopened), /newer work was kept|document changed after curation was accepted/i);
+    deepEqual(reopened.model.serialize(), currentBuffer, `${change}: the refused discard keeps ${currentBuffer.length} bytes`);
+    deepEqual(f.host.bytesOf(curationPath), change === "changed-disk" ? curationAfter : curationBefore, `${change}: the refused discard writes nothing`);
+    reopened.dispose();
+    f.workspace.dispose();
+  }
+});
+
+test("a recovered curation buffer with a newer edit can enter fresh review and publish reviewed current content", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  ok(document.model.restoreVersion(curationBefore).ok, "a newer edit changes the recovered buffer");
+  const backup = await f.provider.backupCustomDocument(document, f.uri("backup/fresh-review"));
+  document.dispose();
+
+  const reopened = await f.provider.openCustomDocument(f.uri(curationPath), backup.id);
+  ok(reopened.curationPort, "the recovered document keeps its owning-game curator");
+  ok(reopened.model.getSnapshot().conflict !== null, "recovery asks for an explicit choice first");
+  const choice = await reopened.resolveConflict("keep-local");
+  ok(choice.ok, "message" in choice ? choice.message : "");
+  deepEqual(reopened.model.serialize(), curationBefore, "the recovered buffer holds the current reviewed content");
+
+  const opened = await reopened.curationPort.dispatch({ action: "open", path: curationPath });
+  ok(opened.ok, opened.ok ? "" : opened.error.message);
+  const staged = await reopened.curationPort.dispatch({ action: "operate", operation: { kind: "blank" } });
+  ok(staged.ok, staged.ok ? "" : staged.error.message);
+  const review = await reopened.curationPort.dispatch({ action: "review" });
+  ok(review.ok, review.ok ? "" : review.error.message);
+  ok(review.value.review !== null);
+  equal(review.value.review.refusals.some((refusal) => /Save or discard/.test(refusal.message)), false, "fresh review is offered instead of trapping the accepted buffer");
+  const confirmed = await reopened.curationPort.dispatch({
+    action: "confirm", reviewId: review.value.review.id,
+    acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true,
+  });
+  ok(confirmed.ok, confirmed.ok ? "" : confirmed.error.message);
+  equal(confirmed.value.needsRecovery, false);
+  const published = f.host.bytesOf(curationPath);
+  ok(published !== undefined);
+  deepEqual(published, reopened.model.serialize(), "the reviewed current content reached disk");
+  equal(f.workspace.curationPending(curationPath), null, "the fresh publication replaces the trapped pending authority");
+  ok((await reopened.model.save()).ok, "ordinary Save is usable again");
+  reopened.dispose();
+  f.workspace.dispose();
+});
+
+test("a later edit between fresh review and publication refuses, retains the buffer and leaves disk unchanged", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  const edited = document.model.restoreVersion(curationBefore);
+  ok(edited.ok);
+  if (edited.ok) ok(document.model.undo(edited.editId).ok, "edit then Undo leaves the accepted bytes with a changed history");
+  const backup = await f.provider.backupCustomDocument(document, f.uri("backup/post-review-edit"));
+  document.dispose();
+  const reopened = await f.provider.openCustomDocument(f.uri(curationPath), backup.id);
+  ok(reopened.curationPort);
+  const choice = await reopened.resolveConflict("keep-local");
+  ok(choice.ok, "message" in choice ? choice.message : "");
+  const opened = await reopened.curationPort.dispatch({ action: "open", path: curationPath });
+  ok(opened.ok, opened.ok ? "" : opened.error.message);
+  const staged = await reopened.curationPort.dispatch({ action: "operate", operation: { kind: "blank" } });
+  ok(staged.ok, staged.ok ? "" : staged.error.message);
+  const review = await reopened.curationPort.dispatch({ action: "review" });
+  ok(review.ok, review.ok ? "" : review.error.message);
+  ok(review.value.review !== null);
+  const later = reopened.model.restoreVersion(curationAfter);
+  ok(later.ok, "a newer edit is accepted after the review was frozen");
+  const before = reopened.model.serialize();
+  const refused = await reopened.curationPort.dispatch({
+    action: "confirm", reviewId: review.value.review.id,
+    acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true,
+  });
+  ok(!refused.ok, "the frozen review refuses to publish over the newer edit");
+  deepEqual(f.host.bytesOf(curationPath), curationBefore, "the receiving boundary writes nothing");
+  deepEqual(reopened.model.serialize(), before, "the later edit is retained");
+  ok(f.workspace.curationPending(curationPath) !== null, "the accepted buffer remains guarded");
+  reopened.dispose();
   f.workspace.dispose();
 });
 

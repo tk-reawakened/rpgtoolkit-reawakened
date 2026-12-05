@@ -193,10 +193,10 @@ export async function captureCurationProject(options: TilesetCurationSessionOpti
     if (document !== undefined) {
       const snapshot = document.getSnapshot();
       const edits = workspace.pendingEdits(document);
-      const pending = allowAcceptedSave ? workspace.curationPending(path) : null;
+      const pending = workspace.curationPending(path);
+      const pendingMatchesPath = pending !== null && curationPathKey(pending.path) === key;
       const pin = pins.get(key);
-      const acceptedHead = pending !== null
-        && curationPathKey(pending.path) === key
+      const acceptedHead = allowAcceptedSave && pendingMatchesPath
         && pending.acceptedRevision === document.editRevision
         && snapshot.edits.at(-1)?.editId === pending.acceptedEditId
         && pin !== undefined && !pin.external && pin.instance === document
@@ -205,7 +205,10 @@ export async function captureCurationProject(options: TilesetCurationSessionOpti
       if (edits.busy()) return `${path} is still saving or settling an edit.`;
       if (snapshot.saving && !acceptedHead) return `${path} is still saving or settling an edit.`;
       if (snapshot.conflict !== null && !(allowAcceptedConflict && acceptedHead)) return `Resolve the external conflict in ${path} first.`;
-      if ((snapshot.dirty && !acceptedHead) || edits.holdsDraft()) return `Save or discard the pending edits in ${path} first.`;
+      // An accepted-but-unsaved replacement is reviewable current content: fresh review captures the current revision
+      // and exact bytes, and confirmation must still pass the receiving Save authority. A drifted revision or history
+      // (a newer edit, or an edit followed by Undo) must not trap the buffer behind a Save or discard it cannot use.
+      if ((snapshot.dirty && !acceptedHead && !pendingMatchesPath) || edits.holdsDraft()) return `Save or discard the pending edits in ${path} first.`;
     }
     const text = externalDocuments().get(key);
     if (text !== undefined) return `Close the host text editor for ${path} before structurally curating it; its buffer cannot accept this exact-byte history transition.`;

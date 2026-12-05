@@ -10,8 +10,8 @@ route_source: auto
 risk: high
 review: thorough
 review_source: pinned
-lenses_ran: [CurationLifeBlind, CurationLifeEdges, CurationLifeProof, CurationLifeIntent, CurationFormatsBlind, CurationFormatsEdges, CurationFormatsProof, CurationFormatsIntent]
-review_loop_iteration: 2
+lenses_ran: [CurationLifeBlind, CurationLifeEdges, CurationLifeProof, CurationLifeIntent, CurationFormatsBlind, CurationFormatsEdges, CurationFormatsProof, CurationFormatsIntent, CurationFinalLifetime, CurationFinalFormats-2, CurationFinalSurface-2, CurationFinalAcceptance, CurationCorrectiveBlind, CurationCorrectiveEdges, CurationCorrectiveProof, CurationCorrectiveIntent]
+review_loop_iteration: 4
 context:
   - "{project-root}/docs/spec/editor/tileset-curation.md"
   - "{project-root}/docs/spec/formats/native-tileset.md"
@@ -287,3 +287,88 @@ The correction owners cover storage, workspace/host Save, session authority/prov
 The VS Code bounded-read restriction in `docs/editor-features.md:408–410` remains binding. A stat preflight followed by the public whole-file API cannot cap or interrupt its transfer, and must not be advertised as `readProjectBounded`.
 
 Host acceptance follows the existing capability boundary, not invented parity: both hosts exercise the actual native non-brush inventory route and ordinary native copy/rebuild; the browser additionally proves managed-source brush preservation and a fresh stamp. Packaged VS Code must visibly refuse managed-source preparation/curation without mutation. This preserves the frozen intent and AC74/AC77; it does not authorize a new reader or defer a formerly supported capability.
+
+### Final independent review at implementation checkpoint `9413e0d2c0`
+
+Draft [PR #4473](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4473) preserves the implementation; it is not approved for merge. Independent lifetime, native-format, surface and acceptance reviewers found the corrections below. Actual wide and compact screenshots also failed the intended sheet-first hierarchy: the board controls buried the utility, and narrow cells wrapped captions one character per line. A focused native dialog will keep the underlying board/gallery mounted while making the two working sets usable.
+
+All findings are accepted within the frozen scope. These review defects are attached directly to Epic 13 and link back to #1730, keeping the story below GitHub's per-parent sub-issue limit. Each has a linked local bug ticket and belongs to the current sprint.
+
+| Finding | Issue | Required correction |
+|---|---|---|
+| L1 | #4474 | Use ordinary checkpoint reads without weakening strict managed-art reads. |
+| L2 | #4475 | Revalidate target ownership after write intent and at receiving storage. |
+| L3 | #4476 | Require a real palette write receipt before dependent inverse deletion. |
+| L4 | #4477 | Preserve pending curation provenance and Save guards through hot exit. |
+| L5 | #4478 | Receipt successful writes independently of timeline-recording warnings. |
+| L6 | #4479 | Preserve durable publication results when newer edits prevent pane refresh. |
+| F1 | #4480 | Move YAML anchors with their native member records. |
+| F2 | #4481 | Admit canonical shared managed payloads as pinned read-only dependencies. |
+| F3 | #4482 | Validate generated animation destinations before publication. |
+| F4 | #4483 | Group crop work without weakening composition budgets. |
+| F5 | #4484 | Preserve standalone YAML sequence dashes during edits. |
+| F6 | #4485 | Preserve surviving slot comments when retiring cels. |
+| F7 | #4486 | Surface the actual failing GPH donor and physical EOF line. |
+| S1 | #4487 | Prevent one live panel from mutating another panel's draft. |
+| S2 | #4488 | Bind browser recovery dismissal and publication to its receiving lifetime. |
+| S3 | #4489 | Establish a real native VS Code structural Undo boundary. |
+| S4 | #4490 | Clear host dirty state when safely discarding a failed accepted buffer. |
+| S5 | #4491 | Bind shelf curation to the current owning game and capability. |
+| S6 | #4492 | Keep gallery/autotile rendering alive across curator entry and return. |
+| S7 | #4493 | Refresh consumers after durable partial publication. |
+| S8 | #4494 | Invalidate a selected brush whose saved numeric slot was removed. |
+| S9 | #4495 | Give each pager its own pane and pending input. |
+| S10 | #4496 | Recover the intended protected file rather than always the first. |
+| S11 | #4497 | Keep confirmed group deletion without removing structural protection. |
+| S12 | #4498 | Explain untouched numeric references and racing external-file overwrite. |
+| A1 | #4499 | Recover the exact newly failed checkpoint and verify its owner/link. |
+| A2 | #4500 | Prove warm board refresh and actual return before restart/navigation. |
+| A3 | #4501 | Verify persisted asymmetric ISO pixels and both GPH sizes/transparency. |
+| A4 | #4502 | Confirm, save and reopen deduplication through the actual curator. |
+| A5 | #4503 | Verify generated TAN frames and an existing animated board consumer. |
+| A6 | #4504 | Verify saved reversed membership and isolated non-brush entry. |
+| A7 | #4505 | Check all outputs and complete checkpoint manifests after refusal. |
+| A8 | #4506 | Reach and activate compact curator controls with real keyboard input. |
+| V1 | #4507 | Give the curator a focused usable viewport at wide and compact sizes. |
+| V2 | #4508 | Preserve readable thumbnail dimensions and captions. |
+
+The next gate is joined post-correction verification, followed by both real hosts and fresh independent review. The earlier browser passes and implementation checkpoint do not waive any of these remaining checks.
+
+### 2026-12-05 — Corrective review at `d8d6f3e204`
+
+**Code review complete.** 0 decision-needed, 15 patch groups, 0 deferred, 2 rejected. Four independent lenses returned 29 individually triaged observations; no lens failed. The production checkpoint is pushed, but PR #4473 remains a draft. Locations below refer to the reviewed checkpoint. Corrections preserve the approved intent.
+
+- [x] [Review][Patch] R4-1: Canonical nested TST/TAN paths — #4513, Blind [packages/editor-model/src/tileset-curation-native.ts:220]
+- [x] [Review][Patch] R4-2: Retain generated-output claims through recovery confirmation — #4482, Blind/Edge/Proof/Intent [packages/editor-model/src/tileset-curation.ts:460]
+- [x] [Review][Patch] R4-3: Preserve durable success when recapture fails — #4479, Blind/Edge [packages/editor-model/src/tileset-curation.ts:623]
+- [x] [Review][Patch] R4-4: Synchronize model-driven pages without overwriting the other input — #4495, Blind/Edge [packages/editor-ui/src/tileset-curation-panel.tsx:186]
+- [x] [Review][Patch] R4-5: Dismiss a denied local curator without changing its lease owner's draft — #4487, Blind/Edge [packages/editor-ui/src/tileset-browser.tsx:425]
+- [x] [Review][Patch] R4-6: Keep split-webview Undo gesture namespaces independent — #4514, Blind/Edge/Proof [packages/host-vscode/src/custom-editor.ts:1289]
+- [x] [Review][Patch] R4-7: Restore exact accepted-buffer authority through provider hot exit — #4477, Blind/Edge/Proof/Intent [packages/host-vscode/src/document-backup.ts:103]
+- [x] [Review][Patch] R4-8: Abort brush reads and release the curator lease on close — #4515, Blind/Proof [packages/host-vscode/src/native-terrain-text-editor.ts:456]
+- [x] [Review][Patch] R4-9: Separate build-lock keys from filesystem project identities — #4516, Edge [packages/editor-model/src/scene-build-ownership.ts:600]
+- [x] [Review][Patch] R4-10: Migrate all host-proof consent controls — #4509, Proof [tools/editor-vscode-test/curation-proof.ts:158]
+- [x] [Review][Patch] R4-11: Challenge both receiving Save authority windows independently — #4517, Proof [packages/editor-model/test/document-history.test.ts:544]
+- [x] [Review][Patch] R4-12: Refuse deletion until a matching palette has a real write receipt — #4476, Proof [packages/editor-model/test/tileset-curation-recovery.test.ts:229]
+- [x] [Review][Patch] R4-13: Challenge post-crop and post-review output guards independently — #4482, Proof [packages/editor-model/test/tileset-curation-native.test.ts:271]
+- [x] [Review][Patch] R4-14: Exercise delivered, undelivered and superseded native Revert — #4490, Proof [packages/host-vscode/test/history-lifecycle.test.ts:327]
+- [x] [Review][Patch] R4-15: Select the second protected file through Project recovery — #4496, Proof [packages/host-vscode/test/tileset-curation-host.test.ts:594]
+
+#### Rejected
+
+- False: broad partial-publication notifications do not imply a write receipt. Actual consumers reload stored bytes or invalidate previews; the Intent reviewer withdrew this observation.
+- False: narrower source tests are not a false host-acceptance claim. This checkpoint explicitly leaves complete real-host verification open.
+
+Host-proof integration defects are tracked separately: #4510 exposes shared helpers through package exports; #4511 delays the native fixture until after legacy restart/recovery; #4512 uses VS Code's native tab navigation rather than a browser-only return control. The checkpoint observer must retain complete manifests for #4499 and #4505, including protection and receipt fields.
+
+The completed browser journeys and partial packaged-host progress do not waive these corrections. Each new evidence test needs an executed failing perturbation, restoration and passing rerun; both real hosts and a fresh independent review remain required before merge.
+
+#### Post-correction verification
+
+The joined narrow suite passes 345 tests with zero failures or skips; scoped production/test/proof type checks and ESLint pass. Executed negative controls challenge the receiving Save windows, native Revert, output claims, write receipts, page ownership, native text preservation and legacy refusal boundaries. The brush cancellation hook has no independent consumer-visible unit perturbation: disposal already prevents stale preparation from publishing. Do not count that redundant guard as an independently proven test.
+
+The full packaged VS Code journey passes (`bg_1106`): warm board refresh, hot exit, explicit recovery choice, native accepted-buffer discard, later-checkpoint recovery without overwriting the newer donor, confirmed deduplication/reopen, asymmetric ISO conversion, both GPH sizes, native copy/rebuild, and unchanged-file capability refusals. Actual wide and compact screenshots were inspected against the Connected Editor direction. Removing the curator tile selector's specificity made the real-browser caption/thumbnail geometry assertion fail (`bg_1107`); the production selector is restored. Both browser journeys then pass (`bg_1108`, 57.3s and 10.1s), as does the browser proof type check; the linked ticket store validates 839 tracker IDs. Fresh independent review remains open.
+
+Additional linked verification defects: #4518–#4523 strengthen native/legacy assertions without pinning incidental spelling; #4524 permits explicit fresh review of a recovered buffer after old save authority is revoked; #4525 makes the real proof resolve its mandatory hot-exit conflict. Existing #4444 and #4499 also cover retained-frame visibility and selecting the actual visible failed recovery row.
+
+#4526 replaces an incidental five-second native publication deadline with bounded polling and backoff. The packaged proof passes without bypassing any write or confirmation; no production deadlock workaround was added.

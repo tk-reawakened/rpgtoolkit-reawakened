@@ -321,3 +321,42 @@ void test("native output crops are grouped by source across before and after wit
   ok(before && after);
   deepEqual(after.outputs, before.outputs, "palette presentation reorder preserves exact generated file hashes and lengths");
 });
+void test("nested native outputs use canonical slash paths for still and animated members", async () => {
+  const palette = "Tiles/forest/ground.tkrtst";
+  const still = "Tiles/forest/grass.tkrtle";
+  const animated = "Tiles/forest/water.tkrtle";
+  const files = {
+    [palette]: utf8Encode(paletteText("Forest", "Tiles/forest/ground.tst", [still, animated], [
+      { slot: 1, tile: still }, { slot: 2, tile: animated, cel: "second" },
+      { slot: 3, tile: animated, cel: "unused" }, { slot: 4, tile: animated, cel: "first" },
+    ])),
+    [still]: stillTile("Grass", sampleText("Art/sheet.png")),
+    [animated]: animatedTile(),
+  };
+  const { inventory, signal } = await capture(files);
+  const checked: string[] = [];
+  const result = await plan(inventory, signal, { kind: "reorder", tilesetPath: palette, members: [still, animated] }, false,
+    async (path) => { checked.push(path); return null; });
+  ok(result.ok, result.ok ? "" : result.problems.map(({ message }) => message).join("; "));
+  ok(checked.includes("Tiles/forest/ground.tst"));
+  ok(checked.some((path) => /^Tiles\/forest\/ground\.tile-[a-f0-9]+\.tan$/.test(path)));
+  ok(!checked.some((path) => path.includes("\\") || path.includes("//")));
+});
+
+void test("a generated destination conflict introduced during crop resolution is refused without changing authored bytes", async () => {
+  const palette = "Tiles/late-conflict.tkrtst";
+  const tile = "Tiles/late-conflict.tkrtle";
+  const authored = {
+    [palette]: utf8Encode(paletteText("Late conflict", "Tiles/late-conflict.tst", [tile], [{ slot: 1, tile }])),
+    [tile]: stillTile("Late conflict", sampleText("Art/sheet.png")),
+  };
+  const { inventory, signal } = await capture(authored);
+  let conflict = false;
+  const result = await plan(inventory, signal, { kind: "reorder", tilesetPath: palette, members: [tile] }, false,
+    async (path) => conflict && path === "Tiles/late-conflict.tst" ? "A late generated destination conflict appeared." : null,
+    async (sample) => { conflict = true; return crop(sample); });
+  ok(!result.ok);
+  ok(result.problems.some(({ path, message }) => path === "Tiles/late-conflict.tst" && message === "A late generated destination conflict appeared."));
+  deepEqual(inventory.files.get(curationPathKey(palette))?.bytes, authored[palette]);
+  deepEqual(inventory.files.get(curationPathKey(tile))?.bytes, authored[tile]);
+});

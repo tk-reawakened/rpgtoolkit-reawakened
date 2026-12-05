@@ -82,13 +82,16 @@ test("wildcard matching is ASCII-insensitive and returns normalized code-unit pa
     ["Tiles/A.gph", "Tiles/b.gph", "Tiles/b/x.gph", "Tiles/z/G.GPH"],
   );
   deepEqual(matchLegacyGphReferences(["a/x.gph", "a/xy.gph", "b/x.gph"], "a/?.GPH"), ["a/x.gph"]);
+  deepEqual(matchLegacyGphReferences(["Tiles\\sub\\X.gph"], "tiles/*.gph"), ["Tiles/sub/X.gph"]);
+  deepEqual(matchLegacyGphReferences(["Tiles/sub/X.gph"], "tiles\\*.gph"), ["Tiles/sub/X.gph"]);
 });
 
 test("opening validates path extension, version and detail together", () => {
   for (const [path, data] of [
-    ["Tiles/wrong-version.tst", bytes(30, 150, [tile(150)])],
-    ["Tiles/wrong-format.iso", bytes(20, 1, [tile(1)])],
+    ["Tiles/wrong-version.tst", bytes(30, 6, [tile(6)])],
+    ["Tiles/wrong-version.iso", bytes(20, 150, [tile(150)])],
     ["Tiles/wrong-detail.tst", bytes(20, 150, [tile(150)])],
+    ["Tiles/wrong-detail.iso", bytes(30, 1, [tile(1)])],
   ] as const) {
     const opened = openLegacyTilesetDraft(path, data);
     if (opened.ok) throw new Error(`expected extension/version/detail refusal for ${path}`);
@@ -116,7 +119,7 @@ test("insert, forward/backward final-position moves, delete and first-survivor d
   const deleted = deleteLegacyTile(cleaned.value, 2);
   if (!deleted.ok) throw new Error(deleted.error.message);
   deepEqual([...model(output(deleted.value)).tiles.map((item) => item.pixels[0])], [1, 3]);
-  deepEqual([...model(output(target)).residue], [9, 8]);
+  deepEqual([...model(output(inserted.value)).residue], [9, 8]);
   deepEqual([...model(output(source)).tiles.map((item) => item.pixels[0])], [1, 2, 3, 1]);
 });
 
@@ -195,12 +198,17 @@ test("zero, exact 32767 and overflow boundaries do not partially alter drafts", 
   deepEqual([...model(output(blank.value)).tiles[0]!.pixels], [...tile(6).pixels]);
   equal(blank.value.tileCount, 1);
   const sample = tile(6);
-  const full = draft("Tiles/full.tst", bytes(20, 6, Array.from({ length: 32_767 }, () => sample)));
+  const fullBytes = bytes(20, 6, Array.from({ length: 32_767 }, () => sample));
+  const full = draft("Tiles/full.tst", fullBytes);
   equal(full.tileCount, 32_767);
   const failed = insertLegacyBlankTile(full, 32_768);
   if (failed.ok) throw new Error("expected tile-count overflow refusal");
   equal(full.tileCount, 32_767);
   equal(full.changed, false);
+  deepEqual(output(full), fullBytes);
+  const afterRefusal = deleteLegacyTile(full, 1);
+  if (!afterRefusal.ok) throw new Error(afterRefusal.error.message);
+  equal(model(output(afterRefusal.value)).tiles.length, 32_766);
 });
 
 test("GPH strict RLE validation is all-or-nothing and preserves COLORREF detail 4/6 pixels", () => {

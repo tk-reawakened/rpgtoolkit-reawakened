@@ -455,6 +455,7 @@ export function createNativeTerrainTextEditorProvider(
       void postAssets();
       panel.onDidDispose(() => {
         disposed = true;
+        target.cancelBrushRequests?.();
         releaseVscodeTilesetCurationPort(curationPort);
         browserSubscription();
         inventoryRead?.dispose();

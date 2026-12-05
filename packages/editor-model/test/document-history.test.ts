@@ -646,6 +646,113 @@ test("curation receipts an in-flight write, retires its saved prefix, and stops 
   workspace.dispose();
 });
 
+test("before-workbench delivery refuses a curation save whose open revision changed, without touching disk", async () => {
+  const path = "Tiles/delivery-guard.tst";
+  const before = exampleTileset(1);
+  const after = exampleTileset(2);
+  const host = createMemoryPlatformServices({ files: { [path]: before } });
+  let writes = 0;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, target, bytes) {
+      if (target === path) writes += 1;
+      return host.fs.writeProject(project, target, bytes);
+    },
+  };
+  let modelSaves = 0;
+  const workspace = createDocumentWorkspace({
+    projectId: "memory-project",
+    services: { ...host, fs },
+    restoreOpenDocument: async (document, _editId, _groupId, saveReviewed) => {
+      deepEqual(document.serialize(), after, "delivery starts from the accepted buffer");
+      ok(document.restoreVersion(after).ok, "a newer same-bytes edit is accepted before the workbench save is delivered");
+      if (saveReviewed === null) throw new Error("curation delivery expected");
+      return saveReviewed();
+    },
+  });
+  const opened = await workspace.open(path);
+  ok(opened.ok);
+  const target = opened.document as typeof opened.document & { saveReviewed: (...args: never[]) => Promise<unknown> };
+  const saveReviewed = target.saveReviewed.bind(target);
+  target.saveReviewed = (...args: never[]) => { modelSaves += 1; return saveReviewed(...args); };
+  const authority: CurationPublicationAuthority = {
+    reviewId: "delivery-guard", purpose: "initial", restores: null, isCurrent: () => true,
+    unchangedPrerequisites: [], validate: async () => null, guard: async () => null, onAccepted: null,
+  };
+  const prepared = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: after, expectedBefore: before, checkpointBefore: before }],
+    { mainPath: "Main/owner.tkp", projectFolder: "" }, authority,
+  );
+  ok(prepared.ok);
+  const published = await workspace.checkpoints.publishCuration(prepared.value.id, authority);
+  ok(published.ok);
+  equal(published.value.files[0]?.status, "failed");
+  equal(published.value.files[0]?.writeReceipt, false);
+  equal(modelSaves, 0, "the changed revision is refused before the document save is delivered");
+  equal(writes, 0, "nothing reached storage");
+  deepEqual(host.bytesOf(path), before, "the disk is unchanged");
+  deepEqual(opened.document.serialize(), after, "the accepted buffer is retained");
+  ok(workspace.curationPending(path) !== null, "the pending authority is retained for fresh review or discard");
+  workspace.dispose();
+});
+
+test("receiving boundary refuses a curation write whose open revision changed after the persisted Before read", async () => {
+  const path = "Tiles/receiving-guard.tst";
+  const before = exampleTileset(1);
+  const after = exampleTileset(2);
+  const host = createMemoryPlatformServices({ files: { [path]: before } });
+  const equalBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((byte, index) => byte === b[index]);
+  let document: AnyDocument | null = null;
+  let workspace: ReturnType<typeof createDocumentWorkspace> | null = null;
+  let guardChecks = 0;
+  let mutations = 0;
+  let writes = 0;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, target, bytes) {
+      if (target === path) writes += 1;
+      return host.fs.writeProject(project, target, bytes);
+    },
+  };
+  workspace = createDocumentWorkspace({ projectId: "memory-project", services: { ...host, fs } });
+  const opened = await workspace.open(path);
+  ok(opened.ok);
+  document = opened.document;
+  const authority: CurationPublicationAuthority = {
+    reviewId: "receiving-guard", purpose: "initial", restores: null, isCurrent: () => true,
+    unchangedPrerequisites: [], validate: async () => null,
+    guard: async () => {
+      // The storage boundary validates, reads the persisted Before, then validates again. The second validation is
+      // where the model is mutated, proving the second authority check inside the receiving path stops the write.
+      if (workspace !== null && document !== null && workspace.curationPending(path) !== null
+        && equalBytes(document.serialize(), after)) {
+        guardChecks += 1;
+        if (guardChecks === 2) {
+          mutations += 1;
+          ok(document.restoreVersion(after).ok, "a newer same-bytes edit is accepted between the storage checks");
+        }
+      }
+      return null;
+    },
+    onAccepted: null,
+  };
+  const prepared = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: after, expectedBefore: before, checkpointBefore: before }],
+    { mainPath: "Main/owner.tkp", projectFolder: "" }, authority,
+  );
+  ok(prepared.ok);
+  const published = await workspace.checkpoints.publishCuration(prepared.value.id, authority);
+  ok(published.ok);
+  equal(published.value.files[0]?.status, "failed");
+  equal(published.value.files[0]?.writeReceipt, false);
+  equal(mutations, 1, "the guard exercised the mutated model");
+  equal(writes, 0, "the receiving boundary never forwarded the unauthorized write");
+  deepEqual(host.bytesOf(path), before, "the disk keeps the reviewed Before bytes");
+  deepEqual(document.serialize(), after, "the accepted buffer is retained");
+  ok(workspace.curationPending(path) !== null, "the pending authority is retained for fresh review or discard");
+  workspace.dispose();
+});
+
 test("curation does not receipt external equal bytes that arrive before the reviewed target write", async () => {
   const path = "Tiles/external-equal.tst";
   const before = exampleTileset(1);

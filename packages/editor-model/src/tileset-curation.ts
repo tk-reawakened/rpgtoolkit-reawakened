@@ -410,10 +410,12 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     if (targets.some((target) => /\.(?:tkrtst|tkrtle)$/i.test(target.path)) && !impact.nativeGraph.complete) refusals.push(...impact.nativeGraph.problems.map((problem) => use("(native ownership)", problem)));
     if (targets.some((target) => /\.(?:tkrtst|tkrtle)$/i.test(target.path))) refusals.push(...nativeSavedRefusals(captured));
     let footprintChanged = draft.footprintChanged;
+    let generatedOutputs: readonly { readonly path: string; readonly producer: string }[] = purpose === "initial" ? draft.generatedOutputs : [];
     if (purpose !== "initial" && targets.some((target) => /\.(?:tkrtst|tkrtle)$/i.test(target.path))) {
       const validated = await validateCurationNativeProposal({ current: captured, projectId: options.projectId, projectFolder: options.owner.projectFolder, targets, validateGeneratedOutput });
       refusals.push(...validated.problems.map((problem) => use(problem.path, problem.message)));
       footprintChanged = validated.footprintChanged;
+      generatedOutputs = validated.generatedOutputs;
     }
     const reviewFiles = [...targets];
     if (purpose === "initial") for (const path of draft.readPaths) {
@@ -457,7 +459,7 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     };
     const stale = await captured.verify(new Map());
     if (stale !== null) throw new Error(stale);
-    reviewed = { view, targets, inputs: captured, restores, repairedLegacy, generatedOutputs: purpose === "initial" ? draft.generatedOutputs : [], durableReceipts };
+    reviewed = { view, targets, inputs: captured, restores, repairedLegacy, generatedOutputs, durableReceipts };
     message = null;
   };
   const refreshRecovery = async (): Promise<readonly CheckpointGroup[]> => {
@@ -622,13 +624,13 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
       }
     } catch (error) {
       refreshWarning = `Could not refresh the published panes: ${messageOf(error)}`;
-      draft = publishedDraft;
+      draft = { ...emptyDraft(), readPaths: previous.readPaths };
     }
     undo.length = 0; redo.length = 0;
     needsRecovery = false;
     message = refreshWarning === null
       ? "Curation saved. Native generated outputs are rebuilt by the existing preview and play providers when requested."
-      : `Curation saved. ${refreshWarning} Newer edits were retained; refresh the pane after saving or discarding them.`;
+      : `Curation saved. ${refreshWarning} Reopen the tileset after confirming the original game is available; the saved result is durable, and the prior panes are no longer editable.`;
   };
 
   const paneSnapshot = async (pane: PaneDraft | null): Promise<CurationPane | null> => {

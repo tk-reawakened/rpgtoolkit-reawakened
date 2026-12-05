@@ -219,11 +219,12 @@ async function validateOutputs(
       if (!plan.ok) return { ok: false, problems: plan.problems.map((problem) => ({ path: `${set.path}:${problem.path}`, message: problem.message })) };
       const link = linkFor({ projectFolder: "" }, "tiles", set.tileset.outputBinding.target);
       if (!link.inside) return failure(`${set.path}.outputBinding.target`, "Generated tilesets must have a .tst destination under Tiles/.");
-      const tstPath = `${reservedFolder({ projectFolder }, "tiles")}/${link.reference}`;
+      const tstReference = link.reference.replaceAll("\\", "/");
+      const tstPath = `${reservedFolder({ projectFolder }, "tiles")}/${tstReference}`;
       const expectedPaths = [tstPath];
       for (const member of members) {
         if (member.tile.visual.timeline === undefined) continue;
-        const names = await sceneTileAnimationNames(tstPath, link.reference, member.path);
+        const names = await sceneTileAnimationNames(tstPath, tstReference, member.path);
         expectedPaths.push(names.path);
       }
       for (const path of expectedPaths) {

@@ -1225,9 +1225,16 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       // The workspace's reviewed discard must be carried by native Revert so VS Code clears its own dirty state only
       // after exact-revision validation succeeds. Ordinary Revert retains its existing save-point behavior.
       if (await document.runReviewedRevertFromWorkbench()) return;
+      const workspace = workspaceFor(folderOfDocument(document)).workspace;
+      const pendingCuration = workspace.curationPending(document.model.identity.path);
+      if (pendingCuration !== null) {
+        const discarded = await workspace.discardCurationPending(document.model.identity.path, pendingCuration.acceptedEditId);
+        if (!discarded.ok) throw new Error(discarded.reason === "failed" ? discarded.failure.message : "The curation buffer was not discarded.");
+        return;
+      }
       const unsettled = await document.settleViews("query");
       if (unsettled !== null) throw new Error(`Could not revert ${document.model.identity.path}: ${unsettled}. Nothing was reverted.`);
-      const result = await workspaceFor(folderOfDocument(document)).workspace.revert(document.model, "confirmed");
+      const result = await workspace.revert(document.model, "confirmed");
       if (!result.ok) throw new Error(result.reason === "failed" ? result.failure.message : "The document was not reverted.");
       // Only a revert that really reloaded the file discards what the author typed against the old version.
       await document.settleViews("revert");
@@ -1286,7 +1293,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         ...(saveLock === undefined ? {} : { saveLock }),
       }), (message) => { void webview.postMessage(message); });
       let disposed = false;
-      const coalesceScope = document.model.identity.key;
+      const coalesceScope = `webview:${++nextWebviewEditScope}`;
       const messages = webview.onDidReceiveMessage(async (message: unknown) => {
         if (disposed) return;
         if (typeof message === "object" && message !== null && "type" in message && message.type === "tileset-curation") {

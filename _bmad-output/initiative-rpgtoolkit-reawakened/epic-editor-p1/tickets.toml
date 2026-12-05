@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 114
+next_id = 167
 
 [[entry]]
 id = 2
@@ -1104,5 +1104,429 @@ id = 113
 tracker_id = "#4472"
 type = "bug"
 title = "Completed native brush stamps report cancellation when their anchor resets"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 114
+tracker_id = "#4474"
+type = "bug"
+title = "Use ordinary checkpoint reads without requiring managed-art capabilities"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 115
+tracker_id = "#4475"
+type = "bug"
+title = "Recheck curation target ownership after recording write intent"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 116
+tracker_id = "#4476"
+type = "bug"
+title = "Require a palette write receipt before inverse tile deletion"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 117
+tracker_id = "#4477"
+type = "bug"
+title = "Preserve pending curation authority across VS Code hot exit"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 118
+tracker_id = "#4478"
+type = "bug"
+title = "Receipt successful closed writes when timeline recording fails"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 119
+tracker_id = "#4479"
+type = "bug"
+title = "Report durable curation publication before pane refresh"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 120
+tracker_id = "#4480"
+type = "bug"
+title = "Keep YAML anchors attached to reordered native members"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 121
+tracker_id = "#4481"
+type = "bug"
+title = "Allow strict reads of shared managed payloads for nested games"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 122
+tracker_id = "#4482"
+type = "bug"
+title = "Validate generated animation destinations before native copy publication"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 123
+tracker_id = "#4483"
+type = "bug"
+title = "Group managed crop work before charging composition budgets"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 124
+tracker_id = "#4484"
+type = "bug"
+title = "Keep standalone YAML sequence dashes with native members"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 125
+tracker_id = "#4485"
+type = "bug"
+title = "Preserve slot comments when retiring animated cels"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 126
+tracker_id = "#4486"
+type = "bug"
+title = "Identify the failing GPH donor and physical EOF line"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 127
+tracker_id = "#4487"
+type = "bug"
+title = "Protect a curator draft from commands in another live panel"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 128
+tracker_id = "#4488"
+type = "bug"
+title = "Guard browser recovery dismissal and receiving lifetime"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 129
+tracker_id = "#4489"
+type = "bug"
+title = "Establish a real VS Code Undo boundary for structural curation"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 130
+tracker_id = "#4490"
+type = "bug"
+title = "Clear native VS Code dirty state when discarding a failed curation buffer"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 131
+tracker_id = "#4491"
+type = "bug"
+title = "Bind shelf curation to the game currently being browsed"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 132
+tracker_id = "#4492"
+type = "bug"
+title = "Preserve gallery rendering across curator entry and return"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 133
+tracker_id = "#4493"
+type = "bug"
+title = "Refresh consumers after partially successful curation publication"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 134
+tracker_id = "#4494"
+type = "bug"
+title = "Invalidate a board brush whose saved tileset slot was removed"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 135
+tracker_id = "#4495"
+type = "bug"
+title = "Bind each curator pager to its own pane and input"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 136
+tracker_id = "#4496"
+type = "bug"
+title = "Choose the intended protected file in checkpoint recovery"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 137
+tracker_id = "#4497"
+type = "bug"
+title = "Retain checkpoint deletion after structural review protection"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 138
+tracker_id = "#4498"
+type = "bug"
+title = "Explain numeric-reference and external-overwrite consequences before confirmation"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 139
+tracker_id = "#4499"
+type = "bug"
+title = "Recover the newly failed TST checkpoint in the packaged proof"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 140
+tracker_id = "#4500"
+type = "bug"
+title = "Prove live packaged board refresh before restarting or reopening"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 141
+tracker_id = "#4501"
+type = "bug"
+title = "Check converted persisted ISO and GPH pixels through both hosts"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 142
+tracker_id = "#4502"
+type = "bug"
+title = "Confirm and reopen deduplication through the actual curator"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 143
+tracker_id = "#4503"
+type = "bug"
+title = "Verify generated native animation files and existing animated consumers"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 144
+tracker_id = "#4504"
+type = "bug"
+title = "Prove saved brush reorder and isolated non-brush entry"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 145
+tracker_id = "#4505"
+type = "bug"
+title = "Verify all managed-refusal outputs and checkpoint manifests stay unchanged"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 146
+tracker_id = "#4506"
+type = "bug"
+title = "Exercise compact curator commands using real keyboard navigation"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 147
+tracker_id = "#4507"
+type = "bug"
+title = "Give curation a focused usable viewport instead of burying it under board controls"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 148
+tracker_id = "#4508"
+type = "bug"
+title = "Keep curation thumbnails and captions readable at chosen column widths"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 149
+tracker_id = "#4509"
+type = "bug"
+title = "Fix curation correction integration build failures"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 150
+tracker_id = "#4510"
+type = "bug"
+title = "Use package exports for shared curation host-proof helpers"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 151
+tracker_id = "#4511"
+type = "bug"
+title = "Isolate the native curation fixture from the packaged legacy recovery restart"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 152
+tracker_id = "#4512"
+type = "bug"
+title = "Use VS Code native tab navigation when returning from curation artwork proof"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 153
+tracker_id = "#4513"
+type = "bug"
+title = "Canonicalize nested native curation generated-output paths"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 154
+tracker_id = "#4514"
+type = "bug"
+title = "Keep custom-editor Undo gestures scoped to each webview"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 155
+tracker_id = "#4515"
+type = "bug"
+title = "Cancel native brush reads when disposing the terrain editor panel"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 156
+tracker_id = "#4516"
+type = "bug"
+title = "Keep build-lock identifiers separate from bound filesystem project identity"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 157
+tracker_id = "#4517"
+type = "bug"
+title = "Prove revocation at both receiving curation Save authority boundaries"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 158
+tracker_id = "#4518"
+type = "bug"
+title = "Exercise comment commas before native flow-sequence separators"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 159
+tracker_id = "#4519"
+type = "bug"
+title = "Test native insertion semantics without pinning incidental quote or error wording"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 160
+tracker_id = "#4520"
+type = "bug"
+title = "Exercise backslash normalization in legacy curation tests"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 161
+tracker_id = "#4521"
+type = "bug"
+title = "Isolate legacy tileset version and detail refusal fixtures"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 162
+tracker_id = "#4522"
+type = "bug"
+title = "Assert residue on the edited legacy curation draft"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 163
+tracker_id = "#4523"
+type = "bug"
+title = "Observe legacy curation bytes after refused overflow"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 164
+tracker_id = "#4524"
+type = "bug"
+title = "Allow fresh review of recovered curation buffers with revoked authority"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 165
+tracker_id = "#4525"
+type = "bug"
+title = "Resolve the native hot-exit conflict before continuing the curation proof"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 166
+tracker_id = "#4526"
+type = "bug"
+title = "Wait for asynchronous native curation publication with bounded backoff"
 after = [5]
 hitl = false

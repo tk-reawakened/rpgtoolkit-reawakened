@@ -43,13 +43,14 @@ test("custom editor change notifications reach each registered view type without
   equal(sourceListeners.length, 0);
 });
 
-void test("coalesced edit keys are namespaced only when string-valued", () => {
+void test("coalesced edit keys are namespaced per webview for the same document", () => {
   const edit = { type: "edit", command: { type: "edit-field" }, requestId: "edit-1", coalesce: "fight background:music:1" } as const;
-  const firstRealm = scopeEditorHostRequest(edit, "webview:1");
-  const secondRealm = scopeEditorHostRequest(edit, "webview:2");
-  if (firstRealm.type !== "edit" || secondRealm.type !== "edit") throw new Error("edit request lost its discriminant");
-  equal(firstRealm.coalesce, "webview:1:fight background:music:1");
-  equal(secondRealm.coalesce, "webview:2:fight background:music:1");
+  const firstView = scopeEditorHostRequest(edit, "webview:1");
+  const secondView = scopeEditorHostRequest(edit, "webview:2");
+  if (firstView.type !== "edit" || secondView.type !== "edit") throw new Error("edit request lost its discriminant");
+  equal(firstView.coalesce, "webview:1:fight background:music:1");
+  equal(secondView.coalesce, "webview:2:fight background:music:1");
+  equal(firstView.coalesce === secondView.coalesce, false, "the same local gesture token from two views must produce separate native undo entries");
   const invalidEdit = { ...edit, coalesce: Symbol("invalid") } as unknown as typeof edit;
   equal(scopeEditorHostRequest(invalidEdit, "webview:1"), invalidEdit);
   equal(scopeEditorHostRequest({ type: "ready" }, "webview:1").type, "ready");

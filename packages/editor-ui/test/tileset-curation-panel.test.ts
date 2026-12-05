@@ -9,6 +9,9 @@ import { readTileset, tilesetDetail, utf8Decode, utf8Encode, writeTileset } from
 import { readTileset as readNativeTileset } from "@tk-reawakened/native-data";
 import { exampleMain } from "./fixtures.ts";
 import type { ViewHandle } from "../src/mount.ts";
+import { createElement, render } from "preact";
+import { createBrowserSession } from "../dist/brush.js";
+import { TilesetBrowser } from "../dist/tileset-browser.js";
 import type { TilesetCurationPanelProps } from "../src/tileset-curation-panel.tsx";
 
 const painted = new WeakMap<HTMLCanvasElement, ImageData>();
@@ -355,6 +358,94 @@ test("each pane keeps its own pending page start and registered page action", as
     equal(view.snapshots.at(-1)?.left?.pageStart, 65);
     equal(view.snapshots.at(-1)?.right?.pageStart, 33);
   } finally { view.dispose(); }
+});
+
+test("model-driven undo and final-page deletion synchronize the pane page input", async () => {
+  const tiles = Array.from({ length: 65 }, (_, index) => index + 10);
+  const f = fixture({ [A]: sheet(tiles), [B]: sheet(tiles) });
+  const view = await mountPanel(f.port);
+  try {
+    const right = view.root.querySelector<HTMLElement>('[aria-label="Right tileset"]')!;
+    await enter(right.querySelector<HTMLSelectElement>("select")!, B);
+    await flush(view);
+    await enter(right.querySelector<HTMLInputElement>(".tkr-curation-pages input")!, "33");
+    const left = view.root.querySelector<HTMLElement>('[aria-label="Left tileset"]')!;
+    await enter(left.querySelector<HTMLInputElement>(".tkr-curation-pages input")!, "65");
+    await act(() => button(left, "Show page").click());
+    await flush(view);
+    await act(() => left.querySelector<HTMLButtonElement>(".tkr-curation-tile")!.click());
+    await flush(view);
+    await click(view, "Delete");
+    equal(left.querySelector(".tkr-curation-pages span")?.textContent, "64–64 of 64");
+    await click(view, "Undo");
+    equal(left.querySelector(".tkr-curation-pages span")?.textContent, "65–65 of 65");
+    await act(() => button(left, "Show page").click());
+    await flush(view);
+    deepEqual(view.requests.at(-1), { action: "page", pane: "left", start: 65 });
+    equal(right.querySelector<HTMLInputElement>(".tkr-curation-pages input")?.value, "33", "the other pane's unsubmitted page edit remains intact");
+    await act(() => button(right, "Show page").click());
+    await flush(view);
+    deepEqual(view.requests.at(-1), { action: "page", pane: "right", start: 33 });
+    await act(() => left.querySelector<HTMLButtonElement>(".tkr-curation-tile")!.click());
+    await flush(view);
+    await click(view, "Delete");
+    equal(left.querySelector(".tkr-curation-pages span")?.textContent, "64–64 of 64");
+    await act(() => button(left, "Show page").click());
+    await flush(view);
+    deepEqual(view.requests.at(-1), { action: "page", pane: "left", start: 64 });
+  } finally { view.dispose(); }
+});
+
+test("a curator denied by another editor can be locally cancelled without affecting that draft", async () => {
+  const f = fixture();
+  const first = await mountPanel(f.port);
+  const deniedPort: TilesetCurationPanelProps["port"] = {
+    dispatch: async () => platformError("permission-denied", "Another editor holds the active curation lease."),
+  };
+  const denied = await mountPanel(deniedPort);
+  try {
+    ok(denied.root.querySelector('[role="status"]')?.textContent?.length);
+    deepEqual(denied.requests, [{ action: "open", path: A }]);
+    await click(denied, "Cancel");
+    equal(denied.closeCount, 1);
+    deepEqual(denied.requests, [{ action: "open", path: A }], "local Cancel must not dispatch a lease-protected cancel");
+
+    const left = first.root.querySelector<HTMLElement>('[aria-label="Left tileset"]')!;
+    await act(() => left.querySelectorAll<HTMLButtonElement>(".tkr-curation-tile")[1]!.click());
+    await flush(first);
+    await click(first, "Delete");
+    equal(first.snapshots.at(-1)?.left?.tileCount, 2, "the owning editor's draft remains usable");
+  } finally { denied.dispose(); first.dispose(); }
+});
+
+test("Escape closes a denied modal through the registered Cancel command", async () => {
+  const f = fixture();
+  const requests: CurationRequest[] = [];
+  const port: TilesetCurationPanelProps["port"] = {
+    dispatch: async (request) => {
+      requests.push(request);
+      return platformError("permission-denied", "Another editor holds the active curation lease.");
+    },
+  };
+  const root = document.createElement("div");
+  document.body.append(root);
+  const session = createBrowserSession({ selection: null, path: A, scrollTop: 0, autotileMarks: [] });
+  await act(() => render(createElement(TilesetBrowser, {
+    context: { session, fs: f.services.fs, layout: { projectFolder: "" }, curationPort: port },
+  }), root));
+  try {
+    await flush({ settled: async () => {} });
+    await click({ root, settled: async () => {} }, "Curate tilesets");
+    const dialog = root.querySelector<HTMLDialogElement>("dialog");
+    ok(dialog?.open, "curator uses an open native modal");
+    await act(() => { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); });
+    await flush({ settled: async () => {} });
+    equal(dialog.open, false);
+    deepEqual(requests, [{ action: "open", path: A }], "Escape dismisses locally without dispatching Cancel to the leased host");
+  } finally {
+    render(null, root);
+    root.remove();
+  }
 });
 
 test("empty and whitespace-only GPH input never dispatches import or export", async () => {

@@ -226,7 +226,7 @@ visual: {transparent: {mode: alpha}, sample: {file: Tiles/sheet.png, rect: [0, 0
   ok(missingPaletteReceipt.notices.some((entry) => entry.path === palettePath && /durable receipt/i.test(entry.message)));
 });
 
-test("remaining recovery requires a real palette receipt before a dependent deletion", async () => {
+test("remaining recovery stages a matching unreceipted palette receipt before its dependent deletion", async () => {
   const palettePath = "Tiles/set.tkrtst"; const copiedTile = "Tiles/copy.tkrtle";
   const before = utf8Encode(`contract: tileset
 version: 1.0.0-pre.2
@@ -265,7 +265,7 @@ visual: {transparent: {mode: alpha}, sample: {file: Tiles/sheet.png, rect: [0, 0
   const original = utf8Encode(new TextDecoder().decode(copy).replace("name: Copy", "name: Old"));
   const plan = await planCurationRecovery({
     source: group([
-      { path: palettePath, before: "palette-before", after: "palette-after", status: "failed", writeReceipt: false, message: null },
+      { path: palettePath, before: "palette-before", after: "palette-after", status: "written", writeReceipt: false, message: null },
       { path: copiedTile, before: "tile-before", after: null, status: "pending", writeReceipt: false, message: null, dependsOn: [palettePath] },
     ]),
     versions: [{ path: palettePath, before, after }, { path: copiedTile, before: copy, after: null }],
@@ -274,9 +274,10 @@ visual: {transparent: {mode: alpha}, sample: {file: Tiles/sheet.png, rect: [0, 0
   });
   const palette = plan.targets.find((target) => target.path === palettePath)!;
   const tileTarget = plan.targets.find((target) => target.path === copiedTile)!;
-  deepEqual(palette.bytes, after);
+  deepEqual(palette.bytes, after, "matching bytes without a write receipt must stage a same-buffer palette receipt");
+  deepEqual(palette.expectedBefore, after);
   equal(tileTarget.bytes, null);
-  deepEqual(tileTarget.dependsOn, [palettePath]);
+  deepEqual(tileTarget.dependsOn, [palettePath], "the standalone tile deletion is gated on the newly written palette receipt");
 });
 
 test("recovery validates both saved and authoritative-unsaved versions of unrelated legacy documents", async () => {

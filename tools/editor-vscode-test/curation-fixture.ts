@@ -1,4 +1,4 @@
-import { createEmptyBoard, newProjectMainFile, tilesetDetail, writeBoard, writeMainFile, writeSingleTile, writeTileset, type TilesetTile } from "@tk-reawakened/core";
+import { createEmptyBoard, newProjectMainFile, tilesetDetail, writeAnimation, writeBoard, writeMainFile, writeSingleTile, writeTileset, type TilesetTile } from "@tk-reawakened/core";
 import { encodeScenePng } from "@tk-reawakened/editor-model";
 import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
@@ -12,6 +12,8 @@ export const CURATION_GPH_16 = "Tiles/import-16-a.gph";
 export const CURATION_GPH_16_B = "Tiles/import-16-b.gph";
 export const CURATION_GPH_32 = "Tiles/import-32.gph";
 export const CURATION_REFERENCE_BOARD = "Boards/curation-reference.brd";
+export const CURATION_DEDUPE = "Tiles/curation-dedupe.tst";
+export const CURATION_DEDUPE_BOARD = "Boards/curation-dedupe-reference.brd";
 export const CURATION_NATIVE_SCENE = "Boards/curation-native.tkrscn";
 export const CURATION_NATIVE_ANIMATED = "Tiles/curation-animated.tkrtst";
 export const CURATION_NATIVE_TARGET = "Tiles/curation-native-target.tkrtst";
@@ -81,18 +83,25 @@ function gph(path: string, size: 16 | 32, color: readonly [number, number, numbe
 
 /** Minimal authored assets with distinct colors, exact duplicates, residue and a boundary board reference. */
 export function curationFixtureFiles(): readonly CurationFixtureFile[] {
-  const red = rgbTile([211, 37, 51]);
+  const red = rgbTile([211, 37, 51], 32, 177);
   const blue = rgbTile([23, 71, 199]);
   const green = rgbTile([31, 177, 83]);
-  const square16 = rgbTile([17, 33, 65], 16, 177);
-  const square32 = rgbTile([211, 19, 97], 32, 233);
+  const square16 = rgbTile([17, 33, 65], 16, 0);
+  const square32 = rgbTile([211, 19, 97], 32, 0);
   const board = writeBoard({
     ...createEmptyBoard(),
     sizeX: 2, sizeY: 2, sizeL: 1, layerTitles: ["", ""],
     lut: ["", "curation-a.tst2", "curation-a.tst3"], tileMatrix: [1, 2, 0, 0],
     tileRuns: [{ lutIndex: 1, count: 1, marker: false }, { lutIndex: 2, count: 1, marker: false }, { lutIndex: 0, count: 2, marker: true }],
   });
+  const dedupeBoard = writeBoard({
+    ...createEmptyBoard(),
+    sizeX: 1, sizeY: 1, sizeL: 1, layerTitles: ["", ""],
+    lut: ["", "curation-dedupe.tst3"], tileMatrix: [1],
+    tileRuns: [{ lutIndex: 1, count: 1, marker: false }],
+  });
   if (!board.ok) throw new Error(`Cannot create curation reference board: ${board.error.message}`);
+  if (!dedupeBoard.ok) throw new Error(`Cannot create dedupe reference board: ${dedupeBoard.error.message}`);
   return [
     saveSet(CURATION_A, 20, 1, [red, blue, blue], new Uint8Array([0x43, 0x55, 0x52])),
     saveSet(CURATION_B, 20, 1, [green, rgbTile([233, 191, 29])], new Uint8Array([0x44, 0x4f, 0x4e])),
@@ -102,6 +111,8 @@ export function curationFixtureFiles(): readonly CurationFixtureFile[] {
     gph(CURATION_GPH_16, 16, [87, 143, 219]),
     gph(CURATION_GPH_16_B, 16, [147, 53, 229]),
     gph(CURATION_GPH_32, 32, [191, 73, 151]),
+    saveSet(CURATION_DEDUPE, 20, 1, [red, blue, blue], new Uint8Array([0x44, 0x45, 0x44])),
+    { path: CURATION_DEDUPE_BOARD, bytes: dedupeBoard.value },
     { path: CURATION_REFERENCE_BOARD, bytes: board.value },
   ];
 }
@@ -193,8 +204,8 @@ visual:
 version: 1.0.0-pre.2
 projection: 2d
 size: {width: 3, height: 1}
-floors: [{id: ground, tiles: [[3, 1]]}]
-tilePalette: [{}, {tile: ${CURATION_NATIVE_TILE}}]
+floors: [{id: ground, tiles: [[1, 1], [1, 2], [1, 1]]}]
+tilePalette: [{}, {tile: ${CURATION_NATIVE_TILE}}, {tile: ${CURATION_NATIVE_ANIMATION}}]
 start: {x: 16, y: 31, floor: ground}
 `);
   return { ordinary: [

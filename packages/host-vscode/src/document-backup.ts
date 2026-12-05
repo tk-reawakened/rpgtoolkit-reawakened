@@ -1,4 +1,4 @@
-import { kindById, markRecoveredDocumentDirty, type AnyDocument, type ApplyOptions, type ApplyResult, type CurationPendingState, type HeldText, type ConflictChoice, type ConflictResult, type DocumentIdentity, type DocumentKind, type DocumentSnapshot, type DocumentStorage, type ExternalCheck, type ExternalChange, type HistoryReason, type HistoryResult, type OpenError, type RevertResult, type SaveFailure, type SaveOptions, type SaveResult } from "@tk-reawakened/editor-model";
+import { BinaryDocument, kindById, markRecoveredDocumentDirty, type AnyDocument, type ApplyOptions, type ApplyResult, type CurationPendingState, type HeldText, type ConflictChoice, type ConflictResult, type DocumentIdentity, type DocumentKind, type DocumentSnapshot, type DocumentStorage, type ExternalCheck, type ExternalChange, type HistoryReason, type HistoryResult, type OpenError, type RevertResult, type SaveFailure, type SaveOptions, type SaveResult } from "@tk-reawakened/editor-model";
 import type { PlatformResult } from "@tk-reawakened/platform-services";
 
 /**
@@ -9,7 +9,7 @@ const HELD_ENVELOPE = "TKR-HELD-TEXT-1\n";
 const BACKUP_ENVELOPE = "TKR-DOCUMENT-BACKUP-2\n";
 
 /** The bytes VS Code keeps for `document`, its held field text, and pending reviewed curation authority. */
-export function encodeBackup(document: Pick<AnyDocument, "serialize" | "getSnapshot">, pending: CurationPendingState | null = null): Uint8Array {
+export function encodeBackup(document: Pick<AnyDocument, "serialize" | "getSnapshot" | "editRevision">, pending: CurationPendingState | null = null): Uint8Array {
   const bytes = document.serialize();
   const snapshot = document.getSnapshot();
   const held = parseHeldText("heldText" in snapshot ? snapshot.heldText : {});
@@ -21,7 +21,16 @@ export function encodeBackup(document: Pick<AnyDocument, "serialize" | "getSnaps
     out.set(bytes, head.length);
     return out;
   }
-  const head = new TextEncoder().encode(`${BACKUP_ENVELOPE}${JSON.stringify({ held, pending })}\n`);
+  const headEditId = snapshot.edits.at(-1)?.editId ?? null;
+  const serializedPending = {
+    ...pending,
+    acceptedBuffer: [...pending.acceptedBuffer],
+    reviewedDisk: pending.reviewedDisk === null ? null : [...pending.reviewedDisk],
+    authorityExactAtBackup: pending.authorityExactAtBackup
+      && document.editRevision === pending.acceptedRevision
+      && headEditId === pending.acceptedEditId,
+  };
+  const head = new TextEncoder().encode(`${BACKUP_ENVELOPE}${JSON.stringify({ held, pending: serializedPending })}\n`);
   const out = new Uint8Array(head.length + bytes.length);
   out.set(head);
   out.set(bytes, head.length);
@@ -69,12 +78,22 @@ function parseHeldText(value: unknown): Readonly<Record<string, HeldText>> {
 
 function parsePendingCuration(value: unknown): CurationPendingState | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)
-    || !("path" in value) || !("groupId" in value) || !("acceptedEditId" in value) || !("acceptedRevision" in value)) return null;
+    || !("path" in value) || !("groupId" in value) || !("acceptedEditId" in value) || !("acceptedRevision" in value)
+    || !("acceptedBuffer" in value) || !("reviewedDisk" in value) || !("authorityExactAtBackup" in value)) return null;
+  const parseBytes = (candidate: unknown): Uint8Array | null => Array.isArray(candidate)
+    && candidate.every((byte) => typeof byte === "number" && Number.isInteger(byte) && byte >= 0 && byte <= 255)
+    ? Uint8Array.from(candidate)
+    : null;
+  const acceptedBuffer = parseBytes(value.acceptedBuffer);
+  const reviewedDisk = value.reviewedDisk === null ? null : parseBytes(value.reviewedDisk);
   return typeof value.path === "string" && value.path !== ""
     && typeof value.groupId === "string" && value.groupId !== ""
     && typeof value.acceptedEditId === "string" && value.acceptedEditId !== ""
     && typeof value.acceptedRevision === "number" && Number.isSafeInteger(value.acceptedRevision) && value.acceptedRevision >= 0
-    ? { path: value.path, groupId: value.groupId, acceptedEditId: value.acceptedEditId, acceptedRevision: value.acceptedRevision }
+    && acceptedBuffer !== null
+    && (value.reviewedDisk === null || reviewedDisk !== null)
+    && typeof value.authorityExactAtBackup === "boolean"
+    ? { path: value.path, groupId: value.groupId, acceptedEditId: value.acceptedEditId, acceptedRevision: value.acceptedRevision, acceptedBuffer, reviewedDisk, authorityExactAtBackup: value.authorityExactAtBackup }
     : null;
 }
 
@@ -101,24 +120,38 @@ export async function recoverDocument(kind: DocumentKind, storage: DocumentStora
   };
   const decoded = decodeBackup(backup);
   if (decoded.pending !== null && decoded.pending.path !== identity.path) throw new Error(`The curation backup authority is for ${decoded.pending.path}, not ${identity.path}.`);
-  const recovered = kind.create(recordingStorage, identity, decoded.bytes.slice());
+  const pending = decoded.pending;
+  let acceptedAuthorityCanBeRestored = false;
+  if (pending !== null && pending.authorityExactAtBackup && pending.reviewedDisk !== null
+    && sameContent(decoded.bytes, pending.acceptedBuffer)) {
+    const external = await storage.readProject(identity.projectId, identity.path);
+    acceptedAuthorityCanBeRestored = external.ok && sameContent(external.value, pending.reviewedDisk);
+  }
+  const initialBytes = acceptedAuthorityCanBeRestored ? pending!.reviewedDisk! : decoded.bytes;
+  const recovered = kind.create(recordingStorage, identity, initialBytes.slice());
   if (!recovered.ok) return recovered;
-  // A kind with a harmless command recovers through it, so the recovered document has a history; one without is dirtied directly.
-  const marker = kind.recoveryMarker(recovered.document.getSnapshot());
+  let recoveredPending = pending;
+  if (acceptedAuthorityCanBeRestored && pending !== null) {
+    const edit = recovered.document.restoreVersion(decoded.bytes, "Recover accepted curation buffer");
+    if (!edit.ok) throw new Error(`Could not restore accepted curation buffer for ${identity.path}: ${edit.rejection.message}`);
+    recoveredPending = { ...pending, acceptedEditId: edit.editId, acceptedRevision: recovered.document.editRevision };
+  } else if (pending !== null) {
+    recoveredPending = { ...pending, authorityExactAtBackup: false };
+  }
+  const marker = acceptedAuthorityCanBeRestored ? null : kind.recoveryMarker(recovered.document.getSnapshot());
   if (marker === null) {
     markRecoveredDocumentDirty(recovered.document);
   } else {
     const edit = recovered.document.apply(marker as never);
     if (!edit.ok) throw new Error(`Could not restore backup for ${identity.path}: ${edit.rejection.message}`);
   }
-  // Text a field held when the backup was taken is held again, as its own edit, so the recovered form shows it (D16.3).
   for (const [field, held] of Object.entries(decoded.held)) {
     const command = { type: "hold-field-text", field, text: held.text, message: held.message };
     if (kind.isCommand(command)) recovered.document.apply(command as never);
   }
   const guarded = new RecoveryDocument(kind, recovered.document, marker !== null, storage, () => lastRead, (bytes) => { expected = bytes; });
   await guarded.checkExternal();
-  return { ok: true, document: guarded as unknown as AnyDocument, pending: decoded.pending };
+  return { ok: true, document: guarded as unknown as AnyDocument, pending: recoveredPending };
 }
 
 /** Recover a main-file backup: `recoverDocument` for the `.gam` kind. */
@@ -130,6 +163,11 @@ export function recoverMainDocument(storage: DocumentStorage, identity: Document
 export async function resolveRecoveryConflict(document: AnyDocument, choice: ConflictChoice): Promise<ConflictResult> {
   return document instanceof RecoveryDocument ? document.resolveRecovery(choice) : document.resolveConflict(choice);
 }
+
+type ReviewedSaveOutcome = {
+  readonly saved: SaveResult;
+  readonly retirement: { readonly beforeRevision: number; readonly afterRevision: number } | null;
+};
 
 class RecoveryDocument {
   readonly kind: string;
@@ -163,6 +201,7 @@ class RecoveryDocument {
     document.subscribe(() => this.#publish());
   }
   getSnapshot(): DocumentSnapshot<unknown> { return this.#snapshot; }
+  get editRevision(): number { return this.#document.editRevision; }
   subscribe(listener: () => void): () => void { this.#listeners.add(listener); return () => { this.#listeners.delete(listener); }; }
   apply(command: unknown, options?: ApplyOptions): ApplyResult {
     if (!this.#kind.isCommand(command)) return { ok: false, rejection: { reason: "invalid", message: "This recovery document does not accept that edit." } };
@@ -248,6 +287,16 @@ class RecoveryDocument {
     const result = await this.#document.revert(expectedHead);
     if (result.ok) { this.#pending = false; this.#saveError = null; this.#publish(); }
     return result;
+  }
+  async revertReviewed(expectedHead: string, isCurrent: () => boolean): Promise<RevertResult> {
+    if (!(this.#document instanceof BinaryDocument)) return { ok: false, failure: { document: this.identity.path, kind: "changed", code: null, message: "This recovered document cannot safely discard reviewed curation." } };
+    const result = await this.#document.revertReviewed(expectedHead, isCurrent);
+    if (result.ok) { this.#pending = false; this.#saveError = null; this.#publish(); }
+    return result;
+  }
+  saveReviewed(groupId: string, reviewedDisk: { readonly bytes: Uint8Array | null }, editId: string, hasReceipt: () => boolean): Promise<ReviewedSaveOutcome> {
+    if (!(this.#document instanceof BinaryDocument)) return Promise.resolve({ saved: { ok: false, failure: { document: this.identity.path, kind: "write", code: null, message: "This recovered document cannot safely save reviewed curation." } }, retirement: null });
+    return this.#document.saveReviewed(groupId, reviewedDisk, editId, hasReceipt);
   }
   saveAs(storage: DocumentStorage, target: DocumentIdentity): Promise<SaveResult> {
     if (this.#pending && target.projectId === this.identity.projectId && target.key === this.identity.key) {
