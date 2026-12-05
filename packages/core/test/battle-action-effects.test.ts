@@ -212,9 +212,12 @@ test("actionEffect is rejected while the battle presentation is inactive", () =>
   const rig = boot(true);
   probe(rig, [
     "stockBattleUi.on = 0",
-    "stockBattle.actionEffect(\"library/effects/rune-seal.anm\", battle.fighter(1, 1))",
+    "inactiveResult = stockBattle.actionEffect(\"library/effects/rune-seal.anm\", battle.fighter(1, 1))",
+    "inactivePending = stockBattleUi.effectPending",
     "end()",
   ].join("\n"));
+  equal(rig.state().vm.globals.inactiveresult, 0, "the inactive hook rejects the call");
+  equal(rig.state().vm.globals.inactivepending, 0, "the hook queues no pending request");
   equal(activatedAnimations(rig).length, 0);
 });
 

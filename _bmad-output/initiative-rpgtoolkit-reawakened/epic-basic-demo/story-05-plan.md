@@ -404,3 +404,9 @@ replacement/finish, stale-cursor slot resolution, inactive rejection, begin rese
 `performAi` special after a prior player cursor. Final durations: attack 1.91 s, heal 1.59 s,
 support 1.67 s, stance 0.77 s, replacement/finish 1.56 s; probes 0.53–0.73 s. The fast-test exception
 is logged in docs/guardrails.md with the harness-contract reason, bound 2.5 s and #4667.
+
+Final probe pass: real `performAi` special after a stale target cursor reaches a player slot (0.63 s);
+inactive hook rejection (0.51 s); begin reset probe (0.62 s, seeds pending before finish as noted by
+review); stale slot 0.57 s. Core test typecheck passes; action-effect suite 9/9. Note: the begin test
+still seeds the pending request before finish, so it does not yet prove reset of a request queued
+after finish; that stricter case remains a known gap.
