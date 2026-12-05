@@ -547,6 +547,7 @@ function fixturePack(
   files: readonly { readonly path: string; readonly bytes: Uint8Array; readonly purpose: string }[],
   dependsOn: readonly { readonly id: string; readonly version: string }[] = [],
   selection?: Readonly<Record<string, readonly string[]>>,
+  authoring?: Readonly<Record<string, readonly string[]>>,
 ): ContentPack {
   const sorted = [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const text = JSON.stringify({
@@ -563,6 +564,7 @@ function fixturePack(
     sources: [{ id: "authored", method: "manual", tool: null, terms: null, inputs: [], modifications: "none", licence: "mit" }],
     files: sorted.map((file) => ({ path: file.path, bytes: file.bytes.byteLength, sha256: createHash("sha256").update(file.bytes).digest("hex"), purpose: file.purpose, source: "authored" })),
     ...(selection === undefined ? {} : { selection }),
+    ...(authoring === undefined ? {} : { authoring }),
   });
   return pack(id, text, Object.fromEntries(sorted.map((file) => [file.path, file.bytes])));
 }
@@ -574,6 +576,7 @@ test("only a theme may carry a selection, and its paths must be project-relative
     return parsed.ok ? "" : parsed.problems.join(" ");
   };
   match(problems(manifest({ selection: { "theme-icons": ["Bitmap/library/icons/a.png"] } })), /selection is only for kind "theme"/);
+  match(problems(manifest({ authoring: { "theme-icons": ["Tiles/stamp.tkrpack"] } })), /authoring is only for kind "theme"/);
   match(problems(manifest({ kind: "theme", selection: { "theme-icons": ["../escape.png"] } })), /\.\./);
   match(problems(manifest({ kind: "theme", selection: { "theme-icons": ["Bitmap/a.png", "bitmap/A.png"] } })), /listed twice/);
 });
@@ -584,13 +587,14 @@ test("a theme selection installs only its named dependency files through creatio
   const library = fixturePack("theme-icons", "library", [
     { path: "Bitmap/library/icons/a.png", bytes: iconA, purpose: "selected icon" },
     { path: "Bitmap/library/icons/b.png", bytes: iconB, purpose: "unselected icon" },
+    { path: "Tiles/theme-stamp.tkrpack", bytes: utf8Encode("theme stamp pack"), purpose: "editor stamp document" },
     { path: "Notices/Theme-Icons.md", bytes: utf8Encode("# Theme-Icons\n"), purpose: "notice" },
   ]);
   const projectFrame = utf8Encode("theme-frame-exact-bytes");
   const theme = fixturePack("round-theme", "theme", [
     { path: "Bitmap/theme/frame.png", bytes: projectFrame, purpose: "theme frame" },
     { path: "Notices/round-theme.md", bytes: utf8Encode("# round-theme\n"), purpose: "notice" },
-  ], [{ id: "theme-icons", version: "1.0.0" }], { "theme-icons": ["Bitmap/library/icons/a.png"] });
+  ], [{ id: "theme-icons", version: "1.0.0" }], { "theme-icons": ["Bitmap/library/icons/a.png"] }, { "theme-icons": ["Tiles/theme-stamp.tkrpack"] });
   const catalog: ContentCatalog = { release: "theme-test", packs: [library, theme] };
 
   const planned = planContentInstall(catalog, ["round-theme"]);
@@ -600,6 +604,7 @@ test("a theme selection installs only its named dependency files through creatio
   ok(paths.includes("Bitmap/library/icons/a.png"));
   ok(paths.includes("Notices/Theme-Icons.md"), "the dependency notice is matched case-insensitively and keeps its manifest spelling");
   ok(paths.includes("Bitmap/theme/frame.png"));
+  ok(paths.includes("Tiles/theme-stamp.tkrpack"), "an authored editor stamp is installed in the authoring project");
   ok(!paths.includes("Bitmap/library/icons/b.png"), "an unselected dependency file is not installed");
   const verified = await verifyContentInstall(planned.plan);
   ok(verified.ok, verified.ok ? "" : verified.message);
@@ -611,6 +616,14 @@ test("a theme selection installs only its named dependency files through creatio
   const refused = planContentInstall({ release: "theme-test", packs: [library, missing] }, ["round-theme"]);
   ok(!refused.ok);
   if (!refused.ok) match(refused.problems.join(" "), /does not contain/);
+
+  const missingAuthoring = fixturePack("round-theme", "theme", [
+    { path: "Bitmap/theme/frame.png", bytes: projectFrame, purpose: "theme frame" },
+    { path: "Notices/round-theme.md", bytes: utf8Encode("# round-theme\n"), purpose: "notice" },
+  ], [{ id: "theme-icons", version: "1.0.0" }], {}, { "theme-icons": ["Tiles/missing.tkrpack"] });
+  const missingAuthoringPlan = planContentInstall({ release: "theme-test", packs: [library, missingAuthoring] }, ["round-theme"]);
+  ok(!missingAuthoringPlan.ok);
+  if (!missingAuthoringPlan.ok) match(missingAuthoringPlan.problems.join(" "), /authoring names Tiles\/missing\.tkrpack/);
 
   const nonDependency = fixturePack("round-theme", "theme", [
     { path: "Bitmap/theme/frame.png", bytes: projectFrame, purpose: "theme frame" },
@@ -676,6 +689,7 @@ test("a theme selection installs only its named dependency files through creatio
   const installedB = await host.fs.read("Bitmap/library/icons/b.png");
   ok(installedA.ok && Buffer.from(installedA.value).equals(Buffer.from(iconA)));
   equal(installedB.ok, false, "the unselected icon was never written");
+  ok((await host.fs.read("Tiles/theme-stamp.tkrpack")).ok, "the editor stamp is written into the authoring project");
 
   const workspace = createDocumentWorkspace({ projectId: "theme-round-trip", services: host });
   const outcome = await prepareGamePackage({
@@ -703,6 +717,7 @@ test("a theme selection installs only its named dependency files through creatio
   ok(exportedA !== undefined, "the selected dependency file is exported");
   if (exportedA !== undefined) ok(Buffer.from(exportedA).equals(Buffer.from(iconA)), "its bytes and path are unchanged, so references stay valid");
   ok(!exported.has("Bitmap/library/icons/b.png"));
+  ok(!exported.has("Tiles/theme-stamp.tkrpack"), "the exporter strips the authoring-only stamp from the runtime ZIP");
   ok(exported.has("Bitmap/theme/frame.png"));
   const notice = exported.get("Notices/Theme-Icons.md");
   ok(notice !== undefined, "the accepted notice spelling is exported");

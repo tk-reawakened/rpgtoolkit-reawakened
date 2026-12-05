@@ -71,8 +71,10 @@ export interface PackManifest {
   readonly files: readonly PackFile[];
   readonly start?: PackStart;
   readonly state?: readonly PackStateKey[];
-  /** Only for `kind: "theme"`: direct dependency id → the exact subset of that dependency's files this theme installs. */
+  /** Only for `kind: "theme"`: direct dependency id → the exact subset of that dependency's files this theme installs at runtime. */
   readonly selection?: { readonly [dependencyId: string]: readonly string[] };
+  /** Only for `kind: "theme"`: dependency files installed for authoring/editor use; may be exporter-stripped stamp docs. */
+  readonly authoring?: { readonly [dependencyId: string]: readonly string[] };
 }
 
 /** A pack whose manifest is known and whose bytes can be read. Reading is by project-relative path. */
@@ -96,7 +98,7 @@ const NOTICE_FOLDER = "Notices";
 const ROOT_FOLDERS: ReadonlySet<string> = new Set([...Object.values(ASSET_FOLDERS), NOTICE_FOLDER]);
 const START_FIELDS = ["startupPrg", "initBoard", "initChar", "menuPlugin", "fightPlugin", "fightingDisabled"] as const;
 const SOURCE_METHODS = ["procedural", "manual", "ai-assisted", "imported"];
-const TOP_LEVEL = ["schema", "schemaVersion", "id", "version", "kind", "title", "summary", "dependsOn", "compatibility", "licences", "sources", "files", "start", "state", "selection"];
+const TOP_LEVEL = ["schema", "schemaVersion", "id", "version", "kind", "title", "summary", "dependsOn", "compatibility", "licences", "sources", "files", "start", "state", "selection", "authoring"];
 
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -292,6 +294,32 @@ export function parsePackManifest(text: string): ManifestResult {
       }
     }
   }
+  const authoring = parsed["authoring"];
+  if (authoring !== undefined) {
+    if (kind !== "theme") problems.push('authoring is only for kind "theme".');
+    if (!isObject(authoring)) problems.push("authoring must be an object mapping dependency ids to file paths.");
+    else {
+      for (const [dependencyId, paths] of Object.entries(authoring)) {
+        if (!ID.test(dependencyId)) problems.push(`authoring.${dependencyId}: dependency id must be lower-case letters, digits and -.`);
+        if (!Array.isArray(paths) || paths.length === 0) {
+          problems.push(`authoring.${dependencyId} must list at least one file path.`);
+          continue;
+        }
+        const listed = new Set<string>();
+        paths.forEach((path, index) => {
+          if (typeof path !== "string" || !isText(path)) {
+            problems.push(`authoring.${dependencyId}[${index}] must be a project path.`);
+            return;
+          }
+          const pathProblem = packPathProblem(path);
+          if (pathProblem !== null) problems.push(`authoring.${dependencyId}[${index}]: ${pathProblem}`);
+          const folded = foldPath(path);
+          if (listed.has(folded)) problems.push(`authoring.${dependencyId}[${index}]: "${path}" is listed twice.`);
+          listed.add(folded);
+        });
+      }
+    }
+  }
   if (problems.length > 0) return { ok: false, problems };
   return { ok: true, manifest: parsed as unknown as PackManifest };
 }
@@ -372,12 +400,14 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
         pending.push(...found.manifest.dependsOn.map((dependency) => dependency.id));
       }
     }
-    const chosen = pack.manifest.selection;
     const direct = new Set(pack.manifest.dependsOn.map((dependency) => dependency.id));
-    if (chosen !== undefined) {
+    const collect = (chosen: { readonly [dependencyId: string]: readonly string[] } | undefined, label: "selection" | "authoring", allowStripped: boolean): Set<string> => {
+      const keys = new Set<string>();
+      if (chosen === undefined) return keys;
       for (const [dependencyId, paths] of Object.entries(chosen)) {
+        keys.add(dependencyId);
         if (!direct.has(dependencyId)) {
-          problems.push(`${pack.manifest.id} selection names ${dependencyId}, which is not one of its direct dependencies.`);
+          problems.push(`${pack.manifest.id} ${label} names ${dependencyId}, which is not one of its direct dependencies.`);
           continue;
         }
         const dependency = byId.get(dependencyId);
@@ -390,19 +420,22 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
         for (const path of paths) {
           const file = dependency.manifest.files.find((entry) => entry.path === path);
           if (file === undefined) {
-            problems.push(`${pack.manifest.id} selection names ${path}, which ${dependencyId} does not contain.`);
+            problems.push(`${pack.manifest.id} ${label} names ${path}, which ${dependencyId} does not contain.`);
             continue;
           }
-          if (exporterExcludesPath(file.path)) {
-            problems.push(`${pack.manifest.id} selection names ${path}, which the exporter strips; a theme selects playable files.`);
+          if (!allowStripped && exporterExcludesPath(file.path)) {
+            problems.push(`${pack.manifest.id} ${label} names ${path}, which the exporter strips; a runtime selection must stay playable.`);
             continue;
           }
           subset.add(file.path);
         }
       }
-    }
-    // An edge the owning theme does not restrict asks for the whole dependency, whatever other routes request.
-    for (const dependency of pack.manifest.dependsOn) if (chosen === undefined || !Object.hasOwn(chosen, dependency.id)) full.add(dependency.id);
+      return keys;
+    };
+    const selectedKeys = collect(pack.manifest.selection, "selection", false);
+    const authoringKeys = collect(pack.manifest.authoring, "authoring", true);
+    // An edge the owning theme does not restrict in either map asks for the whole dependency.
+    for (const dependency of pack.manifest.dependsOn) if (!selectedKeys.has(dependency.id) && !authoringKeys.has(dependency.id)) full.add(dependency.id);
   }
   if (problems.length > 0) return { ok: false, problems };
 
