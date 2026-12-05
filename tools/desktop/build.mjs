@@ -8,11 +8,15 @@ import { build } from "esbuild";
 import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
 
 import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
+// The shipped content must be the committed source of truth before a distribution is built (#4579).
+const contentGate = spawnSync(process.execPath, [join(root, "tools", "content", "generate.mjs"), "--check"], { stdio: "inherit" });
+if (contentGate.status !== 0) throw new Error("content is out of date; run node tools/content/generate.mjs");
 assertNoBuildOutputCollisions();
 const desktop = join(root, "packages", "runner-desktop");
 

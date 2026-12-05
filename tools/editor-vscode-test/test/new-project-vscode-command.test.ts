@@ -383,3 +383,20 @@ test("a selected folder's trailing separator does not change its existing worksp
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a conflicting Demo choice reopens the picker and keeps the other answers", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/demo-conflict")]);
+    fake.folders.add("/games/demo-conflict");
+    fake.state.answers.input.push("Demo", "Demo.gam");
+    fake.state.answers.pick.push(["basic-demo", "start-board"], ["basic-demo"]);
+    fake.state.answers.folder.push("/games/demo-conflict");
+    await run(new Map());
+    const picks = fake.state.calls.filter((call) => call[0] === "quickPick");
+    equal(picks.length, 2, "the picker is asked once more");
+    ok((picks[1]![2] as string[]).includes("start-board:unavailable"), `the conflicting item is shown unavailable: ${JSON.stringify(picks[1]![2])}`);
+    equal(fake.files.has("/games/demo-conflict/Boards/home.brd"), true, `the kept Demo choice is created: errors=${JSON.stringify(fake.state.errors)} files=${[...fake.files.keys()].filter((k) => k.includes("demo-conflict")).slice(0, 5).join(",")}`);
+    equal(fake.files.has("/games/demo-conflict/Boards/start.brd"), false);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

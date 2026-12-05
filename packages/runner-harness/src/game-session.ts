@@ -67,6 +67,12 @@ export type GameSession = {
   board(): string | null;
   /** The whole game state as of the last tick; throws before the first tick has run. */
   state(): GameState;
+  /** The state hash after the last advance. */
+  stateHash(): string;
+  /** The hash of the state when the save request was handled, or `null` before a save. */
+  savedStateHash(): string | null;
+  /** The hash on the tick a load reply was consumed, or `null` before a load. */
+  loadedStateHash(): string | null;
   /** How many menu screens are open (0 when the board is free). */
   menuScreens(): number;
   /** Script variables by lower-case name. */
@@ -147,6 +153,8 @@ export async function startGameSession(options: GameSessionOptions): Promise<Gam
   const diagnostics: string[] = [];
   const queued: InputRecord[] = [];
   let tick = 0;
+  let lastSavedHash: string | null = null;
+  let lastLoadedHash: string | null = null;
   const prefix = `${gameId}/`;
   const relative = (path: string): string => (path.startsWith(prefix) ? path.slice(prefix.length) : path);
 
@@ -155,7 +163,10 @@ export async function startGameSession(options: GameSessionOptions): Promise<Gam
       case "asset": return { tick: at, event: { kind: "asset", reqId: request.reqId, bytes: files.get(request.key) ?? bundled.get(request.key) ?? null } };
       case "playVideo": return { tick: at, event: { kind: "video.ended", reqId: request.reqId } };
       case "loadBlob": return { tick: at, event: { kind: "blob.loaded", reqId: request.reqId, bytes: await blobs.read(request.blob.area, gameId, relative(request.blob.path)) } };
-      case "saveBlob": return { tick: at, event: { kind: "blob.saved", reqId: request.reqId, ok: await blobs.write(request.blob.area, gameId, relative(request.blob.path), request.bytes) } };
+      case "saveBlob": {
+        const ok = await blobs.write(request.blob.area, gameId, relative(request.blob.path), request.bytes);
+        return { tick: at, event: { kind: "blob.saved", reqId: request.reqId, ok } };
+      }
       case "listBlobs": return { tick: at, event: { kind: "blob.listed", reqId: request.reqId, names: await blobs.list?.(request.area, gameId) ?? [] } };
       case "extension.call": return { tick: at, event: { kind: "extension.result", reqId: request.reqId, result: null } };
       case "quit": case "openUrl": case "prefetch": return null;
@@ -171,6 +182,8 @@ export async function startGameSession(options: GameSessionOptions): Promise<Gam
       remaining -= report.ticksRun;
       tick = report.tickAfter;
       for (const diagnostic of report.diagnostics) diagnostics.push(`${diagnostic.code}: ${diagnostic.file}:${diagnostic.line} ${diagnostic.message}`);
+      if (report.requests.some((request) => request.kind === "saveBlob")) lastSavedHash = report.stateHash;
+      if (report.consumed.some((record) => record.event.kind === "blob.loaded")) lastLoadedHash = report.stateHash;
       const answers: InputRecord[] = [];
       for (const request of report.requests) {
         const answered = await reply(request, report.tickAfter);
@@ -210,6 +223,9 @@ export async function startGameSession(options: GameSessionOptions): Promise<Gam
     tick: () => tick,
     board: () => runtime.observed()?.world.board?.key ?? null,
     state,
+    stateHash: () => engine.stateHash(),
+    savedStateHash: () => lastSavedHash,
+    loadedStateHash: () => lastLoadedHash,
     menuScreens: () => state().menu.screens.length,
     globals: () => state().vm.globals as Readonly<Record<string, unknown>>,
     drawnText: () => engine.drawList(0, INCLUDE).commands.flatMap((command) => (command.kind === "text" ? [command.text] : [])),

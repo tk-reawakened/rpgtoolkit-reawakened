@@ -275,6 +275,8 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
   equal(itemCount(first, "item/packed-lunch.itm"), 1, "still exactly one lunch");
   await saveAtTheMenu(first, "s");
   deepEqual((await first.blobs.list?.("saves", first.gameId)) ?? [], ["saved/s.sav"]);
+  const savedHash = first.savedStateHash();
+  ok(savedHash !== null, "the save recorded the state it wrote");
 
   // A second session over the same game files and save storage restores instead of starting over.
   const second = await boot(host, mainPath, first.blobs);
@@ -283,7 +285,11 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
   const preLoad = openingRecords(second);
   equal(second.globals()["demo_lunch_given"], 0, "the fresh session has no lunch before loading");
   equal(preLoad["demo_opening_done"], 1);
+  const freshHash = second.stateHash();
+  equal(freshHash === savedHash, false, "the fresh session is not already in the saved state");
   await loadAtTheMenu(second);
+  ok(second.loadedStateHash() !== null, "the load reply was consumed");
+  equal(second.loadedStateHash() === freshHash, false, "the loaded state differs from the fresh opening, so fields were replaced");
   equal(second.globals()["demo_lunch_given"], 1, `the load restored the lunch: ${JSON.stringify(second.drawnText())} ${JSON.stringify(second.diagnostics())}`);
   deepEqual(openingRecords(second), before, "the message and objective are restored exactly");
   equal(itemCount(second, "item/packed-lunch.itm"), 1, "the lunch is not duplicated");
