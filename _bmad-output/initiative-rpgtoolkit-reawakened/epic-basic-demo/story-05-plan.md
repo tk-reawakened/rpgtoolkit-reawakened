@@ -398,3 +398,9 @@ Measured same-tick dual-battle durations: attack 1.97 s, heal 1.92 s, support 1.
 0.98 s; replacement/finish 1.76 s. Tests now assert equal state ticks before pixel comparison, the
 caster stance is present exactly once at its slot, and the first one-shot still holds its last frame
 before replacement.
+
+Final action-effect tests (9/9, core test typecheck clean): legal attack/heal/support, stance-only,
+replacement/finish, stale-cursor slot resolution, inactive rejection, begin reset, and a real enemy
+`performAi` special after a prior player cursor. Final durations: attack 1.91 s, heal 1.59 s,
+support 1.67 s, stance 0.77 s, replacement/finish 1.56 s; probes 0.53–0.73 s. The fast-test exception
+is logged in docs/guardrails.md with the harness-contract reason, bound 2.5 s and #4667.

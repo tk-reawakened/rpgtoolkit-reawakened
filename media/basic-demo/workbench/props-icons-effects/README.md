@@ -74,12 +74,12 @@ Run results at the time of writing:
 - `packages/core/test/battle-action-effects.test.ts` uses legal Special/Items menus for attack, heal
   and support, asserts the exact slot x/y, and compares against the same resolved action with the
   effect hidden. Captures are opt-in with `BATTLE_ACTION_EFFECTS_RECORD=1`. Individual durations are
-  attack 1.94 s, heal 1.57 s, support 1.63 s, stance-only 0.77 s, replacement+finish 1.56 s. The
+  attack 1.91 s, heal 1.59 s, support 1.67 s, stance-only 0.77 s, replacement+finish 1.56 s. The
   above-one-second cases are logged in `docs/guardrails.md` under Current logged exceptions
   (fast-test, bound 2.5 s, enhancement #4667); the identical action is booted twice to isolate effect
   visibility at the same tick, plus legal menus and lifecycle teardown. Fast probes cover a stale
-  target cursor, inactive presentation rejection, begin reset, and a real enemy special after a prior
-  player cursor (0.52–0.63 s each).
+  target cursor, inactive presentation rejection, begin reset, and a real AI dispatcher special after
+  a prior player cursor (0.53–0.73 s each).
 - `packages/core/test/battle-actions.test.ts` (focused test, 101 ms) asserts exact action dispatch
   order for direct calls; it is instrumentation, not the visual claim.
 - `geometry_occlusion.mjs`: actor-only control differences are asserted; the rune lamp, stall, well and

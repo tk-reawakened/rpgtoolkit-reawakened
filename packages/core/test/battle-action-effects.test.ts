@@ -169,7 +169,8 @@ test("a second action replaces the one-shot and battle finish clears it", () => 
   const firstId = rig.state().fx.animations.find((animation) => animation.file === "library/effects/rune-seal.anm")?.id;
   rig.tick(100);
   const stillHeld = rig.state().fx.animations.find((animation) => animation.id === firstId);
-  ok(stillHeld !== undefined && stillHeld.loop !== true && stillHeld.hidden !== true, "the first one-shot still holds its last frame before replacement");
+  ok(stillHeld !== undefined && stillHeld.loop !== true && stillHeld.hidden !== true, "the first one-shot is still present before replacement");
+  equal(stillHeld.frame, stillHeld.frames.length - 1, "the first one-shot holds its final frame before replacement");
   rig.mutateNextTick((state) => { state.battle!.parties[1]![0]!.charge = 100; });
   rig.tick(30);
   attack();
@@ -178,7 +179,7 @@ test("a second action replaces the one-shot and battle finish clears it", () => 
   const secondId = rig.state().fx.animations.find((animation) => animation.file === "library/effects/rune-seal.anm")?.id;
   ok(secondId !== firstId, "the replacement effect has a new animation id");
 
-  rig.mutateNextTick((state) => { state.battle!.outcome = "win"; });
+  rig.mutateNextTick((state) => { state.battle!.outcome = 1; });
   rig.until((state) => state.menu?.screens?.length === 0 && (ui(rig)?.on ?? 1) === 0, 2000);
   rig.tick(20);
   equal(activatedAnimations(rig).length, 0, "battle finish ends the action effect");
@@ -187,9 +188,9 @@ test("a second action replaces the one-shot and battle finish clears it", () => 
 function probe(rig: UiRig, text: string): void {
   startThread(rig.state().vm, {
     ref: { kind: "inline", text, ir: IR_VERSION },
-    kind: "battle", owner: "effect-probe", source: "effect-probe", target: "effect-probe",
+    kind: "board", owner: "world", source: "effect-probe", target: "effect-probe",
   });
-  rig.tick(2);
+  rig.tick(10);
 }
 
 test("actionEffect resolves the supplied fighter slot, not a stale target cursor", () => {
@@ -235,13 +236,13 @@ test("a real enemy special uses the supplied target slot despite a prior player 
   probe(rig, [
     "stockBattleUi.targetParty = 0",
     "stockBattleUi.targetCursor = 0",
-    "stockBattle.special(battle.fighter(0, 0), battle.fighter(1, 1), \"pslime.spc\")",
+    "stockBattle.performAi(battle.fighter(0, 0), 1)",
     "end()",
   ].join("\n"));
   rig.tick(12);
   const effects = activatedAnimations(rig);
   equal(effects.length, 1);
   const effect = rig.state().fx.animations.find((animation) => animation.file === "library/effects/rune-seal.anm");
-  equal(effect?.x, 536, "the enemy action effect follows its player target, not the prior enemy cursor");
-  equal(effect?.y, 100);
+  equal(effect?.x, 536, "the AI-chosen action effect follows a player slot, not the prior enemy cursor");
+  ok([24, 100, 176].includes(effect?.y ?? -1), `the AI-chosen effect uses a player slot y (got ${effect?.y})`);
 });

@@ -221,7 +221,6 @@ function enemyBytes(name: string, key: string, values: { hp: number; canRun: num
     aiLevel: values.aiLevel ?? 0,
     weaknesses: [],
     strengths: [],
-    aiLevel: 0,
     customAi: 0,
     aiProgram: "",
     experienceReward: 5,
@@ -253,11 +252,11 @@ function characterBytes(name: string, key: string, specials: readonly string[], 
   }));
 }
 
-function moveBytes(name: string, values: { fp: number; cost: number; desc?: string; animation?: string }): Uint8Array {
+function moveBytes(name: string, values: { fp: number; cost: number; desc?: string; animation?: string | undefined }): Uint8Array {
   return unwrap(writeSpecialMove({ ...createEmptySpecialMove(), minor: 3, name, damage: values.fp, smpCost: values.cost, description: values.desc ?? "", animation: values.animation ?? "", usableInBattle: 0 }));
 }
 
-function itemBytes(name: string, values: { hp: number; smp: number; battle: number; desc?: string; animation?: string }): Uint8Array {
+function itemBytes(name: string, values: { hp: number; smp: number; battle: number; desc?: string; animation?: string | undefined }): Uint8Array {
   return unwrap(writeItem({
     ...createEmptyItem(),
     minor: 4,
