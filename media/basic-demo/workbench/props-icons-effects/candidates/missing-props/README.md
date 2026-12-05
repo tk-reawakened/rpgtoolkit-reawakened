@@ -13,9 +13,19 @@ The supplied street-prop set has no stall, so this adds one rather than replacin
 - `market-stall-matted.png` — background matted and baked contact shadow removed.
 - `market-stall-2x2.png`, `market-stall-3x3.png` — 64×64 and 96×96 grid candidates.
 - `comparison-1x.png`, `comparison-2x.png` — side by side with supplied street props at game
-  scale (1×) and 2×. The 3×3 candidate is the recommended read: at 1× it keeps the supplied
-  palette warmth, outline weight and detail density; it is a larger object than a bench or
-  hydrant, which is appropriate for a stall.
+  scale (1×) and 2×.
+- `scene-check-light-1x.png`, `scene-check-dark-1x.png`, `scene-check-light-dark.png` — the
+  3×3 candidate built through `buildScene` and rendered by the real headless engine on light
+  paving and dark road, beside the supplied bench, vending machine and hydrant (all 3,716 opaque
+  candidate pixels match exactly in each scene, zero diagnostics).
+
+The 3×3 candidate is the recommended read: at 1× it keeps the supplied palette warmth, outline
+weight and detail density. Independent review (PropsVisualReview) passed palette, outline weight,
+detail density and same-artist impression, and failed the first cut on two points: enclosed slate
+background left between posts/behind fruit, and the anchor set by image rectangle rather than the
+lowest opaque foot pixel. Both are fixed: background is keyed globally (not only border-connected)
+and the lowest opaque pixel is placed on the anchor row (`target - 2`), verified in both engine
+scenes. Re-review is required before any batch.
 
 ## How it was made
 
@@ -29,8 +39,9 @@ codex exec --skip-git-repo-check -C <tmp> -i street-props-a.png -i street-props-
 - References: the owner-supplied street-prop sheets and atlas, as visual references only; the
   sheets are not redistributed. The prompt says which trait each reference carries.
 - Terms: OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05).
-- Modifications: background matte, contact-shadow removal, BOX downscale to the 32-px grid and
-  32-colour quantisation (`adopt.py`); no hand repainting.
+- Modifications: background matte (including enclosed gaps), contact-shadow removal, BOX downscale
+  to the 32-px grid, 32-colour quantisation, and anchoring the lowest opaque foot pixel to the
+  declared anchor row (`adopt.py`); no hand repainting. References are not modified.
 - Licence: project dedication (CC0-1.0 only to the extent the project holds rights); no
   independent clearance or legal conclusion is claimed.
 

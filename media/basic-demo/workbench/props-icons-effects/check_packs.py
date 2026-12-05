@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Check only the packs this family owns. Unrelated packs in content/ are ignored by design (#4582).
+
+Schema and path rules mirror docs/design/basic-demo/release-manifest.md as written; when the 33.2
+shared validator (packages/editor-model/src/content-pack.ts) is on main, that becomes the schema
+authority and this file keeps the byte/provenance checks.
+
+Usage: python3 .../check_packs.py [--json]
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[4]
+CONTENT = ROOT / "content" / "library"
+PACK_IDS = ["archived-vehicles", "archived-street-props", "archived-lighting"]
+FAMILY = CONTENT / "archived-art.family.json"
+FOLDERS = {"Tiles", "Boards", "Chrs", "SpcMove", "Bkrounds", "Media", "Prg", "Font", "Item", "Enemy",
+           "Bitmap", "StatusE", "Misc", "Plugin", "Notices"}
+failures: list[str] = []
+facts: dict[str, object] = {}
+
+
+def fail(message: str) -> None:
+    failures.append(message)
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+manifests = {}
+for pack_id in PACK_IDS:
+    path = CONTENT / pack_id / "pack.json"
+    if not path.is_file():
+        fail(f"{pack_id}: pack.json missing")
+        continue
+    pack = json.loads(path.read_text())
+    manifests[pack_id] = pack
+    if pack.get("schema") != "tkr.content-pack" or pack.get("schemaVersion") != 1:
+        fail(f"{pack_id}: wrong schema stamp")
+    if pack.get("id") != pack_id or pack.get("kind") != "library":
+        fail(f"{pack_id}: id/kind mismatch")
+    if not isinstance(pack.get("version"), str) or not pack["version"].count(".") == 2:
+        fail(f"{pack_id}: version is not major.minor.patch")
+    licence_ids = {lic["id"] for lic in pack.get("licences", [])}
+    source_ids = {src["id"] for src in pack.get("sources", [])}
+    for src in pack.get("sources", []):
+        if src.get("licence") not in licence_ids:
+            fail(f"{pack_id}: source {src.get('id')} names unknown licence")
+        if src.get("method") not in {"procedural", "manual", "ai-assisted", "imported"}:
+            fail(f"{pack_id}: source {src.get('id')} has an unknown method")
+        if not src.get("modifications"):
+            fail(f"{pack_id}: source {src.get('id')} has no modification note")
+        if src.get("method") == "ai-assisted" and not src.get("tool"):
+            fail(f"{pack_id}: AI-assisted source {src.get('id')} has no tool record")
+    paths = [f["path"] for f in pack.get("files", [])]
+    if paths != sorted(paths):
+        fail(f"{pack_id}: files are not sorted")
+    if len(set(paths)) != len(paths):
+        fail(f"{pack_id}: duplicate file paths")
+    on_disk = {p.relative_to(CONTENT / pack_id / "files").as_posix()
+               for p in (CONTENT / pack_id / "files").rglob("*") if p.is_file()}
+    if on_disk != set(paths):
+        fail(f"{pack_id}: on-disk files differ from the manifest: {sorted(on_disk ^ set(paths))[:5]}")
+    for record in pack.get("files", []):
+        path = record["path"]
+        parts = path.split("/")
+        if path.startswith("/") or "\\" in path or ".." in parts or "." in parts or len(parts) < 2:
+            fail(f"{pack_id}: illegal path {path}")
+        elif parts[0] not in FOLDERS:
+            fail(f"{pack_id}: path {path} is outside a reserved folder")
+        if record.get("source") not in source_ids:
+            fail(f"{pack_id}: {path} names unknown source")
+        if not record.get("purpose"):
+            fail(f"{pack_id}: {path} has no purpose")
+        data = (CONTENT / pack_id / "files" / path).read_bytes()
+        if len(data) != record["bytes"] or sha(data) != record["sha256"]:
+            fail(f"{pack_id}: {path} size/hash mismatch")
+    if f"Notices/{pack_id}.md" not in paths:
+        fail(f"{pack_id}: no notice file")
+    facts[pack_id] = {"files": len(paths), "bytes": sum(f["bytes"] for f in pack["files"])}
+
+family = json.loads(FAMILY.read_text()) if FAMILY.is_file() else None
+if family is None:
+    fail("archived-art.family.json missing")
+else:
+    ids = [p["id"] for p in family.get("packs", [])]
+    if sorted(ids) != sorted(PACK_IDS):
+        fail(f"family manifest packs {ids} != {PACK_IDS}")
+    for entry in family.get("packs", []):
+        manifest = manifests.get(entry["id"])
+        if manifest is not None and (entry["version"] != manifest["version"] or entry["files"] != len(manifest["files"])):
+            fail(f"family manifest disagrees with {entry['id']} pack.json")
+    provenance = family.get("suppliedArtProvenance", {})
+    for key in ("tool", "session", "terms", "licence", "openLegalQuestion"):
+        if not provenance.get(key):
+            fail(f"family manifest provenance lacks {key}")
+
+# The scene packs must still parse and contain their atlas crops (native-data, the project's own reader).
+result = subprocess.run(["node", str(Path(__file__).with_name("check_tkrpack.mjs"))], cwd=ROOT,
+                        capture_output=True, text=True)
+if result.returncode != 0:
+    fail("tkrpack/art check failed: " + (result.stderr or result.stdout).strip()[:800])
+else:
+    facts["tkrpack"] = result.stdout.strip()
+
+report = {"ok": not failures, "failures": failures, "facts": facts}
+if "--json" in sys.argv:
+    print(json.dumps(report, indent=2))
+else:
+    for key, value in facts.items():
+        print(f"{key}: {json.dumps(value)}")
+    print("OK" if not failures else "FAIL")
+    for message in failures:
+        print(" -", message)
+sys.exit(1 if failures else 0)
