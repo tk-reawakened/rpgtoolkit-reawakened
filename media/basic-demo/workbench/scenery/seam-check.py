@@ -383,8 +383,16 @@ def is_fill(bits: dict) -> bool:
 
 
 def material_variants(material: str, set_name: str) -> list[int]:
-    tile_ids = [Path(item["tile"]).stem for item in tileset_spec(set_name)["tiles"]]
-    return [variant for variant in range(1, 10) if f"{material}-{variant}" in tile_ids]
+    spec = tileset_spec(set_name)
+    tile_ids = {Path(item["tile"]).stem for item in spec["tiles"]}
+    assets = MATERIAL_DATA["materials"][material]["tiles"]
+    derived = MATERIAL_DATA.get("derived", {})
+    appended = [index for index, asset in enumerate(assets, start=1)
+                if asset in derived and f"{material}-{index}" in tile_ids]
+    if appended:
+        return appended
+    return [index for index in range(1, len(assets) + 1)
+            if f"{material}-{index}" in tile_ids]
 
 
 def selected_tile_id(cell, tid: str, variant: int) -> str:
@@ -400,7 +408,10 @@ def selected_tile_id(cell, tid: str, variant: int) -> str:
                 if all(bits.get(name, 0) == int(value == "same")
                        for name, value in rule.get("when", {}).items()))
     if is_fill(bits):
-        return Path(rule["variants"][variant - 1]["tile"]).stem
+        material = REFERENCE_MATERIALS[tid][0]
+        tile_id = f"{material}-{variant}"
+        return next(Path(item["tile"]).stem for item in rule["variants"]
+                    if Path(item["tile"]).stem == tile_id)
     return Path(rule["use"]["tile"]).stem
 
 
@@ -419,18 +430,26 @@ def texture_for(tile_id: str) -> np.ndarray:
 def source_edge_profiles(material: str) -> tuple[np.ndarray, np.ndarray]:
     """Derive canonical shared profiles independently from the generated material sources."""
     source = texture_for(f"{material}-1").astype(np.uint16)
-    horizontal = ((source[0] + source[-1] + 1) // 2).astype(np.uint8)
-    vertical = ((source[:, 0] + source[:, -1] + 1) // 2).astype(np.uint8)
-    return horizontal, vertical
+    horizontal = source[0].copy()
+    vertical = source[:, 0].copy()
+    corner = source_corner_pixel().astype(np.uint16)
+    horizontal[0] = horizontal[-1] = corner
+    vertical[0] = vertical[-1] = corner
+    return horizontal.astype(np.uint8), vertical.astype(np.uint8)
 
 
 @lru_cache(maxsize=1)
 def source_corner_pixel() -> np.ndarray:
+    """Select one exact authored edge pixel as the shared four-way corner."""
     endpoints = []
     for material in MATERIAL_DATA["materials"]:
-        horizontal, vertical = source_edge_profiles(material)
-        endpoints.extend((horizontal[0], horizontal[-1], vertical[0], vertical[-1]))
-    return np.rint(np.mean(endpoints, axis=0)).astype(np.uint8)
+        source = texture_for(f"{material}-1")
+        endpoints.extend((source[0, 0], source[0, -1], source[-1, 0], source[-1, -1]))
+    return min(endpoints, key=lambda candidate: (
+        sum(int(np.abs(candidate.astype(np.int32) - other.astype(np.int32)).sum())
+            for other in endpoints),
+        tuple(int(channel) for channel in candidate),
+    )).copy()
 
 
 def source_edge_paint(tile: np.ndarray, edges: dict[str, str]) -> np.ndarray:
@@ -655,6 +674,37 @@ def check_whole_scenes() -> int:
     return failures
 
 
+def check_seam_compatible_sources() -> int:
+    """Verify appended copies retain interiors, share their material edge, and leave originals intact."""
+    tiles = tiles_of("outdoor")
+    failures = 0
+    for material in ("grass", "paving"):
+        assets = MATERIAL_DATA["materials"][material]["tiles"]
+        derived = MATERIAL_DATA.get("derived", {})
+        edge_profile = source_edge_profiles(material)
+        corner = source_corner_pixel()
+        for index, asset in enumerate(assets, start=1):
+            tile_id = f"{material}-{index}"
+            tile = texture_for(tile_id)
+            record = derived.get(asset)
+            if record is None:
+                error = int(np.count_nonzero(tiles[tile_id] != tile))
+                failures += int(error != 0)
+                continue
+            source_index = assets.index(record["from"]) + 1
+            source = texture_for(f"{material}-{source_index}")
+            horizontal, vertical = edge_profile
+            failures += int(not np.array_equal(tile[1:-1, 1:-1], source[1:-1, 1:-1]))
+            failures += int(not np.array_equal(tile[0, 1:-1], horizontal[1:-1]))
+            failures += int(not np.array_equal(tile[-1, 1:-1], horizontal[1:-1]))
+            failures += int(not np.array_equal(tile[1:-1, 0], vertical[1:-1]))
+            failures += int(not np.array_equal(tile[1:-1, -1], vertical[1:-1]))
+            failures += int(not np.all(tile[[0, 0, -1, -1], [0, -1, 0, -1]] == corner))
+            failures += int(not np.array_equal(tiles[tile_id], tile))
+    print(f"append-only source-preserving fill variants: {'FAILED' if failures else 'passed'}")
+    return failures
+
+
 def main() -> int:
     failures = 0
     omitted_diagonal_differences = 0
@@ -719,6 +769,7 @@ def main() -> int:
     print(f"omitted-diagonal source-board differences: {omitted_diagonal_differences}")
     if omitted_diagonal_differences:
         failures += 1
+    failures += check_seam_compatible_sources()
     failures += check_interior_wood_seams()
     failures += check_whole_scenes()
     print("independent tile-output and whole-scene proof:", "FAILED" if failures else

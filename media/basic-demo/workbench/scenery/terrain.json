@@ -8,6 +8,48 @@
   "terrains": {
    "floor-in-cave-wall": {
     "a": "cave-floor",
+    "fillVariants": {
+     "asphalt": [
+      "asphalt-1"
+     ],
+     "cave-floor": [
+      "cave-floor-1"
+     ],
+     "cave-wall": [
+      "cave-wall-1"
+     ],
+     "dirt": [
+      "dirt-1"
+     ],
+     "grass": [
+      "grass-5",
+      "grass-6",
+      "grass-7",
+      "grass-8"
+     ],
+     "paving": [
+      "paving-3",
+      "paving-4"
+     ],
+     "sand": [
+      "sand-1"
+     ],
+     "stone": [
+      "stone-1"
+     ],
+     "tile-floor": [
+      "tile-floor-1"
+     ],
+     "water": [
+      "water-1",
+      "water-2"
+     ],
+     "wood-floor": [
+      "wood-floor-1",
+      "wood-floor-2",
+      "wood-floor-3"
+     ]
+    },
     "rules": [
      {
       "bits": {
@@ -535,7 +577,8 @@
        "w": 1
       },
       "code": "n1e1s1w1-ne1-se1-sw1-nw1",
-      "fill": true
+      "fill": true,
+      "material": "cave-floor"
      }
     ]
    }
@@ -3687,11 +3730,53 @@
   "file": "Bitmap/library/scenery/terrain-outdoor.png",
   "size": [
    512,
-   416
+   448
   ],
   "terrains": {
    "dirt-on-grass": {
     "a": "dirt",
+    "fillVariants": {
+     "asphalt": [
+      "asphalt-1"
+     ],
+     "cave-floor": [
+      "cave-floor-1"
+     ],
+     "cave-wall": [
+      "cave-wall-1"
+     ],
+     "dirt": [
+      "dirt-1"
+     ],
+     "grass": [
+      "grass-5",
+      "grass-6",
+      "grass-7",
+      "grass-8"
+     ],
+     "paving": [
+      "paving-3",
+      "paving-4"
+     ],
+     "sand": [
+      "sand-1"
+     ],
+     "stone": [
+      "stone-1"
+     ],
+     "tile-floor": [
+      "tile-floor-1"
+     ],
+     "water": [
+      "water-1",
+      "water-2"
+     ],
+     "wood-floor": [
+      "wood-floor-1",
+      "wood-floor-2",
+      "wood-floor-3"
+     ]
+    },
     "rules": [
      {
       "bits": {
@@ -4219,12 +4304,55 @@
        "w": 1
       },
       "code": "n1e1s1w1-ne1-se1-sw1-nw1",
-      "fill": true
+      "fill": true,
+      "material": "dirt"
      }
     ]
    },
    "paving-on-grass": {
     "a": "paving",
+    "fillVariants": {
+     "asphalt": [
+      "asphalt-1"
+     ],
+     "cave-floor": [
+      "cave-floor-1"
+     ],
+     "cave-wall": [
+      "cave-wall-1"
+     ],
+     "dirt": [
+      "dirt-1"
+     ],
+     "grass": [
+      "grass-5",
+      "grass-6",
+      "grass-7",
+      "grass-8"
+     ],
+     "paving": [
+      "paving-3",
+      "paving-4"
+     ],
+     "sand": [
+      "sand-1"
+     ],
+     "stone": [
+      "stone-1"
+     ],
+     "tile-floor": [
+      "tile-floor-1"
+     ],
+     "water": [
+      "water-1",
+      "water-2"
+     ],
+     "wood-floor": [
+      "wood-floor-1",
+      "wood-floor-2",
+      "wood-floor-3"
+     ]
+    },
     "rules": [
      {
       "bits": {
@@ -4752,12 +4880,55 @@
        "w": 1
       },
       "code": "n1e1s1w1-ne1-se1-sw1-nw1",
-      "fill": true
+      "fill": true,
+      "material": "paving"
      }
     ]
    },
    "road-on-paving": {
     "a": "asphalt",
+    "fillVariants": {
+     "asphalt": [
+      "asphalt-1"
+     ],
+     "cave-floor": [
+      "cave-floor-1"
+     ],
+     "cave-wall": [
+      "cave-wall-1"
+     ],
+     "dirt": [
+      "dirt-1"
+     ],
+     "grass": [
+      "grass-5",
+      "grass-6",
+      "grass-7",
+      "grass-8"
+     ],
+     "paving": [
+      "paving-3",
+      "paving-4"
+     ],
+     "sand": [
+      "sand-1"
+     ],
+     "stone": [
+      "stone-1"
+     ],
+     "tile-floor": [
+      "tile-floor-1"
+     ],
+     "water": [
+      "water-1",
+      "water-2"
+     ],
+     "wood-floor": [
+      "wood-floor-1",
+      "wood-floor-2",
+      "wood-floor-3"
+     ]
+    },
     "rules": [
      {
       "bits": {
@@ -5285,12 +5456,55 @@
        "w": 1
       },
       "code": "n1e1s1w1-ne1-se1-sw1-nw1",
-      "fill": true
+      "fill": true,
+      "material": "asphalt"
      }
     ]
    },
    "water-on-grass": {
     "a": "water",
+    "fillVariants": {
+     "asphalt": [
+      "asphalt-1"
+     ],
+     "cave-floor": [
+      "cave-floor-1"
+     ],
+     "cave-wall": [
+      "cave-wall-1"
+     ],
+     "dirt": [
+      "dirt-1"
+     ],
+     "grass": [
+      "grass-5",
+      "grass-6",
+      "grass-7",
+      "grass-8"
+     ],
+     "paving": [
+      "paving-3",
+      "paving-4"
+     ],
+     "sand": [
+      "sand-1"
+     ],
+     "stone": [
+      "stone-1"
+     ],
+     "tile-floor": [
+      "tile-floor-1"
+     ],
+     "water": [
+      "water-1",
+      "water-2"
+     ],
+     "wood-floor": [
+      "wood-floor-1",
+      "wood-floor-2",
+      "wood-floor-3"
+     ]
+    },
     "rules": [
      {
       "bits": {
@@ -5818,7 +6032,8 @@
        "w": 1
       },
       "code": "n1e1s1w1-ne1-se1-sw1-nw1",
-      "fill": true
+      "fill": true,
+      "material": "water"
      }
     ]
    }
@@ -5889,10 +6104,74 @@
     ]
    },
    {
+    "id": "grass-5",
+    "name": "Grass",
+    "rect": [
+     128,
+     0,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "grass"
+    ]
+   },
+   {
+    "id": "grass-6",
+    "name": "Grass",
+    "rect": [
+     160,
+     0,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "grass"
+    ]
+   },
+   {
+    "id": "grass-7",
+    "name": "Grass",
+    "rect": [
+     192,
+     0,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "grass"
+    ]
+   },
+   {
+    "id": "grass-8",
+    "name": "Grass",
+    "rect": [
+     224,
+     0,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "grass"
+    ]
+   },
+   {
     "id": "dirt-1",
     "name": "Dirt",
     "rect": [
-     128,
+     256,
      0,
      32,
      32
@@ -5908,7 +6187,7 @@
     "id": "sand-1",
     "name": "Sand",
     "rect": [
-     160,
+     288,
      0,
      32,
      32
@@ -5924,7 +6203,7 @@
     "id": "stone-1",
     "name": "Stone",
     "rect": [
-     192,
+     320,
      0,
      32,
      32
@@ -5940,7 +6219,7 @@
     "id": "water-1",
     "name": "Water",
     "rect": [
-     224,
+     352,
      0,
      32,
      32
@@ -5975,7 +6254,7 @@
     "id": "water-2",
     "name": "Water",
     "rect": [
-     256,
+     384,
      0,
      32,
      32
@@ -6010,7 +6289,7 @@
     "id": "asphalt-1",
     "name": "Asphalt",
     "rect": [
-     288,
+     416,
      0,
      32,
      32
@@ -6026,7 +6305,7 @@
     "id": "paving-1",
     "name": "Paving",
     "rect": [
-     320,
+     448,
      0,
      32,
      32
@@ -6042,8 +6321,40 @@
     "id": "paving-2",
     "name": "Paving",
     "rect": [
-     352,
+     480,
      0,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "paving"
+    ]
+   },
+   {
+    "id": "paving-3",
+    "name": "Paving",
+    "rect": [
+     0,
+     32,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "paving"
+    ]
+   },
+   {
+    "id": "paving-4",
+    "name": "Paving",
+    "rect": [
+     32,
+     32,
      32,
      32
     ],
@@ -6058,8 +6369,8 @@
     "id": "supplied-bank-north",
     "name": "Supplied bank north",
     "rect": [
-     384,
-     0,
+     64,
+     32,
      32,
      32
     ],
@@ -6074,8 +6385,8 @@
     "id": "supplied-bank-west",
     "name": "Supplied bank west",
     "rect": [
-     416,
-     0,
+     96,
+     32,
      32,
      32
     ],
@@ -6090,8 +6401,8 @@
     "id": "supplied-bank-bend",
     "name": "Supplied bank bend",
     "rect": [
-     448,
-     0,
+     128,
+     32,
      32,
      32
     ],
@@ -6106,8 +6417,8 @@
     "id": "supplied-brick-north-curb",
     "name": "Supplied brick north curb",
     "rect": [
-     480,
-     0,
+     160,
+     32,
      32,
      32
     ],
@@ -6122,7 +6433,7 @@
     "id": "supplied-brick-south-curb",
     "name": "Supplied brick south curb",
     "rect": [
-     0,
+     192,
      32,
      32,
      32
@@ -6138,7 +6449,7 @@
     "id": "supplied-sidewalk-joint",
     "name": "Supplied sidewalk joint",
     "rect": [
-     32,
+     224,
      32,
      32,
      32
@@ -6154,7 +6465,7 @@
     "id": "supplied-sidewalk-ends",
     "name": "Supplied sidewalk ends",
     "rect": [
-     64,
+     256,
      32,
      32,
      32
@@ -6170,7 +6481,7 @@
     "id": "supplied-water-near-grass",
     "name": "Supplied water near grass",
     "rect": [
-     96,
+     288,
      32,
      32,
      32
@@ -6186,7 +6497,7 @@
     "id": "dirt-on-grass-n0e0s0w0",
     "name": "dirt-on-grass n0e0s0w0",
     "rect": [
-     128,
+     320,
      32,
      32,
      32
@@ -6208,7 +6519,7 @@
     "id": "dirt-on-grass-n0e0s0w1",
     "name": "dirt-on-grass n0e0s0w1",
     "rect": [
-     160,
+     352,
      32,
      32,
      32
@@ -6230,7 +6541,7 @@
     "id": "dirt-on-grass-n0e0s1w0",
     "name": "dirt-on-grass n0e0s1w0",
     "rect": [
-     192,
+     384,
      32,
      32,
      32
@@ -6252,7 +6563,7 @@
     "id": "dirt-on-grass-n0e0s1w1-sw0",
     "name": "dirt-on-grass n0e0s1w1-sw0",
     "rect": [
-     224,
+     416,
      32,
      32,
      32
@@ -6275,7 +6586,7 @@
     "id": "dirt-on-grass-n0e0s1w1-sw1",
     "name": "dirt-on-grass n0e0s1w1-sw1",
     "rect": [
-     256,
+     448,
      32,
      32,
      32
@@ -6298,7 +6609,7 @@
     "id": "dirt-on-grass-n0e1s0w0",
     "name": "dirt-on-grass n0e1s0w0",
     "rect": [
-     288,
+     480,
      32,
      32,
      32
@@ -6320,8 +6631,8 @@
     "id": "dirt-on-grass-n0e1s0w1",
     "name": "dirt-on-grass n0e1s0w1",
     "rect": [
-     320,
-     32,
+     0,
+     64,
      32,
      32
     ],
@@ -6342,8 +6653,8 @@
     "id": "dirt-on-grass-n0e1s1w0-se0",
     "name": "dirt-on-grass n0e1s1w0-se0",
     "rect": [
-     352,
      32,
+     64,
      32,
      32
     ],
@@ -6365,8 +6676,8 @@
     "id": "dirt-on-grass-n0e1s1w0-se1",
     "name": "dirt-on-grass n0e1s1w0-se1",
     "rect": [
-     384,
-     32,
+     64,
+     64,
      32,
      32
     ],
@@ -6388,8 +6699,8 @@
     "id": "dirt-on-grass-n0e1s1w1-se0-sw0",
     "name": "dirt-on-grass n0e1s1w1-se0-sw0",
     "rect": [
-     416,
-     32,
+     96,
+     64,
      32,
      32
     ],
@@ -6412,8 +6723,8 @@
     "id": "dirt-on-grass-n0e1s1w1-se0-sw1",
     "name": "dirt-on-grass n0e1s1w1-se0-sw1",
     "rect": [
-     448,
-     32,
+     128,
+     64,
      32,
      32
     ],
@@ -6436,8 +6747,8 @@
     "id": "dirt-on-grass-n0e1s1w1-se1-sw0",
     "name": "dirt-on-grass n0e1s1w1-se1-sw0",
     "rect": [
-     480,
-     32,
+     160,
+     64,
      32,
      32
     ],
@@ -6460,7 +6771,7 @@
     "id": "dirt-on-grass-n0e1s1w1-se1-sw1",
     "name": "dirt-on-grass n0e1s1w1-se1-sw1",
     "rect": [
-     0,
+     192,
      64,
      32,
      32
@@ -6484,7 +6795,7 @@
     "id": "dirt-on-grass-n1e0s0w0",
     "name": "dirt-on-grass n1e0s0w0",
     "rect": [
-     32,
+     224,
      64,
      32,
      32
@@ -6506,7 +6817,7 @@
     "id": "dirt-on-grass-n1e0s0w1-nw0",
     "name": "dirt-on-grass n1e0s0w1-nw0",
     "rect": [
-     64,
+     256,
      64,
      32,
      32
@@ -6529,7 +6840,7 @@
     "id": "dirt-on-grass-n1e0s0w1-nw1",
     "name": "dirt-on-grass n1e0s0w1-nw1",
     "rect": [
-     96,
+     288,
      64,
      32,
      32
@@ -6552,7 +6863,7 @@
     "id": "dirt-on-grass-n1e0s1w0",
     "name": "dirt-on-grass n1e0s1w0",
     "rect": [
-     128,
+     320,
      64,
      32,
      32
@@ -6574,7 +6885,7 @@
     "id": "dirt-on-grass-n1e0s1w1-sw0-nw0",
     "name": "dirt-on-grass n1e0s1w1-sw0-nw0",
     "rect": [
-     160,
+     352,
      64,
      32,
      32
@@ -6598,7 +6909,7 @@
     "id": "dirt-on-grass-n1e0s1w1-sw0-nw1",
     "name": "dirt-on-grass n1e0s1w1-sw0-nw1",
     "rect": [
-     192,
+     384,
      64,
      32,
      32
@@ -6622,7 +6933,7 @@
     "id": "dirt-on-grass-n1e0s1w1-sw1-nw0",
     "name": "dirt-on-grass n1e0s1w1-sw1-nw0",
     "rect": [
-     224,
+     416,
      64,
      32,
      32
@@ -6646,7 +6957,7 @@
     "id": "dirt-on-grass-n1e0s1w1-sw1-nw1",
     "name": "dirt-on-grass n1e0s1w1-sw1-nw1",
     "rect": [
-     256,
+     448,
      64,
      32,
      32
@@ -6670,7 +6981,7 @@
     "id": "dirt-on-grass-n1e1s0w0-ne0",
     "name": "dirt-on-grass n1e1s0w0-ne0",
     "rect": [
-     288,
+     480,
      64,
      32,
      32
@@ -6693,8 +7004,8 @@
     "id": "dirt-on-grass-n1e1s0w0-ne1",
     "name": "dirt-on-grass n1e1s0w0-ne1",
     "rect": [
-     320,
-     64,
+     0,
+     96,
      32,
      32
     ],
@@ -6716,8 +7027,8 @@
     "id": "dirt-on-grass-n1e1s0w1-ne0-nw0",
     "name": "dirt-on-grass n1e1s0w1-ne0-nw0",
     "rect": [
-     352,
-     64,
+     32,
+     96,
      32,
      32
     ],
@@ -6740,8 +7051,8 @@
     "id": "dirt-on-grass-n1e1s0w1-ne0-nw1",
     "name": "dirt-on-grass n1e1s0w1-ne0-nw1",
     "rect": [
-     384,
      64,
+     96,
      32,
      32
     ],
@@ -6764,8 +7075,8 @@
     "id": "dirt-on-grass-n1e1s0w1-ne1-nw0",
     "name": "dirt-on-grass n1e1s0w1-ne1-nw0",
     "rect": [
-     416,
-     64,
+     96,
+     96,
      32,
      32
     ],
@@ -6788,8 +7099,8 @@
     "id": "dirt-on-grass-n1e1s0w1-ne1-nw1",
     "name": "dirt-on-grass n1e1s0w1-ne1-nw1",
     "rect": [
-     448,
-     64,
+     128,
+     96,
      32,
      32
     ],
@@ -6812,8 +7123,8 @@
     "id": "dirt-on-grass-n1e1s1w0-ne0-se0",
     "name": "dirt-on-grass n1e1s1w0-ne0-se0",
     "rect": [
-     480,
-     64,
+     160,
+     96,
      32,
      32
     ],
@@ -6836,7 +7147,7 @@
     "id": "dirt-on-grass-n1e1s1w0-ne0-se1",
     "name": "dirt-on-grass n1e1s1w0-ne0-se1",
     "rect": [
-     0,
+     192,
      96,
      32,
      32
@@ -6860,7 +7171,7 @@
     "id": "dirt-on-grass-n1e1s1w0-ne1-se0",
     "name": "dirt-on-grass n1e1s1w0-ne1-se0",
     "rect": [
-     32,
+     224,
      96,
      32,
      32
@@ -6884,7 +7195,7 @@
     "id": "dirt-on-grass-n1e1s1w0-ne1-se1",
     "name": "dirt-on-grass n1e1s1w0-ne1-se1",
     "rect": [
-     64,
+     256,
      96,
      32,
      32
@@ -6908,7 +7219,7 @@
     "id": "dirt-on-grass-n1e1s1w1-ne0-se0-sw0-nw0",
     "name": "dirt-on-grass n1e1s1w1-ne0-se0-sw0-nw0",
     "rect": [
-     96,
+     288,
      96,
      32,
      32
@@ -6934,7 +7245,7 @@
     "id": "dirt-on-grass-n1e1s1w1-ne0-se0-sw0-nw1",
     "name": "dirt-on-grass n1e1s1w1-ne0-se0-sw0-nw1",
     "rect": [
-     128,
+     320,
      96,
      32,
      32
@@ -6960,7 +7271,7 @@
     "id": "dirt-on-grass-n1e1s1w1-ne0-se0-sw1-nw0",
     "name": "dirt-on-grass n1e1s1w1-ne0-se0-sw1-nw0",
     "rect": [
-     160,
+     352,
      96,
      32,
      32
@@ -6986,7 +7297,7 @@
     "id": "dirt-on-grass-n1e1s1w1-ne0-se0-sw1-nw1",
     "name": "dirt-on-grass n1e1s1w1-ne0-se0-sw1-nw1",
     "rect": [
-     192,
+     384,
      96,
      32,
      32
@@ -7012,7 +7323,7 @@
     "id": "dirt-on-grass-n1e1s1w1-ne0-se1-sw0-nw0",
     "name": "dirt-on-grass n1e1s1w1-ne0-se1-sw0-nw0",
     "rect": [
-     224,
+     416,
      96,
      32,
      32
@@ -7038,7 +7349,7 @@
     "id": "dirt-on-grass-n1e1s1w1-ne0-se1-sw0-nw1",
     "name": "dirt-on-grass n1e1s1w1-ne0-se1-sw0-nw1",
     "rect": [
-     256,
+     448,
      96,
      32,
      32
@@ -7064,7 +7375,7 @@
     "id": "dirt-on-grass-n1e1s1w1-ne0-se1-sw1-nw0",
     "name": "dirt-on-grass n1e1s1w1-ne0-se1-sw1-nw0",
     "rect": [
-     288,
+     480,
      96,
      32,
      32
@@ -7090,8 +7401,8 @@
     "id": "dirt-on-grass-n1e1s1w1-ne0-se1-sw1-nw1",
     "name": "dirt-on-grass n1e1s1w1-ne0-se1-sw1-nw1",
     "rect": [
-     320,
-     96,
+     0,
+     128,
      32,
      32
     ],
@@ -7116,8 +7427,8 @@
     "id": "dirt-on-grass-n1e1s1w1-ne1-se0-sw0-nw0",
     "name": "dirt-on-grass n1e1s1w1-ne1-se0-sw0-nw0",
     "rect": [
-     352,
-     96,
+     32,
+     128,
      32,
      32
     ],
@@ -7142,8 +7453,8 @@
     "id": "dirt-on-grass-n1e1s1w1-ne1-se0-sw0-nw1",
     "name": "dirt-on-grass n1e1s1w1-ne1-se0-sw0-nw1",
     "rect": [
-     384,
-     96,
+     64,
+     128,
      32,
      32
     ],
@@ -7168,8 +7479,8 @@
     "id": "dirt-on-grass-n1e1s1w1-ne1-se0-sw1-nw0",
     "name": "dirt-on-grass n1e1s1w1-ne1-se0-sw1-nw0",
     "rect": [
-     416,
      96,
+     128,
      32,
      32
     ],
@@ -7194,8 +7505,8 @@
     "id": "dirt-on-grass-n1e1s1w1-ne1-se0-sw1-nw1",
     "name": "dirt-on-grass n1e1s1w1-ne1-se0-sw1-nw1",
     "rect": [
-     448,
-     96,
+     128,
+     128,
      32,
      32
     ],
@@ -7220,8 +7531,8 @@
     "id": "dirt-on-grass-n1e1s1w1-ne1-se1-sw0-nw0",
     "name": "dirt-on-grass n1e1s1w1-ne1-se1-sw0-nw0",
     "rect": [
-     480,
-     96,
+     160,
+     128,
      32,
      32
     ],
@@ -7246,7 +7557,7 @@
     "id": "dirt-on-grass-n1e1s1w1-ne1-se1-sw0-nw1",
     "name": "dirt-on-grass n1e1s1w1-ne1-se1-sw0-nw1",
     "rect": [
-     0,
+     192,
      128,
      32,
      32
@@ -7272,7 +7583,7 @@
     "id": "dirt-on-grass-n1e1s1w1-ne1-se1-sw1-nw0",
     "name": "dirt-on-grass n1e1s1w1-ne1-se1-sw1-nw0",
     "rect": [
-     32,
+     224,
      128,
      32,
      32
@@ -7298,7 +7609,7 @@
     "id": "water-on-grass-n0e0s0w0",
     "name": "water-on-grass n0e0s0w0",
     "rect": [
-     64,
+     256,
      128,
      32,
      32
@@ -7393,7 +7704,7 @@
     "id": "water-on-grass-n0e0s0w1",
     "name": "water-on-grass n0e0s0w1",
     "rect": [
-     96,
+     288,
      128,
      32,
      32
@@ -7470,7 +7781,7 @@
     "id": "water-on-grass-n0e0s1w0",
     "name": "water-on-grass n0e0s1w0",
     "rect": [
-     128,
+     320,
      128,
      32,
      32
@@ -7583,7 +7894,7 @@
     "id": "water-on-grass-n0e0s1w1-sw0",
     "name": "water-on-grass n0e0s1w1-sw0",
     "rect": [
-     160,
+     352,
      128,
      32,
      32
@@ -7661,7 +7972,7 @@
     "id": "water-on-grass-n0e0s1w1-sw1",
     "name": "water-on-grass n0e0s1w1-sw1",
     "rect": [
-     192,
+     384,
      128,
      32,
      32
@@ -7739,7 +8050,7 @@
     "id": "water-on-grass-n0e1s0w0",
     "name": "water-on-grass n0e1s0w0",
     "rect": [
-     224,
+     416,
      128,
      32,
      32
@@ -7816,7 +8127,7 @@
     "id": "water-on-grass-n0e1s0w1",
     "name": "water-on-grass n0e1s0w1",
     "rect": [
-     256,
+     448,
      128,
      32,
      32
@@ -7857,7 +8168,7 @@
     "id": "water-on-grass-n0e1s1w0-se0",
     "name": "water-on-grass n0e1s1w0-se0",
     "rect": [
-     288,
+     480,
      128,
      32,
      32
@@ -7953,8 +8264,8 @@
     "id": "water-on-grass-n0e1s1w0-se1",
     "name": "water-on-grass n0e1s1w0-se1",
     "rect": [
-     320,
-     128,
+     0,
+     160,
      32,
      32
     ],
@@ -8049,8 +8360,8 @@
     "id": "water-on-grass-n0e1s1w1-se0-sw0",
     "name": "water-on-grass n0e1s1w1-se0-sw0",
     "rect": [
-     352,
-     128,
+     32,
+     160,
      32,
      32
     ],
@@ -8092,8 +8403,8 @@
     "id": "water-on-grass-n0e1s1w1-se0-sw1",
     "name": "water-on-grass n0e1s1w1-se0-sw1",
     "rect": [
-     384,
-     128,
+     64,
+     160,
      32,
      32
     ],
@@ -8135,8 +8446,8 @@
     "id": "water-on-grass-n0e1s1w1-se1-sw0",
     "name": "water-on-grass n0e1s1w1-se1-sw0",
     "rect": [
-     416,
-     128,
+     96,
+     160,
      32,
      32
     ],
@@ -8178,8 +8489,8 @@
     "id": "water-on-grass-n0e1s1w1-se1-sw1",
     "name": "water-on-grass n0e1s1w1-se1-sw1",
     "rect": [
-     448,
      128,
+     160,
      32,
      32
     ],
@@ -8221,8 +8532,8 @@
     "id": "water-on-grass-n1e0s0w0",
     "name": "water-on-grass n1e0s0w0",
     "rect": [
-     480,
-     128,
+     160,
+     160,
      32,
      32
     ],
@@ -8316,7 +8627,7 @@
     "id": "water-on-grass-n1e0s0w1-nw0",
     "name": "water-on-grass n1e0s0w1-nw0",
     "rect": [
-     0,
+     192,
      160,
      32,
      32
@@ -8394,7 +8705,7 @@
     "id": "water-on-grass-n1e0s0w1-nw1",
     "name": "water-on-grass n1e0s0w1-nw1",
     "rect": [
-     32,
+     224,
      160,
      32,
      32
@@ -8472,7 +8783,7 @@
     "id": "water-on-grass-n1e0s1w0",
     "name": "water-on-grass n1e0s1w0",
     "rect": [
-     64,
+     256,
      160,
      32,
      32
@@ -8549,7 +8860,7 @@
     "id": "water-on-grass-n1e0s1w1-sw0-nw0",
     "name": "water-on-grass n1e0s1w1-sw0-nw0",
     "rect": [
-     96,
+     288,
      160,
      32,
      32
@@ -8628,7 +8939,7 @@
     "id": "water-on-grass-n1e0s1w1-sw0-nw1",
     "name": "water-on-grass n1e0s1w1-sw0-nw1",
     "rect": [
-     128,
+     320,
      160,
      32,
      32
@@ -8707,7 +9018,7 @@
     "id": "water-on-grass-n1e0s1w1-sw1-nw0",
     "name": "water-on-grass n1e0s1w1-sw1-nw0",
     "rect": [
-     160,
+     352,
      160,
      32,
      32
@@ -8786,7 +9097,7 @@
     "id": "water-on-grass-n1e0s1w1-sw1-nw1",
     "name": "water-on-grass n1e0s1w1-sw1-nw1",
     "rect": [
-     192,
+     384,
      160,
      32,
      32
@@ -8865,7 +9176,7 @@
     "id": "water-on-grass-n1e1s0w0-ne0",
     "name": "water-on-grass n1e1s0w0-ne0",
     "rect": [
-     224,
+     416,
      160,
      32,
      32
@@ -8961,7 +9272,7 @@
     "id": "water-on-grass-n1e1s0w0-ne1",
     "name": "water-on-grass n1e1s0w0-ne1",
     "rect": [
-     256,
+     448,
      160,
      32,
      32
@@ -9057,7 +9368,7 @@
     "id": "water-on-grass-n1e1s0w1-ne0-nw0",
     "name": "water-on-grass n1e1s0w1-ne0-nw0",
     "rect": [
-     288,
+     480,
      160,
      32,
      32
@@ -9100,8 +9411,8 @@
     "id": "water-on-grass-n1e1s0w1-ne0-nw1",
     "name": "water-on-grass n1e1s0w1-ne0-nw1",
     "rect": [
-     320,
-     160,
+     0,
+     192,
      32,
      32
     ],
@@ -9143,8 +9454,8 @@
     "id": "water-on-grass-n1e1s0w1-ne1-nw0",
     "name": "water-on-grass n1e1s0w1-ne1-nw0",
     "rect": [
-     352,
-     160,
+     32,
+     192,
      32,
      32
     ],
@@ -9186,8 +9497,8 @@
     "id": "water-on-grass-n1e1s0w1-ne1-nw1",
     "name": "water-on-grass n1e1s0w1-ne1-nw1",
     "rect": [
-     384,
-     160,
+     64,
+     192,
      32,
      32
     ],
@@ -9229,8 +9540,8 @@
     "id": "water-on-grass-n1e1s1w0-ne0-se0",
     "name": "water-on-grass n1e1s1w0-ne0-se0",
     "rect": [
-     416,
-     160,
+     96,
+     192,
      32,
      32
     ],
@@ -9272,8 +9583,8 @@
     "id": "water-on-grass-n1e1s1w0-ne0-se1",
     "name": "water-on-grass n1e1s1w0-ne0-se1",
     "rect": [
-     448,
-     160,
+     128,
+     192,
      32,
      32
     ],
@@ -9315,8 +9626,8 @@
     "id": "water-on-grass-n1e1s1w0-ne1-se0",
     "name": "water-on-grass n1e1s1w0-ne1-se0",
     "rect": [
-     480,
      160,
+     192,
      32,
      32
     ],
@@ -9358,7 +9669,7 @@
     "id": "water-on-grass-n1e1s1w0-ne1-se1",
     "name": "water-on-grass n1e1s1w0-ne1-se1",
     "rect": [
-     0,
+     192,
      192,
      32,
      32
@@ -9401,7 +9712,7 @@
     "id": "water-on-grass-n1e1s1w1-ne0-se0-sw0-nw0",
     "name": "water-on-grass n1e1s1w1-ne0-se0-sw0-nw0",
     "rect": [
-     32,
+     224,
      192,
      32,
      32
@@ -9446,7 +9757,7 @@
     "id": "water-on-grass-n1e1s1w1-ne0-se0-sw0-nw1",
     "name": "water-on-grass n1e1s1w1-ne0-se0-sw0-nw1",
     "rect": [
-     64,
+     256,
      192,
      32,
      32
@@ -9491,7 +9802,7 @@
     "id": "water-on-grass-n1e1s1w1-ne0-se0-sw1-nw0",
     "name": "water-on-grass n1e1s1w1-ne0-se0-sw1-nw0",
     "rect": [
-     96,
+     288,
      192,
      32,
      32
@@ -9536,7 +9847,7 @@
     "id": "water-on-grass-n1e1s1w1-ne0-se0-sw1-nw1",
     "name": "water-on-grass n1e1s1w1-ne0-se0-sw1-nw1",
     "rect": [
-     128,
+     320,
      192,
      32,
      32
@@ -9581,7 +9892,7 @@
     "id": "water-on-grass-n1e1s1w1-ne0-se1-sw0-nw0",
     "name": "water-on-grass n1e1s1w1-ne0-se1-sw0-nw0",
     "rect": [
-     160,
+     352,
      192,
      32,
      32
@@ -9626,7 +9937,7 @@
     "id": "water-on-grass-n1e1s1w1-ne0-se1-sw0-nw1",
     "name": "water-on-grass n1e1s1w1-ne0-se1-sw0-nw1",
     "rect": [
-     192,
+     384,
      192,
      32,
      32
@@ -9671,7 +9982,7 @@
     "id": "water-on-grass-n1e1s1w1-ne0-se1-sw1-nw0",
     "name": "water-on-grass n1e1s1w1-ne0-se1-sw1-nw0",
     "rect": [
-     224,
+     416,
      192,
      32,
      32
@@ -9716,7 +10027,7 @@
     "id": "water-on-grass-n1e1s1w1-ne0-se1-sw1-nw1",
     "name": "water-on-grass n1e1s1w1-ne0-se1-sw1-nw1",
     "rect": [
-     256,
+     448,
      192,
      32,
      32
@@ -9761,7 +10072,7 @@
     "id": "water-on-grass-n1e1s1w1-ne1-se0-sw0-nw0",
     "name": "water-on-grass n1e1s1w1-ne1-se0-sw0-nw0",
     "rect": [
-     288,
+     480,
      192,
      32,
      32
@@ -9806,8 +10117,8 @@
     "id": "water-on-grass-n1e1s1w1-ne1-se0-sw0-nw1",
     "name": "water-on-grass n1e1s1w1-ne1-se0-sw0-nw1",
     "rect": [
-     320,
-     192,
+     0,
+     224,
      32,
      32
     ],
@@ -9851,8 +10162,8 @@
     "id": "water-on-grass-n1e1s1w1-ne1-se0-sw1-nw0",
     "name": "water-on-grass n1e1s1w1-ne1-se0-sw1-nw0",
     "rect": [
-     352,
-     192,
+     32,
+     224,
      32,
      32
     ],
@@ -9896,8 +10207,8 @@
     "id": "water-on-grass-n1e1s1w1-ne1-se0-sw1-nw1",
     "name": "water-on-grass n1e1s1w1-ne1-se0-sw1-nw1",
     "rect": [
-     384,
-     192,
+     64,
+     224,
      32,
      32
     ],
@@ -9941,8 +10252,8 @@
     "id": "water-on-grass-n1e1s1w1-ne1-se1-sw0-nw0",
     "name": "water-on-grass n1e1s1w1-ne1-se1-sw0-nw0",
     "rect": [
-     416,
-     192,
+     96,
+     224,
      32,
      32
     ],
@@ -9986,8 +10297,8 @@
     "id": "water-on-grass-n1e1s1w1-ne1-se1-sw0-nw1",
     "name": "water-on-grass n1e1s1w1-ne1-se1-sw0-nw1",
     "rect": [
-     448,
-     192,
+     128,
+     224,
      32,
      32
     ],
@@ -10031,8 +10342,8 @@
     "id": "water-on-grass-n1e1s1w1-ne1-se1-sw1-nw0",
     "name": "water-on-grass n1e1s1w1-ne1-se1-sw1-nw0",
     "rect": [
-     480,
-     192,
+     160,
+     224,
      32,
      32
     ],
@@ -10076,7 +10387,7 @@
     "id": "road-on-paving-n0e0s0w0",
     "name": "road-on-paving n0e0s0w0",
     "rect": [
-     0,
+     192,
      224,
      32,
      32
@@ -10098,7 +10409,7 @@
     "id": "road-on-paving-n0e0s0w1",
     "name": "road-on-paving n0e0s0w1",
     "rect": [
-     32,
+     224,
      224,
      32,
      32
@@ -10120,7 +10431,7 @@
     "id": "road-on-paving-n0e0s1w0",
     "name": "road-on-paving n0e0s1w0",
     "rect": [
-     64,
+     256,
      224,
      32,
      32
@@ -10142,7 +10453,7 @@
     "id": "road-on-paving-n0e0s1w1-sw0",
     "name": "road-on-paving n0e0s1w1-sw0",
     "rect": [
-     96,
+     288,
      224,
      32,
      32
@@ -10165,7 +10476,7 @@
     "id": "road-on-paving-n0e0s1w1-sw1",
     "name": "road-on-paving n0e0s1w1-sw1",
     "rect": [
-     128,
+     320,
      224,
      32,
      32
@@ -10188,7 +10499,7 @@
     "id": "road-on-paving-n0e1s0w0",
     "name": "road-on-paving n0e1s0w0",
     "rect": [
-     160,
+     352,
      224,
      32,
      32
@@ -10210,7 +10521,7 @@
     "id": "road-on-paving-n0e1s0w1",
     "name": "road-on-paving n0e1s0w1",
     "rect": [
-     192,
+     384,
      224,
      32,
      32
@@ -10232,7 +10543,7 @@
     "id": "road-on-paving-n0e1s1w0-se0",
     "name": "road-on-paving n0e1s1w0-se0",
     "rect": [
-     224,
+     416,
      224,
      32,
      32
@@ -10255,7 +10566,7 @@
     "id": "road-on-paving-n0e1s1w0-se1",
     "name": "road-on-paving n0e1s1w0-se1",
     "rect": [
-     256,
+     448,
      224,
      32,
      32
@@ -10278,7 +10589,7 @@
     "id": "road-on-paving-n0e1s1w1-se0-sw0",
     "name": "road-on-paving n0e1s1w1-se0-sw0",
     "rect": [
-     288,
+     480,
      224,
      32,
      32
@@ -10302,8 +10613,8 @@
     "id": "road-on-paving-n0e1s1w1-se0-sw1",
     "name": "road-on-paving n0e1s1w1-se0-sw1",
     "rect": [
-     320,
-     224,
+     0,
+     256,
      32,
      32
     ],
@@ -10326,8 +10637,8 @@
     "id": "road-on-paving-n0e1s1w1-se1-sw0",
     "name": "road-on-paving n0e1s1w1-se1-sw0",
     "rect": [
-     352,
-     224,
+     32,
+     256,
      32,
      32
     ],
@@ -10350,8 +10661,8 @@
     "id": "road-on-paving-n0e1s1w1-se1-sw1",
     "name": "road-on-paving n0e1s1w1-se1-sw1",
     "rect": [
-     384,
-     224,
+     64,
+     256,
      32,
      32
     ],
@@ -10374,8 +10685,8 @@
     "id": "road-on-paving-n1e0s0w0",
     "name": "road-on-paving n1e0s0w0",
     "rect": [
-     416,
-     224,
+     96,
+     256,
      32,
      32
     ],
@@ -10396,8 +10707,8 @@
     "id": "road-on-paving-n1e0s0w1-nw0",
     "name": "road-on-paving n1e0s0w1-nw0",
     "rect": [
-     448,
-     224,
+     128,
+     256,
      32,
      32
     ],
@@ -10419,8 +10730,8 @@
     "id": "road-on-paving-n1e0s0w1-nw1",
     "name": "road-on-paving n1e0s0w1-nw1",
     "rect": [
-     480,
-     224,
+     160,
+     256,
      32,
      32
     ],
@@ -10442,7 +10753,7 @@
     "id": "road-on-paving-n1e0s1w0",
     "name": "road-on-paving n1e0s1w0",
     "rect": [
-     0,
+     192,
      256,
      32,
      32
@@ -10464,7 +10775,7 @@
     "id": "road-on-paving-n1e0s1w1-sw0-nw0",
     "name": "road-on-paving n1e0s1w1-sw0-nw0",
     "rect": [
-     32,
+     224,
      256,
      32,
      32
@@ -10488,7 +10799,7 @@
     "id": "road-on-paving-n1e0s1w1-sw0-nw1",
     "name": "road-on-paving n1e0s1w1-sw0-nw1",
     "rect": [
-     64,
+     256,
      256,
      32,
      32
@@ -10512,7 +10823,7 @@
     "id": "road-on-paving-n1e0s1w1-sw1-nw0",
     "name": "road-on-paving n1e0s1w1-sw1-nw0",
     "rect": [
-     96,
+     288,
      256,
      32,
      32
@@ -10536,7 +10847,7 @@
     "id": "road-on-paving-n1e0s1w1-sw1-nw1",
     "name": "road-on-paving n1e0s1w1-sw1-nw1",
     "rect": [
-     128,
+     320,
      256,
      32,
      32
@@ -10560,7 +10871,7 @@
     "id": "road-on-paving-n1e1s0w0-ne0",
     "name": "road-on-paving n1e1s0w0-ne0",
     "rect": [
-     160,
+     352,
      256,
      32,
      32
@@ -10583,7 +10894,7 @@
     "id": "road-on-paving-n1e1s0w0-ne1",
     "name": "road-on-paving n1e1s0w0-ne1",
     "rect": [
-     192,
+     384,
      256,
      32,
      32
@@ -10606,7 +10917,7 @@
     "id": "road-on-paving-n1e1s0w1-ne0-nw0",
     "name": "road-on-paving n1e1s0w1-ne0-nw0",
     "rect": [
-     224,
+     416,
      256,
      32,
      32
@@ -10630,7 +10941,7 @@
     "id": "road-on-paving-n1e1s0w1-ne0-nw1",
     "name": "road-on-paving n1e1s0w1-ne0-nw1",
     "rect": [
-     256,
+     448,
      256,
      32,
      32
@@ -10654,7 +10965,7 @@
     "id": "road-on-paving-n1e1s0w1-ne1-nw0",
     "name": "road-on-paving n1e1s0w1-ne1-nw0",
     "rect": [
-     288,
+     480,
      256,
      32,
      32
@@ -10678,8 +10989,8 @@
     "id": "road-on-paving-n1e1s0w1-ne1-nw1",
     "name": "road-on-paving n1e1s0w1-ne1-nw1",
     "rect": [
-     320,
-     256,
+     0,
+     288,
      32,
      32
     ],
@@ -10702,8 +11013,8 @@
     "id": "road-on-paving-n1e1s1w0-ne0-se0",
     "name": "road-on-paving n1e1s1w0-ne0-se0",
     "rect": [
-     352,
-     256,
+     32,
+     288,
      32,
      32
     ],
@@ -10726,8 +11037,8 @@
     "id": "road-on-paving-n1e1s1w0-ne0-se1",
     "name": "road-on-paving n1e1s1w0-ne0-se1",
     "rect": [
-     384,
-     256,
+     64,
+     288,
      32,
      32
     ],
@@ -10750,8 +11061,8 @@
     "id": "road-on-paving-n1e1s1w0-ne1-se0",
     "name": "road-on-paving n1e1s1w0-ne1-se0",
     "rect": [
-     416,
-     256,
+     96,
+     288,
      32,
      32
     ],
@@ -10774,8 +11085,8 @@
     "id": "road-on-paving-n1e1s1w0-ne1-se1",
     "name": "road-on-paving n1e1s1w0-ne1-se1",
     "rect": [
-     448,
-     256,
+     128,
+     288,
      32,
      32
     ],
@@ -10798,8 +11109,8 @@
     "id": "road-on-paving-n1e1s1w1-ne0-se0-sw0-nw0",
     "name": "road-on-paving n1e1s1w1-ne0-se0-sw0-nw0",
     "rect": [
-     480,
-     256,
+     160,
+     288,
      32,
      32
     ],
@@ -10824,7 +11135,7 @@
     "id": "road-on-paving-n1e1s1w1-ne0-se0-sw0-nw1",
     "name": "road-on-paving n1e1s1w1-ne0-se0-sw0-nw1",
     "rect": [
-     0,
+     192,
      288,
      32,
      32
@@ -10850,7 +11161,7 @@
     "id": "road-on-paving-n1e1s1w1-ne0-se0-sw1-nw0",
     "name": "road-on-paving n1e1s1w1-ne0-se0-sw1-nw0",
     "rect": [
-     32,
+     224,
      288,
      32,
      32
@@ -10876,7 +11187,7 @@
     "id": "road-on-paving-n1e1s1w1-ne0-se0-sw1-nw1",
     "name": "road-on-paving n1e1s1w1-ne0-se0-sw1-nw1",
     "rect": [
-     64,
+     256,
      288,
      32,
      32
@@ -10902,7 +11213,7 @@
     "id": "road-on-paving-n1e1s1w1-ne0-se1-sw0-nw0",
     "name": "road-on-paving n1e1s1w1-ne0-se1-sw0-nw0",
     "rect": [
-     96,
+     288,
      288,
      32,
      32
@@ -10928,7 +11239,7 @@
     "id": "road-on-paving-n1e1s1w1-ne0-se1-sw0-nw1",
     "name": "road-on-paving n1e1s1w1-ne0-se1-sw0-nw1",
     "rect": [
-     128,
+     320,
      288,
      32,
      32
@@ -10954,7 +11265,7 @@
     "id": "road-on-paving-n1e1s1w1-ne0-se1-sw1-nw0",
     "name": "road-on-paving n1e1s1w1-ne0-se1-sw1-nw0",
     "rect": [
-     160,
+     352,
      288,
      32,
      32
@@ -10980,7 +11291,7 @@
     "id": "road-on-paving-n1e1s1w1-ne0-se1-sw1-nw1",
     "name": "road-on-paving n1e1s1w1-ne0-se1-sw1-nw1",
     "rect": [
-     192,
+     384,
      288,
      32,
      32
@@ -11006,7 +11317,7 @@
     "id": "road-on-paving-n1e1s1w1-ne1-se0-sw0-nw0",
     "name": "road-on-paving n1e1s1w1-ne1-se0-sw0-nw0",
     "rect": [
-     224,
+     416,
      288,
      32,
      32
@@ -11032,7 +11343,7 @@
     "id": "road-on-paving-n1e1s1w1-ne1-se0-sw0-nw1",
     "name": "road-on-paving n1e1s1w1-ne1-se0-sw0-nw1",
     "rect": [
-     256,
+     448,
      288,
      32,
      32
@@ -11058,7 +11369,7 @@
     "id": "road-on-paving-n1e1s1w1-ne1-se0-sw1-nw0",
     "name": "road-on-paving n1e1s1w1-ne1-se0-sw1-nw0",
     "rect": [
-     288,
+     480,
      288,
      32,
      32
@@ -11084,8 +11395,8 @@
     "id": "road-on-paving-n1e1s1w1-ne1-se0-sw1-nw1",
     "name": "road-on-paving n1e1s1w1-ne1-se0-sw1-nw1",
     "rect": [
+     0,
      320,
-     288,
      32,
      32
     ],
@@ -11110,8 +11421,8 @@
     "id": "road-on-paving-n1e1s1w1-ne1-se1-sw0-nw0",
     "name": "road-on-paving n1e1s1w1-ne1-se1-sw0-nw0",
     "rect": [
-     352,
-     288,
+     32,
+     320,
      32,
      32
     ],
@@ -11136,8 +11447,8 @@
     "id": "road-on-paving-n1e1s1w1-ne1-se1-sw0-nw1",
     "name": "road-on-paving n1e1s1w1-ne1-se1-sw0-nw1",
     "rect": [
-     384,
-     288,
+     64,
+     320,
      32,
      32
     ],
@@ -11162,8 +11473,8 @@
     "id": "road-on-paving-n1e1s1w1-ne1-se1-sw1-nw0",
     "name": "road-on-paving n1e1s1w1-ne1-se1-sw1-nw0",
     "rect": [
-     416,
-     288,
+     96,
+     320,
      32,
      32
     ],
@@ -11188,8 +11499,8 @@
     "id": "paving-on-grass-n0e0s0w0",
     "name": "paving-on-grass n0e0s0w0",
     "rect": [
-     448,
-     288,
+     128,
+     320,
      32,
      32
     ],
@@ -11210,8 +11521,8 @@
     "id": "paving-on-grass-n0e0s0w1",
     "name": "paving-on-grass n0e0s0w1",
     "rect": [
-     480,
-     288,
+     160,
+     320,
      32,
      32
     ],
@@ -11232,7 +11543,7 @@
     "id": "paving-on-grass-n0e0s1w0",
     "name": "paving-on-grass n0e0s1w0",
     "rect": [
-     0,
+     192,
      320,
      32,
      32
@@ -11254,7 +11565,7 @@
     "id": "paving-on-grass-n0e0s1w1-sw0",
     "name": "paving-on-grass n0e0s1w1-sw0",
     "rect": [
-     32,
+     224,
      320,
      32,
      32
@@ -11277,7 +11588,7 @@
     "id": "paving-on-grass-n0e0s1w1-sw1",
     "name": "paving-on-grass n0e0s1w1-sw1",
     "rect": [
-     64,
+     256,
      320,
      32,
      32
@@ -11300,7 +11611,7 @@
     "id": "paving-on-grass-n0e1s0w0",
     "name": "paving-on-grass n0e1s0w0",
     "rect": [
-     96,
+     288,
      320,
      32,
      32
@@ -11322,7 +11633,7 @@
     "id": "paving-on-grass-n0e1s0w1",
     "name": "paving-on-grass n0e1s0w1",
     "rect": [
-     128,
+     320,
      320,
      32,
      32
@@ -11344,7 +11655,7 @@
     "id": "paving-on-grass-n0e1s1w0-se0",
     "name": "paving-on-grass n0e1s1w0-se0",
     "rect": [
-     160,
+     352,
      320,
      32,
      32
@@ -11367,7 +11678,7 @@
     "id": "paving-on-grass-n0e1s1w0-se1",
     "name": "paving-on-grass n0e1s1w0-se1",
     "rect": [
-     192,
+     384,
      320,
      32,
      32
@@ -11390,7 +11701,7 @@
     "id": "paving-on-grass-n0e1s1w1-se0-sw0",
     "name": "paving-on-grass n0e1s1w1-se0-sw0",
     "rect": [
-     224,
+     416,
      320,
      32,
      32
@@ -11414,7 +11725,7 @@
     "id": "paving-on-grass-n0e1s1w1-se0-sw1",
     "name": "paving-on-grass n0e1s1w1-se0-sw1",
     "rect": [
-     256,
+     448,
      320,
      32,
      32
@@ -11438,7 +11749,7 @@
     "id": "paving-on-grass-n0e1s1w1-se1-sw0",
     "name": "paving-on-grass n0e1s1w1-se1-sw0",
     "rect": [
-     288,
+     480,
      320,
      32,
      32
@@ -11462,8 +11773,8 @@
     "id": "paving-on-grass-n0e1s1w1-se1-sw1",
     "name": "paving-on-grass n0e1s1w1-se1-sw1",
     "rect": [
-     320,
-     320,
+     0,
+     352,
      32,
      32
     ],
@@ -11486,8 +11797,8 @@
     "id": "paving-on-grass-n1e0s0w0",
     "name": "paving-on-grass n1e0s0w0",
     "rect": [
+     32,
      352,
-     320,
      32,
      32
     ],
@@ -11508,8 +11819,8 @@
     "id": "paving-on-grass-n1e0s0w1-nw0",
     "name": "paving-on-grass n1e0s0w1-nw0",
     "rect": [
-     384,
-     320,
+     64,
+     352,
      32,
      32
     ],
@@ -11531,8 +11842,8 @@
     "id": "paving-on-grass-n1e0s0w1-nw1",
     "name": "paving-on-grass n1e0s0w1-nw1",
     "rect": [
-     416,
-     320,
+     96,
+     352,
      32,
      32
     ],
@@ -11554,8 +11865,8 @@
     "id": "paving-on-grass-n1e0s1w0",
     "name": "paving-on-grass n1e0s1w0",
     "rect": [
-     448,
-     320,
+     128,
+     352,
      32,
      32
     ],
@@ -11576,8 +11887,8 @@
     "id": "paving-on-grass-n1e0s1w1-sw0-nw0",
     "name": "paving-on-grass n1e0s1w1-sw0-nw0",
     "rect": [
-     480,
-     320,
+     160,
+     352,
      32,
      32
     ],
@@ -11600,7 +11911,7 @@
     "id": "paving-on-grass-n1e0s1w1-sw0-nw1",
     "name": "paving-on-grass n1e0s1w1-sw0-nw1",
     "rect": [
-     0,
+     192,
      352,
      32,
      32
@@ -11624,7 +11935,7 @@
     "id": "paving-on-grass-n1e0s1w1-sw1-nw0",
     "name": "paving-on-grass n1e0s1w1-sw1-nw0",
     "rect": [
-     32,
+     224,
      352,
      32,
      32
@@ -11648,7 +11959,7 @@
     "id": "paving-on-grass-n1e0s1w1-sw1-nw1",
     "name": "paving-on-grass n1e0s1w1-sw1-nw1",
     "rect": [
-     64,
+     256,
      352,
      32,
      32
@@ -11672,7 +11983,7 @@
     "id": "paving-on-grass-n1e1s0w0-ne0",
     "name": "paving-on-grass n1e1s0w0-ne0",
     "rect": [
-     96,
+     288,
      352,
      32,
      32
@@ -11695,7 +12006,7 @@
     "id": "paving-on-grass-n1e1s0w0-ne1",
     "name": "paving-on-grass n1e1s0w0-ne1",
     "rect": [
-     128,
+     320,
      352,
      32,
      32
@@ -11718,7 +12029,7 @@
     "id": "paving-on-grass-n1e1s0w1-ne0-nw0",
     "name": "paving-on-grass n1e1s0w1-ne0-nw0",
     "rect": [
-     160,
+     352,
      352,
      32,
      32
@@ -11742,7 +12053,7 @@
     "id": "paving-on-grass-n1e1s0w1-ne0-nw1",
     "name": "paving-on-grass n1e1s0w1-ne0-nw1",
     "rect": [
-     192,
+     384,
      352,
      32,
      32
@@ -11766,7 +12077,7 @@
     "id": "paving-on-grass-n1e1s0w1-ne1-nw0",
     "name": "paving-on-grass n1e1s0w1-ne1-nw0",
     "rect": [
-     224,
+     416,
      352,
      32,
      32
@@ -11790,7 +12101,7 @@
     "id": "paving-on-grass-n1e1s0w1-ne1-nw1",
     "name": "paving-on-grass n1e1s0w1-ne1-nw1",
     "rect": [
-     256,
+     448,
      352,
      32,
      32
@@ -11814,7 +12125,7 @@
     "id": "paving-on-grass-n1e1s1w0-ne0-se0",
     "name": "paving-on-grass n1e1s1w0-ne0-se0",
     "rect": [
-     288,
+     480,
      352,
      32,
      32
@@ -11838,8 +12149,8 @@
     "id": "paving-on-grass-n1e1s1w0-ne0-se1",
     "name": "paving-on-grass n1e1s1w0-ne0-se1",
     "rect": [
-     320,
-     352,
+     0,
+     384,
      32,
      32
     ],
@@ -11862,8 +12173,8 @@
     "id": "paving-on-grass-n1e1s1w0-ne1-se0",
     "name": "paving-on-grass n1e1s1w0-ne1-se0",
     "rect": [
-     352,
-     352,
+     32,
+     384,
      32,
      32
     ],
@@ -11886,8 +12197,8 @@
     "id": "paving-on-grass-n1e1s1w0-ne1-se1",
     "name": "paving-on-grass n1e1s1w0-ne1-se1",
     "rect": [
+     64,
      384,
-     352,
      32,
      32
     ],
@@ -11910,8 +12221,8 @@
     "id": "paving-on-grass-n1e1s1w1-ne0-se0-sw0-nw0",
     "name": "paving-on-grass n1e1s1w1-ne0-se0-sw0-nw0",
     "rect": [
-     416,
-     352,
+     96,
+     384,
      32,
      32
     ],
@@ -11936,8 +12247,8 @@
     "id": "paving-on-grass-n1e1s1w1-ne0-se0-sw0-nw1",
     "name": "paving-on-grass n1e1s1w1-ne0-se0-sw0-nw1",
     "rect": [
-     448,
-     352,
+     128,
+     384,
      32,
      32
     ],
@@ -11962,8 +12273,8 @@
     "id": "paving-on-grass-n1e1s1w1-ne0-se0-sw1-nw0",
     "name": "paving-on-grass n1e1s1w1-ne0-se0-sw1-nw0",
     "rect": [
-     480,
-     352,
+     160,
+     384,
      32,
      32
     ],
@@ -11988,7 +12299,7 @@
     "id": "paving-on-grass-n1e1s1w1-ne0-se0-sw1-nw1",
     "name": "paving-on-grass n1e1s1w1-ne0-se0-sw1-nw1",
     "rect": [
-     0,
+     192,
      384,
      32,
      32
@@ -12014,7 +12325,7 @@
     "id": "paving-on-grass-n1e1s1w1-ne0-se1-sw0-nw0",
     "name": "paving-on-grass n1e1s1w1-ne0-se1-sw0-nw0",
     "rect": [
-     32,
+     224,
      384,
      32,
      32
@@ -12040,7 +12351,7 @@
     "id": "paving-on-grass-n1e1s1w1-ne0-se1-sw0-nw1",
     "name": "paving-on-grass n1e1s1w1-ne0-se1-sw0-nw1",
     "rect": [
-     64,
+     256,
      384,
      32,
      32
@@ -12066,7 +12377,7 @@
     "id": "paving-on-grass-n1e1s1w1-ne0-se1-sw1-nw0",
     "name": "paving-on-grass n1e1s1w1-ne0-se1-sw1-nw0",
     "rect": [
-     96,
+     288,
      384,
      32,
      32
@@ -12092,7 +12403,7 @@
     "id": "paving-on-grass-n1e1s1w1-ne0-se1-sw1-nw1",
     "name": "paving-on-grass n1e1s1w1-ne0-se1-sw1-nw1",
     "rect": [
-     128,
+     320,
      384,
      32,
      32
@@ -12118,7 +12429,7 @@
     "id": "paving-on-grass-n1e1s1w1-ne1-se0-sw0-nw0",
     "name": "paving-on-grass n1e1s1w1-ne1-se0-sw0-nw0",
     "rect": [
-     160,
+     352,
      384,
      32,
      32
@@ -12144,7 +12455,7 @@
     "id": "paving-on-grass-n1e1s1w1-ne1-se0-sw0-nw1",
     "name": "paving-on-grass n1e1s1w1-ne1-se0-sw0-nw1",
     "rect": [
-     192,
+     384,
      384,
      32,
      32
@@ -12170,7 +12481,7 @@
     "id": "paving-on-grass-n1e1s1w1-ne1-se0-sw1-nw0",
     "name": "paving-on-grass n1e1s1w1-ne1-se0-sw1-nw0",
     "rect": [
-     224,
+     416,
      384,
      32,
      32
@@ -12196,7 +12507,7 @@
     "id": "paving-on-grass-n1e1s1w1-ne1-se0-sw1-nw1",
     "name": "paving-on-grass n1e1s1w1-ne1-se0-sw1-nw1",
     "rect": [
-     256,
+     448,
      384,
      32,
      32
@@ -12222,7 +12533,7 @@
     "id": "paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw0",
     "name": "paving-on-grass n1e1s1w1-ne1-se1-sw0-nw0",
     "rect": [
-     288,
+     480,
      384,
      32,
      32
@@ -12248,8 +12559,8 @@
     "id": "paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw1",
     "name": "paving-on-grass n1e1s1w1-ne1-se1-sw0-nw1",
     "rect": [
-     320,
-     384,
+     0,
+     416,
      32,
      32
     ],
@@ -12274,8 +12585,8 @@
     "id": "paving-on-grass-n1e1s1w1-ne1-se1-sw1-nw0",
     "name": "paving-on-grass n1e1s1w1-ne1-se1-sw1-nw0",
     "rect": [
-     352,
-     384,
+     32,
+     416,
      32,
      32
     ],
@@ -12300,8 +12611,8 @@
     "id": "supplied-sidewalk-grass-curb",
     "name": "Supplied sidewalk grass curb",
     "rect": [
-     384,
-     384,
+     64,
+     416,
      32,
      32
     ],
@@ -12316,8 +12627,8 @@
     "id": "supplied-sidewalk-brick-curb",
     "name": "Supplied sidewalk brick curb",
     "rect": [
+     96,
      416,
-     384,
      32,
      32
     ],

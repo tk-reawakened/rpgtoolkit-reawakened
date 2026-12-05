@@ -28,6 +28,8 @@ REF = HERE.parents[1] / "reference" / "scenery"
 SAMPLES = HERE.parents[1] / "workbench"
 ARCHIVE = HERE.parents[1]                     # media/basic-demo
 OUT = HERE / "materials"
+SEAM_VARIANTS = {"grass": 4, "paving": 2}
+
 
 # Supplied 32-pixel tiles, by the archive's own grid names.
 SUPPLIED = {
@@ -200,6 +202,47 @@ def main() -> None:
             ids.append(out_name)
             manifest["supplied"][out_name] = {"set": set_name, "frame": frame, **({"derivation": f"interior {share:.0%} of the tile scaled to 32, then {SUPPLIED_BLEND}px wrap blend"} if share else {})}
         manifest["materials"][material] = {"source": "supplied", "variants": len(ids), "tiles": ids}
+
+    # Append edge-compatible copies for terrain selection; supplied tiles above remain intact.
+    manifest["derived"] = {}
+    source_profiles = {}
+    for material, record in manifest["materials"].items():
+        source = np.array(Image.open(OUT / f"{record['tiles'][0]}.png").convert("RGB"), dtype=np.uint16)
+        source_profiles[material] = (source[0].copy(), source[:, 0].copy())
+    endpoints = [edge for horizontal, vertical in source_profiles.values()
+                 for edge in (horizontal[0], horizontal[-1], vertical[0], vertical[-1])]
+    corner = min(endpoints, key=lambda candidate: (
+        sum(int(np.abs(candidate.astype(np.int32) - other.astype(np.int32)).sum())
+            for other in endpoints),
+        tuple(int(channel) for channel in candidate),
+    )).copy()
+    for horizontal, vertical in source_profiles.values():
+        horizontal[0] = horizontal[-1] = corner
+        vertical[0] = vertical[-1] = corner
+    for material, count in SEAM_VARIANTS.items():
+        record = manifest["materials"][material]
+        original_ids = record["tiles"].copy()
+        horizontal, vertical = source_profiles[material]
+        derived_ids = []
+        for index, source_id in enumerate(original_ids, start=1):
+            tile = np.array(Image.open(OUT / f"{source_id}.png").convert("RGB"))
+            tile[0, :] = horizontal
+            tile[-1, :] = horizontal
+            tile[:, 0] = vertical
+            tile[:, -1] = vertical
+            tile[0, 0] = tile[0, -1] = tile[-1, 0] = tile[-1, -1] = corner
+            derived_id = f"{material}-seam-{index}"
+            Image.fromarray(tile, "RGB").save(OUT / f"{derived_id}.png")
+            derived_ids.append(derived_id)
+            manifest["derived"][derived_id] = {
+                "from": source_id,
+                "edgeProfiles": "canonical top row and left column from the first authored material tile",
+                "corner": "selected exact authored edge pixel with minimum total RGB distance",
+            }
+        if len(derived_ids) != count:
+            raise SystemExit(f"{material}: expected {count} seam variants, found {len(derived_ids)}")
+        record["tiles"].extend(derived_ids)
+        record["variants"] = len(record["tiles"])
 
     (HERE / "materials.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
     print({k: v["variants"] for k, v in manifest["materials"].items()})

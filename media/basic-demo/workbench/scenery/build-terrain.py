@@ -335,13 +335,14 @@ A_MATERIAL = {tid: a for tid, (a, _, _) in TRANSITIONS.items()}
 
 # --------------------------------------------------------------------------- decor
 MATERIALS = {  # id -> (variant texture names, role, solid)
-    "grass": (["grass", "grass-tufts", "white-flowers", "yellow-flowers"], "floor", False),
+    "grass": (["grass", "grass-tufts", "white-flowers", "yellow-flowers",
+               "grass-seam-1", "grass-seam-2", "grass-seam-3", "grass-seam-4"], "floor", False),
     "dirt": (["dirt"], "floor", False),
     "sand": (["sand"], "floor", False),
     "stone": (["stone"], "floor", False),
     "water": (["water-fill", "water-ripples"], "floor", True),
     "asphalt": (["asphalt"], "floor", False),
-    "paving": (["brick-road", "sidewalk-slab"], "floor", False),
+    "paving": (["brick-road", "sidewalk-slab", "paving-seam-1", "paving-seam-2"], "floor", False),
     "wood-floor": (["wood-floor", "wood-floor-2", "wood-floor-3"], "floor", False),
     "tile-floor": (["tile-floor"], "floor", False),
     "cave-floor": (["cave-floor"], "floor", False),
@@ -475,21 +476,28 @@ ATLAS_COMBINED = HERE.parents[1] / "Bitmap" / "epic-33-combined-atlas.png"
 
 @lru_cache(maxsize=None)
 def material_edge_profiles(mid: str) -> tuple[np.ndarray, np.ndarray]:
-    """Build shared top/bottom and left/right profiles from the material's authored pixels."""
+    """Use each material's first authored top row and left column as canonical profiles."""
     source = art.texture(MATERIALS[mid][0][0]).astype(np.uint16)
-    horizontal = ((source[0] + source[-1] + 1) // 2).astype(np.uint8)
-    vertical = ((source[:, 0] + source[:, -1] + 1) // 2).astype(np.uint8)
-    return horizontal, vertical
+    horizontal = source[0].copy()
+    vertical = source[:, 0].copy()
+    corner = shared_corner_pixel()
+    horizontal[0] = horizontal[-1] = corner
+    vertical[0] = vertical[-1] = corner
+    return horizontal.astype(np.uint8), vertical.astype(np.uint8)
 
 
 @lru_cache(maxsize=1)
 def shared_corner_pixel() -> np.ndarray:
-    """One source-derived corner pixel keeps four-way tile junctions consistent."""
+    """Select one exact authored edge pixel as the shared four-way corner."""
     endpoints = []
     for mid in MATERIALS:
-        horizontal, vertical = material_edge_profiles(mid)
-        endpoints.extend((horizontal[0], horizontal[-1], vertical[0], vertical[-1]))
-    return np.rint(np.mean(endpoints, axis=0)).astype(np.uint8)
+        source = art.texture(MATERIALS[mid][0][0])
+        endpoints.extend((source[0, 0], source[0, -1], source[-1, 0], source[-1, -1]))
+    return min(endpoints, key=lambda candidate: (
+        sum(int(np.abs(candidate.astype(np.int32) - other.astype(np.int32)).sum())
+            for other in endpoints),
+        tuple(int(channel) for channel in candidate),
+    )).copy()
 
 
 def normalize_material_edges(image: np.ndarray, mid: str) -> np.ndarray:
@@ -530,8 +538,9 @@ def build_materials(atlas: Atlas, ids, variants=None):
         names, role, solid = MATERIALS[mid]
         selected = range(len(names)) if variants is None or mid not in variants else variants[mid]
         for v in selected:
-            img = (normalize_material_edges(art.texture(names[v]), mid)
-                   if mid in EDGE_MATERIALS else art.texture(names[v]))
+            img = art.texture(names[v])
+            if mid in EDGE_MATERIALS and mid not in ("grass", "paving"):
+                img = normalize_material_edges(img, mid)
             atlas.add(f"{mid}-{v + 1}", f"{mid.replace('-', ' ').title()}", img, role, FULL if solid else [], ["material", mid])
 
 
@@ -541,8 +550,8 @@ def build_transition(atlas: Atlas, tid: str, seed: int):
     rules = []
     for bits in situations():
         c = code(bits)
-        if all(bits.values()) and len(bits) == 8:
-            rules.append({"code": c, "bits": bits, "fill": True})
+        if len(bits) == 8 and all(bits.values()):
+            rules.append({"code": c, "bits": bits, "fill": True, "material": a_name})
             continue
         d, lit, mask = shape(bits, seed)
         edge = transition_edges(tid, bits)
@@ -558,7 +567,12 @@ def build_transition(atlas: Atlas, tid: str, seed: int):
         rects = FULL if block.all() else coarse_rects(block)
         atlas.add(f"{tid}-{c}", f"{tid} {c}", img, "floor" if blocks != "B" or not block.all() else "wall", rects, ["transition", tid], {"situation": bits})
         rules.append({"code": c, "bits": bits})
-    return {"a": A_MATERIAL[tid], "rules": rules}
+    fill_variants = {}
+    for material, (names, _, _) in MATERIALS.items():
+        seam_ids = [f"{material}-{index}" for index, name in enumerate(names, start=1)
+                    if name.startswith((f"{material}-seam-",))]
+        fill_variants[material] = seam_ids or [f"{material}-{index}" for index in range(1, len(names) + 1)]
+    return {"a": A_MATERIAL[tid], "fillVariants": fill_variants, "rules": rules}
 
 
 

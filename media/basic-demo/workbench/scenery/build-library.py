@@ -322,10 +322,10 @@ def write_tileset(set_id, pack, data, title):
                 lines.append(f"      - id: {rule['code']}")
                 lines.append(f"        when: {{{when}}}")
                 if rule.get("fill"):
-                    fills = [t for t in tiles if t["id"].startswith(info["a"] + "-") and t["id"][len(info["a"]) + 1:].isdigit()]
+                    fills = info["fillVariants"][rule["material"]]
                     lines.append("        variants:")
-                    for f in fills:
-                        lines.append(f"          - {{tile: {byid[f['id']]}, weight: 1}}")
+                    for tile_id in fills:
+                        lines.append(f"          - {{tile: {byid[tile_id]}, weight: 1}}")
                 else:
                     lines.append(f"        use: {{tile: {byid[tid + '-' + rule['code']]}}}")
     lines += ["outputBinding:", f"  target: {target}", "  detail: 1", "  slots:"]
@@ -359,7 +359,7 @@ SOURCES = {
                        "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
                        "terms": "Supplied samples and edge frames remain under the project-supplied NOASSERTION record. Generated terrain squares carry the OpenAI image-generation record and terms.",
                        "inputs": ["media/basic-demo/workbench/terrain-samples/terrain-samples.grid.json and atlas.png", "media/basic-demo/workbench/house-ground/ground-samples.grid.json and atlas.png", "media/basic-demo/workbench/combined/atlas.json and media/basic-demo/Bitmap/epic-33-combined-atlas.png (combined supplied edge samples, including water-near-grass)", "media/basic-demo/reference/scenery/terrain-materials.png (generated squares)"],
-                       "modifications": "Supplied ground samples are source textures with 2-pixel wrap blends. Water bank and curb frames from the supplied sample grids are oriented and aligned to generated contours without changing source pixels; bank bends are translated to meet both corner crossings. Straight curb treatments keep a fixed source edge. The combined atlas also supplies unchanged standalone edge tiles, including water-near-grass. Generated outdoor materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. Wood offsets belong to the interior atlas, not this one.",
+                       "modifications": "Supplied ground samples are source textures with 2-pixel wrap blends. Water bank and curb frames from the supplied sample grids are oriented and aligned to generated contours without changing source pixels; bank bends are translated to meet both corner crossings. Straight curb treatments keep a fixed source edge. The combined atlas also supplies unchanged standalone edge tiles, including water-near-grass. Generated outdoor materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. Append-only grass and paving fill variants retain the corresponding tile interiors while adopting source-derived shared-edge profiles; existing tile IDs and slots remain unchanged. Wood offsets belong to the interior atlas, not this one.",
                        "licence": "cc0-1.0"},
     "terrain-cave-generated": {"id": "terrain-cave-generated", "method": "generated",
                        "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
