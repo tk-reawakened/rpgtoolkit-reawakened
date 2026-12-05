@@ -39,14 +39,23 @@ catch { brokenFrameRefused = true; }
 const afterBrokenFrame = treeHash();
 if (!brokenFrameRefused || preserved !== afterBrokenFrame) throw new Error("broken frame did not preserve the existing pack");
 rmSync(brokenStage, { recursive: true, force: true });
-const runAsync = () => new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", "/tmp/tkr-people-creatures-pack/packs/people-creatures"]);
+writeFileSync("content/library/people-creatures.lock", JSON.stringify({ pid: 999999, token: "stale-test" }));
+run();
+const staleLockRecovered = !existsSync("content/library/people-creatures.lock");
+if (!staleLockRecovered) throw new Error("stale lock was not recovered");
+const runAsync = (env = {}) => new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", "/tmp/tkr-people-creatures-pack/packs/people-creatures"], { env: { ...process.env, ...env } });
   let stderr = "";
   child.stderr.on("data", (chunk) => { stderr += chunk; });
   child.on("error", reject);
   child.on("close", (code) => code === 0 ? resolve() : reject(new Error(stderr || `publisher exited ${code}`)));
 });
-await Promise.all([runAsync(), runAsync()]);
+const contentionStart = Date.now();
+await Promise.all([runAsync({ TKR_PUBLISH_TEST_HOLD_MS: "700" }), runAsync()]);
+const contentionWaited = Date.now() - contentionStart >= 600;
+if (!contentionWaited) throw new Error("contending publisher did not wait for the live lock");
+if (existsSync("content/library/people-creatures.lock")) throw new Error("a publisher left its lock behind");
+if (readdirSync("content/library").some((name) => name.startsWith(".people-creatures-build-"))) throw new Error("a publisher left private scratch behind");
 const concurrent = parsePackManifest(readFileSync("content/library/people-creatures/pack.json", "utf8"));
 if (!concurrent.ok) throw new Error("concurrent publication left an invalid pack");
 run();
@@ -56,7 +65,7 @@ const second = readFileSync("content/library/people-creatures/pack.json");
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 const parsed = parsePackManifest(second.toString("utf8"));
 const gate = execFileSync(process.execPath, ["tools/content/generate.mjs", "--check"], { encoding: "utf8" });
-const report = { firstSha256: sha(first), secondSha256: sha(second), identical: first.equals(second), parser: parsed.ok ? "ok" : parsed.problems, generatorCheck: gate.trim().split("\n").at(-1), missingStageRefused, missingStagePreserved: preserved === preservedAfter, actualRenameFailureRefused: renameFailureRefused, actualRenameFailurePreserved: preserved === afterRenameFailure, interruptedRecovered: preserved === afterInterrupted, brokenFrameRefused, brokenFramePreserved: preserved === afterBrokenFrame, concurrentPublication: concurrent.ok ? "valid" : concurrent.problems };
+const report = { firstSha256: sha(first), secondSha256: sha(second), identical: first.equals(second), parser: parsed.ok ? "ok" : parsed.problems, generatorCheck: gate.trim().split("\n").at(-1), missingStageRefused, missingStagePreserved: preserved === preservedAfter, actualRenameFailureRefused: renameFailureRefused, actualRenameFailurePreserved: preserved === afterRenameFailure, interruptedRecovered: preserved === afterInterrupted, brokenFrameRefused, brokenFramePreserved: preserved === afterBrokenFrame, staleLockRecovered, contentionWaited, concurrentPublication: concurrent.ok ? "valid" : concurrent.problems };
 mkdirSync("media/basic-demo/workbench/people-creatures/proof/install", { recursive: true });
 writeFileSync("media/basic-demo/workbench/people-creatures/proof/install/publish-idempotent.json", JSON.stringify(report, null, 2) + "\n");
 if (!first.equals(second) || !parsed.ok) throw new Error(JSON.stringify(report));

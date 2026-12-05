@@ -104,6 +104,9 @@ function matchEngineSprite(frame, label) {
 }
 const beforeMatch = matchEngineSprite(engineBefore, "engine-before");
 const afterMatch = matchEngineSprite(engineAfter, "engine-after");
+const stateDy = player.y - startY;
+const screenDy = afterMatch.dst.y - beforeMatch.dst.y;
+if (stateDy !== 8 || screenDy !== 7) throw new Error(`expected state 8 px rendered as 7 px through the sampled camera/interpolation, got state ${stateDy} screen ${screenDy}`);
 let engineChanged = 0;
 if (engineBefore.width !== engineAfter.width || engineBefore.height !== engineAfter.height) throw new Error("engine raster dimensions changed");
 for (let i = 0; i < engineBefore.rgba.length; i += 1) if (engineBefore.rgba[i] !== engineAfter.rgba[i]) engineChanged += 1;
@@ -114,7 +117,7 @@ writeFileSync(`${out}/world-before.png`, png(before.width, before.height, before
 writeFileSync(`${out}/world-after.png`, png(after.width, after.height, after.rgba));
 const required = ["misc/characters/townsperson-villager/walk-south.anm", "bitmap/characters/townsperson-villager/south-01.png"];
 for (const key of required) if (!seen.has(key)) diagnostics.push(`not requested: ${key}`);
-const report = { pack, ticks, actor: { x: player.x, y: player.y, startY }, engineDrawn: { before: "engine-before.png", after: "engine-after.png", blits: engineAfter.blits, actorStartY: startY, actorEndY: player.y, changedPixels: engineChanged, spriteMatch: { before: beforeMatch, after: afterMatch } }, proof: { kind: "sprite-registration-over-terrain", before: "world-before.png", after: "world-after.png", spritePixels: beforePts.length, expectedDy, mismatchedPixels: mismatch, equal: mismatch === 0 && beforePts.length === afterPts.length } };
+const report = { pack, ticks, actor: { x: player.x, y: player.y, startY }, engineDrawn: { before: "engine-before.png", after: "engine-after.png", blits: engineAfter.blits, actorStartY: startY, actorEndY: player.y, changedPixels: engineChanged, displacement: { statePx: stateDy, screenPx: screenDy, note: "state 8 px sampled as 7 px through the engine interpolation/camera" }, spriteMatch: { before: beforeMatch, after: afterMatch } }, proof: { kind: "sprite-registration-over-terrain", before: "world-before.png", after: "world-after.png", spritePixels: beforePts.length, expectedDy, mismatchedPixels: mismatch, equal: mismatch === 0 && beforePts.length === afterPts.length } };
 writeFileSync(`${out}/world-report.json`, JSON.stringify(report, null, 2) + "\n");
 if (diagnostics.length > 0) throw new Error([...new Set(diagnostics)].join("; "));
 console.log(JSON.stringify(report.proof, null, 2));

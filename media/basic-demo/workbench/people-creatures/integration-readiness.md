@@ -5,7 +5,7 @@
 art is never read for writing. `package-library.mjs` bundles the staged tree into `packs/people-creatures/`, and `publish-library.mjs` publishes the
 shared library pack at `content/library/people-creatures/`: accepted `tkr.content-pack` `pack.json` (schemaVersion 1, kind library, version 1.0.0, dependsOn, files relative to
 `files/`), notice and exact per-file provenance as payload entries, atlas maps under `Bitmap/*/atlas.json`. Map image
-paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tree. Publisher reruns are idempotent and failure-safe under an exclusive destination lock: each run builds in a private `mkdtemp` scratch, an interrupted `dest → .old` state is recovered before staging validation, and missing staging, an actual rename failure (temp removed before swap) and a broken frame all preserve every payload byte of the old pack. Concurrent publications serialise on the lock and leave a valid pack (`proof/install/publish-idempotent.json`).
+paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tree. Publisher reruns are idempotent and failure-safe under an ownership lock: a hard-linked owner file carries PID and token, a live owner is waited for, a dead-PID lock is atomically renamed and recovered (never age-only theft), and release removes the lock only when its token still matches. Each run builds in a private `mkdtemp` scratch beside the destination so renames stay on one filesystem. Missing staging, an actual rename failure, an interrupted `dest → .old` state and a broken frame preserve every payload byte; stale-lock recovery and a held lock with a contending publisher are tested (`proof/install/publish-idempotent.json`).
 
 ## What the staging build produces
 
@@ -28,14 +28,15 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
 - `world-pack-proof.mjs` hydrates the shared `.tem`, boots a live board (no held startup screen), drives the actor south
   and rasterises **engine draw-list** output at two positions (`engine-before.png`, `engine-after.png`). Both rasters are
   matched against the **installed** `bitmap/characters/townsperson-villager/south-01.png` at the engine's own actor blit
-  positions: 939 opaque pixels, 0 mismatches in each frame; actor y 96→104 and 3442 changed pixels. A separate registration
+  positions: 939 opaque pixels, 0 mismatches in each frame; actor y 96→104, screen blit y 32→39 (the state 8 px sampled as 7 px through interpolation/camera), and 3442 changed pixels. A separate registration
   check (`world-before.png`, `world-after.png`) is labelled registration, not an engine screenshot.
 - Manifest validation: 320 files, 2 sources (method ai-assisted/procedural), SHA-256 all matching; notice is a payload entry; 0 missing per-cel provenance sources.
-- Destiny's runtime east/west cels use a 12 px stride matched to the configured advance. `verify-gait.mjs` identifies the
-  near and far boots by their distinct base colours (not front/rear screen position) and adds the configured actor advance
-  to every frame in runtime order A,C,B,D: the near boot stays at world x 28.5 (east) / 2.5 (west) across A-C-B, and the far
-  boot at 52.5 / −21.5 across B-D-next A, each with 0.0 px spread (`proof/gait-anatomy.json`). This closes the #4670
-  planting check; it is motion from the animation frames and configured speed, not a separate engine-walk capture.
+- All six human roles use a 12 px stride matched to the configured advance. `verify-gait.mjs` identifies the near and far
+  boots by their exact base colours (not front/rear screen position) for Destiny, Darren, Pip, Courier, Shopkeeper and
+  Villager, and adds the configured advance in runtime order A,C,B,D. Every role has 0.0 px planted spread for near A-C-B
+  and far B-D-next A (`proof/gait-anatomy.json`). Side soles no longer touch the cell edge; Courier's ankle sock bands are
+  separate (no run wider than 3 px). `proof/gait-roles.png` is the six-role art contact sheet. This is frame-plus-speed
+  evidence, not an engine-walk capture; the engine clock discrepancy is tracked in #4710.
 - `pack-boot.mjs`, run against the **installed** pack, drives ENTER through the stock player command menu until the
   party attacks. `proof/playback/pack/pack-battle-party-fight.png` shows "Villager attacks Golem" with the party fight
   pose; the installed `bitmap/battle/townsperson-villager/fight-01.png` is matched at the engine blit position

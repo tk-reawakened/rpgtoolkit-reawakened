@@ -285,7 +285,7 @@ def draw(sp, view, phase):
             if sp.get("socks") and not dress:
                 s.part(Mask().rect(x0, 51 - lift, x1, 56 - lift), sp["socks_pal"])
     else:
-        step = {0: (-12, 12), 1: (0, 0), 2: (12, -12), 3: (0, 0)}[phase]
+        step = {0: (-12, 12), 1: (0, 4), 2: (12, -12), 3: (-4, 0)}[phase]
         for who, shade_f in (("far", True), ("near", False)):
             dx = step[1] if who == "far" else step[0]
             hip = (16 if who == "near" else 15, 41 + b)
@@ -297,9 +297,10 @@ def draw(sp, view, phase):
             s.part(Mask().line(hip, foot, 5), lp)
             sh = shoe if not shade_f else Pal(shade_c(shoe.base, 0.68), shade=shade_c(shoe.shade, 0.68), light=shoe.light, line=shoe.line)
             fx = foot[0]
-            s.part(Mask().rect(fx - 5, 58 + lift, fx + 2, 61 + lift).rect(fx - 4, 57 + lift, fx + 1, 57 + lift), sh)
+            s.part(Mask().rect(fx - 2, 58 + lift, fx + 1, 61 + lift).rect(fx - 1, 57 + lift, fx, 57 + lift), sh)
             if sp.get("socks") and not dress:
-                s.part(Mask().line((hip[0], 52), (foot[0], 56), 5).both(Mask().rect(0, 51, 31, 57)), sp["socks_pal"])
+                sx = round(hip[0] + (foot[0] - hip[0]) * 0.7)
+                s.part(Mask().rect(sx - 1, 54 + lift, sx + 1, 55 + lift), sp["socks_pal"])
 
     # ---- torso and dress
     tmask = torso_mask(sp, view, b)

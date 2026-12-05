@@ -2753,36 +2753,36 @@
     },
     {
       "path": "Bitmap/characters/darren/atlas.png",
-      "bytes": 6554,
-      "sha256": "b8eb208cdb571266399bd3010986fe33682692a3c13faa3b90fa0c2893101e5f",
+      "bytes": 6790,
+      "sha256": "188a195bde6bd9a662734b610c07325cbe7adc68de8387a701b261733cd9f529",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/east-01.png",
-      "bytes": 1191,
-      "sha256": "43f937e9b433ff8527542e04a2c01503e24bed60c9084b2254128340a72f0f93",
+      "bytes": 1184,
+      "sha256": "773ed9f430b63275f5b84679686f44ac8a0dbf2e08abec55bd3757bd77c81689",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/east-02.png",
-      "bytes": 1040,
-      "sha256": "dc26c902e767a3d913fdff93503480a8c7382fd15ccd91b129dca6b42a2a335d",
+      "bytes": 1134,
+      "sha256": "0a3dfc467606bef7ea005fa75a271e84b225ca18f2192cc275672ac1ea3d786a",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/east-03.png",
-      "bytes": 1178,
-      "sha256": "79fe27355f987a7aa627853f6a461f7f5e11edead3d333cd7ec9bb8c835459aa",
+      "bytes": 1181,
+      "sha256": "d00cb4d80b8c48fd53bb55090710812550e0cb25f36298d38a3e878f93f22de9",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/east-04.png",
-      "bytes": 1035,
-      "sha256": "ed21143a77792a413f5309b63b00240aec2765d6fb863e2ba3b6a8061c0a4781",
+      "bytes": 1153,
+      "sha256": "ff64b2ae075d40b03cf01f95369bd7bc07e7dcae1f422ecd6a77ec242b5dd389",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
@@ -2844,64 +2844,64 @@
     },
     {
       "path": "Bitmap/characters/darren/west-01.png",
-      "bytes": 1142,
-      "sha256": "3b8bab664d361125c41a6c02e56417151d346da9492f15f3f78179ce132dd92c",
+      "bytes": 1144,
+      "sha256": "8e8a3ea02cc7f3f39b6c54f2a4de52612b6ccdda07d1ee8d9338702d4c19dd3c",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/west-02.png",
-      "bytes": 1002,
-      "sha256": "6415592d7edda5f1a842fb9fbe4c9ddabc5ecd4848cddc9333c97c263af69236",
+      "bytes": 1081,
+      "sha256": "8d72b3061990ff5319800c5eee90e1f142583ca1d97359bc35c69c63cbfe1338",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/west-03.png",
-      "bytes": 1158,
-      "sha256": "bb296fea3adb163ab20aeadb49d4722113265878ba70eecc41828711aa8e3710",
+      "bytes": 1167,
+      "sha256": "609882a1938cac9a42c6aa2fc1ac418e699f53436947b7323283648057c185d8",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/west-04.png",
-      "bytes": 1005,
-      "sha256": "5935a8f2101a68b8a881b98dcf8f23304fe6fdc799af40e383b9d303d02474fa",
+      "bytes": 1109,
+      "sha256": "11ec8d37689538fddc7178bbd6a4dae73cc356ecd35bed582a69174a83303299",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/destiny/atlas.png",
-      "bytes": 6818,
-      "sha256": "64c211b18c4a009050c68479bf9ce63345d95b2a8e0d9dd8b45a7c0f1951c2d2",
+      "bytes": 7045,
+      "sha256": "1e0b8c83025fa5c8616ef5347daf6c054bedc615181e5f6461a083821361d268",
       "purpose": "Destiny walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/destiny/east-01.png",
-      "bytes": 1182,
-      "sha256": "fd1c3896411601731aed8d3ac6010706f47fa1b8fff98b449277189c391ea6f3",
+      "bytes": 1188,
+      "sha256": "7726c56996a81e64f91b87a6bdeec25d301ac1049609d04aa41d70b24328ab08",
       "purpose": "Destiny walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/destiny/east-02.png",
-      "bytes": 1021,
-      "sha256": "ba60f76b74aa6ca1449a94ac438979391550b399fb17034c30e29b1b6c109d53",
+      "bytes": 1123,
+      "sha256": "ab64bd4767aaaf579a316c54c2b3133ce5a777e0e43ac53d94e0e23c1ec0423a",
       "purpose": "Destiny walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/destiny/east-03.png",
-      "bytes": 1171,
-      "sha256": "e5d49c21bc0287f5043e4bc69239290bf541a2343571f1088aca0b3bc3b13974",
+      "bytes": 1189,
+      "sha256": "2e579651fc5972584be570bc4f37ad4cc57ace32db1b59771232b853abb50a70",
       "purpose": "Destiny walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/destiny/east-04.png",
-      "bytes": 1023,
-      "sha256": "97bc4c0c4e06da73d36002144797f431f3b6daa806798e6fa62cee9cee5d33aa",
+      "bytes": 1148,
+      "sha256": "67f1e0fc317d25b07fcb0502886709faea13cb37b2a9a7988e25affd2ded1a91",
       "purpose": "Destiny walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
@@ -2963,29 +2963,29 @@
     },
     {
       "path": "Bitmap/characters/destiny/west-01.png",
-      "bytes": 1132,
-      "sha256": "a4ab1cd9ab13265c03ef06ca9b8219ff35e7388df5582ffa1ff67390a5335382",
+      "bytes": 1146,
+      "sha256": "e99f13bf6958d9e9bbf7f01063aa9e87a3d9f4a210adc6f26ff93501cc1f681a",
       "purpose": "Destiny walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/destiny/west-02.png",
-      "bytes": 968,
-      "sha256": "d93cb7a456f015dc64a333588827b8a99f0e4972f584d971d012a15d6c52bfc7",
+      "bytes": 1044,
+      "sha256": "cdc4cb712134c4e61d82f82360a2ff5dbd155b14430f006b7e909245a32c0066",
       "purpose": "Destiny walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/destiny/west-03.png",
-      "bytes": 1168,
-      "sha256": "42d600063c83268a495b6dc3e88dc42e020d27e0943d7bdd64c1e5f5ba7b6a09",
+      "bytes": 1183,
+      "sha256": "5fafd18bd138c765db251bfdba5ea526297a9687b486508d1f5286d9328a2468",
       "purpose": "Destiny walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/destiny/west-04.png",
-      "bytes": 972,
-      "sha256": "1d32ac6c65e68eb271b43409040f9b843b4b2c219273c9c9f8facfe7a65d2351",
+      "bytes": 1095,
+      "sha256": "6d54e1966ddbc5ed6ec11bcf24cba2ee712bb9ad5a02541b69f09e7d01ee106d",
       "purpose": "Destiny walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
@@ -3229,36 +3229,36 @@
     },
     {
       "path": "Bitmap/characters/pip/atlas.png",
-      "bytes": 6917,
-      "sha256": "ba51a044f8e5e3aabb55b6c890e7d7b84f60fb472326bec5b3281c6aeab94860",
+      "bytes": 7026,
+      "sha256": "162d2bace7294320323eeee2de85ee6e982173bccfb66bbbeddbeaa40379b12f",
       "purpose": "Pip walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/pip/east-01.png",
-      "bytes": 1159,
-      "sha256": "b2b7ccbd67b78b4207190a0db9440889ed8bed139835c47fe134dc14d974c50f",
+      "bytes": 1185,
+      "sha256": "dc77eb650ceb371eba85309011cb50f5c0d93d6458508e9717bb5f9e8794563a",
       "purpose": "Pip walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/pip/east-02.png",
-      "bytes": 1057,
-      "sha256": "64580e3594e477a2aa5dc43542c00b73d67841038930d04400ef29d58874438f",
+      "bytes": 1135,
+      "sha256": "7770796d021fcfd94c607877d09093bddce2d60eb340c8ed19f9d925918900dd",
       "purpose": "Pip walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/pip/east-03.png",
-      "bytes": 1131,
-      "sha256": "5de2b8e4f0efbe3bd2643020d2a05f7ed671d1a477fb77b0e04822afc54d7f80",
+      "bytes": 1155,
+      "sha256": "72800ad01ea01956286a99ed989a547cc194066c5f4566724ff5e7a5a8e083d5",
       "purpose": "Pip walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/pip/east-04.png",
-      "bytes": 1060,
-      "sha256": "eb8708b6b6533533e7cb38cc183ed1b1b042a2e61af5943434ff46c46648193e",
+      "bytes": 1150,
+      "sha256": "48fb554816647ef13bd43dbdf5c0d744ae0e7a91134a60d16e1923bf5c9fa0e1",
       "purpose": "Pip walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
@@ -3320,64 +3320,64 @@
     },
     {
       "path": "Bitmap/characters/pip/west-01.png",
-      "bytes": 1104,
-      "sha256": "fd12417b228bde0444bfa72cd3a99ac4d61b0e66ccd847228e95cd69ee5d4753",
+      "bytes": 1108,
+      "sha256": "99c9752dd06666cd78da37aede0c74fb20104bbdaea09dc991cd676e1d7c12d8",
       "purpose": "Pip walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/pip/west-02.png",
-      "bytes": 1020,
-      "sha256": "ac7b35ee3dd75eace13ef1e1b0dfdcfd3ae267e41023dfba8f71d5c103bd4d32",
+      "bytes": 1081,
+      "sha256": "4be6716a514d2edfc9158d78e29dc9f81e5c1ad17540b2f610c6b8a8de9a064c",
       "purpose": "Pip walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/pip/west-03.png",
-      "bytes": 1151,
-      "sha256": "3c3cb42f4650312e53dd7d8b3da6afb9062e9af3d0488ff0f02f1b2fea902a4d",
+      "bytes": 1142,
+      "sha256": "9fc950e2258f7232a93de7ab6b4448ee958e2d7a018b081c65437f5e9b3d6e88",
       "purpose": "Pip walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/pip/west-04.png",
-      "bytes": 993,
-      "sha256": "69053068723fd94c41ed521b34b42860b63ce8c7b4564090962eaf0a24cf6f06",
+      "bytes": 1099,
+      "sha256": "89bfebe4c69170821706bcb045b74c777d2929dfd77ea43bf4a17474f0013f71",
       "purpose": "Pip walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/atlas.png",
-      "bytes": 7506,
-      "sha256": "9ce1cb3cee392e98117cd7de88acbd895b0f56ea4122f75d3ecf548310347178",
+      "bytes": 7554,
+      "sha256": "56cfae9c1951f49240123123434a3f626d81dd96b6ac737ba32cfd0354b580d5",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/east-01.png",
-      "bytes": 1279,
-      "sha256": "a50e5fa963a096d577bf1f3b945c33f7c74f60900dcfb60e25a85af503d400e6",
+      "bytes": 1218,
+      "sha256": "0e10252bda795d6a10a862a25bdacce411948e6a234c9ea2ad3953b58333eab1",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/east-02.png",
-      "bytes": 1010,
-      "sha256": "96a4ce493b2ce5d3885c74a57c76f9d7ac9f7c0b3a4b58accefcd9ea33eca9b7",
+      "bytes": 1120,
+      "sha256": "0d9057a6bed12affa29c3bc16a67b7a924a5fe95f71a6a84e19b124aedd9cb6f",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/east-03.png",
-      "bytes": 1294,
-      "sha256": "2e26956a21bcb6c13f4e9ca8f4bed90b2088f72939e510f86491bb1d5d4f67e3",
+      "bytes": 1226,
+      "sha256": "eaf5d856551b239bfe6c39eb93e19375d38368e0b3011e22e7816770bf255ec7",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/east-04.png",
-      "bytes": 1022,
-      "sha256": "34cf161384bcfc4fd7974ce5c1c1ff7ed33685f7bfd48bdfbdb23365cb861bd5",
+      "bytes": 1153,
+      "sha256": "30f672dd7f89b3bace2314f18c4164a2e0f80c72a5f9b2d1b51725d8daf0f656",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
@@ -3439,64 +3439,64 @@
     },
     {
       "path": "Bitmap/characters/townsperson-courier/west-01.png",
-      "bytes": 1253,
-      "sha256": "49adfc13feacc875662ed285df688fdf82f7f1bfc66fb89bb95497d5addd26a6",
+      "bytes": 1189,
+      "sha256": "a9460ac4fd36248ae279955029b7f591dda49dc653fa5db3ce8c86bcc15a5933",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/west-02.png",
-      "bytes": 1011,
-      "sha256": "d54b44ca4f5c979b72f72495217254601ab79be96f7ad0a572e592c4b8d4c224",
+      "bytes": 1108,
+      "sha256": "6ae4d4e06e7c30c0467877a9b888690cdca009549cd581979da13ecc1aecc833",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/west-03.png",
-      "bytes": 1295,
-      "sha256": "7fca313dc3f4ff9912b17969583f0c58e4fcaa40f92750e3b063679f84b4fcda",
+      "bytes": 1229,
+      "sha256": "7987e9cde4541886371c1d94136a50a9dae066da2f78f0518f33629fe9136313",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/west-04.png",
-      "bytes": 1022,
-      "sha256": "820bc47daea134689d24ec94288859ef509de9b124e311e2e8ca62b5886ec439",
+      "bytes": 1142,
+      "sha256": "2f5d62c447e57d13419cd32e7f63c98f85a88fbc65bcb6371e21f1b0efb17d61",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-shopkeeper/atlas.png",
-      "bytes": 6433,
-      "sha256": "bc43964424888f7e7b262dfbafdb6915ce70e3ce3a60aeffffcf26b43c3d96a0",
+      "bytes": 6516,
+      "sha256": "7af295b68034515fd7e8e6736166127c8a4bdaa65a85db4d6b3d47de13a7d149",
       "purpose": "Shopkeeper walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-shopkeeper/east-01.png",
-      "bytes": 1064,
-      "sha256": "f750fdd8c4a474eeadee0287271387d18c3d6448a8e3ddde121e88638344be25",
+      "bytes": 1063,
+      "sha256": "99ee2be2cae67b3cee92775239b8465f68fd6f41243e140f198991d0bcdb29bd",
       "purpose": "Shopkeeper walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-shopkeeper/east-02.png",
-      "bytes": 938,
-      "sha256": "766e0db7a2cd29c3c3e912dd35654f138c07b1c6b90cb54159d7ce42e0d6ec25",
+      "bytes": 1018,
+      "sha256": "25490f6291a94aa5d1a46bfcdcefb10332475aacfe85d307e84b3fe434429539",
       "purpose": "Shopkeeper walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-shopkeeper/east-03.png",
-      "bytes": 1061,
-      "sha256": "d4f11c7edc4fce74d4ad477ddbd8669be3dd08a77110ffeca298da004278cd53",
+      "bytes": 1078,
+      "sha256": "521097743a4b514b5d714cef2028fa7272fd82f3229d938bd115261e845f8582",
       "purpose": "Shopkeeper walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-shopkeeper/east-04.png",
-      "bytes": 983,
-      "sha256": "9d0a1ecfd66d729d096c541291d57692065e6d8665684825705cbba7e108788e",
+      "bytes": 1053,
+      "sha256": "4ff30dcbd984886354ab49c9a71a44db0c9bf2662fc0c19eaffaeff135b38293",
       "purpose": "Shopkeeper walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
@@ -3558,64 +3558,64 @@
     },
     {
       "path": "Bitmap/characters/townsperson-shopkeeper/west-01.png",
-      "bytes": 1055,
-      "sha256": "1b4e073416076e5230f8620d4563ce871a3544fe0710a21b2acba0391ceba10f",
+      "bytes": 1050,
+      "sha256": "c1287a301aa6514ea86cc6154f780991917e9f178764bcdb02fcd97f8cb086f4",
       "purpose": "Shopkeeper walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-shopkeeper/west-02.png",
-      "bytes": 916,
-      "sha256": "3ecfc104ad1c24b39fb820b9242b6029829d4d5e2cb2741844fea1b64707b618",
+      "bytes": 971,
+      "sha256": "0aaf3f3098c46b778747922acdd0df9236b80c2797de8fbcbad5a0f1f31d6e09",
       "purpose": "Shopkeeper walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-shopkeeper/west-03.png",
-      "bytes": 1072,
-      "sha256": "f6967bffa511b36428bde6096971890279ae9c8eea42997e518b39249e26705f",
+      "bytes": 1075,
+      "sha256": "796661a1809665eec3609db5d6fb095cb6322c28345931041d5745ad5b81aea8",
       "purpose": "Shopkeeper walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-shopkeeper/west-04.png",
-      "bytes": 923,
-      "sha256": "f51b61de8dad65ed176d16c00c95fe15455bb13433e5d0f80390540335872713",
+      "bytes": 1019,
+      "sha256": "a4e2a024c4de637c497501f6ae46b6711727e499ae683153f693dacc606fe888",
       "purpose": "Shopkeeper walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/atlas.png",
-      "bytes": 6302,
-      "sha256": "f7eb688b46018ed700a2d722ffb2fb8866f5e618da853ac160b792e4acfb24b8",
+      "bytes": 6450,
+      "sha256": "5807780ff38f1ab580da0e33c60520500e1d0e5b67c664a3f58865a4ae45040d",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/east-01.png",
-      "bytes": 1052,
-      "sha256": "43dd557bbd1ea33e56e64dd6db74cc6a25193b43084a9c0e8ff6b975c8e03351",
+      "bytes": 1034,
+      "sha256": "4da4fc31309ad107aa0984656c86d31a3d5613a3aafec5e04f02c945f429df87",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/east-02.png",
-      "bytes": 949,
-      "sha256": "25258d9fc432b67d7b4b2d06029777c10af0310682b393db6f717bc2b4f8bc39",
+      "bytes": 1013,
+      "sha256": "990bf809a7ae1f266ec105b0f7141373bde146240f3d9f2aec559a98025546c5",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/east-03.png",
-      "bytes": 1018,
-      "sha256": "5200055fda00ac999ab161821e5e79077b55407f798523620c30120eaae4d9dc",
+      "bytes": 1032,
+      "sha256": "c10642cb08e0f3427c2888d1783c113da24bf77df659afe5cdbab5c26b70b9d3",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/east-04.png",
-      "bytes": 971,
-      "sha256": "15d237037434addac30ed90e6fadecfcb081bef835aaa2d5b23e339934a3c0cd",
+      "bytes": 1017,
+      "sha256": "15f6a975422d030a58dfe139d23cd6d608951b80cc38a38f86f97d3713c4a8e9",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
@@ -3677,29 +3677,29 @@
     },
     {
       "path": "Bitmap/characters/townsperson-villager/west-01.png",
-      "bytes": 1036,
-      "sha256": "50ee28570b219291ed7a0f2cc66cc43afda03ca16378758207714e6781964a59",
+      "bytes": 1025,
+      "sha256": "2bedfbdd1f9af3e06ba6c80c4c0cdd5dfd842558e3f45fb8ffb783701ae0d9c9",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/west-02.png",
-      "bytes": 940,
-      "sha256": "c68b219666597ccdd1716400d477c6f10ca36d1cb5d8cf311eb553e2b69dbf2c",
+      "bytes": 979,
+      "sha256": "0b11e9af1a7708ac3611076acd54053fff7bb308f1ded7ede8c29702c5821911",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/west-03.png",
-      "bytes": 1032,
-      "sha256": "521c6e742d214ac555129d2e63d861420b8047bbb2070fb5e2cc5e2b3d0f6806",
+      "bytes": 1037,
+      "sha256": "ce7177a6a7e4da5e3e1f913ec4401528d485e8686cef8e4f0f119c2ddbd48ab1",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/west-04.png",
-      "bytes": 955,
-      "sha256": "20d74aad5db37ac66ec4e5481e9023a0a7667ef2eec0eb44685a8478de16e22f",
+      "bytes": 1003,
+      "sha256": "fb25771bad51b03e8d168d2138e03d2ca1b1ba685901cae7e55d95ddb1e1ff61",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },

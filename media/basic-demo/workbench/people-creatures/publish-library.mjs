@@ -1,6 +1,6 @@
 /** Publish people-creatures as the accepted tkr.content-pack: payload files/, strict manifest, provenance payload file. */
-import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { BinaryReader, readAnimation } from "../../../../packages/core/src/index.ts";
@@ -10,22 +10,37 @@ const staging = resolve(process.argv[2] ?? "/tmp/tkr-people-creatures-pack/packs
 const dest = resolve("content/library/people-creatures");
 const proof = "media/basic-demo/workbench/people-creatures/proof";
 const lock = `${dest}.lock`;
+const scratch = mkdtempSync(join(dirname(dest), ".people-creatures-build-"));
+const token = `${process.pid}-${randomUUID()}`;
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const owner = (path) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch { return null; } };
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (error) { return error?.code === "EPERM"; } };
 let lockHeld = false;
-for (let attempt = 0; attempt < 300 && !lockHeld; attempt += 1) {
-  try { writeFileSync(lock, String(process.pid), { flag: "wx" }); lockHeld = true; }
+const candidate = join(scratch, `lock-${token}`);
+writeFileSync(candidate, JSON.stringify({ pid: process.pid, token }));
+for (let attempt = 0; attempt < 600 && !lockHeld; attempt += 1) {
+  try { linkSync(candidate, lock); lockHeld = true; break; }
   catch (error) {
     if (error?.code !== "EEXIST") throw error;
-    try { if (Date.now() - statSync(lock).mtimeMs > 300_000) { rmSync(lock, { force: true }); continue; } } catch {}
+    const held = owner(lock);
+    if (held !== null && Number.isSafeInteger(held.pid) && !alive(held.pid)) {
+      const stale = join(scratch, `stale-${token}-${attempt}`);
+      try { renameSync(lock, stale); rmSync(stale, { force: true }); } catch {}
+      continue;
+    }
     sleep(100);
   }
 }
+rmSync(candidate, { force: true });
 if (!lockHeld) throw new Error(`another publication still holds ${lock}`);
-const scratch = mkdtempSync(join(tmpdir(), "tkr-publish-"));
+if (process.env.TKR_PUBLISH_TEST_HOLD_MS !== undefined) sleep(Number(process.env.TKR_PUBLISH_TEST_HOLD_MS));
 const build = join(scratch, "build");
 const backup = `${dest}.old`;
 const previous = `${dest}.previous`;
-const release = () => { if (lockHeld) { rmSync(lock, { force: true }); lockHeld = false; } rmSync(scratch, { recursive: true, force: true }); };
+const release = () => {
+  try { const held = owner(lock); if (held?.token === token) rmSync(lock, { force: true }); } catch {}
+  rmSync(scratch, { recursive: true, force: true });
+};
 process.on("exit", release);
 process.on("SIGINT", () => { release(); process.exit(130); });
 if (!existsSync(dest) && existsSync(backup)) renameSync(backup, dest);

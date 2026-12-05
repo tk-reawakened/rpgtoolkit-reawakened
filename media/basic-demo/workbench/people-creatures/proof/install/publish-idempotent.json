@@ -11,5 +11,7 @@
   "interruptedRecovered": true,
   "brokenFrameRefused": true,
   "brokenFramePreserved": true,
+  "staleLockRecovered": true,
+  "contentionWaited": true,
   "concurrentPublication": "valid"
 }

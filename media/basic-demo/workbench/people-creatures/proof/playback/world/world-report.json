@@ -13,6 +13,11 @@
     "actorStartY": 96,
     "actorEndY": 104,
     "changedPixels": 3442,
+    "displacement": {
+      "statePx": 8,
+      "screenPx": 7,
+      "note": "state 8 px sampled as 7 px through the engine interpolation/camera"
+    },
     "spriteMatch": {
       "before": {
         "asset": "bitmap/characters/townsperson-villager/south-01.png",
