@@ -45,8 +45,6 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
   re-runs and asserts the sequence, cadence, actor deltas, absolute world x, tick checks and scope. Root cause of the earlier 3-tick cadence was a duplicate
   harness `animationPhaseRegistration`; the engine already runs its own animation phase. The fixed harness registers
   movement only, and the ANM delay and engine clock agree.
-- `east-walk-installed-proof.mjs` installs the current published pack through `planContentInstall` into a fresh
-  project, then captures its actual reference-guided candidate Villager world loop with no archive overlays:
 - `east-walk-installed-proof.mjs` installs the current published pack through `planContentInstall` and `verifyContentInstall` into a fresh project, then captures its actual reference-guided candidate Villager world loop with no archive overlays:
   01,02,03,04,01 at a **7-tick cadence** and actor deltas 8/8/12/8 px, every installed pixel matching (0 mismatches).
   The candidate cel design/cadence mismatch is recorded honestly; no anatomical planting claim is made and #4670/#4715

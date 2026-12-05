@@ -73,7 +73,6 @@ let ownerRun = null;
 let ownerResult = null;
 let contenderRefusedWhileHeld = false;
 try {
-  ownerRun = runExit({ TKR_PUBLISH_TEST_READY_FILE: ready, TKR_PUBLISH_TEST_RELEASE_FILE: release });
   ownerRun = runExit({ TKR_PUBLISH_TEST_READY_FILE: ready, TKR_PUBLISH_TEST_RELEASE_FILE: release }).then((result) => {
     if (process.env.TKR_PUBLISH_TEST_OWNER_EXIT_MARKER !== undefined) writeFileSync(process.env.TKR_PUBLISH_TEST_OWNER_EXIT_MARKER, "owner-exited");
     return result;
