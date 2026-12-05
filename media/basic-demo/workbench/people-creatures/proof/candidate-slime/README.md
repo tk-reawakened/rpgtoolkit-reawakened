@@ -42,6 +42,12 @@ teeth, weapon or crown. Hard pixel edges and a limited palette.
 premultiplied Lanczos, binary alpha, baseline row 62. `--fit-height` was rejected for the world cel because `place()`
 re-scales to the cell and clipped the puddle; `--body-height` keeps the intended scale.
 
+## Combat playback proof
+
+The same `battle-candidate-proof.mjs` boots the stock battle with the candidate slime stances; rest and fight cels match
+**1.0** at enemy slot (40,40) (fight frame 71), no diagnostics. Screenshots `proof/combat/slime-rest.png`,
+`slime-fight.png`.
+
 ## Battle stances
 
 Session `01a2470e…` (`prompt-battle.txt`, `source-battle.png`) plus the special redesign `01a24715…`

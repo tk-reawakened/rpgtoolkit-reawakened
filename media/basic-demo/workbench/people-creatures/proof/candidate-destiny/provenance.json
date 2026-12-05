@@ -605,5 +605,160 @@
       "sha256": "77497c20b29d1fb62d8e9776de6bf1fd01d2358ef3b530586a95f5447b33cecf",
       "bytes": 3513
     }
+  },
+  "walks": {
+    "east": {
+      "session": "01a24718-fba8-75e1-bf7c-382828efcd5f",
+      "prompt": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/prompt-walk-east.txt",
+        "sha256": "deb2a869a56ac710259d80146bda9b364f5570cf861adda2d844390bb00e19c1",
+        "bytes": 1286
+      },
+      "source": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk-east.png",
+        "sha256": "761085236de1d664298deed5abcfd7a652380e37a3608b7544887453f4292f65",
+        "bytes": 1619849
+      },
+      "derived": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-a-32x64.png",
+          "sha256": "0023ff6c79cac288c71de099ce17be34df27e56d37624534fccfdcb2dc0dcec1",
+          "bytes": 3199
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-c-32x64.png",
+          "sha256": "c4d3b57ddbd8bfb7f485f1ce08d2349868dce92b716c4e73073324b4e9ca0c56",
+          "bytes": 2959
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-b-32x64.png",
+          "sha256": "805791d3958971ee67c2fe304929f4ac1f5be5fe831948fa720864d143b6de5a",
+          "bytes": 3192
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-d-32x64.png",
+          "sha256": "6481c3f9a39d00138fb08c79b64912fb96525f43044f345310c01042e8ce5249",
+          "bytes": 2983
+        }
+      ],
+      "anm": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/candidate-walk-east.anm",
+        "sha256": "cb24c31393ad24fa405ac5c7352120d586521b57713d320729474934b64702e6",
+        "bytes": 178
+      }
+    },
+    "west": {
+      "session": "01a24719-820a-70e0-8ab1-dc859f749561",
+      "prompt": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/prompt-walk-west.txt",
+        "sha256": "cd37b2f11c29598cdd1347f390715811d8e6319497927c5bee34fa89b0a5fe71",
+        "bytes": 1285
+      },
+      "source": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk-west.png",
+        "sha256": "77a4e1539cb82261c3dcf7897c65a053b36ad670638467fa9dd5a28ba997f606",
+        "bytes": 1581341
+      },
+      "derived": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-a-32x64.png",
+          "sha256": "9120fc1dad436b4765c672f4b794dcd8ca384429e6a3e0a99da2cde6c62508f7",
+          "bytes": 3511
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-c-32x64.png",
+          "sha256": "66de2f86116ee85e8e73ab73e4fe496c091de7237a425b0691b7e53551f73e9e",
+          "bytes": 3330
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-b-32x64.png",
+          "sha256": "54741e57aeb655b44112900642c442231427366831cce11220869c233069c776",
+          "bytes": 3411
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-d-32x64.png",
+          "sha256": "2804788240cac29db5600b4523cd446cdea70681cc32b283d80c5cc4ef50d749",
+          "bytes": 3396
+        }
+      ],
+      "anm": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/candidate-walk-west.anm",
+        "sha256": "310c869b1490851af4ee3e6d6451ee3c3dfdc90c494c960be0511cc0cee3a5c0",
+        "bytes": 178
+      }
+    },
+    "north": {
+      "session": "01a2471a-13c9-7fd0-8552-b073080acc7e",
+      "prompt": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/prompt-walk-north.txt",
+        "sha256": "a52583cee96fadcafafa6680702bce48adee4659039a0a73c4862b8a51dc4d44",
+        "bytes": 1264
+      },
+      "source": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk-north.png",
+        "sha256": "0913ef5adcebbf8f176c56981a808ce1a4962147c0bbb86307aaa6e122a8dadb",
+        "bytes": 1557630
+      },
+      "derived": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-north-a-32x64.png",
+          "sha256": "351983d6b4ea4db3f983b2b240822984e6a9d3c963e2c8c60e312cc7c02643d7",
+          "bytes": 3005
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-north-c-32x64.png",
+          "sha256": "fedd18910429c43c9fdde0de1411c4fce7690fab7953163ebb9fbc5477ad2306",
+          "bytes": 2995
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-north-b-32x64.png",
+          "sha256": "4a4a6f6d4f5d1ccc851e645236fabd759663eeb85c68cb1e265657ef5285c96f",
+          "bytes": 3030
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-north-d-32x64.png",
+          "sha256": "0b544cd3a08ba985ee754f633f9de9d10a9d48345b386dd838dcb8774625fb06",
+          "bytes": 2980
+        }
+      ],
+      "anm": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/candidate-walk-north.anm",
+        "sha256": "051648021e6a50cd60bf33ccdd2fbf67f3a036927f52b39fb4ab1ac9e783bf95",
+        "bytes": 182
+      }
+    },
+    "readback": {
+      "east": {
+        "file": "candidate-walk-east.anm",
+        "frames": [
+          "destiny-walk-east-a-32x64.png",
+          "destiny-walk-east-c-32x64.png",
+          "destiny-walk-east-b-32x64.png",
+          "destiny-walk-east-d-32x64.png"
+        ],
+        "delay": 0.15
+      },
+      "west": {
+        "file": "candidate-walk-west.anm",
+        "frames": [
+          "destiny-walk-west-a-32x64.png",
+          "destiny-walk-west-c-32x64.png",
+          "destiny-walk-west-b-32x64.png",
+          "destiny-walk-west-d-32x64.png"
+        ],
+        "delay": 0.15
+      },
+      "north": {
+        "file": "candidate-walk-north.anm",
+        "frames": [
+          "destiny-walk-north-a-32x64.png",
+          "destiny-walk-north-c-32x64.png",
+          "destiny-walk-north-b-32x64.png",
+          "destiny-walk-north-d-32x64.png"
+        ],
+        "delay": 0.15
+      }
+    },
+    "note": "Four poses per direction at 0.15 s; profile/north footfall pairing under review; phone same hand, envelope stowed."
   }
 }

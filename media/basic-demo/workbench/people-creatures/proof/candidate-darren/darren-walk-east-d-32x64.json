@@ -1,12 +1,12 @@
 {
-  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-walk-east.png",
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-walk-east-bd.png",
   "sourceSize": [
-    2172,
-    724
+    1774,
+    887
   ],
   "sourceCrop": null,
-  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-4.png",
-  "cellIndex": 3,
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-d-32x64.png",
+  "cellIndex": 1,
   "cell": [
     32,
     64
@@ -15,14 +15,14 @@
   "bbox": [
     3,
     8,
-    28,
+    29,
     63
   ],
   "pixelBlock": 0,
-  "scale": 0.0851,
+  "scale": 0.0697,
   "alphaValues": [
     0,
     255
   ],
-  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.085 for the whole sheet, binary alpha, baseline 62."
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.070 for the whole sheet, binary alpha, baseline 62."
 }

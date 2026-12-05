@@ -381,5 +381,65 @@
     },
     "note": "Five right-facing battle poses (facing the party) at 64x64 (matching the stock battle orientation); precise per-figure crops; body 59-60 / die 20; baseline 62. Plate at 2x.",
     "recordedAt": "2026-12-05T16:38:34+00:00"
+  },
+  "walkBD": {
+    "east": {
+      "session": "01a2471a-afa8-7c53-a468-b70cc4796d98",
+      "source": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-walk-east-bd.png",
+        "sha256": "c407f20332d8fa651e41b9e9eca5556f555402adca617bbf5039bc825d3c9932",
+        "bytes": 1466381
+      },
+      "derived": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-b-32x64.png",
+          "sha256": "97291ef8ef222050fd9c9efdf5ba48a54c2c6286b29ec3d534f724d141c1b2f1",
+          "bytes": 3353
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-d-32x64.png",
+          "sha256": "0221a3f2817f721531431fee3f6af7f1dfb22c10c8f6e01def8ebad1c58d8866",
+          "bytes": 3275
+        }
+      ]
+    },
+    "west": {
+      "session": "01a2471b-23cf-7611-9862-209f2fdbf0d4",
+      "source": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-walk-west-bd.png",
+        "sha256": "4b6ad01463de58955f55a029f0e56996945697180608006471e608dbe5222ca7",
+        "bytes": 1490800
+      },
+      "derived": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-b-32x64.png",
+          "sha256": "1080ed3f254c3c997dca22269ea2a039969cd77364388284b13b0134ff43db1f",
+          "bytes": 3296
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-d-32x64.png",
+          "sha256": "b58fb8c26dd9490ef0b10430e1bb657b5e331608e5d77d55efb913250f28a04a",
+          "bytes": 3229
+        }
+      ]
+    },
+    "note": "Second contact and pass redrawn as an opposite-leg pair after review; actual planting pending re-review, no fixed-slide claim."
+  },
+  "combat": {
+    "proof": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/combat/combat-proof.json",
+      "sha256": "57e5f0470246101381a083e588f21466b4830f11c8d02db253e7be0bec2033c8",
+      "bytes": 924
+    },
+    "restShot": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/combat/darren-rest.png",
+      "sha256": "417409d73183f2e107c71cba9d095184e9cd8bd69de1902285b093b9ffe1e316",
+      "bytes": 10254
+    },
+    "fightShot": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/combat/darren-fight.png",
+      "sha256": "9726996889a43a1fad4bff570753ad9b0a07084b810689a1d2ba8bc7a33e2446",
+      "bytes": 11602
+    }
   }
 }
