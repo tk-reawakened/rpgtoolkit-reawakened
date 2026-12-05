@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Starter assumes an unsupported stock Defend action"
 ticket: 25
-status: in-review
+status: done
 ---
 
 # Starter assumes an unsupported stock Defend action

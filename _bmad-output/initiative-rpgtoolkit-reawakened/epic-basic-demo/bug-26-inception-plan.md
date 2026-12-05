@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Accessibility mapping leaves stock battle navigation unowned"
 ticket: 26
-status: in-review
+status: done
 ---
 
 # Accessibility mapping leaves stock battle navigation unowned

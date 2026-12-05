@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Offline acceptance can pass with an incomplete catalog"
 ticket: 20
-status: in-review
+status: done
 ---
 
 # Offline acceptance can pass with an incomplete catalog

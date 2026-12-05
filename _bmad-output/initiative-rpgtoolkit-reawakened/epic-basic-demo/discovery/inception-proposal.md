@@ -43,7 +43,7 @@ Sixteen stories are deliberate: four parallel production families, two distinct 
 | 33.15 | Refactor sweep; no deferred missing features | E1–E6 |
 | 33.16 | Full closing acceptance on shipped distributions | E1–E6 |
 
-Entries 17–31 separately track defects found by the independent inception reviews, as required by the repository's defect-tracking rule. They are corrections to this planning PR, not extra game features or deferred production tasks; 33.1 waits for their verified correction.
+Entries 17–32 separately track defects found by independent inception reviews and final verification, as required by the repository's defect-tracking rule. They are corrections to this planning PR, not extra game features or deferred production tasks; 33.1 waits for their verified correction.
 
 33.2 is a finished **opening scene**, not the claimed final Demo or a mock implementation: it proves creation-to-export with Mum, the Packed Lunch, the hero's ordinary fencing foil/jacket equipment, editable dialogue and one real Destiny message/main objective in documented saved script state. Those records let 33.8 prove equipment and phone restore before 33.9 extends the quest. Subsequent stories complete the same content and installer. The opening must not advertise unavailable battles, phone actions or title controls as working. Final release acceptance waits for the complete story set.
 
@@ -85,4 +85,4 @@ Source inspection, CI status, pretty images, partial generation output and close
 
 ## Publication state
 
-Independent contract and provider/dependency reviews passed after their corrections. The sixteen delivery stories are published as #4379–#4394 and fifteen planning-review defects as #4364–#4378, each with a native sub-issue link to #4036 and a ticket-store tracker. Existing accessibility issues are reused under #1097, reconciled as Epic 34; no duplicate providers were created. Unstarted production remains backlog/no sprint until scheduled; only inception and its review corrections are current-sprint work. Parent #4036 remains open until all six outcomes and the closing proof are delivered.
+Independent contract and provider/dependency reviews passed after their corrections. The sixteen delivery stories are published as #4379–#4394 and sixteen planning defects as #4364–#4378 plus #4395, each with a native sub-issue link to #4036 and a ticket-store tracker. Existing accessibility issues are reused under #1097, reconciled as Epic 34; no duplicate providers were created. Unstarted production remains backlog/no sprint until scheduled; only inception and its review/verification corrections are current-sprint work. Parent #4036 remains open until all six outcomes and the closing proof are delivered.

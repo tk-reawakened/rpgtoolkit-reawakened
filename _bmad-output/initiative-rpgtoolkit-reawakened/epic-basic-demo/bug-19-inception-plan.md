@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Demo import acceptance omits complete startup activation"
 ticket: 19
-status: in-review
+status: done
 ---
 
 # Demo import acceptance omits complete startup activation

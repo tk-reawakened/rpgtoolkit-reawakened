@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Continue assumes a non-mutating valid-save preflight"
 ticket: 28
-status: in-review
+status: done
 ---
 
 # Continue assumes a non-mutating valid-save preflight

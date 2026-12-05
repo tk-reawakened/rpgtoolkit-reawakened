@@ -2,7 +2,7 @@
 # No game implementation is claimed by this breakdown. Entry 1 lands the docs contract.
 # Artwork lanes 3-6 may run in parallel; shared runtime content follows 2 -> 7/8 -> 9 -> 10 -> 11.
 # Desktop acceptance is conditional on the shipped host matrix, not an unconditional Epic15 gate.
-# Entries 17-31 track individual inception-review defects, fixed by the inception PR.
+# Entries 17-32 track individual inception-review/verification defects, fixed by the inception PR.
 # They add no game scope; the sixteen delivery stories remain 1-16.
 
 [[entry]]
@@ -201,6 +201,19 @@ risk = "low"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-31-inception-plan.md"]
 
 [[entry]]
+id = 32
+tracker_id = "#4395"
+type = "bug"
+title = "Review-fix plans use a leaf type and lose their status"
+description = "Review-fix plan documents used type bug instead of plan, so the ticket reader ignored their status. Correct their frontmatter without changing the bug ticket type."
+verify = "Ticket status reports the inception contract and every review fix done while future delivery stays draft; the same assertion failed before the correction."
+covers = ["E6"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-32-inception-plan.md"]
+
+[[entry]]
 id = 1
 tracker_id = "#4379"
 type = "story"
@@ -208,7 +221,7 @@ title = "Record the starter production and delivery contract"
 description = "Settle the delegated creative, offline-distribution, rights, gameplay and provider decisions in docs before dependent implementation."
 verify = "Independent review confirms E1–E6 coverage, the preserved title/art references, explicit licence exclusions, safe-copy rules and exact delivered versus blocked provider handoffs."
 covers = ["E1", "E2", "E3", "E4", "E5", "E6"]
-after = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
+after = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 hitl = false
 risk = "medium"
 references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]

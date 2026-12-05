@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Gathering story depends on a later woodland route"
 ticket: 17
-status: in-review
+status: done
 ---
 
 # Gathering story depends on a later woodland route

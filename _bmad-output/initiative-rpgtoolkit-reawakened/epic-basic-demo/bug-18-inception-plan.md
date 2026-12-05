@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Phone restore proof lacks an earlier real quest record"
 ticket: 18
-status: in-review
+status: done
 ---
 
 # Phone restore proof lacks an earlier real quest record

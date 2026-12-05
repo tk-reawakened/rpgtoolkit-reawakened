@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Accessibility pins schema and seams instead of actual surfaces"
 ticket: 27
-status: in-review
+status: done
 ---
 
 # Accessibility pins schema and seams instead of actual surfaces

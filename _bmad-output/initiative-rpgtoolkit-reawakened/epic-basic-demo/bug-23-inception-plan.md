@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Starter graph serializes unrelated asset and guide work"
 ticket: 23
-status: in-review
+status: done
 ---
 
 # Starter graph serializes unrelated asset and guide work

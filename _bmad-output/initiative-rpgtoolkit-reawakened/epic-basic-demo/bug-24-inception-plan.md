@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Custom Settings has no shared preference write handoff"
 ticket: 24
-status: in-review
+status: done
 ---
 
 # Custom Settings has no shared preference write handoff

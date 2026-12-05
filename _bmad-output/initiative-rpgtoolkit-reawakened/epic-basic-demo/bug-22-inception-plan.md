@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Creator proof skips normal Run after reopening"
 ticket: 22
-status: in-review
+status: done
 ---
 
 # Creator proof skips normal Run after reopening

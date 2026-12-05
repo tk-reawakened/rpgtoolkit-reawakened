@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Phone equipment proof lacks starting gear"
 ticket: 29
-status: in-review
+status: done
 ---
 
 # Phone equipment proof lacks starting gear

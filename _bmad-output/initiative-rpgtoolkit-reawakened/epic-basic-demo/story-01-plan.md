@@ -2,7 +2,7 @@
 type: feature
 title: "Record the starter production and delivery contract"
 ticket: 1
-status: in-progress
+status: done
 risk: medium
 ---
 

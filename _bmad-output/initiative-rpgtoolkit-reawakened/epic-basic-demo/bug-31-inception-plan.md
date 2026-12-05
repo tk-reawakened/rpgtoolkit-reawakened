@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Preference provider verification depends on its later query"
 ticket: 31
-status: in-review
+status: done
 ---
 
 # Preference provider verification depends on its later query

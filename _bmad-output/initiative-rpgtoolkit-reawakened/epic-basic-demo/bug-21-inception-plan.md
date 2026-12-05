@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Theme-only reuse is absent from starter acceptance"
 ticket: 21
-status: in-review
+status: done
 ---
 
 # Theme-only reuse is absent from starter acceptance

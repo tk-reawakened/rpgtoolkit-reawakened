@@ -1,8 +1,8 @@
 ---
-type: bug
+type: plan
 title: "Review evidence references are not directly navigable"
 ticket: 30
-status: in-review
+status: done
 ---
 
 # Review evidence references are not directly navigable
