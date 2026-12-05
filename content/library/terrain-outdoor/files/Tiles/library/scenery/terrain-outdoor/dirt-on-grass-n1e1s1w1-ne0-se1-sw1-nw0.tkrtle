@@ -6,4 +6,4 @@ projection: 2d
 role: floor
 visual:
   transparent: {mode: alpha}
-  sample: {file: Bitmap/library/scenery/terrain-outdoor.png, rect: [288, 96, 32, 32]}
+  sample: {file: Bitmap/library/scenery/terrain-outdoor.png, rect: [352, 96, 32, 32]}

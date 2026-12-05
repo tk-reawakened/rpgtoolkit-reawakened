@@ -75,15 +75,15 @@
     },
     {
       "path": "Bitmap/library/scenery/cave-dressing.png",
-      "bytes": 44383,
-      "sha256": "fa4632491e7e2b26653206c5bca8a61629ee564585be5be761dcbcf9620fd60c",
+      "bytes": 14290,
+      "sha256": "61db348c360a4d6f5727bc616655681b1670b9e142f8c4881a77779088fa2c55",
       "purpose": "Atlas image.",
       "source": "ai-sheets"
     },
     {
       "path": "Bitmap/library/scenery/terrain-cave.png",
-      "bytes": 24791,
-      "sha256": "9336d6035576637ff81b4c78294ae210b624d92ca5b2325931fe101daf2b83d2",
+      "bytes": 12987,
+      "sha256": "5b2dc4450984a8f7f64ed3a928a4dcb0e3642ef034c638bbf724bba7ed9b2ac2",
       "purpose": "Atlas image.",
       "source": "terrain-supplied-and-generated"
     },

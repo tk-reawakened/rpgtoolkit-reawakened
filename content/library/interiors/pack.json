@@ -75,15 +75,15 @@
     },
     {
       "path": "Bitmap/library/scenery/furniture.png",
-      "bytes": 354906,
-      "sha256": "75c35b95ae9c0001fc310663a12917e8410a6c913b4e79928423af5bdd12e8fa",
+      "bytes": 88790,
+      "sha256": "550f2b5f3582e9b74cb4708e9b7b2ea2323f18d204ac96f61dea5c071e17f2dc",
       "purpose": "Atlas image.",
       "source": "ai-sheets"
     },
     {
       "path": "Bitmap/library/scenery/terrain-interior.png",
-      "bytes": 4570,
-      "sha256": "7ae9308babf2168c0ae70fdd84a3256b0a86436171d3215571815f5a19017450",
+      "bytes": 3286,
+      "sha256": "3fc9045e2b8845f915a2571026396982a1c5a32b0b2a810153cebcd8c075f332",
       "purpose": "Atlas image.",
       "source": "terrain-supplied-and-generated"
     },
@@ -96,15 +96,15 @@
     },
     {
       "path": "Tiles/library/scenery/terrain-interior.tkrtst",
-      "bytes": 521,
-      "sha256": "d0105353e99877e5c7e71c7eba66e75d394dc35ae71725934f7c622839ea563d",
+      "bytes": 827,
+      "sha256": "fa6713c1e048a34310458605e4101636009f6d39473d77601f9b10eb0940a564",
       "purpose": "Tileset: tile palette, terrain recipes and persistent output slots.",
       "source": "documents"
     },
     {
       "path": "Tiles/library/scenery/terrain-interior/tile-floor-1.tkrtle",
       "bytes": 237,
-      "sha256": "f5afe2acc4a7ce9e4fac29e93a1d7c2aa269580e5e10ad18c803788d09f18ea3",
+      "sha256": "4398922cf0b5f326da6a0d728f4c644fcf9760a2d2fc00e571c213a9c255b680",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
@@ -112,6 +112,20 @@
       "path": "Tiles/library/scenery/terrain-interior/wood-floor-1.tkrtle",
       "bytes": 236,
       "sha256": "d90221b0419306abac5c9b7d7c2dac0c98ee4831b5cb1e05413d19c76eeca1cb",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-interior/wood-floor-2.tkrtle",
+      "bytes": 237,
+      "sha256": "6984893571d7c6f0e62f38a4e047d747215b5669b56fb9107bbed2566a9efd07",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-interior/wood-floor-3.tkrtle",
+      "bytes": 237,
+      "sha256": "36823594a123ec0c725274035b6d180949b3fdd5b827039b67c2dc10f906d73a",
       "purpose": "One standalone tile document.",
       "source": "documents"
     }

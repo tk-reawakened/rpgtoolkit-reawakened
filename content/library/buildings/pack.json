@@ -89,15 +89,15 @@
     },
     {
       "path": "Bitmap/library/scenery/building-parts.png",
-      "bytes": 66375,
-      "sha256": "3066fd97a11ac688211f70d93e14209862d1d37a6fe44386cf59a4c9a96de68d",
+      "bytes": 18693,
+      "sha256": "ff177fb75e862a20151705646f44f18cdf6b41b9987830ec41acfd1ae755dac0",
       "purpose": "Atlas image.",
       "source": "ai-sheets"
     },
     {
       "path": "Bitmap/library/scenery/buildings.png",
-      "bytes": 400448,
-      "sha256": "a55a6aca91b8214c826ab86a99977cc114e2f2e87197a6aa266dc3e5e6dd9ae0",
+      "bytes": 81409,
+      "sha256": "7946236d91463c01e7ffc92815d6cf7ba5fde5f52228bf1585f6c50b17d0af40",
       "purpose": "Atlas image.",
       "source": "ai-sheets"
     },

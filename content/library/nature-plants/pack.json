@@ -69,8 +69,8 @@
     },
     {
       "path": "Bitmap/library/scenery/nature.png",
-      "bytes": 149025,
-      "sha256": "a1900384e9519b14742f9550bebe6016e2656c717e5c520d6222c7317cd3cefc",
+      "bytes": 45493,
+      "sha256": "b0a9d13f09a2ce31e21d2a08e04c55a9632eafcecb94ec9d3ae73f4a312caa8b",
       "purpose": "Atlas image.",
       "source": "ai-sheets"
     },
