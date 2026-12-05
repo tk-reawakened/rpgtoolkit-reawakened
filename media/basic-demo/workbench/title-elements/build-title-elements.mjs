@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { wordSvg } from "./logo-svg.mjs";
+import { PAD, wordSvg } from "./logo-svg.mjs";
 import { GLINT, VIEW, glintSheet, rainbowRim, rainbowWave, starLayer } from "./elements-svg.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -79,7 +79,8 @@ const boasts = [
 ];
 writeFileSync(join(miscDir, "scroller.txt"), `${boasts.join("\n")}\n`);
 
-const logoX = (width) => Math.round((VIEW.width - width) / 2);
+// Centre the visible ink, not the canvas: the shadow and extrusion padding are asymmetric.
+const logoX = (width, pad) => Math.round((VIEW.width - (width - pad.left - pad.right)) / 2) - pad.left;
 const logoTop = 14;
 const overlap = 6;
 const layout = {
@@ -90,8 +91,8 @@ const layout = {
     { id: "starfield-mid", file: "Bitmap/title/starfield-mid.png", x: 0, y: 0, w: VIEW.width, h: VIEW.height, tiles: "both", role: "background", travel: { dx: -0.6, dy: 0 } },
     { id: "rainbow-wave", file: "Bitmap/title/rainbow-wave.png", x: 0, y: 200, w: 640, h: 96, tiles: "horizontal", role: "wave", travel: { dx: -1.2, dy: 0 } },
     { id: "starfield-near", file: "Bitmap/title/starfield-near.png", x: 0, y: 0, w: VIEW.width, h: VIEW.height, tiles: "both", role: "foreground", travel: { dx: -1.4, dy: 0 } },
-    { id: "title-logo-basic", file: "Bitmap/title/title-logo-basic.png", x: logoX(basic.width), y: logoTop, w: basic.width, h: basic.height, role: "logo" },
-    { id: "title-logo-demo", file: "Bitmap/title/title-logo-demo.png", x: logoX(demo.width), y: logoTop + basic.height - overlap, w: demo.width, h: demo.height, role: "logo" },
+    { id: "title-logo-basic", file: "Bitmap/title/title-logo-basic.png", x: logoX(basic.width, PAD), y: logoTop, w: basic.width, h: basic.height, role: "logo" },
+    { id: "title-logo-demo", file: "Bitmap/title/title-logo-demo.png", x: logoX(demo.width, PAD), y: logoTop + basic.height - overlap, w: demo.width, h: demo.height, role: "logo" },
     { id: "rainbow-rim", file: "Bitmap/title/rainbow-rim.png", x: 0, y: 0, w: VIEW.width, h: VIEW.height, role: "frame" },
   ],
   glints: {
@@ -100,14 +101,14 @@ const layout = {
     frames: GLINT.scales.length,
     note: "Frame 0 is the first, smallest sparkle; frame 3 the largest. Play frames 0..7 once per glint.",
     anchors: [
-      { id: "basic-b-top", x: logoX(basic.width) + 20, y: logoTop + 6 },
-      { id: "demo-bang", x: logoX(demo.width) + demo.width - 54, y: logoTop + basic.height - overlap + 70 },
+      { id: "basic-b-top", x: logoX(basic.width, PAD) + PAD.left + 6, y: logoTop + PAD.top + 4 },
+      { id: "demo-bang", x: logoX(demo.width, PAD) + demo.width - PAD.right - 8, y: logoTop + basic.height - overlap + PAD.top + 74 },
     ],
   },
   wave: { periodPx: 320, amplitudePx: 24, tileWidthPx: 640, note: "The tile repeats every 640 px, so draw it at x and x + 640 while it travels." },
   rainbow: { stops: ["#ff4d6d", "#ffb13d", "#f4ee4a", "#43e69b", "#3ec9ff", "#8b6bff", "#ff5ad1"], note: "Hue order of the wave, rim and logo sheen, for script-drawn effects that should match." },
   music: { file: "Media/music/title.mid", bpm: 136, soundFont: "media/soundfonts/TK-16.sf2", loop: true },
-  scroller: { file: "Misc/title/scroller.txt", y: 338, note: "One message per line. The last line is the greeting; the title program may show it last." },
+  scroller: { file: "Misc/title/scroller.txt", y: 358, note: "One message per line. The last line is the greeting; the title program may show it last." },
   subtitle: { text: "The Main MacGuffin Is Missin\u2019!", note: "Stationary, drawn by the game's own text, with the New Game, Continue, Settings and Quit controls." },
   reducedMotion: { note: "With reduced motion, draw every layer once at its x/y with no travel and no glints; the composition stays readable." },
 };

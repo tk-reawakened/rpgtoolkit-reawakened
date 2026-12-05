@@ -5,19 +5,22 @@
 import { GLYPH_HEIGHT, STROKE, layoutWord } from "./glyphs.mjs";
 
 export const SKEW = -9; // degrees, italic lean
-export const DEPTH = 13; // extrusion steps
+export const DEPTH = 13;
+export { PAD }; // extrusion steps
 const STEP_X = -0.55;
 const STEP_Y = 1;
-const PAD = 14;
+// Room for the extrusion and the blurred drop shadow around the face, per side.
+const PAD = { left: 18, top: 16, right: 28, bottom: 36 };
 
 /** One word as a standalone SVG document. Returns { svg, width, height }. */
 export function wordSvg(word, { id = word.toLowerCase(), scale = 1 } = {}) {
   const { letters, width } = layoutWord(word);
   const lean = Math.tan((-SKEW * Math.PI) / 180) * GLYPH_HEIGHT;
   const extrudeX = Math.abs(STEP_X) * DEPTH;
-  const left = PAD + extrudeX;
-  const boxW = Math.ceil(width + lean + left + PAD);
-  const boxH = Math.ceil(GLYPH_HEIGHT + DEPTH * STEP_Y + PAD * 2 + 6);
+  const left = PAD.left + extrudeX;
+  // The skew moves the top right by `lean` and the bottom left by the same amount.
+  const boxW = Math.ceil(PAD.left + extrudeX + lean + width + lean + PAD.right);
+  const boxH = Math.ceil(PAD.top + GLYPH_HEIGHT + DEPTH * STEP_Y + PAD.bottom);
   const paths = letters.map((letter) => `<path transform="translate(${letter.x} 0)" d="${letter.path}"/>`).join("");
   const strokes = (extra = "") => `<g fill="none" stroke-linejoin="bevel" stroke-linecap="butt" ${extra}>${paths}</g>`;
   const top = 0;
@@ -61,7 +64,7 @@ export function wordSvg(word, { id = word.toLowerCase(), scale = 1 } = {}) {
     </filter>
   </defs>
   <g transform="translate(${left + lean} 0)">
-    <g transform="translate(0 ${PAD}) skewX(${SKEW})">
+    <g transform="translate(0 ${PAD.top}) skewX(${SKEW})">
       <g opacity="0.55" filter="url(#${id}-shadow)" transform="translate(6 ${DEPTH + 5})" stroke="#000" stroke-width="${STROKE + 4}">${strokes()}</g>
       ${copies.join("\n      ")}
       <g stroke="#070a12" stroke-width="${STROKE + 6}">${strokes()}</g>

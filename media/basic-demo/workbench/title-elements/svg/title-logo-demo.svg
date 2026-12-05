@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="474" height="157" viewBox="0 0 515 171">
+<svg xmlns="http://www.w3.org/2000/svg" width="509" height="174" viewBox="0 0 553 189">
   <title>DEMO! chrome lettering</title>
   <defs>
     <linearGradient id="demo-chrome" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="124">
@@ -32,8 +32,8 @@
       <feGaussianBlur stdDeviation="3.2"/>
     </filter>
   </defs>
-  <g transform="translate(40.789670600242495 0)">
-    <g transform="translate(0 14) skewX(-9)">
+  <g transform="translate(44.789670600242495 0)">
+    <g transform="translate(0 16) skewX(-9)">
       <g opacity="0.55" filter="url(#demo-shadow)" transform="translate(6 18)" stroke="#000" stroke-width="28"><g fill="none" stroke-linejoin="bevel" stroke-linecap="butt" ><path transform="translate(0 0)" d="M12.00,12.00V112.00H55.20L84.00,87.00V37.00L55.20,12.00H12.00"/><path transform="translate(100 0)" d="M72.00,12.00H12.00V112.00H72.00M12.00,62.00H60.00"/><path transform="translate(188 0)" d="M12.00,112.00V12.00L56.00,74.00L100.00,12.00V112.00"/><path transform="translate(304 0)" d="M22.08,12.00H73.92L84.00,29.00V95.00L73.92,112.00H22.08L12.00,95.00V29.00Z"/><path transform="translate(404 0)" d="M28.00,12.00V72.00M28.00,102.00V112.00"/></g></g>
       <g transform="translate(-7.15 13.00)" stroke="url(#demo-body)" stroke-width="24"><g fill="none" stroke-linejoin="bevel" stroke-linecap="butt" ><path transform="translate(0 0)" d="M12.00,12.00V112.00H55.20L84.00,87.00V37.00L55.20,12.00H12.00"/><path transform="translate(100 0)" d="M72.00,12.00H12.00V112.00H72.00M12.00,62.00H60.00"/><path transform="translate(188 0)" d="M12.00,112.00V12.00L56.00,74.00L100.00,12.00V112.00"/><path transform="translate(304 0)" d="M22.08,12.00H73.92L84.00,29.00V95.00L73.92,112.00H22.08L12.00,95.00V29.00Z"/><path transform="translate(404 0)" d="M28.00,12.00V72.00M28.00,102.00V112.00"/></g></g>
       <g transform="translate(-6.60 12.00)" stroke="url(#demo-body)" stroke-width="24"><g fill="none" stroke-linejoin="bevel" stroke-linecap="butt" ><path transform="translate(0 0)" d="M12.00,12.00V112.00H55.20L84.00,87.00V37.00L55.20,12.00H12.00"/><path transform="translate(100 0)" d="M72.00,12.00H12.00V112.00H72.00M12.00,62.00H60.00"/><path transform="translate(188 0)" d="M12.00,112.00V12.00L56.00,74.00L100.00,12.00V112.00"/><path transform="translate(304 0)" d="M22.08,12.00H73.92L84.00,29.00V95.00L73.92,112.00H22.08L12.00,95.00V29.00Z"/><path transform="translate(404 0)" d="M28.00,12.00V72.00M28.00,102.00V112.00"/></g></g>

@@ -1057,10 +1057,10 @@
       "file": "Bitmap/title/title-logo-basic.png",
       "purpose": "Stacked chrome lettering, first line: BASIC.",
       "format": "PNG, 8-bit RGBA, transparent background",
-      "bytes": 63920,
-      "sha256": "592ba8333d60dadf7ec1c89943bfa292246f2b974496fe05a8c7b44f0f6987a1",
-      "width": 477,
-      "height": 157,
+      "bytes": 64006,
+      "sha256": "c4d0fbfacf404abe9fa9a248775412aaaddcde21a253ec1dbe1b96e9d1cc8cce",
+      "width": 512,
+      "height": 174,
       "compatibleScale": "640x480 logical view at 1:1 pixels; the SVG master scales to any size",
       "dependencies": [],
       "variants": [
@@ -1085,10 +1085,10 @@
       "file": "Bitmap/title/title-logo-demo.png",
       "purpose": "Stacked chrome lettering, second line: DEMO!.",
       "format": "PNG, 8-bit RGBA, transparent background",
-      "bytes": 61328,
-      "sha256": "ef636f787649a2cf799e9db9edcb5e137821c69843272e4120793c6b0924abdc",
-      "width": 474,
-      "height": 157,
+      "bytes": 61714,
+      "sha256": "6d7e7ec42e39d43795ada6c1a5f705e88b2d38bb6f13270adbb45e4d3b45a756",
+      "width": 509,
+      "height": 174,
       "compatibleScale": "640x480 logical view at 1:1 pixels; the SVG master scales to any size",
       "dependencies": [],
       "variants": [
@@ -1294,8 +1294,8 @@
         "Media/music/title.mid",
         "Misc/title/scroller.txt"
       ],
-      "bytes": 3355,
-      "sha256": "4849e9f453362c31d706515a91ca5a4a9549f22bd630a6c1e59d9258ce0005d4",
+      "bytes": 3354,
+      "sha256": "342c007cb87a4e1f5862f88f1b5a259997fbaec803fa1b0457f78bc0eef39bda",
       "variants": [],
       "source": {
         "method": "procedural: original code and data written for this project",
@@ -1366,7 +1366,7 @@
     },
     {
       "path": "workbench/title-elements/build-title-elements.mjs",
-      "sha256": "16e7789ca377375e979c4b4299c9c73fa280972aa048fa56b4544f41e829ba69",
+      "sha256": "22ccb5c4df3e375e321a1e76b52e44ab05a04791886b6c073fd5127f711bba75",
       "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
     },
     {
@@ -1381,7 +1381,7 @@
     },
     {
       "path": "workbench/title-elements/logo-svg.mjs",
-      "sha256": "f2297c3c2b4ed7f6b99636a20707087a6aaac54ad13a1a1483d297770f24f9c2",
+      "sha256": "311e0ca5b1a398812f5288a8a65e8752f545e85659579c291adbe2749583218b",
       "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
     },
     {
@@ -1421,12 +1421,12 @@
     },
     {
       "path": "workbench/title-elements/svg/title-logo-basic.svg",
-      "sha256": "5408c3c6d698dd797767ee40aba8f0f8cb09b231bfc7a667e545c3c08d6ab6ef",
+      "sha256": "767e939e1f68af779fb8a32ebbf12df78add6dc3b1a11eca4599f641d517b015",
       "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
     },
     {
       "path": "workbench/title-elements/svg/title-logo-demo.svg",
-      "sha256": "ccbf40fa043ea63b728eef03acc1fa41e7b6bbe68e8e71092363b59ea9d0916b",
+      "sha256": "5d2c28e58dcf6507e546dcd11b26f29e2ded506963a6fd18dd98a1e76bca254e",
       "licence": "MIT (repository code licence) for scripts; CC0-1.0 for the SVG masters"
     }
   ],

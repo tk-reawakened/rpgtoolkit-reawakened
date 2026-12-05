@@ -64,19 +64,19 @@
     {
       "id": "title-logo-basic",
       "file": "Bitmap/title/title-logo-basic.png",
-      "x": 82,
+      "x": 69,
       "y": 14,
-      "w": 477,
-      "h": 157,
+      "w": 512,
+      "h": 174,
       "role": "logo"
     },
     {
       "id": "title-logo-demo",
       "file": "Bitmap/title/title-logo-demo.png",
-      "x": 83,
-      "y": 165,
-      "w": 474,
-      "h": 157,
+      "x": 71,
+      "y": 182,
+      "w": 509,
+      "h": 174,
       "role": "logo"
     },
     {
@@ -97,13 +97,13 @@
     "anchors": [
       {
         "id": "basic-b-top",
-        "x": 102,
-        "y": 20
+        "x": 93,
+        "y": 34
       },
       {
         "id": "demo-bang",
-        "x": 503,
-        "y": 235
+        "x": 544,
+        "y": 272
       }
     ]
   },
@@ -133,7 +133,7 @@
   },
   "scroller": {
     "file": "Misc/title/scroller.txt",
-    "y": 338,
+    "y": 358,
     "note": "One message per line. The last line is the greeting; the title program may show it last."
   },
   "subtitle": {
