@@ -36,6 +36,6 @@
     "codexFile": "exec-eed04046-21fe-4f68-b9c2-1cd58ce5f81d.png"
   },
   "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05; citation only, not proof of the governing agreement)",
-  "modifications": "background matte including enclosed gaps; outline-preserving trim of bluish shadow remnants not adjacent to saturated art; contact-shadow crop; BOX downscale to the 32 px grid; 32-colour quantisation; lowest-opaque-pixel anchor",
+  "modifications": "background matte including enclosed gaps; enclosed-background key using the raw image's own colour (tolerance 3); detached components smaller than six pixels removed; contact-shadow crop; BOX downscale to the 32 px grid; 32-colour quantisation; lowest-opaque-pixel anchor",
   "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); legal clearance is not established"
 }

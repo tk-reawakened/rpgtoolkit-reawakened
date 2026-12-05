@@ -53,6 +53,7 @@ declared frames.
   exits 2 (`BLOCKED`), so it cannot look green while the families are missing. With declarations it
   decodes every clip and compares frame references/count/delay, and checks every icon file and its
   item source/handle.
+- Walk-behind is withheld pending #4651 (tile redraw across under polygons); `geometry_occlusion.mjs` exits 2 BLOCKED and `geometry_tiles.mjs` records the residual.
 - `geometry_check.mjs` runs representative movement-phase steps against supplied assets and records
   `content/library/geometry-review.json`: bench, vending machine, ground lamp and vehicle block;
   the wall-mounted sconce has no solid and is passed through intentionally; under vectors are 0 and
