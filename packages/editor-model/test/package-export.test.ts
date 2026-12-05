@@ -522,6 +522,13 @@ test("export applies the ASCII fold to editor-only names and keeps a distinct Un
   host.workspace.dispose();
   ok(outcome.ok, outcome.ok ? "" : outcome.message);
   if (!outcome.ok) return;
-  ok(!outcome.value.includedFiles.includes("Notes/ascii.TKRSCN"), "ASCII case folds and is stripped");
-  ok(outcome.value.includedFiles.includes("Notes/unicode.t\u212Arscn"), "the distinct Unicode spelling is preserved");
+  // Decode the exact archive, not the pre-write inventory.
+  const archive = readZip(outcome.value.package.bytes, outcome.value.package.fileName);
+  ok(archive.ok, archive.ok ? "" : archive.error.message);
+  if (!archive.ok) return;
+  const entries = new Map(archive.value.map((file) => [file.path, file.bytes]));
+  ok(!entries.has("Notes/ascii.TKRSCN"), "ASCII case folds and is absent from the archive");
+  const kept = entries.get("Notes/unicode.t\u212Arscn");
+  ok(kept !== undefined, "the distinct Unicode spelling is present in the archive");
+  if (kept !== undefined) deepEqual(Buffer.from(kept), Buffer.from(utf8Encode("not the same folded name")), "its exact bytes survive");
 });
