@@ -1,10 +1,10 @@
----
-type: bug
-title: "Opening says Mum is doing yoga but no yoga-pose art exists"
-tracker_id: "#4602"
-status: in-review
-remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4602"
----
+# Mum yoga candidate: evidence note (not a BMad leaf)
+
+This note records the candidate supplied for #4602. It is **not** a ticket and carries no `tracker_id`; the canonical
+BMad mapping for #4602 is StarterOpening's leaf
+`_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-mum-yoga-pose-art-is-missing.md` (type bug,
+tracker_id "#4602") on branch `feat/4380-starter-opening`. Keeping one carrier avoids a duplicate tracker identity when
+the branches integrate.
 
 # Opening says Mum is doing yoga but no yoga-pose art exists
 
