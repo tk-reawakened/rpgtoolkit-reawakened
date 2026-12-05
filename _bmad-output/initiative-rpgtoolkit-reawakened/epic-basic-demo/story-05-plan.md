@@ -165,3 +165,47 @@ candidate and are kept only as draft history.
 - **Merge order.** The `pack.json` schema is the release-manifest boundary owned by 33.2 (#4380). That contract is written but still unmerged on `feat/4380-starter-opening`, so these packs must not merge ahead of it; if the boundary changes during review, regenerate and revalidate the five `pack.json` files.
 - **Independent review and visual acceptance.** The family was produced by the implementation agent. Scope, rights and the visual quality of every family still need an independent reviewer, and the reviewer should run `check.py` and `proof.mjs` themselves.
 - PR #4560 is a draft until both gates pass. Story 33.11 later owns the aggregate catalog, dependency-closure copy and the final theme pack; it reads these manifests rather than editing them.
+
+## Replacement delivery (2026-12-05, current)
+
+**Worktree and revision.** `/private/tmp/tkr-4383-props` on `feat/4383-starter-props`, commit
+`e0a1fa9ae` (parent `4ed96a74e`), draft PR #4560. This supersedes the procedural delivery record
+above; that record stays as history.
+
+**Delivered release packs.**
+- `content/library/item-icons` — 25 reference-conditioned 32×32 icons (items, three herbs, lunch,
+  potion, pendant, mascot, chest, equipment and action glyphs).
+- `content/library/combat-effects` — eight reference-conditioned 48×48 effects as six frames plus
+  `.anm` clips at 0.08 s: poison-recovery, rune-seal, sunburst-heal, stun-stars, focus-sparks,
+  bubble-burst, blossom-bloom, arcane-ward.
+- `content/library/world-props-additions` — 12 reference-conditioned props (market stall, well, cart,
+  noticeboard, planter, cafe table, bicycle rack, fruit crate, barrel, garden arch, tool shed,
+  laundry line) with anchors, footprints and walk-behind; the tkrpack parses to 12 assets.
+- `content/theme/demo-theme-props` — name-only selection over the five released packs; no art copied.
+- `content/library/archived-art.family.json` — inventory now reports vehicles met (5), world props
+  met (43 = 31 audited supplied designs + 12 additions), icons met (25), effects met (8), theme met
+  (selection). `report_inventory.py` prints “inventory metadata consistent”.
+
+**Sources and rights.** Each new pack records the executed OpenAI image-tool call (session, date,
+agent model, image backend and unknown exact version), the prompt file, attachment and raw-output
+SHA-256 digests, and all matte/downscale/quantise steps. The packs cite the OpenAI Terms of Use and
+carry only a project dedication to the extent rights are held; no clearance is claimed. Supplied
+art is unchanged and still carries its own unverified-upstream provenance.
+
+**Verification actually run on the final edit.**
+- `check_packs.py` → OK: six library packs + theme, all sizes/hashes/notices; `check_tkrpack.mjs`
+  parses 48 + 30 + 22 + 12 assets.
+- `check_scene.mjs` → eight placements (six supplied, two additions), 19,972/19,972 engine pixels
+  exactly match released atlases, 15 vectors, 0 diagnostics.
+- `verify_family_proofs.mjs` → 25 icons and 8 effects; every clip decodes with six frames, 0.08 s
+  delay and matching frame references. The verifier now constructs `BinaryReader` correctly and
+  normalises clip paths.
+- `candidates/icons-1/inventory_check.mjs` → 24/24 icon/panel matches before the action; the potion
+  stack is used (`takeitem` + full heal) and its icon disappears on both light and dark panels while
+  every other stack remains; panel backgrounds are asserted.
+- `candidates/effects-1/effects_check.mjs` → all 16 effect/background cases animate; weakest changed
+  area 359 pixels, weakest contrast 159.5; all frame borders transparent.
+
+**Blockers / handoff.** Independent review and merge are the parent's. Final theme presentation and
+the aggregate catalog remain 33.11's integration; this story ships the selection only. The supplied
+31-design count is a recorded manual audit, not an automated grouping. PR #4560 is the draft.
