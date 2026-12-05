@@ -126,16 +126,40 @@ def place(image: Image.Image, size=CELL, baseline=BASELINE):
     return out
 
 
-def place_native(image: Image.Image, size=CELL, baseline=BASELINE):
-    """Place an already-pixel-grid figure without resampling, bottom-centre on the baseline."""
+def body_top(image: Image.Image, min_width: int = 6):
+    """The first row wide enough to be the body rather than a blade or tail."""
+    alpha = image.getchannel("A")
+    box = alpha.getbbox()
+    for y in range(box[1], box[3]):
+        if sum(1 for x in range(box[0], box[2]) if alpha.getpixel((x, y))) >= min_width:
+            return y
+    return box[1]
+
+
+def front_foot(image: Image.Image):
+    """The leftmost opaque column in the image's bottom three rows: the planted front foot of a west-facing figure."""
+    alpha = image.getchannel("A")
+    box = alpha.getbbox()
+    columns = [x for y in range(max(box[1], box[3] - 3), box[3]) for x in range(box[0], box[2]) if alpha.getpixel((x, y))]
+    return min(columns) if columns else box[0]
+
+
+def place_native(image: Image.Image, size=CELL, baseline=BASELINE, allow_edge: bool = False, front_foot_x: int = -1):
+    """Place an already-pixel-grid figure without resampling, on the baseline; align the front foot when asked."""
     box = image.getchannel("A").getbbox()
     if box is None:
         raise SystemExit("the reduced sheet has no opaque pixels")
     figure = image.crop(box)
-    if figure.width > size[0] or figure.height > baseline + 1:
-        raise SystemExit(f"the reduced figure is {figure.width}x{figure.height}, larger than the {size[0]}x{baseline + 1} cell")
+    if figure.height > baseline + 1:
+        raise SystemExit(f"the reduced figure is {figure.height}px tall, taller than the {baseline + 1}px baseline")
+    if figure.width > size[0] and not allow_edge:
+        raise SystemExit(f"the reduced figure is {figure.width}px wide, wider than the {size[0]}px cell (use --allow-edge)")
     out = Image.new("RGBA", size, (0, 0, 0, 0))
-    out.alpha_composite(figure, ((size[0] - figure.width) // 2, baseline + 1 - figure.height))
+    if front_foot_x >= 0:
+        x = front_foot_x - front_foot(figure)
+    else:
+        x = (size[0] - figure.width) // 2
+    out.alpha_composite(figure, (x, baseline + 1 - figure.height))
     return out
 
 
@@ -147,6 +171,13 @@ def main():
     parser.add_argument("--tolerance", type=int, default=26)
     parser.add_argument("--cell", default="32x64", help="output cell, WxH")
     parser.add_argument("--split", type=int, default=1, help="the source holds N equal columns of figures (a sheet)")
+    parser.add_argument("--grid", default="", help="the source is a WxH grid of cells, row-major (overrides --split)")
+    parser.add_argument("--body-height", type=int, default=0,
+                        help="scale so the body (topmost row at least 6 px wide, weapon excluded) is this many pixels; implies --allow-edge")
+    parser.add_argument("--allow-edge", action="store_true",
+                        help="crop at the cell edge instead of refusing a figure wider than the cell (a blade may reach the edge)")
+    parser.add_argument("--front-foot-x", type=int, default=-1,
+                        help="place the leftmost bottom-row pixel (the planted front foot) at this column, for planted continuity")
     parser.add_argument("--fit-height", type=int, default=0,
                         help="scale every cell by one shared nearest-neighbour factor so the tallest figure is this many pixels")
     parser.add_argument("--pixel-block", type=int, default=0,
@@ -157,9 +188,18 @@ def main():
     keyed = key_flat(source, args.tolerance)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     block = args.pixel_block
+    if args.grid:
+        columns, rows = (int(value) for value in args.grid.lower().split("x"))
+    else:
+        columns, rows = args.split, 1
+    cells = [(column, row) for row in range(rows) for column in range(columns)]
     parts = []
-    for index in range(args.split):
-        part = keyed if args.split == 1 else keyed.crop((index * keyed.width // args.split, 0, (index + 1) * keyed.width // args.split, keyed.height))
+    for index, (column, row) in enumerate(cells):
+        if columns == 1 and rows == 1:
+            part = keyed
+        else:
+            part = keyed.crop((column * keyed.width // columns, row * keyed.height // rows,
+                               (column + 1) * keyed.width // columns, (row + 1) * keyed.height // rows))
         if block > 0:
             detected = block_size(part)
             if detected < block:
@@ -168,7 +208,10 @@ def main():
         box = part.getchannel("A").getbbox()
         parts.append(part.crop(box) if box else part)
     factor = 1.0
-    if args.fit_height > 0:
+    if args.body_height > 0:
+        tallest = max(part.height - body_top(part) for part in parts)
+        factor = min(1.0, args.body_height / tallest)
+    elif args.fit_height > 0:
         tallest = max(part.height for part in parts)
         widest = max(part.width for part in parts)
         factor = min(1.0, args.fit_height / tallest, (width - 4) / widest)
@@ -176,10 +219,14 @@ def main():
     for index, part in enumerate(parts):
         if factor < 1.0:
             part = part.resize((max(1, round(part.width * factor)), max(1, round(part.height * factor))), Image.NEAREST)
-        frame = place_native(part, size=(width, height)) if block > 0 else place(part, size=(width, height))
-        out = args.out if args.split == 1 else args.out.with_name(f"{args.out.stem}-{index + 1}{args.out.suffix}")
+        if block > 0:
+            frame = place_native(part, size=(width, height), allow_edge=args.allow_edge or args.body_height > 0,
+                                 front_foot_x=args.front_foot_x)
+        else:
+            frame = place(part, size=(width, height))
+        out = args.out if len(cells) == 1 else args.out.with_name(f"{args.out.stem}-{index + 1}{args.out.suffix}")
         frame.save(out)
-        preview = out.with_name(out.stem + "-4x.png") if args.split > 1 else (args.preview or out.with_name(out.stem + "-4x.png"))
+        preview = out.with_name(out.stem + "-4x.png") if len(cells) > 1 else (args.preview or out.with_name(out.stem + "-4x.png"))
         frame.resize((frame.width * 4, frame.height * 4), Image.NEAREST).save(preview)
         alpha = frame.getchannel("A")
         box = alpha.getbbox()
@@ -194,7 +241,7 @@ def main():
                     + ", binary alpha, baseline 62.",
         })
         out.with_suffix(".json").write_text(json.dumps(records[-1], indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(records if args.split > 1 else records[0]))
+    print(json.dumps(records if len(cells) > 1 else records[0]))
 
 
 if __name__ == "__main__":
