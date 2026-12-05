@@ -130,7 +130,7 @@ try {
   const forgedSafari = structuredClone(report);
   forgedSafari.hostIdentity = { kind: "unverified-host", observedHostPlatform: "macos-safari", browserName: "Safari", browserVersion: "27.2", osVersion: "27.2", userAgent: "Mozilla/5.0 AppleWebKit/605.1.15 Version/27.2 Safari/605.1.15", webdriver: false, automationHints: [], browserIdentity: { preflightVerified: true, preflightPageRuntimeAuthenticated: true, binding: "preflight-only-active-safari-page-runtime-nonce-challenge", frontmostBundleId: "com.apple.Safari", runToken: "a".repeat(64), safariVersion: "27.2", currentTabUrl: `http://127.0.0.1:4176/?run=${"a".repeat(64)}`, requestedPageUrl: `http://127.0.0.1:4176/?run=${"a".repeat(64)}` } };
   const bytes = Buffer.from(JSON.stringify(forgedSafari));
-  const attestation = { reportSha256: createHash("sha256").update(bytes).digest("hex"), confirmed: true, operator: "test operator", host: "macos-safari", osVersion: "27.2", osBuild: "test-os-build", appVersion: "27.2", appBuild: "test-build" };
+  const attestation = { reportSha256: createHash("sha256").update(bytes).digest("hex"), confirmed: true, operator: "test operator", host: "macos-safari", osVersion: "27.2", osBuild: "test-os-build", appVersion: "27.2", appBuild: "test-build", buildDirectory: root };
   assert.equal(reviewAppleAudioAttestation(bytes, attestation).status, "operator-attested");
   assert.throws(() => reviewAppleAudioAttestation(bytes, { ...attestation, reportSha256: "0".repeat(64) }), /digest/);
   assert.throws(() => reviewAppleAudioAttestation(bytes, { ...attestation, confirmed: false }), /confirmation/);
@@ -139,7 +139,7 @@ try {
   const invalidProvenance = structuredClone(forgedSafari);
   delete invalidProvenance.resourceObservations.player;
   const missingBytes = Buffer.from(JSON.stringify(invalidProvenance));
-  assert.throws(() => reviewAppleAudioAttestation(missingBytes, { ...attestation, reportSha256: createHash("sha256").update(missingBytes).digest("hex") }), /player resource identity/);
+  assert.throws(() => reviewAppleAudioAttestation(missingBytes, { ...attestation, reportSha256: createHash("sha256").update(missingBytes).digest("hex") }), /player/);
   const relabeled = structuredClone(report);
   relabeled.hostIdentity = { ...report.hostIdentity, observedHostPlatform: "macos-safari", browserName: "Safari", browserVersion: "27.2", osVersion: "27.2", webdriver: false, automationHints: [], browserIdentity: forgedSafari.hostIdentity.browserIdentity };
   const relabeledBytes = Buffer.from(JSON.stringify(relabeled));

@@ -46,7 +46,7 @@ For every host, the invalid Ogg control must produce `format.unsupported` and si
 
 ### Apple-host collector and operator procedure
 
-**Owner ruling, 2026-12-04:** Operator-attested Apple-host evidence may establish a matrix row without cryptographic capture-bound identity or an independently exposed WebKit build. Pair the report hash and preflight result with the operator's confirmation and actual host, OS, and app version/build; identify device versus simulator for iOS. Safari requires a successful active-page preflight and confirmation that the capture was made in that session. Keep operator inventory distinct from runtime observations, retain all fixture, provenance, PCM, and negative-control checks, and do not describe attestation as cryptographic authentication. The current collector still reports Apple acceptance as failed until it is updated and reviewed.
+**Owner ruling, 2026-12-04:** Operator-attested Apple-host evidence may establish a matrix row without cryptographic capture-bound identity or an independently exposed WebKit build. Pair the exact report hash and preflight result with the operator's confirmation and actual host, OS, and app version/build; identify device versus simulator for iOS. Safari requires a successful active-page preflight and confirmation that the capture was made in that session. Capacitor iOS review additionally requires a retained native app artifact and its exact `artifactPath` and `bundleIdentifier`; the reviewer checks that artifact's bundle identity, version/build, and bundled web resources against the report. Keep operator inventory distinct from runtime observations, retain all fixture, provenance, PCM, and negative-control checks, and do not describe attestation as cryptographic authentication.
 
 The collector measures the production player’s AudioWorklet output, not sound from a speaker. Automated browsers can collect and export diagnostics; those runs do not certify an Apple host. Standalone iOS Safari is not the Capacitor iOS player. Even on macOS, a successful Safari preflight identifies the browser before capture, not during it; a failed preflight leaves the browser unidentified. The `AppleWebKit/<version>` user-agent token is not an independently measured WebKit version. On iOS the page observes only the Capacitor platform and user agent, not the exact OS, app, or engine version. Record operator-supplied inventory separately. No Apple run is claimed here.
 
@@ -60,7 +60,7 @@ pnpm make-package fixtures/legacy/demo --closing-plan golden/closing/plan.json -
 pnpm mobile:apple-proof
 ```
 
-The build writes the proof package and build manifest to `artifacts/mobile-apple-proof/` and the proof-instrumented webDir to `packages/runner-mobile/dist/`. The report's `resourceObservations` identifies package, player, worklet, source, and fixture resources by recorded hashes and sizes; it also records observed decoder inputs, fixture events, readiness, sample rate, PCM captures, and unsupported/error/silence outcomes. Resource observations alone are not proof of executed bytes. Only a controlled immutable asset-snapshot run with actual execution, an observed player `load`, and an outgoing worklet `load` may report `assetDeliveryStatus: "controlled-loopback-fixture-snapshot"` and `executableIdentityStatus: "verified"`; only then do top-level player/worklet hashes bind those executable identities to the observations. The snapshot marker is a delivery declaration, not authentication for arbitrary origins. Keep executable hashes out of `hostIdentity`. A diagnostic build is not a production release or Apple acceptance.
+The build writes the proof package and build manifest to `artifacts/mobile-apple-proof/` and the proof-instrumented webDir to `packages/runner-mobile/dist/`. Preserve this exact webDir on the build Mac before another build or `cap sync` replaces it; Safari review reads the actual retained player, worklet, provenance, and package bytes from it. The report's `resourceObservations` identifies package, player, worklet, source, and fixture resources by recorded hashes and sizes; it also records observed decoder inputs, fixture events, readiness, sample rate, PCM captures, and unsupported/error/silence outcomes. Resource observations alone are not proof of executed bytes. Only a controlled immutable asset-snapshot run with actual execution, an observed player `load`, and an outgoing worklet `load` may report `assetDeliveryStatus: "controlled-loopback-fixture-snapshot"` and `executableIdentityStatus: "verified"`; only then do top-level player/worklet hashes bind those executable identities to the observations. The snapshot marker is a delivery declaration, not authentication for arbitrary origins. Keep executable hashes out of `hostIdentity`. A diagnostic build is not a production release or Apple acceptance.
 
 For each macOS Safari version to be measured, run the server and Safari on that same Mac:
 
@@ -76,7 +76,7 @@ Review the saved, **unaltered private report** offline from the repository root 
 node tools/mobile/review-apple-audio-attestation.mjs <report.json> <operator-attestation.json>
 ```
 
-Create `operator-attestation.json` separately. It must contain `host` (`macos-safari` or `capacitor-ios`), `operator` (non-empty name/identifier), `confirmed` (`true`), `reportSha256` (lowercase SHA-256 of the exact report bytes), `osVersion` (exact numeric version), `osBuild` (exact OS build), `appVersion`, and `appBuild`. For `capacitor-ios`, also provide `model` and `target` (`device` or `simulator`). For example:
+Create `operator-attestation.json` separately. It must contain `host` (`macos-safari` or `capacitor-ios`), `operator` (non-empty name/identifier), `confirmed` (`true`), `reportSha256` (lowercase SHA-256 of the exact report bytes), `osVersion` (exact numeric version), `osBuild` (exact OS build), `appVersion`, and `appBuild`. For `macos-safari`, also provide `buildDirectory` (path to the retained exact `packages/runner-mobile/dist` webDir used to serve the capture). For `capacitor-ios`, also provide `model`, `target` (`device` or `simulator`), `artifactPath` (path to the exact retained `.app`, `.xcarchive`, or `.ipa` built/run for this capture), and `bundleIdentifier` (the app's exact bundle identifier). The retained Safari build or iOS native artifact must match the report's bundled player, worklet, and package identities. Example iOS attestation:
 
 ```json
 {
@@ -89,19 +89,31 @@ Create `operator-attestation.json` separately. It must contain `host` (`macos-sa
   "appVersion": "1.2.3",
   "appBuild": "456",
   "model": "iPhone model",
-  "target": "device"
+  "target": "device",
+  "artifactPath": "/private/evidence/MyApp.ipa",
+  "bundleIdentifier": "org.example.myapp"
+}
+```
+For macOS Safari, omit `model`, `target`, `artifactPath`, and `bundleIdentifier`; set `buildDirectory` to the retained exact proof webDir (not a later rebuild). For example:
+
+```json
+{
+  "host": "macos-safari",
+  "operator": "Operator Name",
+  "confirmed": true,
+  "reportSha256": "<64 lowercase hex characters>",
+  "osVersion": "15.4.1",
+  "osBuild": "<exact OS build>",
+  "appVersion": "26.1",
+  "appBuild": "Safari 26.1",
+  "buildDirectory": "/private/evidence/runner-mobile-dist"
 }
 ```
 
-For macOS Safari use `"host": "macos-safari"` and omit `model` and `target`. Attestation records operator testimony; it is not cryptographic authentication or capture-bound host identity. Preserve the original private report unchanged because redaction or any other byte change changes its digest and invalidates the attestation. If sharing is needed, make a separate sanitized copy; calculate and attest the digest of the original, never the sanitized copy.
+Attestation records operator testimony; it is not cryptographic authentication or capture-bound host identity. Preserve the exact original private report bytes unchanged: redaction or any byte change alters its digest and invalidates the attestation. Retain the exact webDir for Safari or exact native artifact for iOS alongside the original report and attestation; do not rebuild or replace it before offline review. If sharing is needed, create separate sanitized copies of the report and attestation, including scrubbing sensitive local paths. Calculate and attest the report digest from the unmodified original, never the sanitized copy.
 
-Old exports that lack raw inputs needed for executable/resource verification cannot be reviewed to acceptance; recollect them with the current proof flow. Incomplete exports remain diagnostic only.
+The offline CLI is run from the repository root and checks the original report against the operator attestation. For macOS Safari it reads the retained bytes identified by `buildDirectory`; for Capacitor iOS it opens `artifactPath` and verifies the native bundle identifier, version/build, expected player/worklet/package bytes, and original-source provenance recovered from the retained player and worklet records inside the app. `buildDirectory` must point to the exact retained webDir from which the capture was served, not a later build. `artifactPath` must identify the retained `.app`, `.xcarchive`, or `.ipa`; `bundleIdentifier` must be the app's actual bundle identifier, not a display name or guessed value. The report hash covers its exact bytes; changing whitespace, redacting fields, or re-serializing JSON requires a new digest and attestation and may remove evidence required for acceptance.
 
-**iOS artifact verification is pending integration.** Do not claim that an iOS artifact-verification path or verified iOS artifact exists. Keep iOS acceptance pending until the verification integration is implemented and an actual report passes review.
-
-The local offline reviewer requires and retains `osBuild` along with the other fields above. The iOS artifact-verification integration is still pending, so this guide is not evidence that it is complete.
-
-Incomplete reports retain the last successful events and PCM captures for diagnosis, but cannot satisfy an acceptance row.
 
 For each required Capacitor iOS version, from `packages/runner-mobile/` generate the native project once, sync the proof build, and open it in Xcode:
 
@@ -112,10 +124,17 @@ pnpm exec cap sync ios
 pnpm exec cap open ios
 ```
 
-In Xcode, run the app on the actual iPhone/iPad or iOS simulator being measured. Tap **Start compressed audio proof**; use a physical external keyboard to press Enter until the in-game board appears and press **P** to start the player sequence. Save the report in the app's Documents directory; use Xcode's **Devices and Simulators → Download Container** to retrieve it from `AppData/Documents/` and attach it as diagnostic evidence, even if incomplete. Record device/simulator model and the actual iOS/app/build versions in a separately labeled operator inventory. The page does not use native identity plugins and can report only the runtime Capacitor platform and raw user-agent string; actual iOS, app, browser/WebView, and engine versions are unknown from the page. Do not copy operator inventory into page-derived identity. `webkitVersion` remains `null`, and the validator returns `acceptanceStatus: "fail"` even when PCM rows pass.
+In Xcode, run the app on the actual iPhone/iPad or iOS simulator being measured. Tap **Start compressed audio proof**; use a physical external keyboard to press Enter until the in-game board appears and press **P** to start the player sequence. Save the original report in the app's Documents directory, then use Xcode's **Devices and Simulators → Download Container** to retrieve it from `AppData/Documents/`. Retain the exact report bytes, matching built native app artifact (`.app`, `.xcarchive`, or exported `.ipa`), and operator attestation together as private review inputs. The app artifact must include the exact `player-mobile.original.js`, instrumented `player-mobile.js` and `audio-worklet.js`, `audio-worklet.provenance.json`, and `demo.tpk` from that build. Do not substitute an artifact from another build or a later rebuild: its bundle identity and resource/source-provenance hashes must agree with the attestation and report.
 
+Record the exact iOS version and OS build, app version/build, model, and whether the target was a device or simulator in the attestation. Set `artifactPath` to the retained artifact's local path and `bundleIdentifier` to its actual app bundle identifier. From the repository root, review the exact private report and attestation:
+
+```sh
+node tools/mobile/review-apple-audio-attestation.mjs <original-report.json> <operator-attestation.json>
+```
+
+The CLI prints the review result or exits nonzero with a rejection. Keep the original report and artifact unchanged for audit/review. If sharing is needed, make a separate sanitized report copy and a separate sanitized attestation copy (including scrubbing the local artifact path); never use either sanitized copy as the attested review input. The page itself observes only the runtime Capacitor platform and raw user-agent string; it does not independently observe exact iOS, app, browser/WebView, or engine version. `webkitVersion` remains `null`; operator attestation is not cryptographic capture binding.
 The acceptance target requires the exact package/player/worklet and original-source provenance hashes, all seven authored fixture identities, and a complete row per format with actual 30-tick header/ready lengths, output sample rate, observed `played`/`unsupported`/`failed` status, and exact decoder error if unsupported. A played row needs four complete non-silent loop periods with per-period sample counts and measured PCM errors; unsupported rows need no preparation/play event and complete isolated silence capture; invalid Ogg must report `format.unsupported`, no preparation/playback, and measured silence. At/above macOS 15.4 or iOS/iPadOS 18.4, all seven formats must play; below those floors, Ogg Opus and Vorbis must each be attempted and actually report `format.unsupported` plus silence, while other results are recorded individually, never inferred. This is the acceptance target, not a promise that every diagnostic export is complete: incomplete exports retain only observed events/PCM, are marked `collectionStatus: "incomplete"`, and must not close any unrun or partial row.
-The matrix remains open until each required host has complete output and the operator-attested evidence described above is reviewed. The current collector has not yet been updated for this ruling; its existing failure status remains accurate for its old validation contract.
+The matrix remains open until each required host has complete output and the operator-attested evidence described above is reviewed. No actual Apple run is claimed here.
 
 
 ### Reproducing the web fixture package (preparation only)

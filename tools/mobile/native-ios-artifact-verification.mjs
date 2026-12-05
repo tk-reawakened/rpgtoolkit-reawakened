@@ -3,14 +3,21 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import { verifyAppleProofRetainedBuildProvenance } from "./apple-host-audio-retained-build-provenance.mjs";
+
 
 const requiredResources = Object.freeze({
   player: "public/apps/mobile/player-mobile.js",
   worklet: "public/apps/mobile/audio-worklet.js",
   package: "public/public/demo.tpk",
 });
+const retainedBuildResources = Object.freeze({
+  originalPlayer: "public/apps/mobile/player-mobile.original.js",
+  workletProvenance: "public/apps/mobile/audio-worklet.provenance.json",
+});
 const sha256Pattern = /^[a-f0-9]{64}$/;
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
 
 function readZipEntries(archivePath) {
   const entries = execFileSync("unzip", ["-Z1", archivePath], { encoding: "utf8" })
@@ -88,14 +95,14 @@ function requireBuildValue(value, key) {
 
 /**
  * Inspect an exported IPA, an .app bundle, or an .xcarchive and compare its actual bundled web resources with
- * operator-supplied SHA-256 expectations. `operatorBuild` must carry bundleIdentifier, version, and buildNumber
- * copied from the operator's app-build record. This checks those labels against Info.plist; it does not prove who
- * built the artifact, bind it cryptographically to a capture, or establish installation or execution on iOS.
+ * operator-supplied SHA-256 expectations. When `report` is supplied, also independently verify original source
+ * provenance and package identity against retained bytes inside the native artifact.
  *
- * API: verifyNativeIosArtifact(artifactPath, operatorBuild, expectedResources), where expectedResources is
- * { player: { sha256 }, worklet: { sha256 }, package: { sha256 } }.
+ * API: verifyNativeIosArtifact(artifactPath, operatorBuild, expectedResources, report). `report` is the Apple
+ * proof report; its hashes are expectations and are never treated as validation without rehashing actual bytes.
+ * This remains operator-attested: it does not cryptographically bind the artifact to the operator's capture.
  */
-export function verifyNativeIosArtifact(artifactPath, operatorBuild, expectedResources) {
+export function verifyNativeIosArtifact(artifactPath, operatorBuild, expectedResources, report) {
   const expectedBuild = {
     bundleIdentifier: requireBuildValue(operatorBuild?.bundleIdentifier, "bundleIdentifier"),
     version: requireBuildValue(operatorBuild?.version, "version"),
@@ -121,6 +128,7 @@ export function verifyNativeIosArtifact(artifactPath, operatorBuild, expectedRes
   }
 
   const resources = {};
+  const resourceBytes = {};
   for (const [name, path] of Object.entries(requiredResources)) {
     const bytes = artifact.read(path);
     const actualSha256 = sha256(bytes);
@@ -129,6 +137,17 @@ export function verifyNativeIosArtifact(artifactPath, operatorBuild, expectedRes
       throw new Error(`native artifact ${name} SHA-256 mismatch: ${actualSha256} != ${expectedSha256}`);
     }
     resources[name] = { path, size: bytes.length, sha256: actualSha256 };
+    resourceBytes[name] = bytes;
+  }
+  let retainedBuildProvenance;
+  if (report !== undefined) {
+    retainedBuildProvenance = verifyAppleProofRetainedBuildProvenance(report, {
+      originalPlayerBytes: artifact.read(retainedBuildResources.originalPlayer),
+      instrumentedPlayerBytes: resourceBytes.player,
+      instrumentedWorkletBytes: resourceBytes.worklet,
+      workletProvenanceBytes: artifact.read(retainedBuildResources.workletProvenance),
+      packageBytes: resourceBytes.package,
+    });
   }
   return {
     schema: 1,
@@ -137,6 +156,7 @@ export function verifyNativeIosArtifact(artifactPath, operatorBuild, expectedRes
     operatorBuild: expectedBuild,
     observedBuild,
     resources,
+    ...(retainedBuildProvenance ? { retainedBuildProvenance } : {}),
     limitations: [
       "Resource hashes and app-build labels are observations from the supplied artifact, not a cryptographic binding to the operator's capture.",
       "This verification does not establish that the app was installed, launched, or executed on an iOS device.",
