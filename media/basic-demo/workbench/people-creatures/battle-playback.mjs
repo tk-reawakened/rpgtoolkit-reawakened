@@ -124,7 +124,7 @@ for (let i = 0; i < 300; i += 1) {
   bootStage = latest?.engine.boot?.stage ?? bootStage;
   if (latest?.battle) {
     battleTicks += report.ticksRun;
-    if (battleTicks % 1 === 0 && captures.length < 4) {
+    if (battleTicks % 1 === 0 && captures.length < 8) {
       let shot = null;
       for (let rev = 0; rev < 4096 && shot === null; rev += 1) shot = engine.surfacePixels(0, rev);
       if (shot !== null && shot.rgba.some((byte, index) => index % 4 !== 3 && byte !== 0)) {
@@ -137,7 +137,7 @@ for (let i = 0; i < 300; i += 1) {
     }
   }
   if (report.diagnostics.some((d) => d.code === "asset.missing")) break;
-  if (battleTicks >= 60 && captures.length >= 3) break;
+  if (battleTicks >= 45 && captures.length >= 6) break;
 }
 writeFileSync(`${PROOF}/playback-report.json`, JSON.stringify({
   party, enemy, stances,

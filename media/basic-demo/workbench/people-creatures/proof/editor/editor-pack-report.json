@@ -7,7 +7,7 @@
       "width": 32,
       "height": 64,
       "frames": 4,
-      "delay": 0.15,
+      "delay": 0.12,
       "readOnly": null
     },
     {
@@ -16,7 +16,7 @@
       "width": 32,
       "height": 64,
       "frames": 4,
-      "delay": 0.15,
+      "delay": 0.12,
       "readOnly": null
     },
     {
@@ -34,7 +34,7 @@
       "width": 64,
       "height": 64,
       "frames": 3,
-      "delay": 0.35,
+      "delay": 0.5,
       "readOnly": null
     },
     {
@@ -43,7 +43,7 @@
       "width": 64,
       "height": 64,
       "frames": 3,
-      "delay": 0.35,
+      "delay": 0.5,
       "readOnly": null
     }
   ],

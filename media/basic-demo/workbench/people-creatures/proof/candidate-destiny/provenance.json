@@ -820,20 +820,63 @@
   },
   "cleanRedraw": {
     "eastC": {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk-east-c-redraw2.png",
-      "sha256": "52509176fc4504c87804e88c53ace641c085aef5253b324d1549876b788caa67",
-      "bytes": 1175086
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk-east-c-redraw3.png",
+      "sha256": "e89797c060dbc609a0dbfbe2d06ca266184eda3211b54f9a29bbae4f99ee6052",
+      "bytes": 1188040
     },
     "eastD": {
-      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk-east-d-redraw.png",
-      "sha256": "bb71b3896041344d1dcb0c788c89499c1c3c6eb4d1eecbd073971ba1729c7ef6",
-      "bytes": 1189196
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk-east-d-redraw3.png",
+      "sha256": "a23db3ac830b8207c62fc724cd28f9f5479cfccf69923f815f74f1660ce1dbdb",
+      "bytes": 1184600
     },
     "westC": {
       "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk-west-c-redraw2.png",
       "sha256": "47acff7781604198d3b2e7febb1b2dcd5bcf05e8ca62a877c9b251c1ceda97ba",
       "bytes": 1227694
     },
-    "note": "Destiny east C and D were regenerated as opposite support legs (C rear-planted/front knee raised, D front-planted/rear knee raised), palette-mapped to the A/B palette, and placed at their natural ground contacts (east C lead 10, east D lead 26). West C keeps its reviewed clean redraw. Leading-pixel drift is not used as alternation proof; see the 1x east plate."
+    "frames": {
+      "east-a": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-a-32x64.png",
+        "sha256": "0023ff6c79cac288c71de099ce17be34df27e56d37624534fccfdcb2dc0dcec1",
+        "bytes": 3199
+      },
+      "east-b": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-b-32x64.png",
+        "sha256": "3aedd1cce2deb2220c0e1f6286ee83b2081a550ddaa96551b17f17ec2da793ff",
+        "bytes": 3318
+      },
+      "east-c": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-c-32x64.png",
+        "sha256": "5471f198be277c6e8605aa013497b9fb0cf149cb3b298e71141683f4f7e6a0e2",
+        "bytes": 2733
+      },
+      "east-d": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-east-d-32x64.png",
+        "sha256": "4dd8d6b998fe593945ed4d33fbb1e3cc38cf28c8186039b21e74e2d76bb430ff",
+        "bytes": 2810
+      },
+      "west-a": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-a-32x64.png",
+        "sha256": "9120fc1dad436b4765c672f4b794dcd8ca384429e6a3e0a99da2cde6c62508f7",
+        "bytes": 3511
+      },
+      "west-b": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-b-32x64.png",
+        "sha256": "3bd75d4d44f4159d0014fbd40cacd9fee3e27a050d4abe5a53bf83a33c85cd74",
+        "bytes": 3422
+      },
+      "west-c": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-c-32x64.png",
+        "sha256": "4788bc0d0137b7de0feb00f5f5bda23e5286a3034b789a40d7958bbaa70b5de9",
+        "bytes": 3067
+      },
+      "west-d": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-west-d-32x64.png",
+        "sha256": "4d45f19d02edb6ce5fdf2d349742e89f965a3c69d00869625c47baadf07b86c1",
+        "bytes": 3384
+      }
+    },
+    "palette": "East C/D mapped to the A/B palette (0 off-palette RGB colours measured).",
+    "note": "East C rear-planted/front knee raised; east D front-planted/rear knee raised; west C reviewed clean redraw. Contact boots: east C 10, east D 26, west C 13."
   }
 }
