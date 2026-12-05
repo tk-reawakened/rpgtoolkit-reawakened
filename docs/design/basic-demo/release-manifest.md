@@ -87,6 +87,9 @@ Rules:
 10. The offline catalog generator runs the same selection checks against the complete catalog before writing; a freshly generated but invalid catalog must fail the freshness gate.
 11. A theme may depend only on `library` packs. It cannot curate a demo, so a theme can never drop a demo's launch assets (`start` files); a plan with a missing launch asset is invalid content.
 12. Planning never reads file bytes. Animation closure is checked once on the immutable verified snapshots that are handed to the project writer (and by the generator on the bytes it already verified), using the runtime's typed asset resolver: pictures, `.gph`/`.tbm` and indexed `.tst`/`.iso` tile references must resolve exactly as playback resolves them. A wrong-folder basename match is not a match.
+13. A selected `.tbm` must contain the tilesets its visible cells reference, and an animated-tile cell's first frame must itself resolve to a tileset, isometric tileset or `.gph`; playback otherwise draws a transparent cell. An animation with only empty frame slots is not playable and is refused.
+14. Every theme's **reachable** dependency closure must contain only library packs. A demo explicitly selected by the creator as a separate root is allowed alongside the theme, but a demo reached only through the theme or its libraries is not.
+15. The generator checks each planned animation through the selected supplier's own verified `read()` bytes, never through a path map that another unselected pack could overwrite.
 
 ## References
 
