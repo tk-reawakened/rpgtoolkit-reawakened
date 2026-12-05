@@ -275,3 +275,16 @@ scenes; no broader coverage is asserted.
   blocked with #4585/33.2, not claimed green.
 - Actual action-triggered attack/heal/support feedback remains open. Supplied-art upstream rights
   remain unresolved. PR #4560 remains draft.
+
+## Action hook and final gate (2026-12-05)
+
+- Added a focused `battle-actions.test.ts` case: real stock battle `special` actions (attack rune seal,
+  support arcane ward) and a real stock battle item heal start their released `.anm` clips through the
+  stock animation hook **after** the action resolves; the heal assertion checks HP 10→15. This is
+  action-level instrumentation, paired with the existing light/dark renderer playback proof. It is not
+  a battle-screen pixel capture.
+- The garden-arch gate now also asserts the actor stays within x 283–317 while crossing the posts, so
+  a later detour cannot satisfy the far-edge check.
+- Theme subset installation and #4585 remain gated on 33.2 and are not claimed. Supplied-art upstream
+  rights remain unresolved; PR #4560 stays draft. Scene coverage is still 2/12 additions and geometry
+  3 additions.

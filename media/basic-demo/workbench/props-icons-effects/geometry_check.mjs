@@ -51,6 +51,7 @@ for (const [asset, packPath, expectedBlocked, direction, startX, startY, passThr
   let x = startX;
   let y = startY;
   let blocked = false;
+  const crossingXs = [];
   let blockedByVector = false;
   let blockedBy = null;
   for (let step = 0; step < 80; step += 1) {
@@ -66,11 +67,13 @@ for (const [asset, packPath, expectedBlocked, direction, startX, startY, passThr
     }
     const nextX = sprites.players[0]?.x ?? x;
     const nextY = sprites.players[0]?.y ?? y;
+    if (passThrough === true && nextY >= 280 && nextY <= 310) crossingXs.push(nextX);
     if (nextX === x && nextY === y) break;
     x = nextX; y = nextY;
   }
   const traversed = passThrough === true && y < 260;
-  results.push({ asset, direction, expectedBlocked, blocked, blockedByVector, blockedBy, traversed, passThrough: passThrough === true, x, y, solidVectors: board.vectors.filter((v) => v.type === 1).length, underVectors: board.vectors.filter((v) => v.type === 2).length });
+  const stayedInOpening = passThrough !== true || crossingXs.every((crossingX) => crossingX >= 283 && crossingX <= 317);
+  results.push({ asset, direction, expectedBlocked, blocked, blockedByVector, blockedBy, traversed, stayedInOpening, crossingXs, passThrough: passThrough === true, x, y, solidVectors: board.vectors.filter((v) => v.type === 1).length, underVectors: board.vectors.filter((v) => v.type === 2).length });
 }
 const report = { schema: "tkr.geometry-review", version: 1, note: "Solid footprints are authored for ground-standing supplied assets; wall-mounted assets intentionally have none. Tall ground lamps now carry foot-triggered walk-behind; garden-arch clearance and fore/aft vehicle blocking are exercised by movement-phase cases.", results };
 writeFileSync(join(root, "content/library/geometry-review.json"), JSON.stringify(report, null, 2) + "\n");
@@ -78,6 +81,6 @@ for (const row of results) console.log(`${row.asset} ${row.direction}: blocked=$
 const blockedNearFootprint = (row) => Math.abs(row.y - 300) <= 40;
 const ok = results.every((row) => row.blocked === row.expectedBlocked
   && (!row.expectedBlocked || (row.blockedByVector && blockedNearFootprint(row)))
-  && (!row.passThrough || row.traversed));
+  && (!row.passThrough || (row.traversed && row.stayedInOpening)));
 console.log(ok ? "GEOMETRY OK" : "GEOMETRY FAIL");
 if (!ok) process.exitCode = 1;

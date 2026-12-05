@@ -67,13 +67,19 @@ Run results at the time of writing:
   is checked over both panels for at least 8 visible pixels and average contrast ≥ 20; sampled engine
   frames keep positive changed area and average contrast. Attack, heal and support are labelled
   compared against the same scene with clips disabled. Sparse tails are preserved and the source check
-  asserts a single peak with non-increasing fade (no peak-copy rebound). Action-triggered
-  attack/heal/support feedback is still open; this is an effect gallery, not an encounter.
+  asserts a single peak with non-increasing fade (no peak-copy rebound).
+- `packages/core/test/battle-actions.test.ts` (focused test) runs the real stock battle special and
+  item actions in an authored non-demo battle and asserts the stock animation hook receives the
+  released `library/effects/rune-seal.anm`, `arcane-ward.anm` and `sunburst-heal.anm` paths only when
+  the attack/support/heal action resolves; the heal assertion also checks the resolved HP. This is
+  action-level instrumentation plus the separate background playback proof, not a battle-screen
+  pixel capture.
 - `geometry_occlusion.mjs`: actor-only control differences are asserted; the rune lamp, stall, well and
   cart are checked on both sides.
 - `geometry_check.mjs`: real movement-phase cases block a vehicle from the front and back and block a
   tall rune lamp; a blocked case must name a solid vector (not a board edge) within 40 px of the
-  footprint. The garden arch run must clear the far edge (y < 260), not merely cross y=300.
+  footprint. The garden arch run must clear the far edge (y < 260), not merely cross y=300, and the
+  actor must stay inside the 34 px opening while crossing the posts.
 
 Captures are beside those scripts: `inventory-before.png`, `inventory-after.png`,
 `effects-t20.png`, `effects-t36.png`, and the scene capture in `previews/archived-scene-1x.png`.
