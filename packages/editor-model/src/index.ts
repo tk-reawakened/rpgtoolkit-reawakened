@@ -96,6 +96,7 @@ export {
   packPathProblem,
   packStarter,
   parsePackManifest,
+  animationClosureProblems,
   planContentInstall,
   verifyContentInstall,
   type ContentCatalog,

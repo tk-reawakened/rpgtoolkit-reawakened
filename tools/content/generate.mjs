@@ -76,12 +76,12 @@ export function loadPacks() {
 export function validateSelections(packs) {
   const catalog = { release: RELEASE, packs: packs.map((pack) => ({ manifest: pack.manifest, read: (path) => pack.files.get(path) })) };
   for (const pack of packs) {
-    if (pack.manifest.kind !== "theme") continue;
     const planned = planContentInstall(catalog, [pack.manifest.id]);
-    if (!planned.ok) throw new Error(`theme ${pack.manifest.id} selection is invalid: ${planned.problems.join(" ")}`);
+    const label = pack.manifest.kind === "theme" ? `theme ${pack.manifest.id} selection is invalid` : `pack ${pack.manifest.id} install is invalid`;
+    if (!planned.ok) throw new Error(`${label}: ${planned.problems.join(" ")}`);
     const plannedByPath = new Map(planned.plan.files.map((file) => [file.path, file]));
     const closure = animationClosureProblems(planned.plan.files.map((file) => file.path), (path) => plannedByPath.get(path)?.read());
-    if (closure.length > 0) throw new Error(`theme ${pack.manifest.id} animation selection is invalid: ${closure.join(" ")}`);
+    if (closure.length > 0) throw new Error(`${label.replace(" selection", "").replace(" install", "")} animation closure is invalid: ${closure.join(" ")}`);
   }
 }
 

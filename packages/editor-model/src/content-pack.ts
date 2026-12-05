@@ -1,4 +1,4 @@
-import { ASSET_FOLDERS, BinaryReader, PACKAGE_ROOT, classifyImageReference, createAssetIndex, foldPath, readAnimation, readTileAnimation, readTileBitmap, resolveAsset, resolveTileReference, stripTypeFolder } from "@tk-reawakened/core";
+import { ASSET_FOLDERS, BinaryReader, PACKAGE_ROOT, classifyImageReference, createAssetIndex, foldPath, readAnimation, readTileAnimation, readTileBitmap, resolveAsset, resolveTileReference, stripTypeFolder, tileBitmapCell } from "@tk-reawakened/core";
 import { exporterExcludesPath } from "./packaging-exclusions.ts";
 import type { StarterContribution, StarterDefinition } from "./new-project.ts";
 import { sha256Hex } from "./document-history.ts";
@@ -367,7 +367,8 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
         seen.add(id);
         const found = byId.get(id);
         if (found === undefined) continue;
-        if (found.manifest.kind !== "library" && !roots.has(id)) problems.push(`${pack.manifest.id} reaches ${id} (${found.manifest.kind}); a theme may depend only on library packs.`);
+        const explicitDemo = roots.has(id) && found.manifest.kind === "demo";
+        if (found.manifest.kind !== "library" && !explicitDemo) problems.push(`${pack.manifest.id} reaches ${id} (${found.manifest.kind}); a theme may depend only on library packs.`);
         pending.push(...found.manifest.dependsOn.map((dependency) => dependency.id));
       }
     }
@@ -463,8 +464,12 @@ export function animationClosureProblems(paths: readonly string[], read: (path: 
       return;
     }
     const references = new Set<string>();
-    for (const cell of bitmap.value.cells) {
-      if (cell.tile === "" || references.has(cell.tile)) continue;
+    const columns = Math.max(0, bitmap.value.width);
+    const rows = Math.max(0, bitmap.value.height);
+    for (let x = 0; x < columns; x += 1) {
+      for (let y = 0; y < rows; y += 1) {
+      const cell = tileBitmapCell(bitmap.value, x, y);
+      if (cell === undefined || cell.tile === "" || references.has(cell.tile)) continue;
       references.add(cell.tile);
       const tile = resolveTileReference(index, PACKAGE_ROOT, cell.tile);
       if (!tile.ok || tile.value.kind === "empty") {
@@ -485,6 +490,7 @@ export function animationClosureProblems(paths: readonly string[], read: (path: 
       const first = resolveTileReference(index, PACKAGE_ROOT, animation.value.frames[0] ?? "");
       if (!first.ok || (first.value.kind !== "tileset" && first.value.kind !== "isometric" && first.value.kind !== "singleTile")) {
         problems.push(`${source}: tile bitmap ${asset} cell "${cell.tile}" has an animated first frame that does not resolve to a drawable tile.`);
+      }
       }
     }
   };
@@ -518,6 +524,7 @@ export function animationClosureProblems(paths: readonly string[], read: (path: 
     }
     if (playable === 0) problems.push(`${path}: it has no playable frames.`);
   }
+  for (const path of paths) if (foldPath(path).endsWith(".tbm")) checkTileBitmap(foldPath(path), path);
   return problems;
 }
 

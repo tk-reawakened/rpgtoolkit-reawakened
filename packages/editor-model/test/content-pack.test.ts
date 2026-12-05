@@ -21,6 +21,7 @@ import {
   packStarter,
   parsePackManifest,
   planContentInstall,
+  animationClosureProblems,
   planNewProject,
   prepareGamePackage,
   validateNewProject,
@@ -289,9 +290,9 @@ test("bytes are verified before anything is written; a tampered file writes no p
     magic: TILE_BITMAP_MAGIC,
     major: 3,
     minor: 0,
-    width: 0,
-    height: 0,
-    cells: [{ tile: "hero.tst1", r: 0, g: 0, b: 0 }],
+    width: 1,
+    height: 1,
+    cells: [{ tile: "hero.tst1", r: 0, g: 0, b: 0 }, { tile: "", r: 0, g: 0, b: 0 }, { tile: "", r: 0, g: 0, b: 0 }, { tile: "", r: 0, g: 0, b: 0 }],
     residue: new Uint8Array(),
   });
   if (!bitmap.ok) throw new Error(bitmap.error.message);
@@ -317,8 +318,8 @@ test("bytes are verified before anything is written; a tampered file writes no p
   const tileAnimation = writeTileAnimation({ magic: TILE_ANIMATION_MAGIC, major: 2, minor: 0, speed: 10, frameCount: 1, frames: ["hero.tst1"], residue: new Uint8Array() });
   if (!tileAnimation.ok) throw new Error(tileAnimation.error.message);
   const animatedBitmap = writeTileBitmap({
-    magic: TILE_BITMAP_MAGIC, major: 3, minor: 0, width: 0, height: 0,
-    cells: [{ tile: "walk-anim.tan", r: 0, g: 0, b: 0 }], residue: new Uint8Array(),
+    magic: TILE_BITMAP_MAGIC, major: 3, minor: 0, width: 1, height: 1,
+    cells: [{ tile: "walk-anim.tan", r: 0, g: 0, b: 0 }, { tile: "", r: 0, g: 0, b: 0 }, { tile: "", r: 0, g: 0, b: 0 }, { tile: "", r: 0, g: 0, b: 0 }], residue: new Uint8Array(),
   });
   if (!animatedBitmap.ok) throw new Error(animatedBitmap.error.message);
   const animatedClip = writeAnimation({ ...clipModel.value, frames: clipModel.value.frames.map((frame) => ({ ...frame, image: "Bitmap/anim-walk.tbm" })) });
@@ -354,6 +355,53 @@ test("bytes are verified before anything is written; a tampered file writes no p
   if (!reachesDemo.ok) match(reachesDemo.problems.join(" "), /reaches basic-demo-opening \(demo\)/);
   const explicitDemo = planContentInstall({ release: "reach-test", packs: [OPENING, bridge, reachTheme] }, ["reach-theme", OPENING.manifest.id]);
   ok(explicitDemo.ok, explicitDemo.ok ? "" : explicitDemo.problems.join(" "));
+
+  const paddingBitmap = writeTileBitmap({
+    magic: TILE_BITMAP_MAGIC, major: 3, minor: 0, width: 1, height: 1,
+    cells: [{ tile: "", r: 0, g: 0, b: 0 }, { tile: "ghost.tst9", r: 0, g: 0, b: 0 }, { tile: "", r: 0, g: 0, b: 0 }, { tile: "", r: 0, g: 0, b: 0 }], residue: new Uint8Array(),
+  });
+  if (!paddingBitmap.ok) throw new Error(paddingBitmap.error.message);
+  const paddingClip = writeAnimation({ ...clipModel.value, frames: clipModel.value.frames.map((frame) => ({ ...frame, image: "Bitmap/pad.tbm" })) });
+  if (!paddingClip.ok) throw new Error(paddingClip.error.message);
+  const paddingLibrary = fixturePack("padding-library", "library", [
+    { path: "Misc/characters/hero/padding.anm", bytes: paddingClip.value, purpose: "animation drawing a padded tile bitmap" },
+    { path: "Bitmap/pad.tbm", bytes: paddingBitmap.value, purpose: "tile bitmap with invalid padding" },
+    { path: "Notices/padding-library.md", bytes: utf8Encode("# padding-library\n"), purpose: "notice" },
+  ]);
+  const paddingTheme = fixturePack("padding-theme", "theme", [
+    { path: "Bitmap/theme/padding.png", bytes: utf8Encode("padding theme"), purpose: "theme asset" },
+    { path: "Notices/padding-theme.md", bytes: utf8Encode("# padding-theme\n"), purpose: "notice" },
+  ], [{ id: "padding-library", version: "1.0.0" }], { "padding-library": ["Misc/characters/hero/padding.anm", "Bitmap/pad.tbm"] });
+  const paddingPlan = planContentInstall({ release: "padding-test", packs: [paddingLibrary, paddingTheme] }, ["padding-theme"]);
+  ok(paddingPlan.ok, paddingPlan.ok ? "" : paddingPlan.problems.join(" "));
+  if (paddingPlan.ok) {
+    const paddingCheck = await verifyContentInstall(paddingPlan.plan);
+    ok(paddingCheck.ok, paddingCheck.ok ? "" : "padding cells are ignored by playback");
+  }
+
+  const standaloneTheme = fixturePack("standalone-theme", "theme", [
+    { path: "Bitmap/theme/standalone.png", bytes: utf8Encode("standalone theme"), purpose: "theme asset" },
+    { path: "Notices/standalone-theme.md", bytes: utf8Encode("# standalone-theme\n"), purpose: "notice" },
+  ], [{ id: "bitmap-library", version: "1.0.0" }], { "bitmap-library": ["Bitmap/walk.tbm"] });
+  const standalonePlan = planContentInstall({ release: "standalone-test", packs: [bitmapLibrary, standaloneTheme] }, ["standalone-theme"]);
+  ok(standalonePlan.ok, standalonePlan.ok ? "" : standalonePlan.problems.join(" "));
+  if (standalonePlan.ok) {
+    const standaloneCheck = await verifyContentInstall(standalonePlan.plan);
+    ok(!standaloneCheck.ok, "a standalone selected tile bitmap is checked without an animation");
+    if (!standaloneCheck.ok) match(standaloneCheck.message, /hero\.tst/);
+  }
+
+  const themeB = fixturePack("theme-b", "theme", [
+    { path: "Bitmap/theme/b.png", bytes: utf8Encode("theme b"), purpose: "theme asset" },
+    { path: "Notices/theme-b.md", bytes: utf8Encode("# theme-b\n"), purpose: "notice" },
+  ]);
+  const themeA = fixturePack("theme-a", "theme", [
+    { path: "Bitmap/theme/a.png", bytes: utf8Encode("theme a"), purpose: "theme asset" },
+    { path: "Notices/theme-a.md", bytes: utf8Encode("# theme-a\n"), purpose: "notice" },
+  ], [{ id: "theme-b", version: "1.0.0" }], {});
+  const twoThemes = planContentInstall({ release: "two-theme-test", packs: [themeB, themeA] }, ["theme-a", "theme-b"]);
+  ok(!twoThemes.ok);
+  if (!twoThemes.ok) match(twoThemes.problems.join(" "), /reaches theme-b \(theme\)/);
 
   const demoTheme = fixturePack("demo-theme", "theme", [
     { path: "Bitmap/theme/demo.png", bytes: utf8Encode("demo theme"), purpose: "theme asset" },
@@ -661,3 +709,27 @@ test("a theme selection installs only its named dependency files through creatio
   if (notice !== undefined) ok(Buffer.from(notice).equals(Buffer.from(utf8Encode("# Theme-Icons\n"))), "its exact bytes are exported");
 });
 
+
+test("a planned animation is checked through its selected supplier, not an unselected pack at the same path", () => {
+  const clip = OPENING.read("Misc/characters/hero/walk-east.anm");
+  if (clip === undefined) throw new Error("the opening pack must carry the hero walk clip");
+  const frames = Object.fromEntries(["east-01.png", "east-02.png", "east-03.png", "east-04.png"].map((name) => [`Bitmap/characters/hero/${name}`, OPENING.read(`Bitmap/characters/hero/${name}`)!]));
+  const validLibrary = fixturePack("supplier-valid", "library", [
+    { path: "Misc/characters/hero/walk-east.anm", bytes: clip, purpose: "selected clip" },
+    ...Object.entries(frames).map(([path, bytes]) => ({ path, bytes, purpose: "frame" })),
+    { path: "Notices/supplier-valid.md", bytes: utf8Encode("# supplier-valid\n"), purpose: "notice" },
+  ]);
+  const brokenLibrary = fixturePack("supplier-broken", "library", [
+    { path: "Misc/characters/hero/walk-east.anm", bytes: clip.slice(0, 16), purpose: "unselected broken clip" },
+    { path: "Notices/supplier-broken.md", bytes: utf8Encode("# supplier-broken\n"), purpose: "notice" },
+  ]);
+  const theme = fixturePack("supplier-theme", "theme", [
+    { path: "Bitmap/theme/supplier.png", bytes: utf8Encode("supplier theme"), purpose: "theme asset" },
+    { path: "Notices/supplier-theme.md", bytes: utf8Encode("# supplier-theme\n"), purpose: "notice" },
+  ], [{ id: "supplier-valid", version: "1.0.0" }], { "supplier-valid": ["Misc/characters/hero/walk-east.anm", ...Object.keys(frames)] });
+  const planned = planContentInstall({ release: "supplier-test", packs: [validLibrary, brokenLibrary, theme] }, ["supplier-theme"]);
+  ok(planned.ok, planned.ok ? "" : planned.problems.join(" "));
+  if (!planned.ok) return;
+  const closure = animationClosureProblems(planned.plan.files.map((file) => file.path), (path) => planned.plan.files.find((file) => file.path === path)?.read());
+  deepEqual(closure, []);
+});

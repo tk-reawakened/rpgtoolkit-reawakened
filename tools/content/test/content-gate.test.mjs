@@ -89,7 +89,7 @@ test("the content gate rejects a freshly generated catalog with an invalid theme
   ok(/Prg\/missing\.prg/.test(result.stderr), result.stderr);
 });
 
-test("generator animation validation reads each planned file through its selected supplier", () => {
+test("generator validates every catalog entry, including a broken non-theme pack", () => {
   const validClip = new Uint8Array(readFileSync(join(repo, "content", "basic-demo", "opening", "files", "Misc", "characters", "hero", "walk-east.anm")));
   const brokenClip = validClip.slice(0, 16);
   const encode = (bytes) => ({ bytes: bytes.byteLength, sha256: createHash("sha256").update(bytes).digest("hex") });
@@ -114,5 +114,5 @@ test("generator animation validation reads each planned file through its selecte
   const theme = pack("generator-theme", "theme", [{ id: "aaa", version: "1.0.0" }], { "Bitmap/theme/generator.png": Buffer.from("theme"), "Notices/generator-theme.md": notice }, { aaa: selection });
   let message = "";
   try { validateSelections([selected, unselected, theme]); } catch (error) { message = error instanceof Error ? error.message : String(error); }
-  ok(message === "", `the selected supplier's valid clip and frames pass; the unselected broken clip must not be read: ${message}`);
+  ok(/install is invalid|animation closure is invalid/.test(message), message);
 });
