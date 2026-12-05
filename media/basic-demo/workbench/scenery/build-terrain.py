@@ -20,6 +20,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import zlib
+from functools import lru_cache
 from itertools import product
 from pathlib import Path
 
@@ -107,13 +108,19 @@ def hash01(seed, w=S):
 
 
 # ----------------------------------------------------------------------- band styles
-def paint(A, B, d, lit, style, seed):
-    """Base the cell on its material textures and shade the edge bands in place."""
+def paint(A, B, d, lit, style, seed, supplied_edge=None):
+    """Compose fills with untouched supplied edge pixels where an archive treatment exists."""
     h, w = d.shape
     tex_a, tex_b = art.tiled(A, h, w).astype(float), art.tiled(B, h, w).astype(float)
     out = np.where((d >= 0)[..., None], tex_a, tex_b)
-    dn = d + (art.tiled(art.pnoise(8, seed + 5), h, w) - 0.5) * 1.4   # irregular band edges
-    light = np.where(lit > 0.05, 1.0, 0.94)[..., None]                # a touch darker away from the light
+    noise = (art.tiled(art.pnoise(8, seed + 5), h, w) - 0.5) * 1.4
+    if supplied_edge is not None:
+        edge_pixels, edge_width = supplied_edge
+        edge_mask = np.abs(d + noise) <= edge_width
+        out[edge_mask] = edge_pixels[edge_mask]
+        return out.astype(np.uint8)
+    dn = d + noise
+    light = np.where(lit > 0.05, 1.0, 0.94)[..., None]
     for lo, hi, side, mul, add in style:
         sel = (dn >= lo) & (dn < hi)
         if not sel.any():
@@ -149,40 +156,19 @@ MATERIALS = {  # id -> (variant texture names, role, solid)
     "water": (["water-fill", "water-ripples"], "floor", True),
     "asphalt": (["asphalt"], "floor", False),
     "paving": (["brick-road", "sidewalk-slab"], "floor", False),
-    "wood-floor": (["wood-floor"], "floor", False),
+    "wood-floor": (["wood-floor", "wood-floor-2", "wood-floor-3"], "floor", False),
     "tile-floor": (["tile-floor"], "floor", False),
     "cave-floor": (["cave-floor"], "floor", False),
     "cave-wall": (["cave-wall"], "wall", True),
 }
 
-# A band is (lo, hi, side, multiply, add): pixels whose signed distance falls in the band
-# keep their material texture, scaled by `multiply` and lightened by `add`. d < 0 is the
-# surrounding material, d > 0 the painted one. Nothing is a flat colour, so the supplied
-# detail survives the edge.
+# Remaining transitions use an authored depth/shadow treatment where the archive has no edge.
 STYLES = {
     "dirt-on-grass": [
         (0.0, 1.6, "A", 0.78, (0, 0, 0)),
         (1.6, 3.2, "A", 0.90, (0, 0, 0)),
         (-1.4, 0.0, "B", 0.66, (0, 6, 0)),
         (-2.9, -1.4, "B", 0.82, (0, 4, 0)),
-    ],
-    "water-on-grass": [
-        (0.0, 2.2, "A", 1.35, (44, 62, 62)),
-        (2.2, 5.5, "A", 0.82, (0, 8, 12)),
-        (-2.2, 0.0, "B", 0.55, (34, 22, 10)),
-        (-4.5, -2.2, "B", 0.78, (6, 4, 0)),
-    ],
-    "road-on-paving": [
-        (0.0, 2.0, "A", 0.70, (0, 0, 8)),
-        (-1.0, 0.0, "B", 1.08, (6, 6, 6)),
-        (-4.0, -1.0, "B", 0.88, (0, 0, 0)),
-        (-5.0, -4.0, "B", 0.70, (0, 0, 0)),
-    ],
-    "paving-on-grass": [
-        (0.0, 1.5, "A", 0.72, (0, 0, 0)),
-        (-1.2, 0.0, "B", 1.10, (8, 8, 8)),
-        (-3.2, -1.2, "B", 0.66, (4, 8, 0)),
-        (-4.6, -3.2, "B", 0.82, (0, 0, 0)),
     ],
     "floor-in-cave-wall": [
         (0.0, 3.0, "A", 0.45, (0, 0, 0)),
@@ -252,10 +238,9 @@ class Atlas:
 FULL = [[0, 0, S, S]]
 
 
-# Supplied shoreline and kerb tiles from the archive's terrain-samples atlas, used unchanged
-# so a creator can place the established edge treatment by hand instead of a tinted band.
 EDGE_FRAMES = ["bank-north", "bank-west", "bank-bend", "brick-north-curb", "brick-south-curb",
-               "sidewalk-joint", "sidewalk-ends", "water-near-grass"]
+               "sidewalk-joint", "sidewalk-ends", "sidewalk-grass-curb", "sidewalk-brick-curb",
+               "water-near-grass"]
 
 
 def build_supplied_edges(atlas: Atlas):
@@ -263,7 +248,9 @@ def build_supplied_edges(atlas: Atlas):
     spec_ = importlib.util.spec_from_file_location("build_materials", HERE / "build-materials.py")
     bm = importlib.util.module_from_spec(spec_)
     spec_.loader.exec_module(bm)
-    tiles = bm.supplied_tiles("terrain-samples")
+    tiles = {}
+    for set_name in ("terrain-samples", "house-ground"):
+        tiles.update(bm.supplied_tiles(set_name))
     combined = _json.loads((bt_path("workbench/combined/atlas.json")).read_text())["frames"]
     for frame in EDGE_FRAMES:
         if frame in tiles:
@@ -275,6 +262,33 @@ def build_supplied_edges(atlas: Atlas):
             continue
         role = "floor" if frame.startswith("bank") or frame == "water-near-grass" else "decorative"
         atlas.add(f"supplied-{frame}", f"Supplied {frame.replace('-', ' ')}", img, role, [], ["supplied-edge", frame])
+
+
+@lru_cache(maxsize=1)
+def supplied_transition_edges():
+    spec_ = importlib.util.spec_from_file_location("build_materials", HERE / "build-materials.py")
+    bm = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(bm)
+    tiles = {}
+    for set_name in ("terrain-samples", "house-ground"):
+        tiles.update(bm.supplied_tiles(set_name))
+    return {name: tiles[name] for name in (
+        "bank-north", "bank-west", "bank-bend", "brick-north-curb", "brick-south-curb",
+        "sidewalk-grass-curb", "sidewalk-brick-curb",
+    )}
+
+
+def transition_edge(tid, bits):
+    edges = supplied_transition_edges()
+    if tid == "water-on-grass":
+        if any(bits.get(key, 0) for key in ("ne", "nw", "se", "sw")):
+            return edges["bank-bend"]
+        return edges["bank-north" if bits.get("n") or bits.get("s") else "bank-west"]
+    if tid == "road-on-paving":
+        return edges["brick-north-curb" if bits.get("n") or bits.get("s") else "brick-south-curb"]
+    if tid == "paving-on-grass":
+        return edges["sidewalk-grass-curb" if bits.get("n") or bits.get("s") else "sidewalk-brick-curb"]
+    return None
 
 
 def bt_path(relative: str):
@@ -299,10 +313,12 @@ def build_transition(atlas: Atlas, tid: str, seed: int):
     for bits in situations():
         c = code(bits)
         if all(bits.values()) and len(bits) == 8:
-            rules.append({"code": c, "bits": bits, "fill": True})   # the fill rule picks among the material's variants
+            rules.append({"code": c, "bits": bits, "fill": True})
             continue
         d, lit, mask = shape(bits, seed)
-        img = paint(A, B, d, lit, STYLES[tid], seed)
+        supplied_frame = transition_edge(tid, bits)
+        edge = None if supplied_frame is None else (supplied_frame, 4.5)
+        img = paint(A, B, d, lit, STYLES.get(tid, []), seed, edge)
         if blocks == "A":
             block = d >= 0
         elif blocks == "B":

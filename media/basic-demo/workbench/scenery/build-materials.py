@@ -138,9 +138,10 @@ def generated_seamless(img: np.ndarray) -> np.ndarray:
 
 
 def generated_tile(img: np.ndarray) -> np.ndarray:
-    """Reduce the whole seamless square, so its pattern (and its wrap) is kept."""
-    return np.array(Image.fromarray(img, "RGB").resize((S, S), Image.LANCZOS))
-
+    """Keep generated surfaces chunky and limited-palette at the 32-pixel game scale."""
+    base = Image.fromarray(img, "RGB")
+    pixelated = base.resize((S // 2, S // 2), Image.Resampling.BOX).resize((S, S), Image.Resampling.NEAREST)
+    return np.array(pixelated.quantize(colors=24, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB"))
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
@@ -157,9 +158,18 @@ def main() -> None:
         sq = squares(REF / sheet, count)[index]
         manifest["generated"][name] = {"sheet": sheet, "square": index,
                                        "prompt": f"prompts/{'terrain-materials' if sheet == 'terrain-materials.png' else 'wall-materials'}.txt"}
-        tile = wrap_blend(generated_tile(generated_seamless(sq)), SUPPLIED_BLEND)
-        Image.fromarray(tile, "RGB").save(OUT / f"{name}.png")
-        manifest["materials"][name] = {"source": "generated", "variants": 1}
+        seamless = generated_seamless(sq)
+        shifts = [(0, 0), (seamless.shape[0] // 3, seamless.shape[1] // 3),
+                  (2 * seamless.shape[0] // 3, 2 * seamless.shape[1] // 3)] if name == "wood-floor" else [(0, 0)]
+        ids = []
+        for variant, shift in enumerate(shifts, start=1):
+            sample = np.roll(seamless, shift, axis=(0, 1))
+            tile = wrap_blend(generated_tile(sample), SUPPLIED_BLEND)
+            out_name = name if variant == 1 else f"{name}-{variant}"
+            Image.fromarray(tile, "RGB").save(OUT / f"{out_name}.png")
+            ids.append(out_name)
+        manifest["generated"][name]["variants"] = ids
+        manifest["materials"][name] = {"source": "generated", "variants": len(ids), "tiles": ids}
 
     for material, frames in SUPPLIED.items():
         ids = []

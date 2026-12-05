@@ -13,7 +13,7 @@ Released files are generated; edit the scripts and tables here, not the output.
 | Documents | `build-library.py` | `content/library/*/` packs, tile documents, tilesets, `library.json` |
 | Seam proof | `seam-check.py` | exact-adjacency check over every representable window |
 | Samples | `verify-scenery.mjs` | `proof/*.png`, `proof/report.json`; builds six boards through the real scene build |
-| Comparison | `compare.py` | `proof/style-comparison.png` |
+| Comparison | `compare.py` | `proof/style-comparison.png`, `proof/scene-fidelity-comparison.png`; the latter places two boards built through the real scene compiler side by side |
 
 Python scripts need Python 3.10+, Pillow, NumPy, SciPy and (for `build-library.py`) PyYAML.
 `verify-scenery.mjs` needs `pnpm build` at the repository root first.
@@ -47,10 +47,10 @@ called rights-cleared until Jensen confirms those sheets. The generated addition
 recorded with the service (OpenAI image generation) and its terms, plus the exact reference
 inputs.
 
-## Known quality gap (draft)
+## Visual fidelity pass (partial; not release acceptance)
 
-`proof/style-comparison.png` puts the supplied artwork beside the additions at game scale.
-The additions carry a higher pixel density and softer edges than the supplied archive: a
-palette/quantisation and pixel-density pass (or a generation pass asking for coarser,
-limited-palette output) is still needed before release. The supplied artwork must not be
-replaced; the gap is in the new pieces.
+Generated additions are quantized and reduced to coarser pixel clusters at game scale. The wood-floor source produces three offset-derived variants so the same plank repeat is not the only available choice. Water, road and sidewalk transitions compose the supplied bank/curb treatments, and the seam proof checks all 48 representable windows in each direction for all five transition families.
+
+`proof/style-comparison.png` distinguishes supplied archive art from additions and shows supplied-edge/composed-transition pairs. `proof/scene-fidelity-comparison.png` is built from the real woodland-route and village-green scene renders; it is a composition comparison, not a clean player screenshot.
+
+This does **not** establish release acceptance: supplied-source rights remain `NOASSERTION` pending owner confirmation, and the broader pack inventory, placement/collision/walk-behind acceptance and independent non-demo creator proofs remain outstanding. The scenery story is still draft; neither this pass nor its visual proof claims otherwise.

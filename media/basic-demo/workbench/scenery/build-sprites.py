@@ -101,7 +101,13 @@ def scale_sprite(rgb: np.ndarray, alpha: np.ndarray, width: int) -> Image.Image:
     arr[~solid, :3] = 0
     ys, xs = np.where(solid)
     arr = arr[ys.min(): ys.max() + 1, xs.min(): xs.max() + 1]
-    return Image.fromarray(arr, "RGBA")
+    img = Image.fromarray(arr, "RGBA")
+    small_size = (max(1, img.width // 2), max(1, img.height // 2))
+    rgb = img.convert("RGB").resize(small_size, Image.Resampling.BOX)
+    rgb = rgb.quantize(colors=32, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+    alpha = img.getchannel("A").resize(small_size, Image.Resampling.NEAREST)
+    chunky = Image.merge("RGBA", (*rgb.split(), alpha)).resize(img.size, Image.Resampling.NEAREST)
+    return chunky
 
 
 def pack(images: dict[str, Image.Image]):

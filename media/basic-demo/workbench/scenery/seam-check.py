@@ -116,7 +116,7 @@ def union_grid(a, b, direction: str) -> np.ndarray:
     return g
 
 
-def paint_grid(g: np.ndarray, seed: int, style, A, B):
+def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B):
     pad = np.pad(g, 1, mode="edge")
     m = np.kron(pad, np.ones((S, S), bool))
     m = ndimage.binary_erosion(m, structure=bt.disc(bt.SHAPE["inset"]), border_value=1)
@@ -131,8 +131,25 @@ def paint_grid(g: np.ndarray, seed: int, style, A, B):
     mag = np.hypot(gx, gy) + 1e-6
     lit = (-gx / mag) * bt.LIGHT[0] + (-gy / mag) * bt.LIGHT[1]
     big_a, big_b = np.tile(A, (rows + 2, cols + 2, 1)), np.tile(B, (rows + 2, cols + 2, 1))
-    return bt.paint(big_a, big_b, d, lit, style, seed)
-
+    edge_pixels = None
+    if tid in ("water-on-grass", "road-on-paving", "paving-on-grass"):
+        edge_pixels = np.zeros((*m.shape, 3), np.uint8)
+        for r in range(pad.shape[0]):
+            for c in range(pad.shape[1]):
+                bits = {
+                    "n": int(pad[r - 1, c]) if r > 0 else 0,
+                    "e": int(pad[r, c + 1]) if c + 1 < pad.shape[1] else 0,
+                    "s": int(pad[r + 1, c]) if r + 1 < pad.shape[0] else 0,
+                    "w": int(pad[r, c - 1]) if c > 0 else 0,
+                    "ne": int(pad[r - 1, c + 1]) if r > 0 and c + 1 < pad.shape[1] else 0,
+                    "se": int(pad[r + 1, c + 1]) if r + 1 < pad.shape[0] and c + 1 < pad.shape[1] else 0,
+                    "sw": int(pad[r + 1, c - 1]) if r + 1 < pad.shape[0] and c > 0 else 0,
+                    "nw": int(pad[r - 1, c - 1]) if r > 0 and c > 0 else 0,
+                }
+                frame = bt.transition_edge(tid, bits)
+                edge_pixels[r * S:(r + 1) * S, c * S:(c + 1) * S] = frame
+    edge = None if edge_pixels is None else (edge_pixels, 4.5)
+    return bt.paint(big_a, big_b, d, lit, style, seed, edge)
 
 def tile_for(inside: bool, bits: dict, tid: str, tiles) -> np.ndarray:
     if not inside:
@@ -151,7 +168,7 @@ def main() -> int:
                       ("paving-on-grass", 505), ("floor-in-cave-wall", 404)):
         a_name, b_name, _ = bt.TRANSITIONS[tid]
         A, B = art.texture(bt.MATERIALS[a_name][0][0]), art.texture(bt.MATERIALS[b_name][0][0])
-        style = bt.STYLES[tid]
+        style = bt.STYLES.get(tid, [])
         tiles = tiles_of(SET_OF[tid])
         for direction in ("east", "south"):
             seen = set()
@@ -176,7 +193,7 @@ def main() -> int:
                     if signature in seen:
                         continue
                     seen.add(signature)
-                    img = paint_grid(g, seed, style, A, B)
+                    img = paint_grid(g, tid, seed, style, A, B)
                     # Grid cell (r, c) sits at padded offset (r+1, c+1).
                     # A is grid cell (1, 1), B its east (1, 2) or south (2, 1) neighbour;
                     # padding by one cell puts A at rows/columns 2S..3S.

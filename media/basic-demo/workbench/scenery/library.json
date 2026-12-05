@@ -7296,7 +7296,7 @@
    "atlas": "Bitmap/library/scenery/terrain-interior.png",
    "pack": "interiors",
    "terrains": {},
-   "tiles": 2,
+   "tiles": 4,
    "tileset": "Tiles/library/scenery/terrain-interior.tkrtst"
   },
   "outdoor": {
@@ -7320,7 +7320,7 @@
      "situations": 47
     }
    },
-   "tiles": 204,
+   "tiles": 206,
    "tileset": "Tiles/library/scenery/terrain-outdoor.tkrtst"
   }
  }
