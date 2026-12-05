@@ -14,6 +14,7 @@
   "staleLockRefused": true,
   "staleLockPreserved": true,
   "staleLockRecovered": true,
-  "contentionWaited": true,
+  "contenderRefusedWhileHeld": true,
+  "contenderSucceededAfterRelease": true,
   "concurrentPublication": "valid"
 }

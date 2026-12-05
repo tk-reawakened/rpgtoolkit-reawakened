@@ -16,18 +16,24 @@ no acceptance is claimed.
 
 ## Real stock battle playback
 
-Coverage is **Rest rendering at the battle opening plus an enemy turn**, not a specific action-stance frame; battle-038 shows an enemy turn with the golem absent; no action frame is claimed. `battle-playback.mjs` boots the engine with the real `stock_battle` package, a party member whose character stances are
-the committed villager battle ANMs, and an enemy whose `.ene` stances are the committed golem battle ANMs. The engine
-requests the candidate ANMs and their PNGs and the stock package draws them. Scenes are captured from the engine's own
-surface pixels (`playback-report.json`, `battle-scenes.png`, `battle-*.png`). No workbench single-PNG is used as the
-playback evidence.
+`battle-playback.mjs` boots the engine with the real `stock_battle` package and the committed candidate Villager/Golem
+clips; `battle-action-fight-3.png` shows the golem's actual fight action during "Golem acts". `pack-boot.mjs`, run
+against the installed family pack, drives ENTER through the stock player command menu and captures
+`proof/playback/pack/pack-battle-party-fight.png` with "Villager attacks Golem"; the installed
+`bitmap/battle/townsperson-villager/fight-01.png` is matched at dst 216,24 with 787 opaque pixels and 0 mismatches.
+Scenes are engine surface pixels; no workbench single-PNG is claimed as playback.
 
-Command: `node media/basic-demo/workbench/people-creatures/battle-playback.mjs`
+Commands:
+- `node media/basic-demo/workbench/people-creatures/battle-playback.mjs`
+- `node media/basic-demo/workbench/people-creatures/pack-boot.mjs /tmp/tkr-people-creatures-installed`
 
 ## Integration status
 
-Not integrated. The family packs and `manifests/people-creatures.json` remain untouched at this revision; integration
-awaits a passing independent 1x review of this repaired set.
+The family pack is integrated at `content/library/people-creatures/` with the accepted `pack.json`, payload provenance,
+notice and per-family manifest. `build-family-pack.mjs`, `package-library.mjs` and `publish-library.mjs` stage, bundle and
+publish it; `test-publish-idempotent.mjs` covers idempotency, failure preservation and fail-closed concurrent publication.
+The archive family manifest remains provisional on the supplied Hero/Mum provenance blockers; integration does not clear
+those rights.
 | Shared library pack was only a private staging manifest; generator would not discover it and atlas maps were dropped | [#4696](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4696) | `publish-library.mjs` writes `content/library/people-creatures/pack.json` matching the accepted provider header (schemaVersion 1, kind library, version 1.0.0, files implicit under files/), notice as a payload entry, maps and per-cel provenance | `content/library/people-creatures/pack.json`, `pack.sha256` | fixed in branch, pending review |
 | Verifier missed idle delays and battle frame counts/delay; editor proof did not resolve references | [#4697](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4697) | Staging verifier checks idle/battle delays and exactly 3 held battle frames; editor proof resolves frame images, clip refs and atlas maps | `verify-staging.mjs`, `editor-pack-proof.mjs`, reports | fixed in branch, pending review |
 | Pack provenance grouped by extension instead of per-cel prompt/input/derivation | [#4698](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4698) | Per-file provenance now names candidateSource/candidateAnm, prompt and derivation; rights are provisional-generated | `content/library/people-creatures/pack.json` | fixed in branch, pending review |
@@ -38,3 +44,4 @@ awaits a passing independent 1x review of this repaired set.
 | Age-only lock theft could remove a live publisher and release could unlink a successor; scratch in OS tmp could cross filesystems; world proof did not assert sampled screen displacement | [#4709](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4709) | Owner file hard-linked with PID+token; live owner waited for, dead PID recovered by atomic rename, release token-checked. Private scratch is beside the destination. Tests cover stale dead-PID recovery, a 700 ms held lock with a contender, no leftover lock/scratch, and concurrent publication. World asserts state 8 px → screen 7 px from engine blit positions | `publish-library.mjs`, `test-publish-idempotent.mjs`, `world-pack-proof.mjs`, `world-report.json` | fixed in branch, pending review |
 | Age-only lock theft could displace a live publisher; scratch in OS tmp could cross filesystems; east-walk sole clipping and Courier sock bridge in the native cels; no all-role sole/planting review; engine east-walk frame clock not proven | [#4709](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4709), [#4710](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4710) | Ownership lock with PID/token hard link, local mkdtemp scratch, stale/contention tests. Soles fit inside every cell for all six roles; Courier ankle bands are separate; `verify-gait.mjs` covers all six with 0.0 px planted spread and `gait-roles.png` is the art sheet. World proof asserts state 8 px → screen 7 px. Engine east-walk frame clock remains a core discrepancy | `publish-library.mjs`, `test-publish-idempotent.mjs`, `people.py`, `verify-gait.mjs`, `gait-anatomy.json`, `gait-roles.png`, `world-pack-proof.mjs` | art/proof fixed; engine east-walk blocker tracked in #4710 |
 | Stale-lock recovery could race two contenders and steal a fresh lock; release token check had a read/unlink window; engine east-walk cadence was doubled by a duplicate harness animation registration | [#4709](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4709), [#4711](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4711) | Publisher now fails closed on a stale lock after the wait window; no age/PID theft and no automatic deletion. Tests cover two stale contenders both refusing with the pack unchanged, a 1.5 s held lock where the second publisher cannot enter, and manual recovery. Engine east-walk proof now registers movement only; 01→04→01 is captured at ticks 21,29,38,47,56 with 0 pixel mismatches, near spread 1 px, far spread 0 px; `test-east-walk.mjs` asserts it | `publish-library.mjs`, `test-publish-idempotent.mjs`, `east-walk-pack-proof.mjs`, `test-east-walk.mjs`, `east-walk-report.json` | fixed in branch, pending review |
+| Test cleanup deleted live-destination scratch without a lock; contention test only slept; east-walk skipped unexpected frames and proved screen rather than world sole | [#4712](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4712) | Publisher tests use a private destination fixture; no live scratch deletion. Owner writes a ready file after acquiring; a short-wait contender must refuse with the exact fail-closed message while held, then a publisher succeeds after release. Two stale contenders both assert the same refusal. East proof records all nine actual transitions, starts at steady A, asserts four 9-tick gaps and 12 px actor deltas, and asserts anatomical boot world x (115.5 near, 139.5 far) with 0.0 px spread; scope says archive cels/clips, not the published pack | `test-publish-idempotent.mjs`, `publish-library.mjs`, `east-walk-pack-proof.mjs`, `test-east-walk.mjs`, `east-walk-report.json` | fixed in branch, pending review |

@@ -8,6 +8,9 @@ const report = JSON.parse(readFileSync("media/basic-demo/workbench/people-creatu
 assert.equal(report.frames.length, 5);
 assert.deepEqual(report.frames.map((frame) => frame.frame), ["east-01", "east-02", "east-03", "east-04", "east-01"]);
 assert.ok(report.frames.every((frame) => frame.mismatched === 0 && frame.opaque > 0));
-assert.ok(report.planted.nearScreenSpreadPx <= 1.5);
-assert.ok(report.planted.farScreenSpreadPx <= 2.5);
+assert.deepEqual(report.steadyCadenceTicks, [9, 9, 9, 9]);
+assert.deepEqual(report.actorDeltasPx, [12, 12, 12, 12]);
+assert.ok(report.planted.nearWorldSpreadPx <= 1);
+assert.ok(report.planted.farWorldSpreadPx <= 0.1);
+assert.match(report.scope, /not the published candidate pack/);
 console.log(JSON.stringify(report.planted));

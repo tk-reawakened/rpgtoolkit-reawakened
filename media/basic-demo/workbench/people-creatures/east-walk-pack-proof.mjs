@@ -63,17 +63,17 @@ function render() {
 const same = (rgb, target) => rgb[0] === target[0] && rgb[1] === target[1] && rgb[2] === target[2];
 const centroid = (points) => points.length ? Math.round((points.reduce((sum, p) => sum + p.x, 0) / points.length) * 10) / 10 : null;
 const nearColour = [116, 74, 50], farColour = [78, 50, 34];
-const frames = [];
-const seen = new Set();
+const transitions = [];
+let lastFrame = null;
 let pendingAssets = [];
-for (let i = 0; i < 900 && frames.length < 5; i += 1) {
+for (let i = 0; i < 1600 && transitions.length < 9; i += 1) {
   const report = engine.advance(1, pendingAssets); pendingAssets = [];
   for (const request of report.requests) if (request.kind === "asset") pendingAssets.push({ tick: report.tickAfter, event: { kind: "asset", reqId: request.reqId, bytes: files.get(request.key) ?? null } });
   const player = latest?.sprites?.players?.[0]; if (player === undefined) continue;
   const shot = render(); if (shot === null) continue;
   const frameName = shot.asset.split("/").at(-1).replace(".png", "");
-  const expectedFrame = frames.length < 4 ? `east-0${frames.length + 1}` : "east-01";
-  if (frameName !== expectedFrame) continue;
+  if (frameName === lastFrame) continue;
+  lastFrame = frameName;
   const bytes = files.get(shot.asset); const decoded = decodePng(bytes, shot.asset); if (!decoded.ok) throw new Error(decoded.error.message);
   const { w, rgba } = decoded.value; let opaque = 0, mismatched = 0;
   for (let y = 0; y < 64; y += 1) for (let x = 0; x < w; x += 1) {
@@ -87,19 +87,46 @@ for (let i = 0; i < 900 && frames.length < 5; i += 1) {
     const rgb = [rgba[at], rgba[at + 1], rgba[at + 2]];
     if (same(rgb, nearColour)) near.push({ x }); else if (same(rgb, farColour)) far.push({ x });
   }
-  if (mismatched !== 0) throw new Error(`${frameName}: ${mismatched}/${opaque} installed pixels did not match the engine surface`);
+  if (mismatched !== 0) throw new Error(`${frameName}: ${mismatched}/${opaque} archive pixels did not match the engine surface`);
   const localNear = centroid(near), localFar = centroid(far);
   if (localNear === null || localFar === null) throw new Error(`${frameName}: missing sole colour`);
-  frames.push({ frame: frameName, actorX: player.x, screenDstX: shot.dst.x, localNear, localFar, screenNear: Math.round((shot.dst.x + localNear) * 10) / 10, screenFar: Math.round((shot.dst.x + localFar) * 10) / 10, opaque, mismatched, tick: latest.time.tick });
-  writeFileSync(`${out}/east-walk-${frames.length}.png`, png(shot.width, shot.height, shot.rgba));
-  seen.add(frameName);
+  transitions.push({
+    frame: frameName, tick: latest.time.tick, actorX: player.x, screenDstX: shot.dst.x,
+    localNear, localFar,
+    screenNear: Math.round((shot.dst.x + localNear) * 10) / 10, screenFar: Math.round((shot.dst.x + localFar) * 10) / 10,
+    worldNear: Math.round((player.x + localNear) * 10) / 10, worldFar: Math.round((player.x + localFar) * 10) / 10,
+    opaque, mismatched, rgba: shot.rgba.slice(), width: shot.width, height: shot.height, shot,
+  });
 }
-if (frames.length !== 5) throw new Error(`expected runtime frames 1,2,3,4,1; captured ${frames.map((f) => f.frame).join(",")}`);
+const expectedSequence = ["east-01", "east-02", "east-03", "east-04", "east-01", "east-02", "east-03", "east-04", "east-01"];
+if (transitions.length !== 9) throw new Error(`expected nine actual transitions, got ${transitions.map((f) => f.frame).join(",")}`);
+for (let i = 0; i < 9; i += 1) if (transitions[i].frame !== expectedSequence[i]) throw new Error(`transition ${i} was ${transitions[i].frame}, expected ${expectedSequence[i]}`);
+const allCadence = transitions.slice(1).map((frame, index) => frame.tick - transitions[index].tick);
+const steady = transitions.slice(4);
+const cadence = steady.slice(1).map((frame, index) => frame.tick - steady[index].tick);
+if (cadence.some((gap) => gap !== 9)) throw new Error(`steady engine cadence was not 9 ticks: ${cadence.join(",")}`);
+const actorDeltas = steady.slice(1).map((frame, index) => frame.actorX - steady[index].actorX);
+if (actorDeltas.some((delta) => delta !== 12)) throw new Error(`steady actor advance was not 12 px/frame: ${actorDeltas.join(",")}`);
 const spread = (values) => Math.max(...values) - Math.min(...values);
-const nearSpread = spread(frames.slice(0, 3).map((f) => f.screenNear));
-const farSpread = spread([frames[2].screenFar, frames[3].screenFar, frames[4].screenFar]);
-if (nearSpread > 1.5) throw new Error(`engine east walk: near sole moved ${nearSpread} px across A-C-B`);
-if (farSpread > 2.5) throw new Error(`engine east walk: far sole moved ${farSpread} px across B-D-next A`);
-const report = { pack, direction: "east", frameSource: "media/basic-demo fixed archive frames overlaid on the installed base pack", frames, planted: { nearFrames: ["01/A", "02/C", "03/B"], nearScreenSpreadPx: nearSpread, farFrames: ["03/B", "04/D", "next 01/A"], farScreenSpreadPx: farSpread }, note: "Rendered engine surfaces; sole positions are the engine blit x plus the installed cel's sole centroid. No configured advance is assumed." };
+const nearWorldSpread = spread(steady.slice(0, 3).map((frame) => frame.worldNear));
+const farWorldSpread = spread([steady[2].worldFar, steady[3].worldFar, steady[4].worldFar]);
+const nearScreenSpread = spread(steady.slice(0, 3).map((frame) => frame.screenNear));
+const farScreenSpread = spread([steady[2].screenFar, steady[3].screenFar, steady[4].screenFar]);
+if (nearWorldSpread > 1 || farWorldSpread > 0.1) throw new Error(`steady world planting failed: near ${nearWorldSpread}, far ${farWorldSpread}`);
+for (let i = 0; i < steady.length; i += 1) writeFileSync(`${out}/east-walk-${i + 1}.png`, png(steady[i].width, steady[i].height, steady[i].rgba));
+const report = {
+  pack, direction: "east",
+  scope: "fixed media/basic-demo archive cels/clips loaded over the installed actor template; not the published candidate pack",
+  transitions: transitions.map(({ rgba, shot, ...rest }) => rest),
+  frames: steady.map(({ rgba, shot, ...rest }) => rest),
+  allTransitionCadenceTicks: allCadence, steadyCadenceTicks: cadence,
+  actorDeltasPx: actorDeltas,
+  planted: {
+    nearFrames: ["steady A", "steady C", "steady B"], nearWorld: steady.slice(0, 3).map((frame) => frame.worldNear), nearWorldSpreadPx: nearWorldSpread,
+    farFrames: ["steady B", "steady D", "next steady A"], farWorld: [steady[2].worldFar, steady[3].worldFar, steady[4].worldFar], farWorldSpreadPx: farWorldSpread,
+    nearScreenSpreadPx: nearScreenSpread, farScreenSpreadPx: farScreenSpread,
+  },
+  note: "Every actual transition is recorded from a steady cycle. World x is actor state x + the archive cel sole centroid; cadence must be 9 ticks and actor advance 12 px per frame.",
+};
 writeFileSync(`${out}/east-walk-report.json`, JSON.stringify(report, null, 2) + "\n");
 console.log(JSON.stringify(report.planted, null, 2));

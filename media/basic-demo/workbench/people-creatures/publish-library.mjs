@@ -7,7 +7,7 @@ import { BinaryReader, readAnimation } from "../../../../packages/core/src/index
 import { animationClosureProblems, parsePackManifest } from "../../../../packages/editor-model/src/content-pack.ts";
 
 const staging = resolve(process.argv[2] ?? "/tmp/tkr-people-creatures-pack/packs/people-creatures");
-const dest = resolve("content/library/people-creatures");
+const dest = resolve(process.env.TKR_PUBLISH_DEST ?? "content/library/people-creatures");
 const proof = "media/basic-demo/workbench/people-creatures/proof";
 const lock = `${dest}.lock`;
 const scratch = mkdtempSync(join(dirname(dest), ".people-creatures-build-"));
@@ -33,6 +33,7 @@ for (let attempt = 0; attempt < Math.max(1, Math.ceil(lockWaitMs / 100)) && !loc
 }
 rmSync(candidate, { force: true });
 if (!lockHeld) throw new Error(`publication lock ${lock} is still held after the wait window. Fail closed: do not delete it automatically. Verify no publisher is running and remove that lock by hand, then retry.`);
+if (process.env.TKR_PUBLISH_TEST_READY_FILE !== undefined) writeFileSync(process.env.TKR_PUBLISH_TEST_READY_FILE, "ready");
 if (process.env.TKR_PUBLISH_TEST_HOLD_MS !== undefined) sleep(Number(process.env.TKR_PUBLISH_TEST_HOLD_MS));
 const build = join(scratch, "build");
 const backup = `${dest}.old`;
