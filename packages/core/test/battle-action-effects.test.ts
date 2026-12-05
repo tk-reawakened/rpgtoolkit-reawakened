@@ -77,7 +77,7 @@ test("legal attack menu shows the released rune-seal clip over the enemy slot", 
   rig.press("ENTER", 12);
   rig.press("ENTER", 12); // fire
   rig.press("ENTER", 12); // first living enemy, Slime
-  rig.tick(4);
+  rig.tick(10);
   equal(ui(rig)![ "message" ], "Mage uses fire on Slime");
   assertShown(rig, before, "rune-seal", 40, 40);
   shot(rig, "attack-rune-seal");
@@ -91,7 +91,7 @@ test("legal Items heal shows the released sunburst-heal clip over the hero slot"
   rig.press("ENTER", 12);
   rig.press("ENTER", 12); // Potion
   rig.press("ENTER", 12); // first party member, Hero
-  rig.tick(4);
+  rig.tick(2);
   equal(ui(rig)![ "message" ], "Mage uses Potion on Hero");
   assertShown(rig, before, "sunburst-heal", 536, 24);
   shot(rig, "heal-sunburst");
@@ -106,7 +106,7 @@ test("legal Items support shows the released arcane-ward clip over the ally slot
   rig.press("DOWN", 12); // Ether
   rig.press("ENTER", 12);
   rig.press("ENTER", 12); // first party member, Hero
-  rig.tick(4);
+  rig.tick(2);
   equal(ui(rig)![ "message" ], "Mage uses Ether on Hero");
   assertShown(rig, before, "arcane-ward", 536, 24);
   shot(rig, "support-arcane-ward");

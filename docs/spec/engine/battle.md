@@ -308,12 +308,17 @@ opt-in Reawakened extension for games that want a battle action's effect picture
 screen. It does not describe Toolkit 3.1 behaviour and does not change BAT-11's approved default
 screen, which excludes attack and effect animations. With no effect assigned the hook stays a no-op.
 
-1. **Hook.** The stock package exposes `stockBattle.animate(file, fighter)`. Its `presentation`
-   helper calls `animate` exactly once for each non-empty action animation, after that action's HP,
-   SMP, item consumption and status result, and after the user's stance presentation; the action
-   program still runs after the animation ([special moves](#bat-3), [items](#bat-3)). An empty
-   `file` makes no call and starts nothing. A package or authored game MAY assign the hook; the
-   shipping default remains a no-op unless a battle presentation binds it.
+1. **Hook.** The stock package exposes the optional action-effect hook
+   `stockBattle.actionEffect(file, fighter)`. Its `presentation(file, fighter, action)` helper calls
+   `actionEffect` once for each non-empty **action** animation (`action = 1`); the caster's stance
+   presentation (`action = 0`) never calls it. The legacy `stockBattle.animate(file, fighter)` hook
+   remains the existing stance-and-action callback and is not the overlay binding. The action hook
+   runs after the action's HP/SMP change and, for an item, after inventory consumption; it runs
+   **before** the action program. For a special move the status effect is applied after the program,
+   so the hook observes the pre-status target; this preserves the established special order rather
+   than silently changing it ([special moves](#bat-3), [items](#bat-3)). An empty `file` makes no
+   call and starts nothing. The shipping default is a no-op; the battle presentation binds
+   `actionEffect` when its UI is active.
 2. **Position.** The effect's top-left is the resolved target's battle-slot top-left. No documented
    API exposes an animation's rendered size to a script, so the stock binding does not guess a
    centring offset; effect art carries its own transparent padding. Slot coordinates come from the
