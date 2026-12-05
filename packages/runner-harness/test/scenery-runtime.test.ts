@@ -1,142 +1,287 @@
-// Epic 33 scenery is exercised through the serialized board, authored RPGCode and the real engine loop.
-// Pack geometry is read from its generated source manifest; these proofs do not use the scenery image generator.
+// Epic 33 scenery is compiled from released packs into serialized boards, then booted by the real engine.
+// The proof uses supplied pack sources and Hero art; it never reads the workbench image generator or output.
 // docs/spec/formats/native-asset-pack.md#fields, docs/spec/formats/board.md#programs-triggers,
 // docs/spec/engine/movement-and-collision.md#r-63 and docs/spec/formats/board.md#under-vector-redraw
 import { deepEqual, equal, ok } from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { TextEncoder } from "node:util";
 import { fileURLToPath } from "node:url";
+import { TextDecoder, TextEncoder } from "node:util";
+
 import {
   assetKey,
-  createEmptyBoard,
+  BinaryReader,
   createEmptyCharacter,
   createEmptyMainFile,
+  readBoard,
   writeAnimation,
-  writeBoard,
   writeCharacter,
   writeMainFile,
   type AssetKey,
-  type BoardProgram,
-  type BoardVector,
   type Result,
 } from "@tk-reawakened/core";
-import { encodeRgbaPng } from "../src/png.ts";
+import { createDocumentWorkspace, createSceneBuildOwnership, createSceneBuildOwnershipStorage, prepareTerrainSceneProject } from "@tk-reawakened/editor-model";
+import { readAssetPack, writeScene, type AssetPack, type Scene } from "@tk-reawakened/native-data";
+import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import { decodeAssetTexture } from "../src/textures.ts";
 import { runSceneryLaunch } from "../src/scenery-runtime.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..", "..");
-const sourceManifest = JSON.parse(readFileSync(join(repo, "media/basic-demo/workbench/scenery/library.json"), "utf8")) as Record<string, readonly PackRecord[]>;
 const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const LIBRARIES = ["buildings/files", "nature-plants/files", "terrain-outdoor/files"] as const;
+const BUILDINGS_PACK = "Bitmap/library/packs/scenery-buildings.tkrpack";
+const PARTS_PACK = "Bitmap/library/packs/scenery-building-parts.tkrpack";
+const NATURE_PACK = "Bitmap/library/packs/scenery-nature.tkrpack";
+const FLOOR_TILE = "Tiles/library/scenery/terrain-outdoor/grass-1.tkrtle";
+const HERO_IMAGE = "hero.png";
 
-type PackRecord = {
-  readonly id: string;
-  readonly anchor: readonly [number, number];
-  readonly door: readonly (readonly [number, number])[] | null;
-  readonly solid: readonly (readonly (readonly [number, number])[])[];
-  readonly under: readonly (readonly (readonly [number, number])[])[];
-  readonly size: readonly [number, number];
-};
-function record(group: string, id: string): PackRecord {
-  const found = sourceManifest[group]?.find((entry) => entry.id === id);
-  if (found === undefined) throw new Error(`pack source has no ${group}/${id} record`);
-  return found;
+function projectFiles(): Record<string, Uint8Array> {
+  const files: Record<string, Uint8Array> = {};
+  for (const library of LIBRARIES) {
+    const root = join(repo, "content/library", library);
+    const visit = (directory: string): void => {
+      for (const name of readdirSync(directory)) {
+        const absolute = join(directory, name);
+        try {
+          files[absolute.slice(root.length + 1).replace(/\\/g, "/")] = readFileSync(absolute);
+        } catch (error) {
+          if (typeof error !== "object" || error === null || !("code" in error) || error.code !== "EISDIR") throw error;
+          visit(absolute);
+        }
+      }
+    };
+    visit(root);
+  }
+  return files;
+}
+
+const libraryFiles = projectFiles();
+function pack(path: string): AssetPack {
+  const bytes = libraryFiles[path];
+  ok(bytes !== undefined, `released pack exists: ${path}`);
+  const parsed = readAssetPack(decoder.decode(bytes));
+  ok(parsed.ok, parsed.ok ? "" : parsed.problems.map(({ path: problemPath, message }) => `${problemPath}: ${message}`).join("; "));
+  return parsed.assetPack;
+}
+function entrance(packPath: string, assetId: string): readonly (readonly [number, number])[] {
+  const assetPack = pack(packPath);
+  ok(assetPack.assets.some(({ id }) => id === assetId), `released pack asset exists: ${assetId}`);
+  const metadata = assetPack.metadata?.["entrances"];
+  ok(metadata !== undefined && typeof metadata === "object" && metadata !== null && !Array.isArray(metadata));
+  const points = (metadata as Record<string, unknown>)[assetId];
+  ok(Array.isArray(points) && points.length >= 3, `released pack records entrance ${assetId}`);
+  for (const point of points) ok(Array.isArray(point) && point.length === 2 && point.every(Number.isSafeInteger));
+  return points as readonly (readonly [number, number])[];
 }
 function unwrap<T>(value: Result<T>): T {
   if (!value.ok) throw new Error(value.error.message);
   return value.value;
 }
-function polygon(points: readonly (readonly [number, number])[], anchorX: number, anchorY: number): BoardVector {
-  return { points: points.map(([x, y]) => ({ x: anchorX + x, y: anchorY + y })), attributes: 0, closed: 1, layer: 1, type: 1, handle: "" };
-}
-function trigger(program: string, points: readonly (readonly [number, number])[], anchorX: number, anchorY: number): BoardProgram {
-  return { program, graphic: "", initialVar: "", initialValue: "", finalVar: "", finalValue: "", activate: 0, activationType: 0, repeatDistance: 0, layer: 1, points: points.map(([x, y]) => ({ x: anchorX + x, y: anchorY + y })), closed: 1, handle: "" };
-}
-function boardFile(options: {
+function baseScene(options: {
   readonly start: { readonly x: number; readonly y: number };
-  readonly vectors?: readonly BoardVector[];
-  readonly programs?: readonly BoardProgram[];
-  readonly images?: readonly { readonly file: string; readonly left: number; readonly top: number; readonly layer: number; readonly drawType: number; readonly transparent: { readonly r: number; readonly g: number; readonly b: number }; readonly reserved: number }[];
-  readonly enterPrg?: string;
-}): Uint8Array {
-  const empty = createEmptyBoard();
-  const layers = options.images === undefined ? 1 : 2;
-  const cells = 144 * layers;
-  return unwrap(writeBoard({
-    ...empty,
-    sizeX: 12,
-    sizeY: 12,
-    sizeL: layers,
-    coordType: 4,
-    tileMatrix: Array.from({ length: cells }, () => 0),
-    tileRuns: [{ lutIndex: 0, count: cells, marker: true }],
-    layerTitles: layers === 1 ? ["", "Ground"] : ["", "Ground", "Canopy"],
-    vectors: [...(options.vectors ?? [])],
-    programs: [...(options.programs ?? [])],
-    images: [...(options.images ?? [])],
-    properties: { ...empty.properties, start: { ...options.start, layer: 1 }, enterPrg: options.enterPrg ?? "" },
-  }));
+  readonly packs: readonly NonNullable<Scene["placedPacks"]>[number][];
+  readonly triggers?: NonNullable<Scene["triggers"]>;
+  readonly canopyLayer?: boolean;
+  readonly startFloor?: string;
+}): Scene {
+  return {
+    contract: "scene",
+    version: "1.0.0-pre.2",
+    projection: "2d",
+    size: { width: 12, height: 12 },
+    floors: options.canopyLayer
+      ? [{ id: "ground", tiles: [[144, 1]] }, { id: "canopy" }]
+      : [{ id: "ground", tiles: [[144, 1]] }],
+    tilePalette: [{}, { tile: FLOOR_TILE }],
+    start: { ...options.start, floor: options.startFloor ?? "ground" },
+    placedPacks: options.packs,
+    ...(options.triggers === undefined ? {} : { triggers: options.triggers }),
+  };
+}
+function entranceTrigger(id: string, program: string, entrancePoints: readonly (readonly [number, number])[], anchorX: number, anchorY: number) {
+  return {
+    id,
+    program,
+    floor: "ground",
+    points: entrancePoints.map(([x, y]) => [anchorX + x, anchorY + y] as const),
+    closed: true,
+  } as const;
+}
+async function compile(scenePath: string, scene: Scene) {
+  const serialized = writeScene(scene);
+  ok(serialized.ok, serialized.ok ? "" : serialized.problems.map(({ path, message }) => `${path}: ${message}`).join("; "));
+  const services = createMemoryPlatformServices({ files: { ...libraryFiles, [scenePath]: encoder.encode(serialized.text) } });
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services });
+  try {
+    const ownership = createSceneBuildOwnership({
+      fs: services.fs,
+      history: workspace.history,
+      storage: createSceneBuildOwnershipStorage(services.fs),
+    });
+    const result = await prepareTerrainSceneProject({
+      fs: services.fs,
+      scenePath,
+      ownership,
+    });
+    ok(result.ok, result.ok ? "" : result.problems.map(({ path, message }) => `${path}: ${message}`).join("; "));
+    return result.built.outputs;
+  } finally {
+    workspace.dispose();
+  }
+}
+function boardBytes(outputs: readonly { readonly path: string; readonly bytes: Uint8Array }[], scenePath: string): Uint8Array {
+  const boardPath = `${scenePath.slice(0, -7)}.brd`;
+  const output = outputs.find(({ path }) => path === boardPath);
+  ok(output !== undefined, `compiler emitted ${boardPath}`);
+  return output.bytes;
+}
+function decodedBoard(bytes: Uint8Array, path: string) {
+  const decoded = readBoard(new BinaryReader(bytes, path));
+  ok(decoded.ok, decoded.ok ? "" : decoded.error.message);
+  return decoded.value;
 }
 function gameFiles(options: {
-  readonly start: Uint8Array;
-  readonly inside?: Uint8Array;
-  readonly character?: Uint8Array;
-  readonly animation?: Uint8Array;
-  readonly images?: Readonly<Record<string, Uint8Array>>;
+  readonly outputs: readonly { readonly path: string; readonly bytes: Uint8Array }[];
   readonly programs?: Readonly<Record<string, string>>;
+  readonly initBoard?: string;
 }): ReadonlyMap<AssetKey, Uint8Array> {
-  const main = unwrap(writeMainFile({ ...createEmptyMainFile(), major: 2, minor: 9, initBoard: "start.brd", initChar: "hero.tem", movementControls: 1, movementScanCodes: [0, 0, 0xd0, 0, 0, 0, 0, 0] }));
+  const main = unwrap(writeMainFile({
+    ...createEmptyMainFile(),
+    major: 2,
+    minor: 9,
+    initBoard: options.initBoard ?? "start.brd",
+    initChar: "hero.tem",
+    movementControls: 1,
+    movementScanCodes: [0xcd, 0, 0xd0, 0, 0xcb, 0, 0xc8, 0],
+  }));
+  const hero = unwrap(writeCharacter({
+    ...createEmptyCharacter(),
+    minor: 5,
+    name: "Supplied Hero",
+    movementAnimations: Array(8).fill("hero.anm"),
+    battleStances: Array(6).fill(""),
+  }));
+  const animation = unwrap(writeAnimation({
+    magic: "RPGTLKIT ANIM",
+    major: 2,
+    minor: 3,
+    width: 32,
+    height: 64,
+    frames: [{ image: HERO_IMAGE, transparent: { r: 255, g: 0, b: 255 }, sound: "" }],
+    delay: 1 / 60,
+    residue: new Uint8Array(),
+  }));
   const files = new Map<AssetKey, Uint8Array>([
     [assetKey("main.gam"), main],
-    [assetKey("boards/start.brd"), options.start],
-    [assetKey("chrs/hero.tem"), options.character ?? unwrap(writeCharacter({ ...createEmptyCharacter(), minor: 5, name: "Proof actor", movementAnimations: Array(8).fill(""), battleStances: Array(6).fill("") }))],
+    [assetKey("chrs/hero.tem"), hero],
+    [assetKey("misc/hero.anm"), animation],
+    [assetKey(`bitmap/${HERO_IMAGE}`), readFileSync(join(repo, "media/basic-demo/Bitmap/characters/hero/south-02.png"))],
   ]);
-  if (options.inside !== undefined) files.set(assetKey("boards/inside.brd"), options.inside);
+  for (const output of options.outputs) files.set(assetKey(output.path), output.bytes);
   for (const [path, source] of Object.entries(options.programs ?? {})) files.set(assetKey(`prg/${path}`), encoder.encode(source));
-  if (options.animation !== undefined) files.set(assetKey("misc/hero.anm"), options.animation);
-  for (const [path, bytes] of Object.entries(options.images ?? {})) files.set(assetKey(`bitmap/${path}`), bytes);
   return files;
 }
+function outputsFor(...groups: readonly (readonly { readonly path: string; readonly bytes: Uint8Array }[])[]) {
+  return groups.flat();
+}
+function pointInPolygon(x: number, y: number, points: readonly { readonly x: number; readonly y: number }[]): boolean {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
+    const a = points[i]!;
+    const b = points[j]!;
+    if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+function rgbaAt(rgba: Uint8Array, width: number, x: number, y: number): readonly [number, number, number, number] {
+  const offset = (y * width + x) * 4;
+  return [rgba[offset]!, rgba[offset + 1]!, rgba[offset + 2]!, rgba[offset + 3]!];
+}
+function equalsRgba(actual: readonly number[], expected: readonly number[]): boolean {
+  return actual.length === expected.length && actual.every((value, index) => value === expected[index]);
+}
 
-test("player is stopped by the authored solid footprint of a placed scenery stamp", () => {
-  const cottage = record("buildings", "timber-cottage");
-  const footprint = polygon(cottage.solid[0]!, 320, 320);
-  const bytes = boardFile({ start: { x: 160, y: 272 }, enterPrg: "collision.prg", vectors: [footprint] });
-  const files = gameFiles({ start: bytes, programs: { "collision.prg": 'push("E,E,E,E,E,E")\n' } });
-  const result = runSceneryLaunch({ files, mainFile: "main.gam", gameIdentity: "epic33-collision", width: 384, height: 384, ticks: 600 });
-  const player = result.state.sprites.players[0];
-  ok(player !== undefined, "the real board booted its player");
-  equal(player.x, 192, `movement stopped at the solid footprint; player ${JSON.stringify({ x: player.x, y: player.y, queue: player.queue, state: player.state })}, board ${result.state.world.board?.key}, threads ${JSON.stringify(result.state.vm.threads.map(({ status, kind }) => ({ status, kind })))}, diagnostics ${JSON.stringify(result.diagnostics.map(({ code, message }) => ({ code, message })))}`);
-  ok(!player.collisionBase.points.some((point) => point.x + player.x >= 217 && point.x + player.x <= 298 && point.y + player.y >= 220 && point.y + player.y <= 313), "the player's collision base never enters the pack footprint");
-  equal(result.diagnostics.length, 0);
+test("player is stopped by the released pack's compiled solid footprint", async () => {
+  const scenePath = "Boards/start.tkrscn";
+  const cottage = pack(BUILDINGS_PACK);
+  const placement = { instanceId: "cottage", pack: BUILDINGS_PACK, asset: "timber-cottage", floor: "ground", x: 320, y: 320 };
+  const outputs = await compile(scenePath, baseScene({ start: { x: 160, y: 272 }, packs: [placement] }));
+  const board = decodedBoard(boardBytes(outputs, scenePath), "Boards/start.brd");
+  const expectedFootprint = cottage.assets.find(({ id }) => id === placement.asset)!.solid![0]!.points.map(([x, y]) => ({ x: placement.x + x, y: placement.y + y }));
+  ok(board.vectors.some((vector) => deepEqual(vector.points, expectedFootprint) === undefined && vector.points.length === expectedFootprint.length && vector.points.every((point, index) => point.x === expectedFootprint[index]!.x && point.y === expectedFootprint[index]!.y)), "compiled board contains the pack-derived solid footprint");
+
+  const files = gameFiles({
+    outputs,
+    programs: { "collision.prg": "wait()\nend()\n" },
+  });
+  const run = runSceneryLaunch({
+    files,
+    mainFile: "main.gam",
+    gameIdentity: "epic33-collision",
+    width: 384,
+    height: 384,
+    ticks: 600,
+    inputs: [
+      { tick: 1, event: { kind: "key", name: "RIGHT", code: "ArrowRight", char: null, down: true } },
+      { tick: 500, event: { kind: "key", name: "RIGHT", code: "ArrowRight", char: null, down: false } },
+    ],
+  });
+  const player = run.state.sprites.players[0];
+  ok(player !== undefined, "the real compiled board booted its player");
+  ok(run.state.time.tick > 300, "the engine advanced long enough to reach the footprint");
+  ok(run.diagnostics.length === 0, JSON.stringify(run.diagnostics));
+  ok(player.x > 160 && player.x < 320, `player moved into the collision test at x=${player.x}`);
+  ok(player.collisionBase.points.every((point) => !expectedFootprint.some((a, index) => {
+    const b = expectedFootprint[(index + 1) % expectedFootprint.length]!;
+    const px = player.x + point.x;
+    const py = player.y + point.y;
+    return pointInPolygon(px, py, expectedFootprint) || (px >= Math.min(a.x, b.x) && px <= Math.max(a.x, b.x) && py >= Math.min(a.y, b.y) && py <= Math.max(a.y, b.y));
+  })), "the player's collision base never enters the compiled pack footprint");
+  equal(player.x, 192, "movement stops at the first safe location before the pack-derived footprint");
 });
 
-test("pack-record entrance enters and exits through real board triggers and RPGCode", () => {
-  const cottage = record("buildings", "timber-cottage");
-  ok(cottage.door !== null, "the pack record supplies an entrance polygon");
-  const entrance = cottage.door!;
-  const x = 160;
-  const y = 224;
-  const outside = boardFile({
-    start: { x: 160, y: 160 },
-    programs: [trigger("enter.prg", entrance, x, y)],
-  });
-  const inside = boardFile({
-    start: { x: 160, y: 160 },
-    programs: [trigger("leave.prg", entrance, x, y)],
-    enterPrg: "inside-enter.prg",
-  });
+test("released pack-record entrances round-trip through compiled boards and RPGCode", async () => {
+  const buildingPack = pack(BUILDINGS_PACK);
+  const partsPack = pack(PARTS_PACK);
+  const cottageDoor = entrance(BUILDINGS_PACK, "timber-cottage");
+  const plankDoor = entrance(PARTS_PACK, "door-plank");
+  const cottage = { instanceId: "cottage", pack: BUILDINGS_PACK, asset: "timber-cottage", floor: "ground", x: 192, y: 240 };
+  const plank = { instanceId: "plank-door", pack: PARTS_PACK, asset: "door-plank", floor: "ground", x: 192, y: 160 };
+  ok(buildingPack.assets.some(({ id }) => id === cottage.asset));
+  ok(partsPack.assets.some(({ id }) => id === plank.asset));
+
+  const startPath = "Boards/start.tkrscn";
+  const insidePath = "Boards/inside.tkrscn";
+  const [outsideOutputs, insideOutputs] = await Promise.all([
+    compile(startPath, baseScene({
+      start: { x: 192, y: 320 },
+      packs: [cottage],
+      triggers: [entranceTrigger("cottage-door", "enter.prg", cottageDoor, cottage.x, cottage.y)],
+    })),
+    compile(insidePath, baseScene({
+      start: { x: 192, y: 200 },
+      packs: [plank],
+      triggers: [entranceTrigger("plank-door", "leave.prg", plankDoor, plank.x, plank.y)],
+    })),
+  ]);
+  const outsideBoard = decodedBoard(boardBytes(outsideOutputs, startPath), "Boards/start.brd");
+  const insideBoard = decodedBoard(boardBytes(insideOutputs, insidePath), "Boards/inside.brd");
+  const expectedCottageEntrance = cottageDoor.map(([x, y]) => ({ x: cottage.x + x, y: cottage.y + y }));
+  const expectedPlankEntrance = plankDoor.map(([x, y]) => ({ x: plank.x + x, y: plank.y + y }));
+  ok(outsideBoard.programs.some((trigger) => trigger.program === "enter.prg" && trigger.points.length === expectedCottageEntrance.length && trigger.points.every((point, index) => point.x === expectedCottageEntrance[index]!.x && point.y === expectedCottageEntrance[index]!.y)), "the compiled outside trigger uses the cottage pack entrance coordinates");
+  ok(insideBoard.programs.some((trigger) => trigger.program === "leave.prg" && trigger.points.length === expectedPlankEntrance.length && trigger.points.every((point, index) => point.x === expectedPlankEntrance[index]!.x && point.y === expectedPlankEntrance[index]!.y)), "the compiled return trigger uses the plank-door pack entrance coordinates");
+
   const files = gameFiles({
-    start: outside,
-    inside,
+    outputs: outputsFor(outsideOutputs, insideOutputs),
     programs: {
-      "enter.prg": 'send("inside.brd", 160, 160, 1)\n',
-      "inside-enter.prg": 'push("S,S")\n',
-      "leave.prg": 'returned = 1\nsend("start.brd", 160, 160, 1)\n',
+      "enter.prg": "if (returned == 0) {\n  entered = 1\n  send(\"inside.brd\", 6, 6, 1)\n}\n",
+      "leave.prg": "returned = 1\nsend(\"start.brd\", 6, 10, 1)\n",
     },
   });
-  const result = runSceneryLaunch({
+  const run = runSceneryLaunch({
     files,
     mainFile: "main.gam",
     gameIdentity: "epic33-door",
@@ -144,56 +289,248 @@ test("pack-record entrance enters and exits through real board triggers and RPGC
     height: 384,
     ticks: 600,
     inputs: [
-      { tick: 8, event: { kind: "key", name: "DOWN", code: "ArrowDown", char: null, down: true } },
-      { tick: 120, event: { kind: "key", name: "DOWN", code: "ArrowDown", char: null, down: false } },
+      { tick: 1, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: true } },
+      { tick: 500, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: false } },
     ],
   });
-  equal(result.state.world.board?.key, assetKey("boards/start.brd"), "the player returned to the source board after entering the interior");
-  equal(result.state.vm.globals.returned, 1, `the leave program ran inside the real VM; tick ${result.state.time.tick}, input ${JSON.stringify({ held: result.state.input.held, keys: result.state.input.keys })}, triggers ${JSON.stringify(result.state.triggers)}, player ${JSON.stringify(result.state.sprites.players.map(({ x, y, speed, queue, movement }) => ({ x, y, speed, queue, movement })))}, globals ${JSON.stringify(result.state.vm.globals)}, diagnostics ${JSON.stringify(result.diagnostics.map(({ code, message }) => ({ code, message })))}`);
+  equal(run.state.vm.globals.entered, 1, "the player contacted the cottage entrance and ran its entry script");
+  equal(run.state.vm.globals.returned, 1, `the player contacted the plank door and ran its return script: ${JSON.stringify({ entered: run.state.vm.globals.entered, returned: run.state.vm.globals.returned, player: run.state.sprites.players.map(({ x, y, state }) => ({ x, y, state })), board: run.state.world.board?.key, triggers: run.state.triggers, tick: run.state.time.tick, diagnostics: run.diagnostics })}`);
+  equal(run.state.world.board?.key, assetKey("boards/start.brd"), "the RPGCode send returned to the source board");
+  ok(run.diagnostics.length === 0, JSON.stringify(run.diagnostics));
+});
+test("a released cottage entrance does not activate when the Hero walks elsewhere", async () => {
+  const cottageDoor = entrance(BUILDINGS_PACK, "timber-cottage");
+  const cottage = { instanceId: "cottage", pack: BUILDINGS_PACK, asset: "timber-cottage", floor: "ground", x: 192, y: 240 };
+  const scenePath = "Boards/start.tkrscn";
+  const outputs = await compile(scenePath, baseScene({
+    start: { x: 32, y: 320 },
+    packs: [cottage],
+    triggers: [entranceTrigger("cottage-door", "enter.prg", cottageDoor, cottage.x, cottage.y)],
+  }));
+  const run = runSceneryLaunch({
+    files: gameFiles({
+      outputs,
+      programs: { "enter.prg": "entered = 1\nsend(\"inside.brd\", 6, 6, 1)\n" },
+    }),
+    mainFile: "main.gam",
+    gameIdentity: "epic33-off-door",
+    width: 384,
+    height: 384,
+    ticks: 120,
+    inputs: [
+      { tick: 1, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: true } },
+      { tick: 100, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: false } },
+    ],
+  });
+  equal(run.state.vm.globals.entered, undefined, "walking well outside the pack-record entrance does not run its program");
+  equal(run.state.world.board?.key, assetKey("boards/start.brd"), "off-door movement keeps the Hero on the source board");
+  ok(run.diagnostics.length === 0, JSON.stringify(run.diagnostics));
+});
+test("the released cottage entrance sends the Hero to the inside board arrival", async () => {
+  const cottageDoor = entrance(BUILDINGS_PACK, "timber-cottage");
+  const plankDoor = entrance(PARTS_PACK, "door-plank");
+  const cottage = { instanceId: "cottage", pack: BUILDINGS_PACK, asset: "timber-cottage", floor: "ground", x: 192, y: 240 };
+  const plank = { instanceId: "plank-door", pack: PARTS_PACK, asset: "door-plank", floor: "ground", x: 192, y: 160 };
+  const startPath = "Boards/start.tkrscn";
+  const insidePath = "Boards/inside.tkrscn";
+  const [outsideOutputs, insideOutputs] = await Promise.all([
+    compile(startPath, baseScene({
+      start: { x: 192, y: 256 },
+      packs: [cottage],
+      triggers: [entranceTrigger("cottage-door", "enter.prg", cottageDoor, cottage.x, cottage.y)],
+    })),
+    compile(insidePath, baseScene({
+      start: { x: 192, y: 200 },
+      packs: [plank],
+      triggers: [entranceTrigger("plank-door", "leave.prg", plankDoor, plank.x, plank.y)],
+    })),
+  ]);
+  const run = runSceneryLaunch({
+    files: gameFiles({
+      outputs: outputsFor(outsideOutputs, insideOutputs),
+      programs: {
+        "enter.prg": "entered = 1\nsend(\"inside.brd\", 6, 6, 1)\n",
+        "leave.prg": "end()\n",
+      },
+    }),
+    mainFile: "main.gam",
+    gameIdentity: "epic33-door-entry",
+    width: 384,
+    height: 384,
+    ticks: 26,
+    inputs: [
+      { tick: 1, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: true } },
+      { tick: 23, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: false } },
+    ],
+  });
+  equal(run.state.vm.globals.entered, 1, `the cottage entrance program runs: ${JSON.stringify({ player: run.state.sprites.players.map(({ x, y, movement }) => ({ x, y, movement })), board: run.state.world.board?.key, triggers: run.state.triggers, tick: run.state.time.tick, diagnostics: run.diagnostics })}`);
+  equal(run.state.world.board?.key, assetKey("boards/inside.brd"), "the cottage sends the Hero to the compiled interior board");
+  const player = run.state.sprites.players[0];
+  ok(player !== undefined);
+  equal(player.x, 176, "the entry script's tile destination becomes the compiled interior arrival");
+  equal(player.y, 191, "the entry script's tile destination is visible after its final held-input pixel");
+  ok(run.diagnostics.length === 0, JSON.stringify(run.diagnostics));
 });
 
-test("the real renderer shows an actor through a transparent canopy gap and occludes it beneath leaves", () => {
-  const tree = record("nature", "archive-deciduous-tree");
+test("the released plank entrance sends the Hero back to the exterior arrival", async () => {
+  const cottageDoor = entrance(BUILDINGS_PACK, "timber-cottage");
+  const plankDoor = entrance(PARTS_PACK, "door-plank");
+  const cottage = { instanceId: "cottage", pack: BUILDINGS_PACK, asset: "timber-cottage", floor: "ground", x: 192, y: 240 };
+  const plank = { instanceId: "plank-door", pack: PARTS_PACK, asset: "door-plank", floor: "ground", x: 192, y: 160 };
+  const startPath = "Boards/start.tkrscn";
+  const insidePath = "Boards/inside.tkrscn";
+  const [outsideOutputs, insideOutputs] = await Promise.all([
+    compile(startPath, baseScene({
+      start: { x: 192, y: 320 },
+      packs: [cottage],
+      triggers: [entranceTrigger("cottage-door", "enter.prg", cottageDoor, cottage.x, cottage.y)],
+    })),
+    compile(insidePath, baseScene({
+      start: { x: 192, y: 192 },
+      packs: [plank],
+      triggers: [entranceTrigger("plank-door", "leave.prg", plankDoor, plank.x, plank.y)],
+    })),
+  ]);
+  const run = runSceneryLaunch({
+    files: gameFiles({
+      outputs: outputsFor(outsideOutputs, insideOutputs),
+      programs: {
+        "enter.prg": "end()\n",
+        "leave.prg": "returned = 1\nsend(\"start.brd\", 6, 10, 1)\n",
+      },
+      initBoard: "inside.brd",
+    }),
+    mainFile: "main.gam",
+    gameIdentity: "epic33-door-return",
+    width: 384,
+    height: 384,
+    ticks: 26,
+    inputs: [
+      { tick: 1, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: true } },
+      { tick: 23, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: false } },
+    ],
+  });
+  equal(run.state.vm.globals.returned, 1, `the plank-door return program runs: ${JSON.stringify({ board: run.state.world.board?.key, player: run.state.sprites.players.map(({ x, y, movement }) => ({ x, y, movement })), triggers: run.state.triggers, tick: run.state.time.tick, diagnostics: run.diagnostics })}`);
+  equal(run.state.world.board?.key, assetKey("boards/start.brd"), "the plank door sends the Hero to the compiled exterior board");
+  const player = run.state.sprites.players[0];
+  ok(player !== undefined);
+  equal(player.x, 176, "the return script's tile destination becomes the compiled exterior arrival");
+  equal(player.y, 319, "the return script's tile destination is visible after its final held-input pixel");
+  ok(run.diagnostics.length === 0, JSON.stringify(run.diagnostics));
+});
+
+test("the compiled supplied tree renders its actual canopy gap and opaque leaves over the supplied Hero", async () => {
+  const scenePath = "Boards/start.tkrscn";
+  const tree = pack(NATURE_PACK);
+  const treeAsset = tree.assets.find(({ id }) => id === "archive-deciduous-tree");
+  ok(treeAsset !== undefined);
   const anchorX = 136;
   const anchorY = 160;
-  const left = anchorX - tree.anchor[0];
-  const top = anchorY - tree.anchor[1];
-  const under = tree.under[0]!;
-  const canopy = new Uint8Array(tree.size[0] * tree.size[1] * 4);
-  // A blue leaf patch with one transparent gap; both samples lie inside the pack-record walk-behind polygon.
-  for (let py = 42; py <= 48; py += 1) for (let px = 48; px <= 56; px += 1) {
-    if (px === 48 && py === 45) continue;
-    const offset = (py * tree.size[0] + px) * 4;
-    canopy.set([20, 80, 230, 255], offset);
+  const placement = { instanceId: "tree", pack: NATURE_PACK, asset: treeAsset.id, floor: "canopy", x: anchorX, y: anchorY };
+  const underPoints = treeAsset.under![0]!.points.map(([x, y]) => ({ x: anchorX + x, y: anchorY + y }));
+  const outputs = await compile(scenePath, baseScene({ start: { x: anchorX - 16, y: anchorY - 16 }, packs: [placement], canopyLayer: true, startFloor: "canopy" }));
+  const board = decodedBoard(boardBytes(outputs, scenePath), "Boards/start.brd");
+  const treeImage = board.images[0];
+  ok(treeImage !== undefined);
+  const underVector = board.vectors.find(({ attributes, points }) => attributes === treeAsset.under![0]!.attributes && points.length === underPoints.length && points.every((point, index) => point.x === underPoints[index]!.x && point.y === underPoints[index]!.y));
+  ok(underVector !== undefined, "compiled board contains the exact released canopy vector");
+  equal(treeImage.layer, 2, "the released tree canopy is compiled on the upper board layer");
+  equal(underVector.layer, treeImage.layer, "the canopy and under vector are compiled on the same upper layer");
+
+  const outputsAndFiles = gameFiles({ outputs });
+  const runtime = runSceneryLaunch({ files: outputsAndFiles, mainFile: "main.gam", gameIdentity: "epic33-canopy", width: 384, height: 384, ticks: 4 });
+  const player = runtime.state.sprites.players[0];
+  ok(player !== undefined);
+  const drawList = runtime.engine.drawList(0, { shading: true, images: true, sprites: true });
+  const heroBlit = drawList.commands.find((command) => command.kind === "blit" && "asset" in command.source && command.source.asset === assetKey(`bitmap/${HERO_IMAGE}`));
+  ok(heroBlit?.kind === "blit" && "asset" in heroBlit.source, "the real draw list contains the Hero's supplied animation frame");
+  const treeBlit = drawList.commands.find((command) => command.kind === "blit" && "asset" in command.source && command.source.asset === assetKey(`bitmap/${treeImage.file}`));
+  ok(treeBlit?.kind === "blit" && "asset" in treeBlit.source, "the real draw list contains the compiled tree image");
+  equal(player.layer, treeImage.layer, "the Hero shares the canopy layer so the under vector can redraw canopy pixels over the sprite");
+  const treeBytes = outputsAndFiles.get(assetKey(`bitmap/${treeImage.file}`));
+  ok(treeBytes !== undefined, `the compiled board's generated tree crop is in the runtime package: ${treeImage.file}`);
+  const treeTexture = decodeAssetTexture(assetKey(`bitmap/${treeImage.file}`), treeBytes);
+  ok(treeTexture !== null && treeTexture.w === 96 && treeTexture.h === 96, "the renderer receives the released 96x96 tree crop");
+  const heroBytes = outputsAndFiles.get(assetKey(`bitmap/${HERO_IMAGE}`));
+  ok(heroBytes !== undefined);
+  const heroTexture = decodeAssetTexture(assetKey(`bitmap/${HERO_IMAGE}`), heroBytes);
+  ok(heroTexture !== null && heroTexture.w === 32 && heroTexture.h === 64, "the renderer receives the supplied Hero frame");
+  const treeRgba = treeTexture.rgba;
+  const heroRgba = heroTexture.rgba;
+  const actorLeft = heroBlit.dst.x;
+  const actorTop = heroBlit.dst.y;
+  const actorWidth = heroBlit.dst.w;
+  const actorHeight = heroBlit.dst.h;
+  const treeLeft = treeBlit.dst.x;
+  const treeTop = treeBlit.dst.y;
+  const treeWidth = treeBlit.dst.w;
+  const treeHeight = treeBlit.dst.h;
+  const screenUnderPoints = underPoints.map(({ x, y }) => ({ x: x + treeLeft - treeImage.left, y: y + treeTop - treeImage.top }));
+  const treeKey = [treeImage.transparent.r, treeImage.transparent.g, treeImage.transparent.b];
+  let selectedGap: { x: number; y: number; actor: readonly number[] } | undefined;
+  let underSamples = 0;
+  let actorSamples = 0;
+  let transparentSamples = 0;
+  let opaqueSamples = 0;
+  let selectedLeaf: { x: number; y: number; actor: readonly number[]; leaf: readonly number[] } | undefined;
+  for (let y = Math.max(actorTop, treeTop); y < Math.min(actorTop + actorHeight, treeTop + treeHeight); y += 1) {
+    let rowGap: { x: number; actor: readonly number[] } | undefined;
+    let rowLeaf: { x: number; actor: readonly number[]; leaf: readonly number[] } | undefined;
+    for (let x = Math.max(actorLeft, treeLeft); x < Math.min(actorLeft + actorWidth, treeLeft + treeWidth); x += 1) {
+      if (!pointInPolygon(x + 0.5, y + 0.5, screenUnderPoints)) continue;
+      underSamples += 1;
+      const actorX = heroBlit.src.x + Math.floor((x - actorLeft) * heroBlit.src.w / actorWidth);
+      const actorY = heroBlit.src.y + Math.floor((y - actorTop) * heroBlit.src.h / actorHeight);
+      const treeX = treeBlit.src.x + Math.floor((x - treeLeft) * treeBlit.src.w / treeWidth);
+      const treeY = treeBlit.src.y + Math.floor((y - treeTop) * treeBlit.src.h / treeHeight);
+      if (actorX < 0 || actorX >= heroTexture.w || actorY < 0 || actorY >= heroTexture.h) continue;
+      if (treeX < 0 || treeX >= treeTexture.w || treeY < 0 || treeY >= treeTexture.h) continue;
+      const actorPixel = rgbaAt(heroRgba, heroTexture.w, actorX, actorY);
+      if (actorPixel[3] === 0 || equalsRgba(actorPixel.slice(0, 3), [255, 0, 255])) continue;
+      actorSamples += 1;
+      const treePixel = rgbaAt(treeRgba, treeTexture.w, treeX, treeY);
+      if (treePixel[3] === 0 || equalsRgba(treePixel.slice(0, 3), treeKey)) {
+        transparentSamples += 1;
+        rowGap ??= { x, actor: actorPixel };
+      } else {
+        opaqueSamples += 1;
+        rowLeaf ??= { x, actor: actorPixel, leaf: treePixel };
+      }
+      if (rowGap !== undefined && rowLeaf !== undefined && Math.abs(rowGap.x - rowLeaf.x) <= 8) {
+        selectedGap = { ...rowGap, y };
+        selectedLeaf = { ...rowLeaf, y };
+        break;
+      }
+    }
+    if (selectedLeaf !== undefined) break;
   }
-  const hero = new Uint8Array(96 * 64 * 4);
-  for (let offset = 0; offset < hero.length; offset += 4) hero.set([240, 30, 20, 255], offset);
-  const heroPng = encodeRgbaPng({ w: 96, h: 64, rgba: hero });
-  const canopyPng = encodeRgbaPng({ w: tree.size[0], h: tree.size[1], rgba: canopy });
-  const animation = unwrap(writeAnimation({
-    magic: "RPGTLKIT ANIM",
-    major: 2,
-    minor: 3,
-    width: 96,
-    height: 64,
-    frames: [{ image: "hero.png", transparent: { r: 255, g: 0, b: 255 }, sound: "" }],
-    delay: 1 / 60,
-    residue: new Uint8Array(),
-  }));
-  const character = unwrap(writeCharacter({ ...createEmptyCharacter(), minor: 5, name: "Pixel witness", movementAnimations: Array(8).fill("hero.anm"), battleStances: Array(6).fill("") }));
-  const image = { file: "canopy.png", left, top, layer: 2, drawType: 0, transparent: { r: 0, g: 0, b: 0 }, reserved: 100 };
-  const underVector: BoardVector = {
-    points: under.map(([dx, dy]) => ({ x: anchorX + dx, y: anchorY + dy })),
-    attributes: 6,
-    closed: 1,
-    layer: 2,
-    type: 2,
-    handle: "Canopy",
-  };
-  const start = boardFile({ start: { x: anchorX, y: anchorY }, vectors: [underVector], images: [image] });
-  const files = gameFiles({ start, character, animation, images: { "hero.png": heroPng, "canopy.png": canopyPng } });
-  const result = runSceneryLaunch({ files, mainFile: "main.gam", gameIdentity: "epic33-canopy", width: 384, height: 384, ticks: 4 });
-  const pixel = (x: number, y: number) => Array.from(result.screen.rgba.subarray((y * result.screen.width + x) * 4, (y * result.screen.width + x) * 4 + 4));
-  deepEqual(pixel(left + 48, top + 45), [240, 30, 20, 255], "the actor remains visible through the pack-record canopy gap");
-  deepEqual(pixel(left + 50, top + 45), [20, 80, 230, 255], "an adjacent opaque leaf draws over the actor");
+  ok(selectedGap !== undefined && selectedLeaf !== undefined, `the supplied tree has an actor-overlapped transparent gap adjacent to opaque canopy inside its walk-behind polygon: ${JSON.stringify({ actor: { x: player.x, y: player.y, dst: heroBlit.dst, src: heroBlit.src }, tree: { dst: treeBlit.dst, src: treeBlit.src, rect: treeImage, under: screenUnderPoints }, samples: { underSamples, actorSamples, transparentSamples, opaqueSamples } })}`);
+  const screenPixel = (x: number, y: number) => rgbaAt(runtime.screen.rgba, runtime.screen.width, x, y);
+  const actorOnlyOutputs = await compile(scenePath, baseScene({ start: { x: anchorX - 16, y: anchorY - 16 }, packs: [], canopyLayer: true, startFloor: "canopy" }));
+  const actorOnly = runSceneryLaunch({
+    files: gameFiles({ outputs: actorOnlyOutputs }),
+    mainFile: "main.gam",
+    gameIdentity: "epic33-canopy-actor-only",
+    width: 384,
+    height: 384,
+    ticks: 4,
+  });
+  const actorOnlyPixel = rgbaAt(actorOnly.screen.rgba, actorOnly.screen.width, selectedGap.x, selectedGap.y);
+  deepEqual(screenPixel(selectedGap.x, selectedGap.y), actorOnlyPixel, "the Hero remains visible through the actual transparent canopy gap");
+  const unobstructedOutputs = await compile(scenePath, baseScene({ start: { x: 32, y: 32 }, packs: [placement], canopyLayer: true, startFloor: "canopy" }));
+  const unobstructed = runSceneryLaunch({
+    files: gameFiles({ outputs: unobstructedOutputs }),
+    mainFile: "main.gam",
+    gameIdentity: "epic33-canopy-unobstructed",
+    width: 384,
+    height: 384,
+    ticks: 4,
+  });
+  const unobstructedPixel = rgbaAt(unobstructed.screen.rgba, unobstructed.screen.width, selectedLeaf.x, selectedLeaf.y);
+  const actorAtLeaf = rgbaAt(actorOnly.screen.rgba, actorOnly.screen.width, selectedLeaf.x, selectedLeaf.y);
+  ok(!equalsRgba(screenPixel(selectedLeaf.x, selectedLeaf.y), actorAtLeaf), "the opaque canopy pixel changes the real rendered Hero pixel beneath it");
+  const expectedPromotedPixel = unobstructedPixel.map((leaf, channel) => channel === 3
+    ? 255
+    : Math.floor((actorAtLeaf[channel]! * 50 + leaf * 50 + 50) / 100));
+  deepEqual(screenPixel(selectedLeaf.x, selectedLeaf.y), expectedPromotedPixel, "E-31 redraws the opaque canopy leaf over the Hero with the default 50% sprite translucency");
 });

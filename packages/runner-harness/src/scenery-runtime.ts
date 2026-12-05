@@ -64,7 +64,7 @@ export function runSceneryLaunch(options: SceneryRuntimeOptions): SceneryRuntime
     height: options.height,
     maxTicks: options.ticks,
     spriteRuntime: createSpriteRuntime(),
-    input: { bindings: { keys: { ArrowDown: "down", ArrowRight: "right" } } },
+    input: { bindings: { keys: { ArrowDown: "down", ArrowRight: "right", ArrowUp: "up" } } },
     startup: {
       presence: { hasPlayer: () => true },
       savedGame: { load: () => ({ kind: "missing" }), restored: () => false },
