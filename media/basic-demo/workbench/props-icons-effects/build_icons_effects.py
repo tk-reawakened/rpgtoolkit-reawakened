@@ -262,7 +262,7 @@ def main() -> None:
     theme_files: dict[str, tuple[bytes, str, str]] = {}
     theme = {
         "schema": "tkr.theme-selection", "schemaVersion": 1, "theme": "BASIC DEMO",
-        "note": "A selection over released packs. It copies no artwork; the Demo's current screens remain the reference for presentation.",
+        "note": "A selection over released packs. It copies no artwork; the Demo's current screens remain the reference for presentation. Installed prop stamp collections are the complete released pack documents; the named vehicle and prop lists are recommendations, not an editor filter.",
         "dependsOn": [
             {"id": "archived-vehicles", "version": "1.0.6"}, {"id": "archived-street-props", "version": "1.0.6"},
             {"id": "archived-lighting", "version": "1.0.6"}, {"id": "world-props-additions", "version": VERSION},

@@ -752,24 +752,67 @@ test("the shipped demo theme installs and exports exactly its complete selected 
   const catalog = BUNDLED_CATALOG;
   const theme = catalog.packs.find((candidate) => candidate.manifest.id === "demo-theme-props");
   ok(theme !== undefined, "the bundled catalog carries the demo theme");
-  if (theme === undefined || theme.manifest.selection === undefined) return;
+  if (theme === undefined) return;
+  const selection = theme.manifest.selection;
+  ok(selection !== undefined, "the shipped theme declares its selection");
+  if (selection === undefined) return;
+  const intendedIcons = [
+    "Bitmap/library/icons/action-attack.png",
+    "Bitmap/library/icons/action-heal.png",
+    "Bitmap/library/icons/chest-treasure.png",
+    "Bitmap/library/icons/herb-moonleaf.png",
+    "Bitmap/library/icons/herb-redcap.png",
+    "Bitmap/library/icons/herb-sunbell.png",
+    "Bitmap/library/icons/lunch-packed.png",
+    "Bitmap/library/icons/mascot-trophy.png",
+    "Bitmap/library/icons/pendant-potential.png",
+    "Bitmap/library/icons/potion-antidote.png",
+    "Bitmap/library/icons/potion-health.png",
+    "Bitmap/library/icons/potion-magic.png",
+  ];
+  const intendedClips = [
+    "Misc/library/effects/arcane-ward.anm",
+    "Misc/library/effects/blossom-bloom.anm",
+    "Misc/library/effects/bubble-burst.anm",
+    "Misc/library/effects/focus-sparks.anm",
+    "Misc/library/effects/poison-recovery.anm",
+    "Misc/library/effects/rune-seal.anm",
+    "Misc/library/effects/stun-stars.anm",
+    "Misc/library/effects/sunburst-heal.anm",
+  ];
+  deepEqual([...(selection["item-icons"] ?? [])].sort(), [...intendedIcons].sort(), "the intended twelve icons are selected independently of the manifest");
+  const selectedClips = (selection["combat-effects"] ?? []).filter((path) => path.endsWith(".anm"));
+  deepEqual([...selectedClips].sort(), [...intendedClips].sort(), "all eight intended effect clips are selected independently");
+  equal((selection["combat-effects"] ?? []).length, 56, "the selected effect set is eight clips plus their forty-eight frames");
+  for (const [dependencyId, atlas] of [
+    ["archived-vehicles", "Bitmap/library/props/vehicles.png"],
+    ["archived-street-props", "Bitmap/library/props/street-props.png"],
+    ["archived-lighting", "Bitmap/library/props/lighting.png"],
+    ["world-props-additions", "Bitmap/library/props/world-props-additions.png"],
+  ] as const) deepEqual(selection[dependencyId], [atlas], `${dependencyId} selects its source atlas`);
+  const intendedStamps = [
+    "Bitmap/library/packs/epic-33-vehicles.tkrpack",
+    "Bitmap/library/packs/epic-33-street-props.tkrpack",
+    "Bitmap/library/packs/epic-33-lighting.tkrpack",
+    "Bitmap/library/packs/world-props-additions.tkrpack",
+  ];
+  const authoring = theme.manifest.authoring ?? {};
+  deepEqual(Object.values(authoring).flat().sort(), [...intendedStamps].sort(), "all four intended stamps are authoring-selected independently");
 
   const planned = planContentInstall(catalog, ["demo-theme-props"]);
   ok(planned.ok, planned.ok ? "" : planned.problems.join(" "));
   if (!planned.ok) return;
   const expected = new Set<string>();
-  for (const [dependencyId, paths] of Object.entries(theme.manifest.selection)) {
+  for (const [dependencyId, paths] of Object.entries(selection)) {
     for (const path of paths) expected.add(path);
     expected.add(`Notices/${dependencyId}.md`);
   }
-  const authoritative = theme.manifest.authoring ?? {};
-  for (const paths of Object.values(authoritative)) for (const path of paths) expected.add(path);
+  for (const paths of Object.values(authoring)) for (const path of paths) expected.add(path);
   for (const file of theme.manifest.files) expected.add(file.path);
   const plannedPaths = planned.plan.files.map((file) => file.path);
   deepEqual([...plannedPaths].sort(), [...expected].sort(), "the install is exactly the selection, authoring docs, dependency notices and theme files");
   ok(!plannedPaths.includes("Bitmap/library/icons/duck-rubber.png"), "an unselected icon is not installed");
-  const stamps = Object.values(authoritative).flat();
-  equal(stamps.length, 4, "all four prop stamp packs are authoring-selected");
+  const stamps = Object.values(authoring).flat();
   for (const stamp of stamps) ok(plannedPaths.includes(stamp), `${stamp} is installed for editor discovery`);
   const verified = await verifyContentInstall(planned.plan);
   ok(verified.ok, verified.ok ? "" : verified.message);

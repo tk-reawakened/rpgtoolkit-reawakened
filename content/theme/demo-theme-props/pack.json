@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "kind": "theme",
   "title": "BASIC DEMO Theme Props",
-  "summary": "A selection over released packs. It copies no artwork; the Demo's current screens remain the reference for presentation.",
+  "summary": "A selection over released packs. It copies no artwork; the Demo's current screens remain the reference for presentation. Installed prop stamp collections are the complete released pack documents; the named vehicle and prop lists are recommendations, not an editor filter.",
   "dependsOn": [
     {
       "id": "archived-vehicles",
@@ -70,8 +70,8 @@
   "files": [
     {
       "path": "Media/demo-theme-props.json",
-      "bytes": 2025,
-      "sha256": "cad6bede247f2cec50b5525f4ce796e0820a14fdec8df5bf0c628f8be66852c2",
+      "bytes": 2176,
+      "sha256": "10fbd7f1d25841b0b2f704c00392bd505ddbd2e9a98bd3ef5074b6bcaa54f360",
       "purpose": "The Demo's named selection over the released packs; contains no image data.",
       "source": "selection"
     },
