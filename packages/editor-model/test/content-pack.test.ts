@@ -1094,3 +1094,56 @@ test("the shipped demo theme's installed stamp and atlas place in a scene", asyn
   const placed = decodeTexture(lower.outputs[0]!.bytes);
   ok(placed.ok, "the placed image decodes");
 });
+
+test("the traditional extras ship separately and stay out of the Demo theme", async () => {
+  const catalog = BUNDLED_CATALOG;
+  const extras = catalog.packs.find((candidate) => candidate.manifest.id === "traditional-extras");
+  ok(extras !== undefined, "the bundled catalog carries the traditional extras pack");
+  if (extras === undefined) return;
+  const theme = catalog.packs.find((candidate) => candidate.manifest.id === "demo-theme-props");
+  ok(theme !== undefined);
+  if (theme === undefined) return;
+  const extrasPaths = extras.manifest.files.map((file) => file.path);
+  deepEqual([...extrasPaths].sort(), [
+    "Bitmap/library/packs/traditional-extras.tkrpack",
+    "Bitmap/library/props/traditional-extras.png",
+    "Notices/traditional-extras.md",
+  ], "the extras pack is exactly one stamp, one atlas and its notice");
+  ok(!theme.manifest.dependsOn.some((dependency) => dependency.id === "traditional-extras"), "the Demo theme does not depend on the extras");
+
+  const planned = planContentInstall(catalog, ["demo-theme-props"]);
+  ok(planned.ok, planned.ok ? "" : planned.problems.join(" "));
+  if (!planned.ok) return;
+  const themePaths = planned.plan.files.map((file) => file.path);
+  for (const path of extrasPaths) ok(!themePaths.includes(path), `${path} is not installed by the Demo theme`);
+  const additions = catalog.packs.find((candidate) => candidate.manifest.id === "world-props-additions")!;
+  const additionsStamp = utf8Decode(additions.read("Bitmap/library/packs/world-props-additions.tkrpack") ?? new Uint8Array());
+  ok(!/id: (stone-well|wooden-cart)\b/.test(additionsStamp), "the Demo-installed additions stamp no longer carries the well or cart");
+  ok(/id: market-stall\b/.test(additionsStamp), "the modern additions remain");
+
+  const alone = planContentInstall(catalog, ["traditional-extras"]);
+  ok(alone.ok, alone.ok ? "" : alone.problems.join(" "));
+  if (!alone.ok) return;
+  deepEqual(alone.plan.files.map((file) => file.path).sort(), [...extrasPaths].sort(), "the extras install on their own with only their own files");
+  const verified = await verifyContentInstall(alone.plan);
+  ok(verified.ok, verified.ok ? "" : verified.message);
+
+  const stampPath = "Bitmap/library/packs/traditional-extras.tkrpack";
+  const stamp = readAssetPack(utf8Decode(extras.read(stampPath) ?? new Uint8Array()));
+  ok(stamp.ok, stamp.ok ? "" : stamp.problems.map((problem) => problem.message).join("; "));
+  if (!stamp.ok) return;
+  deepEqual(stamp.assetPack.assets.map((asset) => asset.id).sort(), ["stone-well", "wooden-cart"]);
+  const atlasPath = stamp.assetPack.sources[0]!.file;
+  const atlas = extras.read(atlasPath);
+  ok(atlas !== undefined);
+  if (atlas === undefined) return;
+  for (const asset of stamp.assetPack.assets) {
+    const scene: Scene = {
+      contract: "scene", version: "1.0.0-pre.1", projection: "2d", size: { width: 8, height: 8 }, floors: [{ id: "ground" }],
+      placedPacks: [{ instanceId: asset.id, pack: stampPath, asset: asset.id, floor: "ground", x: 4, y: 4 }],
+    };
+    const lower = await lowerScenePackImages(scene, "Boards/extras.tkrscn", async (path) => path === stampPath ? stamp.assetPack : null, async (path) => path === atlasPath ? atlas : null);
+    ok(lower.ok, lower.ok ? "" : lower.problems.map((problem) => problem.message).join("; "));
+    if (lower.ok) equal(lower.images.length, 1, `${asset.id} places one image from the extras atlas`);
+  }
+});

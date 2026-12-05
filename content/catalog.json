@@ -31,7 +31,7 @@
     {
       "id": "demo-theme-props",
       "version": "1.0.0",
-      "manifestSha256": "44eed836cf0ef4b8a6d70d70c9a1aeb9069521797bb99ce3c6815ac55074d904"
+      "manifestSha256": "5456baf46913104a39143cbc80d3aa5ba49b42ce7a635a55ff18dca2f2cae217"
     },
     {
       "id": "item-icons",
@@ -39,9 +39,14 @@
       "manifestSha256": "d206ede0bc41d5cc850c9aafd547609c3e8b5ab659fe9b27cad53da1e7a2526b"
     },
     {
+      "id": "traditional-extras",
+      "version": "1.0.0",
+      "manifestSha256": "6113757244e0332e3ed38b090500dc3da7dea8bc631e33f5e115bd1014e0efaf"
+    },
+    {
       "id": "world-props-additions",
       "version": "1.0.0",
-      "manifestSha256": "a639c5c9c8613c055bc87edf94a1f6423db9bd6bc12ee114e98708fb4a76ad68"
+      "manifestSha256": "925073664b88a0bbe2ac556efa586d3690e8f76373f859f7e59e94d775da24d0"
     }
   ]
 }

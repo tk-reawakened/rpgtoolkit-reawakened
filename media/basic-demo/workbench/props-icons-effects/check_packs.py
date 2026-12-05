@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTENT = ROOT / "content" / "library"
-PACK_IDS = ["archived-vehicles", "archived-street-props", "archived-lighting", "world-props-additions", "item-icons", "combat-effects"]
+PACK_IDS = ["archived-vehicles", "archived-street-props", "archived-lighting", "world-props-additions", "traditional-extras", "item-icons", "combat-effects"]
 FAMILY = CONTENT / "archived-art.family.json"
 FOLDERS = {"Tiles", "Boards", "Chrs", "SpcMove", "Bkrounds", "Media", "Prg", "Font", "Item", "Enemy",
            "Bitmap", "StatusE", "Misc", "Plugin", "Notices"}
@@ -108,7 +108,7 @@ else:
         for dependency in theme.get("dependsOn", []):
             if not isinstance(dependency, dict) or not isinstance(dependency.get("id"), str) or not isinstance(dependency.get("version"), str):
                 fail(f"theme dependency is not a versioned object: {dependency!r}")
-    for pack_id in ("item-icons", "combat-effects", "world-props-additions"):
+    for pack_id in ("item-icons", "combat-effects", "world-props-additions", "traditional-extras"):
         pack = manifests.get(pack_id)
         if pack is None:
             continue

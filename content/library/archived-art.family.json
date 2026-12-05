@@ -39,7 +39,7 @@
       "version": "1.0.0",
       "kind": "theme",
       "files": 2,
-      "bytes": 2980
+      "bytes": 2962
     },
     {
       "id": "item-icons",
@@ -49,11 +49,18 @@
       "bytes": 36996
     },
     {
+      "id": "traditional-extras",
+      "version": "1.0.0",
+      "kind": "library",
+      "files": 3,
+      "bytes": 11572
+    },
+    {
       "id": "world-props-additions",
       "version": "1.0.0",
       "kind": "library",
       "files": 3,
-      "bytes": 50551
+      "bytes": 41994
     }
   ],
   "suppliedArtProvenance": {
@@ -74,7 +81,7 @@
   "missingInventory": {
     "itemActionIcons": "released",
     "combatEffects": "released",
-    "additionalWorldProps": "released: twelve reference-conditioned additions",
+    "additionalWorldProps": "released: twelve reference-conditioned additions (ten modern, two traditional extras outside the Demo theme)",
     "demoTheme": "released as a selection over the released packs; final theme presentation remains 33.11's integration",
     "vehicles": "five designs supplied; no additions needed"
   },
@@ -102,8 +109,12 @@
         "note": "reference-conditioned 6-frame animations"
       },
       "world-props-additions": {
-        "assets": 12,
+        "assets": 10,
         "note": "reference-conditioned additional street props"
+      },
+      "traditional-extras": {
+        "assets": 2,
+        "note": "traditional extras kept outside the Demo theme"
       }
     },
     "requirements": [
@@ -119,7 +130,7 @@
         "minimumDistinctDesigns": 40,
         "providedDistinctDesigns": 43,
         "status": "met",
-        "note": "Audited 31 distinct supplied designs (street 11: hydrant, mailbox, three posts, vending, recycling colour pair, three signs, bench; lighting 20: single/twin pairs counted once per shape) plus 12 released reference-conditioned additions. Collision footprints and walk-behind are authored for the additions; the supplied packs keep their supplied collision authoring.",
+        "note": "Audited 31 distinct supplied designs (street 11: hydrant, mailbox, three posts, vending, recycling colour pair, three signs, bench; lighting 20: single/twin pairs counted once per shape) plus 12 released reference-conditioned additions (10 modern in world-props-additions, 2 traditional in traditional-extras). Collision footprints and walk-behind are authored for the additions; the supplied packs keep their supplied collision authoring.",
         "providedDistinct": 43,
         "evidence": "archived-art.family.json inventory plus the world-props-additions pack"
       },

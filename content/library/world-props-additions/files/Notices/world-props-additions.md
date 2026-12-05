@@ -1,6 +1,6 @@
 # Reference-conditioned Additional Street Props (world-props-additions 1.0.0)
 
-Twelve market-street props (stall, well, cart, noticeboard, planter, cafe table, bicycle rack, crate, barrel, arch, tool shed, laundry line) conditioned on the supplied designs.
+Ten market-street props (stall, noticeboard, planter, cafe table, bicycle rack, crate, barrel, arch, tool shed, laundry line) conditioned on the supplied designs.
 
 ## Licence
 
@@ -8,7 +8,7 @@ Twelve market-street props (stall, well, cart, noticeboard, planter, cafe table,
 
 ## How it was made
 
-- **generated-world-props** (ai-assisted; tool: OpenAI image generation through Codex built-in image_gen.imagegen; agent model gpt-6.1-terra; image backend gpt-image (exact version not exposed)) — Twelve additional market-street props in one 4x3 sheet, conditioned on the supplied street designs. Session 01a246d3-34e2-7150-aa54-6d36ae0f322b (2026-12-05) executed the prompt recorded in media/basic-demo/workbench/props-icons-effects/candidates/.../props.prompt.txt; raw output props.raw.png sha256 81532f0cdc6672f45eb5487a7b38d0f4f866d76dcb3cf769f98a7bc1749edd39. 4x3 grid split, background matte, BOX downscale to game cells, bottom-centre anchoring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.
+- **generated-world-props** (ai-assisted; tool: OpenAI image generation through Codex built-in image_gen.imagegen; agent model gpt-6.1-terra; image backend gpt-image (exact version not exposed)) — Ten modern market-street props from a twelve-prop 4x3 sheet, conditioned on the supplied street designs. The sheet's well and cart cells are cleared here and published separately as the traditional-extras pack. Session 01a246d3-34e2-7150-aa54-6d36ae0f322b (2026-12-05) executed the prompt recorded in media/basic-demo/workbench/props-icons-effects/candidates/.../props.prompt.txt; raw output props.raw.png sha256 81532f0cdc6672f45eb5487a7b38d0f4f866d76dcb3cf769f98a7bc1749edd39. 4x3 grid split, background matte, BOX downscale to game cells, bottom-centre anchoring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.
   - Tool terms: OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)
   - Inputs: media/basic-demo/reference/street-props-a.png (sha256 698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846), media/basic-demo/reference/street-props-b.png (sha256 c4a02ed070c9ce2bfb113c9132107f254d0de37c40521ea194afa8b298fde6ae), media/basic-demo/Bitmap/epic-33-street-props-atlas.png (sha256 777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef)
 - **prop-split** (manual; tool: Pillow (see candidates/world-props-1/adopt_props.py)) — Grid split with speck-trimmed matte, BOX downscale, bottom-centre anchoring, 32-colour quantisation; collision footprints and walk-behind derived from the adopted alpha.

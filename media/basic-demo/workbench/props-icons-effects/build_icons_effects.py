@@ -245,16 +245,70 @@ def main() -> None:
         {"id": "notice", "method": "manual", "tool": None, "terms": None, "inputs": [],
          "modifications": "Written by hand from this pack's recorded provenance.", "licence": LICENCE["id"]},
     ]
+    # Traditional (less futuristic) pieces are creator-facing extras, not part of the Demo's modern-fantasy theme.
+    # They keep the released sheet's exact pixels and provenance, cropped into their own atlas and pack.
+    extras_ids = ["stone-well", "wooden-cart"]
+    from io import BytesIO
+    from PIL import Image
+    sheet = Image.open(BytesIO(prop_atlas)).convert("RGBA")
+    extras_assets = [asset for asset in prop_assets if asset["id"] in extras_ids]
+    modern_assets = [asset for asset in prop_assets if asset["id"] not in extras_ids]
+    extras_atlas_path = "Bitmap/library/props/traditional-extras.png"
+    extras_pack_path = "Bitmap/library/packs/traditional-extras.tkrpack"
+    extras_canvas = Image.new("RGBA", (8 + sum(asset["rect"][2] + 8 for asset in extras_assets), 8 + max(asset["rect"][3] for asset in extras_assets) + 8), (0, 0, 0, 0))
+    placed_extras: list[dict] = []
+    cursor = 8
+    for asset in extras_assets:
+        x, y, w, h = asset["rect"]
+        extras_canvas.paste(sheet.crop((x, y, x + w, y + h)), (cursor, 8))
+        placed_extras.append({**asset, "rect": [cursor, 8, w, h], "source": "generated-world-props"})
+        cursor += w + 8
+    modern_sheet = sheet.copy()
+    for asset in extras_assets:
+        x, y, w, h = asset["rect"]
+        modern_sheet.paste((0, 0, 0, 0), (x, y, x + w, y + h))
+    extras_buffer = BytesIO()
+    extras_canvas.save(extras_buffer, "PNG", optimize=True)
+    modern_buffer = BytesIO()
+    modern_sheet.save(modern_buffer, "PNG", optimize=True)
+    modern_atlas = modern_buffer.getvalue()
+    extras_atlas = extras_buffer.getvalue()
+
     prop_files = {
-        prop_atlas_path: (prop_atlas, "Atlas of the twelve additional reference-conditioned props.", "generated-world-props"),
-        prop_pack_path: (tkrpack("Additional Street Props", "generated-world-props", prop_atlas_path, [{**asset, "source": "generated-world-props"} for asset in prop_assets]).encode(),
+        prop_atlas_path: (modern_atlas, "Atlas of the ten modern reference-conditioned props.", "generated-world-props"),
+        prop_pack_path: (tkrpack("Additional Street Props", "generated-world-props", prop_atlas_path, [{**asset, "source": "generated-world-props"} for asset in modern_assets]).encode(),
                          "Scene asset pack with anchors, footprints and walk-behind.", "prop-split"),
     }
+    prop_sources = [
+        generated_source("generated-world-props", prop_provenance,
+                         "Ten modern market-street props from a twelve-prop 4x3 sheet, conditioned on the supplied street designs. The sheet's well and cart cells are cleared here and published separately as the traditional-extras pack."),
+        *prop_sources[1:],
+    ]
     write_pack("world-props-additions", "Reference-conditioned Additional Street Props",
-               "Twelve market-street props (stall, well, cart, noticeboard, planter, cafe table, bicycle rack, crate, barrel, arch, tool shed, laundry line) conditioned on the supplied designs.",
+               "Ten market-street props (stall, noticeboard, planter, cafe table, bicycle rack, crate, barrel, arch, tool shed, laundry line) conditioned on the supplied designs.",
                {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
                 "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors. Put a tall prop and its under vector together on a tile-free objects layer above the ground-tile layer, with the actor on that layer (E-30)."},
                prop_sources, prop_files)
+
+    extras_sources = [
+        generated_source("generated-world-props", prop_provenance,
+                         "Two traditional props (a stone well and a wooden cart) kept from the twelve-prop 4x3 sheet; their pixels are copied unchanged into this pack's own atlas."),
+        {"id": "extras-split", "method": "manual", "tool": "Pillow (see candidates/world-props-1/adopt_props.py)",
+         "terms": "MIT-CMU (Pillow)", "inputs": ["the released world-props sheet"], "licence": LICENCE["id"],
+         "modifications": "The well and cart cells are cropped without recolouring or resampling into a new atlas; their collision footprints and walk-behind are unchanged."},
+        {"id": "notice", "method": "manual", "tool": None, "terms": None, "inputs": [],
+         "modifications": "Written by hand from this pack's recorded provenance.", "licence": LICENCE["id"]},
+    ]
+    extras_files = {
+        extras_atlas_path: (extras_atlas, "Atlas of the two traditional extras.", "generated-world-props"),
+        extras_pack_path: (tkrpack("Traditional Street Extras", "generated-world-props", extras_atlas_path, placed_extras).encode(),
+                           "Scene asset pack with anchors, footprints and walk-behind.", "extras-split"),
+    }
+    write_pack("traditional-extras", "Traditional Street Extras",
+               "Two less futuristic props (a stone well and a wooden cart) for creators who want a traditional look; they are not part of the BASIC DEMO theme.",
+               {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
+                "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors. Optional extras, not selected by the BASIC DEMO theme."},
+               extras_sources, extras_files)
 
     # -------- demo theme selection: names only, no image bytes
     asset_dump = subprocess.run(["node", str(HERE / "pack_assets.mjs")], cwd=ROOT, capture_output=True, text=True, check=True)
@@ -269,7 +323,7 @@ def main() -> None:
             {"id": "item-icons", "version": VERSION}, {"id": "combat-effects", "version": VERSION},
         ],
         "vehicles": [asset["id"] for asset in assets.get("archived-vehicles", []) if asset["id"].startswith(("mums-hatchback", "touring-suv"))],
-        "props": [asset["id"] for asset in assets.get("archived-street-props", []) + assets.get("archived-lighting", []) + assets.get("world-props-additions", []) if any(token in asset["id"] for token in ("solar-bench", "potion-vending", "hydrant", "mailbox", "rune-lamp", "marker-", "market-stall", "stone-well", "garden-arch", "noticeboard"))],
+        "props": [asset["id"] for asset in assets.get("archived-street-props", []) + assets.get("archived-lighting", []) + assets.get("world-props-additions", []) if any(token in asset["id"] for token in ("solar-bench", "potion-vending", "hydrant", "mailbox", "rune-lamp", "marker-", "market-stall", "garden-arch", "noticeboard"))],
         "icons": [icon["id"] for icon in icon_records if icon["id"] in {"potion-health", "potion-magic", "potion-antidote", "herb-moonleaf", "herb-redcap", "herb-sunbell", "lunch-packed", "pendant-potential", "mascot-trophy", "chest-treasure", "action-attack", "action-heal"}],
         "effects": [effect["id"] for effect in effect_records],
         "cast": ["Hero", "Mum"],
@@ -332,20 +386,21 @@ def main() -> None:
 
     family_path = CONTENT / "archived-art.family.json"
     family = json.loads(family_path.read_text())
-    family["packs"] = [entry for entry in family["packs"] if entry["id"] not in {"world-props-additions", "item-icons", "combat-effects", "demo-theme-props"}]
-    for pack_id in ("world-props-additions", "item-icons", "combat-effects", "demo-theme-props"):
+    family["packs"] = [entry for entry in family["packs"] if entry["id"] not in {"world-props-additions", "traditional-extras", "item-icons", "combat-effects", "demo-theme-props"}]
+    for pack_id in ("world-props-additions", "traditional-extras", "item-icons", "combat-effects", "demo-theme-props"):
         folder = CONTENT / pack_id if pack_id != "demo-theme-props" else ROOT / "content" / "theme" / pack_id
         pack = json.loads((folder / "pack.json").read_text())
         family["packs"].append({"id": pack_id, "version": VERSION, "kind": pack["kind"],
                                 "files": len(pack["files"]), "bytes": sum(f["bytes"] for f in pack["files"])})
     family["packs"].sort(key=lambda entry: entry["id"])
-    family["inventory"]["provided"]["world-props-additions"] = {"assets": len(prop_assets), "note": "reference-conditioned additional street props"}
+    family["inventory"]["provided"]["world-props-additions"] = {"assets": len(modern_assets), "note": "reference-conditioned additional street props"}
+    family["inventory"]["provided"]["traditional-extras"] = {"assets": len(placed_extras), "note": "traditional extras kept outside the Demo theme"}
     family["inventory"]["provided"]["item-icons"] = {"assets": len(icon_records), "note": "reference-conditioned 32x32 icons"}
     family["inventory"]["provided"]["combat-effects"] = {"assets": len(effect_records), "note": "reference-conditioned 6-frame animations"}
     for requirement in family["inventory"]["requirements"]:
         if requirement["family"] == "worldProps":
             requirement.update({"providedDistinctDesigns": 43, "status": "met",
-                                "note": "Audited 31 distinct supplied designs (street 11: hydrant, mailbox, three posts, vending, recycling colour pair, three signs, bench; lighting 20: single/twin pairs counted once per shape) plus 12 released reference-conditioned additions. Collision footprints and walk-behind are authored for the additions; the supplied packs keep their supplied collision authoring.",
+                                "note": "Audited 31 distinct supplied designs (street 11: hydrant, mailbox, three posts, vending, recycling colour pair, three signs, bench; lighting 20: single/twin pairs counted once per shape) plus 12 released reference-conditioned additions (10 modern in world-props-additions, 2 traditional in traditional-extras). Collision footprints and walk-behind are authored for the additions; the supplied packs keep their supplied collision authoring.",
                                 "evidence": "archived-art.family.json inventory plus the world-props-additions pack"})
         elif requirement["family"] == "itemActionIcons":
             requirement.update({"providedDistinct": len(icon_records), "status": "met",
@@ -360,7 +415,7 @@ def main() -> None:
             requirement.update({"providedDistinct": len(theme["icons"]) + len(theme["effects"]), "status": "met",
                                 "evidence": "content/theme/demo-theme-props selects released assets by name and copies no artwork"})
     family["missingInventory"]["itemActionIcons"] = "released"
-    family["missingInventory"]["additionalWorldProps"] = "released: twelve reference-conditioned additions"
+    family["missingInventory"]["additionalWorldProps"] = "released: twelve reference-conditioned additions (ten modern, two traditional extras outside the Demo theme)"
     family["missingInventory"]["combatEffects"] = "released"
     family["missingInventory"]["demoTheme"] = "released as a selection over the released packs; final theme presentation remains 33.11's integration"
     family["proofInputs"]["icons"] = icon_records

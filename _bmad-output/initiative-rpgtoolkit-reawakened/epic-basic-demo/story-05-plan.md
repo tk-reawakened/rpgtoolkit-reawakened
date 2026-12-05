@@ -479,3 +479,14 @@ Final integration on accepted opening 00bf81b80: full props/action assets restor
 bytes; all notices; stamps on disk and absent from the ZIP; source atlases exported. A real installed
 street-prop stamp and its installed atlas round-trip through lowerScenePackImages into one placed image.
 #4683 maps the authoring defect; #4672 remains the separate 33.11 selector gap.
+
+Traditional extras split (owner ruling, via SceneryVisualFix): the stone well and wooden cart are less
+futuristic than the Demo's modern-fantasy baseline, so they are no longer part of the Demo theme. The
+released twelve-prop sheet is now `world-props-additions` (ten modern props, the well and cart cells
+cleared) plus the new library pack `traditional-extras` (the well and cart, with their pixels, anchors,
+footprints and walk-behind unchanged and the same recorded generated source). The theme no longer
+recommends the well, and the extras pack is not a theme dependency, so installing the Demo theme writes none
+of its files. The bundled-catalog test pins the three extras files, the Demo-theme exclusion, the extras
+installing on their own, and both pieces placing from the extras atlas. Standalone candidate art for the
+same objects keeps its own source and rights records and is not part of this pack. A modern trailer/wagon and
+other optional suggestions are not required assets.

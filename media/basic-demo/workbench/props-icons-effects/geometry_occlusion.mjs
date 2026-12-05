@@ -15,6 +15,7 @@ const PACKS = {
   "Bitmap/library/packs/epic-33-lighting.tkrpack": "archived-lighting",
   "Bitmap/library/packs/epic-33-vehicles.tkrpack": "archived-vehicles",
   "Bitmap/library/packs/world-props-additions.tkrpack": "world-props-additions",
+  "Bitmap/library/packs/traditional-extras.tkrpack": "traditional-extras",
 };
 const parsed = new Map();
 for (const [path, id] of Object.entries(PACKS)) parsed.set(path, unwrap(readAssetPack(readFileSync(join(root, `content/library/${id}/files`, path), "utf8")), "assetPack"));
@@ -119,7 +120,7 @@ function decodeTile(bytes) {
   return { w, h, rgba };
 }
 const results = [];
-for (const [asset, pack] of [["potion-vending-front", "Bitmap/library/packs/epic-33-street-props.tkrpack"], ["rune-lamp-single", "Bitmap/library/packs/epic-33-lighting.tkrpack"], ["mums-hatchback-south", "Bitmap/library/packs/epic-33-vehicles.tkrpack"], ["market-stall", "Bitmap/library/packs/world-props-additions.tkrpack"], ["stone-well", "Bitmap/library/packs/world-props-additions.tkrpack"], ["wooden-cart", "Bitmap/library/packs/world-props-additions.tkrpack"]]) {
+for (const [asset, pack] of [["potion-vending-front", "Bitmap/library/packs/epic-33-street-props.tkrpack"], ["rune-lamp-single", "Bitmap/library/packs/epic-33-lighting.tkrpack"], ["mums-hatchback-south", "Bitmap/library/packs/epic-33-vehicles.tkrpack"], ["market-stall", "Bitmap/library/packs/world-props-additions.tkrpack"], ["stone-well", "Bitmap/library/packs/traditional-extras.tkrpack"], ["wooden-cart", "Bitmap/library/packs/traditional-extras.tkrpack"]]) {
   results.push(await check(asset, pack));
 }
 const ok = results.every((r) => r.behind.overlap > 0 && r.behind.covered === 0 && r.behind.visible > 0 && r.behind.transparentMismatch === 0 && r.behind.backgroundChanged === 0 && r.behind.controlDifferences > 0 && r.front.controlDifferences > 0 && r.front.covered > 0 && r.front.transparentMismatch === 0 && r.front.backgroundChanged === 0);

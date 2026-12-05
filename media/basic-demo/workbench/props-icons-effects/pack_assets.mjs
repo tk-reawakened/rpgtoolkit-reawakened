@@ -6,6 +6,7 @@ const PACKS = [
   ["archived-street-props", "epic-33-street-props.tkrpack"],
   ["archived-lighting", "epic-33-lighting.tkrpack"],
   ["world-props-additions", "world-props-additions.tkrpack"],
+  ["traditional-extras", "traditional-extras.tkrpack"],
 ];
 const out = {};
 for (const [id, file] of PACKS) {

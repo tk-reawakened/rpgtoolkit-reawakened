@@ -14,7 +14,8 @@
 | `archived-vehicles` | library | Five supplied vehicle designs and seven colour variants, four parked views each, preserved as supplied |
 | `archived-street-props` | library | The supplied street-prop set (bench, mailbox, potion vending, recycling, posts, signs, hydrants), preserved as supplied |
 | `archived-lighting` | library | The supplied lighting set, preserved as supplied |
-| `world-props-additions` | library | Twelve reference-conditioned market-street props (stall, well, cart, noticeboard, planter, cafe table, bicycle rack, crate, barrel, arch, tool shed, laundry line) with anchors, footprints and walk-behind |
+| `world-props-additions` | library | Ten reference-conditioned modern market-street props (stall, noticeboard, planter, cafe table, bicycle rack, crate, barrel, arch, tool shed, laundry line) with anchors, footprints and walk-behind |
+| `traditional-extras` | library | Two less futuristic props, a stone well and a wooden cart, with the same pixels, anchors, footprints and walk-behind as the released sheet. Creator-facing extras; the Demo theme does not select them |
 | `item-icons` | library | 25 reference-conditioned 32×32 item, equipment, action and chest icons, including the Demo's herbs, lunch, potion, pendant and mascot |
 | `combat-effects` | library | Eight reference-conditioned 48×48 effects as frames and `.anm` clips, one per advertised combat/interaction role |
 | `demo-theme-props` | theme | The Demo's named selection over the released packs; it copies no artwork |
@@ -54,8 +55,8 @@ The archived packs are rebuilt by `build_archived.py`; the procedural `build.py`
 Run results at the time of writing:
 
 - `check_packs.py`: OK — six library packs and the theme selection keep their recorded sizes and
-  hashes; `check_tkrpack.mjs` parses all four scene packs (48 + 30 + 22 + 12 assets).
-- `check_scene.mjs`: eight placements (six supplied, two additions), 19,972/19,972 engine pixels
+  hashes; `check_tkrpack.mjs` parses all five scene packs (48 + 30 + 22 + 10 + 2 assets).
+- `check_scene.mjs`: eight placements (six supplied, one modern addition, one traditional extra), 19,972/19,972 engine pixels
   exactly match the released atlases, 15 vectors, zero diagnostics.
 - `verify_family_proofs.mjs`: 25 icons and 8 effects verified; every clip decodes with six frames at
   0.08 s and the declared frame references.

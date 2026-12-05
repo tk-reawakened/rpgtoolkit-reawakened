@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "kind": "library",
   "title": "Reference-conditioned Additional Street Props",
-  "summary": "Twelve market-street props (stall, well, cart, noticeboard, planter, cafe table, bicycle rack, crate, barrel, arch, tool shed, laundry line) conditioned on the supplied designs.",
+  "summary": "Ten market-street props (stall, noticeboard, planter, cafe table, bicycle rack, crate, barrel, arch, tool shed, laundry line) conditioned on the supplied designs.",
   "dependsOn": [],
   "compatibility": {
     "tileSize": 32,
@@ -31,7 +31,7 @@
         "media/basic-demo/reference/street-props-b.png (sha256 c4a02ed070c9ce2bfb113c9132107f254d0de37c40521ea194afa8b298fde6ae)",
         "media/basic-demo/Bitmap/epic-33-street-props-atlas.png (sha256 777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef)"
       ],
-      "modifications": "Twelve additional market-street props in one 4x3 sheet, conditioned on the supplied street designs. Session 01a246d3-34e2-7150-aa54-6d36ae0f322b (2026-12-05) executed the prompt recorded in media/basic-demo/workbench/props-icons-effects/candidates/.../props.prompt.txt; raw output props.raw.png sha256 81532f0cdc6672f45eb5487a7b38d0f4f866d76dcb3cf769f98a7bc1749edd39. 4x3 grid split, background matte, BOX downscale to game cells, bottom-centre anchoring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
+      "modifications": "Ten modern market-street props from a twelve-prop 4x3 sheet, conditioned on the supplied street designs. The sheet's well and cart cells are cleared here and published separately as the traditional-extras pack. Session 01a246d3-34e2-7150-aa54-6d36ae0f322b (2026-12-05) executed the prompt recorded in media/basic-demo/workbench/props-icons-effects/candidates/.../props.prompt.txt; raw output props.raw.png sha256 81532f0cdc6672f45eb5487a7b38d0f4f866d76dcb3cf769f98a7bc1749edd39. 4x3 grid split, background matte, BOX downscale to game cells, bottom-centre anchoring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
       "licence": "project-dedication"
     },
     {
@@ -58,22 +58,22 @@
   "files": [
     {
       "path": "Bitmap/library/packs/world-props-additions.tkrpack",
-      "bytes": 5542,
-      "sha256": "cf6381b5dcd9f3baf453b46da56ede1c79e669c8a493e5c15585f54f8e73feee",
+      "bytes": 4613,
+      "sha256": "6596e4e2a45ca60145a778a518bb9054a59416c089799f8544971747aa48fb04",
       "purpose": "Scene asset pack with anchors, footprints and walk-behind.",
       "source": "prop-split"
     },
     {
       "path": "Bitmap/library/props/world-props-additions.png",
-      "bytes": 42357,
-      "sha256": "9300fa263f5faf4e3f9f04be8541a1579951680c428e33263f72aa68f7df06d4",
-      "purpose": "Atlas of the twelve additional reference-conditioned props.",
+      "bytes": 34633,
+      "sha256": "24fb522834722f95c1eb0168a359678179a62a88a4644fefce61624381d35aa9",
+      "purpose": "Atlas of the ten modern reference-conditioned props.",
       "source": "generated-world-props"
     },
     {
       "path": "Notices/world-props-additions.md",
-      "bytes": 2652,
-      "sha256": "4310ace38432e42001a4a01b7640aef686a4d80ae5ee1b775e15c61155ff4044",
+      "bytes": 2748,
+      "sha256": "f6e04714181643b8d6ce7e792f7f1839bb9947bf2682dcf017507dc013184c47",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }

@@ -21,36 +21,6 @@ assets:
         closed: true
         points: [[-32, -62], [32, -62], [32, -9], [-32, -9]]
         attributes: 0
-  - id: stone-well
-    name: "Stone Well"
-    category: "street-prop"
-    kind: prop
-    anchor: {x: 24, y: 62, snap: bottom-center}
-    visuals: [{source: generated-world-props, rect: [80, 8, 48, 64]}]
-    solid:
-      - label: "Footprint"
-        closed: true
-        points: [[-20, -8], [20, -8], [20, 0], [-20, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-24, -62], [24, -62], [24, -9], [-24, -9]]
-        attributes: 0
-  - id: wooden-cart
-    name: "Wooden Cart"
-    category: "street-prop"
-    kind: prop
-    anchor: {x: 32, y: 46, snap: bottom-center}
-    visuals: [{source: generated-world-props, rect: [152, 8, 64, 48]}]
-    solid:
-      - label: "Footprint"
-        closed: true
-        points: [[-10, -8], [10, -8], [10, 0], [-10, 0]]
-    under:
-      - label: "Walk-behind"
-        closed: true
-        points: [[-32, -43], [32, -43], [32, -9], [-32, -9]]
-        attributes: 0
   - id: noticeboard
     name: "Noticeboard"
     category: "street-prop"
