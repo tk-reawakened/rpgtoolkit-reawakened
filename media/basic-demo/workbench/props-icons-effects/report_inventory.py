@@ -62,6 +62,9 @@ if audit:
     print(f"- anchors: {anchors.get('classification')} (max padding {anchors.get('maxPaddingPx')} px)")
     print(f"- lighting frames with partial alpha: {audit.get('lightingPartialAlphaFrames')}")
 
+inputs = family.get("proofInputs", {})
+print(f"- proof inputs: icons {len(inputs.get('icons', []))}, effects {len(inputs.get('effects', []))} ({'blocked' if len(inputs.get('icons', [])) == 0 or len(inputs.get('effects', [])) == 0 else 'declared'})")
+
 proof = inventory.get("proofRequirements", {})
 for key in ("inventory", "effects", "rights"):
     if not proof.get(key):

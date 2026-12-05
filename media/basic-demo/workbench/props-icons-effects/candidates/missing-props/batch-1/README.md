@@ -16,8 +16,8 @@ owner acceptance decide adoption. Supplied artwork is untouched.
 
 ## Generation
 
-- **stone-well**: session `01a246b0-3ffd-7d92-843f-46f26f9a51cb`, agent `gpt-6.1-terra)`, backend `gpt-image (exact version not exposed)`, tool `image_gen.imagegen (Codex built-in)`; parameters `num_last_images_to_include=3`; raw `stone-well.raw.png` sha256 `5538f1586f6ceb33…`.
-- **wooden-cart**: session `01a246b0-3ffd-7740-84f0-05516074237a`, agent `gpt-6.1-terra)`, backend `gpt-image (exact version not exposed)`, tool `image_gen.imagegen (Codex built-in)`; parameters `num_last_images_to_include=3`; raw `wooden-cart.raw.png` sha256 `7c63d7ba7c4fa375…`.
+- **stone-well**: session `01a246b0-3ffd-7d92-843f-46f26f9a51cb`, agent `gpt-6.1-terra`, backend `gpt-image (exact version not exposed)`, tool `image_gen.imagegen (Codex built-in)`; parameters `num_last_images_to_include=3`; raw `stone-well.raw.png` (Codex `exec-eed04046-21fe-4f68-b9c2-1cd58ce5f81d.png`) sha256 `5538f1586f6ceb33…`.
+- **wooden-cart**: session `01a246b0-3ffd-7740-84f0-05516074237a`, agent `gpt-6.1-terra`, backend `gpt-image (exact version not exposed)`, tool `image_gen.imagegen (Codex built-in)`; parameters `num_last_images_to_include=3`; raw `wooden-cart.raw.png` (Codex `exec-2f61c645-91ab-4574-9cea-6360fbd253c8.png`) sha256 `7c63d7ba7c4fa375…`.
 
 ## Status
 

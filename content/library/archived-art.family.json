@@ -135,5 +135,10 @@
         "note": "Heuristic grouping by category + name without a view suffix; requires a design audit before the 40-prop minimum is claimed."
       }
     }
+  },
+  "proofInputs": {
+    "icons": [],
+    "effects": [],
+    "note": "Declare each released icon (id, file, item source/handle) and effect (id, clip, frames, delay) here when the families exist; verify_family_proofs.mjs refuses to pass while either list is empty."
   }
 }

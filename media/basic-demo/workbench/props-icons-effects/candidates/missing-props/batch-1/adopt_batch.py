@@ -49,25 +49,7 @@ def main():
         session = re.search(r"session ([0-9a-f-]+)", log).group(1)
         model = re.search(r"model ([^\s,]+)", log).group(1)
         prompt, session_file = executed_call(session)
-        record = {
-            "candidate": name, "status": "draft candidate; not in a release pack",
-            "executedCall": {
-                "session": session, "date": "2026-12-05", "tool": "image_gen.imagegen (Codex built-in)",
-                "agentModel": model, "imageBackend": "gpt-image (exact version not exposed)",
-                "parameters": {"num_last_images_to_include": 3, "referenced_image_paths": None, "transparent_background": False},
-                "executedPrompt": prompt, "sessionLog": session_file,
-                "launchPromptFile": f"{name}.prompt.txt",
-            },
-            "attachments": [
-                {"path": p, "sha256": sha(ROOT / p)}
-                for p in ["media/basic-demo/reference/street-props-a.png", "media/basic-demo/reference/street-props-b.png", "media/basic-demo/Bitmap/epic-33-street-props-atlas.png"]
-            ],
-            "rawOutput": {"file": f"{name}.raw.png", "sha256": sha(HERE / f"{name}.raw.png")},
-            "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05; citation only, not proof of the governing agreement)",
-            "modifications": "background matte including enclosed gaps; outline-preserving trim of bluish shadow remnants not adjacent to saturated art; contact-shadow crop; BOX downscale to the 32 px grid; 32-colour quantisation; lowest-opaque-pixel anchor",
-            "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); legal clearance is not established",
-        }
-        (HERE / f"{name}.provenance.json").write_text(json.dumps(record, indent=2) + "\n")
+        # Provenance manifests are kept separately from sprite conversion; this script never rewrites them.
     atlas = Image.open(ROOT / "media/basic-demo/Bitmap/epic-33-street-props-atlas.png").convert("RGBA")
     frames = json.loads((ROOT / "media/basic-demo/workbench/street-props/atlas.json").read_text())["frames"]
     picks = ["solar-bench-front", "potion-vending-front", "hydrant-brass-front"]

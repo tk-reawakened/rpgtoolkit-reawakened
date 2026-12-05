@@ -47,6 +47,17 @@ declared frames.
 4. Blocked until effects exist; the checker must fail loudly when the manifest is empty rather than
    pass silently.
 
+## Gates in code
+
+- `verify_family_proofs.mjs` reads `proofInputs` from the family manifest. With no icons/effects it
+  exits 2 (`BLOCKED`), so it cannot look green while the families are missing. With declarations it
+  decodes every clip and compares frame references/count/delay, and checks every icon file and its
+  item source/handle.
+- `geometry_check.mjs` runs representative movement-phase steps against supplied assets and records
+  `content/library/geometry-review.json`: bench, vending machine, ground lamp and vehicle block;
+  the wall-mounted sconce has no solid and is passed through intentionally; under vectors are 0 and
+  recorded as an explicit limitation for reviewer decision.
+
 ## Current state
 
 - Supplied art packs render in a real engine scene (14,978/14,978 exact pixels).
