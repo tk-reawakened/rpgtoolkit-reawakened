@@ -812,41 +812,46 @@ test("a planned animation is checked through its selected supplier, not an unsel
   deepEqual(closure, []);
 });
 
-test("the shipped demo theme installs only its selected dependency files", async () => {
-  const library = ["archived-vehicles", "archived-street-props", "archived-lighting", "world-props-additions", "item-icons", "combat-effects"];
-  const load = (relativeFolder: string): ContentPack => {
-    const folder = join(repoRoot, "content", relativeFolder);
-    const text = readFileSync(join(folder, "pack.json"), "utf8");
-    const parsed = JSON.parse(text) as { id: string };
-    const files: Record<string, Uint8Array> = {};
-    for (const entry of readdirSync(join(folder, "files"), { recursive: true, encoding: "utf8" })) {
-      const path = join(folder, "files", entry);
-      if (statSync(path).isFile()) files[entry.split("\\").join("/")] = new Uint8Array(readFileSync(path));
-    }
-    return pack(parsed.id, text, files);
-  };
-  const packs = [...library.map((id) => load(join("library", id))), load(join("theme", "demo-theme-props"))];
-  const planned = planContentInstall({ release: "repository", packs }, ["demo-theme-props"]);
+test("the shipped demo theme installs and exports exactly its complete selected set", async () => {
+  const catalog = BUNDLED_CATALOG;
+  const theme = catalog.packs.find((candidate) => candidate.manifest.id === "demo-theme-props");
+  ok(theme !== undefined, "the bundled catalog carries the demo theme");
+  if (theme === undefined || theme.manifest.selection === undefined) return;
+
+  const planned = planContentInstall(catalog, ["demo-theme-props"]);
   ok(planned.ok, planned.ok ? "" : planned.problems.join(" "));
   if (!planned.ok) return;
-  const paths = planned.plan.files.map((file) => file.path);
-  ok(paths.includes("Bitmap/library/icons/potion-health.png"), "a selected icon is installed");
-  ok(!paths.includes("Bitmap/library/icons/duck-rubber.png"), "an unselected icon is not installed");
-  ok(paths.includes("Misc/library/effects/rune-seal.anm"), "a selected effect clip is installed");
-  ok(paths.includes("Notices/item-icons.md"), "the dependency notice travels with selected files");
-  ok(paths.includes("Media/demo-theme-props.json"), "the theme's own selection file is installed");
+  const expected = new Set<string>();
+  for (const [dependencyId, paths] of Object.entries(theme.manifest.selection)) {
+    for (const path of paths) expected.add(path);
+    expected.add(`Notices/${dependencyId}.md`);
+  }
+  for (const file of theme.manifest.files) expected.add(file.path);
+  const plannedPaths = planned.plan.files.map((file) => file.path);
+  deepEqual([...plannedPaths].sort(), [...expected].sort(), "the install is exactly the selection, dependency notices and theme files");
+  ok(!plannedPaths.includes("Bitmap/library/icons/duck-rubber.png"), "an unselected icon is not installed");
   const verified = await verifyContentInstall(planned.plan);
   ok(verified.ok, verified.ok ? "" : verified.message);
+  for (const path of expected) {
+    const owner = catalog.packs.find((candidate) => candidate.manifest.files.some((file) => file.path === path));
+    const installed = planned.plan.files.find((file) => file.path === path);
+    ok(owner !== undefined && installed !== undefined, path);
+    if (owner !== undefined && installed !== undefined) {
+      ok(Buffer.from(installed.read() ?? new Uint8Array()).equals(Buffer.from(owner.read(path) ?? new Uint8Array())), `${path} keeps its exact bytes`);
+    }
+  }
 
-  const theme = packs.find((candidate) => candidate.manifest.id === "demo-theme-props")!;
-  const tampered = JSON.parse(JSON.stringify(theme.manifest)) as Record<string, unknown>;
-  const selection = tampered["selection"] as Record<string, string[]>;
-  selection["item-icons"] = [...selection["item-icons"]!, "Bitmap/library/icons/missing.png"];
-  const refused = planContentInstall({ release: "repository", packs: [...packs.filter((candidate) => candidate !== theme), pack("demo-theme-props", JSON.stringify(tampered), {})] }, ["demo-theme-props"]);
+  const tamperedText = JSON.stringify({
+    ...JSON.parse(JSON.stringify(theme.manifest)),
+    selection: { ...theme.manifest.selection, "item-icons": [...theme.manifest.selection["item-icons"]!, "Bitmap/library/icons/missing.png"] },
+  });
+  const tampered = parsePackManifest(tamperedText);
+  ok(tampered.ok, tampered.ok ? "" : tampered.problems.join(" "));
+  if (!tampered.ok) return;
+  const refused = planContentInstall({ release: catalog.release, packs: [...catalog.packs.filter((candidate) => candidate !== theme), { manifest: tampered.manifest, read: theme.read }] }, ["demo-theme-props"]);
   ok(!refused.ok);
   if (!refused.ok) match(refused.problems.join(" "), /does not contain/);
 
-  const catalog: ContentCatalog = { release: "repository", packs };
   const host = createMemoryPlatformServices({ files: {} });
   const base = STARTER_DEFINITIONS.filter((definition) => ["start-program", "start-board", "start-character"].includes(definition.id));
   const starters = [...base, packStarter(catalog, "demo-theme-props", { id: "demo-theme-props", excludes: [] })];
@@ -877,9 +882,13 @@ test("the shipped demo theme installs only its selected dependency files", async
   ok(archive.ok, archive.ok ? "" : archive.error.message);
   if (!archive.ok) return;
   const exported = new Map(archive.value.map((file) => [file.path, file.bytes]));
-  ok(exported.has("Bitmap/library/icons/potion-health.png"));
-  ok(!exported.has("Bitmap/library/icons/duck-rubber.png"));
-  ok(exported.has("Misc/library/effects/rune-seal.anm"));
-  ok(exported.has("Notices/item-icons.md"));
-  ok(exported.has("Media/demo-theme-props.json"));
+  const basePaths = base.flatMap((definition) => definition.contribute?.().files.map((file) => file.path) ?? []);
+  const expectedZip = new Set([...expected, ...basePaths, "Main/Theme.gam", "manifest.json"]);
+  deepEqual([...exported.keys()].sort(), [...expectedZip].sort(), "the runtime ZIP is exactly the selected playable set plus the base starter and main file");
+  for (const path of expected) {
+    const owner = catalog.packs.find((candidate) => candidate.manifest.files.some((file) => file.path === path));
+    const bytes = exported.get(path);
+    ok(owner !== undefined && bytes !== undefined, path);
+    if (owner !== undefined && bytes !== undefined) ok(Buffer.from(bytes).equals(Buffer.from(owner.read(path) ?? new Uint8Array())), `${path} exports exact bytes`);
+  }
 });
