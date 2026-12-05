@@ -45,12 +45,10 @@ Jensen authorized autonomous recommendations, design decisions, publication and 
   keeps them). Defects found by independent review are filed separately and not closed by removal.
 - Supplied art is now published as `content/library/archived-vehicles`,
   `archived-street-props` and `archived-lighting`, preserved as supplied, with honest provenance:
-  owner-supplied; OpenAI Codex built-in image_gen, session
-  `01a23e8c-1b72-7253-9891-d80229060632` (2026-12-03), image models gpt-image-2 / gpt-image-1.5 as
-  recorded in the session log, terms OpenAI Terms of Use; project dedication only to the extent the
-  project holds rights. The record does not claim verified clearance; the exact unestablished legal
-  fact is whether those output terms plus owner authorization suffice for a CC0 dedication of
-  derived output.
+  owner-supplied sheets; upstream generator, model and terms are **not recorded** and remain
+  unverified (the earlier session/model attribution was corrected); project dedication only to the
+  extent the project holds rights. No clearance is claimed. The exact unestablished legal fact is
+  whether the project can dedicate these supplied sheets/outputs under CC0 without upstream terms.
 - New art is allowed only for genuinely missing assets, reference-conditioned on the supplied
   designs, with the same recorded provenance. First representative sample: a market stall beside
   the supplied street props at 1x and 2x in
@@ -86,8 +84,9 @@ The candidate's `provenance.json` now records the executed call (session `01a246
 `num_last_images_to_include: 3`, the rewritten prompt), attachment SHA-256 digests and the raw
 output filename/hash. Findings filed as #4618 and #4619; the candidate visual findings are #4620
 (outline stripped), #4621 (comparison baseline) and #4622 (no actor/depth/footprint proof).
-#4620 and #4621 are fixed; #4622 is partly fixed (actor visible; front/behind draw order proven;
-held-key collision proof still missing).
+#4620 and #4621 are fixed; #4622 now has renderer-level depth assertions (front-covered 470
+pixels, behind-covered 0 with 319 visible through the opening) and a movement-phase collision
+proof (blocked at x=264 with the solid, advances to x=268 without it). Re-review pending.
 
 ## Independent review findings (filed, not closed)
 

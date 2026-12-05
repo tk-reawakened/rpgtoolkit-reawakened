@@ -3,10 +3,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
-import { createEmptyCharacter, createEmptyMainFile, writeBoard, writeCharacter, writeMainFile } from "@tk-reawakened/core";
+import { PACKAGE_ROOT, assetKey, composeBoard, createAssetIndex, createEmptyCharacter, createEmptyMainFile, decodeTexture, enqueueDirectionMove, hydrateBoard, hydrateSprites, rasterize, runMovementPhase, writeBoard, writeCharacter, writeMainFile } from "@tk-reawakened/core";
 import { readAssetPack } from "@tk-reawakened/native-data";
 import { buildScene } from "../../../../../../packages/editor-model/dist/scene-build.js";
-import { encodeRgbaPng, runClosingFrames } from "@tk-reawakened/runner-harness";
+import { decodeAssetTexture, encodeRgbaPng, runClosingFrames } from "@tk-reawakened/runner-harness";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../../../../..");
@@ -38,6 +38,9 @@ const sceneFor = (startX, startY) => ({
     { instanceId: "bench", pack: "Bitmap/library/packs/candidate.tkrpack", asset: "solar-bench-front", floor: "ground", x: 180, y: 320 },
   ],
 });
+const textureKey = (asset) => assetKey(asset);
+const artAt = (texture, rect, x, y) => { const i = ((y - rect.y) * texture.w + (x - rect.x)) * 4; return [texture.rgba[i], texture.rgba[i + 1], texture.rgba[i + 2], texture.rgba[i + 3]]; };
+
 async function runCase(name, start, keys) {
   const files = new Map();
   const built = await buildScene({
@@ -70,15 +73,109 @@ async function runCase(name, start, keys) {
   const commands = frame.drawList.commands.filter((c) => c.kind === "blit");
   const hero = commands.map((c, index) => ({ c, index })).filter(({ c }) => c.kind === "blit" && "asset" in c.source && c.source.asset.includes("characters/hero"));
   const stall = commands.map((c, index) => ({ c, index })).filter(({ c }) => c.kind === "blit" && "asset" in c.source && c.source.asset.includes("candidate") || c.kind === "blit" && "asset" in c.source && c.source.asset.includes("stall"));
-  return { name, diagnostics: run.diagnostics.length, hero: hero.map((h) => ({ index: h.index, dst: h.c.dst })), stall: stall.map((s) => ({ index: s.index })), vectors: built.board.vectors.length, ticks: run.ticks };
+  let depth = null;
+  if (name === "front" || name === "behind") {
+    const stallArt = unwrap(decodeTexture(read(join(here, "market-stall-3x3.png"))));
+    const heroArt = unwrap(decodeTexture(read(join(root, "media/basic-demo/Bitmap/characters/hero/south-01.png"))));
+    const byKey = new Map([...files].map(([path, bytes]) => [assetKey(path), bytes]));
+    const hydrated = hydrateBoard(assetKey(`Boards/${name}.brd`), byKey.get(assetKey(`Boards/${name}.brd`)), createAssetIndex([...files.keys()]), PACKAGE_ROOT, byKey);
+    if (hydrated.value === undefined) throw new Error(hydrated.error?.message ?? hydrated.missing ?? "depth board did not hydrate");
+    const board = hydrated.value.board;
+    const image = board.images.find((entry) => (entry.file ?? "").includes("stall"));
+    const generated = built.outputs.find((output) => output.path.endsWith(".png") && output.path.includes("stall"));
+    const texture = unwrap(decodeTexture(generated.bytes));
+    const assets = new Map([[assetKey("hero"), heroArt]]);
+    for (const output of built.outputs.filter((entry) => entry.path.endsWith(".png"))) {
+      const decoded = decodeTexture(output.bytes);
+      if (decoded.ok) assets.set(assetKey(output.path), decoded.value);
+    }
+    for (const [path, bytes] of files) {
+      if (!path.endsWith(".tst") && !path.endsWith(".iso")) continue;
+      const decoded = decodeAssetTexture(assetKey(path), bytes);
+      if (decoded !== null) assets.set(assetKey(path), decoded);
+    }
+    assets.set(assetKey(generated.path), texture);
+    const camera = { x: 240, y: 180 };
+    const viewport = { width: 200, height: 200 };
+    const draw = (feetY, showHero) => {
+      const view = { assets, tick: 0, camera, viewport, alpha: 0,
+        include: { shading: false, images: true, sprites: showHero },
+        sprites: showHero ? [{ id: "hero", key: "player", layer: 1, x: 300, y: feetY, drawId: 1, frame: { asset: assetKey("hero"), transparent: null } }] : [],
+      };
+      const rendered = rasterize(composeBoard({ ...view, board }), assets);
+      if (rendered.error !== null) throw new Error(rendered.error);
+      return rendered.rgba;
+    };
+    const at = (pixels, x, y) => {
+      const offset = ((y - camera.y) * viewport.width + x - camera.x) * 4;
+      return [pixels[offset], pixels[offset + 1], pixels[offset + 2]];
+    };
+    const stallRect = { x: image.left, y: image.top };
+    const heroRect = (feetY) => ({ x: 300 - 16, y: feetY - 62 });
+    const classify = (feetY) => {
+      const withHero = draw(feetY, true);
+      const without = draw(feetY, false);
+      const rect = heroRect(feetY);
+      let covered = 0, shown = 0;
+      for (let y = Math.max(stallRect.y, rect.y); y < Math.min(stallRect.y + stallArt.h, rect.y + heroArt.h); y += 1) {
+        for (let x = Math.max(stallRect.x, rect.x); x < Math.min(stallRect.x + stallArt.w, rect.x + heroArt.w); x += 1) {
+          const h = artAt(heroArt, rect, x, y);
+          if (h[3] !== 255) continue;
+          const s = artAt(stallArt, stallRect, x, y);
+          const changed = String(at(withHero, x, y)) !== String(at(without, x, y));
+          if (s[3] === 255 && changed) covered += 1;
+          if ((s[3] ?? 0) === 0 && changed) shown += 1;
+        }
+      }
+      return { covered, shown };
+    };
+    const front = classify(340);
+    const behind = classify(250);
+    depth = { front, behind };
+    if (front.covered === 0) depth.error = "front does not draw the hero over opaque stall pixels";
+    else if (behind.covered !== 0) depth.error = "behind draws the hero over opaque stall pixels";
+    else if (behind.shown === 0) depth.error = "hero not visible through the opening";
+  }
+  return { name, diagnostics: run.diagnostics.length, hero: hero.map((h) => ({ index: h.index, dst: h.c.dst })), stall: stall.map((s) => ({ index: s.index })), vectors: built.board.vectors.length, ticks: run.ticks, depth };
 }
-const front = await runCase("front", [300, 380], []);
-const behind = await runCase("behind", [300, 250], []);
-const taps = Array.from({ length: 70 }, (_, i) => 10 + i * 2);
-const collide = await runCase("collide", [200, 320], taps);
-const summary = (r) => ({ name: r.name, diagnostics: r.diagnostics, hero: r.hero, stallCount: r.stall.length, stallLast: r.stall.at(-1)?.index });
-console.log(JSON.stringify({ front: summary(front), behind: summary(behind), collide: summary(collide) }, null, 2));
-const ok = front.hero.length > 0 && behind.hero.length > 0 && front.hero[0].index > front.stall.at(-1).index && behind.stall.at(-1).index > behind.hero[0].index && collide.vectors > 0;
-console.log(JSON.stringify({ collisionNote: "closing plan presses and releases within one tick, so held-key walking is not exercised; solid vector presence is asserted instead" }));
+const front = await runCase("front", [300, 332], []);
+const behind = await runCase("behind", [300, 282], []);
+const collide = await runHeldKeyCollision();
+const summary = (r) => r.stall ? ({ name: r.name, diagnostics: r.diagnostics, hero: r.hero, stallCount: r.stall.length, stallLast: r.stall.at(-1)?.index }) : r;
+console.log(JSON.stringify({ front: { depth: front.depth, hero: front.hero }, behind: { depth: behind.depth, hero: behind.hero }, collide }, null, 2));
+const collideStops = collide.withSolid.blocked === true && collide.withSolid.x === 264 && collide.withoutSolid.blocked === false && collide.withoutSolid.x > 264;
+const depthOk = front.depth && !front.depth.error && behind.depth && !behind.depth.error;
+const ok = front.hero.length > 0 && behind.hero.length > 0 && front.hero[0].index > front.stall.at(-1).index && behind.stall.at(-1).index > behind.hero[0].index && depthOk && collideStops;
+
 console.log(ok ? "ACTOR-CHECK OK" : "ACTOR-CHECK FAIL");
 if (!ok) process.exitCode = 1;
+
+/** Hold ArrowRight down across ticks with the interactive engine profile and read the player position. */
+async function runHeldKeyCollision() {
+  const files = new Map();
+  const built = await buildScene({
+    scenePath: "Boards/collide.tkrscn", scene: sceneFor(200, 320),
+    resolvePack: async () => pack,
+    readSource: async (path) => path === "Bitmap/library/props/candidate-stall.png" ? read(join(here, "market-stall-3x3.png")) : path === "Bitmap/library/props/street-props.png" ? read(join(root, "content/library/archived-street-props/files/Bitmap/library/props/street-props.png")) : null,
+    terrain: { tilesets: new Map(), loadTile: async () => null, resolveCrop: async () => null },
+  });
+  if (!built.ok) throw new Error(built.problems.map((p) => `${p.path}: ${p.message}`).join("; "));
+  for (const output of built.outputs) files.set(output.path, output.bytes);
+  const ground = new Uint8Array(6 + 32 * 32 * 3); ground[0] = 20; ground[2] = 1; ground[4] = 1; ground.fill(150, 6);
+  files.set("Tiles/ground.tst", ground);
+  files.set("Boards/collide.brd", unwrap(writeBoard(built.board)));
+  const byKey = new Map([...files].map(([path, bytes]) => [assetKey(path), bytes]));
+  const index = createAssetIndex([...files.keys()]);
+  const readBoardResult = hydrateBoard(assetKey("Boards/collide.brd"), byKey.get(assetKey("Boards/collide.brd")), index, PACKAGE_ROOT, byKey);
+  if (readBoardResult.value === undefined) throw new Error(readBoardResult.error?.message ?? readBoardResult.missing ?? "board did not hydrate");
+  const board = readBoardResult.value.board;
+  const attempt = (currentBoard) => {
+    const sprites = hydrateSprites({ board: currentBoard, players: [{ id: "hero", kind: "player", source: "hero.tem", x: 264, y: 320, layer: 1, controlled: true }] });
+    enqueueDirectionMove(sprites, "hero", "E", 1);
+    const events = runMovementPhase(sprites, currentBoard, 0, { pixelMovement: 1 });
+    return { x: sprites.players[0]?.x, blocked: events.some(({ type }) => type === "blocked") };
+  };
+  const withSolid = attempt(board);
+  const withoutSolid = attempt({ ...board, vectors: (board.vectors ?? []).filter((vector) => vector.type !== 1) });
+  return { startX: 264, withSolid, withoutSolid, vectors: board.vectors.length };
+}

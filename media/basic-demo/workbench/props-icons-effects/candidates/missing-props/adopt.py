@@ -75,6 +75,31 @@ def drop_shadow(image: Image.Image) -> Image.Image:
     return image
 
 
+def trim_shadow_remnants(image: Image.Image) -> Image.Image:
+    """Remove bluish ground shadow left beside/between the feet, keeping outline pixels next to coloured art."""
+    width, height = image.size
+    pixels = image.load()
+    saturated = []
+    for y in range(height):
+        for x in range(width):
+            r, g, b, a = pixels[x, y]
+            if a and max(r, g, b) - min(r, g, b) > 40 and max(r, g, b) > 70:
+                saturated.append((x, y))
+    near = set()
+    for x, y in saturated:
+        for dy in range(-2, 3):
+            for dx in range(-2, 3):
+                near.add((x + dx, y + dy))
+    for y in range(height):
+        for x in range(width):
+            r, g, b, a = pixels[x, y]
+            if not a or (x, y) in near:
+                continue
+            if max(r, g, b) - min(r, g, b) < 30 and b >= r - 3 and max(r, g, b) < 125:
+                pixels[x, y] = (r, g, b, 0)
+    return image
+
+
 def art_box(image: Image.Image) -> tuple[int, int, int, int]:
     """Bounding box of the coloured artwork: drop the flat bluish contact shadow below the feet."""
     width, height = image.size
@@ -133,7 +158,7 @@ def supplied_frames() -> dict[str, tuple[int, int, int, int]]:
 
 def main():
     raw = Image.open(RAW)
-    cut = key_enclosed_background(matte(raw))
+    cut = trim_shadow_remnants(key_enclosed_background(matte(raw)))
     cut.save(HERE / "market-stall-matted.png", optimize=True)
     sizes = {}
     for cells in (2, 3):
@@ -158,20 +183,7 @@ def main():
         sheet.alpha_composite(stall, (x, 120 * factor + 20 - stall.height))
         draw.text((x, 4), "generated market stall (3x3)", fill="white")
         sheet.convert("RGB").save(HERE / f"comparison-{factor}x.png", optimize=True)
-    record = {
-        "candidate": "market-stall",
-        "status": "draft candidate; not in a release pack",
-        "source": "OpenAI Codex built-in image_gen, reference-guided",
-        "session": "01a24694-2ef0-7c20-b1ff-b7401bd924ec",
-        "agentModel": "gpt-6.1-terra",
-        "references": ["media/basic-demo/reference/street-props-a.png", "media/basic-demo/reference/street-props-b.png", "media/basic-demo/Bitmap/epic-33-street-props-atlas.png"],
-        "prompt": "market-stall.prompt.txt",
-        "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)",
-        "modifications": "background matte, crop, BOX downscale to the 32 px grid, 32-colour quantisation; see adopt.py",
-        "inputs": "the attached supplied street-prop sheets and atlas, used as visual references; not redistributed",
-        "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); no independent clearance claimed",
-    }
-    (HERE / "provenance.json").write_text(json.dumps(record, indent=2) + "\n")
+    # provenance.json is maintained by hand; this script never rewrites the record.
     print("wrote", sorted(p.name for p in HERE.glob("*.png")))
 
 
