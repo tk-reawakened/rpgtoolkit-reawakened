@@ -352,3 +352,22 @@ that still resolves the action and render. Logged exception in `battle-action-ef
 `guardrail-exception: fast-test #4667`, bound 1.5 s, reason that any cheaper recorder/unit proof would
 miss the legal-menu→target→action→refresh→pinned-render path. Enhancement #4667 tracks a shared/faster
 battle rig. Heal/support screen cases are under 1 s individually.
+
+Review fixes after a750f17444: `actionEffect(file, fighter)` is a separate action-only hook; the
+legacy `animate` stance/action callback is unchanged. `requestEffect` resolves the supplied fighter
+through the live roster and rejects an unknown slot; it rejects while the presentation is inactive
+and `begin` clears pending/id state. Docs state the true order: after HP/SMP/consume, before the
+action program, pre-status for specials.
+
+Screen tests now assert the pinned animation's exact slot x/y and compare against the **same resolved
+action with the effect hidden/re-rendered**, not a pre-action frame. Screenshot writes are opt-in
+(`BATTLE_ACTION_EFFECTS_RECORD=1`). Measured individually after the final code edit: attack 1.05 s,
+heal 1.06 s, support 1.10 s; all three carry the fast-test exception #4667 (bound 1.5 s each).
+
+Latest review pass: requestEffect resolves the passed fighter against the live roster and rejects an
+unknown slot; `on == 0` rejects while inactive and `begin` clears pending/id; the docs now state the
+real pre-status order. Screen tests assert exact x/y and compare the same action with the effect hidden;
+screenshot writes are opt-in. Individual durations after final edits: 1.05/1.04/1.11 s, all under the
+logged #4667 1.5 s fast-test exception. Remaining test debt: enemy-AI target and prior-target
+displacement, battle-boundary stale request, and replacement/cleanup cases still need focused tests;
+the implementation covers the corresponding guards but those cases are not claimed as proven.
