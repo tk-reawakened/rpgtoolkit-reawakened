@@ -1,6 +1,6 @@
 {
   "format": "pixel-art-studio-packed-v1",
-  "image": "files/Bitmap/battle/wolf/atlas.png",
+  "image": "Bitmap/battle/wolf/atlas.png",
   "tile_size": 64,
   "size": [
     192,

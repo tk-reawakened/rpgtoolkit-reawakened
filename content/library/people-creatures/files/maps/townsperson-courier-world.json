@@ -1,6 +1,6 @@
 {
   "format": "pixel-art-studio-packed-v1",
-  "image": "files/Bitmap/characters/townsperson-courier/atlas.png",
+  "image": "Bitmap/characters/townsperson-courier/atlas.png",
   "tile_size": 32,
   "size": [
     128,

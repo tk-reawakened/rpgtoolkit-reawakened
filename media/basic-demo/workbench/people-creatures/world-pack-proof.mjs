@@ -11,7 +11,7 @@ import {
 import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
 import { rasterize } from "../../../../packages/core/src/raster/raster.ts";
 
-const pack = process.argv[2] ?? "content/library/people-creatures";
+const pack = process.argv[2] ?? "content/library/people-creatures/files";
 const out = "media/basic-demo/workbench/people-creatures/proof/playback/world";
 mkdirSync(out, { recursive: true });
 const files = new Map(); const paths = [];

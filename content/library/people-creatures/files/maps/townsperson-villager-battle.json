@@ -1,6 +1,6 @@
 {
   "format": "pixel-art-studio-packed-v1",
-  "image": "files/Bitmap/battle/townsperson-villager/atlas.png",
+  "image": "Bitmap/battle/townsperson-villager/atlas.png",
   "tile_size": 64,
   "size": [
     192,

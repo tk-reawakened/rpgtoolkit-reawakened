@@ -1,6 +1,6 @@
 {
   "format": "pixel-art-studio-packed-v1",
-  "image": "files/Bitmap/creatures/golem/atlas.png",
+  "image": "Bitmap/creatures/golem/atlas.png",
   "tile_size": 32,
   "size": [
     128,
