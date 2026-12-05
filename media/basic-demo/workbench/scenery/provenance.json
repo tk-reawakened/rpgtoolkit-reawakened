@@ -1,0 +1,42 @@
+{
+  "note": "Where the supplied scenery reference sheets came from, from the repository's own records.",
+  "found": "2026-12-05 by StarterScenery while reviewing the original Codex session for Epic 33.",
+  "sheets": {
+    "street-and-masonry.png": {
+      "record": "~/.codex/sessions/2026/12/03/rollout-2026-12-03T18-54-59-01a23e8c-1b72-7253-9891-d80229060632.jsonl",
+      "evidence": "The session's shell log copies a clipboard-pasted image to media/basic-demo/reference/street-and-masonry.png: `cp /var/folders/.../codex-clipboard-71137d6c-....png \"$kit/reference/street-and-masonry.png\"`.",
+      "conclusion": "Entered the repository as an image Jensen pasted into the session on 2026-12-03. The generation tool, prompt and service terms are not in the Codex record: the image arrived already made. Missing terms are not evidence of forbidden reuse; the owner has directed that this art is used, not replaced."
+    },
+    "landscape-and-water.png": {
+      "record": "same session",
+      "evidence": "`cp /var/folders/.../codex-clipboard-273a8e06-....png \"$kit/reference/landscape-and-water.png\"`.",
+      "conclusion": "Same as above: supplied from the clipboard, external to the recorded session."
+    },
+    "mums-house.png": {
+      "record": "same session",
+      "evidence": "`unzip -p \"$out/epic-33-house-pixel-art-studio.zip\" house-study/mums-house-reference.png > \"$kit/reference/mums-house.png\"` - extracted from the supplied Pixel Art Studio house study zip.",
+      "conclusion": "Derived from supplied material in the same session; the README already records OpenAI image generation for it."
+    },
+    "finished-buildings.png": {
+      "record": "media/basic-demo/README.md",
+      "evidence": "The README records that Jensen supplied the finished buildings and architecture pieces after the Gemini design exploration.",
+      "conclusion": "Supplied by Jensen; service recorded as Gemini, prompts not archived."
+    }
+  },
+  "generated-additions": {
+    "service": "OpenAI image generation through Codex CLI 0.166.0 (headless `codex exec`, image-generation tool)",
+    "record": "media/basic-demo/workbench/scenery/prompts/*.txt and materials.json",
+    "sessions": {
+      "buildings-1": "01a2466f-ddd3-7e61-b84b-0490726bbd14",
+      "trees": "01a24673-30e7-7842-9979-009f5591cd59",
+      "nature-small": "01a24673-30e7-7d33-88c2-2a0ad8158d3e",
+      "cave-props": "01a24673-30e7-7cf2-9b83-1308c82875e7",
+      "furniture-cottage": "01a24673-c628-77f0-9987-79af294b581c",
+      "furniture-shop": "01a24673-c627-7e82-b19f-cfcc2c863848",
+      "furniture-home": "01a24673-c628-7c11-92d6-be71f897c588",
+      "openings": "01a24674-a1a4-7643-800a-cc09417b8450",
+      "terrain-materials": "01a2468d-69a7-74d3-8930-fff2b178c090",
+      "wall-materials": "01a2468d-69a7-7ee0-8256-7b9777fcf8c7"
+    }
+  }
+}

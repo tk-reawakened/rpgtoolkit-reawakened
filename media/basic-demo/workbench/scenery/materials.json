@@ -1,0 +1,151 @@
+{
+ "generated": {
+  "cave-floor": {
+   "prompt": "prompts/terrain-materials.txt",
+   "sheet": "terrain-materials.png",
+   "square": 9
+  },
+  "cave-wall": {
+   "prompt": "prompts/wall-materials.txt",
+   "sheet": "wall-materials.png",
+   "square": 2
+  },
+  "sand": {
+   "prompt": "prompts/terrain-materials.txt",
+   "sheet": "terrain-materials.png",
+   "square": 2
+  },
+  "tile-floor": {
+   "prompt": "prompts/terrain-materials.txt",
+   "sheet": "terrain-materials.png",
+   "square": 8
+  },
+  "wood-floor": {
+   "prompt": "prompts/terrain-materials.txt",
+   "sheet": "terrain-materials.png",
+   "square": 7
+  }
+ },
+ "materials": {
+  "asphalt": {
+   "source": "supplied",
+   "tiles": [
+    "asphalt"
+   ],
+   "variants": 1
+  },
+  "cave-floor": {
+   "source": "generated",
+   "variants": 1
+  },
+  "cave-wall": {
+   "source": "generated",
+   "variants": 1
+  },
+  "dirt": {
+   "source": "supplied",
+   "tiles": [
+    "dirt"
+   ],
+   "variants": 1
+  },
+  "grass": {
+   "source": "supplied",
+   "tiles": [
+    "grass",
+    "grass-tufts",
+    "white-flowers",
+    "yellow-flowers"
+   ],
+   "variants": 4
+  },
+  "paving": {
+   "source": "supplied",
+   "tiles": [
+    "brick-road",
+    "sidewalk-slab"
+   ],
+   "variants": 2
+  },
+  "sand": {
+   "source": "generated",
+   "variants": 1
+  },
+  "stone": {
+   "source": "supplied",
+   "tiles": [
+    "stone"
+   ],
+   "variants": 1
+  },
+  "tile-floor": {
+   "source": "generated",
+   "variants": 1
+  },
+  "water": {
+   "source": "supplied",
+   "tiles": [
+    "water-fill",
+    "water-ripples"
+   ],
+   "variants": 2
+  },
+  "wood-floor": {
+   "source": "generated",
+   "variants": 1
+  }
+ },
+ "supplied": {
+  "asphalt": {
+   "frame": "asphalt-road",
+   "set": "terrain-samples"
+  },
+  "brick-road": {
+   "frame": "brick-road",
+   "set": "terrain-samples"
+  },
+  "dirt": {
+   "derivation": "interior 44% of the tile scaled to 32, then 2px wrap blend",
+   "frame": "dirt-trail",
+   "set": "terrain-samples"
+  },
+  "grass": {
+   "frame": "grass",
+   "set": "terrain-samples"
+  },
+  "grass-tufts": {
+   "frame": "grass-tufts",
+   "set": "terrain-samples"
+  },
+  "sidewalk-slab": {
+   "frame": "sidewalk-slab",
+   "set": "terrain-samples"
+  },
+  "stone": {
+   "frame": "pale-stone-fill",
+   "set": "terrain-samples"
+  },
+  "terrain-materials.png": {
+   "sha256": "de7f981dcd574f654629ad640ee758eab00c5d045b5cb5a3c631b4b60129fc2a"
+  },
+  "wall-materials.png": {
+   "sha256": "43c8abff30966a45dc5ec02bb058c837f3ab82080ef1a376d1b2567d88b38d76"
+  },
+  "water-fill": {
+   "frame": "water-fill",
+   "set": "terrain-samples"
+  },
+  "water-ripples": {
+   "frame": "water-ripples",
+   "set": "terrain-samples"
+  },
+  "white-flowers": {
+   "frame": "white-flowers",
+   "set": "terrain-samples"
+  },
+  "yellow-flowers": {
+   "frame": "yellow-flowers",
+   "set": "terrain-samples"
+  }
+ }
+}

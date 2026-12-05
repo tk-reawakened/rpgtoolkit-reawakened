@@ -1,0 +1,255 @@
+contract: tileset
+version: 1.0.0-pre.2
+name: "Cave terrain"
+expects: {projection: 2d, cellSize: [32, 32]}
+tiles:
+  - {tile: Tiles/library/scenery/terrain-cave/cave-floor-1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/cave-wall-1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s0w1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s1w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s1w1-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s1w1-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s0w1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w0-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w0-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se0-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se0-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se1-sw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se1-sw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s0w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s0w1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s0w1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w0-ne0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w0-ne1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne0-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne0-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne1-se0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne1-se1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+  - {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+terrains:
+  - id: floor-in-cave-wall
+    name: "Floor in cave wall"
+    resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}
+    neighbours: blob-8
+    coverage: complete
+    sync: independent
+    rules:
+      - id: n0e0s0w0
+        when: {n: other, e: other, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s0w0.tkrtle}
+      - id: n0e0s0w1
+        when: {n: other, e: other, s: other, w: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s0w1.tkrtle}
+      - id: n0e0s1w0
+        when: {n: other, e: other, s: same, w: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s1w0.tkrtle}
+      - id: n0e0s1w1-sw0
+        when: {n: other, e: other, s: same, w: same, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s1w1-sw0.tkrtle}
+      - id: n0e0s1w1-sw1
+        when: {n: other, e: other, s: same, w: same, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s1w1-sw1.tkrtle}
+      - id: n0e1s0w0
+        when: {n: other, e: same, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s0w0.tkrtle}
+      - id: n0e1s0w1
+        when: {n: other, e: same, s: other, w: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s0w1.tkrtle}
+      - id: n0e1s1w0-se0
+        when: {n: other, e: same, s: same, w: other, se: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w0-se0.tkrtle}
+      - id: n0e1s1w0-se1
+        when: {n: other, e: same, s: same, w: other, se: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w0-se1.tkrtle}
+      - id: n0e1s1w1-se0-sw0
+        when: {n: other, e: same, s: same, w: same, se: other, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se0-sw0.tkrtle}
+      - id: n0e1s1w1-se0-sw1
+        when: {n: other, e: same, s: same, w: same, se: other, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se0-sw1.tkrtle}
+      - id: n0e1s1w1-se1-sw0
+        when: {n: other, e: same, s: same, w: same, se: same, sw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se1-sw0.tkrtle}
+      - id: n0e1s1w1-se1-sw1
+        when: {n: other, e: same, s: same, w: same, se: same, sw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se1-sw1.tkrtle}
+      - id: n1e0s0w0
+        when: {n: same, e: other, s: other, w: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s0w0.tkrtle}
+      - id: n1e0s0w1-nw0
+        when: {n: same, e: other, s: other, w: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s0w1-nw0.tkrtle}
+      - id: n1e0s0w1-nw1
+        when: {n: same, e: other, s: other, w: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s0w1-nw1.tkrtle}
+      - id: n1e0s1w0
+        when: {n: same, e: other, s: same, w: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w0.tkrtle}
+      - id: n1e0s1w1-sw0-nw0
+        when: {n: same, e: other, s: same, w: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw0-nw0.tkrtle}
+      - id: n1e0s1w1-sw0-nw1
+        when: {n: same, e: other, s: same, w: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw0-nw1.tkrtle}
+      - id: n1e0s1w1-sw1-nw0
+        when: {n: same, e: other, s: same, w: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw1-nw0.tkrtle}
+      - id: n1e0s1w1-sw1-nw1
+        when: {n: same, e: other, s: same, w: same, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw1-nw1.tkrtle}
+      - id: n1e1s0w0-ne0
+        when: {n: same, e: same, s: other, w: other, ne: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w0-ne0.tkrtle}
+      - id: n1e1s0w0-ne1
+        when: {n: same, e: same, s: other, w: other, ne: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w0-ne1.tkrtle}
+      - id: n1e1s0w1-ne0-nw0
+        when: {n: same, e: same, s: other, w: same, ne: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne0-nw0.tkrtle}
+      - id: n1e1s0w1-ne0-nw1
+        when: {n: same, e: same, s: other, w: same, ne: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne0-nw1.tkrtle}
+      - id: n1e1s0w1-ne1-nw0
+        when: {n: same, e: same, s: other, w: same, ne: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne1-nw0.tkrtle}
+      - id: n1e1s0w1-ne1-nw1
+        when: {n: same, e: same, s: other, w: same, ne: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne1-nw1.tkrtle}
+      - id: n1e1s1w0-ne0-se0
+        when: {n: same, e: same, s: same, w: other, ne: other, se: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne0-se0.tkrtle}
+      - id: n1e1s1w0-ne0-se1
+        when: {n: same, e: same, s: same, w: other, ne: other, se: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne0-se1.tkrtle}
+      - id: n1e1s1w0-ne1-se0
+        when: {n: same, e: same, s: same, w: other, ne: same, se: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne1-se0.tkrtle}
+      - id: n1e1s1w0-ne1-se1
+        when: {n: same, e: same, s: same, w: other, ne: same, se: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne1-se1.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se0-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: other, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne0-se1-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: other, se: same, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se0-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: other, sw: same, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw0-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: other, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw0-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: other, nw: same}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw1-nw0
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: other}
+        use: {tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}
+      - id: n1e1s1w1-ne1-se1-sw1-nw1
+        when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: same}
+        variants:
+          - {tile: Tiles/library/scenery/terrain-cave/cave-floor-1.tkrtle, weight: 1}
+outputBinding:
+  target: Tiles/library/scenery/terrain-cave.tst
+  detail: 1
+  slots:
+    - {slot: 1, tile: Tiles/library/scenery/terrain-cave/cave-floor-1.tkrtle}
+    - {slot: 2, tile: Tiles/library/scenery/terrain-cave/cave-wall-1.tkrtle}
+    - {slot: 3, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s0w0.tkrtle}
+    - {slot: 4, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s0w1.tkrtle}
+    - {slot: 5, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s1w0.tkrtle}
+    - {slot: 6, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s1w1-sw0.tkrtle}
+    - {slot: 7, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s1w1-sw1.tkrtle}
+    - {slot: 8, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s0w0.tkrtle}
+    - {slot: 9, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s0w1.tkrtle}
+    - {slot: 10, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w0-se0.tkrtle}
+    - {slot: 11, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w0-se1.tkrtle}
+    - {slot: 12, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se0-sw0.tkrtle}
+    - {slot: 13, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se0-sw1.tkrtle}
+    - {slot: 14, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se1-sw0.tkrtle}
+    - {slot: 15, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se1-sw1.tkrtle}
+    - {slot: 16, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s0w0.tkrtle}
+    - {slot: 17, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s0w1-nw0.tkrtle}
+    - {slot: 18, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s0w1-nw1.tkrtle}
+    - {slot: 19, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w0.tkrtle}
+    - {slot: 20, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw0-nw0.tkrtle}
+    - {slot: 21, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw0-nw1.tkrtle}
+    - {slot: 22, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw1-nw0.tkrtle}
+    - {slot: 23, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw1-nw1.tkrtle}
+    - {slot: 24, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w0-ne0.tkrtle}
+    - {slot: 25, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w0-ne1.tkrtle}
+    - {slot: 26, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne0-nw0.tkrtle}
+    - {slot: 27, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne0-nw1.tkrtle}
+    - {slot: 28, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne1-nw0.tkrtle}
+    - {slot: 29, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne1-nw1.tkrtle}
+    - {slot: 30, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne0-se0.tkrtle}
+    - {slot: 31, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne0-se1.tkrtle}
+    - {slot: 32, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne1-se0.tkrtle}
+    - {slot: 33, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne1-se1.tkrtle}
+    - {slot: 34, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle}
+    - {slot: 35, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle}
+    - {slot: 36, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle}
+    - {slot: 37, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle}
+    - {slot: 38, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle}
+    - {slot: 39, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle}
+    - {slot: 40, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle}
+    - {slot: 41, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle}
+    - {slot: 42, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle}
+    - {slot: 43, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle}
+    - {slot: 44, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle}
+    - {slot: 45, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle}
+    - {slot: 46, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle}
+    - {slot: 47, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle}
+    - {slot: 48, tile: Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle}

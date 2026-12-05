@@ -1,0 +1,120 @@
+contract: asset-pack
+version: 1.0.0-pre.1
+name: "Scenery: cave dressing"
+projection: 2d
+grid: {tileWidth: 32, tileHeight: 32}
+sources:
+  - {id: cave, file: Bitmap/library/scenery/cave-dressing.png, transparent: {mode: alpha}}
+assets:
+  - id: stalagmite-cluster
+    name: "Stalagmite cluster"
+    category: "Cave dressing"
+    kind: prop
+    anchor: {x: 32, y: 53, snap: bottom-center}
+    visuals:
+      - {source: cave, rect: [147, 0, 64, 54]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-27, -23], [27, -23], [27, 0], [-27, 0]]
+  - id: stalagmite-tall
+    name: "Tall stalagmite"
+    category: "Cave dressing"
+    kind: prop
+    anchor: {x: 23, y: 55, snap: bottom-center}
+    visuals:
+      - {source: cave, rect: [98, 0, 47, 56]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-18, -16], [19, -16], [19, 0], [-18, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-14, -55], [15, -55], [15, -16], [-14, -16]]
+  - id: crystals-blue
+    name: "Blue crystals"
+    category: "Cave dressing"
+    kind: prop
+    anchor: {x: 28, y: 47, snap: bottom-center}
+    visuals:
+      - {source: cave, rect: [271, 0, 56, 48]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-22, -21], [22, -21], [22, 0], [-22, 0]]
+  - id: crystals-amber
+    name: "Amber crystals"
+    category: "Cave dressing"
+    kind: prop
+    anchor: {x: 28, y: 47, snap: bottom-center}
+    visuals:
+      - {source: cave, rect: [213, 0, 56, 48]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-22, -21], [22, -21], [22, 0], [-22, 0]]
+  - id: mushrooms-glow
+    name: "Glow mushrooms"
+    category: "Cave dressing"
+    kind: prop
+    anchor: {x: 24, y: 37, snap: bottom-center}
+    visuals:
+      - {source: cave, rect: [437, 0, 48, 38]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-14, -10], [14, -10], [14, 0], [-14, 0]]
+  - id: mushrooms-red
+    name: "Red mushrooms"
+    category: "Cave dressing"
+    kind: prop
+    anchor: {x: 23, y: 36, snap: bottom-center}
+    visuals:
+      - {source: cave, rect: [0, 76, 47, 37]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-14, -10], [15, -10], [15, 0], [-14, 0]]
+  - id: rubble-pile
+    name: "Rubble pile"
+    category: "Cave dressing"
+    kind: prop
+    anchor: {x: 32, y: 38, snap: bottom-center}
+    visuals:
+      - {source: cave, rect: [371, 0, 64, 39]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-29, -20], [29, -20], [29, 0], [-29, 0]]
+  - id: mine-support
+    name: "Mine support frame"
+    category: "Cave dressing"
+    kind: stamp
+    anchor: {x: 48, y: 73, snap: bottom-center}
+    visuals:
+      - {source: cave, rect: [0, 0, 96, 74]}
+    solid:
+      - label: Footprint 1
+        closed: true
+        points: [[-48, -12], [-31, -12], [-31, 0], [-48, 0]]
+      - label: Footprint 2
+        closed: true
+        points: [[31, -12], [48, -12], [48, 0], [31, 0]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-48, -73], [48, -73], [48, -8], [-48, -8]]
+  - id: mine-lantern
+    name: "Hanging mine lantern"
+    category: "Cave dressing"
+    kind: prop
+    anchor: {x: 20, y: 47, snap: bottom-center}
+    visuals:
+      - {source: cave, rect: [329, 0, 40, 48]}
+    solid:
+      - label: Footprint
+        closed: true
+        points: [[-6, -6], [6, -6], [6, 0], [-6, 0]]

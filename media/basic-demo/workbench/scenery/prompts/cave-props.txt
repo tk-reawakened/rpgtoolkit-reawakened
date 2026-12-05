@@ -1,0 +1,14 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: a production sprite sheet of NINE cave and underground dressing objects for a 2D pixel-art RPG, laid out as a loose 3-column by 3-row arrangement. Match EXACTLY the art style, pixel density, outline treatment, palette warmth and lighting of the attached reference image(s): chunky painterly pixel art like modern farming/adventure RPGs, dark selective outlines, rich saturated colour, warm light from the upper left, soft contact edges. View: top-down three-quarter (camera slightly above, front faces visible). Every object is a separate, fully visible, original design, centred in its own roomy cell with at least 40 pixels of flat empty background around it in every direction (objects never touch each other or the image edge). Plain flat solid dark slate-blue background (#3a4252) everywhere: no gradient, no vignette, no floor or ground plane under objects, no cast shadows onto the background, no text, no letters, no numbers, no labels, no grid lines, no borders, no watermark. Do not reproduce any existing game, brand or character.
+
+Objects, left to right, top row then middle row then bottom row:
+1. STALAGMITE CLUSTER: three grey-brown stalagmites of different heights rising from a small rocky base.
+2. TALL STALAGMITE: one tall thick stalagmite with a rounded dripping tip.
+3. BLUE CRYSTALS: a cluster of glowing blue crystals growing from a dark rock base.
+4. AMBER CRYSTALS: a cluster of glowing amber-orange crystals growing from a dark rock base.
+5. GLOW MUSHROOMS: a group of bioluminescent teal mushrooms of different sizes.
+6. RED MUSHROOMS: a group of red-capped white-spotted woodland mushrooms.
+7. RUBBLE PILE: a pile of fallen grey rocks and rubble.
+8. MINE SUPPORT: a free-standing wooden mine support frame (two vertical posts and a crossbeam with iron brackets), seen from the front.
+9. HANGING MINE LANTERN: an iron mine lantern hanging from a short wooden bracket post, with a warm glow.

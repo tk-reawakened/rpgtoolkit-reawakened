@@ -1,0 +1,130 @@
+"""Build proof/style-comparison.png: the supplied artwork beside everything new, at game scale.
+
+Run from this folder after the build scripts:
+
+    python compare.py
+
+The left half is the supplied archive (the source of truth for the look); the right half is
+what this release adds. Both are shown at the shipped 32-pixel cell size, one-to-one.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+HERE = Path(__file__).resolve().parent
+MEDIA = HERE.parents[1]
+OUT = HERE / "proof" / "style-comparison.png"
+SPRITES = json.loads((HERE / "sprites.json").read_text())["sprites"]
+CELL = 32
+PAD = 12
+LABEL = 14
+
+
+def crop_from(atlas: Path, rect) -> Image.Image:
+    image = Image.open(atlas).convert("RGBA")
+    return image.crop((rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]))
+
+
+def tile_set(name: str) -> Image.Image:
+    tile = Image.open(HERE / "materials" / f"{name}.png").convert("RGBA")
+    out = Image.new("RGBA", (CELL * 3, CELL * 3))
+    for y in range(3):
+        for x in range(3):
+            out.paste(tile, (x * CELL, y * CELL))
+    return out
+
+
+def sprite(name: str) -> Image.Image:
+    meta = SPRITES[name]
+    rel = Path(meta["atlas"])
+    candidates = sorted((HERE.parents[3] / "content" / "library").glob(f"*/files/{rel.as_posix()}"))
+    if not candidates:
+        raise SystemExit(f"atlas not found for {name}: {rel}")
+    return crop_from(candidates[0], meta["rect"])
+
+
+def strip(items, title, width):
+    """Lay a strip out with wrapping, so no item is ever cropped at the plate edge."""
+    positions, x, row, row_height = [], PAD, 0, 0
+    for label, image in items:
+        cell_width = max(image.width, 96)
+        if x + cell_width > width - PAD:
+            x, row, row_height = PAD, row + 1, 0
+        positions.append((label, image, x, row))
+        row_height = max(row_height, image.height)
+        x += cell_width + PAD
+    height = (row + 1) * (max(row_height, CELL * 3) + LABEL + PAD)
+    out = Image.new("RGBA", (width, height), (28, 32, 44, 255))
+    draw = ImageDraw.Draw(out)
+    draw.text((PAD, 2), title, fill=(255, 220, 120, 255))
+    # Recompute row tops: each row is as tall as its tallest item.
+    tops, current, tallest = [], LABEL, 0
+    row_items = {}
+    for _label, image, _x, item_row in positions:
+        row_items.setdefault(item_row, []).append(image.height)
+    for item_row in sorted(row_items):
+        tops.append(current)
+        current += max(max(row_items[item_row]), CELL * 3) + LABEL + PAD
+    for label, image, x, item_row in positions:
+        out.alpha_composite(image, (x, tops[item_row]))
+        draw.text((x, tops[item_row] + max(image.height, CELL * 3) + 1), label, fill=(220, 220, 220, 255))
+    return out
+
+
+supplied = [
+    ("supplied grass", tile_set("grass")),
+    ("supplied dirt", tile_set("dirt")),
+    ("supplied water", tile_set("water-fill")),
+    ("supplied paving", tile_set("brick-road")),
+    ("supplied stone", tile_set("stone")),
+    ("supplied cafe", crop_from(MEDIA / "Bitmap/epic-33-architecture-atlas.png", [256, 0, 160, 160])),
+    ("supplied house", crop_from(MEDIA / "Bitmap/epic-33-architecture-atlas.png", [0, 160, 288, 192])),
+    ("supplied wall", crop_from(MEDIA / "Bitmap/epic-33-architecture-atlas.png", [384, 416, 96, 96])),
+]
+added_terrain = [
+    ("new sand", tile_set("sand")),
+    ("new wood floor", tile_set("wood-floor")),
+    ("new tile floor", tile_set("tile-floor")),
+    ("new cave floor", tile_set("cave-floor")),
+    ("new cave wall", tile_set("cave-wall")),
+]
+added_art = [
+    ("new cottage", sprite("timber-cottage")),
+    ("new inn", sprite("stone-inn")),
+    ("new clubhouse", sprite("clubhouse")),
+    ("new cave mouth", sprite("cave-entrance")),
+    ("new shelter", sprite("woodland-shelter")),
+]
+added_nature = [
+    ("new pine", sprite("pine")),
+    ("new birch", sprite("birch")),
+    ("new autumn oak", sprite("autumn-oak")),
+    ("new dead tree", sprite("dead-tree")),
+    ("new boulder", sprite("boulder")),
+]
+added_furniture = [
+    ("new fireplace", sprite("fireplace-stone")),
+    ("new bookshelf", sprite("bookshelf-tall")),
+    ("new bar", sprite("bar-counter-taps")),
+    ("new bed", sprite("bed-single-quilt")),
+    ("new fridge", sprite("fridge-green")),
+]
+width = 1240
+strips = [
+    strip(supplied, "SUPPLIED ARCHIVE ARTWORK (the source of truth for this style)", width),
+    strip(added_terrain, "ADDED: surfaces with no supplied design (generated, reference-guided)", width),
+    strip(added_art, "ADDED: new building assemblies, same scale and palette", width),
+    strip(added_nature, "ADDED: trees and rocks", width),
+    strip(added_furniture, "ADDED: interior furnishings", width),
+]
+height = sum(image.height for image in strips)
+plate = Image.new("RGBA", (width, height), (28, 32, 44, 255))
+y = 0
+for image in strips:
+    plate.alpha_composite(image, (0, y))
+    y += image.height
+plate.convert("RGB").save(OUT)
+print(OUT, plate.size)

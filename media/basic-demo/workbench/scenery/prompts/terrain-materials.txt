@@ -1,0 +1,17 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: a texture sheet of TEN seamless, tileable terrain material squares for a top-down 2D pixel-art RPG, laid out as a neat 5-column by 2-row grid of equal squares with about 24 pixels of flat dark slate-blue (#3a4252) space between them. No borders, no labels, no text.
+
+Match EXACTLY the art style, detail density, palette, lighting and pixel-cluster size of the attached reference sheets: these are terrain textures from the same game. Rich, hand-painted-looking pixel clusters, three to four distinct tones per material, fine speckle, no large smooth gradients, no photographic noise, no visible highlighting or shadowing at the edges of a square, no vignette, no shadows between squares. Each square must be usable as a repeating tile.
+
+The ten squares, left to right, top row then bottom row:
+1. LUSH GRASS: deep grassy green with mid-green clumps, a few darker blades and tiny lighter tufts.
+2. PACKED DIRT: warm brown soil with small pebbles, darker patches and a few cracks.
+3. PALE SAND: warm pale sand with fine speckles and faint wind ripples.
+4. COBBLESTONE: irregular grey flagstones with dark mortar joints.
+5. WATER: deep blue water with lighter ripples and a few small glints, no foam, no shore.
+6. ASPHALT: dark blue-grey road surface with fine speckle, a few patches and a faint crack.
+7. BRICK PAVING: warm terracotta running-bond bricks with dark joints.
+8. WOOD FLOOR: honey-brown floor planks with grain lines and dark joints.
+9. TILED FLOOR: staggered cream and sage floor tiles with light grout lines.
+10. CAVE FLOOR: dark violet-grey rock with gravel, small stones and fine cracks.
