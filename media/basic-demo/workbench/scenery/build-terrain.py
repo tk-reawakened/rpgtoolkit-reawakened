@@ -64,9 +64,14 @@ def code(bits) -> str:
 
 
 def window(bits) -> np.ndarray:
+    """Build the effective blob-8 window; diagonals matter only with both cardinals."""
     g = np.ones((3, 3), bool)
     for name, (dr, dc) in OFFSETS.items():
         g[1 + dr, 1 + dc] = bool(bits.get(name, 0))
+    for diagonal, (first, second) in DIAG.items():
+        if not (bits.get(first, 0) and bits.get(second, 0)):
+            dr, dc = OFFSETS[diagonal]
+            g[1 + dr, 1 + dc] = False
     return g
 
 

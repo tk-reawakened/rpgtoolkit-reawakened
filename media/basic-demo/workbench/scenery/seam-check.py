@@ -100,10 +100,16 @@ def all_cells():
 
 
 def window(inside: bool, bits: dict) -> np.ndarray:
-    g = np.zeros((3, 3), bool)
+    """Independent 3x3 source window under the reduced blob-8 contract."""
+    g = np.zeros((3, 3), dtype=bool)
     g[1, 1] = inside
-    for name, (dr, dc) in bt.OFFSETS.items():
+    for name in bt.CARD:
+        dr, dc = bt.OFFSETS[name]
         g[1 + dr, 1 + dc] = bool(bits.get(name, 0))
+    for diagonal, (first, second) in bt.DIAG.items():
+        if bits.get(first, 0) and bits.get(second, 0):
+            dr, dc = bt.OFFSETS[diagonal]
+            g[1 + dr, 1 + dc] = bool(bits.get(diagonal, 0))
     return g
 
 
@@ -289,62 +295,70 @@ def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B):
     out = np.where((d >= 0)[..., None], tex_a, tex_b)
     band_noise = (art.tiled(art.pnoise(8, seed + 5), h, w) - 0.5) * 1.4
     if tid in ("water-on-grass", "road-on-paving", "paving-on-grass"):
-        edge_pixels = out.astype(np.uint8).copy()
-        edge_valid = np.zeros((h, w), dtype=bool)
         contour = d + band_noise
-        r = c = 2
-        bits = {
-            "n": int(pad[r - 1, c]), "e": int(pad[r, c + 1]),
-            "s": int(pad[r + 1, c]), "w": int(pad[r, c - 1]),
-            "ne": int(pad[r - 1, c + 1]), "se": int(pad[r + 1, c + 1]),
-            "sw": int(pad[r + 1, c - 1]), "nw": int(pad[r - 1, c - 1]),
-        }
-        references = reference_edges(tid, bits)
-        if references is not None:
-            row_slice, column_slice = slice(r * S, (r + 1) * S), slice(c * S, (c + 1) * S)
-            local_contour = contour[row_slice, column_slice]
-            corners = list(dict.fromkeys(
-                side.split(":")[0] for _, axis, side in references
-                if axis.startswith(("arm-", "corner-"))))
-            if corners:
-                rows, columns = np.mgrid[:S, :S]
-                positions = {"nw": (0, 0), "ne": (0, S - 1),
-                             "se": (S - 1, S - 1), "sw": (S - 1, 0)}
-                owners = np.argmin(np.stack([
-                    (rows - positions[name][0]) ** 2 + (columns - positions[name][1]) ** 2
-                    for name in corners
-                ]), axis=0)
-            gy, gx = np.gradient(local_contour)
-            for frame, axis, side in references:
-                if axis.startswith("arm-"):
-                    corner, _ = side.split(":")
-                    anchor_side = corner[1] if axis == "arm-horizontal" else corner[0]
-                    baseline, baseline_valid = reference_align(
-                        frame, local_contour, axis.removeprefix("arm-"), anchor_side
-                    )
-                    aligned, valid = reference_align(
-                        frame, local_contour, axis.removeprefix("arm-"), anchor_side, corner=corner
-                    )
-                    aligned[[0, -1], :] = baseline[[0, -1], :]
-                    aligned[:, [0, -1]] = baseline[:, [0, -1]]
-                    valid[[0, -1], :] = baseline_valid[[0, -1], :]
-                    valid[:, [0, -1]] = baseline_valid[:, [0, -1]]
-                    orientation = (np.abs(gy) >= np.abs(gx) if axis == "arm-horizontal"
-                                   else np.abs(gx) > np.abs(gy))
-                    valid &= (owners == corners.index(corner)) & orientation
-                elif axis.startswith("corner-"):
-                    corner = side
-                    aligned, valid = reference_align_corner(frame, local_contour, corner)
-                    valid &= ((owners == corners.index(corner))
-                              & (np.minimum(np.abs(gx), np.abs(gy)) >= 0.2))
-                else:
-                    aligned, valid = reference_align(frame, local_contour, axis, side)
-                local_pixels = edge_pixels[row_slice, column_slice]
-                local_valid = edge_valid[row_slice, column_slice]
-                local_pixels[valid] = aligned[valid]
-                local_valid[valid] = True
-        edge_mask = (np.abs(contour) <= 4.5) & edge_valid
-        out[edge_mask] = edge_pixels[edge_mask]
+        for tile_row in range(g.shape[0]):
+            for tile_column in range(g.shape[1]):
+                r, c = tile_row + 1, tile_column + 1
+                bits = {
+                    "n": int(pad[r - 1, c]), "e": int(pad[r, c + 1]),
+                    "s": int(pad[r + 1, c]), "w": int(pad[r, c - 1]),
+                    "ne": int(pad[r - 1, c + 1]), "se": int(pad[r + 1, c + 1]),
+                    "sw": int(pad[r + 1, c - 1]), "nw": int(pad[r - 1, c - 1]),
+                }
+                for diagonal, (first, second) in bt.DIAG.items():
+                    if not (bits[first] and bits[second]):
+                        bits.pop(diagonal)
+                references = reference_edges(tid, bits)
+                if references is None:
+                    continue
+                row_slice = slice((tile_row + 1) * S, (tile_row + 2) * S)
+                column_slice = slice((tile_column + 1) * S, (tile_column + 2) * S)
+                local_contour = contour[row_slice, column_slice]
+                local_pixels = out[row_slice, column_slice].astype(np.uint8).copy()
+                local_valid = np.zeros((S, S), dtype=bool)
+                corners = list(dict.fromkeys(
+                    side.split(":")[0] for _, axis, side in references
+                    if axis.startswith(("arm-", "corner-"))))
+                if corners:
+                    local_rows, local_columns = np.mgrid[:S, :S]
+                    positions = {"nw": (0, 0), "ne": (0, S - 1),
+                                 "se": (S - 1, S - 1), "sw": (S - 1, 0)}
+                    owners = np.argmin(np.stack([
+                        (local_rows - positions[name][0]) ** 2
+                        + (local_columns - positions[name][1]) ** 2
+                        for name in corners
+                    ]), axis=0)
+                gy, gx = np.gradient(local_contour)
+                for frame, axis, side in references:
+                    if axis.startswith("arm-"):
+                        corner, _ = side.split(":")
+                        anchor_side = corner[1] if axis == "arm-horizontal" else corner[0]
+                        baseline, baseline_valid = reference_align(
+                            frame, local_contour, axis.removeprefix("arm-"), anchor_side
+                        )
+                        aligned, valid = reference_align(
+                            frame, local_contour, axis.removeprefix("arm-"), anchor_side,
+                            corner=corner,
+                        )
+                        aligned[[0, -1], :] = baseline[[0, -1], :]
+                        aligned[:, [0, -1]] = baseline[:, [0, -1]]
+                        valid[[0, -1], :] = baseline_valid[[0, -1], :]
+                        valid[:, [0, -1]] = baseline_valid[:, [0, -1]]
+                        orientation = (np.abs(gy) >= np.abs(gx)
+                                       if axis == "arm-horizontal" else np.abs(gx) > np.abs(gy))
+                        valid &= (owners == corners.index(corner)) & orientation
+                    elif axis.startswith("corner-"):
+                        corner = side
+                        aligned, valid = reference_align_corner(frame, local_contour, corner)
+                        valid &= ((owners == corners.index(corner))
+                                  & (np.minimum(np.abs(gx), np.abs(gy)) >= 0.2))
+                    else:
+                        aligned, valid = reference_align(frame, local_contour, axis, side)
+                    local_pixels[valid] = aligned[valid]
+                    local_valid[valid] = True
+                edge_mask = (np.abs(local_contour) <= 4.5) & local_valid
+                out_slice = out[row_slice, column_slice]
+                out_slice[edge_mask] = local_pixels[edge_mask]
         return out.astype(np.uint8)
     dn = d + band_noise
     light = np.where(lit > 0.05, 1.0, 0.94)[..., None]
@@ -440,6 +454,8 @@ def reference_pair(a, b, tid: str, seed: int, style, A, B, variants, direction: 
     tiles = [reference_tile(cell, tid, seed, style, A, B, variant, cache)
              for cell, variant in zip((a, b), variants)]
     return np.concatenate(tiles, axis=1 if direction == "east" else 0)
+
+
 
 
 def main() -> int:
