@@ -58,8 +58,8 @@
   "files": [
     {
       "path": "Bitmap/library/packs/epic-33-lighting.tkrpack",
-      "bytes": 6692,
-      "sha256": "b51f00d47768842cf223350e9690d5ba33d9aef8c6fdddbd35342660ff54530b",
+      "bytes": 8714,
+      "sha256": "2d15c25a4f46fa38d76e682bed51f58acc55a4f28995a2fc4de8df9ff34e2fd3",
       "purpose": "Scene asset pack (anchors and footprints) for the supplied atlas.",
       "source": "supplied-sheets"
     },

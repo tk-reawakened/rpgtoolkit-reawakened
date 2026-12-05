@@ -225,9 +225,9 @@ def main() -> None:
             if asset.get("solid"):
                 if asset["id"] == "garden-arch":
                     lines += ["    solid:", "      - label: \"Left post\"", "        closed: true",
-                              "        points: [[-24, -8], [-14, -8], [-14, 0], [-24, 0]]",
+                              "        points: [[-24, -8], [-17, -8], [-17, 0], [-24, 0]]",
                               "      - label: \"Right post\"", "        closed: true",
-                              "        points: [[14, -8], [24, -8], [24, 0], [14, 0]]"]
+                              "        points: [[17, -8], [24, -8], [24, 0], [17, 0]]"]
                 else:
                     lines += ["    solid:", f"      - label: {json.dumps(asset['solid_label'])}", "        closed: true",
                               f"        points: {json.dumps(asset['solid'])}"]
@@ -268,9 +268,9 @@ def main() -> None:
             {"id": "archived-lighting", "version": "1.0.6"}, {"id": "world-props-additions", "version": VERSION},
             {"id": "item-icons", "version": VERSION}, {"id": "combat-effects", "version": VERSION},
         ],
-        "vehicles": [asset["id"] for asset in assets.get("archived-vehicles", [])],
-        "props": [asset["id"] for asset in assets.get("archived-street-props", []) + assets.get("archived-lighting", []) + assets.get("world-props-additions", [])],
-        "icons": [icon["id"] for icon in icon_records],
+        "vehicles": [asset["id"] for asset in assets.get("archived-vehicles", []) if asset["id"].startswith(("mums-hatchback", "touring-suv"))],
+        "props": [asset["id"] for asset in assets.get("archived-street-props", []) + assets.get("archived-lighting", []) + assets.get("world-props-additions", []) if any(token in asset["id"] for token in ("solar-bench", "potion-vending", "hydrant", "mailbox", "rune-lamp", "marker-", "market-stall", "stone-well", "garden-arch", "noticeboard"))],
+        "icons": [icon["id"] for icon in icon_records if icon["id"] in {"potion-health", "potion-magic", "potion-antidote", "herb-moonleaf", "herb-redcap", "herb-sunbell", "lunch-packed", "pendant-potential", "mascot-trophy", "chest-treasure", "action-attack", "action-heal"}],
         "effects": [effect["id"] for effect in effect_records],
         "cast": ["Hero", "Mum"],
     }

@@ -243,3 +243,20 @@ is not on this base; #4641 tall-lamp walk-behind and fore/aft vehicle collision 
 release rights for the supplied upstream art remain unresolved, so the PR stays draft and no
 unrestricted CC0 redistribution is claimed. The proof covers 12/25 icons and 2/12 additions in engine
 scenes; no broader coverage is asserted.
+
+## #4641 geometry and re-review fixes (2026-12-05)
+
+- Tall ground lamps now carry foot-triggered walk-behind (`attributes: 0`) in
+  `archived-lighting`; the rune lamp is checked behind and in front with the actor-only control.
+- `geometry_check.mjs` exercises fore/aft vehicle blocking: a hatchback blocks movement from south
+  (northward) and from north (southward), not only the original east approach.
+- The garden arch's solids leave a 34 px opening (stock actor base is 30 px); a real movement-phase
+  step walks north through it (y 360 → 40) and the check requires the traversal.
+- Effects adopt a shared per-clip crop/scale, remove border-connected navy backing, and compare
+  against the **same scene with clips disabled** rather than a flat fill; portraits were removed from
+  sampled cells. Per-frame source checks remain.
+- The theme selection is now a curated subset (8 vehicle frames, 26 props, 12 icons, 8 effects), not
+  the full six-pack inventories.
+- **Still open:** #4585 waits for the 33.2 catalog/bundle generator; action-triggered
+  attack/heal/support feedback is not implemented (the proof is explicitly a gallery); supplied-art
+  upstream rights remain unresolved; scene coverage is 2/12 additions and geometry coverage is 3.

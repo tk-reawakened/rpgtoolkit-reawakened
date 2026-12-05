@@ -66,10 +66,12 @@ Run results at the time of writing:
 - `effects_check.mjs`: all eight clips play through the engine on both backgrounds; every source frame
   is checked over both panels for at least 8 visible pixels and average contrast ≥ 20; sampled engine
   frames keep positive changed area and average contrast. Attack, heal and support are labelled
-  feedback roles in the action row; this is a representative action-feedback screen, not a full
-  combat encounter.
-- `geometry_occlusion.mjs`: actor-only control differences are asserted, and stall, well and cart are
-  checked on both sides; the tall-lamp walk-behind and fore/aft vehicle collision remain open (#4641).
+  compared against the same scene with clips disabled. Action-triggered attack/heal/support feedback
+  is still open; this is an effect gallery, not an encounter.
+- `geometry_occlusion.mjs`: actor-only control differences are asserted; the rune lamp, stall, well and
+  cart are checked on both sides.
+- `geometry_check.mjs`: real movement-phase cases block a vehicle from the front and back, block a tall
+  rune lamp, and walk an actor through the garden arch's 34 px opening.
 
 Captures are beside those scripts: `inventory-before.png`, `inventory-after.png`,
 `effects-t20.png`, `effects-t36.png`, and the scene capture in `previews/archived-scene-1x.png`.

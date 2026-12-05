@@ -70,8 +70,8 @@
   "files": [
     {
       "path": "Media/demo-theme-props.json",
-      "bytes": 4330,
-      "sha256": "dcf1034b4d68358ec68f409610155078497c17de6287321546a03851cfebd03b",
+      "bytes": 2025,
+      "sha256": "cad6bede247f2cec50b5525f4ce796e0820a14fdec8df5bf0c628f8be66852c2",
       "purpose": "The Demo's named selection over the released packs; contains no image data.",
       "source": "selection"
     },
