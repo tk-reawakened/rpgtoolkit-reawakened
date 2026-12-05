@@ -73,8 +73,11 @@ Run results at the time of writing:
   playback at the fighter's resolved slot; legacy `animate` remains the stance/action callback.
 - `packages/core/test/battle-action-effects.test.ts` uses legal Special/Items menus for attack, heal
   and support, asserts the exact slot x/y, and compares against the same resolved action with the
-  effect hidden. Captures are opt-in with `BATTLE_ACTION_EFFECTS_RECORD=1`; durations are 1.05 s,
-  1.04 s and 1.11 s, covered by the logged fast-test exception #4667 (1.5 s each).
+  effect hidden. Captures are opt-in with `BATTLE_ACTION_EFFECTS_RECORD=1`. Individual durations are
+  attack 1.83 s, heal 1.56 s, support 1.63 s, stance-only 0.77 s, replacement+finish 1.53 s. The
+  above-one-second cases carry the logged #4667 exception (bound 2.5 s each) because the identical
+  action is booted twice to isolate effect visibility at the same tick, plus legal menus and lifecycle
+  teardown; shorter recorder/unit proofs lose that comparison.
 - `packages/core/test/battle-actions.test.ts` (focused test, 101 ms) asserts exact action dispatch
   order for direct calls; it is instrumentation, not the visual claim.
 - `geometry_occlusion.mjs`: actor-only control differences are asserted; the rune lamp, stall, well and

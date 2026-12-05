@@ -61,7 +61,7 @@ function boot(enabled: boolean): UiRig {
   return rig;
 }
 
-function assertShown(rig: UiRig, clip: string, x: number, y: number): void {
+function assertShown(rig: UiRig, disabled: UiRig, clip: string, x: number, y: number): void {
   const animations = activatedAnimations(rig);
   equal(animations.length, 1, `exactly one action effect is pinned: ${JSON.stringify(animations)}`);
   deepEqual(animations[0], { file: `library/effects/${clip}.anm`, loop: false, frames: 6 });
@@ -69,25 +69,22 @@ function assertShown(rig: UiRig, clip: string, x: number, y: number): void {
   equal(effect?.x, x, "the effect is anchored at the target slot x");
   equal(effect?.y, y, "the effect is anchored at the target slot y");
   const frame = rig.frame();
-  const effectState = rig.state().fx.animations.find((animation) => animation.file === `library/effects/${clip}.anm`);
-  if (effectState === undefined) throw new Error("effect animation disappeared");
-  effectState.hidden = true;
-  rig.tick(1);
-  const base = rig.frame();
-  effectState.hidden = false;
-  rig.tick(1);
+  const base = disabled.frame();
+  equal(ui(disabled)![ "message" ], ui(rig)![ "message" ], "both runs resolved the same action");
   const changed = changedInBox(base.rgba, frame.rgba, frame.w, x, y, 64);
-  ok(changed > 100, `the target slot differs from the same action with the effect hidden (${changed} pixels)`);
-  ok(pinnedCount(rig) > 0, "the effect is a pinned picture");
+  ok(changed > 100, `the target slot differs from the identical action with effects disabled (${changed} pixels)`);
+  ok(pinnedCount(rig) > pinnedCount(disabled), "the effect is an additional pinned picture");
 }
 
-// guardrail-exception: fast-test #4667 — the three screen cases measure 1.05–1.10 s. Each boots the
-// full stock battle, walks a legal menu, hides and re-renders the same resolved action to isolate the
-// effect, and composes two 640×480 frames. A cheaper recorder/unit proof would miss the
-// legal-menu→target→action→refresh→pinned-render and disabled-frame comparison this acceptance
-// exists to prove. Bound 1.5 s each; remove when #4667 lands.
+// guardrail-exception: fast-test #4667 — the screen cases measure ~1.0–1.8 s. Each boots the full
+// stock battle and several walk legal menus, hide/re-render or repeat actions, and compose 640×480
+// frames; the replacement/finish case runs two actions and waits for teardown. A cheaper
+// recorder/unit proof would miss the legal-menu→target→action→refresh→pinned-render,
+// disabled-frame and lifecycle paths this acceptance exists to prove. Bound 2.5 s each; remove when
+// #4667 lands.
 test("legal attack menu shows the released rune-seal clip over the enemy slot", () => {
   const rig = boot(true);
+  const disabled = boot(false);
   const sequence = (r: UiRig): void => {
     r.press("DOWN", 8); // Fight -> Special
     r.press("ENTER", 12);
@@ -95,14 +92,15 @@ test("legal attack menu shows the released rune-seal clip over the enemy slot", 
     r.press("ENTER", 12); // first living enemy, Slime
     r.tick(6);
   };
-  sequence(rig);
+  sequence(rig); sequence(disabled);
   equal(ui(rig)![ "message" ], "Mage uses fire on Slime");
-  assertShown(rig, "rune-seal", 40, 40);
+  assertShown(rig, disabled, "rune-seal", 40, 40);
   shot(rig, "attack-rune-seal");
 });
 
 test("legal Items heal shows the released sunburst-heal clip over the hero slot", () => {
   const rig = boot(true);
+  const disabled = boot(false);
   const sequence = (r: UiRig): void => {
     r.press("DOWN", 12); // Special
     r.press("DOWN", 12); // Items
@@ -111,14 +109,15 @@ test("legal Items heal shows the released sunburst-heal clip over the hero slot"
     r.press("ENTER", 12); // first party member, Hero
     r.tick(6);
   };
-  sequence(rig);
+  sequence(rig); sequence(disabled);
   equal(ui(rig)![ "message" ], "Mage uses Potion on Hero");
-  assertShown(rig, "sunburst-heal", 536, 24);
+  assertShown(rig, disabled, "sunburst-heal", 536, 24);
   shot(rig, "heal-sunburst");
 });
 
 test("legal Items support shows the released arcane-ward clip over the ally slot", () => {
   const rig = boot(true);
+  const disabled = boot(false);
   const sequence = (r: UiRig): void => {
     r.press("DOWN", 12); // Special
     r.press("DOWN", 12); // Items
@@ -128,8 +127,47 @@ test("legal Items support shows the released arcane-ward clip over the ally slot
     r.press("ENTER", 12); // first party member, Hero
     r.tick(6);
   };
-  sequence(rig);
+  sequence(rig); sequence(disabled);
   equal(ui(rig)![ "message" ], "Mage uses Ether on Hero");
-  assertShown(rig, "arcane-ward", 536, 24);
+  assertShown(rig, disabled, "arcane-ward", 536, 24);
   shot(rig, "support-arcane-ward");
+});
+
+test("a stance-only special never queues an action overlay", () => {
+  const rig = boot(false);
+  rig.press("DOWN", 12);
+  rig.press("ENTER", 12);
+  rig.press("ENTER", 12);
+  rig.press("ENTER", 12);
+  rig.tick(8);
+  equal(ui(rig)![ "message" ], "Mage uses fire on Slime");
+  equal(activatedAnimations(rig).length, 0);
+});
+
+test("a second action replaces the one-shot and battle finish clears it", () => {
+  const rig = boot(true);
+  const attack = (): void => {
+    rig.press("DOWN", 12);
+    rig.press("ENTER", 12);
+    rig.press("ENTER", 12);
+    rig.press("ENTER", 12);
+    rig.tick(6);
+  };
+  attack();
+  const first = activatedAnimations(rig);
+  equal(first.length, 1);
+  const firstId = rig.state().fx.animations.find((animation) => animation.file === "library/effects/rune-seal.anm")?.id;
+  rig.tick(100);
+  rig.mutateNextTick((state) => { state.battle!.parties[1]![0]!.charge = 100; });
+  rig.tick(30);
+  attack();
+  const second = activatedAnimations(rig);
+  equal(second.length, 1, "replacement leaves one action effect");
+  const secondId = rig.state().fx.animations.find((animation) => animation.file === "library/effects/rune-seal.anm")?.id;
+  ok(secondId !== firstId, "the replacement effect has a new animation id");
+
+  rig.mutateNextTick((state) => { state.battle!.outcome = "win"; });
+  rig.until((state) => state.menu?.screens?.length === 0 && (ui(rig)?.on ?? 1) === 0, 2000);
+  rig.tick(20);
+  equal(activatedAnimations(rig).length, 0, "battle finish ends the action effect");
 });
