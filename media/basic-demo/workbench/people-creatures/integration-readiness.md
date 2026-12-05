@@ -1,0 +1,41 @@
+# Runtime family-pack readiness (not applied)
+
+`build-family-pack.mjs` builds the six repaired roles into the runtime layout the game and editor load, **outside**
+`media/basic-demo`. The real `Bitmap`, `Misc`, `Chrs`, `Enemy` and `manifests` trees are untouched; the original Hero/Mum
+art is never read for writing.
+
+## What the staging build produces
+
+- `Bitmap/characters|creatures/<family>/` — four-direction world frames (4 each) and a 128×256 atlas.
+- `Bitmap/battle/<family>/` — five stances × three held cells (the reviewed poses are single static cels; the three
+  cells are identical held frames, not claimed as animation) and a 192×320 atlas.
+- `Misc/characters|creatures/<family>/` — `walk-{south,north,east,west}.anm` (4 frames) and `idle-*.anm` (1 frame).
+- `Misc/battle/<family>/` — five 3-frame held clips at 0.35 s.
+- `Chrs/people/{townsperson-villager,townsperson-courier}.tem` and
+  `Enemy/creatures/{beetle,wolf,wisp,golem}.ene`, written with the repository writers; existing family stats reused.
+- `workbench/people-creatures/atlases/<family>-{world,battle}.json` maps with the packed-atlas format.
+- `integration-manifest.json` — every staged path plus the licensing/remaining-work notes.
+
+## Validation run on the staging tree
+
+- 295 files, 6 roles.
+- All `.tem`/`.ene` files parse with `readCharacter`/`readEnemy`; 78 `.anm` clips read back; 0 missing frame images.
+- 186 atlas cells compared byte-for-byte with their source frames: 0 mismatches; all 12 atlases are the expected sizes.
+- `pack-boot.mjs` boots a real engine game from the staging tree, loads the staged `.tem`/`.ene` and 3-frame battle
+  clips through the game's own asset areas, starts a real stock battle (1923 active ticks), requests the staged
+  character, enemy, ANMs and all three battle cells per stance, and captures 8 scenes with zero diagnostics
+  (`proof/playback/pack/`).
+
+## Licence/provenance correction required before release
+
+The existing family manifest describes the new art as **procedural**. These repaired cels were produced with OpenAI
+image-generation tools and then cropped/retouched. Before applying to the archive, the family manifest and notice must
+gain a truthful `generated-image-tools` source: method generated; tool OpenAI image generation via codex; provider terms
+as linked by OpenAI; inputs the project's own CC0 procedural reference frames/atlases plus text prompts; modifications
+crops, downscales, contact-point placement, leg redraws and held frames. The CC0 dedication applies only to the extent
+the project holds rights and is not a claim that provider terms are irrelevant. No third-party image input was used.
+
+## Still gated
+
+Application to `media/basic-demo` waits for the independent 1x review of `ad057d74e` to pass. The staging tree and
+scripts are preparation, not delivery; the PR stays draft and no acceptance/rights claim is made.

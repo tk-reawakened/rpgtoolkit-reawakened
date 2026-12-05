@@ -1,0 +1,71 @@
+{
+  "pack": "/tmp/tkr-people-creatures-pack",
+  "battleActiveTicks": 1923,
+  "captures": [
+    {
+      "label": "pack-battle-018",
+      "tick": 18,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "label": "pack-battle-023",
+      "tick": 23,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "label": "pack-battle-028",
+      "tick": 28,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "label": "pack-battle-033",
+      "tick": 33,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "label": "pack-battle-038",
+      "tick": 38,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "label": "pack-battle-039",
+      "tick": 39,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "label": "pack-battle-044",
+      "tick": 44,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "label": "pack-battle-049",
+      "tick": 49,
+      "width": 320,
+      "height": 240
+    }
+  ],
+  "requested": [
+    "enemy/creatures/golem.ene",
+    "chrs/people/townsperson-villager.tem",
+    "misc/battle/golem/rest.anm",
+    "misc/battle/townsperson-villager/rest.anm",
+    "bitmap/battle/golem/rest-01.png",
+    "bitmap/battle/golem/rest-02.png",
+    "bitmap/battle/golem/rest-03.png",
+    "bitmap/battle/townsperson-villager/rest-01.png",
+    "bitmap/battle/townsperson-villager/rest-02.png",
+    "bitmap/battle/townsperson-villager/rest-03.png",
+    "misc/battle/golem/fight.anm",
+    "bitmap/battle/golem/fight-01.png",
+    "bitmap/battle/golem/fight-02.png",
+    "bitmap/battle/golem/fight-03.png"
+  ],
+  "diagnostics": []
+}
