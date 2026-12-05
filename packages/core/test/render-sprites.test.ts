@@ -649,6 +649,86 @@ test("E-31 missing upper tile coverage owns pixels already covered by a position
     "the opaque layer-3 leaf also receives one blend");
 });
 
+test("E-31 includes missing-texture tile-bitmap cells in fallback coverage", () => {
+  const heroAsset = assetKey("tiles/hero.tst");
+  const canopyAsset = assetKey("tiles/canopy.tst");
+  const heroPixels = new Uint8Array(32 * 32 * 4);
+  const canopyPixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 32 * 32; i += 1) {
+    heroPixels.set([200, 100, 50, 255], i * 4);
+    canopyPixels.set([80, 120, 160, 255], i * 4);
+  }
+  canopyPixels.set([0, 1, 2, 255], (8 * 32 + 8) * 4);
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [heroAsset, { w: 32, h: 32, rgba: heroPixels }],
+    [canopyAsset, { w: 32, h: 32, rgba: canopyPixels }],
+  ]);
+  const emptyLayer = (): (WorldBoard["layers"][number]["tiles"][number])[] => Array.from({ length: 16 }, () => null);
+  const board: WorldBoard = {
+    ...baseBoard,
+    layers: [{ tiles: emptyLayer() }, { tiles: emptyLayer() }],
+    images: [{
+      file: "canopy.tbm", left: 32, top: 32, layer: 2, drawType: 0,
+      transparent: { r: 0, g: 1, b: 2 }, reserved: 0,
+      cells: [{ x: 0, y: 0, tile: { asset: canopyAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } } }],
+    }],
+  };
+  const hero: SpriteDraw = {
+    id: "hero", key: "player", layer: 1, x: 40, y: 64, drawId: 1, width: 32, height: 32,
+    frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const view = {
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 128, height: 128 }, alpha: 0,
+    include: { shading: false, images: true, sprites: true }, sprites: [hero],
+    assets: new Map<AssetKey, DecodedTexture>([[heroAsset, assets.get(heroAsset)!]]),
+  } as const;
+  const rendered = rasterize(composeBoard(view), assets);
+  equal(rendered.error, null);
+  const pixel = (x: number, y: number) => Array.from(rendered.rgba.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4));
+  deepEqual(pixel(40, 40), [200, 100, 50, 255],
+    "the keyed canopy-cell hole leaves the Hero visible");
+  deepEqual(pixel(42, 40), [140, 110, 105, 255],
+    "an opaque canopy-cell pixel receives one E-31 blend");
+});
+
+test("E-31 assembles large keyed coverage without overflowing layer insertion", () => {
+  const heroAsset = assetKey("tiles/large-hero.tst");
+  const canopyAsset = assetKey("tiles/large-canopy.tst");
+  const heroPixels = new Uint8Array(1280 * 480 * 4);
+  const canopyPixels = new Uint8Array(1280 * 480 * 4);
+  for (let y = 0; y < 480; y += 1) {
+    for (let x = 0; x < 1280; x += 1) {
+      const offset = (y * 1280 + x) * 4;
+      heroPixels.set([200, 100, 50, 255], offset);
+      canopyPixels.set((x + y) % 2 === 0 ? [0, 1, 2, 255] : [80, 120, 160, 255], offset);
+    }
+  }
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [heroAsset, { w: 1280, h: 480, rgba: heroPixels }],
+    [canopyAsset, { w: 1280, h: 480, rgba: canopyPixels }],
+  ]);
+  const upperTiles = Array.from({ length: 16 }, () => null) as (WorldBoard["layers"][number]["tiles"][number])[];
+  upperTiles[0] = { asset: canopyAsset, tile: 1, width: 1280, height: 480 };
+  const board: WorldBoard = {
+    ...baseBoard,
+    layers: [{ tiles: Array.from({ length: 16 }, () => null) }, { tiles: upperTiles }],
+  };
+  const hero: SpriteDraw = {
+    id: "hero", key: "player", layer: 1, x: 0, y: 480, drawId: 1, width: 1280, height: 480,
+    frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const list = composeBoard({
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 1280, height: 480 }, alpha: 0,
+    include: { shading: false, images: false, sprites: true }, sprites: [hero], assets,
+  });
+  equal(list.commands.length > 125_000, true, "coverage exceeds V8's variadic call-argument limit");
+  const rendered = rasterize(list, assets);
+  equal(rendered.error, null);
+  const pixel = (x: number, y: number) => Array.from(rendered.rgba.subarray((y * 1280 + x) * 4, (y * 1280 + x) * 4 + 4));
+  deepEqual(pixel(0, 0), [200, 100, 50, 255], "keyed canopy pixels keep the underlying Hero");
+  deepEqual(pixel(1, 0), [140, 110, 105, 255], "opaque canopy pixels receive one E-31 redraw");
+});
+
 test("E-31 finds an overhanging tile rooted outside the sprite's cell", () => {
   const heroAsset = assetKey("tiles/hero.tst");
   const wideAsset = assetKey("tiles/wide.iso");

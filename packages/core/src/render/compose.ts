@@ -940,9 +940,8 @@ function imageCoverageForLayer(
     const command = commands[index];
     if (command?.kind !== "blit" || !("asset" in command.source)) continue;
     const texture = assets?.get(command.source.asset);
-    if (texture === undefined) continue;
     coverage ??= [];
-    coverage.push({ blit: command, texture, sourceOffset: sourceOffset(command) });
+    coverage.push({ blit: command, texture: texture ?? null, sourceOffset: sourceOffset(command) });
   }
   return coverage;
 }
@@ -1298,7 +1297,7 @@ function emitIsometricLayer(
 
 function composeBoardView(view: BoardView): DrawList {
   const { board, viewport, camera } = view;
-  const commands: DrawCommand[] = [{ kind: "fill", rgb: board.background }];
+  let commands: DrawCommand[] = [{ kind: "fill", rgb: board.background }];
   if (view.include.images && board.backgroundImage !== undefined && board.backgroundImage !== "") {
     const texture = textureFor(view.assets, board.backgroundImage, undefined);
     if (texture !== null) {
@@ -1410,11 +1409,22 @@ function composeBoardView(view: BoardView): DrawList {
       }
     }
   }
-  for (let index = layerInsertions.length - 1; index >= 0; index -= 1) {
-    const layer = layerInsertions[index];
-    if (layer === undefined) continue;
-    commands.splice(layer.index, 0, ...layer.commands);
+  const orderedCommands: DrawCommand[] = [];
+  let commandIndex = 0;
+  for (const layer of layerInsertions) {
+    while (commandIndex < layer.index) {
+      const command = commands[commandIndex];
+      if (command !== undefined) orderedCommands.push(command);
+      commandIndex += 1;
+    }
+    for (const command of layer.commands) orderedCommands.push(command);
   }
+  while (commandIndex < commands.length) {
+    const command = commands[commandIndex];
+    if (command !== undefined) orderedCommands.push(command);
+    commandIndex += 1;
+  }
+  commands = orderedCommands;
   if (view.include.sprites && sortedSprites.length > 0) {
     const higherSprites = sortedSprites.filter((s) => s.layer > layers.length);
     for (const sprite of higherSprites) {
