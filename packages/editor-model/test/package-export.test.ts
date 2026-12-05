@@ -496,12 +496,32 @@ test("export accepts an ordinary initial board and refuses an editor-only one", 
   ok(accepted.ok, accepted.ok ? "" : accepted.message);
 
   const editorOnly = packageHost({
-    "Main/demo.gam": authoredMain("start.prg", "home.tkrscn"),
+    // A non-scene editor-only type, so the refusal comes from launch inventory rather than scene compilation.
+    "Main/demo.gam": authoredMain("start.prg", "home.tkrpack"),
     "Prg/start.prg": utf8Encode("END\n"),
-    "Boards/home.tkrscn": utf8Encode("editor scene"),
+    "Boards/home.tkrpack": utf8Encode("editor pack"),
   });
   const refused = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace: editorOnly.workspace, services: editorOnly.services, mainPath: "Main/demo.gam", version: "1.0.0" });
   editorOnly.workspace.dispose();
   ok(!refused.ok);
-  if (!refused.ok) match(refused.message, /home\.tkrscn/);
+  if (!refused.ok) {
+    match(refused.message, /initial board/);
+    match(refused.message, /missing from the package inventory/);
+  }
+});
+
+test("export applies the ASCII fold to editor-only names and keeps a distinct Unicode spelling", async () => {
+  const host = packageHost({
+    "Main/demo.gam": authoredMain("start.prg", "start.brd"),
+    "Prg/start.prg": utf8Encode("END\n"),
+    "Boards/start.brd": exampleBoard(4),
+    "Notes/ascii.TKRSCN": utf8Encode("editor scene"),
+    "Notes/unicode.t\u212Arscn": utf8Encode("not the same folded name"),
+  });
+  const outcome = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace: host.workspace, services: host.services, mainPath: "Main/demo.gam", version: "1.0.0" });
+  host.workspace.dispose();
+  ok(outcome.ok, outcome.ok ? "" : outcome.message);
+  if (!outcome.ok) return;
+  ok(!outcome.value.includedFiles.includes("Notes/ascii.TKRSCN"), "ASCII case folds and is stripped");
+  ok(outcome.value.includedFiles.includes("Notes/unicode.t\u212Arscn"), "the distinct Unicode spelling is preserved");
 });
