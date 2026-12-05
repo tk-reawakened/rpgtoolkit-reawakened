@@ -58,6 +58,37 @@ Jensen authorized autonomous recommendations, design decisions, publication and 
   `01a24694-2ef0-7c20-b1ff-b7401bd924ec`, gpt-6.1-terra). It is a draft candidate, not release art,
   and independent review has not accepted it.
 
+## Consumer and manifest work (current tree)
+
+- `check_packs.py` + `check_tkrpack.mjs` validate only the three family manifests, their hashes,
+  provenance links, paths and atlas crops (native-data): OK (48/30/22 assets). This addresses the
+  scoping half of #4582; the shared 33.2 validator replaces the local schema copy when it lands.
+- `check_scene.mjs` builds a scene from the three archived `.tkrpack` files through `buildScene`
+  and renders it in the headless engine: six placements, 14,978/14,978 sprite pixels match the
+  supplied atlases, zero diagnostics; capture at `previews/archived-scene-1x.png`. This proves the
+  supplied art is consumable through the release path.
+- The supplied packs carry anchors but no collision or walk-behind authoring (the archived README
+  says this); props/vehicles still need footprints before the family's "authored collision" bar is
+  met.
+- Candidate stall: PropsVisualReview failed the first cut on enclosed matte and anchor; both fixed
+  and re-submitted (3,716/3,716 pixels exact on light paving and dark road, 3x3 kept). No batch
+  until the re-review passes.
+
+## Provenance corrections (2026-12-05)
+
+Independent provenance review found the archived notices wrongly attributed the supplied sheets to
+Codex session `01a23e8c…`. That session records the sheets as owner-supplied attachments, not
+generation calls; quoted model names came from tool documentation. The three archived packs and the
+family manifest now record: owner-supplied; upstream generator/model/terms unverified; project
+dedication only to the extent rights are held; no clearance claim. Versions bumped to 1.0.1.
+The candidate's `provenance.json` now records the executed call (session `01a24694…`, tool
+`image_gen.imagegen`, agent `gpt-6.1-terra`, image backend `gpt-image` with unknown version,
+`num_last_images_to_include: 3`, the rewritten prompt), attachment SHA-256 digests and the raw
+output filename/hash. Findings filed as #4618 and #4619; the candidate visual findings are #4620
+(outline stripped), #4621 (comparison baseline) and #4622 (no actor/depth/footprint proof).
+#4620 and #4621 are fixed; #4622 is partly fixed (actor visible; front/behind draw order proven;
+held-key collision proof still missing).
+
 ## Independent review findings (filed, not closed)
 
 #4582 family checker scans unrelated packs; #4585 stale generated catalog/bundle; #4587 synthetic

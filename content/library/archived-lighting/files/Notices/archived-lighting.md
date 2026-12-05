@@ -4,12 +4,12 @@ The established lighting set (lamps, lanterns, signs, fixtures, string lights, t
 
 ## Licence
 
-- **CC0-1.0 (project dedication)** — Owner-supplied artwork for the BASIC DEMO project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Generated with the OpenAI image tool in Codex session 01a23e8c-1b72-7253-9891-d80229060632 (2026-12-03); applicable terms recorded in the sources. No independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance.
+- **CC0-1.0 (project dedication)** — Owner-supplied artwork for the BASIC DEMO project, preserved as supplied. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. The upstream generator, model and terms are not recorded in the archive and are unverified; the owner supplied these sheets for this project. No independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance.
 
 ## How it was made
 
-- **supplied-sheets** (ai-assisted; tool: OpenAI Codex built-in image_gen; image models gpt-image-2 / gpt-image-1.5 (as recorded in the Codex session log); agent model gpt-6.2-sol) — Owner-supplied source sheets generated with the OpenAI image tool in Codex session 01a23e8c-1b72-7253-9891-d80229060632 (2026-12-03); the archived build script cropped, matte-removed, scaled and recoloured body panels into the atlases and packs. Preserved as supplied; no redraw, restyle or replacement. The original sheets are kept outside the release packs.
-  - Tool terms: OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)
+- **supplied-sheets** (imported; tool: none recorded) — Owner-supplied source sheets. Their upstream generator, model and terms are not recorded in the archive and are unverified; no per-sheet evidence establishes them. The archived build script cropped, matte-removed, scaled and recoloured body panels into the atlases and packs. Artwork preserved as supplied; no redraw, restyle or replacement. The original sheets are kept outside the release packs.
+  - Tool terms: none recorded
   - Inputs (reference/source sheets, not redistributed in this pack):
     - media/basic-demo/reference/cars-and-suv.png
     - media/basic-demo/reference/shuttle-moped-bike.png

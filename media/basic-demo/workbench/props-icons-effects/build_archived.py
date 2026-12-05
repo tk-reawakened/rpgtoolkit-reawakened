@@ -16,26 +16,23 @@ ROOT = Path(__file__).resolve().parents[4]
 MEDIA = ROOT / "media/basic-demo"
 CONTENT = ROOT / "content/library"
 
-SESSION = "01a23e8c-1b72-7253-9891-d80229060632"
-SESSION_DATE = "2026-12-03"
-IMAGE_MODELS = "gpt-image-2 / gpt-image-1.5 (as recorded in the Codex session log)"
-OPENAI_TERMS = "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)"
+OPENAI_TERMS = "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05; no signed agreement recorded)"
 LICENCE = {
     "id": "project-dedication",
     "spdx": "CC0-1.0",
     "statement": (
-        "Owner-supplied artwork for the BASIC DEMO project. Dedicated to the public domain under CC0 1.0 "
-        "Universal only to the extent the project holds rights in it. Generated with the OpenAI image tool in "
-        f"Codex session {SESSION} ({SESSION_DATE}); applicable terms recorded in the sources. No independent "
-        "third-party clearance, copyright search or trademark review is claimed, and missing evidence is not "
-        "presented as verified clearance."
+        "Owner-supplied artwork for the BASIC DEMO project, preserved as supplied. Dedicated to the public domain "
+        "under CC0 1.0 Universal only to the extent the project holds rights in it. The upstream generator, model "
+        "and terms are not recorded in the archive and are unverified; the owner supplied these sheets for this "
+        "project. No independent third-party clearance, copyright search or trademark review is claimed, and "
+        "missing evidence is not presented as verified clearance."
     ),
 }
 SOURCE = {
     "id": "supplied-sheets",
-    "method": "ai-assisted",
-    "tool": f"OpenAI Codex built-in image_gen; image models {IMAGE_MODELS}; agent model gpt-6.2-sol",
-    "terms": OPENAI_TERMS,
+    "method": "imported",
+    "tool": None,
+    "terms": None,
     "inputs": [
         "media/basic-demo/reference/cars-and-suv.png",
         "media/basic-demo/reference/shuttle-moped-bike.png",
@@ -44,10 +41,10 @@ SOURCE = {
         "media/basic-demo/reference/town-lighting.png",
     ],
     "modifications": (
-        f"Owner-supplied source sheets generated with the OpenAI image tool in Codex session {SESSION} "
-        f"({SESSION_DATE}); the archived build script cropped, matte-removed, scaled and recoloured body panels into "
-        "the atlases and packs. Preserved as supplied; no redraw, restyle or replacement. The original sheets are "
-        "kept outside the release packs."
+        "Owner-supplied source sheets. Their upstream generator, model and terms are not recorded in the archive and "
+        "are unverified; no per-sheet evidence establishes them. The archived build script cropped, matte-removed, "
+        "scaled and recoloured body panels into the atlases and packs. Artwork preserved as supplied; no redraw, "
+        "restyle or replacement. The original sheets are kept outside the release packs."
     ),
     "licence": "project-dedication",
 }
@@ -101,8 +98,8 @@ def build():
         notice = (
             f"# {title}\n\n{summary}\n\n## Licence\n\n- **CC0-1.0 (project dedication)** — {LICENCE['statement']}\n\n"
             "## How it was made\n\n"
-            f"- **{SOURCE['id']}** ({SOURCE['method']}; tool: {SOURCE['tool']}) — {SOURCE['modifications']}\n"
-            f"  - Tool terms: {SOURCE['terms']}\n"
+            f"- **{SOURCE['id']}** ({SOURCE['method']}; tool: {SOURCE['tool'] or 'none recorded'}) — {SOURCE['modifications']}\n"
+            f"  - Tool terms: {SOURCE['terms'] or 'none recorded'}\n"
             "  - Inputs (reference/source sheets, not redistributed in this pack):\n"
             + "".join(f"    - {path}\n" for path in SOURCE["inputs"])
             + "\n## Scale\n\nMade for 32-pixel cells and 32x64 actors at a 640x480 view.\n"
@@ -113,7 +110,7 @@ def build():
             for path, (data, purpose, source) in sorted(files.items())
         ]
         manifest = {
-            "schema": "tkr.content-pack", "schemaVersion": 1, "id": pack_id, "version": "1.0.0",
+            "schema": "tkr.content-pack", "schemaVersion": 1, "id": pack_id, "version": "1.0.1",
             "kind": "library", "title": title, "summary": summary, "dependsOn": [],
             "compatibility": {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
                               "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors."},

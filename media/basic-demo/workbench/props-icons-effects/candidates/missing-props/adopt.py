@@ -133,7 +133,7 @@ def supplied_frames() -> dict[str, tuple[int, int, int, int]]:
 
 def main():
     raw = Image.open(RAW)
-    cut = drop_shadow(key_enclosed_background(matte(raw)))
+    cut = key_enclosed_background(matte(raw))
     cut.save(HERE / "market-stall-matted.png", optimize=True)
     sizes = {}
     for cells in (2, 3):
@@ -151,7 +151,7 @@ def main():
         draw = ImageDraw.Draw(sheet)
         for index, (pick, sprite) in enumerate(sprites):
             img = zoom(sprite, factor)
-            sheet.alpha_composite(img, (index * cell + (cell - img.width) // 2, 100 * factor + 20 - img.height))
+            sheet.alpha_composite(img, (index * cell + (cell - img.width) // 2, 120 * factor + 20 - img.height))
             draw.text((index * cell + 6, 4), pick, fill="white")
         stall = zoom(sizes[3], factor)
         x = len(picks) * cell + 20 * factor
